@@ -136,7 +136,7 @@ export function playerRoutes() {
     const d = c.get('deps');
     const uid = c.get('user').userId;
     const runs = await d.sql`
-      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, end_reason, started_at, ended_at, (engine_state->>'score')::bigint AS score
+      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, finish_reason AS end_reason, started_at, finished_at AS ended_at, score
       FROM game.solo_runs WHERE user_id = ${uid} ORDER BY started_at DESC LIMIT 30`;
     const matches = await d.sql`
       SELECT m.match_id, m.kind, m.answer_mode, m.status, m.ended_at, mp.total, mp.correct, mp.rank, mp.outcome, mp.coins_awarded, rh.delta AS rating_delta

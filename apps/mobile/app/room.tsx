@@ -5,10 +5,12 @@ import { Share, TextInput } from 'react-native';
 import { Banner, Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import type { AnswerMode } from '../src/lib/types';
+import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 import { colors } from '../src/theme';
 
 export default function Room() {
+  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
   const topics = useQuery({
@@ -83,12 +85,12 @@ export default function Room() {
         <Title>開新房間</Title>
         <Row>
           <Button
-            label="選擇題"
+            label={labels.MULTIPLE_CHOICE}
             kind={mode === 'MULTIPLE_CHOICE' ? 'primary' : 'secondary'}
             onPress={() => setMode('MULTIPLE_CHOICE')}
           />
           <Button
-            label="填空題"
+            label={labels.TEXT_ENTRY}
             kind={mode === 'TEXT_ENTRY' ? 'primary' : 'secondary'}
             onPress={() => setMode('TEXT_ENTRY')}
           />

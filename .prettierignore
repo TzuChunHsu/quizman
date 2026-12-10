@@ -3,3 +3,4 @@ pnpm-lock.yaml
 apps/mobile/package-lock.json
 docs/CONFIG_REGISTRY.md
 reports/
+.local-dev/

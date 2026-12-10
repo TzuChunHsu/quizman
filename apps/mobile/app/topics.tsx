@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Banner, Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
 import { api, errorText, newKey } from '../src/lib/api';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
+import { resourceLabel } from '../src/lib/remote-config.logic';
 import type { AnswerMode, Difficulty } from '../src/lib/types';
+import { useDisplay } from '../src/state/display';
 
 interface Topic {
   topicId: string;
@@ -16,6 +18,7 @@ interface Topic {
 const DIFF: Record<Difficulty, string> = { EASY: '簡單', NORMAL: '普通', HARD: '困難' };
 
 export default function Topics() {
+  const disp = useDisplay((x) => x.display);
   const router = useRouter();
   const q = useQuery({
     queryKey: ['topics'],
@@ -41,7 +44,9 @@ export default function Topics() {
       {err && <Banner kind="error" text={err} />}
       {pending && (
         <Card>
-          <Body>本次消耗 🎫 {pending.quote.cost} 張</Body>
+          <Body>
+            本次消耗 {resourceLabel(disp, 'play_credit')} ×{pending.quote.cost}
+          </Body>
           <Button
             label="確認開始"
             onPress={async () => {

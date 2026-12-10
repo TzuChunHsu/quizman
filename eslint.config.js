@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.wrangler/**',
+      '.local-dev/**',
       '**/coverage/**',
       'apps/mobile/**',
       '.github/modernize/**',

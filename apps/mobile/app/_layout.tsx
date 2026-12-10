@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api } from '../src/lib/api';
 import { supabase } from '../src/lib/supabase';
 import type { Me } from '../src/lib/types';
+import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
 
@@ -16,6 +17,14 @@ function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
   const { signedIn, setSignedIn, setMe } = useSession();
+  const setDisplay = useDisplay((d) => d.setFromServer);
+
+  // display labels (resource names, answer-mode labels) come from the published config, not the bundle
+  useEffect(() => {
+    api<{ config: unknown }>('/v1/config', { auth: false })
+      .then((r) => setDisplay(r.config))
+      .catch(() => undefined); // keep the bundled v1.5 defaults
+  }, [setDisplay]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -40,6 +49,7 @@ function AuthGate() {
 }
 
 export default function RootLayout() {
+  const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -62,7 +72,7 @@ export default function RootLayout() {
             <Stack.Screen name="room" options={{ title: '好友房' }} />
             <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
             <Stack.Screen name="shop" options={{ title: '福利社' }} />
-            <Stack.Screen name="credits" options={{ title: '入場券' }} />
+            <Stack.Screen name="credits" options={{ title: playCreditName }} />
             <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
             <Stack.Screen name="profile" options={{ title: '我的' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />

@@ -1,0 +1,11 @@
+# Add to docker-compose.yml for the isolated Windows development stack.
+services:
+  gamedb:
+    ports: !override ['127.0.0.1:${KA_GAME_DB_PORT:-54339}:5432']
+    environment:
+      POSTGRES_PASSWORD: ${KA_GAME_DB_PASSWORD:?Run scripts/setup-dev.ps1}
+    volumes:
+      - game-data:/var/lib/postgresql/data
+
+volumes:
+  game-data:

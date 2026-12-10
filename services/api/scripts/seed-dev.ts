@@ -6,8 +6,9 @@
  *
  * Synthetic content is for exercising flows only; it is never valid for staging or production.
  */
+import { readFileSync } from 'node:fs';
 import { connect, migrate } from '@ka/db';
-import { syntheticPublishBody } from '../src/dev/synthetic';
+import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { publish } from '../src/services/releases';
 
 const env = process.env.ENVIRONMENT ?? 'development';
@@ -20,19 +21,24 @@ if (!url) {
   console.error('Set DATABASE_URL to the local dev database (infra/dev/docker-compose.yml).');
   process.exit(1);
 }
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
+  throw new Error('seed:dev requires a loopback database');
+}
+const app = JSON.parse(readFileSync(new URL('../../../apps/mobile/app.json', import.meta.url), 'utf8'));
+const config = { ...TEST_CONFIG_LAYER, global: { ...TEST_CONFIG_LAYER.global, minClientVersion: app.expo.version } };
 
 const sql = connect({ url, max: 1 });
 try {
   const applied = await migrate(sql);
   console.log(applied.length ? `migrations applied: ${applied.join(', ')}` : 'migrations up to date');
 
-  const active = await sql<{ release_id: string; seq: string }[]>`
-    SELECT release_id, seq FROM content.active_release`;
-  const seq = active.length ? Number(active[0]!.seq) + 1 : 1;
+  const [active] = await sql<{ release_id: string }[]>`SELECT release_id FROM content.active_release`;
+  const [latest] = await sql<{ seq: string | null }[]>`SELECT MAX(seq) AS seq FROM content.releases`;
+  const seq = Number(latest?.seq ?? 0) + 1;
   const releaseId = `dev-synthetic-${seq}`;
-  const expectedActive = active[0]?.release_id ?? null;
+  const expectedActive = active?.release_id ?? null;
   const body = await syntheticPublishBody(
-    { releaseId, seq, topics: 3, perTier: 40, shop: true },
+    { releaseId, seq, topics: 3, perTier: 40, shop: true, config },
     { expectedActive },
     'seed-dev',
   );

@@ -10,7 +10,8 @@ Reviewed 2026-12-10. Policy: [ADR 0010](adr/0010-dependency-baseline.md). Scans 
 | OSV-Scanner            | `ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc…4cde` | `pnpm-lock.yaml`, `apps/mobile/package-lock.json` | First run: **100 known vulnerabilities in 16 packages** (4 critical, 22 high), mostly transitive via hono 4.10, wrangler 4.50 (undici, ws, sharp, zod 3), vitest 3 (tinypool). After the upgrades below: **0 open**, 2 accepted (table below). |
 | Gitleaks               | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0…b7f`       | working tree + full git history                   | 1 finding: the test-only HS256 key in `services/api/test/helpers.ts` (not a credential) → allow-listed by exact value in `.gitleaks.toml`. Re-scan: no leaks.                                                                                  |
 | npm/pnpm audit         | —                                                        | —                                                 | not used (OSV covers the same advisories).                                                                                                                                                                                                     |
-| Trivy / container scan | —                                                        | Directus and Postgres images                      | **not run** — to do before staging (needs the hosting decision).                                                                                                                                                                               |
+| OSV-Scanner image mode | v2.7.1 (verified Windows release checksum)               | Existing Postgres and Directus images             | Postgres 16.6 Alpine returned 215 findings (9 Critical, 46 High). Directus 12.7.0 returned 13 findings (10 High). Both scans exited 1. The pins are existing local baselines. Upgrade and rescan before staging.                               |
+| OSV-Scanner image mode | v2.7.1                                                   | Evaluated Supabase Auth v2.199.0 image            | 24 findings (1 Critical, 12 High), exit 1. Excluded from the Windows stack. See ADR 0012.                                                                                                                                                      |
 
 ## Upgrades made because of the scan
 
@@ -65,6 +66,16 @@ hono types).
 
 Mobile uses the `~` ranges that `npx expo install` chooses so Expo modules stay on SDK 58. The lockfile pins exact
 versions, and CI installs with `npm ci`.
+
+## Expo development client (T01-02, 2026-12-10)
+
+| Package         | Version | Licence | Used by      | Purpose                                  |
+| --------------- | ------- | ------- | ------------ | ---------------------------------------- |
+| expo-dev-client | 58.0.22 | MIT     | mobile (dev) | Native development launcher and Metro UI |
+
+The CI-pinned OSV-Scanner scanned both lockfiles and reported `No issues found` after filtering the two existing
+`minimatch` advisories above. `npm audit --omit=dev` reported the same advisories through `@expo/fingerprint` and
+`expo`. See [ADR 0011](adr/0011-expo-development-client.md).
 
 ## Infrastructure pins
 

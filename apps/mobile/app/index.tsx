@@ -5,6 +5,8 @@ import { Text } from 'react-native';
 import { Banner, Body, Card, Row, Screen, Title } from '../src/components/ui';
 import { api, errorText, serverClock } from '../src/lib/api';
 import { formatDuration } from '../src/lib/clock.logic';
+import { amount, resourceLabel } from '../src/lib/remote-config.logic';
+import { useDisplay } from '../src/state/display';
 import type { Me } from '../src/lib/types';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
@@ -24,6 +26,7 @@ const CARD: Record<string, { title: string; desc: string; href: string }> = {
 };
 
 export default function HomeScreen() {
+  const d = useDisplay((x) => x.display);
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
@@ -45,7 +48,8 @@ export default function HomeScreen() {
           </Row>
           {me.data.wallet ? (
             <Body>
-              🪙 {me.data.wallet.coins}　💎 {me.data.wallet.gems}
+              {amount(d, 'coins', me.data.wallet.coins)} {d.resources.displayNames.coins}　
+              {amount(d, 'gems', me.data.wallet.gems)} {d.resources.displayNames.gems}
             </Body>
           ) : (
             <Body muted>訪客模式：綁定帳號即可開始正式闖關</Body>
@@ -53,12 +57,12 @@ export default function HomeScreen() {
         </Card>
       )}
       {c && (
-        <Card onPress={() => router.push('/credits')} label="入場券">
+        <Card onPress={() => router.push('/credits')} label={d.resources.displayNames.play_credit}>
           <Body>
-            🎫 入場券 {c.free}/{c.freeCap}　備用 {c.reserve}/{c.reserveCap}
+            {resourceLabel(d, 'play_credit')} {c.free}/{c.freeCap}　備用 {c.reserve}/{c.reserveCap}
           </Body>
           {c.nextCreditAt && (
-            <Body muted>下一張：{formatDuration(Date.parse(c.nextCreditAt) - serverClock.now())}</Body>
+            <Body muted>下一個：{formatDuration(Date.parse(c.nextCreditAt) - serverClock.now())}</Body>
           )}
         </Card>
       )}

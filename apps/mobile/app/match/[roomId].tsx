@@ -5,10 +5,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Banner, Body, Button, Card, Row, Screen, Title } from '../../src/components/ui';
+import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { cue } from '../../src/lib/feedback';
 import type { PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
 import { useMatchTicket } from '../../src/state/match';
+import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { shareInvite } from '../room';
 
@@ -56,6 +58,11 @@ export default function MatchScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [emote, setEmote] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
+  const muted = useMuted((s) => s.ids);
+  const toggleMute = useMuted((s) => s.toggle);
+  // the socket handler is created once per ticket: read the latest values through refs, not stale closures
+  const live = useRef({ settings, muted, lobby, me });
+  live.current = { settings, muted, lobby, me };
 
   useEffect(() => {
     if (!ticket || ticket.roomId !== roomId) return;
@@ -91,12 +98,14 @@ export default function MatchScreen() {
             if (mine) cue(mine.correct ? 'correct' : 'wrong');
             break;
           }
-          case 'EMOTE':
-            if (!settings.muteEmotes)
+          case 'EMOTE': {
+            const l = live.current;
+            if (shouldShowEmote(l.settings, l.muted, String(p.userId), l.me?.userId))
               setEmote(
-                `${lobby?.players.find((x) => x.userId === p.userId)?.nickname ?? ''} ${EMOTES[String(p.emoteId)] ?? ''}`,
+                `${l.lobby?.players.find((x) => x.userId === p.userId)?.nickname ?? ''} ${EMOTES[String(p.emoteId)] ?? ''}`,
               );
             break;
+          }
           case 'MATCH_END':
             setEnd(p as never);
             break;
@@ -201,10 +210,20 @@ export default function MatchScreen() {
           <Card>
             <Title>{lobby.kind === 'RANKED' ? '排位對戰準備中' : `房號 ${lobby.code ?? ''}`}</Title>
             {lobby.players.map((p) => (
-              <Body key={p.userId}>
-                {p.userId === lobby.hostId ? '👑 ' : ''}
-                {p.nickname} {p.ready ? '✓' : ''} {p.connected ? '' : '(離線)'}
-              </Body>
+              <Row key={p.userId} style={{ justifyContent: 'space-between' }}>
+                <Body>
+                  {p.userId === lobby.hostId ? '👑 ' : ''}
+                  {p.nickname} {p.ready ? '✓' : ''} {p.connected ? '' : '(離線)'}
+                </Body>
+                {p.userId !== me?.userId && (
+                  <Button
+                    kind="secondary"
+                    label={muted.has(p.userId) ? '取消靜音' : '靜音表情'}
+                    accessibilityHint={`只影響你的畫面，不影響 ${p.nickname} 的比賽`}
+                    onPress={() => toggleMute(p.userId)}
+                  />
+                )}
+              </Row>
             ))}
             {lobby.kind === 'ROOM' && ticket.code && ticket.inviteUrl && (
               <Button label="邀請朋友" kind="secondary" onPress={() => shareInvite(ticket.code!, ticket.inviteUrl!)} />

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jaccard, validateBank } from './validate';
+import { csvToAuthoring, parseCsv } from './csv';
 import samples from '../samples/sample-questions.json';
 
 const opts = { now: Date.parse('2026-12-10T00:00:00Z'), volatileDays: 30, stableDays: 365 };
@@ -97,5 +98,110 @@ describe('question bank validator', () => {
     const r = validateBank(samples as unknown[], opts);
     expect(r.errors).toBe(0);
     expect(r.issues.filter((i) => i.message.startsWith('UNVERIFIED')).length).toBe(r.questions.length);
+  });
+});
+
+describe('CSV importer', () => {
+  const header =
+    'key,fact_family,category,topics,difficulty,prompt_type,prompt,media_file,media_alt,media_license,media_holder,explanation,source_text,license,verified_at,reviewer,origin,mc_option_1,mc_option_2,mc_option_3,mc_option_4,mc_correct,text_canonical,text_aliases,text_negatives,ranked_eligible';
+  const row = (o: Partial<Record<string, string>> = {}) => {
+    const d: Record<string, string> = {
+      key: 'k1',
+      fact_family: 'f1',
+      category: 'geography',
+      topics: 'taiwan|mountain',
+      difficulty: 'EASY',
+      prompt_type: 'TEXT',
+      prompt: '"台灣最高的山峰是哪一座, 請作答？"',
+      media_file: '',
+      media_alt: '',
+      media_license: '',
+      media_holder: '',
+      explanation: '"說明 ""引號"" 測試"',
+      source_text: 'src',
+      license: 'CC-BY-4.0',
+      verified_at: '',
+      reviewer: '',
+      origin: 'HUMAN',
+      mc_option_1: '玉山',
+      mc_option_2: '雪山',
+      mc_option_3: '合歡山',
+      mc_option_4: '阿里山',
+      mc_correct: '1',
+      text_canonical: '玉山',
+      text_aliases: '玉山主峰',
+      text_negatives: '雪山',
+      ranked_eligible: 'false',
+      ...o,
+    };
+    return header
+      .split(',')
+      .map((h) => d[h]!)
+      .join(',');
+  };
+
+  it('parses quotes, commas, doubled quotes, BOM and CRLF', () => {
+    expect(parseCsv('\uFEFFa,"b,c","d""e"\r\n1,2,3\r\n')).toEqual([
+      ['a', 'b,c', 'd"e'],
+      ['1', '2', '3'],
+    ]);
+    expect(() => parseCsv('a,"b')).toThrow(/unterminated/);
+  });
+
+  it('maps a row to the authoring schema and validates it', () => {
+    const c = csvToAuthoring(`${header}\n${row()}\n`);
+    expect(c.errors).toEqual([]);
+    const r = validateBank(c.records, { now: Date.parse('2026-12-01'), volatileDays: 30, stableDays: 365 });
+    expect(r.errors).toBe(0);
+    expect(r.questions[0]).toMatchObject({
+      prompt: '台灣最高的山峰是哪一座, 請作答？',
+      explanation: '說明 "引號" 測試',
+      topics: ['taiwan', 'mountain'],
+      mc: { correctIndex: 0 },
+      text: { canonical: '玉山', aliases: ['玉山主峰'], negatives: ['雪山'] },
+    });
+    expect(r.issues.some((i) => i.message.startsWith('UNVERIFIED'))).toBe(true);
+  });
+
+  it('rejects unknown/missing columns, bad mc_correct and duplicate keys', () => {
+    expect(
+      csvToAuthoring('key,foo\nk,1\n')
+        .errors.map((e) => e.message)
+        .join(),
+    ).toMatch(/unknown columns: foo/);
+    expect(csvToAuthoring(`${header}\n${row({ mc_correct: '5' })}\n`).errors[0]!.message).toMatch(/1–4/);
+    expect(csvToAuthoring(`${header}\n${row()}\n${row()}\n`).errors[0]!.message).toMatch(/duplicate key/);
+  });
+
+  it('blocks unverified, AI-draft and placeholder rows from ranked pools', () => {
+    const now = { now: Date.parse('2026-12-01'), volatileDays: 30, stableDays: 365 };
+    const unverified = validateBank(csvToAuthoring(`${header}\n${row({ ranked_eligible: 'true' })}\n`).records, now);
+    expect(unverified.issues.map((i) => i.message)).toContain('rankedEligible requires verifiedAt and reviewer');
+    const ai = validateBank(
+      csvToAuthoring(
+        `${header}\n${row({ origin: 'AI_DRAFT', ranked_eligible: 'true', verified_at: '2026-11-30', reviewer: 'r' })}\n`,
+      ).records,
+      now,
+    );
+    expect(ai.issues.map((i) => i.message)).toContain('AI_DRAFT questions can never be ranked-eligible');
+    const ph = validateBank(
+      csvToAuthoring(`${header}\n${row({ origin: 'PLACEHOLDER', verified_at: '2026-11-30', reviewer: 'r' })}\n`)
+        .records,
+      now,
+    );
+    expect(ph.issues.map((i) => i.message)).toContain('PLACEHOLDER questions cannot be marked verified');
+  });
+
+  it('requires media for IMAGE prompts and rejects alt text that leaks the answer', () => {
+    const now = { now: 0, volatileDays: 30, stableDays: 365 };
+    const noMedia = validateBank(csvToAuthoring(`${header}\n${row({ prompt_type: 'IMAGE' })}\n`).records, now);
+    expect(noMedia.issues.map((i) => i.message).join()).toMatch(/IMAGE prompt needs media/);
+    const leak = validateBank(
+      csvToAuthoring(
+        `${header}\n${row({ prompt_type: 'IMAGE_TEXT', prompt: '這座山是哪一座？', media_file: 'img/a.webp', media_alt: '玉山的照片', media_license: 'CC-BY', media_holder: 'x' })}\n`,
+      ).records,
+      now,
+    );
+    expect(leak.issues.map((i) => i.message)).toContain('image alt text contains the answer');
   });
 });

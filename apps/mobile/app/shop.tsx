@@ -9,6 +9,8 @@ import Purchases from 'react-native-purchases';
 import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui';
 import { api, errorText, newKey } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
+import { amount, type ResourceId } from '../src/lib/remote-config.logic';
+import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 
 interface Shop {
@@ -36,6 +38,7 @@ async function ensureRevenueCat(userId: string) {
 }
 
 export default function ShopScreen() {
+  const disp = useDisplay((x) => x.display);
   const qc = useQueryClient();
   const me = useSession((s) => s.me);
   const shop = useQuery({ queryKey: ['shop'], queryFn: () => api<Shop>('/v1/shop') });
@@ -74,7 +77,7 @@ export default function ShopScreen() {
       {confirm && (
         <Card>
           <Body>
-            確認以 {confirm.currency === 'coins' ? '🪙' : '💎'} {confirm.price} 購買「{confirm.name}」？
+            確認以 {amount(disp, confirm.currency as ResourceId, confirm.price)} 購買「{confirm.name}」？
           </Body>
           <Button
             label="確認購買"
@@ -119,7 +122,7 @@ export default function ShopScreen() {
           ) : (
             i.price && (
               <Button
-                label={`${i.currency === 'coins' ? '🪙' : '💎'} ${i.price}`}
+                label={amount(disp, i.currency as ResourceId, i.price)}
                 disabled={!shop.data?.purchasesEnabled}
                 onPress={async () => {
                   try {
@@ -137,14 +140,14 @@ export default function ShopScreen() {
           )}
         </Card>
       ))}
-      <Title>鑽石</Title>
-      <Body muted>鑽石只用於外觀與復活；所有遊戲獎勵規則與付費無關。</Body>
+      <Title>{disp.resources.displayNames.gems}</Title>
+      <Body muted>{disp.resources.displayNames.gems}只用於外觀與復活；所有遊戲獎勵規則與付費無關。</Body>
       {shop.data?.gemPacks
         .filter((g) => g.platform === platform)
         .map((g) => (
           <Button
             key={g.product_id}
-            label={`💎 ${g.gems}`}
+            label={amount(disp, 'gems', g.gems)}
             onPress={() => buyGems(g.product_id)}
             disabled={!shop.data?.purchasesEnabled}
           />

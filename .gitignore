@@ -3,6 +3,7 @@ dist/
 coverage/
 .wrangler/
 .expo/
+.local-dev/
 *.log
 .DS_Store
 .env

@@ -1,0 +1,3 @@
+key,fact_family,category,topics,difficulty,prompt_type,prompt,media_file,media_alt,media_license,media_holder,media_source_url,explanation,source_text,source_url,license,volatile,verified_at,reviewer,origin,locale,mc_option_1,mc_option_2,mc_option_3,mc_option_4,mc_correct,text_canonical,text_aliases,text_negatives,text_profile,ranked_eligible
+csv-001,tw-highest-peak,geography,taiwan,EASY,TEXT,台灣最高的山峰是哪一座？,,,,,,"玉山主峰是台灣最高峰（PLACEHOLDER，未查證）。",待查證：政府公開資料,,TBD,false,,,PLACEHOLDER,zh-TW,玉山,雪山,合歡山,阿里山,1,玉山,玉山主峰,雪山,default-v1,false
+csv-002,largest-planet,science,,EASY,TEXT,"太陽系中體積最大的行星是哪一顆？",,,,,,"木星是太陽系最大的行星（PLACEHOLDER，未查證）。",待查證：天文教科書,,TBD,false,,,PLACEHOLDER,zh-TW,木星,土星,地球,海王星,1,木星,,土星,default-v1,false

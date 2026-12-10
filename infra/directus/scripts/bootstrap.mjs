@@ -1,46 +1,57 @@
 // Create the CMS collections (schema/collections.json) and the staff-link field in a fresh Directus.
-// Usage: DIRECTUS_URL=http://127.0.0.1:8055 DIRECTUS_TOKEN=<admin static token> node infra/directus/scripts/bootstrap.mjs
+// Set DIRECTUS_URL and either DIRECTUS_TOKEN or the local DIRECTUS_ADMIN_EMAIL/DIRECTUS_ADMIN_PASSWORD.
 // Idempotent: existing collections/fields are kept; fields missing from an existing collection are added. Roles/policies are applied by the Owner per schema/roles.json.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const url = process.env.DIRECTUS_URL ?? 'http://127.0.0.1:8055';
-const token = process.env.DIRECTUS_TOKEN;
+let token = process.env.DIRECTUS_TOKEN;
+if (!token && process.env.DIRECTUS_ADMIN_EMAIL && process.env.DIRECTUS_ADMIN_PASSWORD) {
+  const response = await fetch(`${url}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: process.env.DIRECTUS_ADMIN_EMAIL, password: process.env.DIRECTUS_ADMIN_PASSWORD }),
+  });
+  if (!response.ok) throw new Error(`Directus admin login failed (HTTP ${response.status})`);
+  token = (await response.json()).data.access_token;
+}
 if (!token) {
-  console.error('Set DIRECTUS_TOKEN (an admin static token; never commit it).');
+  console.error('Set DIRECTUS_TOKEN or local administrator credentials.');
   process.exit(1);
 }
 const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 const collections = JSON.parse(readFileSync(resolve(import.meta.dirname, '../schema/collections.json'), 'utf8'));
-const existing = new Set(
-  ((await (await fetch(`${url}/collections`, { headers: h })).json()).data ?? []).map((c) => c.collection),
-);
+async function directus(path, method = 'GET', body) {
+  const response = await fetch(`${url}${path}`, { method, headers: h, body: body && JSON.stringify(body) });
+  if (!response.ok)
+    throw new Error(`Directus ${method} ${path} failed (HTTP ${response.status}): ${await response.text()}`);
+  return (await response.json()).data;
+}
+
+const existing = new Set((await directus('/collections')).map((c) => c.collection));
 for (const c of collections) {
   if (existing.has(c.collection)) {
     // add fields introduced after the collection was first created (never alters or drops existing fields)
-    const have = new Set(
-      ((await (await fetch(`${url}/fields/${c.collection}`, { headers: h })).json()).data ?? []).map((f) => f.field),
-    );
+    const have = new Set((await directus(`/fields/${c.collection}`)).map((f) => f.field));
     const missing = (c.fields ?? []).filter((f) => !have.has(f.field));
     for (const f of missing) {
-      const res = await fetch(`${url}/fields/${c.collection}`, { method: 'POST', headers: h, body: JSON.stringify(f) });
-      console.log(
-        `${res.ok ? '+' : '!'} ${c.collection}.${f.field}${res.ok ? '' : ` ${res.status} ${await res.text()}`}`,
-      );
+      await directus(`/fields/${c.collection}`, 'POST', f);
+      console.log(`+ ${c.collection}.${f.field}`);
     }
     console.log(`= ${c.collection}${missing.length ? ` (+${missing.length} fields)` : ''}`);
     continue;
   }
-  const res = await fetch(`${url}/collections`, { method: 'POST', headers: h, body: JSON.stringify(c) });
-  console.log(`${res.ok ? '+' : '!'} ${c.collection}${res.ok ? '' : ` ${res.status} ${await res.text()}`}`);
+  await directus('/collections', 'POST', c);
+  console.log(`+ ${c.collection}`);
 }
-const f = await fetch(`${url}/fields/directus_users`, {
-  method: 'POST',
-  headers: h,
-  body: JSON.stringify({
+const userFields = await directus('/fields/directus_users');
+if (!userFields.some((field) => field.field === 'ka_staff_id')) {
+  await directus('/fields/directus_users', 'POST', {
     field: 'ka_staff_id',
     type: 'uuid',
     meta: { note: 'Game staff id (ops.staff.user_id) used for admin actions', readonly: false },
-  }),
-});
-console.log(f.ok ? '+ directus_users.ka_staff_id' : '= directus_users.ka_staff_id');
+  });
+  console.log('+ directus_users.ka_staff_id');
+}
+const roles = await directus('/roles?fields=name');
+console.log(`Directus administrator access verified. Roles present: ${roles.map((role) => role.name).join(', ')}`);

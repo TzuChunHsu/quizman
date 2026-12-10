@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFont } from '../state/text-scale';
 import { colors, font, radius, space } from '../theme';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
@@ -18,15 +19,17 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
 }
 
 export function Title({ children }: { children: ReactNode }) {
+  const f = useFont(font.title);
   return (
-    <Text style={styles.title} accessibilityRole="header">
+    <Text style={[styles.title, f]} accessibilityRole="header">
       {children}
     </Text>
   );
 }
 
 export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: object }) {
-  return <Text style={[styles.body, muted && { color: colors.inkMuted }, style]}>{children}</Text>;
+  const f = useFont(font.body, 24);
+  return <Text style={[styles.body, f, muted && { color: colors.inkMuted }, style]}>{children}</Text>;
 }
 
 export function Button({
@@ -46,6 +49,7 @@ export function Button({
 }) {
   const bg = kind === 'primary' ? colors.ink : kind === 'danger' ? colors.red : 'transparent';
   const fg = kind === 'secondary' ? colors.ink : colors.white;
+  const f = useFont(font.body);
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,7 +62,7 @@ export function Button({
         { backgroundColor: bg, borderColor: colors.ink, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, f, { color: fg }]}>{label}</Text>}
     </Pressable>
   );
 }

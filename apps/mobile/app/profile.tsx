@@ -5,6 +5,7 @@ import { Alert, Switch, TextInput } from 'react-native';
 import { Banner, Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { signInWithProvider, supabase } from '../src/lib/supabase';
+import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSession, type Settings } from '../src/state/session';
 import { colors } from '../src/theme';
 
@@ -25,9 +26,10 @@ export default function Profile() {
   const qc = useQueryClient();
   const { me, settings, setSettings } = useSession();
   const [nick, setNick] = useState(me?.nickname ?? '');
+  const [support, setSupport] = useState('');
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
-  const patch = async (k: keyof Settings, v: boolean) => {
+  const patch = async (k: keyof Settings, v: boolean | number) => {
     const next = { ...settings, [k]: v };
     setSettings(next);
     try {
@@ -91,6 +93,17 @@ export default function Profile() {
             />
           </Row>
         ))}
+        <Body>文字大小</Body>
+        <Row style={{ flexWrap: 'wrap' }}>
+          {TEXT_SCALE_STEPS.map((t) => (
+            <Button
+              key={t.value}
+              label={t.label}
+              kind={(settings.textScale ?? 1) === t.value ? 'primary' : 'secondary'}
+              onPress={() => patch('textScale', t.value)}
+            />
+          ))}
+        </Row>
       </Card>
       {me?.isGuest && (
         <Card>
@@ -100,6 +113,11 @@ export default function Profile() {
             onPress={() => signInWithProvider('google').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
           />
           <Button
+            label="綁定 Facebook"
+            kind="secondary"
+            onPress={() => signInWithProvider('facebook').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
+          />
+          <Button
             label="綁定 Apple"
             kind="secondary"
             onPress={() => signInWithProvider('apple').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
@@ -107,19 +125,29 @@ export default function Profile() {
         </Card>
       )}
       <Card>
+        <Body>聯絡客服</Body>
+        <TextInput
+          value={support}
+          onChangeText={setSupport}
+          maxLength={2000}
+          multiline
+          placeholder="請描述問題"
+          accessibilityLabel="客服問題描述"
+          style={{ borderWidth: 1, borderColor: colors.rule, borderRadius: 8, padding: 10, minHeight: 80 }}
+        />
         <Button
-          label="聯絡客服"
+          label="送出"
           kind="secondary"
-          onPress={() =>
-            Alert.prompt?.(
-              '聯絡客服',
-              '請描述問題',
-              (text) =>
-                void api('/v1/support', { method: 'POST', body: { category: 'OTHER', message: text } }).then(() =>
-                  setMsg({ kind: 'success', text: '已送出' }),
-                ),
-            )
-          }
+          disabled={support.trim().length === 0}
+          onPress={async () => {
+            try {
+              await api('/v1/support', { method: 'POST', body: { category: 'OTHER', message: support.trim() } });
+              setSupport('');
+              setMsg({ kind: 'success', text: '已送出' });
+            } catch (e) {
+              setMsg({ kind: 'error', text: errorText(e) });
+            }
+          }}
         />
         <Button label="登出" kind="secondary" onPress={() => void supabase.auth.signOut()} />
         <Button

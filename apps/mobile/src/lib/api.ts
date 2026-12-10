@@ -7,6 +7,8 @@ import { APP_CONFIG } from './config';
 import { ServerClock } from './clock.logic';
 import { accessToken } from './supabase';
 import type { ApiEnvelope } from './types';
+import { resourceErrorText } from './remote-config.logic';
+import { useDisplay } from '../state/display';
 
 export class ApiError extends Error {
   constructor(
@@ -77,7 +79,6 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
 export function errorText(e: unknown): string {
   const code = e instanceof ApiError ? e.code : 'UNKNOWN';
   const map: Record<string, string> = {
-    INSUFFICIENT_PLAY_CREDIT: '入場券不足，稍等回復或到補給站兌換。',
     INSUFFICIENT_FUNDS: '餘額不足。',
     POOL_UNAVAILABLE: '題庫暫時不足，這個難度先休息一下。',
     ACTIVE_RUN_EXISTS: '你還有一場未完成的考試。',
@@ -87,7 +88,6 @@ export function errorText(e: unknown): string {
     CLIENT_TOO_OLD: '請更新 App 後再繼續。',
     GUEST_NOT_ALLOWED: '請先綁定帳號才能使用此功能。',
     DAILY_LIMIT: '今日次數已達上限。',
-    RESERVE_CAP: '備用入場券已滿。',
     PRICE_CHANGED: '價格已更新，請重新確認。',
     QUOTE_EXPIRED: '報價已過期，請重新確認。',
     ALREADY_OWNED: '你已擁有此物品。',
@@ -97,5 +97,7 @@ export function errorText(e: unknown): string {
     RATE_LIMITED: '操作太頻繁，請稍後。',
     NETWORK: '網路連線不穩，請稍後再試。',
   };
-  return map[code] ?? (e instanceof Error ? e.message : '發生錯誤');
+  return (
+    resourceErrorText(useDisplay.getState().display, code) ?? map[code] ?? (e instanceof Error ? e.message : '發生錯誤')
+  );
 }

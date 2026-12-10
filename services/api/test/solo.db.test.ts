@@ -107,6 +107,26 @@ describe('solo classic', () => {
     expect(again.body.error?.code).toBe('ACTIVE_RUN_EXISTS');
   });
 
+  it('persists a completed run in player history', async () => {
+    const tok = await token(h, uid());
+    let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    for (let i = 0; i < 5; i++) run = (await answer(tok, run, true)).result.run;
+    const finish = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('finish'),
+    });
+    expect(finish.status).toBe(200);
+
+    const history = await call(h, 'GET', '/v1/me/history', { token: tok });
+    expect(history.status, JSON.stringify(history.body.error)).toBe(200);
+    expect(history.body.data.runs).toMatchObject([
+      { run_id: run.runId, mode: 'CLASSIC', state: 'FINISHED', end_reason: 'QUIT', ended_at: expect.any(String) },
+    ]);
+    expect(Number(history.body.data.runs[0].score)).toBe(118);
+    expect(history.body.data.matches).toEqual([]);
+  });
+
   it('three wrong answers → revive offer → finish settles once', async () => {
     const tok = await token(h, uid());
     let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });

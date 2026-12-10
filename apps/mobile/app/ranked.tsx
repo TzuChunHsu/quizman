@@ -4,9 +4,11 @@ import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui'
 import { api, errorText } from '../src/lib/api';
 import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
+import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 
 export default function Ranked() {
+  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
@@ -68,12 +70,12 @@ export default function Ranked() {
       ) : (
         <Card>
           <Button
-            label={`選擇題${mode === 'MULTIPLE_CHOICE' ? ' ✓' : ''}`}
+            label={`${labels.MULTIPLE_CHOICE}${mode === 'MULTIPLE_CHOICE' ? ' ✓' : ''}`}
             kind={mode === 'MULTIPLE_CHOICE' ? 'primary' : 'secondary'}
             onPress={() => setMode('MULTIPLE_CHOICE')}
           />
           <Button
-            label={`填空題${mode === 'TEXT_ENTRY' ? ' ✓' : ''}`}
+            label={`${labels.TEXT_ENTRY}${mode === 'TEXT_ENTRY' ? ' ✓' : ''}`}
             kind={mode === 'TEXT_ENTRY' ? 'primary' : 'secondary'}
             onPress={() => setMode('TEXT_ENTRY')}
           />

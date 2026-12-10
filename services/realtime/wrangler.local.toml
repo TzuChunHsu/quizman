@@ -1,0 +1,16 @@
+# Local Windows development. The signed API calls use the Node API URL from --env-file.
+name = "ka-realtime-windows"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "MatchmakerDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO", "MatchmakerDO"]

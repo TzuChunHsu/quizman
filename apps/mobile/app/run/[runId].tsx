@@ -9,7 +9,9 @@ import { QuestionView } from '../../src/components/QuestionView';
 import { Banner, Body, Button, Card, Row, Screen, Stamp, Title } from '../../src/components/ui';
 import { api, errorText, newKey } from '../../src/lib/api';
 import { cue } from '../../src/lib/feedback';
+import { amount, eventText, isFever } from '../../src/lib/remote-config.logic';
 import type { PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
+import { useDisplay } from '../../src/state/display';
 import { colors } from '../../src/theme';
 
 interface AnswerResult {
@@ -17,9 +19,17 @@ interface AnswerResult {
   reveal: Reveal;
   run: RunDto;
   events: { type: string; [k: string]: unknown }[];
+  settlement: Settlement | null;
+}
+
+interface Settlement {
+  firstClearCoins?: number;
+  firstThreeStarCoins?: number;
+  xp?: number;
 }
 
 export default function RunScreen() {
+  const disp = useDisplay((x) => x.display);
   const { runId } = useLocalSearchParams<{ runId: string }>();
   const router = useRouter();
   const [run, setRun] = useState<RunDto | null>(null);
@@ -28,7 +38,7 @@ export default function RunScreen() {
   const [myOption, setMyOption] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [settlement, setSettlement] = useState<Record<string, unknown> | null>(null);
+  const [settlement, setSettlement] = useState<Settlement | null>(null);
   const finishKey = useRef(newKey());
   const reviveKey = useRef(newKey());
 
@@ -51,12 +61,16 @@ export default function RunScreen() {
     setResult(null);
     setMyOption(null);
     try {
-      const r = await api<{ run: RunDto; question: PublicQuestion }>(`/v1/solo/runs/${runId}/next`, {
-        method: 'POST',
-        body: { expectedRevision: run.revision },
-      });
+      const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
+        `/v1/solo/runs/${runId}/next`,
+        {
+          method: 'POST',
+          body: { expectedRevision: run.revision },
+        },
+      );
       setRun(r.run);
       setQuestion(r.question);
+      if (r.settlement) setSettlement(r.settlement);
     } catch (e) {
       setErr(errorText(e));
       await load();
@@ -84,8 +98,9 @@ export default function RunScreen() {
       });
       setResult(r);
       setRun(r.run);
+      if (r.settlement) setSettlement(r.settlement);
       cue(r.correct ? 'correct' : 'wrong');
-      if (r.run.classic && r.run.classic.streak >= 3 && r.correct) cue('fever');
+      if (r.run.classic && r.correct && isFever(disp, r.run.classic.streak)) cue('fever');
     } catch (e) {
       setErr(errorText(e)); // INVALID_ANSWER_PAYLOAD (e.g. empty text): question stays open
     }
@@ -95,10 +110,11 @@ export default function RunScreen() {
     if (!run) return;
     setBusy(true);
     try {
-      const r = await api<{ run: RunDto; settlement: Record<string, unknown> | null }>(
-        `/v1/solo/runs/${runId}/finish`,
-        { method: 'POST', body: { expectedRevision: run.revision }, idempotencyKey: finishKey.current },
-      );
+      const r = await api<{ run: RunDto; settlement: Settlement | null }>(`/v1/solo/runs/${runId}/finish`, {
+        method: 'POST',
+        body: { expectedRevision: run.revision },
+        idempotencyKey: finishKey.current,
+      });
       setRun(r.run);
       setSettlement(r.settlement);
     } catch (e) {
@@ -128,6 +144,8 @@ export default function RunScreen() {
 
   if (!run) return <Screen>{err ? <Banner kind="error" text={err} /> : <Body>載入中…</Body>}</Screen>;
 
+  const earnedCoins = (settlement?.firstClearCoins ?? 0) + (settlement?.firstThreeStarCoins ?? 0);
+
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -142,7 +160,9 @@ export default function RunScreen() {
             {'🤍'.repeat(Math.max(0, run.classic.lifeCap - run.classic.lives))}
           </Text>
         )}
-        <Text style={{ fontWeight: '800', color: colors.red }}>{run.score} 分</Text>
+        <Text style={{ fontWeight: '800', color: colors.red }}>
+          {run.topic ? `答對 ${run.topic.correct}` : `${run.score} 分`}
+        </Text>
       </Row>
       {err && <Banner kind="error" text={err} />}
 
@@ -161,7 +181,7 @@ export default function RunScreen() {
       )}
       {result && question && (
         <>
-          <Stamp ok={result.correct} />
+          {disp.ui.examStamp && <Stamp ok={result.correct} />}
           <QuestionView
             question={question}
             locked
@@ -170,19 +190,10 @@ export default function RunScreen() {
             onAnswerOption={() => undefined}
             onAnswerText={() => undefined}
           />
-          {result.events.map((e, i) => (
-            <Banner
-              key={i}
-              kind="success"
-              text={
-                e.type === 'CHECKPOINT'
-                  ? `寶箱！+${String(e.coins ?? 0)} 金幣`
-                  : e.type === 'LEVEL_CLEARED'
-                    ? '過關！'
-                    : e.type
-              }
-            />
-          ))}
+          {result.events.map((e, i) => {
+            const text = eventText(disp, e);
+            return text ? <Banner key={i} kind="success" text={text} /> : null;
+          })}
         </>
       )}
       {run.state === 'NEXT_READY' && (
@@ -193,21 +204,31 @@ export default function RunScreen() {
         <Card>
           <Title>要再戰一次嗎？</Title>
           <Body>
-            花費 💎 {run.revive.price} 恢復 {run.revive.restoresLives} 條命（剩餘 {run.revive.remaining} 次）
+            花費 {amount(disp, 'gems', run.revive.price ?? 0)} {disp.resources.displayNames.gems} 恢復{' '}
+            {run.revive.restoresLives} 條命（剩餘 {run.revive.remaining} 次）
           </Body>
-          {run.revive.price ? <Button label={`💎 ${run.revive.price} 復活`} onPress={revive} busy={busy} /> : null}
+          {run.revive.price ? (
+            <Button label={`${amount(disp, 'gems', run.revive.price)} 復活`} onPress={revive} busy={busy} />
+          ) : null}
           <Button label="交卷結算" kind="secondary" onPress={finish} busy={busy} />
         </Card>
       )}
 
       {run.state === 'FINISHED' && (
         <Card>
-          <Title>成績單</Title>
+          <Title>{disp.ui.reportCard ? '成績單' : '結算'}</Title>
           <Body>
-            總分 {run.score}　答對 {run.correct}
+            {run.topic
+              ? `答對 ${run.topic.correct}/${run.topic.questionCount}`
+              : `總分 ${run.score}　答對 ${run.correct}`}
           </Body>
           {run.topic && <Body>{'⭐'.repeat(run.topic.stars ?? 0)}</Body>}
-          {settlement && <Body muted>{JSON.stringify(settlement)}</Body>}
+          {earnedCoins > 0 && (
+            <Body>
+              獲得 {amount(disp, 'coins', earnedCoins)} {disp.resources.displayNames.coins}
+            </Body>
+          )}
+          {!!settlement?.xp && <Body>獲得 {settlement.xp} XP</Body>}
           <Button label="回首頁" onPress={() => router.replace('/')} />
         </Card>
       )}

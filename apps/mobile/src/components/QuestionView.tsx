@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import type { PublicQuestion, Reveal } from '../lib/types';
+import { useFont } from '../state/text-scale';
 import { colors, font, radius, space } from '../theme';
 import { Button } from './ui';
 
@@ -62,6 +63,8 @@ export function QuestionView({
   const [text, setText] = useState('');
   const composing = useRef(false);
   const disabled = locked || !!reveal || remaining <= 0;
+  const fPrompt = useFont(font.title - 2, 30);
+  const fBody = useFont(font.body, 24);
 
   return (
     <View style={{ gap: space.md }}>
@@ -76,7 +79,7 @@ export function QuestionView({
             contentFit="contain"
           />
         )}
-        {q.promptText ? <Text style={styles.prompt}>{q.promptText}</Text> : null}
+        {q.promptText ? <Text style={[styles.prompt, fPrompt]}>{q.promptText}</Text> : null}
         {q.answerMode === 'TEXT_ENTRY' && (q.categoryLabel || q.lengthHint) ? (
           <Text style={styles.hint}>
             {q.categoryLabel ? `類型：${q.categoryLabel}　` : ''}
@@ -111,7 +114,7 @@ export function QuestionView({
               style={[styles.option, { borderColor: border }]}
             >
               <Text style={styles.optionKey}>{'ABCD'[i]}</Text>
-              <Text style={styles.optionText}>{o.text}</Text>
+              <Text style={[styles.optionText, fBody]}>{o.text}</Text>
               {reveal && isCorrect ? (
                 <Text style={{ color: colors.green, fontWeight: '800' }}>◯</Text>
               ) : reveal && isMine ? (
@@ -153,8 +156,8 @@ export function QuestionView({
 
       {reveal && (
         <View style={styles.reveal}>
-          {reveal.officialAnswer ? <Text style={styles.prompt}>正解：{reveal.officialAnswer}</Text> : null}
-          {reveal.explanation ? <Text style={styles.body}>{reveal.explanation}</Text> : null}
+          {reveal.officialAnswer ? <Text style={[styles.prompt, fPrompt]}>正解：{reveal.officialAnswer}</Text> : null}
+          {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
           {reveal.source.text ? <Text style={styles.hint}>出處：{reveal.source.text}</Text> : null}
         </View>
       )}

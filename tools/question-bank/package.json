@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "validate": "tsx src/cli.ts"
+    "validate": "tsx src/cli.ts",
+    "import-csv": "tsx src/import-csv.ts"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",
