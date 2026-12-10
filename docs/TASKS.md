@@ -90,31 +90,31 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T04 — Rooms & realtime
 
-| ID     | Status  | Notes                                                                                                                         |
-| ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| T04-01 | Built   | WS schemas, 60 s tickets, 6-char codes, hashed invite secret, rate limits                                                     |
-| T04-02 | Built   | RoomDO state machine, 2–12, ready/start, settings lock, host transfer, TTL                                                    |
-| T04-03 | Defect  | Hibernation, checkpoints, alarms; state reloaded after wake (KI-EMU-02); update forwarded before durable save (KI-REV-03)     |
-| T04-04 | Built   | Shared start, QUESTION/ACK/LOCKED/REVEAL, first valid answer, no early key                                                    |
-| T04-05 | Partial | Settlement inbox, unique match id, retry with canonical hash; dead-letter alerting needs monitoring                           |
-| T04-06 | Partial | Lobby UI, share link, `/r/:code` page + AASA/assetlinks; real Universal/App Links need domain + builds                        |
-| T04-07 | Partial | `POST /v1/rooms/{id}/ticket` renews tickets for members; client applies full snapshots; ranked queue renewal open (KI-EMU-04) |
-| T04-08 | Built   | Friend reward rules, valid-match ratio, 50/day cap, rematch limit                                                             |
-| T04-09 | Built   | 6 emotes, cooldown, cap, block/report, per-player mute in the lobby                                                           |
-| T04-10 | Partial | High-entropy invite token, TTL, socket replacement on reconnect, payload limits                                               |
+| ID     | Status  | Notes                                                                                                                                                                           |
+| ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T04-01 | Built   | WS schemas, 60 s tickets, 6-char codes, hashed invite secret, rate limits                                                                                                       |
+| T04-02 | Built   | RoomDO state machine, 2–12, ready/start, settings lock, host transfer, TTL                                                                                                      |
+| T04-03 | Defect  | Hibernation, checkpoints, alarms; state reloaded after wake (KI-EMU-02); update forwarded before durable save (KI-REV-03)                                                       |
+| T04-04 | Built   | Shared start, QUESTION/ACK/LOCKED/REVEAL, first valid answer, no early key                                                                                                      |
+| T04-05 | Partial | Settlement inbox, unique match id, retry with canonical hash; dead-letter alerting needs monitoring                                                                             |
+| T04-06 | Partial | Lobby UI, share link, `/r/:code` page + AASA/assetlinks; real Universal/App Links need domain + builds                                                                          |
+| T04-07 | Partial | Session-bound room and queue ticket renewal, room snapshots, and durable reconnect state implemented in the Phase 2 proposal. Device and staged eviction evidence remains open. |
+| T04-08 | Built   | Friend reward rules, valid-match ratio, 50/day cap, rematch limit                                                                                                               |
+| T04-09 | Built   | 6 emotes, cooldown, cap, block/report, per-player mute in the lobby                                                                                                             |
+| T04-10 | Partial | High-entropy invite token, TTL, socket replacement on reconnect, payload limits                                                                                                 |
 
 ## T05 — Ranked
 
-| ID     | Status  | Notes                                                                                                                 |
-| ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
-| T05-01 | Defect  | MatchmakerDO, widening, cancel, no bots; pairing ignores hours/season, handoff on failed reservation (KI-REV-02)      |
-| T05-02 | Built   | 10-question rules, speed buckets, combo/climax, boundary tests                                                        |
-| T05-03 | Built   | Elo, K32, one transaction, season bound at start, soft reset                                                          |
-| T05-04 | Built   | Forfeit, no-show, void → no rating change, idempotent settlement                                                      |
-| T05-05 | Partial | Ranked screens; result breakdown polish                                                                               |
-| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guest/banned filtering only on `proposal/v15-room-rules` (KI-RULE-01) |
-| T05-07 | Defect  | Simulation misses the 5 pp gate at 600 ms (KI-FAIR-01); needs ADR 0009 decision and real-network tests                |
-| T05-08 | Built   | Rulesets per answer mode, tier thresholds, season rollover job                                                        |
+| ID     | Status  | Notes                                                                                                                                                                                     |
+| ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T05-01 | Partial | Phase 2 re-checks queue hours and season, commits both activity locks, and recovers the same handoff. Local tests passed. Owner approval and staged verification remain open (KI-REV-02). |
+| T05-02 | Built   | 10-question rules, speed buckets, combo/climax, boundary tests                                                                                                                            |
+| T05-03 | Built   | Elo, K32, one transaction, season bound at start, soft reset                                                                                                                              |
+| T05-04 | Built   | Forfeit, no-show, void → no rating change, idempotent settlement                                                                                                                          |
+| T05-05 | Partial | Ranked screens; result breakdown polish                                                                                                                                                   |
+| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guest/banned filtering only on `proposal/v15-room-rules` (KI-RULE-01)                                                                     |
+| T05-07 | Defect  | Simulation misses the 5 pp gate at 600 ms (KI-FAIR-01); needs ADR 0009 decision and real-network tests                                                                                    |
+| T05-08 | Built   | Rulesets per answer mode, tier thresholds, season rollover job                                                                                                                            |
 
 ## T06 — Shop & live ops
 
@@ -172,16 +172,16 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Built                   | T02A-V13-02, T02B-V13-02, T03-V13-04, T02A-V14-02                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Partial                 | T01-V13-01, T01-V13-02, T00-V13-01, T00-V13-02, T00-V13-03, T02A-V13-01, T02B-V13-01, T02B-V13-03, T03-V13-01, T03-V141-01, T03-V13-02, T03-V13-03, T04-V13-01, T05-V13-01, T06-V13-01, T08-V13-01, T00-V14-01, T00-V14-02, T02A-V14-01, T02A-V14-03, T02B-V14-01, T03-V14-01, T04-V14-01, T05-V14-01, T05-V14-02, T06-V14-01, T00-V15-01, T01-V15-01, T02A-V15-01, T02B-V15-01, T03-V15-01, T04-V15-01, T06-V15-01, T07-V15-01, T06-11, T06-12, T07-07, T08-12 |
-| Defect                  | T05-V15-01 (KI-REV-02)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Partial                 | T05-V15-01 (Phase 2 pairing tested locally; Owner approval, device and rollout checks open)                                                                                                                                                                                                                                                                                                                                                                     |
 | Built, not verified     | T01-V14-01 (IME on devices, KI-UX-03)                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Owner/External          | T07-V13-01, T08-V13-02, T09-V13-01, T08-V14-01, T09-V14-01, T00-V15-02, T08-V15-01, T09-V15-01, T08-11, T09-07                                                                                                                                                                                                                                                                                                                                                  |
 | Not started (P1, gated) | T06-08, T06-09, T06-10, T07-08, T08-10, T10-01, T10-V15-01                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Next code work (priority order)
 
-1. KI-REV-02 matchmaker: re-check hours and season at pairing; hand off only after the reservation and room init succeed.
+1. Review ADR 0015 for the locally tested KI-REV-02 and KI-EMU-04 proposal. Verify the device and rollout gates.
 2. KI-REV-03 server side: persist room state before forwarding updates, and the terminal state with settlement.
-   KI-EMU-04: ticket renewal while waiting in the ranked queue.
+   Verify reconnect and staged hibernation with real devices.
 3. KI-REV-01 publication version identity, with a two-release regression test.
 4. KI-REV-05 refund-before-purchase ordering; official offer-code entry in the app.
 5. KI-REV-07 / KI-CFG-06 readiness and candidate filters (quotas, validity window, verification age).

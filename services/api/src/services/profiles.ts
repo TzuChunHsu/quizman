@@ -9,6 +9,7 @@ import type { Sql, TxSql } from '@ka/db';
 import { levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import type { AuthUser } from '../lib/auth';
+import { forceEndLock } from './activity-lock';
 import { creditProjection, ensureCreditState, policyFrom } from './credits';
 import { activeSeason } from './settlement';
 import { balances, ensureWallets } from './wallet';
@@ -167,7 +168,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
 export async function requestDeletion(tx: TxSql, userId: string, now: number) {
   await tx`UPDATE game.profiles SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', settings = '{}'::jsonb WHERE user_id = ${userId} AND deleted_at IS NULL`;
   await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
-  await tx`DELETE FROM game.activity_reservations WHERE user_id = ${userId}`;
+  await forceEndLock(tx, userId, 'account deleted', 'player', now);
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;
   return { status: 'PENDING' as const };
 }

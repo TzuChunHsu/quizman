@@ -18,6 +18,7 @@ export interface RealtimeClient {
     roomId: string;
     userId: string;
   }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
+  leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
 }
 
 /** Read-only access to approved media objects (R2 in production, in-memory in tests). */

@@ -1,7 +1,7 @@
 /**
  * Match/queue WebSocket client. The scoped ticket travels in Sec-WebSocket-Protocol (not the URL).
  * On reconnect it sends RESUME{lastSeq}; the server replies with a SNAPSHOT (never revealing answers early).
- * Tickets live 60 s, so before each reconnect the socket asks `renew` for a fresh one (POST /v1/rooms/{id}/ticket);
+ * Connection tickets are single-use, so before each reconnect the socket asks `renew` for a fresh room or queue ticket;
  * a refusal (not a member any more, room closed) stops reconnecting instead of retrying a dead ticket forever.
  */
 import * as Crypto from 'expo-crypto';

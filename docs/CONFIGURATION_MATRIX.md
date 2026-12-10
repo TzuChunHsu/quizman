@@ -73,7 +73,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps).
 | `topic.firstThreeStarCoins.HARD` | `75` | integer 0…1000 | ka_config#topic | Content/Finance | new ruleset/board version | server+app: topic.ts, solo.ts, [runId].tsx | READ |
 | `topic.enabledAnswerModesDefault.MULTIPLE_CHOICE` | `true` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | — | NOT READ (KI-CFG-01) |
 | `topic.enabledAnswerModesDefault.TEXT_ENTRY` | `false` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | — | NOT READ (KI-CFG-01) |
-| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: classic.ts, pvp.ts, internal.ts, player.ts +19 | READ |
+| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +20 | READ |
 | `pvp.mc.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.mc.answerTimeMs` | `15000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.mc.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -84,7 +84,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps).
 | `pvp.mc.climaxTenths` | `[15,20]` | array len 0…3 of integer 10…20 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts, room-core.ts | READ |
 | `pvp.mc.climaxAppliesTo` | `"BASE_AND_SPEED"` | BASE_AND_SPEED / BASE_ONLY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts | READ |
 | `pvp.mc.speedEnabled` | `true` | boolean | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, room-core.ts, [roomId].tsx +1 | READ |
-| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: classic.ts, pvp.ts, internal.ts, player.ts +19 | READ |
+| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +20 | READ |
 | `pvp.text.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.text.answerTimeMs` | `20000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.text.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -223,9 +223,9 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps).
 | `leaderboard.pageSize` | `50` | integer 10…100 | ka_config#leaderboard | Ops | next request after activation | server: public.ts | READ |
 | `flags.purchases` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `flags.revive` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: classic.ts, player.ts, content.ts, solo.ts +1 | READ |
-| `flags.ranked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: guards.ts, matches.ts, plans.ts, releases.ts +1 | READ |
+| `flags.ranked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: guards.ts, matches.ts, plans.ts, releases.ts +2 | READ |
 | `flags.rankedText` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: guards.ts | READ |
-| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: tasks.ts, guards.ts, internal.ts, matches.ts | READ |
+| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: tasks.ts, guards.ts, internal.ts, activity-lock.ts +1 | READ |
 | `flags.emotes` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: room-core.ts, [roomId].tsx | READ |
 | `flags.officialOffers` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, releases.ts | READ |
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |

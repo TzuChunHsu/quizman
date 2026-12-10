@@ -2,7 +2,7 @@
  * Rooms, ranked queue tickets, frozen match plans, idempotent settlement and leaderboards (T04-01..08, T05-01..06).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { canonicalJson, sha256, verifyToken } from '@ka/shared';
+import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
@@ -85,22 +85,38 @@ describe('rooms', () => {
 });
 
 describe('reconnect tickets', () => {
-  it('renews a 60 s ticket only for players the room itself lists as members', async () => {
-    const roomId = '00000000-0000-4000-8000-0000000000aa';
+  it('renews a 30 s ticket only for a room member with the original activity lock and session', async () => {
     const member = uid();
     const outsider = uid();
+    const bearer = await token(h, member);
+    const created = await call(h, 'POST', '/v1/rooms', {
+      token: bearer,
+      body: {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: [topicId],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 4,
+      },
+    });
+    expect(created.status, JSON.stringify(created.body.error)).toBe(201);
+    const { roomId } = created.body.data;
     h.realtimeMembers.set(roomId, new Set([member]));
 
-    const ok = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, { token: await token(h, member) });
+    const ok = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, { token: bearer });
     expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
     expect(ok.body.data.ws.url).toBe(`ws://rt.test/rooms/${roomId}/ws`);
-    const claims = await verifyToken<{ sub: string; kind: string; ref: string; exp: number }>(
-      SECRETS.ticket,
-      ok.body.data.ws.ticket,
-      h.clock.now(),
-    );
-    expect(claims).toMatchObject({ sub: member, kind: 'ROOM', ref: roomId });
-    expect(claims!.exp - h.clock.now()).toBe(60_000);
+    const claims = await verifyToken<WsTicketClaims>(SECRETS.ticket, ok.body.data.ws.ticket, h.clock.now());
+    const original = await verifyToken<WsTicketClaims>(SECRETS.ticket, created.body.data.ws.ticket, h.clock.now());
+    expect(claims).toMatchObject({ sub: member, sid: member, lid: original!.lid, kind: 'ROOM', ref: roomId });
+    expect(claims!.exp - h.clock.now()).toBe(30_000);
+    expect(claims!.jti).not.toBe(original!.jti);
+
+    const otherSession = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, {
+      token: await token(h, member, { sessionId: uid() }),
+    });
+    expect(otherSession.body.error?.code).toBe('FORBIDDEN');
 
     const no = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, { token: await token(h, outsider) });
     expect(no.body.error?.code).toBe('FORBIDDEN');
@@ -108,6 +124,29 @@ describe('reconnect tickets', () => {
 
     const bad = await call(h, 'POST', '/v1/rooms/not-a-uuid/ticket', { token: await token(h, member) });
     expect(bad.body.error?.code).toBe('VALIDATION_FAILED');
+
+    const leaveLobby = h.deps.realtime.leaveRoom;
+    h.deps.realtime.leaveRoom = async () => ({ phase: 'QUESTION' });
+    try {
+      const activeLeave = await call(h, 'POST', `/v1/rooms/${roomId}/leave`, { token: bearer });
+      expect(activeLeave.body.data).toEqual({ left: true });
+      // The room has started, but its match activation has not reached the database yet.
+      expect(await h.admin`SELECT state FROM game.activity_reservations WHERE lock_id = ${claims!.lid}`).toEqual([
+        { state: 'LOBBY' },
+      ]);
+    } finally {
+      h.deps.realtime.leaveRoom = leaveLobby;
+    }
+    const left = await call(h, 'POST', `/v1/rooms/${roomId}/leave`, { token: bearer });
+    expect(left.body.data).toEqual({ left: true });
+    const stale = await signedCall(
+      h,
+      'POST',
+      '/internal/activity-locks/validate',
+      { userId: member, sessionId: member, lockId: claims!.lid, refId: roomId, answerMode: 'MULTIPLE_CHOICE' },
+      SECRETS.serviceSigning,
+    );
+    expect(stale.body.error?.code).toBe('FORBIDDEN');
   });
 });
 
@@ -115,6 +154,7 @@ describe('ranked', () => {
   it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and Elo-symmetric', async () => {
     const a = uid();
     const b = uid();
+    const locks = [];
     for (const u of [a, b]) {
       const t = await call(h, 'POST', '/v1/matchmaking/tickets', {
         token: await token(h, u),
@@ -122,8 +162,26 @@ describe('ranked', () => {
       });
       expect(t.status, JSON.stringify(t.body.error)).toBe(201);
       expect(t.body.data.rating).toBe(1000);
+      const claims = await verifyToken<WsTicketClaims>(SECRETS.ticket, t.body.data.ws.ticket, h.clock.now());
+      locks.push({ userId: u, lockId: claims!.lid, sessionId: claims!.sid });
     }
     const matchId = uid();
+    const state = await signedCall(
+      h,
+      'POST',
+      '/internal/activity-locks/ranked-state',
+      { answerMode: 'MULTIPLE_CHOICE' },
+      SECRETS.serviceSigning,
+    );
+    const { seasonId, releaseId } = state.body.data;
+    const handoff = await signedCall(
+      h,
+      'POST',
+      '/internal/activity-locks/match',
+      { matchId, seasonId, releaseId, answerMode: 'MULTIPLE_CHOICE', players: locks },
+      SECRETS.serviceSigning,
+    );
+    expect(handoff.body.data).toEqual({ ok: true });
     // CMS secret must not work for DO endpoints
     const wrong = await signedCall(
       h,
@@ -173,8 +231,18 @@ describe('ranked', () => {
     const summaryHash = await sha256(canonicalJson(req));
     const s1 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
     expect(s1.status, JSON.stringify(s1.body.error)).toBe(200);
+    const released = await h.admin`SELECT state FROM game.activity_reservations WHERE match_id = ${matchId}`;
+    expect(released).toEqual([{ state: 'COMPLETED' }, { state: 'COMPLETED' }]);
+    const newQueue = await call(h, 'POST', '/v1/matchmaking/tickets', {
+      token: await token(h, a),
+      body: { answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(newQueue.status).toBe(201);
     const s2 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
     expect(s2.body.data.replayed).toBe(true);
+    expect(await h.admin`SELECT state FROM game.activity_reservations WHERE user_id = ${a}`).toEqual([
+      { state: 'MATCHMAKING' },
+    ]);
     const tampered = { ...req, players: [{ ...req.players[0]!, total: 9999 }, req.players[1]!] };
     const s3 = await signedCall(
       h,

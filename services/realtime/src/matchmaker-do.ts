@@ -1,136 +1,317 @@
-/**
- * Ranked matchmaker Durable Object — one instance per answer mode (idFromName(mode)).
- * Queue logic is pure (matchmaker-core.ts, config.matchmaking). On a pair it primes a RANKED Room DO with both
- * expected players, then sends each player MATCH_FOUND with a short-lived ROOM ticket and closes the queue socket.
- */
-import { signToken, WS_PROTOCOL_VERSION, type GameConfig } from '@ka/shared';
-import { activeConfig, apiCall, type RealtimeEnv } from './api-client';
-import { dequeue, emptyQueue, enqueue, matchTick, nextQueueAlarm, type QueueState } from './matchmaker-core';
+/** One ranked queue per answer mode. The API owns season, schedule and activity locks. */
+import { ClientMessageZ, issueWsTicket, WS_MAX_INBOUND_BYTES, WS_PROTOCOL_VERSION, type GameConfig } from '@ka/shared';
+import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
+import {
+  dequeue,
+  emptyQueue,
+  enqueue,
+  matchTick,
+  nextQueueAlarm,
+  type Pairing,
+  type QueueState,
+  type QueueTicket,
+} from './matchmaker-core';
+import { doTicketStore, TicketGuard } from './ticket-guard';
 
-const protocolHeader = (req: Request): HeadersInit =>
-  (req.headers.get('Sec-WebSocket-Protocol') ?? '').includes('ka.v1') ? { 'Sec-WebSocket-Protocol': 'ka.v1' } : {};
+interface RankedState {
+  seasonId: string;
+  releaseId: string;
+  configHash: string;
+}
+
+interface Handoff extends Pairing, RankedState {
+  matchId: string;
+  retryUntil: number;
+}
+
+interface SavedQueue {
+  queue: QueueState;
+  pending: Handoff[];
+}
+
+type Attachment = Pick<QueueTicket, 'userId' | 'lockId' | 'sessionId'>;
+type Mode = QueueState['answerMode'];
+const RETRY_MS = 1_000;
+const QUEUE_RECHECK_MS = 15_000;
+const QUEUE_IDLE_MS = 10 * 60_000;
+const closedCodes = new Set(['QUEUE_CLOSED', 'MODE_DISABLED', 'MAINTENANCE']);
+const queueClosed = (error: ApiCallError) =>
+  (error.code !== null && closedCodes.has(error.code)) || error.details?.reason === 'NO_ACTIVE_SEASON';
+const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment | undefined;
 
 export class MatchmakerDO implements DurableObject {
-  private q: QueueState | null = null;
-  private seq = 0;
+  private saved: SavedQueue | undefined;
+  private work: Promise<unknown> = Promise.resolve();
+  private readonly guard: TicketGuard;
 
   constructor(
     private readonly ctx: DurableObjectState,
     private readonly env: RealtimeEnv,
-  ) {}
-
-  private async load(mode: QueueState['answerMode']): Promise<QueueState> {
-    if (!this.q) this.q = (await this.ctx.storage.get<QueueState>('queue')) ?? emptyQueue(mode);
-    return this.q;
+  ) {
+    this.guard = new TicketGuard(doTicketStore(ctx.storage));
   }
 
-  private send(ws: WebSocket, type: 'QUEUE_STATUS' | 'MATCH_FOUND' | 'ERROR', payload: unknown) {
-    this.seq++;
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.work.then(fn);
+    this.work = next.catch(() => undefined);
+    return next;
+  }
+
+  private async load(mode?: Mode) {
+    this.saved ??= await this.ctx.storage.get<SavedQueue>('queue-v2');
+    if (!this.saved && mode) this.saved = { queue: emptyQueue(mode), pending: [] };
+    return this.saved;
+  }
+
+  private async save(at?: number) {
+    const state = this.saved!;
+    await this.ctx.storage.transaction(async (tx) => {
+      await tx.put('queue-v2', state);
+      if (at !== undefined) await tx.setAlarm(at);
+      else await tx.deleteAlarm();
+    });
+  }
+
+  private send(ws: WebSocket, type: 'QUEUE_STATUS' | 'MATCH_FOUND' | 'ERROR', payload: unknown): boolean {
     try {
       ws.send(
-        JSON.stringify({
-          v: WS_PROTOCOL_VERSION,
-          type,
-          matchId: 'queue',
-          seq: this.seq,
-          serverTime: Date.now(),
-          payload,
-        }),
+        JSON.stringify({ v: WS_PROTOCOL_VERSION, type, matchId: 'queue', seq: 0, serverTime: Date.now(), payload }),
       );
+      return true;
     } catch {
-      /* closed */
+      return false;
     }
   }
 
-  async fetch(req: Request): Promise<Response> {
-    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
-    const mode = req.headers.get('X-KA-Mode') as QueueState['answerMode'];
-    const ticket = {
-      userId: req.headers.get('X-KA-User')!,
-      nickname: req.headers.get('X-KA-Nickname') ?? 'player',
-      rating: Number(req.headers.get('X-KA-Rating')),
-      seasonId: req.headers.get('X-KA-Season')!,
-    };
-    const pair = new WebSocketPair();
-    const [client, server] = [pair[0], pair[1]];
-    for (const old of this.ctx.getWebSockets(ticket.userId)) old.close(4000, 'replaced');
-    this.ctx.acceptWebSocket(server, [ticket.userId]);
-    server.serializeAttachment({ userId: ticket.userId, mode });
-    const q = await this.load(mode);
-    this.q = enqueue(q, { ...ticket, joinedAt: Date.now() });
-    this.send(server, 'QUEUE_STATUS', { status: 'SEARCHING', position: this.q.tickets.length });
-    await this.run();
-    return new Response(null, { status: 101, webSocket: client, headers: protocolHeader(req) });
+  private sockets(ticket: Attachment) {
+    return this.ctx.getWebSockets(ticket.userId).filter((ws) => {
+      const a = attachmentOf(ws);
+      return ws.readyState === WebSocket.OPEN && a?.lockId === ticket.lockId && a?.sessionId === ticket.sessionId;
+    });
   }
 
-  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    // the queue only understands LEAVE and PING; everything else is ignored
-    try {
-      const m = JSON.parse(typeof message === 'string' ? message : new TextDecoder().decode(message)) as {
-        type?: string;
+  private close(ticket: Attachment, code: string, message: string) {
+    for (const ws of this.sockets(ticket)) {
+      this.send(ws, 'ERROR', { code, message });
+      ws.close(4003, 'queue closed');
+    }
+  }
+
+  fetch(req: Request): Promise<Response> {
+    return this.serial(async () => {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const mode = req.headers.get('X-KA-Mode') as Mode;
+      const ticket = {
+        userId: req.headers.get('X-KA-User')!,
+        nickname: JSON.parse(decodeURIComponent(req.headers.get('X-KA-Nickname') ?? '%22player%22')) as string,
+        rating: Number(req.headers.get('X-KA-Rating')),
+        seasonId: req.headers.get('X-KA-Season')!,
+        releaseId: req.headers.get('X-KA-Release')!,
+        lockId: req.headers.get('X-KA-Lid')!,
+        sessionId: req.headers.get('X-KA-Sid')!,
+        joinedAt: Date.now(),
       };
-      if (m.type === 'LEAVE') {
-        await this.leave(ws);
+      const expires = Number(req.headers.get('X-KA-Exp'));
+      if (expires < Date.now()) return new Response('ticket expired', { status: 401 });
+      if (!this.guard.allowAttempt(ticket.userId, Date.now()))
+        return new Response('too many attempts', { status: 429 });
+      if (!(await this.guard.consume(req.headers.get('X-KA-Jti')!, expires, Date.now())))
+        return new Response('ticket already used', { status: 401 });
+      try {
+        await apiCall(this.env, 'POST', '/internal/activity-locks/validate', {
+          userId: ticket.userId,
+          lockId: ticket.lockId,
+          sessionId: ticket.sessionId,
+          refId: `ranked:${mode}`,
+          answerMode: mode,
+        });
+      } catch (error) {
+        return new Response('queue membership unavailable', {
+          status: error instanceof ApiCallError ? error.status : 503,
+        });
+      }
+      const state = (await this.load(mode))!;
+      const pair = new WebSocketPair();
+      const [client, server] = [pair[0], pair[1]];
+      for (const old of this.ctx.getWebSockets(ticket.userId)) old.close(4000, 'replaced');
+      this.ctx.acceptWebSocket(server, [ticket.userId]);
+      server.serializeAttachment({ userId: ticket.userId, lockId: ticket.lockId, sessionId: ticket.sessionId });
+      const awaitingHandoff = state.pending.some(({ a, b }) => [a.lockId, b.lockId].includes(ticket.lockId));
+      if (!awaitingHandoff) state.queue = enqueue(state.queue, ticket);
+      await this.save(Date.now() + RETRY_MS);
+      this.send(server, 'QUEUE_STATUS', { status: 'SEARCHING' });
+      const headers = new Headers();
+      if (req.headers.get('Sec-WebSocket-Protocol') === 'ka.v1') headers.set('Sec-WebSocket-Protocol', 'ka.v1');
+      return new Response(null, { status: 101, webSocket: client, headers });
+    });
+  }
+
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    return this.serial(async () => {
+      if (typeof message !== 'string' || new TextEncoder().encode(message).length > WS_MAX_INBOUND_BYTES) {
+        ws.close(1009, 'invalid frame');
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(message);
+      } catch {
+        /* invalid frame */
+      }
+      const frame = ClientMessageZ.safeParse(parsed);
+      const state = await this.load();
+      const a = attachmentOf(ws);
+      if (!frame.success || !state || !a || !this.sockets(a).includes(ws)) return;
+      const ticket = state.queue.tickets.find(({ lockId }) => lockId === a.lockId);
+      if (frame.data.type === 'PING' && ticket) {
+        this.send(ws, 'QUEUE_STATUS', { status: 'SEARCHING' });
+      } else if (frame.data.type === 'LEAVE' && ticket) {
+        await this.cancel([ticket], 'player left the queue');
+        state.queue = dequeue(state.queue, a.userId);
+        await this.save(Date.now() + RETRY_MS);
         ws.close(1000, 'left queue');
-      } else if (m.type === 'PING') this.send(ws, 'QUEUE_STATUS', { status: 'SEARCHING' });
-    } catch {
-      this.send(ws, 'ERROR', { code: 'VALIDATION_FAILED', message: 'invalid message' });
+      }
+    });
+  }
+
+  alarm(): Promise<void> {
+    return this.serial(async () => {
+      const state = await this.load();
+      if (!state) return;
+      try {
+        await this.tick(state);
+      } catch {
+        await this.save(Date.now() + RETRY_MS);
+      }
+    });
+  }
+
+  private async tick(state: SavedQueue) {
+    for (const handoff of [...state.pending]) await this.complete(state, handoff);
+    const { answerMode, tickets } = state.queue;
+    if (!tickets.length) {
+      await this.save(state.pending.length ? Date.now() + RETRY_MS : undefined);
+      return;
     }
-  }
-
-  async webSocketClose(ws: WebSocket): Promise<void> {
-    await this.leave(ws);
-  }
-
-  private async leave(ws: WebSocket) {
-    const { userId, mode } = ws.deserializeAttachment() as { userId: string; mode: QueueState['answerMode'] };
-    const q = await this.load(mode);
-    if (!q.tickets.some((t) => t.userId === userId)) return;
-    this.q = dequeue(q, userId);
-    await this.ctx.storage.put('queue', this.q);
-    await apiCall(this.env, 'POST', '/internal/reservations/release', { userId, refId: `ranked:${mode}` }).catch(
-      () => undefined,
+    let ranked: RankedState;
+    try {
+      ranked = await apiCall<RankedState>(this.env, 'POST', '/internal/activity-locks/ranked-state', { answerMode });
+    } catch (error) {
+      if (!(error instanceof ApiCallError) || !error.code || !queueClosed(error)) throw error;
+      await this.cancel(tickets, 'ranked queue closed');
+      state.queue.tickets = [];
+      await this.save(state.pending.length ? Date.now() + RETRY_MS : undefined);
+      for (const ticket of tickets) this.close(ticket, error.code, 'Ranked queue closed');
+      return;
+    }
+    const now = Date.now();
+    const stale = tickets.filter(
+      (t) => t.seasonId !== ranked.seasonId || t.releaseId !== ranked.releaseId || now - t.joinedAt >= QUEUE_IDLE_MS,
+    );
+    if (stale.length) {
+      await this.cancel(stale, 'queued season, release or wait expired');
+      const removed = new Set(stale.map(({ lockId }) => lockId));
+      state.queue.tickets = tickets.filter(({ lockId }) => !removed.has(lockId));
+      await this.save(now + RETRY_MS);
+      for (const ticket of stale) this.close(ticket, 'CONFLICT', 'Queue session ended. Join again.');
+    }
+    const cfg = await releaseConfig(this.env, ranked.releaseId);
+    const online = state.queue.tickets.filter((t) => this.sockets(t).length > 0);
+    const offline = state.queue.tickets.filter((t) => !this.sockets(t).length);
+    const result = matchTick(cfg.matchmaking, { ...state.queue, tickets: online }, now);
+    // Record lastOpponent only after a successful handoff, not while a reservation or room init is pending.
+    state.queue.tickets = [...result.state.tickets, ...offline].sort((a, b) => a.joinedAt - b.joinedAt);
+    const created = result.pairs.map((pair) => ({
+      ...pair,
+      ...ranked,
+      matchId: crypto.randomUUID(),
+      retryUntil: now + cfg.matchmaking.acceptWindowMs,
+    }));
+    state.pending.push(...created);
+    await this.save(now + RETRY_MS);
+    for (const prompt of result.prompts) {
+      const ticket = state.queue.tickets.find(({ userId }) => userId === prompt.userId)!;
+      for (const ws of this.sockets(ticket))
+        this.send(ws, 'QUEUE_STATUS', {
+          status: 'STILL_SEARCHING',
+          waitedMs: prompt.waitedMs,
+          range: prompt.range,
+          suggest: ['OTHER_ANSWER_MODE', 'FRIEND_ROOM'],
+        });
+    }
+    for (const handoff of created) await this.complete(state, handoff);
+    const activeTickets = state.queue.tickets.filter((ticket) => this.sockets(ticket).length);
+    const next = nextQueueAlarm(cfg.matchmaking, { ...state.queue, tickets: activeTickets }, Date.now()) ?? Infinity;
+    await this.save(
+      state.pending.length
+        ? Date.now() + RETRY_MS
+        : state.queue.tickets.length
+          ? Math.min(next, Date.now() + QUEUE_RECHECK_MS)
+          : undefined,
     );
   }
 
-  async alarm(): Promise<void> {
-    this.q = this.q ?? (await this.ctx.storage.get<QueueState>('queue')) ?? null;
-    if (this.q) await this.run();
+  private async cancel(players: readonly Attachment[], reason: string) {
+    const refId = `ranked:${this.saved!.queue.answerMode}`;
+    const changes = players.map(({ userId, lockId, sessionId }) => ({
+      eventId: crypto.randomUUID(),
+      userId,
+      lockId,
+      sessionId,
+      refId,
+      to: 'CANCELLED',
+      reason,
+    }));
+    for (let from = 0; from < changes.length; from += 50) {
+      await apiCall(this.env, 'POST', '/internal/activity-locks/transitions', {
+        changes: changes.slice(from, from + 50),
+      });
+    }
   }
 
-  private async run() {
-    const q = this.q!;
-    const { releaseId, configHash, config } = await activeConfig(this.env);
-    const now = Date.now();
-    const r = matchTick(config.matchmaking, q, now);
-    this.q = r.state;
-    await this.ctx.storage.put('queue', this.q);
-    for (const p of r.prompts)
-      for (const ws of this.ctx.getWebSockets(p.userId))
-        this.send(ws, 'QUEUE_STATUS', {
-          status: 'STILL_SEARCHING',
-          waitedMs: p.waitedMs,
-          range: p.range,
-          suggest: ['OTHER_ANSWER_MODE', 'FRIEND_ROOM'],
-        });
-    for (const pair of r.pairs) await this.startMatch(config, releaseId, configHash, pair.a, pair.b);
-    const next = nextQueueAlarm(config.matchmaking, this.q, now);
-    if (next) await this.ctx.storage.setAlarm(next);
-    else await this.ctx.storage.deleteAlarm();
-  }
-
-  private async startMatch(
-    cfg: GameConfig,
-    releaseId: string,
-    configHash: string,
-    a: { userId: string; nickname: string; seasonId: string },
-    b: { userId: string; nickname: string },
-  ) {
-    const matchId = crypto.randomUUID();
-    const mode = this.q!.answerMode;
+  private async complete(state: SavedQueue, match: Handoff) {
+    const { a, b, matchId, seasonId, releaseId, configHash } = match;
+    const players = [a, b] as const;
+    const mode = state.queue.answerMode;
+    const room = this.env.ROOMS.get(this.env.ROOMS.idFromName(matchId));
+    if (Date.now() >= match.retryUntil) {
+      const abort = await room.fetch('https://room/abort', { method: 'POST' });
+      if (!abort.ok) return;
+      const { phase } = await abort.json<{ phase: string | null }>();
+      const unstarted = phase === 'ABORTED' || phase === null;
+      if (unstarted) await this.cancel(players, 'ranked handoff timeout');
+      state.pending = state.pending.filter((p) => p !== match);
+      await this.save(Date.now() + RETRY_MS);
+      if (unstarted)
+        for (const player of players) this.close(player, 'TEMPORARY_UNAVAILABLE', 'Could not open the match');
+      return;
+    }
+    try {
+      await apiCall(this.env, 'POST', '/internal/activity-locks/match', {
+        players: players.map(({ userId, lockId, sessionId }) => ({ userId, lockId, sessionId })),
+        matchId,
+        answerMode: mode,
+        seasonId,
+        releaseId,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiCallError) || !error.code || (error.status >= 500 && !queueClosed(error))) return;
+      const stale = error.details?.staleUserIds;
+      const invalid = new Set(Array.isArray(stale) ? stale : []);
+      if (queueClosed(error)) await this.cancel(players, 'ranked queue closed before handoff');
+      const canRetry = error.code === 'CONFLICT';
+      for (const player of players) {
+        if (canRetry && !invalid.has(player.userId) && this.sockets(player).length)
+          state.queue = enqueue(state.queue, player);
+        else this.close(player, error.code, 'Ranked handoff cancelled');
+      }
+      state.pending = state.pending.filter((p) => p !== match);
+      await this.save(Date.now() + RETRY_MS);
+      return;
+    }
+    const cfg: GameConfig = await releaseConfig(this.env, releaseId);
     const rules = mode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text;
-    const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(matchId));
-    const init = await stub.fetch('https://room/init', {
+    const init = await room.fetch('https://room/init', {
       method: 'POST',
       body: JSON.stringify({
         roomId: matchId,
@@ -150,38 +331,42 @@ export class MatchmakerDO implements DurableObject {
         },
         releaseId,
         configHash,
-        seasonId: a.seasonId,
-        expected: [a.userId, b.userId],
+        seasonId,
+        expected: players.map((player) => player.userId),
+        expectedLocks: Object.fromEntries(players.map((player) => [player.userId, player.lockId])),
         matchId,
       }),
     });
     if (!init.ok) return;
-    await apiCall(this.env, 'POST', '/internal/reservations/match', {
-      userIds: [a.userId, b.userId],
-      matchId,
-      answerMode: mode,
-      ttlMs: 3_600_000,
-    }).catch(() => undefined);
-    for (const [me, opp] of [
-      [a, b],
-      [b, a],
-    ] as const) {
-      const ticket = await signToken(this.env.TICKET_SECRET, {
-        sub: me.userId,
-        kind: 'ROOM',
-        ref: matchId,
-        answerMode: mode,
-        nickname: me.nickname,
-        exp: Date.now() + cfg.matchmaking.acceptWindowMs + 30_000,
-      });
-      for (const ws of this.ctx.getWebSockets(me.userId)) {
-        this.send(ws, 'MATCH_FOUND', {
+    // The converted lock also lets its exact owner recover through /v1/matchmaking/tickets when delivery is lost.
+    for (const [index, player] of players.entries()) {
+      const recipients = this.sockets(player);
+      if (!recipients.length) continue;
+      const { ticket } = await issueWsTicket(
+        this.env.TICKET_SECRET,
+        {
+          sub: player.userId,
+          sid: player.sessionId,
+          lid: player.lockId,
+          kind: 'ROOM',
+          ref: matchId,
+          answerMode: mode,
+          nickname: player.nickname,
+        },
+        Date.now(),
+      );
+      for (const ws of recipients) {
+        const sent = this.send(ws, 'MATCH_FOUND', {
           matchId,
-          opponent: { nickname: opp.nickname },
+          opponent: { nickname: players[index === 0 ? 1 : 0].nickname },
           ws: { url: `${this.env.PUBLIC_WS_URL ?? ''}/rooms/${matchId}/ws`, ticket },
         });
-        ws.close(1000, 'match found');
+        if (sent) ws.close(1000, 'match found');
       }
     }
+    state.queue.lastOpponent[a.userId] = b.userId;
+    state.queue.lastOpponent[b.userId] = a.userId;
+    state.pending = state.pending.filter((p) => p !== match);
+    await this.save(Date.now() + RETRY_MS);
   }
 }

@@ -93,6 +93,10 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
         const member = realtimeMembers.get(roomId)?.has(userId) ?? false;
         return { member, answerMode: member ? 'MULTIPLE_CHOICE' : null };
       },
+      leaveRoom: async ({ roomId, userId }) => {
+        realtimeMembers.get(roomId)?.delete(userId);
+        return { phase: 'LOBBY' };
+      },
     },
     realtimePublicUrl: 'ws://rt.test',
     inviteBaseUrl: 'https://invite.test',
@@ -118,9 +122,17 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
   };
 }
 
-export async function token(h: Harness, userId: string, o: { guest?: boolean; role?: string; expInS?: number } = {}) {
+export async function token(
+  h: Harness,
+  userId: string,
+  o: { guest?: boolean; role?: string; expInS?: number; sessionId?: string | null } = {},
+) {
   const iat = Math.floor(h.clock.now() / 1000);
-  return new SignJWT({ role: o.role ?? 'authenticated', is_anonymous: o.guest ?? false })
+  return new SignJWT({
+    role: o.role ?? 'authenticated',
+    is_anonymous: o.guest ?? false,
+    ...(o.sessionId === null ? {} : { session_id: o.sessionId ?? userId }),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setIssuer(ISSUER)

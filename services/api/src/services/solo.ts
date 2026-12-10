@@ -31,7 +31,7 @@ import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from 
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
-import { clearStaleRoomLock } from './matches';
+import { hasBlockingLock, lockPlayerActivity } from './activity-lock';
 
 type RunState = 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
 
@@ -430,10 +430,7 @@ export async function entryQuote(
     { run_id: string }[]
   >`SELECT run_id FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
   if (activeRun) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your current run first', { runId: activeRun.run_id });
-  await clearStaleRoomLock(sql, userId, now);
-  const [resv] =
-    await sql`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
-  if (resv)
+  if (await sql.begin((tx) => hasBlockingLock(tx, userId, now)))
     throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run', { reason: 'ACTIVITY_LOCKED' });
   if (req.mode === 'TOPIC') {
     if (!req.topicId || !req.difficulty) throw new ApiError('VALIDATION_FAILED', 'topicId and difficulty are required');
@@ -519,10 +516,8 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
     throw new ApiError('QUOTE_EXPIRED', 'rules changed; request a new quote');
   const cfg = active.config;
   assertModeEnabled(cfg, q.mode, q.answer_mode);
-  await clearStaleRoomLock(tx, userId, now);
-  const [resv] =
-    await tx`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
-  if (resv)
+  await lockPlayerActivity(tx, userId, now);
+  if (await hasBlockingLock(tx, userId, now))
     throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run', { reason: 'ACTIVITY_LOCKED' });
 
   const runId = newId();

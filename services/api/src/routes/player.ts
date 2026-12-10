@@ -27,13 +27,14 @@ import {
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
+import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
 import { body, idempotencyKey, ok } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { rateLimit } from '../lib/ratelimit';
 import { loadActiveConfig } from '../services/config-provider';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
-import { createRoom, joinRoom, queueTicket, releaseReservation, renewRoomTicket } from '../services/matches';
+import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import {
   assertActive,
@@ -71,6 +72,8 @@ const runIdParam = (c: C) => {
   if (!r.success) throw new ApiError('VALIDATION_FAILED', 'invalid run id');
   return r.data;
 };
+
+const activityUser = (c: C) => ({ userId: c.get('user').userId, sessionId: requireSession(c.get('user')) });
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
 const idParam = (c: C, name: 'roomId' | 'userId') => {
@@ -415,7 +418,7 @@ export function playerRoutes() {
           realtimePublicUrl: d.realtimePublicUrl,
         },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req,
       ),
       201,
@@ -435,7 +438,7 @@ export function playerRoutes() {
         d.sql,
         { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req.code,
         req.inviteToken,
       ),
@@ -450,8 +453,9 @@ export function playerRoutes() {
     return ok(
       c,
       await renewRoomTicket(
+        d.sql,
         { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl, realtime: d.realtime },
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         idParam(c, 'roomId'),
       ),
     );
@@ -459,7 +463,7 @@ export function playerRoutes() {
 
   r.post('/rooms/:roomId/leave', async (c) => {
     const d = c.get('deps');
-    await releaseReservation(d.sql, c.get('user').userId, idParam(c, 'roomId'));
+    await leaveRoom(d.sql, d.realtime, activityUser(c), idParam(c, 'roomId'), d.now());
     return ok(c, { left: true });
   });
 
@@ -475,9 +479,9 @@ export function playerRoutes() {
       c,
       await queueTicket(
         d.sql,
-        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
+        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl, realtime: d.realtime },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req.answerMode,
       ),
       201,
@@ -486,7 +490,7 @@ export function playerRoutes() {
 
   r.delete('/matchmaking', async (c) => {
     const d = c.get('deps');
-    await d.sql`DELETE FROM game.activity_reservations WHERE user_id = ${c.get('user').userId} AND kind = 'QUEUE'`;
+    await leaveQueue(d.sql, activityUser(c), d.now());
     return ok(c, { left: true });
   });
 

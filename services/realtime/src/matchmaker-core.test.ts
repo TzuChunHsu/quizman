@@ -8,6 +8,9 @@ const t = (userId: string, rating: number, joinedAt = 0) => ({
   nickname: userId,
   rating,
   seasonId: 's',
+  releaseId: 'release-test',
+  lockId: `lock-${userId}`,
+  sessionId: `session-${userId}`,
   joinedAt,
 });
 
@@ -61,5 +64,22 @@ describe('matchmaker', () => {
     q = enqueue(q, t('c', 1050));
     const r = matchTick(R, q, 0);
     expect(r.pairs.map((p) => [p.a.userId, p.b.userId].sort().join())).toEqual(['a,c']);
+  });
+
+  it('pairs only compatible tickets from the same season', () => {
+    let q = enqueue(emptyQueue('TEXT_ENTRY'), t('a', 1000));
+    q = enqueue(q, { ...t('b', 1000), seasonId: 'next' });
+    q = enqueue(q, t('c', 1040));
+    const result = matchTick(R, q, 0);
+    expect(result.pairs.map(({ a, b }) => [a.userId, b.userId])).toEqual([['a', 'c']]);
+    expect(result.state.tickets.map(({ userId }) => userId)).toEqual(['b']);
+  });
+
+  it('preserves widening for a reconnect but resets a new season or lock', () => {
+    const joined = { ...t('a', 1000, 10), lockId: 'a-lock' };
+    const q = enqueue(emptyQueue('TEXT_ENTRY'), joined);
+    expect(enqueue(q, { ...joined, joinedAt: 20 }).tickets[0]?.joinedAt).toBe(10);
+    expect(enqueue(q, { ...joined, joinedAt: 25, seasonId: 'next' }).tickets[0]?.joinedAt).toBe(25);
+    expect(enqueue(q, { ...joined, joinedAt: 30, lockId: 'new-lock' }).tickets[0]?.joinedAt).toBe(30);
   });
 });

@@ -70,6 +70,11 @@ export function signedRealtimeClient(
       if (!res.ok) throw new Error(`realtime member check failed: ${res.status}`);
       return (await res.json()) as Awaited<ReturnType<RealtimeClient['memberStatus']>>;
     },
+    async leaveRoom({ roomId, userId, lockId }) {
+      const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
+      if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);
+      return (await res.json()) as Awaited<ReturnType<RealtimeClient['leaveRoom']>>;
+    },
   };
 }
 

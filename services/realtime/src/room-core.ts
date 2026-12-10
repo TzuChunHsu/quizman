@@ -18,7 +18,13 @@ import {
   type JudgedAnswer,
   type PvpScoringRules,
 } from '@ka/game-engine';
-import type { ClientMessage, GameConfig, ServerMessageType } from '@ka/shared';
+import {
+  WS_TICKET_SKEW_MS,
+  WS_TICKET_TTL_MS,
+  type ClientMessage,
+  type GameConfig,
+  type ServerMessageType,
+} from '@ka/shared';
 
 export type Phase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'QUESTION' | 'REVEAL' | 'FINISHED' | 'ABORTED';
 
@@ -81,6 +87,12 @@ export interface PlayerState {
   emotesUsed: number;
   lastEmoteAt: number;
   answers: Record<number, PlayerAnswer>;
+  /** activity lock this player's tickets were issued for (API side); null for states saved before Phase 2 */
+  lockId?: string | null;
+  /** auth session of the live connection */
+  sessionId?: string | null;
+  /** identifies the accepted socket across hibernation and replacement */
+  connectionId?: string;
 }
 
 export interface RoomState {
@@ -108,18 +120,37 @@ export interface RoomState {
   seq: number;
   endedAt: number | null;
   endStatus: 'COMPLETED' | 'ABORTED' | 'NO_CONTEST' | null;
+  /** per user: tickets issued at or before this instant (+ skew) are refused (left, removed) */
+  revokedAt?: Record<string, number>;
+  /** recent reservations revoked before their tickets expired */
+  revokedLocks?: Record<string, number>;
+  /** ranked: lock ids of the expected players, from the matchmaker */
+  expectedLocks?: Record<string, string>;
 }
 
 export type Outbound =
   | { to: 'all'; type: ServerMessageType; payload: unknown; requestId?: string }
   | { to: string; type: ServerMessageType; payload: unknown; requestId?: string };
 
+/** Activity-lock states the room reports to the API (see services/api/src/services/activity-lock.ts). */
+export type LockTarget = 'IN_MATCH' | 'DISCONNECTED' | 'FORFEITED' | 'SETTLEMENT_PENDING' | 'CANCELLED';
+
+export interface LockChange {
+  userId: string;
+  /** the lock the player's ticket named; the API ignores the change if the player has moved on to another lock */
+  lockId: string | null;
+  /** the room (= ranked match) id; the lock must still point at it */
+  refId: string;
+  to: LockTarget;
+  reason: string;
+  matchId?: string;
+}
+
 export type Effect =
   | { kind: 'REQUEST_PLAN'; matchId: string; userIds: string[] }
   | { kind: 'SETTLE'; matchId: string }
   | { kind: 'ROOM_STATUS'; status: 'OPEN' | 'PLAYING' | 'CLOSED' }
-  | { kind: 'RELEASE_RESERVATION'; userId: string }
-  | { kind: 'RESERVE_MATCH'; userIds: string[]; matchId: string }
+  | { kind: 'LOCKS'; changes: LockChange[] }
   | { kind: 'CLOSE_SOCKET'; userId: string; reason: string };
 
 export interface Step {
@@ -139,6 +170,43 @@ export class RoomError extends Error {
 
 const step = (state: RoomState, out: Outbound[] = [], effects: Effect[] = []): Step => ({ state, out, effects });
 
+/** Tolerated clock difference between the ticket issuer and this room when checking revocation. */
+export const REVOCATION_SKEW_MS = WS_TICKET_SKEW_MS;
+
+function lockChange(s: RoomState, userId: string, to: LockTarget, reason: string): LockChange {
+  return {
+    userId,
+    lockId: s.players[userId]?.lockId ?? s.expectedLocks?.[userId] ?? null,
+    refId: s.roomId,
+    to,
+    reason,
+    ...(to === 'IN_MATCH' && s.matchId ? { matchId: s.matchId } : {}),
+  };
+}
+
+const lockEffects = (changes: LockChange[]): Effect[] => (changes.length ? [{ kind: 'LOCKS', changes }] : []);
+
+function revoke(s: RoomState, userId: string, now: number, lockId = s.players[userId]?.lockId) {
+  if (lockId) {
+    s.revokedLocks = Object.fromEntries(Object.entries(s.revokedLocks ?? {}).filter(([, expiry]) => expiry >= now));
+    s.revokedLocks[lockId] = now + WS_TICKET_TTL_MS + WS_TICKET_SKEW_MS;
+  } else {
+    s.revokedAt = { ...(s.revokedAt ?? {}), [userId]: now };
+  }
+}
+
+/** A ticket issued before the player left or was removed cannot bring them back (single-use tickets aside). */
+export function ticketRevoked(s: RoomState, userId: string, issuedAt: number, lockId?: string | null): boolean {
+  if (lockId && Object.hasOwn(s.revokedLocks ?? {}, lockId)) return true;
+  const at = s.revokedAt?.[userId];
+  return at !== undefined && issuedAt <= at + REVOCATION_SKEW_MS;
+}
+
+/** Phases in which a disconnect can lead to a match forfeit. */
+const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL'];
+
+const hasMatchLock = (s: RoomState) => MATCH_PHASES.includes(s.phase) && (s.kind === 'RANKED' || s.plan !== null);
+
 // ------------------------------------------------------------------ creation
 
 export function createRoomState(p: {
@@ -151,6 +219,7 @@ export function createRoomState(p: {
   configHash: string;
   seasonId?: string | null;
   expected?: string[];
+  expectedLocks?: Record<string, string>;
   matchId?: string | null;
   now: number;
   cfg: GameConfig;
@@ -179,6 +248,8 @@ export function createRoomState(p: {
     seq: 0,
     endedAt: null,
     endStatus: null,
+    revokedAt: {},
+    expectedLocks: p.expectedLocks ?? {},
   };
 }
 
@@ -277,23 +348,60 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
 export function canRenewTicket(s: RoomState, userId: string): boolean {
   if (s.phase === 'FINISHED' || s.phase === 'ABORTED') return false;
   const p = s.players[userId];
-  if (p && !p.left) return true;
+  if (p) return !p.left && !p.abandoned;
   return s.kind === 'RANKED' && s.expected.includes(userId);
 }
 
-export function join(cfg: GameConfig, s0: RoomState, user: { userId: string; nickname: string }, now: number): Step {
+function rankedPlanRequest(s: RoomState): Effect[] {
+  if (s.kind !== 'RANKED' || s.phase !== 'WAITING' || !s.expected.every((u) => s.players[u]?.connected)) return [];
+  return [{ kind: 'REQUEST_PLAN', matchId: s.matchId!, userIds: [...s.expected] }];
+}
+
+export function join(
+  cfg: GameConfig,
+  s0: RoomState,
+  user: { userId: string; nickname: string; lockId?: string | null; sessionId?: string | null; connectionId?: string },
+  now: number,
+): Step {
   const s = structuredClone(s0);
   const existing = s.players[user.userId];
-  if (s.phase === 'FINISHED' || s.phase === 'ABORTED') throw new RoomError('ROOM_CLOSED', 'room is closed');
+  if (
+    s.phase === 'FINISHED' ||
+    s.phase === 'ABORTED' ||
+    (s.phase === 'LOBBY' && now >= s.lobbyExpiresAt) ||
+    (s.kind === 'RANKED' && s.phase === 'WAITING' && now >= s.phaseEndsAt)
+  )
+    throw new RoomError('ROOM_CLOSED', 'room is closed');
+  const expectedLock = s.expectedLocks?.[user.userId];
+  if (s.kind === 'RANKED' && (!s.expected.includes(user.userId) || (expectedLock && expectedLock !== user.lockId)))
+    throw new RoomError('FORBIDDEN', 'not a participant of this match');
+  if (user.lockId && Object.hasOwn(s.revokedLocks ?? {}, user.lockId))
+    throw new RoomError('FORBIDDEN', 'activity lock has been revoked');
   if (existing && !existing.left) {
+    if (existing.lockId && existing.lockId !== user.lockId)
+      throw new RoomError('FORBIDDEN', 'activity lock does not match');
+    if (
+      existing.abandoned ||
+      (existing.disconnectedAt !== null && now >= existing.disconnectedAt + cfg.room.reconnectGraceMs)
+    )
+      throw new RoomError('FORBIDDEN', 'reconnect grace expired');
+    const wasAway = !existing.connected;
     existing.connected = true;
     existing.disconnectedAt = null;
-    return step(s, [
-      { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
-      { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
-    ]);
+    if (user.lockId) existing.lockId = user.lockId;
+    if (user.sessionId) existing.sessionId = user.sessionId;
+    existing.connectionId = user.connectionId;
+    const back = wasAway && hasMatchLock(s) ? [lockChange(s, user.userId, 'IN_MATCH', 'reconnected')] : [];
+    return step(
+      s,
+      [
+        { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
+        { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
+      ],
+      [...lockEffects(back), ...rankedPlanRequest(s)],
+    );
   }
-  if (s.kind === 'RANKED' && !s.expected.includes(user.userId))
+  if (s.kind === 'RANKED' && (existing?.left || s.phase !== 'WAITING'))
     throw new RoomError('FORBIDDEN', 'not a participant of this match');
   if (s.kind === 'ROOM' && s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'match already started');
   const active = Object.values(s.players).filter((p) => !p.left).length;
@@ -314,19 +422,16 @@ export function join(cfg: GameConfig, s0: RoomState, user: { userId: string; nic
     emotesUsed: 0,
     lastEmoteAt: Number.MIN_SAFE_INTEGER, // no emote yet
     answers: {},
+    lockId: user.lockId ?? s.expectedLocks?.[user.userId] ?? null,
+    sessionId: user.sessionId ?? null,
+    connectionId: user.connectionId,
   };
   if (!s.hostId && s.kind === 'ROOM') s.hostId = user.userId;
   const out: Outbound[] = [
     { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
     { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
   ];
-  // ranked: both expected players connected → request the frozen plan
-  if (s.kind === 'RANKED' && s.phase === 'WAITING' && s.expected.every((u) => s.players[u]?.connected)) {
-    return step(s, out, [{ kind: 'REQUEST_PLAN', matchId: s.matchId!, userIds: [...s.expected] }]);
-  }
-  void cfg;
-  void now;
-  return step(s, out);
+  return step(s, out, rankedPlanRequest(s));
 }
 
 export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
@@ -339,7 +444,7 @@ export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
 }
 
 /** Host starts: needs ≥ minPlayers connected and everyone ready. The plan is requested from the API (signed). */
-export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: string): Step {
+export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: string, now = Date.now()): Step {
   const s = structuredClone(s0);
   if (s.kind !== 'ROOM' || s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'cannot start now');
   if (s.hostId !== userId) throw new RoomError('FORBIDDEN', 'only the host can start');
@@ -348,8 +453,14 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
     throw new RoomError('INVALID_STATE', `need at least ${cfg.room.minPlayers} players`);
   if (present.some((p) => !p.ready && p.userId !== s.hostId))
     throw new RoomError('INVALID_STATE', 'everyone must be ready');
-  // players who are not present when the match starts are removed from it
-  for (const p of Object.values(s.players)) if (!p.connected) p.left = true;
+  // players who are not present when the match starts are removed from it (their lobby lock ends)
+  const removed: LockChange[] = [];
+  for (const p of Object.values(s.players))
+    if (!p.connected && !p.left) {
+      p.left = true;
+      revoke(s, p.userId, now);
+      removed.push(lockChange(s, p.userId, 'CANCELLED', 'not present at start'));
+    }
   s.matchId = matchId;
   s.phase = 'WAITING';
   const ids = present.map((p) => p.userId);
@@ -358,7 +469,7 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
     [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }],
     [
       { kind: 'ROOM_STATUS', status: 'PLAYING' },
-      { kind: 'RESERVE_MATCH', userIds: ids, matchId },
+      ...lockEffects(removed),
       { kind: 'REQUEST_PLAN', matchId, userIds: ids },
     ],
   );
@@ -372,28 +483,40 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   s.phase = 'COUNTDOWN';
   s.phaseEndsAt = now + cfg.room.countdownMs;
   const active = Object.values(s.players).filter((p) => !p.left);
-  return step(s, [
-    {
-      to: 'all',
-      type: 'MATCH_START',
-      payload: {
-        matchId: s.matchId,
-        questionCount: plan.questions.length,
-        answerMode: s.settings.answerMode,
-        startsAt: s.phaseEndsAt,
-        // fixed for the whole match and shown to players before the first question (v1.5 §03)
-        rules: {
-          speedEnabled: s.rules.speedEnabled,
-          climax: s.rules.climaxTenths,
-          baseScore: s.rules.baseScore,
-          answerTimeMs: s.rules.answerTimeMs,
-          speedThresholdsMs: s.rules.speedThresholdsMs,
-          speedBonuses: s.rules.speedBonuses,
+  // friend rooms: the lobby locks become match locks now that the match really starts (ranked: at handoff)
+  const toMatch: LockChange[] = [];
+  if (s.kind === 'ROOM') {
+    for (const p of active) {
+      toMatch.push(lockChange(s, p.userId, 'IN_MATCH', 'match started'));
+      if (!p.connected) toMatch.push(lockChange(s, p.userId, 'DISCONNECTED', 'socket lost before plan loaded'));
+    }
+  }
+  return step(
+    s,
+    [
+      {
+        to: 'all',
+        type: 'MATCH_START',
+        payload: {
+          matchId: s.matchId,
+          questionCount: plan.questions.length,
+          answerMode: s.settings.answerMode,
+          startsAt: s.phaseEndsAt,
+          // fixed for the whole match and shown to players before the first question (v1.5 §03)
+          rules: {
+            speedEnabled: s.rules.speedEnabled,
+            climax: s.rules.climaxTenths,
+            baseScore: s.rules.baseScore,
+            answerTimeMs: s.rules.answerTimeMs,
+            speedThresholdsMs: s.rules.speedThresholdsMs,
+            speedBonuses: s.rules.speedBonuses,
+          },
+          players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
         },
-        players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
       },
-    },
-  ]);
+    ],
+    lockEffects(toMatch),
+  );
 }
 
 export function planFailed(s0: RoomState, reason: string, now: number): Step {
@@ -474,7 +597,7 @@ export function answer(
   const s = structuredClone(s0);
   const p = s.players[userId];
   if (!p || p.left) throw new RoomError('FORBIDDEN', 'not in match');
-  if (s.phase !== 'QUESTION') throw new RoomError('INVALID_STATE', 'no open question');
+  if (s.phase !== 'QUESTION' || now < s.qOpenedAt) throw new RoomError('INVALID_STATE', 'no open question');
   if (msg.payload.questionIndex !== s.qIndex) throw new RoomError('INVALID_STATE', 'stale question');
   if (p.answers[s.qIndex]) {
     // first valid answer wins; duplicates/retries are acknowledged without change
@@ -570,35 +693,60 @@ export function emote(cfg: GameConfig, s0: RoomState, userId: string, emoteId: s
   return step(s, [{ to: 'all', type: 'EMOTE', payload: { userId, emoteId } }]);
 }
 
-export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: number): Step {
+export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: number, lockId?: string): Step {
   const s = structuredClone(s0);
   const p = s.players[userId];
+  if (p?.lockId && lockId && p.lockId !== lockId) return step(s0);
+  if (!p && lockId && (s.phase === 'LOBBY' || s.phase === 'WAITING')) {
+    if (Object.hasOwn(s.revokedLocks ?? {}, lockId)) return step(s0);
+    revoke(s, userId, now, lockId);
+    return step(s, [], lockEffects([{ ...lockChange(s, userId, 'CANCELLED', 'left before connecting'), lockId }]));
+  }
   if (!p || p.left) return step(s0);
   p.left = true;
   p.connected = false;
-  const effects: Effect[] = [{ kind: 'RELEASE_RESERVATION', userId }];
+  revoke(s, userId, now, lockId ?? p.lockId);
   const out: Outbound[] = [];
   if (s.phase === 'LOBBY') {
+    // leaving before the match starts ends the lock now
+    const effects = lockEffects([lockChange(s, userId, 'CANCELLED', 'left before start')]);
     if (s.hostId === userId) s.hostId = Object.values(s.players).find((x) => !x.left)?.userId ?? null;
-    if (!s.hostId) return endRoom(s, effects);
+    if (!s.hostId) return endRoom(s, effects, now);
     out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
     return step(s, out, effects);
   }
-  if (['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL'].includes(s.phase)) {
+  if (MATCH_PHASES.includes(s.phase)) {
+    // leaving a running match is a forfeit: the lock stays until the match is settled
     p.abandoned = true;
+    const effects = hasMatchLock(s) ? lockEffects([lockChange(s, userId, 'FORFEITED', 'left during match')]) : [];
     const r = checkForfeit(cfg, s, now, out);
     return { ...r, effects: [...effects, ...r.effects] };
   }
-  return step(s, out, effects);
+  return step(s, out);
+}
+
+/**
+ * Matchmaker handoff failed after this ranked room was primed: close it without touching anyone's lock (the players
+ * are still in the queue, holding their queue locks).
+ */
+export function abortUnstarted(s0: RoomState, now: number): Step {
+  if (s0.kind !== 'RANKED' || s0.phase !== 'WAITING' || s0.plan || Object.keys(s0.players).length) return step(s0);
+  const s = structuredClone(s0);
+  s.phase = 'ABORTED';
+  s.endStatus = 'NO_CONTEST';
+  s.endedAt = now;
+  return step(s);
 }
 
 export function disconnect(s0: RoomState, userId: string, now: number): Step {
   const s = structuredClone(s0);
   const p = s.players[userId];
-  if (!p || p.left) return step(s0);
+  if (!p?.connected || p.left || s.phase === 'FINISHED' || s.phase === 'ABORTED') return step(s0);
   p.connected = false;
   p.disconnectedAt = now;
-  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
+  // a lost socket never releases the lock; during a match it is marked DISCONNECTED for the grace period
+  const changes = hasMatchLock(s) && !p.abandoned ? [lockChange(s, userId, 'DISCONNECTED', 'socket lost')] : [];
+  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }], lockEffects(changes));
 }
 
 /** Ranked: an abandoning player loses; if fewer than 2 active players remain the match ends now. */
@@ -615,13 +763,20 @@ function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   return step(s, out);
 }
 
-function endRoom(s: RoomState, effects: Effect[]): Step {
+function endRoom(s: RoomState, effects: Effect[], now: number): Step {
   s.phase = 'FINISHED';
   s.endStatus = null;
+  const remaining: LockChange[] = [];
+  for (const p of Object.values(s.players))
+    if (!p.left) {
+      p.left = true;
+      revoke(s, p.userId, now);
+      remaining.push(lockChange(s, p.userId, 'CANCELLED', 'room closed'));
+    }
   return step(
     s,
     [{ to: 'all', type: 'ROOM_CLOSED', payload: { reason: 'empty' } }],
-    [...effects, { kind: 'ROOM_STATUS', status: 'CLOSED' }],
+    [...effects, ...lockEffects(remaining), { kind: 'ROOM_STATUS', status: 'CLOSED' }],
   );
 }
 
@@ -635,9 +790,19 @@ function endMatch(
   s.endStatus = status;
   s.endedAt = now;
   out.push({ to: 'all', type: 'MATCH_END', payload: { matchId: s.matchId, status, standings: standings(s) } });
-  const effects: Effect[] = [{ kind: 'ROOM_STATUS', status: 'CLOSED' }];
-  if (s.matchId && s.plan) effects.push({ kind: 'SETTLE', matchId: s.matchId });
-  for (const p of Object.values(s.players)) effects.push({ kind: 'RELEASE_RESERVATION', userId: p.userId });
+  // participants: everyone still in, plus those who forfeited; lobby leavers already ended their lock
+  const participants = Object.values(s.players)
+    .filter((p) => !p.left || p.abandoned)
+    .map((p) => p.userId);
+  const settles = !!(s.matchId && s.plan);
+  const changes = settles
+    ? participants.map((u) => lockChange(s, u, 'SETTLEMENT_PENDING', 'match ended'))
+    : [...participants, ...s.expected.filter((u) => !s.players[u])].map((u) =>
+        lockChange(s, u, 'CANCELLED', 'match did not start'),
+      );
+  // locks first: the room flushes them before it sends the settlement, which completes them (COMPLETED)
+  const effects: Effect[] = [...lockEffects(changes), { kind: 'ROOM_STATUS', status: 'CLOSED' }];
+  if (settles) effects.push({ kind: 'SETTLE', matchId: s.matchId! });
   return step(s, out, effects);
 }
 
@@ -665,31 +830,35 @@ export function standings(s: RoomState) {
 export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
   let s = structuredClone(s0);
   const out: Outbound[] = [];
-  const effects: Effect[] = [];
+  const changes: LockChange[] = [];
   // reconnect grace
   for (const p of Object.values(s.players)) {
     if (!p.connected && !p.left && p.disconnectedAt !== null && now - p.disconnectedAt >= cfg.room.reconnectGraceMs) {
       if (s.phase === 'LOBBY') {
         p.left = true;
-        effects.push({ kind: 'RELEASE_RESERVATION', userId: p.userId });
+        revoke(s, p.userId, now);
+        changes.push(lockChange(s, p.userId, 'CANCELLED', 'lobby disconnect timeout'));
         if (s.hostId === p.userId && now - p.disconnectedAt >= cfg.room.hostTransferMs) {
           s.hostId = Object.values(s.players).find((x) => !x.left && x.connected)?.userId ?? null;
         }
-      } else if (['COUNTDOWN', 'QUESTION', 'REVEAL', 'WAITING'].includes(s.phase)) {
+      } else if (MATCH_PHASES.includes(s.phase) && !p.abandoned) {
         p.abandoned = true;
+        if (hasMatchLock(s)) changes.push(lockChange(s, p.userId, 'FORFEITED', 'disconnect grace expired'));
       }
     }
   }
+  const effects: Effect[] = lockEffects(changes);
   if (s.phase === 'LOBBY') {
     if (!s.hostId || now >= s.lobbyExpiresAt || Object.values(s.players).every((p) => p.left)) {
-      const r = endRoom(s, effects);
+      const r = endRoom(s, effects, now);
       return { ...r, out: [...out, ...r.out] };
     }
     if (effects.length) out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
     return step(s, out, effects);
   }
   if (s.phase === 'WAITING') {
-    if (s.kind === 'RANKED' && !s.plan && now >= s.phaseEndsAt && !s.expected.every((u) => s.players[u]?.connected)) {
+    const noShow = s.kind === 'RANKED' && now >= s.phaseEndsAt && !s.expected.every((u) => s.players[u]?.connected);
+    if (!s.plan && (noShow || Object.values(s.players).some((p) => p.abandoned))) {
       const r = endMatch(s, 'NO_CONTEST', now, out); // someone never showed up: no rating change
       return { ...r, effects: [...effects, ...r.effects] };
     }
@@ -724,11 +893,14 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
 
 /** Next instant the DO alarm must fire (null = no timer needed). */
 export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
+  if (s.phase === 'FINISHED' || s.phase === 'ABORTED') return null;
   const times: number[] = [];
   for (const p of Object.values(s.players))
-    if (!p.connected && !p.left && p.disconnectedAt !== null) times.push(p.disconnectedAt + cfg.room.reconnectGraceMs);
+    if (!p.connected && !p.left && !p.abandoned && p.disconnectedAt !== null)
+      times.push(p.disconnectedAt + cfg.room.reconnectGraceMs);
   if (s.phase === 'LOBBY') times.push(s.lobbyExpiresAt);
-  if (s.phase === 'WAITING' && s.kind === 'RANKED' && !s.plan) times.push(s.phaseEndsAt);
+  if (s.phase === 'WAITING' && s.kind === 'RANKED' && !s.plan && !s.expected.every((u) => s.players[u]?.connected))
+    times.push(s.phaseEndsAt);
   if (s.phase === 'COUNTDOWN' || s.phase === 'REVEAL') times.push(s.phaseEndsAt);
   if (s.phase === 'QUESTION') times.push(s.qDeadline);
   return times.length ? Math.min(...times) : null;

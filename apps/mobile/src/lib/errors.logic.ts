@@ -35,5 +35,6 @@ export const API_ERROR_TEXT: Readonly<Record<string, string>> = {
 export function apiErrorText(code: string, details?: unknown): string {
   const reason = details && typeof details === 'object' ? (details as { reason?: unknown }).reason : undefined;
   if (code === 'CONFLICT' && reason === 'ACTIVITY_LOCKED') return '你已經在其他房間、排位佇列或對戰中，請先離開再試。';
+  if (code === 'CONFLICT' && reason === 'MATCH_ALREADY_PAIRED') return '已找到對手，正在進入對戰。';
   return API_ERROR_TEXT[code] ?? `操作無法完成，請稍後再試（${code}）。`;
 }
