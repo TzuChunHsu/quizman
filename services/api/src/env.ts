@@ -1,0 +1,125 @@
+/**
+ * Build Deps from environment bindings (Worker env or process.env). Production refuses unsafe settings:
+ * HS256 test auth, pool gate "warn", missing secrets, sandbox store environment.
+ */
+import { connect } from '@ka/db';
+import { cryptoRng } from '@ka/game-engine';
+import type { Deps, MediaStore, RealtimeClient } from './deps';
+import { hs256Verifier, jwksVerifier } from './lib/auth';
+import { mask } from './lib/http';
+import { signRequest } from '@ka/shared';
+
+export interface EnvBindings {
+  ENVIRONMENT?: string;
+  DATABASE_URL?: string;
+  HYPERDRIVE?: { connectionString: string };
+  POOL_GATE?: string;
+  JWT_ISSUER?: string;
+  JWT_AUDIENCE?: string;
+  SUPABASE_JWKS_URL?: string;
+  SUPABASE_JWT_SECRET?: string;
+  PUBLISH_SIGNING_SECRET?: string;
+  SERVICE_SIGNING_SECRET?: string;
+  TICKET_SECRET?: string;
+  REVENUECAT_WEBHOOK_AUTH?: string;
+  MEDIA_SIGNING_SECRET?: string;
+  PUBLIC_API_URL?: string;
+  REALTIME_PUBLIC_URL?: string;
+  INVITE_BASE_URL?: string;
+  STORE_ENVIRONMENT?: string;
+  REALTIME?: { fetch(req: Request): Promise<Response> };
+  MEDIA_BUCKET?: {
+    get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+  };
+}
+
+export class ConfigError extends Error {}
+
+function required(env: EnvBindings, k: keyof EnvBindings): string {
+  const v = env[k];
+  if (typeof v !== 'string' || v.length === 0) throw new ConfigError(`missing ${String(k)}`);
+  return v;
+}
+
+export function realtimeClient(env: EnvBindings, secret: string, now: () => number): RealtimeClient {
+  return {
+    async createRoom(input) {
+      if (!env.REALTIME) throw new Error('REALTIME binding missing');
+      const body = JSON.stringify(input);
+      const path = `/internal/rooms/${input.roomId}/init`;
+      const ts = now();
+      const res = await env.REALTIME.fetch(
+        new Request(`https://realtime${path}`, {
+          method: 'POST',
+          body,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-KA-Timestamp': String(ts),
+            'X-KA-Signature': await signRequest(secret, 'POST', path, body, ts),
+          },
+        }),
+      );
+      if (!res.ok) throw new Error(`realtime init failed: ${res.status}`);
+    },
+  };
+}
+
+export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): Deps {
+  const environment = (env.ENVIRONMENT ?? 'development') as Deps['environment'];
+  const prod = environment === 'production' || environment === 'staging';
+  const url = env.HYPERDRIVE?.connectionString ?? required(env, 'DATABASE_URL');
+  const now = () => Date.now();
+  const issuer = required(env, 'JWT_ISSUER');
+  const audience = env.JWT_AUDIENCE ?? 'authenticated';
+  let auth;
+  if (env.SUPABASE_JWKS_URL) auth = jwksVerifier({ jwksUrl: env.SUPABASE_JWKS_URL, issuer, audience });
+  else if (!prod && env.SUPABASE_JWT_SECRET)
+    auth = hs256Verifier({ secret: env.SUPABASE_JWT_SECRET, issuer, audience });
+  else
+    throw new ConfigError(
+      prod
+        ? 'production requires SUPABASE_JWKS_URL (asymmetric keys)'
+        : 'missing SUPABASE_JWKS_URL or SUPABASE_JWT_SECRET',
+    );
+  const secrets = {
+    publishSigning: required(env, 'PUBLISH_SIGNING_SECRET'),
+    serviceSigning: required(env, 'SERVICE_SIGNING_SECRET'),
+    ticket: required(env, 'TICKET_SECRET'),
+    revenuecatWebhookAuth: required(env, 'REVENUECAT_WEBHOOK_AUTH'),
+  };
+  if (prod)
+    for (const [k, v] of Object.entries(secrets))
+      if (v.length < 32) throw new ConfigError(`${k} too short for ${environment}`);
+  const storeEnvironment = env.STORE_ENVIRONMENT === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+  if (environment === 'production' && storeEnvironment !== 'PRODUCTION')
+    throw new ConfigError('production must accept PRODUCTION store events only');
+  const mediaStore: MediaStore | null = env.MEDIA_BUCKET
+    ? {
+        async get(key) {
+          const o = await env.MEDIA_BUCKET!.get(key);
+          return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? 'application/octet-stream' } : null;
+        },
+      }
+    : null;
+  return {
+    sql: connect({ url, max: 5, prepare: false }),
+    now,
+    rng: cryptoRng(),
+    auth,
+    secrets,
+    environment,
+    poolGate: prod ? 'enforce' : env.POOL_GATE === 'enforce' ? 'enforce' : 'warn',
+    realtime: realtimeClient(env, secrets.serviceSigning, now),
+    realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
+    inviteBaseUrl: env.INVITE_BASE_URL ?? 'http://127.0.0.1:5173',
+    storeEnvironment,
+    media:
+      env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL
+        ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
+        : null,
+    mediaStore,
+    log: (level, msg, fields) =>
+      console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
+    ...overrides,
+  };
+}

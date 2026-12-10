@@ -1,0 +1,257 @@
+/**
+ * Configuration registry: key → Directus form (collection) → backend consumer → test ID (plan §07.3, T02A-08, T08-12).
+ * Every leaf key of DEFAULT_CONFIG must belong to a registered group; the coverage CLI verifies
+ * consumers really read `<cfg>.<group>` and that the test files exist.
+ */
+export type Effect = 'NEW_RUN' | 'NEW_RULESET' | 'NEXT_SEASON' | 'IMMEDIATE' | 'DISPLAY' | 'NEW_ROOM' | 'NEW_QUEUE';
+export type OwnerRole = 'GameOps' | 'Finance' | 'Content' | 'Ops' | 'Owner' | 'Security' | 'Moderator' | 'Reviewer';
+
+export interface RegistryGroup {
+  group: string;
+  directusCollection: string;
+  label: string;
+  effect: Effect;
+  approvers: OwnerRole[];
+  /** high-risk groups require two approvers (or are disabled while single-owner) */
+  highRisk: boolean;
+  consumers: string[];
+  tests: string[];
+}
+
+export const CONFIG_REGISTRY: RegistryGroup[] = [
+  {
+    group: 'global',
+    directusCollection: 'cfg_global',
+    label: '全域／模式開關',
+    effect: 'IMMEDIATE',
+    approvers: ['Ops', 'Owner'],
+    highRisk: false,
+    consumers: ['services/api/src/lib/guards.ts', 'services/api/src/routes/config.ts'],
+    tests: ['services/api/test/config.test.ts'],
+  },
+  {
+    group: 'classic',
+    directusCollection: 'cfg_classic',
+    label: '經典模式',
+    effect: 'NEW_RULESET',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/api/src/services/solo.ts'],
+    tests: ['services/api/test/solo.db.test.ts', 'packages/game-engine/src/classic.test.ts'],
+  },
+  {
+    group: 'topic',
+    directusCollection: 'cfg_topic',
+    label: '主題挑戰',
+    effect: 'NEW_RULESET',
+    approvers: ['Content', 'Finance'],
+    highRisk: false,
+    consumers: ['services/api/src/services/solo.ts', 'services/api/src/routes/topics.ts'],
+    tests: ['services/api/test/solo.db.test.ts', 'packages/game-engine/src/topic-xp.test.ts'],
+  },
+  {
+    group: 'pvp',
+    directusCollection: 'cfg_pvp',
+    label: '對戰計分',
+    effect: 'NEW_RULESET',
+    approvers: ['GameOps'],
+    highRisk: true,
+    consumers: ['services/realtime/src/room-core.ts'],
+    tests: ['services/realtime/test/room-core.test.ts', 'packages/game-engine/src/pvp.test.ts'],
+  },
+  {
+    group: 'room',
+    directusCollection: 'cfg_room',
+    label: '好友房',
+    effect: 'NEW_ROOM',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/realtime/src/room-core.ts', 'services/api/src/routes/rooms.ts'],
+    tests: ['services/realtime/test/room-core.test.ts'],
+  },
+  {
+    group: 'matchmaking',
+    directusCollection: 'cfg_matchmaking',
+    label: '配對',
+    effect: 'NEW_QUEUE',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/realtime/src/matchmaker-core.ts'],
+    tests: ['services/realtime/test/matchmaker-core.test.ts'],
+  },
+  {
+    group: 'ranked',
+    directusCollection: 'cfg_ranked',
+    label: '排位（時段／抽題權重）',
+    effect: 'NEXT_SEASON',
+    approvers: ['GameOps', 'Content'],
+    highRisk: true,
+    consumers: ['services/api/src/routes/matchmaking.ts', 'services/api/src/services/plans.ts'],
+    tests: ['services/api/test/schedule.test.ts', 'services/api/test/plans.db.test.ts'],
+  },
+  {
+    group: 'rating',
+    directusCollection: 'cfg_rating',
+    label: 'Elo／賽季',
+    effect: 'NEXT_SEASON',
+    approvers: ['GameOps', 'Owner'],
+    highRisk: true,
+    consumers: ['services/api/src/services/settlement.ts'],
+    tests: ['services/api/test/settlement.db.test.ts', 'packages/game-engine/src/elo.test.ts'],
+  },
+  {
+    group: 'tiers',
+    directusCollection: 'cfg_tiers',
+    label: '階級門檻',
+    effect: 'NEXT_SEASON',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/me.ts'],
+    tests: ['packages/game-engine/src/elo.test.ts'],
+  },
+  {
+    group: 'xp',
+    directusCollection: 'cfg_xp',
+    label: '帳號經驗／等級',
+    effect: 'NEW_RULESET',
+    approvers: ['Finance'],
+    highRisk: false,
+    consumers: ['services/api/src/services/rewards.ts'],
+    tests: ['services/api/test/solo.db.test.ts', 'packages/game-engine/src/topic-xp.test.ts'],
+  },
+  {
+    group: 'rewards',
+    directusCollection: 'cfg_rewards',
+    label: '獎勵與日上限',
+    effect: 'NEW_RULESET',
+    approvers: ['Finance'],
+    highRisk: true,
+    consumers: ['services/api/src/services/rewards.ts'],
+    tests: ['services/api/test/solo.db.test.ts', 'services/api/test/settlement.db.test.ts'],
+  },
+  {
+    group: 'credits',
+    directusCollection: 'cfg_credits',
+    label: '愛的小手（入場／回復／補充）',
+    effect: 'NEW_RULESET',
+    approvers: ['Finance'],
+    highRisk: true,
+    consumers: ['services/api/src/services/credits.ts'],
+    tests: ['services/api/test/credits.db.test.ts', 'packages/game-engine/src/credits.test.ts'],
+  },
+  {
+    group: 'pool',
+    directusCollection: 'cfg_pool',
+    label: '題池與抽題',
+    effect: 'NEW_RULESET',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['services/api/src/services/plans.ts'],
+    tests: ['services/api/test/plans.db.test.ts', 'packages/game-engine/src/selection.test.ts'],
+  },
+  {
+    group: 'text',
+    directusCollection: 'cfg_text',
+    label: '打字判定與提示',
+    effect: 'NEW_RULESET',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['services/api/src/services/judge.ts'],
+    tests: ['packages/game-engine/src/matcher.test.ts', 'services/api/test/solo.db.test.ts'],
+  },
+  {
+    group: 'shop',
+    directusCollection: 'cfg_shop',
+    label: '商城報價',
+    effect: 'IMMEDIATE',
+    approvers: ['Finance'],
+    highRisk: false,
+    consumers: ['services/api/src/services/shop.ts'],
+    tests: ['services/api/test/shop.db.test.ts'],
+  },
+  {
+    group: 'emotes',
+    directusCollection: 'cfg_emotes',
+    label: '表情',
+    effect: 'NEW_ROOM',
+    approvers: ['Ops'],
+    highRisk: false,
+    consumers: ['services/realtime/src/room-core.ts'],
+    tests: ['services/realtime/test/room-core.test.ts'],
+  },
+  {
+    group: 'user',
+    directusCollection: 'cfg_user',
+    label: '暱稱規則',
+    effect: 'IMMEDIATE',
+    approvers: ['Moderator'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/me.ts'],
+    tests: ['services/api/test/me.db.test.ts'],
+  },
+  {
+    group: 'leaderboard',
+    directusCollection: 'cfg_leaderboard',
+    label: '排行榜',
+    effect: 'IMMEDIATE',
+    approvers: ['Ops'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/leaderboards.ts'],
+    tests: ['services/api/test/me.db.test.ts'],
+  },
+  {
+    group: 'flags',
+    directusCollection: 'cfg_flags',
+    label: '功能開關 / Kill switch',
+    effect: 'IMMEDIATE',
+    approvers: ['Owner', 'Security'],
+    highRisk: true,
+    consumers: ['services/api/src/lib/guards.ts'],
+    tests: ['services/api/test/config.test.ts'],
+  },
+  {
+    group: 'resources',
+    directusCollection: 'cfg_resources',
+    label: '資源顯示名稱',
+    effect: 'DISPLAY',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/config.ts'],
+    tests: ['services/api/test/config.test.ts'],
+  },
+  {
+    group: 'ui',
+    directusCollection: 'cfg_ui',
+    label: '首頁／介面',
+    effect: 'DISPLAY',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/config.ts'],
+    tests: ['services/api/test/config.test.ts'],
+  },
+  {
+    group: 'presentation',
+    directusCollection: 'cfg_presentation',
+    label: '演出／音效',
+    effect: 'DISPLAY',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['services/api/src/routes/config.ts'],
+    tests: ['services/api/test/config.test.ts'],
+  },
+  {
+    group: 'ops',
+    directusCollection: 'cfg_ops',
+    label: '營運投影',
+    effect: 'IMMEDIATE',
+    approvers: ['Ops'],
+    highRisk: false,
+    consumers: ['services/jobs/src/tasks.ts'],
+    tests: ['services/api/test/ops.db.test.ts'],
+  },
+];
+
+export function groupFor(key: string): RegistryGroup | undefined {
+  const g = key.split('.')[0];
+  return CONFIG_REGISTRY.find((r) => r.group === g);
+}

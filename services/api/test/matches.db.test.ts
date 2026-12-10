@@ -1,0 +1,189 @@
+/**
+ * Rooms, ranked queue tickets, frozen match plans, idempotent settlement and leaderboards (T04-01..08, T05-01..06).
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { canonicalJson, sha256, verifyToken } from '@ka/shared';
+import { rolloverSeason } from '../src/jobs/tasks';
+import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+let topicId: string;
+beforeAll(async () => {
+  h = await setup('matches');
+  const r = await publishSynthetic(h, { releaseId: 'r-mp-1', seq: 1 });
+  topicId = r.manifest.topics[0]!.topicId;
+  await rolloverSeason(h.api, h.clock.now());
+});
+afterAll(async () => h?.close());
+
+describe('rooms', () => {
+  it('creates a room with a crypto code, primes the DO and lets a friend join by code', async () => {
+    const host = uid();
+    const guest = uid();
+    const hostTok = await token(h, host);
+    const created = await call(h, 'POST', '/v1/rooms', {
+      token: hostTok,
+      body: {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: [topicId],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 4,
+      },
+    });
+    expect(created.status, JSON.stringify(created.body.error)).toBe(201);
+    expect(created.body.data.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    expect(h.realtimeCalls).toHaveLength(1);
+    const claims = await verifyToken<{ sub: string; host: boolean; exp: number }>(
+      SECRETS.ticket,
+      created.body.data.ws.ticket,
+      h.clock.now(),
+    );
+    expect(claims).toMatchObject({ sub: host, host: true });
+
+    const bad = await call(h, 'POST', '/v1/rooms', {
+      token: hostTok,
+      body: {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: [topicId],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 12_000,
+        maxPlayers: 4,
+      },
+    });
+    expect(bad.body.error?.code).toBe('VALIDATION_FAILED');
+
+    const joined = await call(h, 'POST', '/v1/rooms/join', {
+      token: await token(h, guest),
+      body: { code: created.body.data.code },
+    });
+    expect(joined.status, JSON.stringify(joined.body.error)).toBe(200);
+    expect(joined.body.data.roomId).toBe(created.body.data.roomId);
+    // a user in a room cannot start a solo run or queue at the same time
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: await token(h, guest),
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.body.error?.code).toBe('CONFLICT');
+    const wrongInvite = await call(h, 'POST', '/v1/rooms/join', {
+      token: await token(h, uid()),
+      body: { code: created.body.data.code, inviteToken: 'nope' },
+    });
+    expect(wrongInvite.body.error?.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('ranked', () => {
+  it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and Elo-symmetric', async () => {
+    const a = uid();
+    const b = uid();
+    for (const u of [a, b]) {
+      const t = await call(h, 'POST', '/v1/matchmaking/tickets', {
+        token: await token(h, u),
+        body: { answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(t.status, JSON.stringify(t.body.error)).toBe(201);
+      expect(t.body.data.rating).toBe(1000);
+    }
+    const matchId = uid();
+    // CMS secret must not work for DO endpoints
+    const wrong = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      { matchId, kind: 'RANKED', answerMode: 'MULTIPLE_CHOICE', userIds: [a, b] },
+      SECRETS.publishSigning,
+    );
+    expect(wrong.status).toBe(401);
+    const plan = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      { matchId, kind: 'RANKED', answerMode: 'MULTIPLE_CHOICE', userIds: [a, b] },
+      SECRETS.serviceSigning,
+    );
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    expect(plan.body.data.questions).toHaveLength(10);
+    const again = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      { matchId, kind: 'RANKED', answerMode: 'MULTIPLE_CHOICE', userIds: [a, b] },
+      SECRETS.serviceSigning,
+    );
+    expect(again.body.data).toEqual(plan.body.data);
+    const fams = new Set(plan.body.data.questions.map((q: any) => q.public.questionId));
+    expect(fams.size).toBe(10);
+
+    const season = (
+      await h.admin<{ season_id: string }[]>`SELECT season_id FROM game.seasons WHERE status = 'ACTIVE'`
+    )[0]!.season_id;
+    const req = {
+      matchId,
+      kind: 'RANKED',
+      answerMode: 'MULTIPLE_CHOICE',
+      seasonId: season,
+      rulesetHash: 'a'.repeat(64),
+      status: 'COMPLETED',
+      questionCount: 10,
+      endedAt: new Date(h.clock.now()).toISOString(),
+      players: [
+        { userId: a, total: 9000, correct: 8, answered: 10, validSubmissions: 10, abandoned: false },
+        { userId: b, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
+      ],
+    };
+    const summaryHash = await sha256(canonicalJson(req));
+    const s1 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
+    expect(s1.status, JSON.stringify(s1.body.error)).toBe(200);
+    const s2 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
+    expect(s2.body.data.replayed).toBe(true);
+    const tampered = { ...req, players: [{ ...req.players[0]!, total: 9999 }, req.players[1]!] };
+    const s3 = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...tampered, summaryHash: await sha256(canonicalJson(tampered)) },
+      SECRETS.serviceSigning,
+    );
+    expect(s3.body.error?.code).toBe('CONFLICT');
+
+    const ratings = await h.admin<
+      { user_id: string; rating: number }[]
+    >`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`;
+    expect(ratings.map((r) => r.rating)).toEqual([1016, 984]);
+    const board = await call(h, 'GET', '/v1/leaderboards/ranked?answerMode=MULTIPLE_CHOICE');
+    expect(board.body.data.entries.map((e: any) => e.rating)).toEqual([1016, 984]);
+    expect(JSON.stringify(board.body.data)).not.toContain(a); // no user ids on public boards
+    const [{ n } = { n: -1 }] = await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM game.question_exposures WHERE context_id = ${matchId}`;
+    expect(n).toBe(20);
+  });
+
+  it('queue closes outside the schedule window', async () => {
+    // default TEXT schedule is 20:00–23:00 Taipei; publish a release with the default schedule
+    await publishSynthetic(
+      h,
+      {
+        releaseId: 'r-mp-2',
+        seq: 2,
+        config: { pool: { minPerTierFloor: 10, minPerTierFactor: 3 }, ranked: { minUniquePerMode: 100 } },
+      },
+      'r-mp-1',
+    );
+    h.clock.t = Date.parse('2026-12-10T04:00:00.000Z'); // 12:00 Taipei
+    const t = await call(h, 'POST', '/v1/matchmaking/tickets', {
+      token: await token(h, uid()),
+      body: { answerMode: 'TEXT_ENTRY' },
+    });
+    expect(['QUEUE_CLOSED', 'MODE_DISABLED']).toContain(t.body.error?.code);
+    h.clock.t = Date.parse('2026-12-10T12:30:00.000Z'); // 20:30 Taipei
+    const open = await call(h, 'POST', '/v1/matchmaking/tickets', {
+      token: await token(h, uid()),
+      body: { answerMode: 'TEXT_ENTRY' },
+    });
+    expect(open.status, JSON.stringify(open.body.error)).toBe(201);
+  });
+});

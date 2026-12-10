@@ -1,0 +1,514 @@
+/**
+ * Authenticated player routes (/v1/*). The client sends intents only — never score, balance, rating, role or actor.
+ * Mutations that change value are idempotent (Idempotency-Key header) and commit together with their stored response.
+ * Consumers: config.global (maintenance / min client), config.flags, config.topic, config.user, config.credits.
+ */
+import { Hono, type Context } from 'hono';
+import {
+  AnswerSubmissionZ,
+  ApiError,
+  CreateRoomReqZ,
+  CreateRunReqZ,
+  CreditExchangeReqZ,
+  CreditQuoteReqZ,
+  EntryQuoteReqZ,
+  EquipReqZ,
+  FinishReqZ,
+  JoinRoomReqZ,
+  NicknameReqZ,
+  QueueJoinReqZ,
+  ReportReqZ,
+  RevisionReqZ,
+  ReviveReqZ,
+  SettingsPatchZ,
+  ShopPurchaseReqZ,
+  ShopQuoteReqZ,
+  uuid,
+} from '@ka/shared';
+import { z } from 'zod';
+import type { AppEnv } from '../app';
+import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
+import { body, idempotencyKey, ok } from '../lib/http';
+import { withIdempotency } from '../lib/idempotency';
+import { rateLimit } from '../lib/ratelimit';
+import { loadActiveConfig } from '../services/config-provider';
+import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
+import { createRoom, joinRoom, queueTicket, releaseReservation } from '../services/matches';
+import { poolHealth } from '../services/plans';
+import {
+  assertActive,
+  assertRegistered,
+  changeNickname,
+  ensureProfile,
+  meDto,
+  patchSettings,
+  requestDeletion,
+} from '../services/profiles';
+import { equip, listShop, purchase, quote } from '../services/shop';
+import * as solo from '../services/solo';
+
+type C = Context<AppEnv>;
+
+const soloCtx = (c: C): solo.SoloCtx => {
+  const d = c.get('deps');
+  return { sql: d.sql, now: d.now(), rng: d.rng, media: d.media };
+};
+
+/** Run a value-changing mutation under the caller's idempotency scope. */
+async function idem<T>(c: C, operation: string, payload: unknown, fn: Parameters<typeof withIdempotency<T>>[3]) {
+  const d = c.get('deps');
+  const r = await withIdempotency<T>(
+    d.sql,
+    { actor: c.get('user').userId, operation, key: idempotencyKey(c) },
+    payload,
+    fn,
+  );
+  return ok(c, r.body, r.status, r.replayed ? { 'Idempotent-Replayed': 'true' } : {});
+}
+
+const runIdParam = (c: C) => {
+  const r = uuid.safeParse(c.req.param('runId'));
+  if (!r.success) throw new ApiError('VALIDATION_FAILED', 'invalid run id');
+  return r.data;
+};
+
+export function playerRoutes() {
+  const r = new Hono<AppEnv>();
+
+  // ---- auth + profile + client gate
+  r.use('*', async (c, next) => {
+    const d = c.get('deps');
+    const h = c.req.header('Authorization');
+    if (!h?.startsWith('Bearer ')) throw new ApiError('UNAUTHORIZED', 'missing bearer token');
+    const user = await d.auth.verify(h.slice(7));
+    if (!user) throw new ApiError('UNAUTHORIZED', 'invalid or expired token');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const protoHeader = c.req.header('X-Protocol');
+    assertClientSupported(
+      active.config,
+      c.req.header('X-Client-Version'),
+      protoHeader ? Number(protoHeader) : undefined,
+    );
+    const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
+    // reads and account deletion stay available to suspended players; everything else is blocked
+    const path = new URL(c.req.url).pathname;
+    if (!(c.req.method === 'GET' || path.endsWith('/me/delete') || path.endsWith('/support')))
+      assertActive(profile, now);
+    c.set('user', user);
+    c.set('profile', profile);
+    await next();
+  });
+
+  // ---------------------------------------------------------------- me
+  r.get('/me', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    if (!c.get('profile').is_guest)
+      await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policyFrom(config), now));
+    return ok(c, await meDto(d.sql, config, c.get('profile'), now));
+  });
+
+  r.patch('/me/settings', async (c) => {
+    const patch = await body(c, SettingsPatchZ);
+    const d = c.get('deps');
+    const settings = await d.sql.begin((tx) => patchSettings(tx, c.get('user').userId, patch));
+    return ok(c, { settings });
+  });
+
+  r.post('/me/nickname', async (c) => {
+    const { nickname } = await body(c, NicknameReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    await rateLimit(d.sql, c.get('user').userId, 'nickname', 10, 3_600_000, now);
+    return ok(c, await d.sql.begin((tx) => changeNickname(tx, config, c.get('user').userId, nickname, now)));
+  });
+
+  r.post('/me/delete', async (c) => {
+    const d = c.get('deps');
+    await body(c, z.strictObject({ confirm: z.literal('DELETE') }));
+    return ok(c, await d.sql.begin((tx) => requestDeletion(tx, c.get('user').userId, d.now())));
+  });
+
+  r.get('/me/history', async (c) => {
+    const d = c.get('deps');
+    const uid = c.get('user').userId;
+    const runs = await d.sql`
+      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, end_reason, started_at, ended_at, (engine_state->>'score')::bigint AS score
+      FROM game.solo_runs WHERE user_id = ${uid} ORDER BY started_at DESC LIMIT 30`;
+    const matches = await d.sql`
+      SELECT m.match_id, m.kind, m.answer_mode, m.status, m.ended_at, mp.total, mp.correct, mp.rank, mp.outcome, mp.coins_awarded, rh.delta AS rating_delta
+      FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
+      LEFT JOIN game.rating_history rh ON rh.match_id = mp.match_id AND rh.user_id = mp.user_id
+      WHERE mp.user_id = ${uid} ORDER BY m.ended_at DESC LIMIT 30`;
+    return ok(c, { runs, matches });
+  });
+
+  r.post('/me/equipment', async (c) => {
+    const req = await body(c, EquipReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const { releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
+  });
+
+  // ---------------------------------------------------------------- topics (catalog + player progress)
+  r.get('/topics', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const topics = await d.sql<
+      {
+        topic_id: string;
+        slug: string;
+        name: string;
+        description: string;
+        category: string;
+        answer_modes: string[];
+        tags: string[];
+      }[]
+    >`
+      SELECT topic_id, slug, name, description, category, answer_modes, tags FROM content.release_topics
+      WHERE release_id = ${active.releaseId} AND (visible_from IS NULL OR visible_from <= ${new Date(now)}) AND (visible_to IS NULL OR visible_to > ${new Date(now)})
+      ORDER BY sort, name`;
+    const progress = await d.sql<
+      {
+        topic_id: string;
+        answer_mode: string;
+        difficulty: string;
+        best_stars: number;
+        best_correct: number;
+        plays: number;
+      }[]
+    >`
+      SELECT topic_id, answer_mode, difficulty, best_stars, best_correct, plays FROM game.topic_progress WHERE user_id = ${c.get('user').userId}`;
+    const disabled = await d.sql<
+      { topic_id: string; answer_mode: string; difficulty: string }[]
+    >`SELECT topic_id, answer_mode, difficulty FROM content.disabled_topic_tiers`;
+    const out = [];
+    for (const t of topics) {
+      const health = await poolHealth(d.sql, active.config, active.releaseId, t.topic_id);
+      const tiers = t.answer_modes.flatMap((am) =>
+        (['EASY', 'NORMAL', 'HARD'] as const).map((df) => {
+          const fam = health.rows.find((h) => h.answer_mode === am && h.difficulty === df)?.families ?? 0;
+          const closed = disabled.some((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df);
+          const p = progress.find((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df);
+          return {
+            answerMode: am,
+            difficulty: df,
+            available: !closed && fam >= active.config.topic.questionCount,
+            stars: p?.best_stars ?? 0,
+            bestCorrect: p?.best_correct ?? 0,
+            plays: p?.plays ?? 0,
+          };
+        }),
+      );
+      out.push({
+        topicId: t.topic_id,
+        slug: t.slug,
+        name: t.name,
+        description: t.description,
+        category: t.category,
+        tags: t.tags,
+        tiers,
+      });
+    }
+    return ok(c, { questionCount: active.config.topic.questionCount, topics: out });
+  });
+
+  // ---------------------------------------------------------------- solo
+  r.post('/solo/entry-quotes', async (c) => {
+    const req = await body(c, EntryQuoteReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const ctx = soloCtx(c);
+    const active = await loadActiveConfig(d.sql, ctx.now, { fresh: true });
+    return ok(c, await solo.entryQuote(ctx, active, c.get('user').userId, req), 201);
+  });
+
+  r.post('/solo/runs', async (c) => {
+    const req = await body(c, CreateRunReqZ);
+    assertRegistered(c.get('profile'));
+    const ctx = soloCtx(c);
+    const active = await loadActiveConfig(ctx.sql, ctx.now, { fresh: true });
+    return idem(c, 'solo.create', req, async (tx) => ({
+      status: 201,
+      body: await solo.createRun(tx, ctx, active, c.get('user').userId, req.quoteId),
+    }));
+  });
+
+  r.get('/solo/runs/active', async (c) => {
+    const ctx = soloCtx(c);
+    const [run] = await ctx.sql<
+      { run_id: string }[]
+    >`SELECT run_id FROM game.solo_runs WHERE user_id = ${c.get('user').userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
+    if (!run) return ok(c, { run: null, question: null });
+    return ok(c, await solo.getRun(ctx.sql, ctx, c.get('user').userId, run.run_id));
+  });
+
+  r.get('/solo/runs/:runId', async (c) => {
+    const ctx = soloCtx(c);
+    return ok(c, await solo.getRun(ctx.sql, ctx, c.get('user').userId, runIdParam(c)));
+  });
+
+  r.post('/solo/runs/:runId/next', async (c) => {
+    const { expectedRevision } = await body(c, RevisionReqZ);
+    const ctx = soloCtx(c);
+    assertNotMaintenance((await loadActiveConfig(ctx.sql, ctx.now)).config);
+    return ok(c, await solo.openNext(ctx.sql, ctx, c.get('user').userId, runIdParam(c), expectedRevision));
+  });
+
+  r.post('/solo/runs/:runId/answers', async (c) => {
+    const sub = await body(c, AnswerSubmissionZ);
+    const ctx = soloCtx(c);
+    await rateLimit(ctx.sql, c.get('user').userId, 'answer', 120, 60_000, ctx.now);
+    return ok(c, await solo.submitAnswer(ctx.sql, ctx, c.get('user').userId, runIdParam(c), sub));
+  });
+
+  r.post('/solo/runs/:runId/revive', async (c) => {
+    const req = await body(c, ReviveReqZ);
+    const ctx = soloCtx(c);
+    const active = await loadActiveConfig(ctx.sql, ctx.now, { fresh: true });
+    assertFlag(active.config, 'revive');
+    const runId = runIdParam(c);
+    return idem(c, `solo.revive:${runId}`, req, async (tx) => ({
+      body: await solo.revive(tx, ctx, active.config, c.get('user').userId, runId, req.expectedRevision, req.price),
+    }));
+  });
+
+  r.post('/solo/runs/:runId/finish', async (c) => {
+    const req = await body(c, FinishReqZ);
+    const ctx = soloCtx(c);
+    const runId = runIdParam(c);
+    return idem(c, `solo.finish:${runId}`, req, async (tx) => ({
+      body: await solo.finish(tx, ctx, c.get('user').userId, runId, req.expectedRevision),
+    }));
+  });
+
+  r.post('/solo/runs/:runId/cancel', async (c) => {
+    const ctx = soloCtx(c);
+    const runId = runIdParam(c);
+    return idem(c, `solo.cancel:${runId}`, {}, async (tx) => ({
+      body: await solo.cancel(tx, ctx, c.get('user').userId, runId),
+    }));
+  });
+
+  // ---------------------------------------------------------------- play credits
+  r.get('/credits', async (c) => {
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    const policy = policyFrom(config);
+    await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
+    return ok(c, {
+      ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
+      exchangeOffers: config.flags.creditExchange ? config.credits.exchangeOffers : [],
+    });
+  });
+
+  r.post('/credits/exchange-quotes', async (c) => {
+    const req = await body(c, CreditQuoteReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    assertFlag(active.config, 'creditExchange');
+    return ok(
+      c,
+      await exchangeQuote(d.sql, active.config, active.configHash, c.get('user').userId, req.offerId, now),
+      201,
+    );
+  });
+
+  r.post('/credits/exchanges', async (c) => {
+    const req = await body(c, CreditExchangeReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    assertFlag(active.config, 'creditExchange');
+    return idem(c, 'credits.exchange', req, async (tx) => ({
+      body: await executeExchange(tx, active.config, c.get('user').userId, req.quoteId, now),
+    }));
+  });
+
+  // ---------------------------------------------------------------- shop
+  r.get('/shop', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const skus =
+      await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
+    const offers = active.config.flags.officialOffers
+      ? await d.sql`SELECT offer_id, platform, product_id, display_name, starts_at, ends_at FROM content.release_official_offers
+                    WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`
+      : [];
+    return ok(c, {
+      purchasesEnabled: active.config.flags.purchases,
+      items: await listShop(d.sql, active.releaseId, c.get('profile').is_guest ? null : c.get('user').userId, now),
+      gemPacks: active.config.flags.purchases ? skus : [],
+      officialOffers: offers,
+    });
+  });
+
+  r.post('/shop/quotes', async (c) => {
+    const req = await body(c, ShopQuoteReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    assertFlag(active.config, 'purchases');
+    return ok(c, await quote(d.sql, active.config, active.releaseId, c.get('user').userId, req.itemId, now), 201);
+  });
+
+  r.post('/shop/purchases', async (c) => {
+    const req = await body(c, ShopPurchaseReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    assertFlag(active.config, 'purchases');
+    return idem(c, 'shop.purchase', req, async (tx) => ({
+      body: await purchase(tx, active.releaseId, c.get('user').userId, req.quoteId, now),
+    }));
+  });
+
+  // ---------------------------------------------------------------- home / announcements
+  r.get('/home', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const announcements = await d.sql`
+      SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
+      WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`;
+    return ok(c, { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance });
+  });
+
+  // ---------------------------------------------------------------- rooms & ranked queue
+  r.post('/rooms', async (c) => {
+    const req = await body(c, CreateRoomReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    await rateLimit(d.sql, c.get('user').userId, 'room.create', 10, 600_000, now);
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    const p = c.get('profile');
+    return ok(
+      c,
+      await createRoom(
+        d.sql,
+        {
+          rng: d.rng,
+          now,
+          ticketSecret: d.secrets.ticket,
+          realtime: d.realtime,
+          inviteBaseUrl: d.inviteBaseUrl,
+          realtimePublicUrl: d.realtimePublicUrl,
+        },
+        active,
+        { userId: p.user_id, nickname: p.nickname },
+        req,
+      ),
+      201,
+    );
+  });
+
+  r.post('/rooms/join', async (c) => {
+    const req = await body(c, JoinRoomReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    await rateLimit(d.sql, c.get('user').userId, 'room.join', 20, 60_000, now); // slows code enumeration
+    const active = await loadActiveConfig(d.sql, now);
+    const p = c.get('profile');
+    return ok(
+      c,
+      await joinRoom(
+        d.sql,
+        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
+        active,
+        { userId: p.user_id, nickname: p.nickname },
+        req.code,
+        req.inviteToken,
+      ),
+    );
+  });
+
+  r.post('/rooms/:roomId/leave', async (c) => {
+    const d = c.get('deps');
+    await releaseReservation(d.sql, c.get('user').userId, uuid.parse(c.req.param('roomId')));
+    return ok(c, { left: true });
+  });
+
+  r.post('/matchmaking/tickets', async (c) => {
+    const req = await body(c, QueueJoinReqZ);
+    assertRegistered(c.get('profile'));
+    const d = c.get('deps');
+    const now = d.now();
+    await rateLimit(d.sql, c.get('user').userId, 'queue', 30, 600_000, now);
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    const p = c.get('profile');
+    return ok(
+      c,
+      await queueTicket(
+        d.sql,
+        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
+        active,
+        { userId: p.user_id, nickname: p.nickname },
+        req.answerMode,
+      ),
+      201,
+    );
+  });
+
+  r.delete('/matchmaking', async (c) => {
+    const d = c.get('deps');
+    await d.sql`DELETE FROM game.activity_reservations WHERE user_id = ${c.get('user').userId} AND kind = 'QUEUE'`;
+    return ok(c, { left: true });
+  });
+
+  // ---------------------------------------------------------------- safety
+  r.post('/reports', async (c) => {
+    const req = await body(c, ReportReqZ);
+    const d = c.get('deps');
+    await rateLimit(d.sql, c.get('user').userId, 'report', 20, 3_600_000, d.now());
+    const [row] = await d.sql<{ report_id: string }[]>`
+      INSERT INTO game.reports (reporter_id, target_type, target_id, reason, note, context_id)
+      VALUES (${c.get('user').userId}, ${req.targetType}, ${req.targetId}, ${req.reason}, ${req.note ?? null}, ${req.contextId ?? null}) RETURNING report_id`;
+    await d.sql`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('report', ${row!.report_id}, 'UPSERT', ${d.sql.json({ targetType: req.targetType, reason: req.reason })})`;
+    return ok(c, { reportId: row!.report_id }, 201);
+  });
+
+  r.post('/blocks', async (c) => {
+    const { userId } = await body(c, z.strictObject({ userId: uuid }));
+    const d = c.get('deps');
+    if (userId === c.get('user').userId) throw new ApiError('VALIDATION_FAILED', 'cannot block yourself');
+    await d.sql`INSERT INTO game.blocks (user_id, blocked_user_id) VALUES (${c.get('user').userId}, ${userId}) ON CONFLICT DO NOTHING`;
+    return ok(c, { blocked: true });
+  });
+
+  r.delete('/blocks/:userId', async (c) => {
+    const d = c.get('deps');
+    await d.sql`DELETE FROM game.blocks WHERE user_id = ${c.get('user').userId} AND blocked_user_id = ${uuid.parse(c.req.param('userId'))}`;
+    return ok(c, { blocked: false });
+  });
+
+  r.post('/support', async (c) => {
+    const req = await body(
+      c,
+      z.strictObject({
+        category: z.enum(['PAYMENT', 'ACCOUNT', 'BUG', 'CONTENT', 'DELETION', 'OTHER']),
+        message: z.string().min(5).max(2000),
+        contextIds: z.array(z.string().max(64)).max(10).default([]),
+      }),
+    );
+    const d = c.get('deps');
+    await rateLimit(d.sql, c.get('user').userId, 'support', 10, 86_400_000, d.now());
+    const [row] = await d.sql<{ ticket_id: string }[]>`
+      INSERT INTO ops.support_requests (user_id, category, message, context_ids) VALUES (${c.get('user').userId}, ${req.category}, ${req.message}, ${req.contextIds}) RETURNING ticket_id`;
+    return ok(c, { ticketId: row!.ticket_id }, 201);
+  });
+
+  return r;
+}

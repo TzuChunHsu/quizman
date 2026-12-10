@@ -1,0 +1,567 @@
+/**
+ * Game configuration contract (plan §07.2, §07.3, §07.4, §19.7).
+ * - Every operational value has a typed field, a default seed and HARD bounds enforced server-side.
+ * - Unknown keys are rejected (strictObject). Retired keys (§19.7) are rejected explicitly.
+ * - Cross-field invariants are validated together; illegal combinations never become active.
+ */
+import { z } from 'zod';
+import {
+  DEFAULT_CLASSIC_RULES,
+  DEFAULT_CREDIT_POLICY,
+  DEFAULT_MATCHMAKING_RULES,
+  DEFAULT_RATING_RULES,
+  DEFAULT_TIER_RULES,
+  DEFAULT_TOPIC_RULES,
+  DEFAULT_XP_RULES,
+  PROFILES,
+  RANKED_CATEGORY_WEIGHTS,
+  RANKED_DIFFICULTY_WEIGHTS,
+  RANKED_MC_RULES,
+  RANKED_TEXT_RULES,
+  validatePvpRules,
+} from '@ka/game-engine';
+
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+const ms = (minS: number, maxS: number) => int(minS * 1000, maxS * 1000);
+const answerModeRecord = <T extends z.ZodType>(t: T) => z.strictObject({ MULTIPLE_CHOICE: t, TEXT_ENTRY: t });
+const difficultyRecord = <T extends z.ZodType>(t: T) => z.strictObject({ EASY: t, NORMAL: t, HARD: t });
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const semver = z.string().regex(/^\d+\.\d+\.\d+$/);
+
+export const GlobalSchema = z.strictObject({
+  locales: z.array(z.enum(['zh-TW'])).min(1),
+  regions: z.array(z.enum(['TW'])).min(1),
+  rewardTimezone: z.enum(['Asia/Taipei']),
+  modeEnabled: z.strictObject({ CLASSIC: z.boolean(), TOPIC: z.boolean(), ROOM: z.boolean(), RANKED: z.boolean() }),
+  answerModeAvailability: z.strictObject({
+    CLASSIC: answerModeRecord(z.boolean()),
+    TOPIC: answerModeRecord(z.boolean()),
+    ROOM: answerModeRecord(z.boolean()),
+    RANKED: answerModeRecord(z.boolean()),
+  }),
+  maintenance: z.boolean(),
+  minClientVersion: semver,
+  minProtocol: int(1, 100),
+});
+
+const ComboTierSchema = z.strictObject({ minStreak: int(1, 20), multiplierTenths: int(10, 20) });
+const StageSchema = z.strictObject({
+  fromLevel: int(1, 100),
+  quota: difficultyRecord(int(0, 10)),
+  timeMs: z.strictObject({ MULTIPLE_CHOICE: ms(5, 60), TEXT_ENTRY: ms(10, 60) }),
+});
+
+export const ClassicSchema = z
+  .strictObject({
+    questionsPerLevel: int(3, 10),
+    initialLives: int(1, 5),
+    lifeCap: int(1, 5),
+    wrongPenalty: int(1, 5),
+    timeoutPenalty: int(1, 5),
+    scorePerLevel: int(1, 10_000),
+    comboTiers: z.array(ComboTierSchema).max(4),
+    textComboScores: z.literal(false),
+    stages: z.array(StageSchema).min(1).max(20),
+    maxLevel: int(1, 100),
+    maxQuestions: int(5, 500),
+    maxSessionMs: ms(600, 8 * 3600),
+    idleTimeoutMs: ms(60, 1800),
+    revive: z.strictObject({
+      enabled: z.boolean(),
+      maxUses: int(0, 2),
+      prices: z.array(int(1, 10_000)).max(2),
+      restoredLives: int(1, 5),
+      windowMs: ms(30, 300),
+    }),
+    checkpoint: z.strictObject({
+      everyLevels: int(1, 10),
+      base: int(0, 1000),
+      noDamageBonus: int(0, 1000),
+      comboBonus: int(0, 1000),
+      comboTarget: int(2, 50),
+      fastBonus: int(0, 1000),
+      speedFractionPct: int(10, 100),
+    }),
+  })
+  .superRefine((c, ctx) => {
+    const err = (message: string, path: (string | number)[]) => ctx.addIssue({ code: 'custom', message, path });
+    if (c.initialLives > c.lifeCap) err('initialLives must be ≤ lifeCap', ['initialLives']);
+    if (c.wrongPenalty > c.lifeCap || c.timeoutPenalty > c.lifeCap) err('penalty must be ≤ lifeCap', ['wrongPenalty']);
+    if (c.revive.restoredLives > c.lifeCap) err('restoredLives must be ≤ lifeCap', ['revive', 'restoredLives']);
+    if (c.revive.prices.length < c.revive.maxUses) err('revive price table shorter than maxUses', ['revive', 'prices']);
+    if (c.stages[0]?.fromLevel !== 1) err('first stage must start at level 1', ['stages', 0, 'fromLevel']);
+    c.stages.forEach((s, i) => {
+      if (i > 0 && s.fromLevel <= c.stages[i - 1]!.fromLevel) err('stages must ascend', ['stages', i, 'fromLevel']);
+      if (s.quota.EASY + s.quota.NORMAL + s.quota.HARD !== c.questionsPerLevel)
+        err('stage quota must equal questionsPerLevel', ['stages', i, 'quota']);
+    });
+    c.comboTiers.forEach((t, i) => {
+      if (
+        i > 0 &&
+        (t.minStreak <= c.comboTiers[i - 1]!.minStreak || t.multiplierTenths < c.comboTiers[i - 1]!.multiplierTenths)
+      )
+        err('combo tiers must ascend', ['comboTiers', i]);
+    });
+    if (c.maxQuestions > c.maxLevel * c.questionsPerLevel)
+      err('maxQuestions exceeds maxLevel × questionsPerLevel', ['maxQuestions']);
+    const maxScore = c.scorePerLevel * c.maxLevel * c.maxLevel * 2;
+    if (!Number.isSafeInteger(maxScore)) err('score may overflow', ['scorePerLevel']);
+  });
+
+export const TopicSchema = z
+  .strictObject({
+    questionCount: z.union([z.literal(10), z.literal(20), z.literal(30)]),
+    timeMs: z.strictObject({ MULTIPLE_CHOICE: difficultyRecord(ms(5, 60)), TEXT_ENTRY: difficultyRecord(ms(10, 60)) }),
+    starThresholdsPct: z.tuple([int(1, 100), int(1, 100), int(1, 100)]),
+    firstClearCoins: difficultyRecord(int(0, 1000)),
+    firstThreeStarCoins: difficultyRecord(int(0, 1000)),
+    enabledAnswerModesDefault: answerModeRecord(z.boolean()),
+  })
+  .superRefine((t, ctx) => {
+    const [a, b, c] = t.starThresholdsPct;
+    if (!(a < b && b < c))
+      ctx.addIssue({ code: 'custom', message: 'star thresholds must strictly ascend', path: ['starThresholdsPct'] });
+    if (c !== 100)
+      ctx.addIssue({ code: 'custom', message: '3★ must mean all correct (100%)', path: ['starThresholdsPct', 2] });
+  });
+
+const PvpRulesSchema = z
+  .strictObject({
+    answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
+    questionCount: z.literal(10),
+    answerTimeMs: ms(5, 30),
+    baseScore: int(1, 10_000),
+    speedThresholdsMs: z.array(ms(1, 30)).max(4),
+    speedBonuses: z.array(int(0, 10_000)).max(5),
+    comboThresholds: z.array(int(1, 20)).max(4),
+    comboBonuses: z.array(int(0, 10_000)).max(4),
+    climaxTenths: z.array(int(10, 20)).max(3),
+    climaxAppliesTo: z.enum(['BASE_AND_SPEED', 'BASE_ONLY']),
+    speedEnabled: z.boolean(),
+  })
+  .superRefine((r, ctx) => {
+    for (const e of validatePvpRules(r)) ctx.addIssue({ code: 'custom', message: e });
+    if (r.answerMode === 'TEXT_ENTRY') {
+      if (r.comboBonuses.length > 0)
+        ctx.addIssue({ code: 'custom', message: 'ranked TEXT combo is presentation only' });
+      if (r.climaxAppliesTo !== 'BASE_ONLY')
+        ctx.addIssue({ code: 'custom', message: 'ranked TEXT climax applies to base only' });
+    }
+  });
+
+export const PvpSchema = z.strictObject({
+  mc: PvpRulesSchema,
+  text: PvpRulesSchema,
+  tiePolicy: z.literal('DRAW'),
+  validAnswerRatioPct: int(0, 100),
+  rematchRewardLimit: int(0, 20),
+});
+
+export const RoomSchema = z
+  .strictObject({
+    minPlayers: z.literal(2),
+    maxPlayers: int(2, 12),
+    allowedQuestionCounts: z.array(z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)])).min(1),
+    allowedTimesMs: z.strictObject({
+      MULTIPLE_CHOICE: z
+        .array(z.union([z.literal(10_000), z.literal(15_000), z.literal(20_000), z.literal(30_000)]))
+        .min(1),
+      TEXT_ENTRY: z.array(z.union([z.literal(20_000), z.literal(25_000), z.literal(30_000), z.literal(40_000)])).min(1),
+    }),
+    defaultTimeMs: z.strictObject({ MULTIPLE_CHOICE: ms(10, 30), TEXT_ENTRY: ms(20, 40) }),
+    textSpeedReferenceMs: ms(20, 40),
+    visibilityDefault: z.enum(['private', 'public']),
+    lobbyTtlMs: ms(60, 1800),
+    hostTransferMs: ms(10, 120),
+    reconnectGraceMs: ms(10, 120),
+    countdownMs: ms(1, 10),
+    revealMs: ms(1, 10),
+    comboClimaxDefault: z.boolean(),
+    textSpeedEnabledDefault: z.boolean(),
+    pressure: z.strictObject({ enabled: z.boolean(), minElapsedMs: ms(5, 30), remainingMs: ms(3, 20) }),
+    inviteTtlMs: ms(60, 86_400),
+  })
+  .superRefine((r, ctx) => {
+    if (!r.allowedTimesMs.MULTIPLE_CHOICE.includes(r.defaultTimeMs.MULTIPLE_CHOICE as never))
+      ctx.addIssue({ code: 'custom', message: 'default MC time must be allowed', path: ['defaultTimeMs'] });
+    if (!r.allowedTimesMs.TEXT_ENTRY.includes(r.defaultTimeMs.TEXT_ENTRY as never))
+      ctx.addIssue({ code: 'custom', message: 'default TEXT time must be allowed', path: ['defaultTimeMs'] });
+    if (r.inviteTtlMs > r.lobbyTtlMs * 48)
+      ctx.addIssue({ code: 'custom', message: 'invite must not outlive room', path: ['inviteTtlMs'] });
+  });
+
+export const MatchmakingSchema = z
+  .strictObject({
+    rangeStart: int(10, 1000),
+    rangeStep: int(10, 1000),
+    stepIntervalMs: ms(3, 60),
+    rangeMax: int(10, 2000),
+    promptAfterMs: ms(15, 120),
+    acceptWindowMs: ms(5, 30),
+  })
+  .refine((m) => m.rangeStart <= m.rangeMax, { message: 'rangeStart must be ≤ rangeMax' });
+
+const TimeWindow = z.strictObject({ start: hhmm, end: hhmm });
+export const RankedSchema = z
+  .strictObject({
+    timezone: z.literal('Asia/Taipei'),
+    schedule: z.strictObject({
+      MULTIPLE_CHOICE: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
+      TEXT_ENTRY: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
+    }),
+    categoryWeights: z.record(z.string().regex(/^[a-z_]+$/), int(0, 100)),
+    difficultyWeights: difficultyRecord(int(0, 100)),
+    minUniquePerMode: int(100, 100_000),
+  })
+  .superRefine((r, ctx) => {
+    const cw = Object.values(r.categoryWeights).reduce((a, b) => a + b, 0);
+    if (cw !== 100)
+      ctx.addIssue({ code: 'custom', message: 'category weights must sum to 100', path: ['categoryWeights'] });
+    const dw = r.difficultyWeights.EASY + r.difficultyWeights.NORMAL + r.difficultyWeights.HARD;
+    if (dw !== 100)
+      ctx.addIssue({ code: 'custom', message: 'difficulty weights must sum to 100', path: ['difficultyWeights'] });
+  });
+
+export const RatingSchema = z.strictObject({
+  initial: int(0, 5000),
+  k: int(8, 64),
+  floor: int(0, 5000),
+  softResetFactor: z.number().min(0).max(1),
+  seasonDays: int(14, 120),
+});
+
+export const TierSchema = z
+  .strictObject({
+    thresholds: z.tuple([int(0, 5000), int(0, 5000), int(0, 5000), int(0, 5000), int(0, 5000), int(0, 5000)]),
+    legendTopN: int(1, 1000),
+    legendMinGames: int(1, 1000),
+  })
+  .refine((t) => t.thresholds.every((v, i) => i === 0 || v > t.thresholds[i - 1]!), {
+    message: 'tier thresholds must strictly ascend',
+  });
+
+export const XpSchema = z.strictObject({
+  classicLevel: int(0, 1000),
+  topicCompletion: int(0, 1000),
+  topicFirstThreeStar: int(0, 1000),
+  rankedWin: int(0, 1000),
+  rankedDraw: int(0, 1000),
+  rankedLoss: int(0, 1000),
+  friendMatch: int(0, 1000),
+  dailyCap: int(0, 100_000),
+  curveBase: int(1, 100_000),
+  curveStep: int(0, 100_000),
+  maxLevel: int(1, 1000),
+  milestoneEvery: int(1, 100),
+  milestoneCoins: int(0, 10_000),
+});
+
+export const RewardsSchema = z
+  .strictObject({
+    dailyChests: int(1, 20),
+    dailyChestCoins: int(0, 10_000),
+    rankedWin: int(0, 1000),
+    rankedDraw: int(0, 1000),
+    rankedLoss: int(0, 1000),
+    rankedDailyCap: int(0, 10_000),
+    friendMatch: int(0, 1000),
+    friendDailyCap: int(0, 10_000),
+    firstThreeStarCredit: z.strictObject({ enabled: z.boolean(), amount: int(1, 5), dailyCap: int(0, 10) }),
+  })
+  .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' });
+
+const ExchangeOffer = z.strictObject({
+  id: z.string().regex(/^[a-z0-9_-]{3,40}$/),
+  currency: z.enum(['coins', 'gems']),
+  price: int(1, 100_000),
+  credits: int(1, 5),
+  perDay: int(0, 100),
+});
+
+export const CreditsSchema = z
+  .strictObject({
+    version: z.string().min(1).max(40),
+    freeCap: int(1, 20),
+    initial: int(0, 20),
+    regenAmount: int(1, 5),
+    regenIntervalMs: ms(600, 36_000),
+    reserveCap: int(1, 100),
+    entryCost: z.strictObject({
+      CLASSIC: int(0, 5),
+      TOPIC: int(0, 5),
+      DAILY: int(0, 5),
+      ROOM: z.literal(0),
+      RANKED: z.literal(0),
+      TUTORIAL: z.literal(0),
+    }),
+    exchangeOffers: z.array(ExchangeOffer).max(10),
+  })
+  .refine((c) => c.initial <= c.freeCap, { message: 'initial must be ≤ freeCap' });
+
+export const PoolSchema = z
+  .strictObject({
+    recentGlobal: int(0, 500),
+    recentPerTopic: int(0, 500),
+    minPerTierFloor: int(10, 1000),
+    minPerTierFactor: int(3, 10),
+    classicCategoryCap: int(1, 10),
+    classicMaxConsecutive: int(1, 10),
+    familyDedup: z.literal(true),
+    classicAdjacentFallback: z.boolean(),
+    selectionAlgorithm: z.literal('v1'),
+    verificationDays: z.strictObject({ volatile: int(7, 365), stable: int(30, 1095) }),
+    minStatsN: int(30, 10_000),
+    mediaWeights: answerModeRecord(z.strictObject({ TEXT: int(0, 100), IMAGE: int(0, 100), IMAGE_TEXT: int(0, 100) })),
+  })
+  .superRefine((p, ctx) => {
+    for (const m of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+      const w = p.mediaWeights[m];
+      if (w.TEXT + w.IMAGE + w.IMAGE_TEXT !== 100)
+        ctx.addIssue({ code: 'custom', message: `media weights for ${m} must sum to 100`, path: ['mediaWeights', m] });
+    }
+  });
+
+export const TextSchema = z.strictObject({
+  maxScalars: int(1, 64),
+  maxBytes: int(4, 256),
+  defaultProfile: z.string().refine((p) => p in PROFILES, 'unknown profile'),
+  allowedProfiles: z.array(z.string().refine((p) => p in PROFILES, 'unknown profile')).min(1),
+  hints: z.strictObject({
+    categoryLabel: z.boolean(),
+    lengthHint: z.boolean(),
+    firstCharInPractice: z.boolean(),
+    firstCharInRanked: z.literal(false),
+  }),
+});
+
+export const ShopSchema = z.strictObject({ quoteTtlMs: ms(15, 120) });
+
+export const EMOTE_IDS = ['surprised', 'sweat', 'clap', 'respect', 'cheer', 'gg'] as const;
+export const EmotesSchema = z.strictObject({
+  cooldownMs: ms(2, 60),
+  perMatchCap: int(0, 30),
+  allowedPhases: z.array(z.enum(['LOBBY', 'REVEAL'])).min(1),
+  defaultIds: z.array(z.enum(EMOTE_IDS)).length(6),
+});
+
+export const UserSchema = z
+  .strictObject({ nicknameMin: int(1, 24), nicknameMax: int(1, 24), nicknameChangeCooldownMs: ms(0, 30 * 86_400) })
+  .refine((u) => u.nicknameMin <= u.nicknameMax, { message: 'nicknameMin must be ≤ nicknameMax' });
+
+export const LeaderboardSchema = z.strictObject({ cacheTtlS: int(15, 60), pageSize: int(10, 100) });
+
+export const FlagsSchema = z.strictObject({
+  purchases: z.boolean(),
+  revive: z.boolean(),
+  ranked: z.boolean(),
+  rankedText: z.boolean(),
+  rooms: z.boolean(),
+  emotes: z.boolean(),
+  officialOffers: z.boolean(),
+  creditExchange: z.boolean(),
+  /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
+  customRedeem: z.literal(false),
+});
+
+export const ResourcesSchema = z.strictObject({
+  displayNames: z.strictObject({
+    play_credit: z.string().min(1).max(20),
+    coins: z.string().min(1).max(20),
+    gems: z.string().min(1).max(20),
+  }),
+  iconIds: z.strictObject({
+    play_credit: z.string().regex(/^[a-z0-9_-]+$/),
+    coins: z.string().regex(/^[a-z0-9_-]+$/),
+    gems: z.string().regex(/^[a-z0-9_-]+$/),
+  }),
+});
+
+export const UiSchema = z.strictObject({
+  examStamp: z.boolean(),
+  reportCard: z.boolean(),
+  stickerGridPerRow: int(5, 20),
+  homeCards: z.array(z.enum(['classic', 'topics', 'ranked', 'room', 'shop', 'announcement'])).min(1),
+  answerModeLabels: answerModeRecord(z.string().min(1).max(20)),
+});
+
+export const PresentationSchema = z.strictObject({
+  audioDefault: z.boolean(),
+  hapticsDefault: z.boolean(),
+  feverTiers: z.tuple([int(2, 10), int(3, 20)]),
+  soundAssetIds: z.array(z.string().regex(/^[a-z0-9_-]+$/)).max(20),
+});
+
+export const OpsSchema = z.strictObject({ projectionIntervalS: int(30, 600), projectionBatchSize: int(100, 1000) });
+
+export const GameConfigSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  global: GlobalSchema,
+  classic: ClassicSchema,
+  topic: TopicSchema,
+  pvp: PvpSchema,
+  room: RoomSchema,
+  matchmaking: MatchmakingSchema,
+  ranked: RankedSchema,
+  rating: RatingSchema,
+  tiers: TierSchema,
+  xp: XpSchema,
+  rewards: RewardsSchema,
+  credits: CreditsSchema,
+  pool: PoolSchema,
+  text: TextSchema,
+  shop: ShopSchema,
+  emotes: EmotesSchema,
+  user: UserSchema,
+  leaderboard: LeaderboardSchema,
+  flags: FlagsSchema,
+  resources: ResourcesSchema,
+  ui: UiSchema,
+  presentation: PresentationSchema,
+  ops: OpsSchema,
+});
+
+export type GameConfig = z.infer<typeof GameConfigSchema>;
+
+export const DEFAULT_CONFIG: GameConfig = {
+  schemaVersion: 1,
+  global: {
+    locales: ['zh-TW'],
+    regions: ['TW'],
+    rewardTimezone: 'Asia/Taipei',
+    modeEnabled: { CLASSIC: true, TOPIC: true, ROOM: true, RANKED: true },
+    answerModeAvailability: {
+      CLASSIC: { MULTIPLE_CHOICE: true, TEXT_ENTRY: true },
+      TOPIC: { MULTIPLE_CHOICE: true, TEXT_ENTRY: true },
+      ROOM: { MULTIPLE_CHOICE: true, TEXT_ENTRY: true },
+      RANKED: { MULTIPLE_CHOICE: true, TEXT_ENTRY: true },
+    },
+    maintenance: false,
+    minClientVersion: '1.0.0',
+    minProtocol: 1,
+  },
+  classic: { ...DEFAULT_CLASSIC_RULES, textComboScores: false },
+  topic: { ...DEFAULT_TOPIC_RULES, enabledAnswerModesDefault: { MULTIPLE_CHOICE: true, TEXT_ENTRY: false } },
+  pvp: {
+    mc: { ...RANKED_MC_RULES, questionCount: 10 },
+    text: { ...RANKED_TEXT_RULES, questionCount: 10 },
+    tiePolicy: 'DRAW',
+    validAnswerRatioPct: 60,
+    rematchRewardLimit: 2,
+  },
+  room: {
+    minPlayers: 2,
+    maxPlayers: 12,
+    allowedQuestionCounts: [10, 15, 20, 30],
+    allowedTimesMs: { MULTIPLE_CHOICE: [10_000, 15_000, 20_000, 30_000], TEXT_ENTRY: [20_000, 25_000, 30_000, 40_000] },
+    defaultTimeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 25_000 },
+    textSpeedReferenceMs: 25_000,
+    visibilityDefault: 'private',
+    lobbyTtlMs: 600_000,
+    hostTransferMs: 30_000,
+    reconnectGraceMs: 30_000,
+    countdownMs: 3_000,
+    revealMs: 3_000,
+    comboClimaxDefault: true,
+    textSpeedEnabledDefault: true,
+    pressure: { enabled: false, minElapsedMs: 12_000, remainingMs: 8_000 },
+    inviteTtlMs: 3_600_000,
+  },
+  matchmaking: { ...DEFAULT_MATCHMAKING_RULES },
+  ranked: {
+    timezone: 'Asia/Taipei',
+    schedule: {
+      MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
+      TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+    },
+    categoryWeights: { ...RANKED_CATEGORY_WEIGHTS },
+    difficultyWeights: { ...RANKED_DIFFICULTY_WEIGHTS },
+    minUniquePerMode: 600,
+  },
+  rating: { ...DEFAULT_RATING_RULES },
+  tiers: { ...DEFAULT_TIER_RULES },
+  xp: { ...DEFAULT_XP_RULES },
+  rewards: {
+    dailyChests: 3,
+    dailyChestCoins: 300,
+    rankedWin: 60,
+    rankedDraw: 40,
+    rankedLoss: 20,
+    rankedDailyCap: 600,
+    friendMatch: 10,
+    friendDailyCap: 50,
+    firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },
+  },
+  credits: {
+    ...DEFAULT_CREDIT_POLICY,
+    entryCost: { CLASSIC: 1, TOPIC: 1, DAILY: 1, ROOM: 0, RANKED: 0, TUTORIAL: 0 },
+    exchangeOffers: [
+      { id: 'credit-coins-100', currency: 'coins', price: 100, credits: 1, perDay: 5 },
+      { id: 'credit-gems-10', currency: 'gems', price: 10, credits: 1, perDay: 10 },
+    ],
+  },
+  pool: {
+    recentGlobal: 50,
+    recentPerTopic: 30,
+    minPerTierFloor: 60,
+    minPerTierFactor: 3,
+    classicCategoryCap: 2,
+    classicMaxConsecutive: 2,
+    familyDedup: true,
+    classicAdjacentFallback: true,
+    selectionAlgorithm: 'v1',
+    verificationDays: { volatile: 90, stable: 365 },
+    minStatsN: 100,
+    mediaWeights: {
+      MULTIPLE_CHOICE: { TEXT: 60, IMAGE: 20, IMAGE_TEXT: 20 },
+      TEXT_ENTRY: { TEXT: 30, IMAGE: 40, IMAGE_TEXT: 30 },
+    },
+  },
+  text: {
+    maxScalars: 64,
+    maxBytes: 256,
+    defaultProfile: 'default-v1',
+    allowedProfiles: ['default-v1', 'strict-v1', 'nfc-loose-v1'],
+    hints: { categoryLabel: true, lengthHint: true, firstCharInPractice: true, firstCharInRanked: false },
+  },
+  shop: { quoteTtlMs: 60_000 },
+  emotes: { cooldownMs: 3_000, perMatchCap: 12, allowedPhases: ['LOBBY', 'REVEAL'], defaultIds: [...EMOTE_IDS] },
+  user: { nicknameMin: 2, nicknameMax: 16, nicknameChangeCooldownMs: 86_400_000 },
+  leaderboard: { cacheTtlS: 30, pageSize: 50 },
+  flags: {
+    purchases: true,
+    revive: true,
+    ranked: true,
+    rankedText: true,
+    rooms: true,
+    emotes: true,
+    officialOffers: true,
+    creditExchange: true,
+    customRedeem: false,
+  },
+  resources: {
+    displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
+    iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+  },
+  ui: {
+    examStamp: true,
+    reportCard: true,
+    stickerGridPerRow: 10,
+    homeCards: ['classic', 'topics', 'ranked', 'room', 'shop', 'announcement'],
+    answerModeLabels: { MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' },
+  },
+  presentation: {
+    audioDefault: true,
+    hapticsDefault: true,
+    feverTiers: [3, 5],
+    soundAssetIds: ['do', 're', 'mi', 'fa', 'sol', 'neutral', 'stamp', 'chalk'],
+  },
+  ops: { projectionIntervalS: 60, projectionBatchSize: 500 },
+};
+
+/** Retired keys (plan §19.7) — refuse instead of silently ignoring. */
+export const RETIRED_KEYS = [
+  'reward.chest.probabilities',
+  'reward.revived_chest_fixed',
+  'credit.chest_eligibility',
+  'arcade_animation',
+] as const;

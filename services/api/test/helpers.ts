@@ -1,0 +1,183 @@
+/**
+ * DB-backed test harness. Each test file gets its OWN database in the local Postgres (infra/dev/docker-compose.yml),
+ * migrated from supabase/migrations, and the API connects as the least-privilege runtime role `ka_api`
+ * (so grants, RLS and append-only triggers are exercised for real).
+ */
+import { connect, migrate, type Sql } from '@ka/db';
+import { seededRng, type Rng } from '@ka/game-engine';
+import { signRequest } from '@ka/shared';
+import { SignJWT } from 'jose';
+import { createApp } from '../src/app';
+import type { Deps } from '../src/deps';
+import { syntheticPublishBody, type SyntheticOptions } from '../src/dev/synthetic';
+import { hs256Verifier } from '../src/lib/auth';
+import { clearConfigCache } from '../src/services/config-provider';
+import { publish } from '../src/services/releases';
+
+export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
+const JWT_SECRET = 'test-jwt-secret-test-jwt-secret-0123456789';
+const ISSUER = 'http://test/auth/v1';
+export const SECRETS = {
+  publishSigning: 'publish-secret',
+  serviceSigning: 'service-secret',
+  ticket: 'ticket-secret',
+  revenuecatWebhookAuth: 'Bearer rc-test',
+};
+
+export class Clock {
+  constructor(public t: number) {}
+  now = () => this.t;
+  advance(ms: number) {
+    this.t += ms;
+  }
+}
+
+export interface Harness {
+  admin: Sql;
+  api: Sql;
+  clock: Clock;
+  rng: Rng;
+  deps: Deps;
+  app: ReturnType<typeof createApp>;
+  realtimeCalls: unknown[];
+  close(): Promise<void>;
+}
+
+function withDb(url: string, db: string) {
+  const u = new URL(url);
+  u.pathname = `/${db}`;
+  return u.toString();
+}
+
+export async function setup(name: string, opts: { start?: number; overrides?: Partial<Deps> } = {}): Promise<Harness> {
+  const db = `ka_test_${name}`.replace(/[^a-z0-9_]/g, '_');
+  const root = connect({ url: ADMIN_URL, max: 1 });
+  await root.unsafe(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+  await root.unsafe(`CREATE DATABASE ${db}`);
+  await root.end();
+  const admin = connect({ url: withDb(ADMIN_URL, db), max: 2 });
+  await migrate(admin);
+  // roles are cluster-wide; parallel test files may race on ALTER ROLE → retry
+  for (let i = 0; ; i++) {
+    try {
+      await admin.unsafe(`ALTER ROLE ka_api WITH LOGIN PASSWORD 'ka_api_test'`);
+      break;
+    } catch (e) {
+      if (i > 10 || !/concurrently/.test(String((e as Error).message))) throw e;
+      await new Promise((r) => setTimeout(r, 50 * (i + 1)));
+    }
+  }
+  const apiUrl = new URL(withDb(ADMIN_URL, db));
+  apiUrl.username = 'ka_api';
+  apiUrl.password = 'ka_api_test';
+  const api = connect({ url: apiUrl.toString(), max: 10 });
+  const clock = new Clock(opts.start ?? Date.parse('2026-12-10T04:00:00.000Z'));
+  const rng = seededRng(`test-${name}`);
+  const realtimeCalls: unknown[] = [];
+  clearConfigCache();
+  const deps: Deps = {
+    sql: api,
+    now: clock.now,
+    rng,
+    auth: hs256Verifier({ secret: JWT_SECRET, issuer: ISSUER, audience: 'authenticated', now: clock.now }),
+    secrets: SECRETS,
+    environment: 'test',
+    poolGate: 'warn',
+    realtime: { createRoom: async (i) => void realtimeCalls.push(i) },
+    realtimePublicUrl: 'ws://rt.test',
+    inviteBaseUrl: 'https://invite.test',
+    storeEnvironment: 'SANDBOX',
+    media: null,
+    mediaStore: null,
+    log: () => {},
+    ...opts.overrides,
+  };
+  return {
+    admin,
+    api,
+    clock,
+    rng,
+    deps,
+    app: createApp(deps),
+    realtimeCalls,
+    async close() {
+      await api.end();
+      await admin.end();
+    },
+  };
+}
+
+export async function token(h: Harness, userId: string, o: { guest?: boolean; role?: string; expInS?: number } = {}) {
+  const iat = Math.floor(h.clock.now() / 1000);
+  return new SignJWT({ role: o.role ?? 'authenticated', is_anonymous: o.guest ?? false })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(userId)
+    .setIssuer(ISSUER)
+    .setAudience('authenticated')
+    .setIssuedAt(iat)
+    .setExpirationTime(iat + (o.expInS ?? 3600))
+    .sign(new TextEncoder().encode(JWT_SECRET));
+}
+
+export interface CallResult<T = any> {
+  status: number;
+  body: { data: T; error: { code: string; message: string; details: unknown } | null };
+  headers: Headers;
+}
+
+export async function call<T = any>(
+  h: Harness,
+  method: string,
+  path: string,
+  o: { token?: string; body?: unknown; idem?: string; headers?: Record<string, string> } = {},
+): Promise<CallResult<T>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(o.headers ?? {}) };
+  if (o.token) headers.Authorization = `Bearer ${o.token}`;
+  if (o.idem) headers['Idempotency-Key'] = o.idem;
+  const res = await h.app.request(path, {
+    method,
+    headers,
+    body: o.body === undefined ? undefined : JSON.stringify(o.body),
+  });
+  return { status: res.status, body: (await res.json()) as CallResult<T>['body'], headers: res.headers };
+}
+
+export async function signedCall<T = any>(
+  h: Harness,
+  method: string,
+  path: string,
+  body: unknown,
+  secret: string,
+): Promise<CallResult<T>> {
+  const text = body === undefined ? '' : JSON.stringify(body);
+  const ts = h.clock.now();
+  const sig = await signRequest(secret, method, path, text, ts);
+  const res = await h.app.request(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-KA-Timestamp': String(ts), 'X-KA-Signature': sig },
+    body: method === 'GET' ? undefined : text,
+  });
+  return { status: res.status, body: (await res.json()) as CallResult<T>['body'], headers: res.headers };
+}
+
+/** Publish + activate a synthetic release directly through the release service (as the CMS would). */
+export async function publishSynthetic(
+  h: Harness,
+  o: Partial<SyntheticOptions> & { releaseId: string; seq: number },
+  expectedActive: string | null = null,
+) {
+  const b = await syntheticPublishBody({ ...o }, { expectedActive });
+  const r = await publish(h.api, b, { poolGate: 'warn', activate: { expectedActive }, actor: 'test' });
+  clearConfigCache();
+  return { ...r, manifest: b.manifest };
+}
+
+let counter = 0;
+export function uid(): string {
+  counter++;
+  return `00000000-0000-4000-8000-${counter.toString(16).padStart(12, '0')}`;
+}
+export function idemKey(prefix = 'k'): string {
+  counter++;
+  return `${prefix}-${counter.toString(36)}-${Date.now().toString(36)}`;
+}

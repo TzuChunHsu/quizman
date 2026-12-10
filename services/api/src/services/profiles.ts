@@ -1,0 +1,164 @@
+/**
+ * Player profile lifecycle (plan §05 個人資料, §08, §10). Consumer of config.user (nickname rules) and config.tiers.
+ * - A profile row is created lazily on the first authenticated call.
+ * - Guests (anonymous Supabase users) get a profile but NO wallet / play credits: formal runs and rewards require
+ *   an upgraded account (plan §04.1 訪客). When the same auth user is upgraded (anonymous → linked), the wallet and
+ *   credit state are created then — progress stays on the same stable user id.
+ */
+import type { Sql, TxSql } from '@ka/db';
+import { levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
+import { ApiError, type GameConfig } from '@ka/shared';
+import type { AuthUser } from '../lib/auth';
+import { creditProjection, ensureCreditState, policyFrom } from './credits';
+import { activeSeason } from './settlement';
+import { balances, ensureWallets } from './wallet';
+
+export interface ProfileRow {
+  user_id: string;
+  is_guest: boolean;
+  nickname: string;
+  nickname_changed_at: Date | null;
+  nickname_free_change: boolean;
+  public_alias: string;
+  xp_total: number;
+  level: number;
+  settings: Record<string, unknown>;
+  banned_until: Date | null;
+  deleted_at: Date | null;
+}
+
+/** Create or upgrade the caller's profile. Returns the current row. Throws BANNED / UNAUTHORIZED for blocked accounts. */
+export async function ensureProfile(
+  sql: Sql,
+  cfg: GameConfig,
+  user: AuthUser,
+  rng: Rng,
+  now: number,
+): Promise<ProfileRow> {
+  const [existing] = await sql<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
+  if (existing && !existing.deleted_at && (existing.is_guest === user.isGuest || !existing.is_guest)) return existing;
+  if (existing?.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  return sql.begin(async (tx) => {
+    const suffix = randomCode(rng, 5);
+    await tx`
+      INSERT INTO game.profiles (user_id, is_guest, nickname, public_alias)
+      VALUES (${user.userId}, ${user.isGuest}, ${'玩家' + suffix}, ${'Player-' + suffix})
+      ON CONFLICT (user_id) DO UPDATE SET is_guest = game.profiles.is_guest AND EXCLUDED.is_guest`;
+    if (!user.isGuest) {
+      await ensureWallets(tx, user.userId);
+      await ensureCreditState(tx, user.userId, policyFrom(cfg), now);
+    }
+    const [row] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
+    return row!;
+  });
+}
+
+export function assertActive(p: ProfileRow, now: number) {
+  if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  if (p.banned_until && p.banned_until.getTime() > now)
+    throw new ApiError('BANNED', 'account suspended', { until: p.banned_until.toISOString() });
+}
+
+export function assertRegistered(p: ProfileRow) {
+  if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'register to use this feature');
+}
+
+const RESERVED = [
+  'admin',
+  'gm',
+  'official',
+  'support',
+  'moderator',
+  '官方',
+  '客服',
+  '管理員',
+  '系統',
+  'knowledgearena',
+];
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u;
+
+/** Nickname validation (plan §05 暱稱): NFKC, grapheme length bounds, no control/bidi chars, reserved words. */
+export function validateNickname(cfg: GameConfig, raw: string): string {
+  const name = raw.normalize('NFKC').trim().replace(/\s+/gu, ' ');
+  if (CONTROL.test(name)) throw new ApiError('VALIDATION_FAILED', 'nickname contains invalid characters');
+  const len = [...new Intl.Segmenter('zh-TW', { granularity: 'grapheme' }).segment(name)].length;
+  if (len < cfg.user.nicknameMin || len > cfg.user.nicknameMax)
+    throw new ApiError(
+      'VALIDATION_FAILED',
+      `nickname must be ${cfg.user.nicknameMin}–${cfg.user.nicknameMax} characters`,
+    );
+  const folded = name.toLowerCase().replace(/[\s_.-]/gu, '');
+  if (RESERVED.some((r) => folded.includes(r))) throw new ApiError('VALIDATION_FAILED', 'nickname is reserved');
+  return name;
+}
+
+export async function changeNickname(tx: TxSql, cfg: GameConfig, userId: string, raw: string, now: number) {
+  const name = validateNickname(cfg, raw);
+  const [p] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
+  if (!p) throw new ApiError('NOT_FOUND', 'profile not found');
+  if (
+    !p.nickname_free_change &&
+    p.nickname_changed_at &&
+    now - p.nickname_changed_at.getTime() < cfg.user.nicknameChangeCooldownMs
+  ) {
+    throw new ApiError('RATE_LIMITED', 'nickname was changed recently', {
+      retryAt: new Date(p.nickname_changed_at.getTime() + cfg.user.nicknameChangeCooldownMs).toISOString(),
+    });
+  }
+  await tx`UPDATE game.profiles SET nickname = ${name}, nickname_changed_at = ${new Date(now)}, nickname_free_change = false WHERE user_id = ${userId}`;
+  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('player', ${userId}, 'UPSERT', ${tx.json({ nickname: name })})`;
+  return { nickname: name };
+}
+
+export async function patchSettings(tx: TxSql, userId: string, patch: Record<string, unknown>) {
+  const [row] = await tx<{ settings: Record<string, unknown> }[]>`
+    UPDATE game.profiles SET settings = settings || ${tx.json(patch as never)} WHERE user_id = ${userId} RETURNING settings`;
+  return row?.settings ?? {};
+}
+
+/** GET /v1/me: profile, level progress, wallets, play credits, current-season ratings/tiers. */
+export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number) {
+  const lvl = levelForXp(cfg.xp, p.xp_total);
+  const base = {
+    userId: p.user_id,
+    isGuest: p.is_guest,
+    nickname: p.nickname,
+    nicknameFreeChange: p.nickname_free_change,
+    publicAlias: p.public_alias,
+    xp: { total: p.xp_total, level: lvl.level, intoLevel: lvl.intoLevel, toNext: lvl.toNext },
+    settings: p.settings,
+    bannedUntil: p.banned_until?.toISOString() ?? null,
+  };
+  if (p.is_guest) return { ...base, wallet: null, credits: null, ratings: [] };
+  const w = await balances(sql, p.user_id);
+  const credits = await creditProjection(sql, p.user_id, policyFrom(cfg), now, cfg.credits.entryCost.CLASSIC);
+  const season = await activeSeason(sql, now);
+  const ratings = season
+    ? await sql<{ answer_mode: string; rating: number; wins: number; losses: number; draws: number; games: number }[]>`
+        SELECT answer_mode, rating, wins, losses, draws, games FROM game.ratings WHERE season_id = ${season.season_id} AND user_id = ${p.user_id}`
+    : [];
+  return {
+    ...base,
+    wallet: { coins: w.coins.balance, gems: w.gems.balance, coinsDebt: w.coins.debt, gemsDebt: w.gems.debt },
+    credits,
+    ratings: ratings.map((r) => ({
+      answerMode: r.answer_mode,
+      rating: r.rating,
+      tier: tierFor(cfg.tiers, r.rating),
+      wins: r.wins,
+      losses: r.losses,
+      draws: r.draws,
+      games: r.games,
+    })),
+  };
+}
+
+/** Account deletion (plan §10, App Store 5.1.1(v)): immediate soft-delete + async job anonymises PII; ledgers keep pseudonymous ids. */
+export async function requestDeletion(tx: TxSql, userId: string, now: number) {
+  await tx`UPDATE game.profiles SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', settings = '{}'::jsonb WHERE user_id = ${userId} AND deleted_at IS NULL`;
+  await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
+  await tx`DELETE FROM game.activity_reservations WHERE user_id = ${userId}`;
+  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;
+  return { status: 'PENDING' as const };
+}

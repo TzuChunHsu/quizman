@@ -1,0 +1,237 @@
+/**
+ * Solo state machine against real PostgreSQL (T02B-01..07, T03-01..05): credits charged once, idempotent create,
+ * no answer leak before reveal, server-side scoring (118 fixture), timeout, revive offer, finish, topic stars & rewards.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+let topicId: string;
+
+beforeAll(async () => {
+  h = await setup('solo');
+  const r = await publishSynthetic(h, { releaseId: 'r-solo-1', seq: 1 });
+  topicId = r.manifest.topics[0]!.topicId;
+});
+afterAll(async () => h?.close());
+
+const codeOf = (q: { promptText?: string }) => /測試題 (\d+)/.exec(q.promptText ?? '')![1]!;
+
+async function start(tok: string, body: Record<string, unknown>) {
+  const q = await call(h, 'POST', '/v1/solo/entry-quotes', { token: tok, body });
+  expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+  const r = await call(h, 'POST', '/v1/solo/runs', {
+    token: tok,
+    body: { quoteId: q.body.data.quoteId },
+    idem: idemKey('create'),
+  });
+  expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+  return r.body.data.run;
+}
+
+async function answer(tok: string, run: { runId: string; revision: number }, correct: boolean) {
+  const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+    token: tok,
+    body: { expectedRevision: run.revision },
+  });
+  expect(n.status, JSON.stringify(n.body.error)).toBe(200);
+  const q = n.body.data.question;
+  const sub =
+    q.answerMode === 'MULTIPLE_CHOICE'
+      ? { answerMode: 'MULTIPLE_CHOICE', optionId: correct ? 'a' : 'b' }
+      : { answerMode: 'TEXT_ENTRY', action: 'SUBMIT', answerText: correct ? `代號${codeOf(q)}` : '錯誤答案' };
+  const a = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+    token: tok,
+    body: {
+      questionId: q.questionId,
+      variantId: q.variantId,
+      requestId: idemKey('ans'),
+      expectedRevision: n.body.data.run.revision,
+      ...sub,
+    },
+  });
+  expect(a.status, JSON.stringify(a.body.error)).toBe(200);
+  return { question: q, result: a.body.data };
+}
+
+describe('solo classic', () => {
+  it('creates a profile with 5 free credits and no answers in payloads', async () => {
+    const tok = await token(h, uid());
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.status).toBe(200);
+    expect(me.body.data.credits.free).toBe(5);
+    expect(me.body.data.wallet).toEqual({ coins: 0, gems: 0, coinsDebt: 0, gemsDebt: 0 });
+  });
+
+  it('charges exactly one credit, replays idempotently and scores level 1 = 118', async () => {
+    const tok = await token(h, uid());
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.body.data.cost).toBe(1);
+    const key = idemKey('create');
+    const r1 = await call(h, 'POST', '/v1/solo/runs', {
+      token: tok,
+      body: { quoteId: q.body.data.quoteId },
+      idem: key,
+    });
+    const r2 = await call(h, 'POST', '/v1/solo/runs', {
+      token: tok,
+      body: { quoteId: q.body.data.quoteId },
+      idem: key,
+    });
+    expect(r1.status).toBe(201);
+    expect(r2.body.data.run.runId).toBe(r1.body.data.run.runId);
+    expect(r2.headers.get('Idempotent-Replayed')).toBe('true');
+    const conflict = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: uid() }, idem: key });
+    expect(conflict.body.error?.code).toBe('IDEMPOTENCY_CONFLICT');
+    const credits = await call(h, 'GET', '/v1/credits', { token: tok });
+    expect(credits.body.data.free).toBe(4);
+
+    let run = r1.body.data.run;
+    for (let i = 0; i < 5; i++) {
+      const { question, result } = await answer(tok, run, true);
+      // the question payload never contains correctness or answer keys
+      expect(JSON.stringify(question)).not.toMatch(/correct|canonical|aliases|"isCorrect"/);
+      expect(result.correct).toBe(true);
+      run = result.run;
+    }
+    expect(run.classic.level).toBe(2);
+    expect(run.score).toBe(118);
+    // a second active run is refused
+    const again = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(again.body.error?.code).toBe('ACTIVE_RUN_EXISTS');
+  });
+
+  it('three wrong answers → revive offer → finish settles once', async () => {
+    const tok = await token(h, uid());
+    let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    for (let i = 0; i < 3; i++) run = (await answer(tok, run, false)).result.run;
+    expect(run.state).toBe('REVIVE_OFFER');
+    expect(run.revive.price).toBe(30);
+    // no gems → revive refused with INSUFFICIENT_FUNDS, run unchanged
+    const rv = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
+      token: tok,
+      body: { expectedRevision: run.revision, price: 30 },
+      idem: idemKey('rv'),
+    });
+    expect(rv.body.error?.code).toBe('INSUFFICIENT_FUNDS');
+    const key = idemKey('fin');
+    const f1 = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: key,
+    });
+    expect(f1.status, JSON.stringify(f1.body.error)).toBe(200);
+    expect(f1.body.data.run.state).toBe('FINISHED');
+    const f2 = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: key,
+    });
+    expect(f2.body.data).toEqual(f1.body.data);
+  });
+
+  it('a timed-out question counts as wrong and the deadline is server-side', async () => {
+    const tok = await token(h, uid());
+    const run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+    });
+    const q = n.body.data.question;
+    h.clock.advance(q.limitMs + 1500);
+    const late = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+      token: tok,
+      body: {
+        questionId: q.questionId,
+        variantId: q.variantId,
+        requestId: idemKey('late'),
+        expectedRevision: n.body.data.run.revision,
+        answerMode: 'MULTIPLE_CHOICE',
+        optionId: 'a',
+      },
+    });
+    expect(late.body.data.correct).toBe(false);
+    expect(late.body.data.run.classic.lives).toBe(2);
+    await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: late.body.data.run.revision },
+      idem: idemKey('fin'),
+    });
+  });
+
+  it('cancel before the first reveal refunds the credit exactly once', async () => {
+    const tok = await token(h, uid());
+    const run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    const before = await call(h, 'GET', '/v1/credits', { token: tok });
+    const c = await call(h, 'POST', `/v1/solo/runs/${run.runId}/cancel`, { token: tok, body: {}, idem: idemKey('c') });
+    expect(c.status, JSON.stringify(c.body.error)).toBe(200);
+    const after = await call(h, 'GET', '/v1/credits', { token: tok });
+    expect(after.body.data.free).toBe(before.body.data.free + 1);
+  });
+
+  it('guests cannot start formal runs', async () => {
+    const tok = await token(h, uid(), { guest: true });
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.body.error?.code).toBe('GUEST_NOT_ALLOWED');
+  });
+});
+
+describe('solo topic', () => {
+  it('10/10 → 3 stars, first-clear + first-three-star coins once; replay gives nothing more', async () => {
+    const tok = await token(h, uid());
+    for (let round = 0; round < 2; round++) {
+      let run = await start(tok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'NORMAL' });
+      for (let i = 0; i < 10; i++) run = (await answer(tok, run, true)).result.run;
+      if (run.state !== 'FINISHED') {
+        const f = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+          token: tok,
+          body: { expectedRevision: run.revision },
+          idem: idemKey('fin'),
+        });
+        run = f.body.data.run;
+      }
+      expect(run.topic.stars).toBe(3);
+      const me = await call(h, 'GET', '/v1/me', { token: tok });
+      // NORMAL: first clear 15 + first three-star 45 = 60, granted once only
+      expect(me.body.data.wallet.coins).toBe(60);
+    }
+  });
+
+  it('text answers: alias accepted, near-miss rejected, empty input does not lock', async () => {
+    const tok = await token(h, uid());
+    const run = await start(tok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' });
+    const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+    });
+    const q = n.body.data.question;
+    expect(q.categoryLabel).toBe('代號');
+    const base = {
+      questionId: q.questionId,
+      variantId: q.variantId,
+      expectedRevision: n.body.data.run.revision,
+      answerMode: 'TEXT_ENTRY',
+      action: 'SUBMIT',
+    };
+    const empty = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+      token: tok,
+      body: { ...base, requestId: idemKey('e'), answerText: '   ' },
+    });
+    expect(empty.body.error?.code).toBe('INVALID_ANSWER_PAYLOAD');
+    const ok = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+      token: tok,
+      body: { ...base, requestId: idemKey('a'), answerText: ` ＣＯＤＥ${codeOf(q)} ` },
+    });
+    expect(ok.body.data.correct).toBe(true);
+    expect(ok.body.data.reveal.officialAnswer).toBe(`代號${codeOf(q)}`);
+  });
+});

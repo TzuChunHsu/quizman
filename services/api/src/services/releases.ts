@@ -1,0 +1,482 @@
+/**
+ * Signed content/config publishing (plan §06 發布, §07.3, T01-07, T02A-04, T02A-09, T02A-V14-01).
+ * Directus (draft → review → approve) builds an immutable manifest and signs it. Here we:
+ *   verify signature (route) → validate manifest hash → dedupe by release_id (same hash = ACK, different = reject)
+ *   → enforce seq monotonicity (old manifests cannot overwrite) → validate config, answers, options, media,
+ *   pool gates → insert immutable rows in ONE transaction → optional CAS switch of the active pointer.
+ * Failure leaves the previous release active. Rollback = CAS back to an already VERIFIED release.
+ */
+import { z } from 'zod';
+import type { Sql, TxSql } from '@ka/db';
+import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
+import { ApiError, canonicalJson, resolveConfig, sha256, type GameConfig } from '@ka/shared';
+import { clearConfigCache } from './config-provider';
+
+const uuid = z.string().uuid();
+const OptionZ = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]{1,16}$/),
+  text: z.string().min(1).max(120),
+  correct: z.boolean(),
+});
+const TextKeyZ = z.strictObject({
+  canonical: z.string().min(1).max(64),
+  aliases: z.array(z.string().min(1).max(64)).max(30),
+  negatives: z.array(z.string().min(1).max(64)).max(50),
+  profile: z.string(),
+  categoryLabel: z.string().max(20).optional(),
+  lengthHint: z
+    .strictObject({
+      kind: z.enum(['none', 'range', 'exact']),
+      min: z.number().int().min(1).optional(),
+      max: z.number().int().max(64).optional(),
+    })
+    .optional(),
+});
+const VariantZ = z.strictObject({
+  variantId: uuid,
+  promptVersionId: uuid,
+  answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
+  difficulty: z.enum(['EASY', 'NORMAL', 'HARD']),
+  rankedEligible: z.boolean(),
+  options: z.array(OptionZ).optional(),
+  text: TextKeyZ.optional(),
+});
+const QuestionZ = z.strictObject({
+  questionVersionId: uuid,
+  questionId: uuid,
+  version: z.number().int().positive(),
+  factFamilyId: uuid,
+  category: z.string().regex(/^[a-z_]+$/),
+  locale: z.string(),
+  region: z.string(),
+  explanation: z.string().min(1).max(600),
+  source: z.strictObject({ text: z.string().min(1).max(300), url: z.string().url().startsWith('https://').optional() }),
+  license: z.string().min(1).max(100),
+  verifiedAt: z.string(),
+  reviewer: z.string().min(1).max(100),
+  validFrom: z.string().optional(),
+  validTo: z.string().optional(),
+  prompts: z
+    .array(
+      z.strictObject({
+        promptVersionId: uuid,
+        type: z.enum(['TEXT', 'IMAGE', 'IMAGE_TEXT']),
+        text: z.string().max(300).optional(),
+        mediaVersionId: uuid.optional(),
+        instructionKey: z.string().max(60).optional(),
+      }),
+    )
+    .min(1),
+  variants: z.array(VariantZ).min(1).max(2),
+});
+const MediaZ = z.strictObject({
+  mediaVersionId: uuid,
+  objectKey: z.string().regex(/^[a-f0-9]{64}\.(webp|png|jpg)$/), // content-hash key: never reveals the answer
+  sha256: z.string().length(64),
+  mime: z.enum(['image/webp', 'image/png', 'image/jpeg']),
+  width: z.number().int(),
+  height: z.number().int(),
+  bytes: z.number().int().max(2_000_000),
+  alt: z.string().max(200),
+  rightsRef: z.string().min(1),
+});
+const TopicZ = z.strictObject({
+  topicId: uuid,
+  slug: z.string().regex(/^[a-z0-9-]{2,40}$/),
+  name: z.string().min(1).max(30),
+  description: z.string().max(200).default(''),
+  category: z.string(),
+  sort: z.number().int().default(0),
+  answerModes: z.array(z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY'])).min(1),
+  tags: z.array(z.string()).default([]),
+  visibleFrom: z.string().optional(),
+  visibleTo: z.string().optional(),
+  variantIds: z.array(uuid),
+});
+const ShopItemZ = z.strictObject({
+  itemId: z.string().regex(/^[a-z0-9_-]{1,64}$/),
+  type: z.enum([
+    'avatar',
+    'frame',
+    'nameplate',
+    'profile_background',
+    'battle_background',
+    'vs_banner',
+    'answer_effect',
+    'victory_animation',
+    'emote_pack',
+    'title',
+    'bundle',
+  ]),
+  name: z.string().min(1).max(40),
+  description: z.string().max(200).default(''),
+  rarity: z.enum(['common', 'rare', 'epic', 'legendary', 'limited']),
+  currency: z.enum(['coins', 'gems']).optional(),
+  price: z.number().int().positive().max(100_000).optional(),
+  priceVersion: z.number().int().positive().default(1),
+  assetId: z.string().regex(/^[a-z0-9_-]+$/),
+  sort: z.number().int().default(0),
+  availableFrom: z.string().optional(),
+  availableTo: z.string().optional(),
+  isDefault: z.boolean().default(false),
+  bundleItems: z.array(z.string()).default([]),
+});
+const SkuZ = z.strictObject({
+  platform: z.enum(['app_store', 'play_store']),
+  productId: z.string().min(1).max(100),
+  gems: z.number().int().positive(),
+  visible: z.boolean().default(true),
+});
+
+export const ManifestZ = z.strictObject({
+  releaseId: z.string().regex(/^[A-Za-z0-9._-]{3,64}$/),
+  seq: z.number().int().positive(),
+  schemaVersion: z.literal(1),
+  createdAt: z.string(),
+  approvedBy: z.array(z.string()).min(1),
+  config: z.record(z.string(), z.unknown()),
+  media: z.array(MediaZ).default([]),
+  questions: z.array(QuestionZ),
+  topics: z.array(TopicZ),
+  shopItems: z.array(ShopItemZ).default([]),
+  storeSkus: z.array(SkuZ).default([]),
+  announcements: z
+    .array(
+      z.strictObject({
+        announcementId: uuid,
+        title: z.string().max(60),
+        body: z.string().max(1000),
+        startsAt: z.string().optional(),
+        endsAt: z.string().optional(),
+        linkUrl: z.string().url().startsWith('https://').optional(),
+      }),
+    )
+    .default([]),
+  officialOffers: z
+    .array(
+      z.strictObject({
+        offerId: z.string(),
+        platform: z.enum(['app_store', 'play_store']),
+        productId: z.string(),
+        displayName: z.string().max(60),
+        startsAt: z.string().optional(),
+        endsAt: z.string().optional(),
+      }),
+    )
+    .default([]),
+  tutorialVariantIds: z.array(uuid).max(10).default([]),
+});
+export type Manifest = z.infer<typeof ManifestZ>;
+
+export interface ValidationReport {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  configHash: string;
+  manifestHash: string;
+  pool: {
+    topicId: string;
+    answerMode: AnswerMode;
+    difficulty: Difficulty;
+    families: number;
+    need: number;
+    ok: boolean;
+  }[];
+  rankedReady: Record<AnswerMode, { unique: number; need: number; ok: boolean }>;
+  config: GameConfig | null;
+}
+
+export async function manifestHash(m: unknown): Promise<string> {
+  return sha256(canonicalJson(m));
+}
+
+/** Pure validation (dry-run). Pool gates: enforce → error; warn (non-production only) → warning. */
+export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'): Promise<ValidationReport> {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  let config: GameConfig | null = null;
+  try {
+    config = resolveConfig(m.config as never);
+  } catch (e) {
+    errors.push(`config: ${(e as Error).message}`);
+  }
+  const mediaIds = new Set(m.media.map((x) => x.mediaVersionId));
+  const variantInfo = new Map<
+    string,
+    { familyId: string; questionId: string; mode: AnswerMode; difficulty: Difficulty; ranked: boolean }
+  >();
+  for (const q of m.questions) {
+    const prompts = new Map(q.prompts.map((p) => [p.promptVersionId, p]));
+    for (const p of q.prompts) {
+      if (p.type !== 'TEXT' && (!p.mediaVersionId || !mediaIds.has(p.mediaVersionId)))
+        errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} media missing`);
+      if (p.type !== 'IMAGE' && !p.text)
+        errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} text missing`);
+    }
+    const modes = new Set<string>();
+    for (const v of q.variants) {
+      if (!prompts.has(v.promptVersionId)) errors.push(`variant ${v.variantId}: unknown prompt`);
+      if (modes.has(v.answerMode)) errors.push(`question ${q.questionId}: duplicate ${v.answerMode} variant`);
+      modes.add(v.answerMode);
+      if (v.answerMode === 'MULTIPLE_CHOICE') {
+        const opts = v.options ?? [];
+        if (opts.length !== 4) errors.push(`variant ${v.variantId}: MC needs exactly 4 options`);
+        if (opts.filter((o) => o.correct).length !== 1)
+          errors.push(`variant ${v.variantId}: MC needs exactly 1 correct option`);
+        if (new Set(opts.map((o) => o.text.trim())).size !== opts.length)
+          errors.push(`variant ${v.variantId}: duplicate option texts`);
+        if (new Set(opts.map((o) => o.id)).size !== opts.length)
+          errors.push(`variant ${v.variantId}: duplicate option ids`);
+        if (v.text) errors.push(`variant ${v.variantId}: MC must not carry text keys`);
+      } else {
+        if (!v.text) errors.push(`variant ${v.variantId}: TEXT_ENTRY needs a reviewed answer key`);
+        else {
+          if (config && !config.text.allowedProfiles.includes(v.text.profile))
+            errors.push(`variant ${v.variantId}: profile ${v.text.profile} not allowed`);
+          else {
+            for (const issue of validateAnswerKey({
+              canonical: v.text.canonical,
+              aliases: v.text.aliases,
+              negatives: v.text.negatives,
+              profileId: v.text.profile,
+            })) {
+              errors.push(`variant ${v.variantId}: ${issue.code} (${issue.value})`);
+            }
+          }
+          // hints must not leak the answer
+          if (v.text.categoryLabel && v.text.categoryLabel.includes(v.text.canonical))
+            errors.push(`variant ${v.variantId}: category label leaks the answer`);
+        }
+        if (v.options) errors.push(`variant ${v.variantId}: TEXT_ENTRY must not carry options`);
+      }
+      // media metadata must not leak the answer
+      const p = prompts.get(v.promptVersionId);
+      const media = p?.mediaVersionId ? m.media.find((x) => x.mediaVersionId === p.mediaVersionId) : undefined;
+      const answers =
+        v.answerMode === 'TEXT_ENTRY' && v.text
+          ? [v.text.canonical, ...v.text.aliases]
+          : (v.options ?? []).filter((o) => o.correct).map((o) => o.text);
+      if (media && answers.some((a) => a.length >= 2 && media.alt.includes(a)))
+        errors.push(`variant ${v.variantId}: media alt text leaks the answer`);
+      variantInfo.set(v.variantId, {
+        familyId: q.factFamilyId,
+        questionId: q.questionId,
+        mode: v.answerMode,
+        difficulty: v.difficulty,
+        ranked: v.rankedEligible,
+      });
+    }
+  }
+  // pool gates per enabled topic × answer mode × difficulty
+  const pool: ValidationReport['pool'] = [];
+  const need = config
+    ? minPoolPerTier(config.topic.questionCount, config.pool.minPerTierFloor, config.pool.minPerTierFactor)
+    : 60;
+  for (const t of m.topics) {
+    for (const vId of t.variantIds) if (!variantInfo.has(vId)) errors.push(`topic ${t.slug}: unknown variant ${vId}`);
+    for (const mode of t.answerModes) {
+      for (const d of ['EASY', 'NORMAL', 'HARD'] as const) {
+        const fams = new Set(
+          t.variantIds
+            .map((id) => variantInfo.get(id))
+            .filter((x) => x && x.mode === mode && x.difficulty === d)
+            .map((x) => x!.familyId),
+        );
+        const ok = fams.size >= need;
+        pool.push({ topicId: t.topicId, answerMode: mode, difficulty: d, families: fams.size, need, ok });
+        // a short tier never blocks the whole release: in enforce mode that topic's answer mode is simply not opened
+        if (!ok)
+          warnings.push(
+            `topic ${t.slug} ${mode}/${d}: ${fams.size} fact families < ${need}${poolGate === 'enforce' ? ' — mode not opened' : ' (dev: kept open)'}`,
+          );
+      }
+    }
+  }
+  const rankedReady = {} as ValidationReport['rankedReady'];
+  for (const mode of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+    const uniq = new Set([...variantInfo.values()].filter((v) => v.mode === mode && v.ranked).map((v) => v.questionId));
+    const needR = config?.ranked.minUniquePerMode ?? 600;
+    rankedReady[mode] = { unique: uniq.size, need: needR, ok: uniq.size >= needR };
+    if (!rankedReady[mode].ok)
+      warnings.push(`ranked ${mode}: ${uniq.size} eligible < ${needR} — queue stays closed for this mode`);
+  }
+  for (const s of m.shopItems) {
+    if (!s.isDefault && (!s.price || !s.currency)) errors.push(`shop ${s.itemId}: price/currency required`);
+    if (s.isDefault && s.price) errors.push(`shop ${s.itemId}: default items are free`);
+  }
+  for (const id of m.tutorialVariantIds) if (!variantInfo.has(id)) errors.push(`tutorial variant ${id} unknown`);
+  const { configHash } = { configHash: config ? await sha256(canonicalJson(config)) : '' };
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    configHash,
+    manifestHash: await manifestHash(m),
+    pool,
+    rankedReady,
+    config,
+  };
+}
+
+async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, poolGate: 'enforce' | 'warn') {
+  const config = report.config!;
+  await tx`
+    INSERT INTO content.releases (release_id, seq, manifest_hash, schema_version, status, config, config_hash, summary, verified_at)
+    VALUES (${m.releaseId}, ${m.seq}, ${report.manifestHash}, ${m.schemaVersion}, 'VERIFIED', ${tx.json(config as never)}, ${report.configHash},
+            ${tx.json({ pool: report.pool, rankedReady: report.rankedReady, warnings: report.warnings, tutorialVariantIds: m.tutorialVariantIds, approvedBy: m.approvedBy } as never)}, now())`;
+  for (const md of m.media) {
+    await tx`INSERT INTO content.media_versions (media_version_id, object_key, sha256, mime, width, height, bytes, alt, rights_ref, review_status)
+             VALUES (${md.mediaVersionId}, ${md.objectKey}, ${md.sha256}, ${md.mime}, ${md.width}, ${md.height}, ${md.bytes}, ${md.alt}, ${md.rightsRef}, 'APPROVED')
+             ON CONFLICT (media_version_id) DO NOTHING`;
+  }
+  for (const q of m.questions) {
+    // immutable versions are shared across releases; an existing id must carry identical content
+    const [existing] = await tx<{ question_id: string; version: number; fact_family_id: string }[]>`
+      SELECT question_id, version, fact_family_id FROM content.question_versions WHERE question_version_id = ${q.questionVersionId}`;
+    if (existing) {
+      if (
+        existing.question_id !== q.questionId ||
+        existing.version !== q.version ||
+        existing.fact_family_id !== q.factFamilyId
+      ) {
+        throw new ApiError(
+          'CONFLICT',
+          `question version ${q.questionVersionId} already published with different content`,
+        );
+      }
+    } else {
+      await tx`INSERT INTO content.question_versions (question_version_id, question_id, version, fact_family_id, primary_category, locale, region, explanation, source_text, source_url, license, valid_from, valid_to, verified_at, reviewer)
+               VALUES (${q.questionVersionId}, ${q.questionId}, ${q.version}, ${q.factFamilyId}, ${q.category}, ${q.locale}, ${q.region}, ${q.explanation}, ${q.source.text}, ${q.source.url ?? null},
+                       ${q.license}, ${q.validFrom ?? null}, ${q.validTo ?? null}, ${q.verifiedAt}, ${q.reviewer})`;
+      for (const p of q.prompts) {
+        await tx`INSERT INTO content.prompt_versions (prompt_version_id, question_version_id, prompt_type, prompt_text, media_version_id, instruction_key)
+                 VALUES (${p.promptVersionId}, ${q.questionVersionId}, ${p.type}, ${p.text ?? null}, ${p.mediaVersionId ?? null}, ${p.instructionKey ?? null})`;
+      }
+      for (const v of q.variants) {
+        await tx`INSERT INTO content.answer_variants (variant_id, question_version_id, prompt_version_id, answer_mode, difficulty, ranked_eligible, canonical_answer, normalization_profile, category_label, length_hint_kind, length_min, length_max)
+                 VALUES (${v.variantId}, ${q.questionVersionId}, ${v.promptVersionId}, ${v.answerMode}, ${v.difficulty}, ${v.rankedEligible},
+                         ${v.text?.canonical ?? null}, ${v.text?.profile ?? null}, ${v.text?.categoryLabel ?? null}, ${v.text?.lengthHint?.kind ?? null},
+                         ${v.text?.lengthHint?.min ?? null}, ${v.text?.lengthHint?.max ?? null})`;
+        for (const o of v.options ?? [])
+          await tx`INSERT INTO content.variant_options (variant_id, option_id, text, is_correct) VALUES (${v.variantId}, ${o.id}, ${o.text}, ${o.correct})`;
+        for (const a of v.text?.aliases ?? [])
+          await tx`INSERT INTO content.answer_aliases (variant_id, value) VALUES (${v.variantId}, ${a})`;
+        for (const n of v.text?.negatives ?? [])
+          await tx`INSERT INTO content.answer_negatives (variant_id, value) VALUES (${v.variantId}, ${n})`;
+      }
+    }
+    const promptType = new Map(q.prompts.map((p) => [p.promptVersionId, p.type]));
+    for (const v of q.variants) {
+      await tx`INSERT INTO content.release_variants (release_id, variant_id, question_id, fact_family_id, answer_mode, difficulty, category, prompt_type, ranked_eligible, locale, region)
+               VALUES (${m.releaseId}, ${v.variantId}, ${q.questionId}, ${q.factFamilyId}, ${v.answerMode}, ${v.difficulty}, ${q.category}, ${promptType.get(v.promptVersionId)!}, ${v.rankedEligible}, ${q.locale}, ${q.region})`;
+    }
+  }
+  const poolOk = (topicId: string, mode: AnswerMode) =>
+    report.pool.filter((p) => p.topicId === topicId && p.answerMode === mode).every((p) => p.ok);
+  for (const t of m.topics) {
+    // only answer modes whose three tiers meet the gate are published (warn mode keeps them for dev)
+    const modes = t.answerModes.filter((mode) => poolGate === 'warn' || poolOk(t.topicId, mode));
+    if (modes.length === 0) continue;
+    await tx`INSERT INTO content.release_topics (release_id, topic_id, slug, name, description, category, sort, visible_from, visible_to, answer_modes, tags)
+             VALUES (${m.releaseId}, ${t.topicId}, ${t.slug}, ${t.name}, ${t.description}, ${t.category}, ${t.sort}, ${t.visibleFrom ?? null}, ${t.visibleTo ?? null}, ${modes}, ${t.tags})`;
+    for (const v of new Set(t.variantIds))
+      await tx`INSERT INTO content.release_topic_variants (release_id, topic_id, variant_id) VALUES (${m.releaseId}, ${t.topicId}, ${v})`;
+  }
+  for (const s of m.shopItems) {
+    await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items)
+             VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},
+                     ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems})`;
+  }
+  for (const k of m.storeSkus) {
+    await tx`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible) VALUES (${m.releaseId}, ${k.platform}, ${k.productId}, ${k.gems}, ${k.visible})`;
+    // historic mapping is append-only: an existing SKU may never change its gem amount (new SKU required)
+    const [h] = await tx<
+      { gems: number }[]
+    >`SELECT gems FROM content.store_sku_history WHERE platform = ${k.platform} AND product_id = ${k.productId}`;
+    if (h && h.gems !== k.gems)
+      throw new ApiError('CONFLICT', `SKU ${k.productId} gem amount changed; create a new SKU`);
+    if (!h)
+      await tx`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release) VALUES (${k.platform}, ${k.productId}, ${k.gems}, ${m.releaseId})`;
+  }
+  for (const a of m.announcements) {
+    await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url) VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null})`;
+  }
+  for (const o of m.officialOffers) {
+    await tx`INSERT INTO content.release_official_offers (release_id, offer_id, platform, product_id, display_name, starts_at, ends_at) VALUES (${m.releaseId}, ${o.offerId}, ${o.platform}, ${o.productId}, ${o.displayName}, ${o.startsAt ?? null}, ${o.endsAt ?? null})`;
+  }
+}
+
+export async function activate(
+  tx: TxSql,
+  releaseId: string,
+  expectedActive: string | null,
+  actor: string,
+  reason: string,
+) {
+  const [r] = await tx<
+    { status: string; seq: number }[]
+  >`SELECT status, seq FROM content.releases WHERE release_id = ${releaseId}`;
+  if (!r || r.status !== 'VERIFIED') throw new ApiError('INVALID_STATE', 'only VERIFIED releases can be activated');
+  const [cur] = await tx<
+    { release_id: string }[]
+  >`SELECT release_id FROM content.active_release WHERE id = 1 FOR UPDATE`;
+  if ((cur?.release_id ?? null) !== expectedActive)
+    throw new ApiError('CONFLICT', 'active release changed (CAS failed)', { active: cur?.release_id ?? null });
+  if (cur)
+    await tx`UPDATE content.active_release SET release_id = ${releaseId}, seq = ${r.seq}, updated_at = now(), updated_by = ${actor} WHERE id = 1`;
+  else
+    await tx`INSERT INTO content.active_release (id, release_id, seq, updated_by) VALUES (1, ${releaseId}, ${r.seq}, ${actor})`;
+  await tx`INSERT INTO content.active_release_history (from_release, to_release, reason, actor) VALUES (${cur?.release_id ?? null}, ${releaseId}, ${reason}, ${actor})`;
+  await tx`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail) VALUES (${actor}, 'publisher', 'release.activate', ${releaseId}, ${tx.json({ from: cur?.release_id ?? null, reason } as never)})`;
+  clearConfigCache();
+}
+
+export async function publish(
+  sql: Sql,
+  raw: unknown,
+  opts: { poolGate: 'enforce' | 'warn'; activate?: { expectedActive: string | null }; actor: string },
+) {
+  const parsed = ManifestZ.safeParse((raw as { manifest?: unknown })?.manifest);
+  if (!parsed.success)
+    throw new ApiError('VALIDATION_FAILED', 'manifest schema invalid', {
+      issues: parsed.error.issues.slice(0, 20).map((i) => `${i.path.join('.')}: ${i.message}`),
+    });
+  const m = parsed.data;
+  const claimedHash = (raw as { manifestHash?: string }).manifestHash;
+  const hash = await manifestHash(m);
+  if (claimedHash !== hash) throw new ApiError('VALIDATION_FAILED', 'manifest hash mismatch');
+  return sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext('content.publish'))`;
+    const [prior] = await tx<
+      { manifest_hash: string; status: string }[]
+    >`SELECT manifest_hash, status FROM content.releases WHERE release_id = ${m.releaseId}`;
+    if (prior) {
+      if (prior.manifest_hash !== hash)
+        throw new ApiError('CONFLICT', 'release id already used with a different manifest');
+      if (opts.activate) {
+        const [cur] = await tx<{ release_id: string }[]>`SELECT release_id FROM content.active_release WHERE id = 1`;
+        if (cur?.release_id !== m.releaseId)
+          await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish-retry');
+      }
+      return { releaseId: m.releaseId, status: prior.status, replayed: true };
+    }
+    const [maxSeq] = await tx<{ seq: number | null }[]>`SELECT max(seq)::bigint AS seq FROM content.releases`;
+    if (maxSeq?.seq && m.seq <= maxSeq.seq)
+      throw new ApiError('CONFLICT', 'stale manifest (seq not newer than latest release)', { latestSeq: maxSeq.seq });
+    const report = await validateManifest(m, opts.poolGate);
+    if (!report.ok) {
+      throw new ApiError('VALIDATION_FAILED', 'release rejected', { errors: report.errors.slice(0, 50) });
+    }
+    await insertManifest(tx, m, report, opts.poolGate);
+    await tx`INSERT INTO ops.release_publish_log (release_id, outcome, detail) VALUES (${m.releaseId}, 'VERIFIED', ${tx.json({ warnings: report.warnings } as never)})`;
+    if (opts.activate) await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish');
+    return {
+      releaseId: m.releaseId,
+      status: 'VERIFIED',
+      replayed: false,
+      warnings: report.warnings,
+      rankedReady: report.rankedReady,
+      configHash: report.configHash,
+    };
+  });
+}

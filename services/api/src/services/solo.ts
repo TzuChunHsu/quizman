@@ -1,0 +1,817 @@
+/**
+ * Solo REST state machine — no Durable Object (plan §09 單人 REST 狀態機, §02.1, T03-02..07, T03-V13-01).
+ * NEXT_READY → QUESTION_OPEN → REVEAL → NEXT_READY …; lives 0 → REVIVE_OFFER → (revive) | FINISHED.
+ * Consumer of config.classic and config.topic. Every mutation: row lock + expected revision + server clock.
+ */
+import type { Sql, TxSql } from '@ka/db';
+import {
+  applyClassicAnswer,
+  applyClassicRevive,
+  canRevive,
+  computeStars,
+  finishClassic,
+  initClassicState,
+  resolveTopicResult,
+  revivePrice,
+  stageForLevel,
+  type AnswerMode,
+  type ClassicEvent,
+  type ClassicFinishReason,
+  type ClassicState,
+  type Difficulty,
+  type Rng,
+} from '@ka/game-engine';
+import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
+import { newId } from '../lib/ids';
+import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner } from './content';
+import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
+import { judgeSubmission, loadVariantKey } from './judge';
+import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
+import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
+import { debit } from './wallet';
+import type { ActiveConfig } from './config-provider';
+import { assertFlag, assertModeEnabled } from '../lib/guards';
+
+type RunState = 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
+
+interface TopicEngineState {
+  answered: number;
+  correct: number;
+  questionCount: number;
+  streak: number;
+}
+
+export interface RunRow {
+  run_id: string;
+  user_id: string;
+  mode: 'CLASSIC' | 'TOPIC';
+  answer_mode: AnswerMode;
+  topic_id: string | null;
+  difficulty: Difficulty | null;
+  release_id: string;
+  config_hash: string;
+  ruleset: string;
+  state: RunState;
+  engine_state: ClassicState | TopicEngineState;
+  revision: number;
+  question_index: number;
+  planned_count: number;
+  revive_deadline_at: Date | null;
+  last_activity_at: Date;
+  started_at: Date;
+  finished_at: Date | null;
+  finish_reason: string | null;
+  score: number;
+  correct: number;
+  levels_cleared: number;
+  revives_used: number;
+  stars: number | null;
+}
+
+interface PlanRow {
+  run_id: string;
+  question_index: number;
+  variant_id: string;
+  question_id: string;
+  fact_family_id: string;
+  difficulty: Difficulty;
+  category: string;
+  option_order: string[] | null;
+  limit_ms: number;
+  opened_at: Date | null;
+  deadline_at: Date | null;
+}
+
+export interface SoloCtx {
+  sql: Sql;
+  now: number;
+  rng: Rng;
+  media: MediaSigner | null;
+}
+
+// ----------------------------------------------------------------- helpers
+
+async function lockRun(tx: TxSql, runId: string, userId: string): Promise<RunRow> {
+  const [run] = await tx<RunRow[]>`SELECT * FROM game.solo_runs WHERE run_id = ${runId} FOR UPDATE`;
+  if (!run || run.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
+  return run;
+}
+
+async function planRow(tx: TxSql, runId: string, idx: number): Promise<PlanRow | undefined> {
+  const [p] = await tx<
+    PlanRow[]
+  >`SELECT * FROM game.solo_question_plan WHERE run_id = ${runId} AND question_index = ${idx}`;
+  return p;
+}
+
+async function insertPlan(tx: TxSql, runId: string, startIndex: number, planned: PlannedQuestion[], limitMs: number) {
+  let i = startIndex;
+  for (const q of planned) {
+    await tx`
+      INSERT INTO game.solo_question_plan (run_id, question_index, variant_id, question_id, fact_family_id, difficulty, category, option_order, limit_ms, fallback_reason)
+      VALUES (${runId}, ${i}, ${q.candidate.variantId}, ${q.candidate.questionId}, ${q.candidate.factFamilyId}, ${q.candidate.difficulty}, ${q.candidate.category},
+              ${q.optionOrder}, ${limitMs}, ${q.fallbackReason})`;
+    i++;
+  }
+  await tx`UPDATE game.solo_runs SET planned_count = ${i} WHERE run_id = ${runId}`;
+}
+
+function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
+  return run.mode === 'CLASSIC';
+}
+
+function revivePriceFor(cfg: GameConfig, run: RunRow): number | null {
+  if (!isClassic(run) || run.state !== 'REVIVE_OFFER') return null;
+  return canRevive(cfg.classic, run.engine_state) ? revivePrice(cfg.classic, run.engine_state) : null;
+}
+
+export function runDto(cfg: GameConfig, run: RunRow) {
+  const classic = isClassic(run) ? run.engine_state : null;
+  const topic = !isClassic(run) ? (run.engine_state as TopicEngineState) : null;
+  return {
+    runId: run.run_id,
+    mode: run.mode,
+    answerMode: run.answer_mode,
+    topicId: run.topic_id,
+    difficulty: run.difficulty,
+    state: run.state,
+    revision: run.revision,
+    questionIndex: run.question_index,
+    ruleset: run.ruleset,
+    score: run.score,
+    correct: run.correct,
+    finishReason: run.finish_reason,
+    startedAt: run.started_at.toISOString(),
+    classic: classic && {
+      level: classic.level,
+      indexInLevel: classic.indexInLevel,
+      questionsPerLevel: cfg.classic.questionsPerLevel,
+      lives: classic.lives,
+      lifeCap: cfg.classic.lifeCap,
+      streak: classic.streak,
+      levelsCleared: classic.levelsCleared,
+      revivesUsed: classic.revivesUsed,
+      /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
+      levelProgressCorrect: classic.levelMultTenths.length - classic.levelMultTenths.filter((m) => m === 10).length,
+    },
+    topic: topic && {
+      answered: topic.answered,
+      correct: topic.correct,
+      questionCount: topic.questionCount,
+      stars: run.stars,
+    },
+    revive:
+      run.state === 'REVIVE_OFFER'
+        ? {
+            price: revivePriceFor(cfg, run),
+            currency: 'gems' as const,
+            deadlineAt: run.revive_deadline_at?.toISOString() ?? null,
+            restoresLives: cfg.classic.revive.restoredLives,
+            remaining: cfg.classic.revive.maxUses - run.revives_used,
+          }
+        : null,
+  };
+}
+
+async function recordExposure(tx: TxSql, run: RunRow, p: PlanRow) {
+  await tx`
+    INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
+    VALUES (${run.user_id}, ${run.run_id}, ${p.question_index}, ${p.question_id}, ${p.fact_family_id}, ${run.topic_id}, ${run.answer_mode}, ${p.difficulty})
+    ON CONFLICT DO NOTHING`;
+}
+
+async function saveRun(tx: TxSql, run: RunRow, patch: Partial<RunRow>, now: number): Promise<RunRow> {
+  const next = { ...run, ...patch, revision: run.revision + 1, last_activity_at: new Date(now) };
+  await tx`
+    UPDATE game.solo_runs SET
+      state = ${next.state}, engine_state = ${tx.json(next.engine_state as never)}, revision = ${next.revision},
+      question_index = ${next.question_index}, revive_deadline_at = ${next.revive_deadline_at}, last_activity_at = ${next.last_activity_at},
+      finished_at = ${next.finished_at}, finish_reason = ${next.finish_reason}, score = ${next.score}, correct = ${next.correct},
+      levels_cleared = ${next.levels_cleared}, revives_used = ${next.revives_used}, stars = ${next.stars}
+    WHERE run_id = ${run.run_id}`;
+  return next;
+}
+
+// ----------------------------------------------------------------- settlement
+
+async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  if (isClassic(run)) {
+    const s = run.engine_state;
+    for (const kind of s.revivesUsed === 0 ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
+      await tx`
+        INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
+        VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${s.revivesUsed}, ${run.run_id}, ${new Date(now)})
+        ON CONFLICT (user_id, mode, answer_mode, ruleset, kind) DO UPDATE
+          SET score = EXCLUDED.score, levels = EXCLUDED.levels, revives = EXCLUDED.revives, run_id = EXCLUDED.run_id, achieved_at = EXCLUDED.achieved_at
+          WHERE game.personal_bests.score < EXCLUDED.score`;
+    }
+    out.score = s.score;
+    out.pure = s.revivesUsed === 0;
+  } else {
+    const t = run.engine_state as TopicEngineState;
+    const completed = t.answered === t.questionCount;
+    const [prev] = await tx<{ best_stars: 0 | 1 | 2 | 3; best_correct: number }[]>`
+      SELECT best_stars, best_correct FROM game.topic_progress
+      WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND ruleset = ${run.ruleset} FOR UPDATE`;
+    const awarded = await tx<{ reward_kind: string }[]>`
+      SELECT reward_kind FROM game.topic_rewards WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND campaign_id = 'base'`;
+    const r = resolveTopicResult(
+      { ...cfg.topic, questionCount: t.questionCount as 10 | 20 | 30 },
+      run.difficulty!,
+      t.correct,
+      {
+        bestStars: prev?.best_stars ?? 0,
+        bestCorrect: prev?.best_correct ?? 0,
+        firstClearAwarded: awarded.some((a) => a.reward_kind === 'FIRST_CLEAR'),
+        firstThreeStarAwarded: awarded.some((a) => a.reward_kind === 'FIRST_THREE_STAR'),
+      },
+      { completion: completed ? cfg.xp.topicCompletion : 0, firstThreeStar: cfg.xp.topicFirstThreeStar },
+    );
+    await tx`
+      INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays)
+      VALUES (${run.user_id}, ${run.topic_id}, ${run.answer_mode}, ${run.difficulty}, ${run.ruleset}, ${t.questionCount}, ${r.newProgress.bestStars}, ${r.newProgress.bestCorrect}, 1)
+      ON CONFLICT (user_id, topic_id, answer_mode, difficulty, ruleset) DO UPDATE
+        SET best_stars = GREATEST(game.topic_progress.best_stars, EXCLUDED.best_stars),
+            best_correct = GREATEST(game.topic_progress.best_correct, EXCLUDED.best_correct),
+            plays = game.topic_progress.plays + 1, updated_at = now()`;
+    const base = {
+      userId: run.user_id,
+      topicId: run.topic_id!,
+      answerMode: run.answer_mode,
+      difficulty: run.difficulty!,
+      runId: run.run_id,
+    };
+    out.stars = r.stars;
+    out.firstClearCoins = await awardTopicFirst(
+      tx,
+      cfg,
+      { ...base, kind: 'FIRST_CLEAR', amount: r.firstClearCoins },
+      now,
+    );
+    out.firstThreeStarCoins = await awardTopicFirst(
+      tx,
+      cfg,
+      { ...base, kind: 'FIRST_THREE_STAR', amount: r.firstThreeStarCoins },
+      now,
+    );
+    if (r.firstThreeStarEvent) out.threeStarRefill = await awardThreeStarRefill(tx, cfg, base, now);
+    if (r.xp > 0) out.xp = (await grantXp(tx, cfg, run.user_id, r.xp, now, `topic:${run.run_id}`)).granted;
+  }
+  await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)} WHERE run_id = ${run.run_id}`;
+  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
+  return out;
+}
+
+/** Apply engine events side effects (XP per cleared level, checkpoint chests). */
+async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, events: ClassicEvent[], now: number) {
+  const rewards: Record<string, unknown>[] = [];
+  for (const e of events) {
+    if (e.type === 'LEVEL_CLEARED') {
+      const xp = await grantXp(tx, cfg, run.user_id, cfg.xp.classicLevel, now, `classic:${run.run_id}:L${e.level}`);
+      rewards.push({ type: 'LEVEL_CLEARED', level: e.level, levelScore: e.levelScore, xp: xp.granted });
+    } else if (e.type === 'CHECKPOINT') {
+      const a = await awardCheckpoint(tx, cfg, run.user_id, run.run_id, e.checkpointIndex, e.breakdown, now);
+      rewards.push({
+        type: 'CHECKPOINT',
+        checkpointIndex: e.checkpointIndex,
+        breakdown: e.breakdown,
+        awarded: a.awarded,
+      });
+    } else rewards.push(e);
+  }
+  return rewards;
+}
+
+interface Judged {
+  correct: boolean;
+  kind: 'OPTION' | 'TEXT' | 'PASS' | 'TIMEOUT';
+  elapsedMs?: number;
+  limitMs: number;
+}
+
+/** Shared by answers and timeouts. Returns updated run + reward events. */
+async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, now: number) {
+  let events: Record<string, unknown>[] = [];
+  if (isClassic(run)) {
+    const r = applyClassicAnswer(cfg.classic, run.engine_state, j);
+    events = await applyClassicEvents(tx, cfg, run, r.events, now);
+    const s = r.state;
+    const state: RunState =
+      s.status === 'FINISHED' ? 'FINISHED' : s.status === 'REVIVE_OFFER' ? 'REVIVE_OFFER' : 'REVEAL';
+    run = await saveRun(
+      tx,
+      run,
+      {
+        engine_state: s,
+        state,
+        question_index: run.question_index + 1,
+        score: s.score,
+        correct: s.correctAnswers,
+        levels_cleared: s.levelsCleared,
+        revive_deadline_at: state === 'REVIVE_OFFER' ? new Date(now + cfg.classic.revive.windowMs) : null,
+        finished_at: state === 'FINISHED' ? new Date(now) : null,
+        finish_reason: state === 'FINISHED' ? (s.finishReason ?? null) : null,
+      },
+      now,
+    );
+  } else {
+    const t = run.engine_state as TopicEngineState;
+    const next: TopicEngineState = {
+      ...t,
+      answered: t.answered + 1,
+      correct: t.correct + (j.correct ? 1 : 0),
+      streak: j.correct ? t.streak + 1 : 0,
+    };
+    const done = next.answered >= next.questionCount;
+    run = await saveRun(
+      tx,
+      run,
+      {
+        engine_state: next,
+        state: done ? 'FINISHED' : 'REVEAL',
+        question_index: run.question_index + 1,
+        correct: next.correct,
+        stars: done ? computeStars(next.questionCount, next.correct, cfg.topic.starThresholdsPct) : null,
+        finished_at: done ? new Date(now) : null,
+        finish_reason: done ? 'COMPLETED' : null,
+      },
+      now,
+    );
+  }
+  let settlement: Record<string, unknown> | null = null;
+  if (run.state === 'FINISHED') settlement = await settle(tx, cfg, run, now);
+  return { run, events, settlement };
+}
+
+async function finishRun(
+  tx: TxSql,
+  cfg: GameConfig,
+  run: RunRow,
+  reason: ClassicFinishReason | 'COMPLETED',
+  now: number,
+) {
+  if (run.state === 'FINISHED' || run.state === 'CANCELLED') return { run, settlement: null };
+  let patch: Partial<RunRow> = {
+    state: 'FINISHED',
+    finished_at: new Date(now),
+    finish_reason: reason,
+    revive_deadline_at: null,
+  };
+  if (isClassic(run)) {
+    const f = finishClassic(run.engine_state, reason === 'COMPLETED' ? 'QUIT' : reason);
+    patch = { ...patch, engine_state: f.state };
+  } else {
+    const t = run.engine_state as TopicEngineState;
+    patch = { ...patch, stars: computeStars(t.questionCount, t.correct, cfg.topic.starThresholdsPct) };
+  }
+  const next = await saveRun(tx, run, patch, now);
+  return { run: next, settlement: await settle(tx, cfg, next, now) };
+}
+
+/**
+ * Lazily materialize server-time transitions (timeouts, revive expiry, idle, session limit).
+ * Called at the start of every run request and by the scheduled job.
+ */
+export async function reconcile(
+  tx: TxSql,
+  cfg: GameConfig,
+  run: RunRow,
+  now: number,
+): Promise<{ run: RunRow; timedOut: boolean }> {
+  let timedOut = false;
+  if (run.state === 'QUESTION_OPEN') {
+    const p = await planRow(tx, run.run_id, run.question_index);
+    if (p?.deadline_at && now > p.deadline_at.getTime()) {
+      await tx`INSERT INTO game.solo_answers (run_id, question_index, answer_kind, is_correct, received_at) VALUES (${run.run_id}, ${p.question_index}, 'TIMEOUT', false, ${p.deadline_at}) ON CONFLICT DO NOTHING`;
+      run = (
+        await applyJudged(
+          tx,
+          cfg,
+          run,
+          { correct: false, kind: 'TIMEOUT', limitMs: p.limit_ms },
+          p.deadline_at.getTime(),
+        )
+      ).run;
+      timedOut = true;
+    }
+  }
+  if (run.state === 'REVIVE_OFFER' && run.revive_deadline_at && now > run.revive_deadline_at.getTime()) {
+    run = (await finishRun(tx, cfg, run, 'DIED', run.revive_deadline_at.getTime())).run;
+  }
+  if (
+    (run.state === 'REVEAL' || run.state === 'NEXT_READY') &&
+    now - run.last_activity_at.getTime() > cfg.classic.idleTimeoutMs
+  ) {
+    run = (await finishRun(tx, cfg, run, 'IDLE', now)).run;
+  }
+  if (
+    (run.state === 'REVEAL' || run.state === 'NEXT_READY') &&
+    now - run.started_at.getTime() > cfg.classic.maxSessionMs
+  ) {
+    run = (await finishRun(tx, cfg, run, 'SESSION_LIMIT', now)).run;
+  }
+  return { run, timedOut };
+}
+
+// ----------------------------------------------------------------- public operations
+
+export async function entryQuote(
+  ctx: SoloCtx,
+  active: ActiveConfig,
+  userId: string,
+  req: { mode: 'CLASSIC' | 'TOPIC'; answerMode: AnswerMode; topicId?: string; difficulty?: Difficulty },
+) {
+  const cfg = active.config;
+  assertModeEnabled(cfg, req.mode, req.answerMode);
+  const { sql, now } = ctx;
+  const [activeRun] = await sql<
+    { run_id: string }[]
+  >`SELECT run_id FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
+  if (activeRun) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your current run first', { runId: activeRun.run_id });
+  const [resv] =
+    await sql`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
+  if (resv) throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run');
+  if (req.mode === 'TOPIC') {
+    if (!req.topicId || !req.difficulty) throw new ApiError('VALIDATION_FAILED', 'topicId and difficulty are required');
+    const [t] = await sql<{ answer_modes: string[]; visible_to: Date | null; visible_from: Date | null }[]>`
+      SELECT answer_modes, visible_from, visible_to FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ${req.topicId}`;
+    if (!t) throw new ApiError('NOT_FOUND', 'topic not found');
+    if (!t.answer_modes.includes(req.answerMode))
+      throw new ApiError('MODE_DISABLED', 'answer mode not open for this topic');
+    if ((t.visible_to && t.visible_to.getTime() <= now) || (t.visible_from && t.visible_from.getTime() > now))
+      throw new ApiError('MODE_DISABLED', 'topic not available now');
+    const [disabled] =
+      await sql`SELECT 1 FROM content.disabled_topic_tiers WHERE topic_id = ${req.topicId} AND answer_mode = ${req.answerMode} AND difficulty = ${req.difficulty}`;
+    if (disabled) throw new ApiError('POOL_UNAVAILABLE', 'this tier is temporarily closed');
+    const health = await poolHealth(sql, cfg, active.releaseId, req.topicId);
+    const fam =
+      health.rows.find((r) => r.answer_mode === req.answerMode && r.difficulty === req.difficulty)?.families ?? 0;
+    if (fam < cfg.topic.questionCount)
+      throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions for this tier');
+  }
+  const cost = cfg.credits.entryCost[req.mode];
+  const policy = policyFrom(cfg);
+  const proj = await creditProjection(sql, userId, policy, now, cost);
+  if (!proj) throw new ApiError('GUEST_NOT_ALLOWED', 'register to play formal runs');
+  if (proj.free + proj.reserve < cost)
+    throw new ApiError('INSUFFICIENT_PLAY_CREDIT', 'not enough play credits', {
+      nextEntryAt: proj.nextEntryAt,
+      nextCreditAt: proj.nextCreditAt,
+    });
+  const quoteId = newId();
+  const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
+  await sql`
+    INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, topic_id, difficulty, release_id, config_hash, cost, expires_at)
+    VALUES (${quoteId}, ${userId}, ${req.mode}, ${req.answerMode}, ${req.topicId ?? null}, ${req.difficulty ?? null}, ${active.releaseId}, ${active.configHash}, ${cost}, ${expiresAt})`;
+  const freeUse = Math.min(cost, proj.free);
+  return {
+    quoteId,
+    cost,
+    resource: 'play_credit' as const,
+    expiresAt: expiresAt.toISOString(),
+    payment: { fromFree: freeUse, fromReserve: cost - freeUse },
+    balance: { free: proj.free, reserve: proj.reserve },
+    rules: {
+      checkpoint:
+        req.mode === 'CLASSIC'
+          ? {
+              everyLevels: cfg.classic.checkpoint.everyLevels,
+              base: cfg.classic.checkpoint.base,
+              bonuses: [
+                cfg.classic.checkpoint.noDamageBonus,
+                cfg.classic.checkpoint.comboBonus,
+                cfg.classic.checkpoint.fastBonus,
+              ],
+              dailyChests: cfg.rewards.dailyChests,
+              dailyCoins: cfg.rewards.dailyChestCoins,
+            }
+          : null,
+      sameRewardsForAllEntrySources: true,
+    },
+  };
+}
+
+export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, userId: string, quoteId: string) {
+  const { now, rng } = ctx;
+  const [q] = await tx<
+    {
+      user_id: string;
+      mode: 'CLASSIC' | 'TOPIC';
+      answer_mode: AnswerMode;
+      topic_id: string | null;
+      difficulty: Difficulty | null;
+      release_id: string;
+      config_hash: string;
+      cost: number;
+      expires_at: Date;
+      used_at: Date | null;
+    }[]
+  >`
+    SELECT * FROM economy.entry_quotes WHERE quote_id = ${quoteId} FOR UPDATE`;
+  if (!q || q.user_id !== userId) throw new ApiError('NOT_FOUND', 'quote not found');
+  if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
+  if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
+  if (q.config_hash !== active.configHash || q.release_id !== active.releaseId)
+    throw new ApiError('QUOTE_EXPIRED', 'rules changed; request a new quote');
+  const cfg = active.config;
+  assertModeEnabled(cfg, q.mode, q.answer_mode);
+  const [resv] =
+    await tx`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
+  if (resv) throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run');
+
+  const runId = newId();
+  const ruleset = await rulesetId(q.mode === 'CLASSIC' ? 'classic' : 'topic', q.answer_mode, cfg);
+  const engine: ClassicState | TopicEngineState =
+    q.mode === 'CLASSIC'
+      ? initClassicState(cfg.classic, q.answer_mode)
+      : { answered: 0, correct: 0, questionCount: cfg.topic.questionCount, streak: 0 };
+  try {
+    await tx`
+      INSERT INTO game.solo_runs (run_id, user_id, mode, answer_mode, topic_id, difficulty, release_id, config_hash, ruleset, state, engine_state, last_activity_at, started_at)
+      VALUES (${runId}, ${userId}, ${q.mode}, ${q.answer_mode}, ${q.topic_id}, ${q.difficulty}, ${q.release_id}, ${q.config_hash}, ${ruleset}, 'NEXT_READY',
+              ${tx.json(engine as never)}, ${new Date(now)}, ${new Date(now)})`;
+  } catch (e) {
+    if ((e as { code?: string }).code === '23505')
+      throw new ApiError('ACTIVE_RUN_EXISTS', 'another run is already active');
+    throw e;
+  }
+  // plan BEFORE charging: pool shortage never costs a credit
+  if (q.mode === 'TOPIC') {
+    const planned = await planTopic(tx, cfg, rng, {
+      releaseId: q.release_id,
+      userId,
+      topicId: q.topic_id!,
+      answerMode: q.answer_mode,
+      difficulty: q.difficulty!,
+    });
+    await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!]);
+  } else {
+    const planned = await planClassicLevel(tx, cfg, rng, {
+      releaseId: q.release_id,
+      userId,
+      answerMode: q.answer_mode,
+      level: 1,
+      excludeQuestionIds: new Set(),
+      excludeFamilies: new Set(),
+      precedingCategories: [],
+    });
+    if (!planned) throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions to start');
+    await insertPlan(tx, runId, 0, planned, stageForLevel(cfg.classic, 1).timeMs[q.answer_mode]);
+  }
+  const spent = await spendForEntry(tx, userId, policyFrom(cfg), q.cost, runId, quoteId, now);
+  await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
+  const [run] = await tx<RunRow[]>`SELECT * FROM game.solo_runs WHERE run_id = ${runId}`;
+  return {
+    run: runDto(cfg, run!),
+    entry: {
+      freeSpent: spent.freeSpent,
+      reserveSpent: spent.reserveSpent,
+      free: spent.state.freeBalance,
+      reserve: spent.state.reserveBalance,
+    },
+  };
+}
+
+export async function getRun(sql: Sql, ctx: SoloCtx, userId: string, runId: string) {
+  return sql.begin(async (tx) => {
+    let run = await lockRun(tx, runId, userId);
+    const cfg = await releaseConfig(tx, run.release_id);
+    run = (await reconcile(tx, cfg, run, ctx.now)).run;
+    let question = null;
+    if (run.state === 'QUESTION_OPEN') {
+      const p = await planRow(tx, run.run_id, run.question_index);
+      question = await publicQuestion(tx, cfg, p as never, ctx.media, ctx.now);
+    }
+    return { run: runDto(cfg, run), question };
+  });
+}
+
+export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
+  return sql.begin(async (tx) => {
+    let run = await lockRun(tx, runId, userId);
+    const cfg = await releaseConfig(tx, run.release_id);
+    const rec = await reconcile(tx, cfg, run, ctx.now);
+    run = rec.run;
+    if (run.state === 'QUESTION_OPEN') {
+      // retry of an already-open question: same deadline, same content
+      const p = await planRow(tx, run.run_id, run.question_index);
+      return { run: runDto(cfg, run), question: await publicQuestion(tx, cfg, p as never, ctx.media, ctx.now) };
+    }
+    if (rec.timedOut) return { run: runDto(cfg, run), question: null, timedOut: true };
+    if (run.state === 'FINISHED' || run.state === 'CANCELLED' || run.state === 'REVIVE_OFFER') {
+      return { run: runDto(cfg, run), question: null };
+    }
+    if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
+    let p = await planRow(tx, run.run_id, run.question_index);
+    if (!p && isClassic(run)) {
+      const prior = await tx<{ question_id: string; fact_family_id: string; category: string }[]>`
+        SELECT question_id, fact_family_id, category FROM game.solo_question_plan WHERE run_id = ${run.run_id} ORDER BY question_index`;
+      const planned = await planClassicLevel(tx, cfg, ctx.rng, {
+        releaseId: run.release_id,
+        userId,
+        answerMode: run.answer_mode,
+        level: run.engine_state.level,
+        excludeQuestionIds: new Set(prior.map((x) => x.question_id)),
+        excludeFamilies: new Set(prior.map((x) => x.fact_family_id)),
+        precedingCategories: prior.slice(-cfg.pool.classicMaxConsecutive).map((x) => x.category),
+      });
+      if (!planned) {
+        const f = await finishRun(tx, cfg, run, 'POOL_EXHAUSTED', ctx.now);
+        return { run: runDto(cfg, f.run), question: null, settlement: f.settlement };
+      }
+      await insertPlan(
+        tx,
+        run.run_id,
+        run.question_index,
+        planned,
+        stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode],
+      );
+      p = await planRow(tx, run.run_id, run.question_index);
+    }
+    if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
+    const opened = new Date(ctx.now);
+    const deadline = new Date(ctx.now + p.limit_ms);
+    await tx`UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}, nonce = ${newId()} WHERE run_id = ${run.run_id} AND question_index = ${p.question_index}`;
+    await recordExposure(tx, run, p);
+    run = await saveRun(tx, run, { state: 'QUESTION_OPEN' }, ctx.now);
+    return {
+      run: runDto(cfg, run),
+      question: await publicQuestion(tx, cfg, { ...p, opened_at: opened, deadline_at: deadline }, ctx.media, ctx.now),
+    };
+  });
+}
+
+export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId: string, sub: AnswerSubmission) {
+  return sql.begin(async (tx) => {
+    let run = await lockRun(tx, runId, userId);
+    const cfg = await releaseConfig(tx, run.release_id);
+    if (sub.answerMode !== run.answer_mode) throw new ApiError('ANSWER_MODE_MISMATCH', 'run answer mode differs');
+    const [target] = await tx<
+      PlanRow[]
+    >`SELECT * FROM game.solo_question_plan WHERE run_id = ${runId} AND variant_id = ${sub.variantId} AND question_id = ${sub.questionId}`;
+    if (!target) throw new ApiError('INVALID_STATE', 'question is not part of this run');
+    const [prior] = await tx<{ request_id: string | null; is_correct: boolean; answer_kind: string }[]>`
+      SELECT request_id, is_correct, answer_kind FROM game.solo_answers WHERE run_id = ${runId} AND question_index = ${target.question_index}`;
+    if (prior) {
+      // network retry with the same requestId returns the original lock — not a second answer
+      if (prior.request_id === sub.requestId) {
+        return {
+          replayed: true,
+          correct: prior.is_correct,
+          kind: prior.answer_kind,
+          reveal: await revealFor(tx, target.variant_id),
+          run: runDto(cfg, run),
+          events: [],
+        };
+      }
+      throw new ApiError('CONFLICT', 'question already answered', { revision: run.revision });
+    }
+    const rec = await reconcile(tx, cfg, run, ctx.now);
+    run = rec.run;
+    if (rec.timedOut) {
+      return {
+        replayed: false,
+        late: true,
+        correct: false,
+        kind: 'TIMEOUT',
+        reveal: await revealFor(tx, target.variant_id),
+        run: runDto(cfg, run),
+        events: [],
+      };
+    }
+    if (run.state !== 'QUESTION_OPEN' || target.question_index !== run.question_index)
+      throw new ApiError('INVALID_STATE', 'question is not open', { state: run.state });
+    if (run.revision !== sub.expectedRevision)
+      throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
+    const key = await loadVariantKey(tx, target.variant_id);
+    const j = judgeSubmission(cfg, key, sub); // empty text → INVALID_ANSWER_PAYLOAD (question stays open)
+    const elapsed = ctx.now - target.opened_at!.getTime();
+    await tx`
+      INSERT INTO game.solo_answers (run_id, question_index, answer_kind, option_id, private_text, matched, is_correct, received_at, elapsed_ms, request_id)
+      VALUES (${runId}, ${target.question_index}, ${j.kind}, ${j.optionId}, ${j.privateText}, ${j.matched}, ${j.correct}, ${new Date(ctx.now)}, ${elapsed}, ${sub.requestId})`;
+    const r = await applyJudged(
+      tx,
+      cfg,
+      run,
+      { correct: j.correct, kind: j.kind, elapsedMs: elapsed, limitMs: target.limit_ms },
+      ctx.now,
+    );
+    return {
+      replayed: false,
+      correct: j.correct,
+      kind: j.kind,
+      yourAnswer: j.kind === 'TEXT' ? j.privateText : j.optionId,
+      elapsedMs: elapsed,
+      reveal: await revealFor(tx, target.variant_id),
+      run: runDto(cfg, r.run),
+      events: r.events,
+      settlement: r.settlement,
+    };
+  });
+}
+
+export async function revive(
+  tx: TxSql,
+  ctx: SoloCtx,
+  flagsCfg: GameConfig,
+  userId: string,
+  runId: string,
+  expectedRevision: number,
+  price: number,
+) {
+  assertFlag(flagsCfg, 'revive');
+  let run = await lockRun(tx, runId, userId);
+  const cfg = await releaseConfig(tx, run.release_id);
+  run = (await reconcile(tx, cfg, run, ctx.now)).run;
+  if (run.state !== 'REVIVE_OFFER' || !isClassic(run))
+    throw new ApiError(run.state === 'FINISHED' ? 'EXPIRED' : 'INVALID_STATE', 'no revive available', {
+      state: run.state,
+    });
+  if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
+  const r = applyClassicRevive(cfg.classic, run.engine_state);
+  if (r.price !== price)
+    throw new ApiError('PRICE_CHANGED', 'revive price differs from the displayed price', { price: r.price });
+  // debit and run-state change in ONE transaction (plan §02)
+  await debit(tx, userId, 'gems', r.price, {
+    sourceType: 'REVIVE',
+    sourceId: runId,
+    componentId: String(run.engine_state.revivesUsed),
+    transactionGroup: newId(),
+  });
+  const events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
+  const finished = r.state.status === 'FINISHED';
+  run = await saveRun(
+    tx,
+    run,
+    {
+      engine_state: r.state,
+      state: finished ? 'FINISHED' : 'NEXT_READY',
+      revives_used: r.state.revivesUsed,
+      revive_deadline_at: null,
+      score: r.state.score,
+      levels_cleared: r.state.levelsCleared,
+      finished_at: finished ? new Date(ctx.now) : null,
+      finish_reason: finished ? (r.state.finishReason ?? null) : null,
+    },
+    ctx.now,
+  );
+  const settlement = finished ? await settle(tx, cfg, run, ctx.now) : null;
+  return { run: runDto(cfg, run), events, settlement, charged: { currency: 'gems', amount: r.price } };
+}
+
+export async function finish(tx: TxSql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
+  let run = await lockRun(tx, runId, userId);
+  const cfg = await releaseConfig(tx, run.release_id);
+  run = (await reconcile(tx, cfg, run, ctx.now)).run;
+  if (run.state === 'FINISHED' || run.state === 'CANCELLED') return { run: runDto(cfg, run), settlement: null };
+  if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
+  if (run.state === 'QUESTION_OPEN') {
+    // an opened question cannot be paused: leaving counts it as a timeout first
+    const p = await planRow(tx, run.run_id, run.question_index);
+    await tx`INSERT INTO game.solo_answers (run_id, question_index, answer_kind, is_correct, received_at) VALUES (${run.run_id}, ${p!.question_index}, 'TIMEOUT', false, ${new Date(ctx.now)}) ON CONFLICT DO NOTHING`;
+    run = (await applyJudged(tx, cfg, run, { correct: false, kind: 'TIMEOUT', limitMs: p!.limit_ms }, ctx.now)).run;
+    if (run.state === 'FINISHED') return { run: runDto(cfg, run), settlement: null };
+  }
+  const f = await finishRun(tx, cfg, run, run.state === 'REVIVE_OFFER' ? 'DIED' : 'QUIT', ctx.now);
+  return { run: runDto(cfg, f.run), settlement: f.settlement };
+}
+
+/** Cancel before the first question is revealed → one-time refund to original sources. */
+export async function cancel(tx: TxSql, ctx: SoloCtx, userId: string, runId: string) {
+  const run = await lockRun(tx, runId, userId);
+  const cfg = await releaseConfig(tx, run.release_id);
+  const [opened] =
+    await tx`SELECT 1 FROM game.solo_question_plan WHERE run_id = ${runId} AND opened_at IS NOT NULL LIMIT 1`;
+  if (opened || run.state !== 'NEXT_READY' || run.question_index !== 0)
+    throw new ApiError('INVALID_STATE', 'run can no longer be cancelled; finish it instead');
+  const credits = await refundEntry(tx, userId, policyFrom(cfg), runId, 'CANCELLED_BEFORE_FIRST_REVEAL', ctx.now);
+  const next = await saveRun(
+    tx,
+    run,
+    { state: 'CANCELLED', finished_at: new Date(ctx.now), finish_reason: 'CANCELLED' },
+    ctx.now,
+  );
+  return {
+    run: runDto(cfg, next),
+    refunded: credits ? { free: credits.freeBalance, reserve: credits.reserveBalance } : null,
+  };
+}
+
+/** Scheduled sweep: materialize expired timers for idle runs (jobs). */
+export async function sweepRuns(sql: Sql, now: number, limit = 200): Promise<number> {
+  const stale = await sql<{ run_id: string; user_id: string }[]>`
+    SELECT run_id, user_id FROM game.solo_runs
+    WHERE state NOT IN ('FINISHED', 'CANCELLED') AND last_activity_at < ${new Date(now - 60_000)}
+    ORDER BY last_activity_at LIMIT ${limit}`;
+  let changed = 0;
+  for (const s of stale) {
+    await sql.begin(async (tx) => {
+      const run = await lockRun(tx, s.run_id, s.user_id);
+      const cfg = await releaseConfig(tx, run.release_id);
+      const r = await reconcile(tx, cfg, run, now);
+      if (r.run.revision !== run.revision) changed++;
+    });
+  }
+  return changed;
+}

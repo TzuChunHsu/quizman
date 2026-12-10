@@ -1,0 +1,414 @@
+/**
+ * 愛的小手 transactions (plan §04.3, §19.4; T02B-V13-01/02, T03-V141-01).
+ * Consumer of config.credits. All math is in @ka/game-engine/credits (pure); this module locks rows,
+ * persists state, and writes the play-credit ledger + lots in the SAME transaction.
+ */
+import type { Sql, TxSql } from '@ka/db';
+import {
+  InsufficientCreditError,
+  accrue,
+  canAddReserve,
+  migratePolicy,
+  project,
+  refund as refundCredits,
+  spend,
+  type CreditPolicy,
+  type CreditState,
+} from '@ka/game-engine';
+import { ApiError, dayKey, type GameConfig } from '@ka/shared';
+import { newId } from '../lib/ids';
+import { addCounter, readCounter } from './counters';
+import { debit } from './wallet';
+
+export function policyFrom(cfg: GameConfig): CreditPolicy {
+  const c = cfg.credits;
+  return {
+    version: c.version,
+    freeCap: c.freeCap,
+    initial: c.initial,
+    regenAmount: c.regenAmount,
+    regenIntervalMs: c.regenIntervalMs,
+    reserveCap: c.reserveCap,
+  };
+}
+
+interface Row {
+  free_balance: number;
+  reserve_balance: number;
+  regen_anchor_at: Date;
+  regen_policy_version: string;
+  regen_policy: CreditPolicy;
+}
+
+const toState = (r: Row): CreditState => ({
+  freeBalance: r.free_balance,
+  reserveBalance: r.reserve_balance,
+  regenAnchorAt: r.regen_anchor_at.getTime(),
+});
+
+async function writeLedger(
+  tx: TxSql,
+  userId: string,
+  e: {
+    sourceType: string;
+    sourceId: string;
+    componentId?: string;
+    freeDelta: number;
+    reserveDelta: number;
+    after: CreditState;
+    policy: CreditPolicy;
+    group: string;
+  },
+) {
+  if (e.freeDelta === 0 && e.reserveDelta === 0) return;
+  await tx`
+    INSERT INTO economy.play_credit_ledger (user_id, source_type, source_id, component_id, free_delta, reserve_delta, free_after, reserve_after, config_version, transaction_group)
+    VALUES (${userId}, ${e.sourceType}, ${e.sourceId}, ${e.componentId ?? ''}, ${e.freeDelta}, ${e.reserveDelta}, ${e.after.freeBalance}, ${e.after.reserveBalance}, ${e.policy.version}, ${e.group})
+    ON CONFLICT (source_type, source_id, user_id, component_id) DO NOTHING`;
+}
+
+async function persist(tx: TxSql, userId: string, s: CreditState, policy: CreditPolicy) {
+  await tx`
+    UPDATE economy.play_credit_state
+    SET free_balance = ${s.freeBalance}, reserve_balance = ${s.reserveBalance}, regen_anchor_at = ${new Date(s.regenAnchorAt)},
+        regen_policy_version = ${policy.version}, regen_policy = ${tx.json(policy as never)}, revision = revision + 1
+    WHERE user_id = ${userId}`;
+}
+
+/** Initial 5 only for a real (non-guest) account, exactly once (unique ledger source). */
+export async function ensureCreditState(tx: TxSql, userId: string, policy: CreditPolicy, now: number): Promise<void> {
+  const inserted = await tx`
+    INSERT INTO economy.play_credit_state (user_id, free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy)
+    VALUES (${userId}, ${policy.initial}, 0, ${new Date(now)}, ${policy.version}, ${tx.json(policy as never)})
+    ON CONFLICT DO NOTHING RETURNING user_id`;
+  if (inserted.length && policy.initial > 0) {
+    await writeLedger(tx, userId, {
+      sourceType: 'INITIAL_GRANT',
+      sourceId: userId,
+      freeDelta: policy.initial,
+      reserveDelta: 0,
+      after: { freeBalance: policy.initial, reserveBalance: 0, regenAnchorAt: now },
+      policy,
+      group: newId(),
+    });
+  }
+}
+
+/** Lock the player's credit row, migrate policy if needed, materialize regen (with an audit ledger row). */
+export async function lockAndAccrue(
+  tx: TxSql,
+  userId: string,
+  policy: CreditPolicy,
+  now: number,
+): Promise<CreditState> {
+  const [row] = await tx<
+    Row[]
+  >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId} FOR UPDATE`;
+  if (!row) throw new ApiError('GUEST_NOT_ALLOWED', 'play credits require a registered account');
+  let s = toState(row);
+  if (row.regen_policy_version !== policy.version) {
+    s = migratePolicy(row.regen_policy, policy, s, now);
+  }
+  const r = accrue(policy, s, now);
+  if (r.added > 0) {
+    await writeLedger(tx, userId, {
+      sourceType: 'REGEN',
+      sourceId: `${userId}:${s.regenAnchorAt}`,
+      freeDelta: r.added,
+      reserveDelta: 0,
+      after: r.state,
+      policy,
+      group: newId(),
+    });
+  }
+  if (r.added > 0 || row.regen_policy_version !== policy.version || r.state.regenAnchorAt !== s.regenAnchorAt)
+    await persist(tx, userId, r.state, policy);
+  return r.state;
+}
+
+/** FIFO consumption of reserve lots; returns allocations for refunds/audit. */
+async function consumeLots(
+  tx: TxSql,
+  userId: string,
+  amount: number,
+): Promise<{ lotId: string; source: string; amount: number }[]> {
+  if (amount <= 0) return [];
+  const lots = await tx<{ lot_id: string; source: string; remaining: number }[]>`
+    SELECT lot_id, source, remaining FROM economy.play_credit_lots WHERE user_id = ${userId} AND remaining > 0 ORDER BY created_at, lot_id FOR UPDATE`;
+  const out: { lotId: string; source: string; amount: number }[] = [];
+  let left = amount;
+  for (const l of lots) {
+    if (left <= 0) break;
+    const take = Math.min(left, l.remaining);
+    await tx`UPDATE economy.play_credit_lots SET remaining = remaining - ${take} WHERE lot_id = ${l.lot_id}`;
+    out.push({ lotId: l.lot_id, source: l.source, amount: take });
+    left -= take;
+  }
+  if (left > 0) out.push({ lotId: 'untracked', source: 'LEGACY', amount: left });
+  return out;
+}
+
+async function addLot(tx: TxSql, userId: string, source: string, originId: string, amount: number) {
+  await tx`INSERT INTO economy.play_credit_lots (user_id, source, origin_transaction_id, original, remaining) VALUES (${userId}, ${source}, ${originId}, ${amount}, ${amount}) ON CONFLICT (source, origin_transaction_id) DO NOTHING`;
+}
+
+/** Entry spend for a run (free first, then reserve FIFO). Throws INSUFFICIENT_PLAY_CREDIT with wait time. */
+export async function spendForEntry(
+  tx: TxSql,
+  userId: string,
+  policy: CreditPolicy,
+  cost: number,
+  runId: string,
+  quoteId: string,
+  now: number,
+) {
+  const s = await lockAndAccrue(tx, userId, policy, now);
+  let r;
+  try {
+    r = spend(policy, s, cost, now);
+  } catch (e) {
+    if (e instanceof InsufficientCreditError) {
+      throw new ApiError('INSUFFICIENT_PLAY_CREDIT', 'not enough play credits', {
+        nextCreditAt: e.nextCreditAt ? new Date(e.nextCreditAt).toISOString() : null,
+      });
+    }
+    throw e;
+  }
+  const allocations = [
+    ...(r.freeSpent ? [{ lotId: 'free', source: 'FREE_SLOT', amount: r.freeSpent }] : []),
+    ...(await consumeLots(tx, userId, r.reserveSpent)),
+  ];
+  await persist(tx, userId, r.state, policy);
+  await writeLedger(tx, userId, {
+    sourceType: 'ENTRY',
+    sourceId: runId,
+    freeDelta: -r.freeSpent,
+    reserveDelta: -r.reserveSpent,
+    after: r.state,
+    policy,
+    group: newId(),
+  });
+  await tx`
+    INSERT INTO economy.entry_spends (run_id, quote_id, user_id, free_spent, reserve_spent, source_allocations)
+    VALUES (${runId}, ${quoteId}, ${userId}, ${r.freeSpent}, ${r.reserveSpent}, ${tx.json(allocations as never)})`;
+  return { freeSpent: r.freeSpent, reserveSpent: r.reserveSpent, state: r.state };
+}
+
+/** One-time refund of an entry to its original sources (cancel before first reveal / incident). */
+export async function refundEntry(
+  tx: TxSql,
+  userId: string,
+  policy: CreditPolicy,
+  runId: string,
+  reason: string,
+  now: number,
+) {
+  const [spendRow] = await tx<
+    {
+      free_spent: number;
+      reserve_spent: number;
+      refunded_at: Date | null;
+      source_allocations: { lotId: string; amount: number }[];
+    }[]
+  >`
+    SELECT free_spent, reserve_spent, refunded_at, source_allocations FROM economy.entry_spends WHERE run_id = ${runId} FOR UPDATE`;
+  if (!spendRow) return null;
+  if (spendRow.refunded_at) throw new ApiError('REFUND_ALREADY_APPLIED', 'entry already refunded');
+  const s = await lockAndAccrue(tx, userId, policy, now);
+  const r = refundCredits(policy, s, spendRow.free_spent, spendRow.reserve_spent, now);
+  for (const a of spendRow.source_allocations) {
+    if (a.lotId !== 'free' && a.lotId !== 'untracked')
+      await tx`UPDATE economy.play_credit_lots SET remaining = remaining + ${a.amount} WHERE lot_id = ${a.lotId}`;
+  }
+  if (r.overflowToReserve > 0) await addLot(tx, userId, 'REFUND', `${runId}:overflow`, r.overflowToReserve);
+  await persist(tx, userId, r.state, policy);
+  await writeLedger(tx, userId, {
+    sourceType: 'ENTRY_REFUND',
+    sourceId: runId,
+    freeDelta: r.freeRefunded,
+    reserveDelta: spendRow.reserve_spent + r.overflowToReserve,
+    after: r.state,
+    policy,
+    group: newId(),
+  });
+  await tx`UPDATE economy.entry_spends SET refunded_at = ${new Date(now)}, refund_reason = ${reason} WHERE run_id = ${runId}`;
+  return r.state;
+}
+
+/**
+ * Non-purchase grant (compensation, first-3★ refill). Goes to free slots up to cap, then reserve up to cap,
+ * otherwise becomes a persisted pending entitlement — never silently lost or capped away.
+ */
+export async function grantCredits(
+  tx: TxSql,
+  userId: string,
+  policy: CreditPolicy,
+  amount: number,
+  src: { sourceType: string; sourceId: string; lotSource: 'COMPENSATION' | 'THREE_STAR_REFILL' | 'FREE_GRANT' },
+  now: number,
+): Promise<{ toFree: number; toReserve: number; pending: number }> {
+  const dup =
+    await tx`SELECT 1 FROM economy.play_credit_ledger WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId} AND user_id = ${userId}
+                       UNION ALL SELECT 1 FROM economy.pending_entitlements WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId}`;
+  if (dup.length) return { toFree: 0, toReserve: 0, pending: 0 };
+  const s = await lockAndAccrue(tx, userId, policy, now);
+  const toFree = Math.min(amount, Math.max(0, policy.freeCap - s.freeBalance));
+  const toReserve = Math.min(amount - toFree, Math.max(0, policy.reserveCap - s.reserveBalance));
+  const pending = amount - toFree - toReserve;
+  const next: CreditState = {
+    freeBalance: s.freeBalance + toFree,
+    reserveBalance: s.reserveBalance + toReserve,
+    regenAnchorAt: s.freeBalance + toFree >= policy.freeCap ? Math.max(now, s.regenAnchorAt) : s.regenAnchorAt,
+  };
+  if (toFree || toReserve) {
+    await persist(tx, userId, next, policy);
+    if (toReserve) await addLot(tx, userId, src.lotSource, src.sourceId, toReserve);
+    await writeLedger(tx, userId, {
+      sourceType: src.sourceType,
+      sourceId: src.sourceId,
+      freeDelta: toFree,
+      reserveDelta: toReserve,
+      after: next,
+      policy,
+      group: newId(),
+    });
+  }
+  if (pending > 0) {
+    await tx`INSERT INTO economy.pending_entitlements (user_id, kind, amount, source_type, source_id) VALUES (${userId}, 'PLAY_CREDIT', ${pending}, ${src.sourceType}, ${src.sourceId})`;
+  }
+  return { toFree, toReserve, pending };
+}
+
+/** Claim pending entitlements when space exists (called on credit reads/opens). */
+export async function claimPending(tx: TxSql, userId: string, policy: CreditPolicy, now: number) {
+  const pend = await tx<{ entitlement_id: string; amount: number; source_type: string; source_id: string }[]>`
+    SELECT entitlement_id, amount, source_type, source_id FROM economy.pending_entitlements
+    WHERE user_id = ${userId} AND claimed_at IS NULL ORDER BY created_at FOR UPDATE`;
+  for (const p of pend) {
+    const s = await lockAndAccrue(tx, userId, policy, now);
+    const room = Math.max(0, policy.reserveCap - s.reserveBalance);
+    if (room < p.amount) break;
+    const next = { ...s, reserveBalance: s.reserveBalance + p.amount };
+    await persist(tx, userId, next, policy);
+    await addLot(tx, userId, 'COMPENSATION', `pending:${p.entitlement_id}`, p.amount);
+    await writeLedger(tx, userId, {
+      sourceType: 'PENDING_CLAIM',
+      sourceId: p.entitlement_id,
+      freeDelta: 0,
+      reserveDelta: p.amount,
+      after: next,
+      policy,
+      group: newId(),
+    });
+    await tx`UPDATE economy.pending_entitlements SET claimed_at = ${new Date(now)} WHERE entitlement_id = ${p.entitlement_id}`;
+  }
+}
+
+export async function creditProjection(sql: Sql, userId: string, policy: CreditPolicy, now: number, entryCost = 1) {
+  const [row] = await sql<
+    Row[]
+  >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId}`;
+  if (!row) return null;
+  let s = toState(row);
+  if (row.regen_policy_version !== policy.version) s = migratePolicy(row.regen_policy, policy, s, now);
+  const p = project(policy, s, now, entryCost);
+  const [pending] = await sql<
+    { n: number }[]
+  >`SELECT coalesce(sum(amount), 0)::int AS n FROM economy.pending_entitlements WHERE user_id = ${userId} AND claimed_at IS NULL`;
+  const iso = (x: number | null) => (x === null ? null : new Date(x).toISOString());
+  return {
+    serverNow: new Date(now).toISOString(),
+    free: p.freeBalance,
+    reserve: p.reserveBalance,
+    freeCap: p.freeCap,
+    reserveCap: p.reserveCap,
+    nextCreditAt: iso(p.nextCreditAt),
+    nextEntryAt: iso(p.nextEntryAt),
+    fullAt: iso(p.fullAt),
+    pendingEntitlements: pending?.n ?? 0,
+    configVersion: p.policyVersion,
+  };
+}
+
+// ---------------- exchange (coins/gems → reserve) ----------------
+
+export async function exchangeQuote(
+  sql: Sql,
+  cfg: GameConfig,
+  configHash: string,
+  userId: string,
+  offerId: string,
+  now: number,
+) {
+  const offer = cfg.credits.exchangeOffers.find((o) => o.id === offerId);
+  if (!offer) throw new ApiError('NOT_FOUND', 'offer not found');
+  const quoteId = newId();
+  const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
+  await sql`
+    INSERT INTO economy.credit_exchange_quotes (quote_id, user_id, offer_id, currency, price, credits, config_hash, expires_at)
+    VALUES (${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price}, ${offer.credits}, ${configHash}, ${expiresAt})`;
+  const dk = dayKey(now, cfg.global.rewardTimezone);
+  const [used] = await sql<
+    { value: number }[]
+  >`SELECT value FROM economy.daily_counters WHERE user_id = ${userId} AND day_key = ${dk} AND counter = ${'exchange:' + offer.id}`;
+  return {
+    quoteId,
+    offerId: offer.id,
+    currency: offer.currency,
+    price: offer.price,
+    credits: offer.credits,
+    expiresAt: expiresAt.toISOString(),
+    remainingToday: Math.max(0, offer.perDay - (used?.value ?? 0)),
+  };
+}
+
+export async function executeExchange(tx: TxSql, cfg: GameConfig, userId: string, quoteId: string, now: number) {
+  const [q] = await tx<
+    {
+      user_id: string;
+      offer_id: string;
+      currency: 'coins' | 'gems';
+      price: number;
+      credits: number;
+      expires_at: Date;
+      used_at: Date | null;
+    }[]
+  >`
+    SELECT user_id, offer_id, currency, price, credits, expires_at, used_at FROM economy.credit_exchange_quotes WHERE quote_id = ${quoteId} FOR UPDATE`;
+  if (!q || q.user_id !== userId) throw new ApiError('NOT_FOUND', 'quote not found');
+  if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
+  if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
+  const offer = cfg.credits.exchangeOffers.find((o) => o.id === q.offer_id);
+  if (!offer || offer.price !== q.price || offer.currency !== q.currency || offer.credits !== q.credits)
+    throw new ApiError('PRICE_CHANGED', 'offer changed; request a new quote');
+  const policy = policyFrom(cfg);
+  const dk = dayKey(now, cfg.global.rewardTimezone);
+  const used = await readCounter(tx, userId, dk, `exchange:${offer.id}`);
+  if (used + 1 > offer.perDay) throw new ApiError('DAILY_LIMIT', 'daily exchange limit reached');
+  // lock order: wallet (currency) → credit state
+  const exchangeId = newId();
+  await debit(tx, userId, offer.currency, offer.price, {
+    sourceType: 'CREDIT_EXCHANGE',
+    sourceId: quoteId,
+    transactionGroup: exchangeId,
+    dayKey: dk,
+  });
+  const s = await lockAndAccrue(tx, userId, policy, now);
+  if (!canAddReserve(policy, s, offer.credits)) throw new ApiError('RESERVE_CAP', 'reserve is full');
+  const next = { ...s, reserveBalance: s.reserveBalance + offer.credits };
+  await persist(tx, userId, next, policy);
+  await addLot(tx, userId, offer.currency === 'coins' ? 'STICKER_EXCHANGE' : 'GEM_EXCHANGE', quoteId, offer.credits);
+  await writeLedger(tx, userId, {
+    sourceType: 'CREDIT_EXCHANGE',
+    sourceId: quoteId,
+    freeDelta: 0,
+    reserveDelta: offer.credits,
+    after: next,
+    policy,
+    group: exchangeId,
+  });
+  await addCounter(tx, userId, dk, `exchange:${offer.id}`, 1);
+  await tx`UPDATE economy.credit_exchange_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
+  await tx`INSERT INTO economy.credit_exchanges (exchange_id, quote_id, user_id, offer_id, currency, price, credits, day_key) VALUES (${exchangeId}, ${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price}, ${offer.credits}, ${dk})`;
+  return { exchangeId, free: next.freeBalance, reserve: next.reserveBalance };
+}

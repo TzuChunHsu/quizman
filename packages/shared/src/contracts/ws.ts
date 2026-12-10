@@ -1,0 +1,63 @@
+/**
+ * WebSocket protocol v1 (plan §09 "WebSocket 合約", §09.1, §09.2).
+ * Envelope: {v, type, matchId, seq, requestId, payload}. Max inbound payload 8 KiB.
+ */
+import { z } from 'zod';
+import { EMOTE_IDS } from '../config/schema';
+
+export const WS_PROTOCOL_VERSION = 1;
+export const WS_MAX_INBOUND_BYTES = 8 * 1024;
+
+const env = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
+  z.strictObject({ v: z.literal(1), type: z.literal(type), requestId: z.string().min(8).max(64), payload });
+
+export const ClientMessageZ = z.discriminatedUnion('type', [
+  env('JOIN', z.strictObject({})),
+  env('READY', z.strictObject({ ready: z.boolean() })),
+  env('START', z.strictObject({})),
+  env(
+    'ANSWER',
+    z.discriminatedUnion('answerMode', [
+      z.strictObject({
+        questionIndex: z.number().int().min(0),
+        answerMode: z.literal('MULTIPLE_CHOICE'),
+        optionId: z.string().min(1).max(64),
+      }),
+      z.strictObject({
+        questionIndex: z.number().int().min(0),
+        answerMode: z.literal('TEXT_ENTRY'),
+        action: z.enum(['SUBMIT', 'PASS']),
+        answerText: z.string().max(256).optional(),
+      }),
+    ]),
+  ),
+  env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
+  env('LEAVE', z.strictObject({})),
+  env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
+  env('PING', z.strictObject({ clientTime: z.number() })),
+]);
+export type ClientMessage = z.infer<typeof ClientMessageZ>;
+
+export type ServerMessageType =
+  | 'SNAPSHOT'
+  | 'MATCH_START'
+  | 'QUESTION'
+  | 'ANSWER_ACK'
+  | 'PLAYER_LOCKED'
+  | 'EMOTE'
+  | 'REVEAL'
+  | 'SCORE_DELTA'
+  | 'MATCH_END'
+  | 'DEADLINE_REVISION'
+  | 'PONG'
+  | 'ERROR';
+
+export interface ServerEnvelope<T = unknown> {
+  v: 1;
+  type: ServerMessageType;
+  matchId: string;
+  seq: number;
+  requestId?: string;
+  serverTime: number;
+  payload: T;
+}

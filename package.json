@@ -1,0 +1,34 @@
+{
+  "name": "knowledge-arena",
+  "private": true,
+  "type": "module",
+  "description": "Knowledge Arena (quizman) — real-time knowledge battle game monorepo",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter ./packages/** run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r run test",
+    "test:db": "pnpm --filter @ka/api run test:db",
+    "simulate": "pnpm --filter @ka/game-engine run simulate",
+    "db:up": "docker compose -f infra/dev/docker-compose.yml up -d",
+    "db:down": "docker compose -f infra/dev/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @ka/db run migrate",
+    "qb:validate": "pnpm --filter @ka/question-bank run validate",
+    "config:coverage": "pnpm --filter @ka/shared run coverage"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.4",
+    "vitest": "3.2.7"
+  }
+}

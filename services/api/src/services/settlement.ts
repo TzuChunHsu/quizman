@@ -1,0 +1,185 @@
+/**
+ * Multiplayer settlement inbox (plan §06, §09 DO 結算, T04-05, T05-03/04, T04-08).
+ * The DO posts one signed settlement per match_id; this endpoint is idempotent (same hash → same result,
+ * different hash → rejected). Elo for both players is updated in ONE transaction with rows locked in user-id order.
+ * Consumer of config.rating (Elo K/floor) and rewards caps.
+ */
+import type { Sql, TxSql } from '@ka/db';
+import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
+import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
+import { releaseConfig } from './content';
+import { addCounter, readCounter } from './counters';
+import { awardMatchCoins, grantXp } from './rewards';
+
+export async function activeSeason(
+  sql: Sql | TxSql,
+  now: number,
+): Promise<{ season_id: string; starts_at: Date; ends_at: Date } | null> {
+  const [s] = await sql<{ season_id: string; starts_at: Date; ends_at: Date }[]>`
+    SELECT season_id, starts_at, ends_at FROM game.seasons WHERE status = 'ACTIVE' AND starts_at <= ${new Date(now)} ORDER BY starts_at DESC LIMIT 1`;
+  return s ?? null;
+}
+
+export async function ensureRating(
+  tx: TxSql,
+  cfg: GameConfig,
+  seasonId: string,
+  answerMode: string,
+  userId: string,
+): Promise<number> {
+  await tx`INSERT INTO game.ratings (season_id, answer_mode, user_id, rating) VALUES (${seasonId}, ${answerMode}, ${userId}, ${cfg.rating.initial}) ON CONFLICT DO NOTHING`;
+  const [r] = await tx<
+    { rating: number }[]
+  >`SELECT rating FROM game.ratings WHERE season_id = ${seasonId} AND answer_mode = ${answerMode} AND user_id = ${userId} FOR UPDATE`;
+  return r!.rating;
+}
+
+export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: string, _now: number) {
+  const { summaryHash: _ignored, ...rest } = req;
+  const payloadHash = await sha256(canonicalJson(rest));
+  if (payloadHash !== req.summaryHash) throw new ApiError('VALIDATION_FAILED', 'summary hash mismatch');
+  return sql.begin(async (tx) => {
+    const [prior] = await tx<
+      { payload_hash: string; result: unknown }[]
+    >`SELECT payload_hash, result FROM ops.settlement_inbox WHERE match_id = ${req.matchId} FOR UPDATE`;
+    if (prior) {
+      if (prior.payload_hash !== payloadHash)
+        throw new ApiError('CONFLICT', 'different settlement for an already settled match');
+      return { replayed: true, result: prior.result };
+    }
+    const cfg = await releaseConfig(tx, matchReleaseId);
+    const endedAt = Date.parse(req.endedAt);
+    await tx`
+      INSERT INTO game.matches (match_id, kind, answer_mode, season_id, ruleset_hash, status, question_count, ended_at, summary_hash)
+      VALUES (${req.matchId}, ${req.kind}, ${req.answerMode}, ${req.seasonId}, ${req.rulesetHash}, ${req.status}, ${req.questionCount}, ${new Date(endedAt)}, ${req.summaryHash})`;
+    const ranked = rankScores(req.players);
+    const results: Record<string, unknown>[] = [];
+
+    if (req.kind === 'RANKED') {
+      if (req.players.length !== 2) throw new ApiError('VALIDATION_FAILED', 'ranked needs exactly 2 players');
+      const [a, b] = [...req.players].sort((x, y) => (x.userId < y.userId ? -1 : 1)) as [
+        SettlementReq['players'][0],
+        SettlementReq['players'][0],
+      ];
+      const completed = req.status === 'COMPLETED';
+      if (completed && req.seasonId) {
+        const ra = await ensureRating(tx, cfg, req.seasonId, req.answerMode, a.userId);
+        const rb = await ensureRating(tx, cfg, req.seasonId, req.answerMode, b.userId);
+        // abandonment: the leaver loses; otherwise totals decide; equal totals = draw (never ms)
+        let outA: MatchOutcome;
+        if (a.abandoned && !b.abandoned) outA = 'LOSS';
+        else if (b.abandoned && !a.abandoned) outA = 'WIN';
+        else outA = outcomeFor(a.total, b.total);
+        const outB: MatchOutcome = outA === 'WIN' ? 'LOSS' : outA === 'LOSS' ? 'WIN' : 'DRAW';
+        const elo = eloUpdate(cfg.rating, ra, rb, outA);
+        for (const [p, out, before, after, delta] of [
+          [a, outA, ra, elo.newA, elo.deltaA],
+          [b, outB, rb, elo.newB, elo.deltaB],
+        ] as const) {
+          await tx`
+            UPDATE game.ratings SET rating = ${after}, games = games + 1,
+              wins = wins + ${out === 'WIN' ? 1 : 0}, losses = losses + ${out === 'LOSS' ? 1 : 0}, draws = draws + ${out === 'DRAW' ? 1 : 0}, updated_at = now()
+            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ${p.userId}`;
+          await tx`INSERT INTO game.rating_history (match_id, user_id, season_id, answer_mode, before, after, delta, outcome)
+                   VALUES (${req.matchId}, ${p.userId}, ${req.seasonId}, ${req.answerMode}, ${before}, ${after}, ${delta}, ${out})`;
+          const other = p === a ? b : a;
+          // abandoner gets nothing; the opponent's win reward requires a real exchange (had valid submissions)
+          const rewardable = !p.abandoned && (other.validSubmissions > 0 || p.validSubmissions > 0);
+          const coins = rewardable
+            ? out === 'WIN'
+              ? cfg.rewards.rankedWin
+              : out === 'DRAW'
+                ? cfg.rewards.rankedDraw
+                : cfg.rewards.rankedLoss
+            : 0;
+          const granted = await awardMatchCoins(tx, cfg, {
+            userId: p.userId,
+            matchId: req.matchId,
+            amount: coins,
+            counter: 'ranked_coins',
+            cap: cfg.rewards.rankedDailyCap,
+            endedAt,
+          });
+          const xpReq = rewardable
+            ? out === 'WIN'
+              ? cfg.xp.rankedWin
+              : out === 'DRAW'
+                ? cfg.xp.rankedDraw
+                : cfg.xp.rankedLoss
+            : 0;
+          const xp = await grantXp(tx, cfg, p.userId, xpReq, endedAt, `match:${req.matchId}`);
+          const rank = ranked.find((x) => x.userId === p.userId)!.rank;
+          await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
+                   VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted})`;
+          results.push({
+            userId: p.userId,
+            outcome: out,
+            ratingBefore: before,
+            ratingAfter: after,
+            delta,
+            coins: granted,
+            xp: xp.granted,
+          });
+        }
+      } else {
+        // ABORTED / NO_CONTEST: no Elo change, no rewards (server fault or no valid play)
+        for (const p of req.players) {
+          await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward)
+                   VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${ranked.find((x) => x.userId === p.userId)!.rank}, NULL, ${p.abandoned}, false)`;
+          results.push({ userId: p.userId, outcome: null, delta: 0, coins: 0 });
+        }
+      }
+    } else {
+      // Friend room: limited coins; valid only with ≥2 registered players, completion, ≥60% own valid submissions,
+      // and at least one other account with valid submissions; per-pair daily limit (plan §03.1 有效獎勵).
+      const completed = req.status === 'COMPLETED';
+      const minValid = Math.ceil((req.questionCount * cfg.pvp.validAnswerRatioPct) / 100);
+      const registered = new Set(
+        (
+          await tx<
+            { user_id: string }[]
+          >`SELECT user_id FROM game.profiles WHERE user_id = ANY(${req.players.map((p) => p.userId)}::uuid[]) AND NOT is_guest AND deleted_at IS NULL`
+        ).map((r) => r.user_id),
+      );
+      const valid = req.players.filter(
+        (p) => completed && !p.abandoned && registered.has(p.userId) && p.validSubmissions >= minValid,
+      );
+      const dk = dayKey(endedAt, cfg.global.rewardTimezone);
+      for (const p of req.players) {
+        const rank = ranked.find((x) => x.userId === p.userId)!.rank;
+        let coins = 0;
+        let xpGranted = 0;
+        const others = valid.filter((o) => o.userId !== p.userId);
+        const isValid = valid.includes(p) && others.length > 0;
+        if (isValid) {
+          let pairOk = false;
+          for (const o of others) {
+            const pairKey = `room_pair:${[p.userId, o.userId].sort().join(':')}`;
+            if ((await readCounter(tx, p.userId, dk, pairKey)) < cfg.pvp.rematchRewardLimit) pairOk = true;
+          }
+          if (pairOk) {
+            coins = await awardMatchCoins(tx, cfg, {
+              userId: p.userId,
+              matchId: req.matchId,
+              amount: cfg.rewards.friendMatch,
+              counter: 'friend_coins',
+              cap: cfg.rewards.friendDailyCap,
+              endedAt,
+            });
+            xpGranted = (await grantXp(tx, cfg, p.userId, cfg.xp.friendMatch, endedAt, `match:${req.matchId}`)).granted;
+            for (const o of others)
+              await addCounter(tx, p.userId, dk, `room_pair:${[p.userId, o.userId].sort().join(':')}`, 1);
+          }
+        }
+        await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
+                 VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, NULL, ${p.abandoned}, ${isValid}, ${coins}, ${xpGranted})`;
+        results.push({ userId: p.userId, rank, coins, xp: xpGranted, validForReward: isValid });
+      }
+    }
+    await tx`DELETE FROM game.activity_reservations WHERE user_id = ANY(${req.players.map((p) => p.userId)}::uuid[]) AND ref_id = ${req.matchId}`;
+    await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('match', ${req.matchId}, 'UPSERT', ${tx.json({ kind: req.kind, answerMode: req.answerMode, status: req.status, players: req.players.length } as never)})`;
+    const result = { matchId: req.matchId, status: req.status, players: results };
+    await tx`INSERT INTO ops.settlement_inbox (match_id, payload_hash, status, result) VALUES (${req.matchId}, ${payloadHash}, 'PROCESSED', ${tx.json(result as never)})`;
+    return { replayed: false, result };
+  });
+}

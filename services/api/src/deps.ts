@@ -1,0 +1,47 @@
+import type { Sql } from '@ka/db';
+import type { Rng } from '@ka/game-engine';
+import type { AuthVerifier } from './lib/auth';
+import type { MediaSigner } from './services/content';
+
+export interface RealtimeClient {
+  /** Create/prime a room Durable Object with immutable settings. */
+  createRoom(input: {
+    roomId: string;
+    code: string;
+    hostUserId: string;
+    settings: unknown;
+    configHash: string;
+    releaseId: string;
+  }): Promise<void>;
+}
+
+/** Read-only access to approved media objects (R2 in production, in-memory in tests). */
+export interface MediaStore {
+  get(key: string): Promise<{ body: ReadableStream | ArrayBuffer | Uint8Array; contentType: string } | null>;
+}
+
+export interface Secrets {
+  publishSigning: string;
+  serviceSigning: string;
+  ticket: string;
+  revenuecatWebhookAuth: string;
+}
+
+export interface Deps {
+  sql: Sql;
+  now: () => number;
+  rng: Rng;
+  auth: AuthVerifier;
+  secrets: Secrets;
+  environment: 'development' | 'test' | 'staging' | 'production';
+  poolGate: 'enforce' | 'warn';
+  realtime: RealtimeClient;
+  realtimePublicUrl: string;
+  inviteBaseUrl: string;
+  /** IAP environment accepted by this deployment */
+  storeEnvironment: 'SANDBOX' | 'PRODUCTION';
+  /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
+  media: MediaSigner | null;
+  mediaStore: MediaStore | null;
+  log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
+}

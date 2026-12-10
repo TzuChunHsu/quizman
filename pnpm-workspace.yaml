@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+  - services/*
+  - tools/*
+  - apps/invite-web
+  # apps/mobile is installed separately (Expo/React Native toolchain) — see apps/mobile/README.md
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

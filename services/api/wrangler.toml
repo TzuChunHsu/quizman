@@ -1,0 +1,35 @@
+# Knowledge Arena REST API (Workers + Hono). Staging/prod values are set per environment; secrets via `wrangler secret put`.
+name = "ka-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Hyperdrive with caching DISABLED for transactional paths (plan §06, T01-05).
+# [[hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "<staging-hyperdrive-id>"
+
+[vars]
+ENVIRONMENT = "development"
+POOL_GATE = "warn"            # production is forced to "enforce" in code
+JWT_ISSUER = "http://127.0.0.1:54321/auth/v1"
+JWT_AUDIENCE = "authenticated"
+
+[[services]]
+binding = "REALTIME"
+service = "ka-realtime"
+
+[triggers]
+crons = ["*/1 * * * *"]
+
+# Secrets (never in this file):
+#   DATABASE_URL (local only) | SUPABASE_JWKS_URL or SUPABASE_JWT_SECRET
+#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  ANSWER_ENCRYPTION_KEY
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+POOL_GATE = "enforce"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+POOL_GATE = "enforce"

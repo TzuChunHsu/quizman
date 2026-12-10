@@ -1,0 +1,256 @@
+/**
+ * Back-office & platform safety (T01-04, T01-07, T08-03/04, T02A-04): signed internal calls, release publish
+ * idempotency / seq / CAS / rollback, staff approvals, kill switches, RLS and append-only enforcement.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { syntheticPublishBody } from '../src/dev/synthetic';
+import { clearConfigCache } from '../src/services/config-provider';
+import { SECRETS, call, idemKey, setup, signedCall, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+const owner = uid();
+const ops1 = uid();
+const ops2 = uid();
+const support = uid();
+
+beforeAll(async () => {
+  h = await setup('ops');
+  await h.admin`INSERT INTO ops.staff (user_id, role) VALUES (${owner}, 'OWNER'), (${ops1}, 'OPS'), (${ops2}, 'OPS'), (${support}, 'SUPPORT')`;
+});
+afterAll(async () => h?.close());
+
+describe('internal signatures', () => {
+  it('rejects unsigned, mis-signed and stale requests', async () => {
+    const r1 = await h.app.request('/internal/releases', { method: 'GET' });
+    expect(r1.status).toBe(401);
+    const r2 = await signedCall(h, 'GET', '/internal/releases', undefined, 'wrong');
+    expect(r2.status).toBe(401);
+    const t = h.clock.t;
+    h.clock.t = t + 10 * 60_000; // signature produced 10 min "ago" relative to the server clock
+    const { signRequest } = await import('@ka/shared');
+    const sig = await signRequest(SECRETS.publishSigning, 'GET', '/internal/releases', '', t);
+    const r3 = await h.app.request('/internal/releases', {
+      headers: { 'X-KA-Timestamp': String(t), 'X-KA-Signature': sig },
+    });
+    expect(r3.status).toBe(401);
+    h.clock.t = t;
+  });
+});
+
+describe('release publishing', () => {
+  it('publishes, replays, rejects different manifest / stale seq, CAS-activates and rolls back', async () => {
+    const b1 = await syntheticPublishBody({ releaseId: 'r-ops-1', seq: 1 }, { expectedActive: null });
+    const p1 = await signedCall(h, 'POST', '/internal/releases/publish', b1, SECRETS.publishSigning);
+    expect(p1.status, JSON.stringify(p1.body.error)).toBe(201);
+    expect(
+      (await signedCall(h, 'POST', '/internal/releases/publish', b1, SECRETS.publishSigning)).body.data.replayed,
+    ).toBe(true);
+
+    const other = await syntheticPublishBody({ releaseId: 'r-ops-1', seq: 1, seed: 'different' }, undefined);
+    expect(
+      (await signedCall(h, 'POST', '/internal/releases/publish', other, SECRETS.publishSigning)).body.error?.code,
+    ).toBe('CONFLICT');
+
+    const b2 = await syntheticPublishBody({ releaseId: 'r-ops-2', seq: 2 }, { expectedActive: 'r-ops-1' });
+    expect((await signedCall(h, 'POST', '/internal/releases/publish', b2, SECRETS.publishSigning)).status).toBe(201);
+    const stale = await syntheticPublishBody({ releaseId: 'r-ops-0', seq: 1, seed: 'x' }, undefined);
+    expect(
+      (await signedCall(h, 'POST', '/internal/releases/publish', stale, SECRETS.publishSigning)).body.error?.code,
+    ).toBe('CONFLICT');
+
+    // invalid manifest (MC with two correct options) is rejected and nothing changes
+    const bad = await syntheticPublishBody({ releaseId: 'r-ops-3', seq: 3 }, { expectedActive: 'r-ops-2' });
+    (bad.manifest.questions[0]!.variants[0] as any).options[1].correct = true;
+    const { sha256, canonicalJson } = await import('@ka/shared');
+    bad.manifestHash = await sha256(canonicalJson(bad.manifest));
+    const rej = await signedCall(h, 'POST', '/internal/releases/publish', bad, SECRETS.publishSigning);
+    expect(rej.body.error?.code).toBe('VALIDATION_FAILED');
+
+    const cas = await signedCall(
+      h,
+      'POST',
+      '/internal/releases/activate',
+      { releaseId: 'r-ops-1', expectedActive: 'r-ops-1', reason: 'rollback test', actor: 'owner' },
+      SECRETS.publishSigning,
+    );
+    expect(cas.body.error?.code).toBe('CONFLICT');
+    const rb = await signedCall(
+      h,
+      'POST',
+      '/internal/releases/activate',
+      { releaseId: 'r-ops-1', expectedActive: 'r-ops-2', reason: 'rollback test', actor: 'owner' },
+      SECRETS.publishSigning,
+    );
+    expect(rb.status).toBe(200);
+    const list = await signedCall(h, 'GET', '/internal/releases', undefined, SECRETS.publishSigning);
+    expect(list.body.data.active).toBe('r-ops-1');
+    clearConfigCache();
+  });
+});
+
+describe('admin actions', () => {
+  const act = (body: Record<string, unknown>) =>
+    signedCall(
+      h,
+      'POST',
+      '/internal/admin/actions',
+      { params: {}, idempotencyKey: idemKey('adm'), ...body },
+      SECRETS.publishSigning,
+    );
+
+  it('enforces roles, approvals (approver ≠ requester) and amount limits', async () => {
+    const player = uid();
+    await call(h, 'GET', '/v1/me', { token: await token(h, player) });
+    expect(
+      (
+        await act({
+          action: 'coin_compensation',
+          targetId: player,
+          reason: 'outage comp',
+          params: { amount: 100 },
+          requestedBy: uid(),
+        })
+      ).body.error?.code,
+    ).toBe('FORBIDDEN');
+    expect(
+      (
+        await act({
+          action: 'coin_compensation',
+          targetId: player,
+          reason: 'outage comp',
+          params: { amount: 999999 },
+          requestedBy: support,
+        })
+      ).body.error?.code,
+    ).toBe('VALIDATION_FAILED');
+    expect(
+      (await act({ action: 'ban', targetId: player, reason: 'cheating', params: { days: 3 }, requestedBy: support }))
+        .body.error?.code,
+    ).toBe('FORBIDDEN');
+
+    const req = await act({
+      action: 'coin_compensation',
+      targetId: player,
+      reason: 'outage comp',
+      params: { amount: 100 },
+      requestedBy: ops1,
+    });
+    expect(req.body.data.status).toBe('PENDING');
+    const id = req.body.data.requestId;
+    const self = await signedCall(
+      h,
+      'POST',
+      `/internal/admin/actions/${id}/decisions`,
+      { approver: ops1, decision: 'APPROVE' },
+      SECRETS.publishSigning,
+    );
+    expect(self.body.error?.code).toBe('FORBIDDEN');
+    const bySupport = await signedCall(
+      h,
+      'POST',
+      `/internal/admin/actions/${id}/decisions`,
+      { approver: support, decision: 'APPROVE' },
+      SECRETS.publishSigning,
+    );
+    expect(bySupport.body.error?.code).toBe('FORBIDDEN');
+    const ok = await signedCall(
+      h,
+      'POST',
+      `/internal/admin/actions/${id}/decisions`,
+      { approver: ops2, decision: 'APPROVE' },
+      SECRETS.publishSigning,
+    );
+    expect(ok.body.data.status).toBe('EXECUTED');
+    const me = await call(h, 'GET', '/v1/me', { token: await token(h, player) });
+    expect(me.body.data.wallet.coins).toBe(100);
+    const audit = await h.admin`SELECT action FROM ops.audit_log WHERE request_id = ${id} ORDER BY id`;
+    expect(audit.map((a) => a.action)).toEqual([
+      'request:coin_compensation',
+      'approve:coin_compensation',
+      'execute:coin_compensation',
+    ]);
+  });
+
+  it('small credit compensation executes immediately; kill switch disables ranked', async () => {
+    const player = uid();
+    await call(h, 'GET', '/v1/me', { token: await token(h, player) });
+    const c = await act({
+      action: 'credit_compensation',
+      targetId: player,
+      reason: 'support ticket',
+      params: { amount: 2 },
+      requestedBy: support,
+    });
+    expect(c.body.data.status).toBe('EXECUTED');
+    const credits = await call(h, 'GET', '/v1/credits', { token: await token(h, player) });
+    expect(credits.body.data.reserve).toBe(2);
+
+    const f = await act({
+      action: 'set_flag',
+      targetId: 'ranked',
+      reason: 'incident drill',
+      params: { enabled: false, ttlMinutes: 30 },
+      requestedBy: ops1,
+    });
+    expect(f.body.data.status).toBe('EXECUTED');
+    const q = await call(h, 'POST', '/v1/matchmaking/tickets', {
+      token: await token(h, player),
+      body: { answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.body.error?.code).toBe('MODE_DISABLED');
+  });
+
+  it('a banned player can read but not play', async () => {
+    const player = uid();
+    const tok = await token(h, player);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const b = await act({
+      action: 'ban',
+      targetId: player,
+      reason: 'cheating evidence',
+      params: { days: 3 },
+      requestedBy: ops1,
+    });
+    await signedCall(
+      h,
+      'POST',
+      `/internal/admin/actions/${b.body.data.requestId}/decisions`,
+      { approver: owner, decision: 'APPROVE' },
+      SECRETS.publishSigning,
+    );
+    expect((await call(h, 'GET', '/v1/me', { token: tok })).status).toBe(200);
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.body.error?.code).toBe('BANNED');
+  });
+});
+
+describe('database least privilege', () => {
+  it('anon/authenticated cannot read game data; ka_api cannot rewrite ledgers or audit', async () => {
+    await expect(
+      h.admin.begin(async (tx) => {
+        await tx`SET LOCAL ROLE anon`;
+        await tx`SELECT * FROM economy.wallets`;
+      }),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      h.admin.begin(async (tx) => {
+        await tx`SET LOCAL ROLE authenticated`;
+        await tx`SELECT * FROM game.profiles`;
+      }),
+    ).rejects.toThrow(/permission denied/);
+    await expect(h.api`UPDATE economy.ledger SET delta = delta + 1`).rejects.toThrow(/permission denied/);
+    await expect(h.api`DELETE FROM ops.audit_log`).rejects.toThrow(/permission denied/);
+    await expect(h.api`INSERT INTO ops.staff (user_id, role) VALUES (${uid()}, 'OWNER')`).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(h.api`CREATE TABLE game.x (id int)`).rejects.toThrow(/permission denied/);
+  });
+
+  it('tokens with service_role or wrong role are rejected', async () => {
+    const r = await call(h, 'GET', '/v1/me', { token: await token(h, uid(), { role: 'service_role' }) });
+    expect(r.status).toBe(401);
+  });
+});

@@ -1,0 +1,170 @@
+/**
+ * Layered configuration resolve (plan §07.3):
+ *   default seed < approved global < whitelisted region/locale/mode/topic override < room allowed settings.
+ * Result is a complete immutable snapshot with a content hash. Player preferences never override rules.
+ */
+import { DEFAULT_CONFIG, GameConfigSchema, RETIRED_KEYS, type GameConfig } from './schema';
+
+export type DeepPartial<T> = T extends (infer U)[]
+  ? U[]
+  : T extends object
+    ? { [K in keyof T]?: DeepPartial<T[K]> }
+    : T;
+
+/** Override paths allowed for region/locale/mode/topic layers. Everything else is global-only. */
+export const OVERRIDE_WHITELIST = [
+  'global.modeEnabled',
+  'global.answerModeAvailability',
+  'topic.questionCount',
+  'topic.timeMs',
+  'ranked.schedule',
+  'flags',
+  'ui.homeCards',
+] as const;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+export function deepMerge<T>(base: T, patch: unknown): T {
+  if (patch === undefined) return base;
+  if (!isPlainObject(base) || !isPlainObject(patch)) return patch as T;
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(patch)) out[k] = deepMerge((base as Record<string, unknown>)[k], v);
+  return out as T;
+}
+
+export function flattenKeys(obj: unknown, prefix = ''): string[] {
+  if (!isPlainObject(obj)) return [prefix];
+  const keys: string[] = [];
+  for (const [k, v] of Object.entries(obj)) keys.push(...flattenKeys(v, prefix ? `${prefix}.${k}` : k));
+  return keys;
+}
+
+export class ConfigValidationError extends Error {
+  constructor(public readonly issues: { path: string; message: string }[]) {
+    super(`invalid configuration: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+  }
+}
+
+export function assertNoRetiredKeys(raw: unknown): void {
+  const keys = flattenKeys(raw);
+  const hits = keys.filter((k) => RETIRED_KEYS.some((r) => k === r || k.startsWith(`${r}.`)));
+  if (hits.length)
+    throw new ConfigValidationError(hits.map((h) => ({ path: h, message: 'retired key (plan §19.7) — refused' })));
+}
+
+export function validateConfig(candidate: unknown): GameConfig {
+  assertNoRetiredKeys(candidate);
+  const r = GameConfigSchema.safeParse(candidate);
+  if (!r.success) {
+    throw new ConfigValidationError(r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  }
+  return r.data;
+}
+
+export interface OverrideLayer {
+  scope: string; // e.g. "region:TW", "topic:<uuid>", "mode:RANKED"
+  patch: DeepPartial<GameConfig>;
+}
+
+export function assertWhitelisted(layer: OverrideLayer): void {
+  const keys = flattenKeys(layer.patch);
+  const bad = keys.filter((k) => !OVERRIDE_WHITELIST.some((w) => k === w || k.startsWith(`${w}.`)));
+  if (bad.length)
+    throw new ConfigValidationError(bad.map((b) => ({ path: b, message: `not overridable in ${layer.scope}` })));
+}
+
+export function resolveConfig(
+  global: DeepPartial<GameConfig> | undefined,
+  overrides: OverrideLayer[] = [],
+): GameConfig {
+  let merged: GameConfig = deepMerge(DEFAULT_CONFIG, global);
+  for (const o of overrides) {
+    assertWhitelisted(o);
+    merged = deepMerge(merged, o.patch);
+  }
+  return Object.freeze(validateConfig(merged)) as GameConfig;
+}
+
+/** Canonical JSON (sorted keys) for hashing/signing. */
+export function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (isPlainObject(v)) {
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+export async function sha256Hex(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function configHash(c: GameConfig): Promise<string> {
+  return sha256Hex(canonicalJson(c));
+}
+
+/** Whitelisted public DTO — no private weights, seeds, secrets or answer data (plan §09.1). */
+export function publicConfig(c: GameConfig, version: string) {
+  return {
+    version,
+    minClientVersion: c.global.minClientVersion,
+    minProtocol: c.global.minProtocol,
+    maintenance: c.global.maintenance,
+    modeEnabled: c.global.modeEnabled,
+    answerModeAvailability: c.global.answerModeAvailability,
+    flags: { ...c.flags },
+    resources: c.resources,
+    ui: c.ui,
+    presentation: c.presentation,
+    emotes: { cooldownMs: c.emotes.cooldownMs, perMatchCap: c.emotes.perMatchCap, ids: c.emotes.defaultIds },
+    classic: {
+      initialLives: c.classic.initialLives,
+      questionsPerLevel: c.classic.questionsPerLevel,
+      stages: c.classic.stages.map((s) => ({ fromLevel: s.fromLevel, timeMs: s.timeMs })),
+      revive: {
+        enabled: c.classic.revive.enabled && c.flags.revive,
+        maxUses: c.classic.revive.maxUses,
+        prices: c.classic.revive.prices,
+        restoredLives: c.classic.revive.restoredLives,
+        windowMs: c.classic.revive.windowMs,
+      },
+      checkpoint: c.classic.checkpoint,
+    },
+    topic: {
+      questionCount: c.topic.questionCount,
+      timeMs: c.topic.timeMs,
+      starThresholdsPct: c.topic.starThresholdsPct,
+      firstClearCoins: c.topic.firstClearCoins,
+      firstThreeStarCoins: c.topic.firstThreeStarCoins,
+    },
+    pvp: { mc: c.pvp.mc, text: c.pvp.text },
+    room: {
+      maxPlayers: c.room.maxPlayers,
+      allowedQuestionCounts: c.room.allowedQuestionCounts,
+      allowedTimesMs: c.room.allowedTimesMs,
+      defaultTimeMs: c.room.defaultTimeMs,
+    },
+    ranked: { timezone: c.ranked.timezone, schedule: c.ranked.schedule },
+    credits: {
+      freeCap: c.credits.freeCap,
+      reserveCap: c.credits.reserveCap,
+      regenIntervalMs: c.credits.regenIntervalMs,
+      entryCost: c.credits.entryCost,
+    },
+    rewards: {
+      dailyChests: c.rewards.dailyChests,
+      dailyChestCoins: c.rewards.dailyChestCoins,
+      rankedWDL: [c.rewards.rankedWin, c.rewards.rankedDraw, c.rewards.rankedLoss],
+      friendMatch: c.rewards.friendMatch,
+    },
+    user: c.user,
+    leaderboard: { pageSize: c.leaderboard.pageSize },
+    text: { maxScalars: c.text.maxScalars, hints: c.text.hints },
+  };
+}
+export type PublicConfig = ReturnType<typeof publicConfig>;

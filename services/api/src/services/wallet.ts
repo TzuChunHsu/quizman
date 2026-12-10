@@ -1,0 +1,141 @@
+/**
+ * Wallet & ledger (plan §04 交易, §08.1, T02B-03). Every balance change:
+ *  - locks the wallet row (consistent order: coins before gems, by user id),
+ *  - writes an append-only ledger row with a UNIQUE business source key,
+ *  - never lets a spendable balance go negative.
+ * A repeated source key is a no-op returning the original entry (safe replay).
+ */
+import type { Sql, TxSql } from '@ka/db';
+import type { Currency } from '@ka/game-engine';
+import { ApiError } from '@ka/shared';
+
+export interface LedgerSource {
+  sourceType: string;
+  sourceId: string;
+  componentId?: string;
+  transactionGroup: string;
+  dayKey?: string;
+}
+
+export interface LedgerEntry {
+  id: number;
+  delta: number;
+  balanceAfter: number;
+  replayed: boolean;
+}
+
+export async function ensureWallets(tx: TxSql, userId: string): Promise<void> {
+  await tx`INSERT INTO economy.wallets (user_id, currency) VALUES (${userId}, 'coins'), (${userId}, 'gems') ON CONFLICT DO NOTHING`;
+}
+
+async function existing(tx: TxSql, userId: string, currency: Currency, src: LedgerSource): Promise<LedgerEntry | null> {
+  const [row] = await tx<{ id: number; delta: number; balance_after: number }[]>`
+    SELECT id, delta, balance_after FROM economy.ledger
+    WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId} AND user_id = ${userId}
+      AND currency = ${currency} AND component_id = ${src.componentId ?? ''}`;
+  return row ? { id: row.id, delta: row.delta, balanceAfter: row.balance_after, replayed: true } : null;
+}
+
+export async function lockWallet(tx: TxSql, userId: string, currency: Currency) {
+  const [w] = await tx<{ balance: number; debt: number }[]>`
+    SELECT balance, debt FROM economy.wallets WHERE user_id = ${userId} AND currency = ${currency} FOR UPDATE`;
+  if (!w) throw new ApiError('NOT_FOUND', 'wallet missing');
+  return w;
+}
+
+/** Credit (grant) an amount. amount must be > 0. */
+export async function credit(
+  tx: TxSql,
+  userId: string,
+  currency: Currency,
+  amount: number,
+  src: LedgerSource,
+): Promise<LedgerEntry> {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new RangeError('credit amount must be a positive integer');
+  const prior = await existing(tx, userId, currency, src);
+  if (prior) return prior;
+  const w = await lockWallet(tx, userId, currency);
+  // incoming value first pays down any refund debt
+  const payDebt = Math.min(w.debt, amount);
+  const newDebt = w.debt - payDebt;
+  const newBalance = w.balance + (amount - payDebt);
+  await tx`UPDATE economy.wallets SET balance = ${newBalance}, debt = ${newDebt}, revision = revision + 1, updated_at = now()
+           WHERE user_id = ${userId} AND currency = ${currency}`;
+  const [row] = await tx<{ id: number }[]>`
+    INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, component_id, transaction_group, day_key)
+    VALUES (${userId}, ${currency}, ${amount}, ${newBalance}, ${newDebt}, ${src.sourceType}, ${src.sourceId}, ${src.componentId ?? ''}, ${src.transactionGroup}, ${src.dayKey ?? null})
+    RETURNING id`;
+  return { id: row!.id, delta: amount, balanceAfter: newBalance, replayed: false };
+}
+
+/** Debit (spend). Fails with INSUFFICIENT_FUNDS; outstanding refund debt blocks paid spending. */
+export async function debit(
+  tx: TxSql,
+  userId: string,
+  currency: Currency,
+  amount: number,
+  src: LedgerSource,
+): Promise<LedgerEntry> {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new RangeError('debit amount must be a positive integer');
+  const prior = await existing(tx, userId, currency, src);
+  if (prior) return prior;
+  const w = await lockWallet(tx, userId, currency);
+  if (w.debt > 0)
+    throw new ApiError('INSUFFICIENT_FUNDS', 'outstanding refund balance must be settled first', {
+      debt: w.debt,
+      currency,
+    });
+  if (w.balance < amount)
+    throw new ApiError('INSUFFICIENT_FUNDS', `not enough ${currency}`, {
+      balance: w.balance,
+      required: amount,
+      currency,
+    });
+  const newBalance = w.balance - amount;
+  await tx`UPDATE economy.wallets SET balance = ${newBalance}, revision = revision + 1, updated_at = now()
+           WHERE user_id = ${userId} AND currency = ${currency}`;
+  const [row] = await tx<{ id: number }[]>`
+    INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, component_id, transaction_group, day_key)
+    VALUES (${userId}, ${currency}, ${-amount}, ${newBalance}, 0, ${src.sourceType}, ${src.sourceId}, ${src.componentId ?? ''}, ${src.transactionGroup}, ${src.dayKey ?? null})
+    RETURNING id`;
+  return { id: row!.id, delta: -amount, balanceAfter: newBalance, replayed: false };
+}
+
+/**
+ * Reverse value for a refunded purchase: take what's available, the rest becomes debt (plan §04 退款, T07-04).
+ * Never rewrites history and never produces a negative spendable balance.
+ */
+export async function reverseWithDebt(
+  tx: TxSql,
+  userId: string,
+  currency: Currency,
+  amount: number,
+  src: LedgerSource,
+): Promise<{ reversed: number; debtAdded: number }> {
+  const prior = await existing(tx, userId, currency, src);
+  if (prior) return { reversed: -prior.delta, debtAdded: 0 };
+  const w = await lockWallet(tx, userId, currency);
+  const take = Math.min(w.balance, amount);
+  const debtAdded = amount - take;
+  const newBalance = w.balance - take;
+  const newDebt = w.debt + debtAdded;
+  await tx`UPDATE economy.wallets SET balance = ${newBalance}, debt = ${newDebt}, revision = revision + 1, updated_at = now()
+           WHERE user_id = ${userId} AND currency = ${currency}`;
+  // Ledger invariant: Σ delta = balance − debt. A reversal always records −amount (taken + new debt).
+  await tx`
+    INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, component_id, transaction_group)
+    VALUES (${userId}, ${currency}, ${-amount}, ${newBalance}, ${newDebt}, ${src.sourceType}, ${src.sourceId}, ${src.componentId ?? ''}, ${src.transactionGroup})`;
+  return { reversed: take, debtAdded };
+}
+
+export async function balances(
+  tx: TxSql | Sql,
+  userId: string,
+): Promise<Record<Currency, { balance: number; debt: number }>> {
+  const rows = await tx<
+    { currency: Currency; balance: number; debt: number }[]
+  >`SELECT currency, balance, debt FROM economy.wallets WHERE user_id = ${userId}`;
+  const out = { coins: { balance: 0, debt: 0 }, gems: { balance: 0, debt: 0 } };
+  for (const r of rows) out[r.currency] = { balance: r.balance, debt: r.debt };
+  return out;
+}

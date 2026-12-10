@@ -1,0 +1,344 @@
+/**
+ * Classic endless mode (plan §02, §02.1, §02.3, §19.4).
+ * Pure state reducer: the API persists the state; this module never reads clocks or randomness.
+ */
+import { divRoundHalfUp } from './math';
+import type { AnswerMode, Difficulty, JudgedAnswer } from './types';
+
+export interface ComboTier {
+  /** streak (consecutive correct, including this one) at which tier applies */
+  minStreak: number;
+  /** multiplier ×10 (e.g. 12 = 1.2×) */
+  multiplierTenths: number;
+}
+
+export interface ClassicStage {
+  /** first level this stage applies to (stages sorted ascending, first must be 1) */
+  fromLevel: number;
+  quota: Record<Difficulty, number>;
+  timeMs: Record<AnswerMode, number>;
+}
+
+export interface ReviveRules {
+  enabled: boolean;
+  maxUses: number;
+  /** gems price per use, index = revives already used */
+  prices: number[];
+  restoredLives: number;
+  windowMs: number;
+}
+
+export interface CheckpointRules {
+  everyLevels: number;
+  base: number;
+  noDamageBonus: number;
+  comboBonus: number;
+  comboTarget: number;
+  fastBonus: number;
+  /** a question is "fast" when received within this % of its own limit */
+  speedFractionPct: number;
+}
+
+export interface ClassicRules {
+  questionsPerLevel: number;
+  initialLives: number;
+  lifeCap: number;
+  wrongPenalty: number;
+  timeoutPenalty: number;
+  scorePerLevel: number;
+  comboTiers: ComboTier[];
+  /** TEXT_ENTRY: combo is presentation only (plan §02.3) */
+  textComboScores: boolean;
+  stages: ClassicStage[];
+  maxLevel: number;
+  maxQuestions: number;
+  maxSessionMs: number;
+  idleTimeoutMs: number;
+  revive: ReviveRules;
+  checkpoint: CheckpointRules;
+}
+
+export const DEFAULT_CLASSIC_RULES: ClassicRules = {
+  questionsPerLevel: 5,
+  initialLives: 3,
+  lifeCap: 3,
+  wrongPenalty: 1,
+  timeoutPenalty: 1,
+  scorePerLevel: 100,
+  comboTiers: [
+    { minStreak: 3, multiplierTenths: 12 },
+    { minStreak: 5, multiplierTenths: 15 },
+  ],
+  textComboScores: false,
+  stages: [
+    { fromLevel: 1, quota: { EASY: 4, NORMAL: 1, HARD: 0 }, timeMs: { MULTIPLE_CHOICE: 20_000, TEXT_ENTRY: 25_000 } },
+    { fromLevel: 2, quota: { EASY: 3, NORMAL: 2, HARD: 0 }, timeMs: { MULTIPLE_CHOICE: 18_000, TEXT_ENTRY: 25_000 } },
+    { fromLevel: 3, quota: { EASY: 2, NORMAL: 2, HARD: 1 }, timeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 22_000 } },
+    { fromLevel: 5, quota: { EASY: 1, NORMAL: 2, HARD: 2 }, timeMs: { MULTIPLE_CHOICE: 12_000, TEXT_ENTRY: 20_000 } },
+    { fromLevel: 6, quota: { EASY: 1, NORMAL: 2, HARD: 2 }, timeMs: { MULTIPLE_CHOICE: 10_000, TEXT_ENTRY: 20_000 } },
+    { fromLevel: 7, quota: { EASY: 0, NORMAL: 1, HARD: 4 }, timeMs: { MULTIPLE_CHOICE: 10_000, TEXT_ENTRY: 20_000 } },
+  ],
+  maxLevel: 60,
+  maxQuestions: 300,
+  maxSessionMs: 4 * 3600_000,
+  idleTimeoutMs: 600_000,
+  revive: { enabled: true, maxUses: 2, prices: [30, 60], restoredLives: 2, windowMs: 120_000 },
+  checkpoint: {
+    everyLevels: 3,
+    base: 60,
+    noDamageBonus: 30,
+    comboBonus: 30,
+    comboTarget: 5,
+    fastBonus: 30,
+    speedFractionPct: 40,
+  },
+};
+
+export function stageForLevel(rules: ClassicRules, level: number): ClassicStage {
+  let found = rules.stages[0];
+  for (const s of rules.stages) if (s.fromLevel <= level) found = s;
+  if (!found) throw new Error('classic: no stages configured');
+  return found;
+}
+
+export function comboMultiplierTenths(tiers: ComboTier[], streak: number): number {
+  let m = 10;
+  for (const t of tiers) if (streak >= t.minStreak) m = Math.max(m, t.multiplierTenths);
+  return m;
+}
+
+export type ClassicStatus = 'PLAYING' | 'REVIVE_OFFER' | 'FINISHED';
+export type ClassicFinishReason =
+  | 'DIED'
+  | 'QUIT'
+  | 'SAFETY_CAP'
+  | 'POOL_EXHAUSTED'
+  | 'IDLE'
+  | 'SESSION_LIMIT'
+  | 'ABORTED';
+
+export interface SegmentState {
+  index: number;
+  damaged: boolean;
+  streak: number;
+  maxStreak: number;
+  allFastCorrect: boolean;
+  answered: number;
+}
+
+export interface ClassicState {
+  answerMode: AnswerMode;
+  status: ClassicStatus;
+  finishReason?: ClassicFinishReason;
+  level: number;
+  indexInLevel: number;
+  lives: number;
+  streak: number;
+  levelMultTenths: number[];
+  score: number;
+  levelsCleared: number;
+  questionsAnswered: number;
+  correctAnswers: number;
+  revivesUsed: number;
+  pendingLevelClear: boolean;
+  segment: SegmentState;
+}
+
+export interface CheckpointBreakdown {
+  base: number;
+  noDamage: number;
+  combo: number;
+  fast: number;
+  raw: number;
+}
+
+export type ClassicEvent =
+  | { type: 'LIFE_LOST'; lives: number }
+  | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number }
+  | { type: 'CHECKPOINT'; checkpointIndex: number; throughLevel: number; breakdown: CheckpointBreakdown }
+  | { type: 'REVIVE_OFFER'; reviveIndex: number; price: number }
+  | { type: 'FINISHED'; reason: ClassicFinishReason; score: number; levelsCleared: number };
+
+function freshSegment(index: number): SegmentState {
+  return { index, damaged: false, streak: 0, maxStreak: 0, allFastCorrect: true, answered: 0 };
+}
+
+export function initClassicState(rules: ClassicRules, answerMode: AnswerMode): ClassicState {
+  return {
+    answerMode,
+    status: 'PLAYING',
+    level: 1,
+    indexInLevel: 0,
+    lives: rules.initialLives,
+    streak: 0,
+    levelMultTenths: [],
+    score: 0,
+    levelsCleared: 0,
+    questionsAnswered: 0,
+    correctAnswers: 0,
+    revivesUsed: 0,
+    pendingLevelClear: false,
+    segment: freshSegment(0),
+  };
+}
+
+/** Level score: MC = round(100×L × mean(multipliers)); TEXT = 100×L (plan §02, §02.3). */
+export function classicLevelScore(
+  rules: ClassicRules,
+  answerMode: AnswerMode,
+  level: number,
+  multTenths: number[],
+): number {
+  const base = rules.scorePerLevel * level;
+  if (answerMode === 'TEXT_ENTRY' && !rules.textComboScores) return base;
+  const sum = multTenths.reduce((a, b) => a + b, 0);
+  return divRoundHalfUp(base * sum, 10 * multTenths.length);
+}
+
+export function evaluateCheckpoint(
+  rules: CheckpointRules,
+  seg: SegmentState,
+  questionsInSegment: number,
+): CheckpointBreakdown {
+  const noDamage = seg.damaged ? 0 : rules.noDamageBonus;
+  const combo = seg.maxStreak >= rules.comboTarget ? rules.comboBonus : 0;
+  const fast = seg.allFastCorrect && seg.answered === questionsInSegment && !seg.damaged ? rules.fastBonus : 0;
+  return { base: rules.base, noDamage, combo, fast, raw: rules.base + noDamage + combo + fast };
+}
+
+/** A question counts as "fast" when received at or before limit × pct (exact integer compare). */
+export function isFastAnswer(elapsedMs: number, limitMs: number, pct: number): boolean {
+  return elapsedMs * 100 <= limitMs * pct;
+}
+
+function clone(s: ClassicState): ClassicState {
+  return { ...s, levelMultTenths: [...s.levelMultTenths], segment: { ...s.segment } };
+}
+
+function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]): void {
+  const levelScore = classicLevelScore(rules, s.answerMode, s.level, s.levelMultTenths);
+  s.score += levelScore;
+  s.levelsCleared += 1;
+  events.push({ type: 'LEVEL_CLEARED', level: s.level, levelScore, totalScore: s.score });
+  if (s.levelsCleared % rules.checkpoint.everyLevels === 0) {
+    const breakdown = evaluateCheckpoint(
+      rules.checkpoint,
+      s.segment,
+      rules.checkpoint.everyLevels * rules.questionsPerLevel,
+    );
+    events.push({ type: 'CHECKPOINT', checkpointIndex: s.segment.index, throughLevel: s.level, breakdown });
+    s.segment = freshSegment(s.segment.index + 1);
+  }
+  s.level += 1;
+  s.indexInLevel = 0;
+  s.levelMultTenths = [];
+  s.pendingLevelClear = false;
+  if (s.level > rules.maxLevel || s.questionsAnswered >= rules.maxQuestions) {
+    finish(s, 'SAFETY_CAP', events);
+  }
+}
+
+function finish(s: ClassicState, reason: ClassicFinishReason, events: ClassicEvent[]): void {
+  s.status = 'FINISHED';
+  s.finishReason = reason;
+  events.push({ type: 'FINISHED', reason, score: s.score, levelsCleared: s.levelsCleared });
+}
+
+export function canRevive(rules: ClassicRules, s: ClassicState): boolean {
+  return rules.revive.enabled && s.revivesUsed < rules.revive.maxUses && s.revivesUsed < rules.revive.prices.length;
+}
+
+export function revivePrice(rules: ClassicRules, s: ClassicState): number {
+  const p = rules.revive.prices[s.revivesUsed];
+  if (p === undefined) throw new Error('no revive price');
+  return p;
+}
+
+export function applyClassicAnswer(
+  rules: ClassicRules,
+  prev: ClassicState,
+  ans: JudgedAnswer,
+): { state: ClassicState; events: ClassicEvent[]; multiplierTenths: number } {
+  if (prev.status !== 'PLAYING') throw new Error(`classic: cannot answer in status ${prev.status}`);
+  const s = clone(prev);
+  const events: ClassicEvent[] = [];
+  let mult = 10;
+  if (ans.correct) {
+    s.streak += 1;
+    s.correctAnswers += 1;
+    s.segment.streak += 1;
+    s.segment.maxStreak = Math.max(s.segment.maxStreak, s.segment.streak);
+    const scored = s.answerMode === 'MULTIPLE_CHOICE' || rules.textComboScores;
+    mult = scored ? comboMultiplierTenths(rules.comboTiers, s.streak) : 10;
+    if (ans.elapsedMs === undefined || !isFastAnswer(ans.elapsedMs, ans.limitMs, rules.checkpoint.speedFractionPct)) {
+      s.segment.allFastCorrect = false;
+    }
+  } else {
+    s.streak = 0;
+    s.segment.streak = 0;
+    s.segment.damaged = true;
+    s.segment.allFastCorrect = false;
+    const penalty = ans.kind === 'TIMEOUT' ? rules.timeoutPenalty : rules.wrongPenalty;
+    s.lives = Math.max(0, s.lives - penalty);
+    events.push({ type: 'LIFE_LOST', lives: s.lives });
+  }
+  s.levelMultTenths.push(mult);
+  s.indexInLevel += 1;
+  s.questionsAnswered += 1;
+  s.segment.answered += 1;
+
+  const levelComplete = s.indexInLevel >= rules.questionsPerLevel;
+  if (s.lives <= 0) {
+    s.pendingLevelClear = levelComplete;
+    if (canRevive(rules, s)) {
+      s.status = 'REVIVE_OFFER';
+      events.push({ type: 'REVIVE_OFFER', reviveIndex: s.revivesUsed, price: revivePrice(rules, s) });
+    } else {
+      finish(s, 'DIED', events);
+    }
+  } else if (levelComplete) {
+    clearLevel(rules, s, events);
+  } else if (s.questionsAnswered >= rules.maxQuestions) {
+    finish(s, 'SAFETY_CAP', events);
+  }
+  return { state: s, events, multiplierTenths: mult };
+}
+
+export function applyClassicRevive(
+  rules: ClassicRules,
+  prev: ClassicState,
+): { state: ClassicState; events: ClassicEvent[]; price: number } {
+  if (prev.status !== 'REVIVE_OFFER') throw new Error('classic: no revive offer');
+  if (!canRevive(rules, prev)) throw new Error('classic: revive not available');
+  const price = revivePrice(rules, prev);
+  const s = clone(prev);
+  const events: ClassicEvent[] = [];
+  s.revivesUsed += 1;
+  s.lives = Math.min(rules.lifeCap, s.lives + rules.revive.restoredLives);
+  s.streak = 0;
+  s.segment.streak = 0;
+  s.status = 'PLAYING';
+  if (s.pendingLevelClear) clearLevel(rules, s, events);
+  return { state: s, events, price };
+}
+
+export function finishClassic(
+  prev: ClassicState,
+  reason: ClassicFinishReason,
+): { state: ClassicState; events: ClassicEvent[] } {
+  if (prev.status === 'FINISHED') return { state: prev, events: [] };
+  const s = clone(prev);
+  const events: ClassicEvent[] = [];
+  finish(s, reason, events);
+  return { state: s, events };
+}
+
+/** Daily-capped checkpoint award: amount = min(raw, remaining coin cap), 0 if chest count exhausted (plan §19.4). */
+export function cappedCheckpointAward(
+  raw: number,
+  usedToday: { chests: number; coins: number },
+  caps: { dailyChests: number; dailyCoins: number },
+): number {
+  if (usedToday.chests >= caps.dailyChests) return 0;
+  return Math.max(0, Math.min(raw, caps.dailyCoins - usedToday.coins));
+}

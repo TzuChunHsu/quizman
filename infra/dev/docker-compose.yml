@@ -1,0 +1,16 @@
+# Local development only. Game DB (stand-in for Supabase Postgres) — never shares credentials with the CMS stack.
+name: ka-dev
+services:
+  gamedb:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: knowledge_arena
+    ports:
+      - "54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30

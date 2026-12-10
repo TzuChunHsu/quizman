@@ -1,0 +1,213 @@
+/**
+ * Economy invariants against real PostgreSQL (T02B-03/04, T06-01..04, T07-02..05):
+ * IAP webhook grant/refund with debt, shop purchase once under concurrency, credit exchange daily cap under concurrency,
+ * one active run under concurrent creates, and the ledger invariant Σdelta = balance − debt.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newId } from '../src/lib/ids';
+import { credit } from '../src/services/wallet';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await setup('economy');
+  await publishSynthetic(h, { releaseId: 'r-eco-1', seq: 1 });
+});
+afterAll(async () => h?.close());
+
+const rc = (event: Record<string, unknown>, auth = 'Bearer rc-test') =>
+  Promise.resolve(
+    h.app.request('/webhooks/revenuecat', {
+      method: 'POST',
+      headers: { Authorization: auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+    }),
+  ).then(async (r: Response) => ({ status: r.status, body: (await r.json()) as any }));
+
+async function grantCoins(userId: string, amount: number) {
+  await h.api.begin((tx) =>
+    credit(tx, userId, 'coins', amount, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
+  );
+}
+
+async function ledgerInvariant() {
+  const bad = await h.admin`
+    SELECT w.user_id, w.currency, w.balance, w.debt, coalesce(sum(l.delta), 0)::bigint AS total
+    FROM economy.wallets w LEFT JOIN economy.ledger l ON l.user_id = w.user_id AND l.currency = w.currency
+    GROUP BY w.user_id, w.currency, w.balance, w.debt HAVING coalesce(sum(l.delta), 0) <> w.balance - w.debt`;
+  expect(bad).toEqual([]);
+}
+
+describe('IAP webhook', () => {
+  it('rejects bad auth, grants once, refund creates debt that blocks paid spending', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const base = {
+      type: 'NON_RENEWING_PURCHASE',
+      app_user_id: userId,
+      product_id: 'gems_60',
+      transaction_id: 'tx-1',
+      environment: 'SANDBOX',
+      store: 'APP_STORE',
+      purchased_at_ms: h.clock.now(),
+    };
+    expect((await rc({ id: 'ev-1', ...base }, 'Bearer wrong')).status).toBe(401);
+    expect((await rc({ id: 'ev-1', ...base })).body.data.status).toBe('PROCESSED');
+    expect((await rc({ id: 'ev-1', ...base })).body.data.status).toBe('DUPLICATE');
+    expect((await rc({ id: 'ev-2', ...base })).body.data.status).toBe('IGNORED'); // same store transaction, new event id
+    expect(
+      (await rc({ id: 'ev-3', ...base, environment: 'PRODUCTION', transaction_id: 'tx-p' })).body.data.status,
+    ).toBe('IGNORED');
+    let me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet.gems).toBe(60);
+
+    // spend 50 gems on a cosmetic
+    const q = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'title_scholar' } });
+    const p = await call(h, 'POST', '/v1/shop/purchases', {
+      token: tok,
+      body: { quoteId: q.body.data.quoteId },
+      idem: idemKey('buy'),
+    });
+    expect(p.status, JSON.stringify(p.body.error)).toBe(200);
+
+    // refund the 60-gem purchase → 10 reversed + 50 debt
+    expect(
+      (
+        await rc({
+          id: 'ev-4',
+          type: 'CANCELLATION',
+          cancel_reason: 'CUSTOMER_SUPPORT',
+          app_user_id: userId,
+          product_id: 'gems_60',
+          transaction_id: 'tx-1',
+          environment: 'SANDBOX',
+          store: 'APP_STORE',
+        })
+      ).body.data.status,
+    ).toBe('PROCESSED');
+    me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet).toMatchObject({ gems: 0, gemsDebt: 50 });
+    // the next purchase pays down debt first
+    await rc({ id: 'ev-5', ...base, transaction_id: 'tx-2' });
+    me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet).toMatchObject({ gems: 10, gemsDebt: 0 });
+    await ledgerInvariant();
+  });
+});
+
+describe('concurrency', () => {
+  it('100 concurrent exchanges respect the daily cap (5) and never overdraw', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await grantCoins(userId, 10_000);
+    const quotes = await Promise.all(
+      Array.from({ length: 100 }, () =>
+        call(h, 'POST', '/v1/credits/exchange-quotes', { token: tok, body: { offerId: 'credit-coins-100' } }),
+      ),
+    );
+    const results = await Promise.all(
+      quotes.map((q) =>
+        call(h, 'POST', '/v1/credits/exchanges', {
+          token: tok,
+          body: { quoteId: q.body.data.quoteId },
+          idem: idemKey('ex'),
+        }),
+      ),
+    );
+    const okCount = results.filter((r) => r.status === 200).length;
+    expect(okCount).toBe(5);
+    expect(
+      results.filter((r) => r.status !== 200).every((r) => ['DAILY_LIMIT', 'CONFLICT'].includes(r.body.error!.code)),
+    ).toBe(true);
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet.coins).toBe(10_000 - 500);
+    expect(me.body.data.credits.reserve).toBe(5);
+    await ledgerInvariant();
+  });
+
+  it('20 concurrent purchases of one item → exactly one order', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await grantCoins(userId, 10_000);
+    const quotes = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'frame_chalk' } }),
+      ),
+    );
+    const valid = quotes.filter((q) => q.status === 201);
+    const results = await Promise.all(
+      valid.map((q) =>
+        call(h, 'POST', '/v1/shop/purchases', {
+          token: tok,
+          body: { quoteId: q.body.data.quoteId },
+          idem: idemKey('p'),
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200).length).toBe(1);
+    const [{ n } = { n: -1 }] = await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM economy.shop_orders WHERE user_id = ${userId}`;
+    expect(n).toBe(1);
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet.coins).toBe(10_000 - 300);
+    await ledgerInvariant();
+  });
+
+  it('50 concurrent run creations → one active run, one credit charged', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const quotes = await Promise.all(
+      Array.from({ length: 50 }, () =>
+        call(h, 'POST', '/v1/solo/entry-quotes', {
+          token: tok,
+          body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+        }),
+      ),
+    );
+    const valid = quotes.filter((q) => q.status === 201);
+    const runs = await Promise.all(
+      valid.map((q) =>
+        call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: q.body.data.quoteId }, idem: idemKey('r') }),
+      ),
+    );
+    expect(runs.filter((r) => r.status === 201).length).toBe(1);
+    const credits = await call(h, 'GET', '/v1/credits', { token: tok });
+    expect(credits.body.data.free).toBe(4);
+    const [{ n } = { n: -1 }] = await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM economy.entry_spends WHERE user_id = ${userId}`;
+    expect(n).toBe(1);
+  });
+
+  it('play credits regenerate 1/h up to the free cap (lazy accrual)', async () => {
+    const userId = uid();
+    const tok = await token(h, userId, { expInS: 86_400 });
+    await call(h, 'GET', '/v1/me', { token: tok });
+    for (let i = 0; i < 2; i++) {
+      const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+        token: tok,
+        body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+      });
+      const r = await call(h, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: idemKey('r'),
+      });
+      await call(h, 'POST', `/v1/solo/runs/${r.body.data.run.runId}/finish`, {
+        token: tok,
+        body: { expectedRevision: r.body.data.run.revision },
+        idem: idemKey('f'),
+      });
+    }
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(3);
+    h.clock.advance(3_600_000 + 1000);
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(4);
+    h.clock.advance(10 * 3_600_000);
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(5);
+  });
+});

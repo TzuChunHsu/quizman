@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_CLASSIC_RULES as R,
+  applyClassicAnswer,
+  applyClassicRevive,
+  cappedCheckpointAward,
+  classicLevelScore,
+  initClassicState,
+  stageForLevel,
+  type ClassicState,
+} from './classic';
+import type { JudgedAnswer } from './types';
+
+const ok = (elapsedMs = 1000, limitMs = 20_000): JudgedAnswer => ({
+  correct: true,
+  kind: 'OPTION',
+  elapsedMs,
+  limitMs,
+});
+const bad: JudgedAnswer = { correct: false, kind: 'OPTION', elapsedMs: 1000, limitMs: 20_000 };
+const timeout: JudgedAnswer = { correct: false, kind: 'TIMEOUT', limitMs: 20_000 };
+
+function play(s: ClassicState, answers: JudgedAnswer[]) {
+  const events = [];
+  for (const a of answers) {
+    const r = applyClassicAnswer(R, s, a);
+    s = r.state;
+    events.push(...r.events);
+  }
+  return { s, events };
+}
+
+describe('classic golden fixtures (plan §02)', () => {
+  it('level 1 all correct = 118 (multipliers 1,1,1.2,1.2,1.5)', () => {
+    expect(classicLevelScore(R, 'MULTIPLE_CHOICE', 1, [10, 10, 12, 12, 15])).toBe(118);
+    const { s, events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(5).fill(ok()));
+    expect(s.score).toBe(118);
+    expect(s.level).toBe(2);
+    expect(events.find((e) => e.type === 'LEVEL_CLEARED')).toMatchObject({ levelScore: 118 });
+  });
+
+  it('combo continues across levels; level 2 all correct at 1.5 = 300', () => {
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(10).fill(ok()));
+    expect(s.score).toBe(118 + 300);
+  });
+
+  it('wrong answers count as 1.0 and reset streak', () => {
+    // ✓ ✗ ✓ ✓ ✓ → 1, 1, 1, 1, 1.2 → avg 1.04 → 104
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [ok(), bad, ok(), ok(), ok()]);
+    expect(s.score).toBe(104);
+    expect(s.lives).toBe(2);
+  });
+
+  it('TEXT_ENTRY classic = 100×L, combo presentation only', () => {
+    const { s } = play(initClassicState(R, 'TEXT_ENTRY'), Array(10).fill(ok()));
+    expect(s.score).toBe(100 + 200);
+  });
+
+  it('stage table quotas and times', () => {
+    expect(stageForLevel(R, 1).timeMs.MULTIPLE_CHOICE).toBe(20_000);
+    expect(stageForLevel(R, 2).timeMs.MULTIPLE_CHOICE).toBe(18_000);
+    expect(stageForLevel(R, 4).quota).toEqual({ EASY: 2, NORMAL: 2, HARD: 1 });
+    expect(stageForLevel(R, 5).timeMs.MULTIPLE_CHOICE).toBe(12_000);
+    expect(stageForLevel(R, 6).timeMs.MULTIPLE_CHOICE).toBe(10_000);
+    expect(stageForLevel(R, 40).quota).toEqual({ EASY: 0, NORMAL: 1, HARD: 4 });
+    expect(stageForLevel(R, 2).timeMs.TEXT_ENTRY).toBe(25_000);
+    expect(stageForLevel(R, 3).timeMs.TEXT_ENTRY).toBe(22_000);
+    expect(stageForLevel(R, 9).timeMs.TEXT_ENTRY).toBe(20_000);
+    for (const st of R.stages) expect(st.quota.EASY + st.quota.NORMAL + st.quota.HARD).toBe(R.questionsPerLevel);
+  });
+});
+
+describe('lives, death and revive', () => {
+  it('third wrong offers revive with price 30, then 60, then dies', () => {
+    let { s, events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, timeout]);
+    expect(s.status).toBe('REVIVE_OFFER');
+    expect(events.at(-1)).toMatchObject({ type: 'REVIVE_OFFER', price: 30 });
+    const r1 = applyClassicRevive(R, s);
+    expect(r1.price).toBe(30);
+    expect(r1.state.lives).toBe(2);
+    expect(r1.state.streak).toBe(0);
+    ({ s, events } = play(r1.state, [bad, bad]));
+    expect(s.status).toBe('REVIVE_OFFER');
+    const r2 = applyClassicRevive(R, s);
+    expect(r2.price).toBe(60);
+    ({ s, events } = play(r2.state, [bad, bad]));
+    expect(s.status).toBe('FINISHED');
+    expect(s.finishReason).toBe('DIED');
+    expect(() => applyClassicRevive(R, s)).toThrow();
+  });
+
+  it('dying on the 5th question then reviving completes the level', () => {
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, ok(), ok(), bad]);
+    expect(s.status).toBe('REVIVE_OFFER');
+    expect(s.pendingLevelClear).toBe(true);
+    expect(s.score).toBe(0);
+    const r = applyClassicRevive(R, s);
+    expect(r.state.levelsCleared).toBe(1);
+    expect(r.state.level).toBe(2);
+    // multipliers 1,1,1,1,1 → 100
+    expect(r.state.score).toBe(100);
+    expect(r.events.some((e) => e.type === 'LEVEL_CLEARED')).toBe(true);
+  });
+
+  it('unfinished level earns no score; lives do not refill between levels', () => {
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, ok(), ok(), ok(), ok(), ok(), ok()]);
+    expect(s.lives).toBe(2);
+    expect(s.levelsCleared).toBe(1);
+  });
+
+  it('safety cap ends normally at max questions', () => {
+    const rules = { ...R, maxQuestions: 10 };
+    let s = initClassicState(rules, 'TEXT_ENTRY');
+    for (let i = 0; i < 10; i++) s = applyClassicAnswer(rules, s, ok()).state;
+    expect(s.status).toBe('FINISHED');
+    expect(s.finishReason).toBe('SAFETY_CAP');
+    expect(s.score).toBe(300);
+  });
+});
+
+describe('deterministic checkpoint rating (plan §19.4)', () => {
+  it('perfect fast segment = 150', () => {
+    const { events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(15).fill(ok(1000, 20_000)));
+    const cp = events.find((e) => e.type === 'CHECKPOINT');
+    expect(cp).toMatchObject({ breakdown: { base: 60, noDamage: 30, combo: 30, fast: 30, raw: 150 } });
+  });
+
+  it('fast boundary: exactly 40% of limit counts, 1ms more does not', () => {
+    // level 1 limit 20s → 8000ms; levels 2–3 have other limits but we pass limitMs per answer
+    const exact = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(15).fill(ok(8000, 20_000))).events.find(
+      (e) => e.type === 'CHECKPOINT',
+    );
+    expect(exact).toMatchObject({ breakdown: { fast: 30 } });
+    const answers = Array(15).fill(ok(8000, 20_000));
+    answers[7] = ok(8001, 20_000);
+    const late = play(initClassicState(R, 'MULTIPLE_CHOICE'), answers).events.find((e) => e.type === 'CHECKPOINT');
+    expect(late).toMatchObject({ breakdown: { fast: 0, raw: 120 } });
+  });
+
+  it('one wrong: base + combo (5 in a row inside segment) = 90', () => {
+    const answers = [bad, ...Array(14).fill(ok())];
+    const cp = play(initClassicState(R, 'MULTIPLE_CHOICE'), answers).events.find((e) => e.type === 'CHECKPOINT');
+    expect(cp).toMatchObject({ breakdown: { raw: 90, noDamage: 0, combo: 30, fast: 0 } });
+  });
+
+  it('no 5-streak inside segment and damaged = 60 (global streak from previous segment does not count)', () => {
+    const rules = { ...R, initialLives: 5, lifeCap: 5 };
+    const answers = [
+      ...Array(15).fill(ok()),
+      ...Array(3)
+        .fill(0)
+        .flatMap(() => [ok(), ok(), ok(), ok(), bad]),
+    ];
+    let s = initClassicState(rules, 'MULTIPLE_CHOICE');
+    const cps = [];
+    for (const a of answers) {
+      const r = applyClassicAnswer(rules, s, a);
+      s = r.state;
+      cps.push(...r.events.filter((e) => e.type === 'CHECKPOINT'));
+    }
+    expect(cps[1]).toMatchObject({ breakdown: { raw: 60 } });
+  });
+
+  it('daily cap: 150,150,150 → 150,150,0', () => {
+    const caps = { dailyChests: 3, dailyCoins: 300 };
+    expect(cappedCheckpointAward(150, { chests: 0, coins: 0 }, caps)).toBe(150);
+    expect(cappedCheckpointAward(150, { chests: 1, coins: 150 }, caps)).toBe(150);
+    expect(cappedCheckpointAward(150, { chests: 2, coins: 300 }, caps)).toBe(0);
+    expect(cappedCheckpointAward(90, { chests: 2, coins: 250 }, caps)).toBe(50);
+    expect(cappedCheckpointAward(60, { chests: 3, coins: 180 }, caps)).toBe(0);
+  });
+});
