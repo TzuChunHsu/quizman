@@ -6,11 +6,12 @@
  *   scoped WS ticket. The ticket carries the server-side rating; the client never sends rating/score/role.
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
-import type { Sql } from '@ka/db';
+import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
 import { ApiError, isQueueOpen, randomHex, sha256, signToken, type GameConfig } from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateRoomReqZ } from '@ka/shared';
+import type { RealtimeClient } from '../deps';
 import { assertModeEnabled } from '../lib/guards';
 import { newId } from '../lib/ids';
 import type { ActiveConfig } from './config-provider';
@@ -33,6 +34,19 @@ export interface TicketClaims {
 
 const TICKET_TTL_MS = 60_000;
 
+/**
+ * A room lock whose room is closed or past its expiry protects nothing (the room can no longer be played), yet it
+ * would block every other activity until its own TTL ran out — e.g. after the app lost the socket and never sent
+ * LEAVE. Drop it before any one-activity check (plan §03.3). Queue and match locks are left to their TTL and the
+ * realtime service.
+ */
+export async function clearStaleRoomLock(sql: Sql | TxSql, userId: string, now: number) {
+  await sql`
+    DELETE FROM game.activity_reservations a USING game.rooms r
+    WHERE a.user_id = ${userId} AND a.kind = 'ROOM' AND r.room_id::text = a.ref_id
+      AND (r.status = 'CLOSED' OR r.expires_at <= ${new Date(now)})`;
+}
+
 async function reserve(
   sql: Sql,
   userId: string,
@@ -45,6 +59,7 @@ async function reserve(
   const [active] =
     await sql`SELECT 1 FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
   if (active) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your solo run first');
+  await clearStaleRoomLock(sql, userId, now);
   // replace an expired lock, or refresh our own lock for the same activity; otherwise conflict
   const rows = await sql`
     INSERT INTO game.activity_reservations (user_id, kind, ref_id, answer_mode, expires_at)
@@ -52,7 +67,8 @@ async function reserve(
     ON CONFLICT (user_id) DO UPDATE SET kind = EXCLUDED.kind, ref_id = EXCLUDED.ref_id, answer_mode = EXCLUDED.answer_mode, expires_at = EXCLUDED.expires_at, created_at = now()
       WHERE game.activity_reservations.expires_at <= ${new Date(now)} OR (game.activity_reservations.kind = ${kind} AND game.activity_reservations.ref_id = ${refId})
     RETURNING user_id`;
-  if (rows.length === 0) throw new ApiError('CONFLICT', 'you are already in another room, queue or match');
+  if (rows.length === 0)
+    throw new ApiError('CONFLICT', 'you are already in another room, queue or match', { reason: 'ACTIVITY_LOCKED' });
 }
 
 export async function releaseReservation(sql: Sql, userId: string, refId?: string) {
@@ -164,6 +180,36 @@ export async function createRoom(
     expiresAt: new Date(deps.now + cfg.room.lobbyTtlMs).toISOString(),
     ws: { url: `${deps.realtimePublicUrl}/rooms/${roomId}/ws`, ticket, protocol: cfg.global.minProtocol },
   };
+}
+
+/**
+ * Fresh 60 s connection ticket for someone already in a room or match (plan §06 POST /rooms/{id}/ticket): the WS
+ * client calls this before each reconnect, because the original ticket has expired by then. Membership is decided
+ * by the room's own Durable Object, so a renewed ticket never admits anyone /rooms/join would refuse.
+ */
+export async function renewRoomTicket(
+  deps: {
+    now: number;
+    ticketSecret: string;
+    realtimePublicUrl: string;
+    realtime: Pick<RealtimeClient, 'memberStatus'>;
+  },
+  user: { userId: string; nickname: string },
+  roomId: string,
+) {
+  const m = await deps.realtime.memberStatus({ roomId, userId: user.userId }).catch(() => {
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable');
+  });
+  if (!m.member || !m.answerMode) throw new ApiError('FORBIDDEN', 'not a member of this room');
+  const ticket = await signToken(deps.ticketSecret, {
+    sub: user.userId,
+    kind: 'ROOM',
+    ref: roomId,
+    answerMode: m.answerMode,
+    nickname: user.nickname,
+    exp: deps.now + TICKET_TTL_MS,
+  } satisfies TicketClaims);
+  return { roomId, ws: { url: `${deps.realtimePublicUrl}/rooms/${roomId}/ws`, ticket } };
 }
 
 export async function joinRoom(

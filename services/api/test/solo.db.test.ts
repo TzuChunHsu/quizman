@@ -2,6 +2,7 @@
  * Solo state machine against real PostgreSQL (T02B-01..07, T03-01..05): credits charged once, idempotent create,
  * no answer leak before reveal, server-side scoring (118 fixture), timeout, revive offer, finish, topic stars & rewards.
  */
+import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -134,9 +135,16 @@ describe('solo classic', () => {
     expect(run.state).toBe('REVIVE_OFFER');
     expect(run.revive.price).toBe(30);
     // no gems → revive refused with INSUFFICIENT_FUNDS, run unchanged
+    // invariant 1: a client-sent price is rejected outright; the server derives it
+    const withPrice = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
+      token: tok,
+      body: { expectedRevision: run.revision, price: 1 },
+      idem: idemKey('rvp'),
+    });
+    expect(withPrice.body.error?.code).toBe('VALIDATION_FAILED');
     const rv = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
       token: tok,
-      body: { expectedRevision: run.revision, price: 30 },
+      body: { expectedRevision: run.revision },
       idem: idemKey('rv'),
     });
     expect(rv.body.error?.code).toBe('INSUFFICIENT_FUNDS');
@@ -202,6 +210,26 @@ describe('solo classic', () => {
       body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
     });
     expect(q.body.error?.code).toBe('GUEST_NOT_ALLOWED');
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.milestones).toBeNull();
+  });
+
+  it("/v1/me shows today's milestone counters (Taipei day) and the shared daily caps, read-only", async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    const first = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(first.body.data.milestones).toEqual({
+      today: { count: 0, stickers: 0 },
+      caps: { count: DEFAULT_CONFIG.rewards.dailyChests, stickers: DEFAULT_CONFIG.rewards.dailyChestCoins },
+    });
+    const today = dayKey(h.clock.now(), 'Asia/Taipei');
+    await h.admin`INSERT INTO economy.daily_counters (user_id, day_key, counter, value) VALUES
+      (${user}, ${today}, 'chests', 2), (${user}, ${today}, 'chest_coins', 45), (${user}, '2000-01-01', 'chest_coins', 999)`;
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.milestones.today).toEqual({ count: 2, stickers: 45 });
+    const [row] = await h.admin<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.ledger WHERE user_id = ${user} AND source_type = 'CHECKPOINT'`;
+    expect(row!.n).toBe(0); // viewing the card never awards anything
   });
 });
 
@@ -224,6 +252,36 @@ describe('solo topic', () => {
       // NORMAL: first clear 15 + first three-star 45 = 60, granted once only
       expect(me.body.data.wallet.coins).toBe(60);
     }
+  });
+
+  it('first three stars refill 1 credit per topic/mode/tier, once, at most 2 per Taipei day (§19.4)', async () => {
+    const tok = await token(h, uid());
+    const total = async () => {
+      const c = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+      return c.free + c.reserve;
+    };
+    const threeStars = async (difficulty: 'EASY' | 'NORMAL' | 'HARD') => {
+      let run = await start(tok, { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty });
+      for (let i = 0; i < 10; i++) run = (await answer(tok, run, true)).result.run;
+      if (run.state !== 'FINISHED') {
+        const f = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+          token: tok,
+          body: { expectedRevision: run.revision },
+          idem: idemKey('fin'),
+        });
+        run = f.body.data.run;
+      }
+      expect(run.topic.stars).toBe(3);
+    };
+    const before = await total();
+    await threeStars('EASY'); // cost 1, refill 1
+    expect(await total()).toBe(before);
+    await threeStars('EASY'); // same tier again: cost 1, no refill (lifetime once)
+    expect(await total()).toBe(before - 1);
+    await threeStars('NORMAL'); // cost 1, refill 1 (second today)
+    expect(await total()).toBe(before - 1);
+    await threeStars('HARD'); // cost 1, daily cap of 2 reached: no refill
+    expect(await total()).toBe(before - 2);
   });
 
   it('text answers: alias accepted, near-miss rejected, empty input does not lock', async () => {

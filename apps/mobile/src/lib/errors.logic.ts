@@ -1,0 +1,39 @@
+/**
+ * Player-facing text for API error codes (plan §09 codes). Server messages are developer English and are never shown
+ * to players; an unknown code gets a generic sentence with the code so support can still trace it.
+ */
+export const API_ERROR_TEXT: Readonly<Record<string, string>> = {
+  INSUFFICIENT_FUNDS: '餘額不足。',
+  POOL_UNAVAILABLE: '題庫暫時不足，這個難度先休息一下。',
+  ACTIVE_RUN_EXISTS: '你還有一場未完成的考試。',
+  QUEUE_CLOSED: '排位目前未開放，請看開放時段。',
+  MODE_DISABLED: '此功能暫時關閉。',
+  MAINTENANCE: '系統維護中。',
+  CLIENT_TOO_OLD: '請更新 App 後再繼續。',
+  GUEST_NOT_ALLOWED: '請先綁定帳號才能使用此功能。',
+  DAILY_LIMIT: '今日次數已達上限。',
+  PRICE_CHANGED: '價格已更新，請重新確認。',
+  QUOTE_EXPIRED: '報價已過期，請重新確認。',
+  ALREADY_OWNED: '你已擁有此物品。',
+  ROOM_NOT_FOUND: '找不到房間或已過期。',
+  ROOM_FULL: '房間已滿。',
+  BANNED: '帳號暫停使用中。',
+  RATE_LIMITED: '操作太頻繁，請稍後。',
+  NETWORK: '網路連線不穩，請稍後再試。',
+  UNAUTHORIZED: '登入已過期，請重新登入。',
+  FORBIDDEN: '沒有權限進行這個操作。',
+  NOT_FOUND: '找不到資料。',
+  VALIDATION_FAILED: '輸入內容不正確。',
+  INVALID_STATE: '目前無法進行這個操作。',
+  EXPIRED: '已過期，請重新操作。',
+  CONFLICT: '資料已更新，請重新整理後再試。',
+  IDEMPOTENCY_CONFLICT: '重複送出的內容不一致，請重新操作。',
+  TEMPORARY_UNAVAILABLE: '服務暫時無法使用，請稍後再試。',
+  INTERNAL: '系統發生錯誤，請稍後再試。',
+};
+
+export function apiErrorText(code: string, details?: unknown): string {
+  const reason = details && typeof details === 'object' ? (details as { reason?: unknown }).reason : undefined;
+  if (code === 'CONFLICT' && reason === 'ACTIVITY_LOCKED') return '你已經在其他房間、排位佇列或對戰中，請先離開再試。';
+  return API_ERROR_TEXT[code] ?? `操作無法完成，請稍後再試（${code}）。`;
+}

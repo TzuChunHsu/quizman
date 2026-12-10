@@ -61,6 +61,12 @@ export class RoomDO implements DurableObject {
       await this.save(cfg);
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/member' && req.method === 'POST') {
+      const { userId } = (await req.json()) as { userId: string };
+      const data = await this.load();
+      const member = !!data && core.canRenewTicket(data.state, userId);
+      return Response.json({ member, answerMode: member ? data!.state.settings.answerMode : null });
+    }
     if (url.pathname === '/ws') {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       const data = await this.load();
@@ -73,7 +79,14 @@ export class RoomDO implements DurableObject {
       for (const old of this.ctx.getWebSockets(userId)) old.close(4000, 'replaced by a new connection');
       this.ctx.acceptWebSocket(server, [userId]);
       server.serializeAttachment({ userId, nickname });
-      await this.apply((cfg, s) => core.join(cfg, s, { userId, nickname }, Date.now()), userId);
+      try {
+        await this.apply((cfg, s) => core.join(cfg, s, { userId, nickname }, Date.now()), userId);
+      } catch (e) {
+        if (!(e instanceof core.RoomError)) throw e;
+        // refused (room closed or full, match started, not a participant): say why, then close for good (4003)
+        this.sendError(server, e.code, e.message);
+        server.close(4003, 'join refused');
+      }
       const proto = (req.headers.get('Sec-WebSocket-Protocol') ?? '').includes('ka.v1')
         ? { 'Sec-WebSocket-Protocol': 'ka.v1' }
         : undefined;
@@ -84,6 +97,7 @@ export class RoomDO implements DurableObject {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const { userId } = ws.deserializeAttachment() as { userId: string };
+    await this.load(); // after hibernation the in-memory copy is gone; every reply below reads it
     const size = typeof message === 'string' ? new TextEncoder().encode(message).length : message.byteLength;
     if (size > WS_MAX_INBOUND_BYTES) return this.sendError(ws, 'VALIDATION_FAILED', 'message too large');
     let parsed;
@@ -148,13 +162,12 @@ export class RoomDO implements DurableObject {
   // ------------------------------------------------------------------ internals
 
   private envelope(type: ServerEnvelope['type'], payload: unknown, requestId?: string): ServerEnvelope {
-    const s = this.data!.state;
-    s.seq++;
+    const s = this.data?.state ?? null;
     return {
       v: WS_PROTOCOL_VERSION as 1,
       type,
-      matchId: s.matchId ?? s.roomId,
-      seq: s.seq,
+      matchId: s ? (s.matchId ?? s.roomId) : '',
+      seq: core.envelopeSeq(s, type),
       requestId,
       serverTime: Date.now(),
       payload,

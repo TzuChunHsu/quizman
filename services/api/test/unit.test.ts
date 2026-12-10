@@ -1,10 +1,12 @@
 /** Pure (no-DB) checks: nickname rules, room settings, webhook auth, production environment guards. */
 import { DEFAULT_CONFIG, ApiError } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
+import { syntheticManifest } from '../src/dev/synthetic';
 import { ConfigError, depsFromEnv } from '../src/env';
 import { verifyWebhookAuth } from '../src/services/iap';
 import { validateRoomSettings } from '../src/services/matches';
 import { validateNickname } from '../src/services/profiles';
+import { isPlaceholderContent, validateManifest } from '../src/services/releases';
 
 const base = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x',
@@ -94,5 +96,33 @@ describe('environment guards', () => {
     expect(s.poolGate).toBe('enforce');
     void d.sql.end();
     void s.sql.end();
+  });
+});
+
+describe('placeholder content gate (QUESTION_IMPORT_SPEC.md)', () => {
+  const q = {
+    license: 'CC BY 4.0',
+    reviewer: '王老師',
+    explanation: '玉山是台灣最高峰。',
+    prompts: [{ text: '台灣最高峰？' }],
+  };
+  it('recognises the synthetic generator and CSV placeholder markers', () => {
+    expect(isPlaceholderContent(q)).toBe(false);
+    expect(isPlaceholderContent({ ...q, license: 'synthetic-test-data' })).toBe(true);
+    expect(isPlaceholderContent({ ...q, license: 'TBD' })).toBe(true);
+    expect(isPlaceholderContent({ ...q, reviewer: 'synthetic' })).toBe(true);
+    expect(isPlaceholderContent({ ...q, explanation: '玉山（PLACEHOLDER，未查證）' })).toBe(true);
+    expect(isPlaceholderContent({ ...q, prompts: [{ text: null }] })).toBe(false);
+  });
+  it('a synthetic release is refused under enforce (always on in staging/production) and only warned in dev', async () => {
+    const m = syntheticManifest({ releaseId: 'r-placeholder', seq: 1 }) as Parameters<typeof validateManifest>[0];
+    const enforced = await validateManifest(m, 'enforce');
+    expect(enforced.ok).toBe(false);
+    expect(
+      enforced.errors.some((e) => e.includes('placeholder or synthetic content') && e.includes('cannot be published')),
+    ).toBe(true);
+    const dev = await validateManifest(m, 'warn');
+    expect(dev.errors.filter((e) => e.includes('placeholder'))).toEqual([]);
+    expect(dev.warnings.some((w) => w.includes('development only'))).toBe(true);
   });
 });

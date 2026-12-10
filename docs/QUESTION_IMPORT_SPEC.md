@@ -1,0 +1,92 @@
+# Question import specification
+
+For editors and reviewers who prepare questions outside Directus. Covers T02A-03, T02A-09, T02A-V14-02 and
+T02A-V15-01. The importer only converts and validates. It never approves, verifies or publishes anything: a
+question becomes publishable only after a named reviewer approves it in Directus.
+
+## Flow
+
+1. Write rows in a UTF-8 CSV (one row per fact) using the columns below. Excel "CSV UTF-8" and Google Sheets
+   export both work.
+2. Run `pnpm qb:import-csv <questions.csv> <drafts.json>`. The command prints one line per problem and writes the
+   JSON only when there are no errors. Example:
+   `pnpm qb:import-csv tools/question-bank/samples/sample-questions.csv .local-dev/imported-drafts.json`.
+3. Run `pnpm qb:validate <drafts.json>` again in CI or after hand edits.
+4. Load the drafts into Directus as **draft** rows. There is no loader script yet: rows are entered or pasted by
+   an editor (a loader that only creates drafts is a follow-up for T02A-03). A reviewer fact-checks each row, fills
+   in `verified_at` and `reviewer`, and approves it. High-risk changes need a second person.
+5. The CMS hook builds a signed manifest from **approved** rows only; the API validates it again before it can
+   become the active release.
+
+## Columns
+
+Required columns: `key`, `fact_family`, `category`, `difficulty`, `prompt`, `explanation`, `source_text`, `license`.
+Unknown columns are rejected. Cells that hold several values separate them with `|`.
+
+| Column                                                             | Rule                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `key`                                                              | Author-side stable id, 1–64 chars, unique in the file                                                                       |
+| `fact_family`                                                      | Groups questions about the same fact; a match never shows two questions of one family                                       |
+| `category`                                                         | `life`, `geography`, `science`, `history_culture`, `entertainment`, `sports`, `technology`                                  |
+| `topics`                                                           | Topic slugs, `\|`-separated                                                                                                 |
+| `difficulty`                                                       | `EASY`, `NORMAL`, `HARD`                                                                                                    |
+| `prompt_type`                                                      | `TEXT` (default), `IMAGE`, `IMAGE_TEXT`. Image types need all `media_*` cells; `TEXT` must have none                        |
+| `prompt`                                                           | 4–300 chars. Must not contain the text answer                                                                               |
+| `media_file`, `media_alt`                                          | `.webp/.png/.jpg` path; alt text 1–200 chars and must not contain the answer                                                |
+| `media_license`, `media_holder`, `media_source_url`                | Image rights; source URL must be `https://`                                                                                 |
+| `explanation`                                                      | 1–600 chars, shown only after the answer is judged                                                                          |
+| `source_text`, `source_url`                                        | Where the fact was checked; URL must be `https://`                                                                          |
+| `license`                                                          | Text licence of the question                                                                                                |
+| `volatile`                                                         | `true` for facts that change (records, office holders): verification expires after 30 days instead of 365                   |
+| `verified_at`, `reviewer`                                          | Leave empty in drafts. Filled by the reviewer in Directus                                                                   |
+| `origin`                                                           | `HUMAN` (default), `AI_DRAFT`, `PLACEHOLDER` (see below)                                                                    |
+| `locale`                                                           | Default `zh-TW`                                                                                                             |
+| `mc_option_1` … `mc_option_4`, `mc_correct`                        | Multiple choice: exactly 4 distinct options, `mc_correct` is 1–4                                                            |
+| `text_canonical`, `text_aliases`, `text_negatives`, `text_profile` | Typed answer: canonical answer, accepted aliases, near misses that must be rejected, matcher profile (default `default-v1`) |
+| `ranked_eligible`                                                  | `true` only for verified `HUMAN` questions                                                                                  |
+
+A row needs a multiple-choice part, a typed-answer part, or both. When it has both, the correct option should match
+the canonical answer or one of its aliases (warning otherwise).
+
+## Checks the validator runs
+
+- Structure and lengths as above; RFC 4180 CSV (quoted fields, doubled quotes, CRLF/LF, BOM).
+- Typed-answer collision gate with the same matcher the server uses: an alias that normalises to a negative, or a
+  negative equal to the canonical answer, is an error.
+- The answer must not appear in the prompt or the image alt text.
+- Duplicate keys, exact and near-duplicate prompts (character-bigram Jaccard), shared fact families.
+- Verification age: unverified rows are a warning ("UNVERIFIED") until a reviewer signs them; stale verification
+  is a warning.
+- Balance report per category × difficulty × answer mode.
+
+## Origin rules
+
+| Origin        | Meaning                                    | Rules                                                                                                                        |
+| ------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `HUMAN`       | Written by an editor from a checked source | Can be verified and, once verified, ranked-eligible                                                                          |
+| `AI_DRAFT`    | Suggested by a tool, not yet fact-checked  | Never ranked-eligible (validator error); a human must rewrite and verify it before approval                                  |
+| `PLACEHOLDER` | Layout or test text with no checked fact   | Can never be marked verified or ranked-eligible; must keep a placeholder marker (below); never published outside development |
+
+Do not bulk-generate questions to reach a target count. Plan v1.5 needs 2,700–3,600 reviewed question links. If the
+reviewed bank is short, the Owner narrows the topics or delays a mode; the count is never padded with unreviewed
+rows (T08-07).
+
+## Publication gate
+
+Placeholder and synthetic content is marked so the API can refuse it:
+
+- licence starting with `synthetic`, `placeholder` or `TBD`;
+- reviewer starting with `synthetic` or `placeholder`;
+- the word `PLACEHOLDER` in the prompt or explanation.
+
+`validateManifest` (`services/api/src/services/releases.ts`) rejects any release that contains such a question when
+the pool gate is `enforce`, which is forced in staging and production. In development it only warns, so local
+synthetic fixtures keep working. The synthetic generator (`services/api/src/dev/synthetic.ts`) uses licence
+`synthetic-test-data` and reviewer `synthetic`, and `seed:dev` refuses to run outside development or against a
+non-loopback database. Tests: `services/api/test/unit.test.ts` (placeholder content gate).
+
+Every published question must also carry `verifiedAt` and `reviewer` (manifest schema), so an unreviewed draft
+cannot be published even without a marker.
+
+**Known gap (KI-QB-01):** Directus `ka_questions` has no `origin` field yet, so the origin recorded in the CSV is lost
+once a draft is loaded into the CMS. Until the field exists, the reviewer step and the markers above are the controls.

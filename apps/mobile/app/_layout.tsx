@@ -60,21 +60,20 @@ export default function RootLayout() {
             screenOptions={{
               headerTintColor: colors.ink,
               headerStyle: { backgroundColor: colors.paper },
+              headerTitleStyle: { fontWeight: '800' },
+              headerBackTitle: '返回',
               contentStyle: { backgroundColor: colors.paper },
             }}
           >
-            <Stack.Screen name="index" options={{ title: '知識競技場' }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="welcome" options={{ headerShown: false }} />
             <Stack.Screen name="classic" options={{ title: '經典闖關' }} />
-            <Stack.Screen name="topics" options={{ title: '主題測驗' }} />
             <Stack.Screen name="run/[runId]" options={{ title: '作答中', gestureEnabled: false }} />
             <Stack.Screen name="ranked" options={{ title: '排位賽' }} />
             <Stack.Screen name="room" options={{ title: '好友房' }} />
             <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
-            <Stack.Screen name="shop" options={{ title: '福利社' }} />
             <Stack.Screen name="credits" options={{ title: playCreditName }} />
             <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
-            <Stack.Screen name="profile" options={{ title: '我的' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
           </Stack>
         </QueryClientProvider>

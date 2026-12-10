@@ -1,12 +1,24 @@
 import { type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { colors, font, radius, space } from '../theme';
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/**
+ * Page container. Safe-area edges default to the bottom only, because stack screens have a header. Tab screens pass
+ * `edges={[]}` (header and tab bar own the insets); headerless screens such as welcome pass top and bottom.
+ */
+export function Screen({
+  children,
+  scroll = true,
+  edges = ['bottom'],
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  edges?: Edge[];
+}) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={edges}>
       {scroll ? (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {children}

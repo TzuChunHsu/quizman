@@ -13,6 +13,11 @@ export interface RealtimeClient {
     configHash: string;
     releaseId: string;
   }): Promise<void>;
+  /** Ask the room or match Durable Object whether this user may reconnect (already a player, or expected ranked). */
+  memberStatus(input: {
+    roomId: string;
+    userId: string;
+  }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
 }
 
 /** Read-only access to approved media objects (R2 in production, in-memory in tests). */

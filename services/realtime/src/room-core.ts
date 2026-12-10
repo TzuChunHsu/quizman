@@ -213,6 +213,22 @@ export function lobbyView(s: RoomState) {
   };
 }
 
+/**
+ * Per-socket replies outside the ordered room stream. They are sent without a save, so they must not consume a
+ * sequence number: after hibernation the unsaved counter would rewind and the next broadcast would reuse a number
+ * the client had already accepted (and drop as a duplicate). Keep in sync with UNORDERED_TYPES in the mobile client.
+ */
+export const UNORDERED_SERVER_TYPES: ReadonlySet<string> = new Set(['PONG', 'ERROR', 'SNAPSHOT']);
+
+/** Sequence number for an outgoing envelope: ordered broadcasts take the next one (saved by the same apply); replies
+ * carry the current one. A SNAPSHOT therefore tells the client exactly where the stream stands. */
+export function envelopeSeq(s: { seq: number } | null, type: string): number {
+  if (!s) return 0;
+  if (UNORDERED_SERVER_TYPES.has(type)) return s.seq;
+  s.seq += 1;
+  return s.seq;
+}
+
 /** Per-player snapshot for RESUME: never contains other players' answers or the correct answer before reveal. */
 export function snapshotFor(s: RoomState, userId: string) {
   const q = s.plan && s.qIndex >= 0 ? s.plan.questions[s.qIndex] : null;
@@ -252,6 +268,18 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
 }
 
 // ------------------------------------------------------------------ membership
+
+/**
+ * Reconnect tickets (plan §06: reconnect within the grace period using a short-lived ticket). Only a player already in
+ * this room or match, or an expected ranked participant, may get a fresh one; a closed room issues none. A renewed
+ * ticket is therefore never a way into a lobby without the room code, invite link and block checks of /rooms/join.
+ */
+export function canRenewTicket(s: RoomState, userId: string): boolean {
+  if (s.phase === 'FINISHED' || s.phase === 'ABORTED') return false;
+  const p = s.players[userId];
+  if (p && !p.left) return true;
+  return s.kind === 'RANKED' && s.expected.includes(userId);
+}
 
 export function join(cfg: GameConfig, s0: RoomState, user: { userId: string; nickname: string }, now: number): Step {
   const s = structuredClone(s0);
@@ -353,11 +381,14 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
         questionCount: plan.questions.length,
         answerMode: s.settings.answerMode,
         startsAt: s.phaseEndsAt,
+        // fixed for the whole match and shown to players before the first question (v1.5 §03)
         rules: {
           speedEnabled: s.rules.speedEnabled,
           climax: s.rules.climaxTenths,
           baseScore: s.rules.baseScore,
           answerTimeMs: s.rules.answerTimeMs,
+          speedThresholdsMs: s.rules.speedThresholdsMs,
+          speedBonuses: s.rules.speedBonuses,
         },
         players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
       },

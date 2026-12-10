@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
@@ -11,7 +11,8 @@ export default function Ranked() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
-  const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
   const [searching, setSearching] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);

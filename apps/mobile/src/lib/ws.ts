@@ -1,10 +1,12 @@
 /**
  * Match/queue WebSocket client. The scoped ticket travels in Sec-WebSocket-Protocol (not the URL).
  * On reconnect it sends RESUME{lastSeq}; the server replies with a SNAPSHOT (never revealing answers early).
+ * Tickets live 60 s, so before each reconnect the socket asks `renew` for a fresh one (POST /v1/rooms/{id}/ticket);
+ * a refusal (not a member any more, room closed) stops reconnecting instead of retrying a dead ticket forever.
  */
 import * as Crypto from 'expo-crypto';
-import { serverClock } from './api';
-import { backoffMs, requestId, SeqTracker } from './ws.logic';
+import { ApiError, serverClock } from './api';
+import { backoffMs, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
 import type { ServerEnvelope } from './types';
 
 export type Listener = (msg: ServerEnvelope) => void;
@@ -21,6 +23,7 @@ export class MatchSocket {
     private ticket: string,
     private readonly onMessage: Listener,
     private readonly onStatus: (s: 'connecting' | 'open' | 'reconnecting' | 'closed') => void,
+    private readonly renew?: () => Promise<string>,
   ) {}
 
   connect() {
@@ -45,23 +48,47 @@ export class MatchSocket {
         const p = msg.payload as { clientTime: number };
         serverClock.sample(msg.serverTime, p.clientTime, Date.now());
       }
-      const verdict = this.seq.accept(msg.seq);
+      const verdict = this.seq.classify(msg.type, msg.seq);
       if (verdict === 'duplicate') return;
       this.onMessage(msg);
       if (verdict === 'gap') this.send('RESUME', { lastSeq: msg.seq });
     };
     ws.onclose = (ev) => {
       if (this.pingTimer) clearInterval(this.pingTimer);
-      if (this.closed || ev.code === 1000 || ev.code === 4000) {
+      // 1000 normal, 4000 replaced by a newer connection, 4003 join refused by the room (reason arrives as ERROR)
+      if (this.closed || ev.code === 1000 || ev.code === 4000 || ev.code === 4003) {
         this.onStatus('closed');
         return;
       }
       this.attempt++;
-      setTimeout(
-        () => this.connect(),
-        backoffMs(this.attempt, () => Crypto.getRandomBytes(1)[0]! / 255),
-      );
+      this.schedule();
     };
+  }
+
+  private schedule() {
+    setTimeout(
+      () => void this.reconnect(),
+      backoffMs(this.attempt, () => Crypto.getRandomBytes(1)[0]! / 255),
+    );
+  }
+
+  private async reconnect() {
+    if (this.closed) return;
+    if (this.renew) {
+      try {
+        this.ticket = await this.renew();
+      } catch (e) {
+        if (e instanceof ApiError && renewalIsFinal(e.code)) {
+          this.closed = true;
+          this.onStatus('closed');
+          return;
+        }
+        this.attempt++;
+        this.schedule();
+        return;
+      }
+    }
+    if (!this.closed) this.connect();
   }
 
   send(type: string, payload: unknown): string {

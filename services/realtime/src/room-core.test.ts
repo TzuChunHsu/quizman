@@ -4,7 +4,9 @@ import {
   answer,
   createRoomState,
   disconnect,
+  canRenewTicket,
   emote,
+  envelopeSeq,
   join,
   leave,
   nextAlarm,
@@ -277,5 +279,43 @@ describe('friend room', () => {
     expect(() => answer(cfg, s, A, msg('   '), s.qOpenedAt + 10)).toThrow(/empty/);
     s = answer(cfg, s, A, msg(' 臺北 '), s.qOpenedAt + 2000).state;
     expect(s.players[A]!.answers[0]!.correct).toBe(true);
+  });
+});
+
+describe('envelope sequence numbers', () => {
+  it('ordered broadcasts consume a seq; PONG, ERROR and SNAPSHOT replies carry the current one', () => {
+    const s = { seq: 4 };
+    expect(envelopeSeq(s, 'LOBBY')).toBe(5);
+    expect(envelopeSeq(s, 'PONG')).toBe(5);
+    expect(envelopeSeq(s, 'ERROR')).toBe(5);
+    expect(envelopeSeq(s, 'SNAPSHOT')).toBe(5);
+    expect(s.seq).toBe(5); // replies are never saved, so they must not move the persisted counter
+    expect(envelopeSeq(s, 'QUESTION')).toBe(6);
+    expect(envelopeSeq(null, 'PONG')).toBe(0); // no state loaded (room gone): no crash
+  });
+});
+
+describe('reconnect tickets', () => {
+  it('renew only for current players or expected ranked participants, never after the room closes', () => {
+    const s0 = createRoomState({
+      roomId: 'r',
+      code: null,
+      kind: 'RANKED',
+      hostId: null,
+      settings: ranked().settings,
+      releaseId: 'r1',
+      configHash: 'h',
+      seasonId: 's1',
+      expected: [A, B],
+      matchId: MATCH,
+      now: 0,
+      cfg,
+    });
+    expect(canRenewTicket(s0, B)).toBe(true); // expected but not yet connected
+    expect(canRenewTicket(s0, C)).toBe(false);
+    const s1 = join(cfg, s0, { userId: A, nickname: 'A' }, 0).state;
+    expect(canRenewTicket(s1, A)).toBe(true);
+    const closed = tick(cfg, s1, cfg.matchmaking.acceptWindowMs).state; // no-show → NO_CONTEST, room finished
+    expect(canRenewTicket(closed, A)).toBe(false);
   });
 });

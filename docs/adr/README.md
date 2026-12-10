@@ -19,3 +19,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0011](0011-expo-development-client.md)            | Expo development client for device testing                      | proposed                     |
 | [0012](0012-windows-development-auth.md)           | Windows development login                                       | proposed                     |
 | [0013](0013-v15-local-verification-owner-gates.md) | v1.5 rules and permissions under Owner review                   | proposed                     |
+| [0014](0014-idempotency-scope.md)                  | Scope of the Idempotency-Key rule (invariant 6)                 | proposed, **needs decision** |

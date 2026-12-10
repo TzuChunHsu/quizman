@@ -41,6 +41,8 @@ export interface Harness {
   deps: Deps;
   app: ReturnType<typeof createApp>;
   realtimeCalls: unknown[];
+  /** roomId → user ids the fake room Durable Object treats as members (for reconnect tickets). */
+  realtimeMembers: Map<string, Set<string>>;
   close(): Promise<void>;
 }
 
@@ -75,6 +77,7 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
   const clock = new Clock(opts.start ?? Date.parse('2026-12-10T04:00:00.000Z'));
   const rng = seededRng(`test-${name}`);
   const realtimeCalls: unknown[] = [];
+  const realtimeMembers = new Map<string, Set<string>>();
   clearConfigCache();
   const deps: Deps = {
     sql: api,
@@ -84,7 +87,13 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     secrets: SECRETS,
     environment: 'test',
     poolGate: 'warn',
-    realtime: { createRoom: async (i) => void realtimeCalls.push(i) },
+    realtime: {
+      createRoom: async (i) => void realtimeCalls.push(i),
+      memberStatus: async ({ roomId, userId }) => {
+        const member = realtimeMembers.get(roomId)?.has(userId) ?? false;
+        return { member, answerMode: member ? 'MULTIPLE_CHOICE' : null };
+      },
+    },
     realtimePublicUrl: 'ws://rt.test',
     inviteBaseUrl: 'https://invite.test',
     storeEnvironment: 'SANDBOX',
@@ -101,6 +110,7 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     deps,
     app: createApp(deps),
     realtimeCalls,
+    realtimeMembers,
     async close() {
       await api.end();
       await admin.end();

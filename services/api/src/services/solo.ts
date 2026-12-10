@@ -31,6 +31,7 @@ import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from 
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
+import { clearStaleRoomLock } from './matches';
 
 type RunState = 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
 
@@ -152,7 +153,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       levelsCleared: classic.levelsCleared,
       revivesUsed: classic.revivesUsed,
       /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
-      levelProgressCorrect: classic.levelMultTenths.length - classic.levelMultTenths.filter((m) => m === 10).length,
+      levelProgressCorrect: classic.levelCorrect ?? 0,
     },
     topic: topic && {
       answered: topic.answered,
@@ -429,9 +430,11 @@ export async function entryQuote(
     { run_id: string }[]
   >`SELECT run_id FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
   if (activeRun) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your current run first', { runId: activeRun.run_id });
+  await clearStaleRoomLock(sql, userId, now);
   const [resv] =
     await sql`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
-  if (resv) throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run');
+  if (resv)
+    throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run', { reason: 'ACTIVITY_LOCKED' });
   if (req.mode === 'TOPIC') {
     if (!req.topicId || !req.difficulty) throw new ApiError('VALIDATION_FAILED', 'topicId and difficulty are required');
     const [t] = await sql<{ answer_modes: string[]; visible_to: Date | null; visible_from: Date | null }[]>`
@@ -516,9 +519,11 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
     throw new ApiError('QUOTE_EXPIRED', 'rules changed; request a new quote');
   const cfg = active.config;
   assertModeEnabled(cfg, q.mode, q.answer_mode);
+  await clearStaleRoomLock(tx, userId, now);
   const [resv] =
     await tx`SELECT kind FROM game.activity_reservations WHERE user_id = ${userId} AND expires_at > ${new Date(now)}`;
-  if (resv) throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run');
+  if (resv)
+    throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run', { reason: 'ACTIVITY_LOCKED' });
 
   const runId = newId();
   const ruleset = await rulesetId(q.mode === 'CLASSIC' ? 'classic' : 'topic', q.answer_mode, cfg);
@@ -718,7 +723,6 @@ export async function revive(
   userId: string,
   runId: string,
   expectedRevision: number,
-  price: number,
 ) {
   assertFlag(flagsCfg, 'revive');
   let run = await lockRun(tx, runId, userId);
@@ -729,9 +733,8 @@ export async function revive(
       state: run.state,
     });
   if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
+  // price = f(pinned release, revivesUsed); the revision check above guarantees it equals the price shown
   const r = applyClassicRevive(cfg.classic, run.engine_state);
-  if (r.price !== price)
-    throw new ApiError('PRICE_CHANGED', 'revive price differs from the displayed price', { price: r.price });
   // debit and run-state change in ONE transaction (plan §02)
   await debit(tx, userId, 'gems', r.price, {
     sourceType: 'REVIVE',

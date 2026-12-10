@@ -5,7 +5,7 @@
 import { serve } from '@hono/node-server';
 import { createLocalAuth } from './dev/local-auth';
 import { createApp } from './app';
-import { depsFromEnv, type EnvBindings } from './env';
+import { depsFromEnv, signedRealtimeClient, type EnvBindings } from './env';
 import { runScheduled } from './jobs/tasks';
 
 const env = process.env as unknown as EnvBindings;
@@ -28,26 +28,15 @@ if (process.env.DEV_LOCAL_ACCOUNTS) {
 const deps = depsFromEnv(
   { ...env, ENVIRONMENT: environment },
   {
-    realtime: {
-      async createRoom(input) {
+    realtime: signedRealtimeClient(
+      (path, init) => {
         const url = process.env.REALTIME_INTERNAL_URL;
         if (!url) throw new Error('REALTIME_INTERNAL_URL not set');
-        const { signRequest } = await import('@ka/shared');
-        const body = JSON.stringify(input);
-        const path = `/internal/rooms/${input.roomId}/init`;
-        const ts = Date.now();
-        const res = await fetch(url + path, {
-          method: 'POST',
-          body,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-KA-Timestamp': String(ts),
-            'X-KA-Signature': await signRequest(env.SERVICE_SIGNING_SECRET!, 'POST', path, body, ts),
-          },
-        });
-        if (!res.ok) throw new Error(`realtime init failed ${res.status}`);
+        return fetch(url + path, init);
       },
-    },
+      env.SERVICE_SIGNING_SECRET!,
+      () => Date.now(),
+    ),
   },
 );
 const port = Number(process.env.PORT ?? 8787);

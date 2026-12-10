@@ -67,11 +67,47 @@ describe('rooms', () => {
       body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
     });
     expect(q.body.error?.code).toBe('CONFLICT');
+    expect(q.body.error?.details).toMatchObject({ reason: 'ACTIVITY_LOCKED' }); // the app explains the lock
+    // once the room is closed its lock is stale: the player is free again without waiting for the lock's TTL
+    await h.admin`UPDATE game.rooms SET status = 'CLOSED' WHERE room_id = ${created.body.data.roomId}`;
+    const free = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: await token(h, guest),
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(free.status, JSON.stringify(free.body.error)).toBe(201); // a closed room no longer locks the player
+    await h.admin`UPDATE game.rooms SET status = 'OPEN' WHERE room_id = ${created.body.data.roomId}`;
     const wrongInvite = await call(h, 'POST', '/v1/rooms/join', {
       token: await token(h, uid()),
       body: { code: created.body.data.code, inviteToken: 'nope' },
     });
     expect(wrongInvite.body.error?.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('reconnect tickets', () => {
+  it('renews a 60 s ticket only for players the room itself lists as members', async () => {
+    const roomId = '00000000-0000-4000-8000-0000000000aa';
+    const member = uid();
+    const outsider = uid();
+    h.realtimeMembers.set(roomId, new Set([member]));
+
+    const ok = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, { token: await token(h, member) });
+    expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
+    expect(ok.body.data.ws.url).toBe(`ws://rt.test/rooms/${roomId}/ws`);
+    const claims = await verifyToken<{ sub: string; kind: string; ref: string; exp: number }>(
+      SECRETS.ticket,
+      ok.body.data.ws.ticket,
+      h.clock.now(),
+    );
+    expect(claims).toMatchObject({ sub: member, kind: 'ROOM', ref: roomId });
+    expect(claims!.exp - h.clock.now()).toBe(60_000);
+
+    const no = await call(h, 'POST', `/v1/rooms/${roomId}/ticket`, { token: await token(h, outsider) });
+    expect(no.body.error?.code).toBe('FORBIDDEN');
+    expect(no.body.data).toBeNull(); // no ticket
+
+    const bad = await call(h, 'POST', '/v1/rooms/not-a-uuid/ticket', { token: await token(h, member) });
+    expect(bad.body.error?.code).toBe('VALIDATION_FAILED');
   });
 });
 

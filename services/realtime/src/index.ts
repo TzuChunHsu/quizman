@@ -59,6 +59,24 @@ export default {
       return stub.fetch(new Request('https://mm/ws', { headers }));
     }
 
+    const member = /^\/internal\/rooms\/([0-9a-f-]{36})\/member$/.exec(url.pathname);
+    if (member && req.method === 'POST') {
+      const body = await req.text();
+      const ok = await verifySignedRequest(
+        env.SERVICE_SIGNING_SECRET,
+        'POST',
+        url.pathname,
+        body,
+        Number(req.headers.get('X-KA-Timestamp')),
+        req.headers.get('X-KA-Signature') ?? '',
+        Date.now(),
+      );
+      if (!ok) return new Response('invalid signature', { status: 401 });
+      const { userId } = JSON.parse(body) as { userId: string };
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(member[1]!));
+      return stub.fetch(new Request('https://room/member', { method: 'POST', body: JSON.stringify({ userId }) }));
+    }
+
     const init = /^\/internal\/rooms\/([0-9a-f-]{36})\/init$/.exec(url.pathname);
     if (init && req.method === 'POST') {
       const body = await req.text();

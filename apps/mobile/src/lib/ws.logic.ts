@@ -7,8 +7,25 @@ export function backoffMs(attempt: number, jitter: () => number): number {
 }
 
 /** Tracks the last applied server seq: drops duplicates/out-of-date envelopes, reports gaps (→ RESUME). */
+/**
+ * Server replies outside the ordered stream (room: PONG, ERROR; matchmaker queue: QUEUE_STATUS, MATCH_FOUND). They
+ * never consume a sequence number, so they bypass duplicate/gap detection. Mirrors UNORDERED_SERVER_TYPES in
+ * services/realtime/src/room-core.ts.
+ */
+export const UNORDERED_TYPES: ReadonlySet<string> = new Set(['PONG', 'ERROR', 'QUEUE_STATUS', 'MATCH_FOUND']);
+
 export class SeqTracker {
   lastSeq = 0;
+
+  /** What to do with an inbound envelope. A SNAPSHOT is the full state at its seq, so it re-bases the stream. */
+  classify(type: string, seq: number): 'apply' | 'duplicate' | 'gap' {
+    if (UNORDERED_TYPES.has(type)) return 'apply';
+    if (type === 'SNAPSHOT') {
+      this.lastSeq = seq;
+      return 'apply';
+    }
+    return this.accept(seq);
+  }
 
   accept(seq: number): 'apply' | 'duplicate' | 'gap' {
     if (seq <= this.lastSeq) return 'duplicate';
@@ -25,4 +42,39 @@ export class SeqTracker {
 /** Client request ids: 8–64 chars [A-Za-z0-9_-]. */
 export function requestId(uuid: string): string {
   return uuid.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+}
+
+/** Room/match ERROR messages are developer English from the realtime service; players see Chinese. */
+const ROOM_ERROR_BY_MESSAGE: [RegExp, string][] = [
+  [/^need at least (\d+) players/, '至少需要 $1 位玩家才能開始。'],
+  [/^everyone must be ready/, '還有人沒按「準備」。'],
+  [/^only the host can start/, '只有房主可以開始。'],
+  [/^(cannot start now|match already started)/, '比賽已經開始了。'],
+  [/^room is full/, '房間已滿。'],
+  [/^room is closed/, '房間已關閉。'],
+  [/^(deadline passed|no open question|stale question)/, '這題已經結束。'],
+  [/^emote (limit reached|cooldown)/, '表情送太快了，稍等一下。'],
+  [/^emotes are disabled/, '表情功能暫時關閉。'],
+];
+const ROOM_ERROR_BY_CODE: Record<string, string> = {
+  POOL_UNAVAILABLE: '題庫暫時不足，這一局無法開始。',
+  FORBIDDEN: '你不在這個房間裡。',
+  RATE_LIMITED: '操作太頻繁，請稍後。',
+  VALIDATION_FAILED: '訊息格式不符，請更新 App。',
+  ANSWER_MODE_MISMATCH: '作答方式不符，請更新 App。',
+  INVALID_ANSWER_PAYLOAD: '答案格式不正確。',
+};
+
+export function roomErrorText(code: string, message: string): string {
+  if (code === 'POOL_UNAVAILABLE') return ROOM_ERROR_BY_CODE.POOL_UNAVAILABLE!;
+  for (const [re, text] of ROOM_ERROR_BY_MESSAGE) {
+    const m = re.exec(message);
+    if (m) return text.replace('$1', m[1] ?? '');
+  }
+  return ROOM_ERROR_BY_CODE[code] ?? '操作無法完成，請再試一次。';
+}
+
+/** A refused ticket renewal (no longer a member, room closed, banned…) ends reconnecting; transient trouble retries. */
+export function renewalIsFinal(code: string): boolean {
+  return !['NETWORK', 'RATE_LIMITED', 'TEMPORARY_UNAVAILABLE', 'INTERNAL', 'MAINTENANCE'].includes(code);
 }
