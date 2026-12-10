@@ -1,0 +1,158 @@
+/**
+ * Question authoring validator (plan §05.3 題庫品質, T09-*). Runs before import into the CMS and again in CI:
+ *  - structure (zod), MC = exactly 4 distinct options with exactly 1 correct
+ *  - text keys: canonical/aliases/negatives collision gate with the same matcher the server uses
+ *  - source/licence/reviewer/verification present; volatile facts need a recent verification date
+ *  - duplicate & near-duplicate prompts (normalised exact + character-bigram Jaccard), shared fact families
+ *  - balance report per category × difficulty × answer mode
+ * It never marks anything as verified: verification is a human review step recorded in the CMS.
+ */
+import { normalizeAnswer, PROFILES, validateAnswerKey } from '@ka/game-engine';
+import { z } from 'zod';
+
+export const AuthoringQuestionZ = z.strictObject({
+  key: z.string().min(1).max(64), // author-side stable key
+  factFamily: z.string().min(1).max(64),
+  category: z.enum(['life', 'geography', 'science', 'history_culture', 'entertainment', 'sports', 'technology']),
+  topics: z.array(z.string().min(1)).default([]),
+  difficulty: z.enum(['EASY', 'NORMAL', 'HARD']),
+  prompt: z.string().min(4).max(300),
+  explanation: z.string().min(1).max(600),
+  source: z.strictObject({ text: z.string().min(1).max(300), url: z.string().url().startsWith('https://').optional() }),
+  license: z.string().min(1).max(100),
+  volatile: z.boolean().default(false),
+  verifiedAt: z.string().nullable().default(null),
+  reviewer: z.string().nullable().default(null),
+  mc: z
+    .strictObject({
+      options: z.array(z.string().min(1).max(120)).length(4),
+      correctIndex: z.number().int().min(0).max(3),
+    })
+    .optional(),
+  text: z
+    .strictObject({
+      canonical: z.string().min(1).max(64),
+      aliases: z.array(z.string().min(1).max(64)).max(30).default([]),
+      negatives: z.array(z.string().min(1).max(64)).max(50).default([]),
+      profile: z.string().default('default-v1'),
+    })
+    .optional(),
+  rankedEligible: z.boolean().default(false),
+});
+export type AuthoringQuestion = z.infer<typeof AuthoringQuestionZ>;
+
+export interface Issue {
+  key: string;
+  level: 'error' | 'warning';
+  message: string;
+}
+
+const norm = (s: string) => normalizeAnswer(s, PROFILES['default-v1']!).replace(/\s+/g, '');
+function bigrams(s: string): Set<string> {
+  const n = norm(s);
+  const out = new Set<string>();
+  for (let i = 0; i < n.length - 1; i++) out.add(n.slice(i, i + 2));
+  return out;
+}
+export function jaccard(a: string, b: string): number {
+  const A = bigrams(a);
+  const B = bigrams(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+export function validateBank(
+  raw: unknown[],
+  opts: { now: number; volatileDays: number; stableDays: number; nearDupThreshold?: number },
+) {
+  const issues: Issue[] = [];
+  const ok: AuthoringQuestion[] = [];
+  raw.forEach((r, i) => {
+    const p = AuthoringQuestionZ.safeParse(r);
+    if (!p.success) {
+      issues.push({
+        key: (r as { key?: string })?.key ?? `#${i}`,
+        level: 'error',
+        message: p.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; '),
+      });
+      return;
+    }
+    const q = p.data;
+    if (!q.mc && !q.text) issues.push({ key: q.key, level: 'error', message: 'needs an MC and/or TEXT variant' });
+    if (q.mc) {
+      const texts = q.mc.options.map((o) => norm(o));
+      if (new Set(texts).size !== 4)
+        issues.push({ key: q.key, level: 'error', message: 'MC options must be 4 distinct answers' });
+    }
+    if (q.text) {
+      for (const it of validateAnswerKey({
+        canonical: q.text.canonical,
+        aliases: q.text.aliases,
+        negatives: q.text.negatives,
+        profileId: q.text.profile,
+      }))
+        issues.push({ key: q.key, level: 'error', message: `text key: ${it.code} (${it.value})` });
+      if (norm(q.prompt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
+        issues.push({ key: q.key, level: 'error', message: 'prompt contains the answer' });
+    }
+    if (
+      q.mc &&
+      q.text &&
+      norm(q.mc.options[q.mc.correctIndex]!) !== norm(q.text.canonical) &&
+      !q.text.aliases.some((a) => norm(a) === norm(q.mc!.options[q.mc!.correctIndex]!))
+    ) {
+      issues.push({
+        key: q.key,
+        level: 'warning',
+        message: 'MC correct option differs from the text canonical answer — check both describe the same fact',
+      });
+    }
+    if (!q.verifiedAt || !q.reviewer)
+      issues.push({
+        key: q.key,
+        level: 'warning',
+        message: 'UNVERIFIED: needs human fact-check + reviewer before approval',
+      });
+    else {
+      const ageDays = (opts.now - Date.parse(q.verifiedAt)) / 86_400_000;
+      const maxAge = q.volatile ? opts.volatileDays : opts.stableDays;
+      if (ageDays > maxAge)
+        issues.push({
+          key: q.key,
+          level: 'warning',
+          message: `verification is ${Math.floor(ageDays)} days old (max ${maxAge})`,
+        });
+    }
+    ok.push(q);
+  });
+  // duplicates
+  const seen = new Map<string, string>();
+  for (const q of ok) {
+    const n = norm(q.prompt);
+    const prev = seen.get(n);
+    if (prev) issues.push({ key: q.key, level: 'error', message: `duplicate prompt of ${prev}` });
+    else seen.set(n, q.key);
+  }
+  const th = opts.nearDupThreshold ?? 0.8;
+  for (let i = 0; i < ok.length; i++)
+    for (let j = i + 1; j < ok.length; j++) {
+      const a = ok[i]!;
+      const b = ok[j]!;
+      if (a.factFamily === b.factFamily) continue;
+      const s = jaccard(a.prompt, b.prompt);
+      if (s >= th && norm(a.prompt) !== norm(b.prompt))
+        issues.push({
+          key: b.key,
+          level: 'warning',
+          message: `near-duplicate of ${a.key} (similarity ${s.toFixed(2)}) — same fact? use one fact family`,
+        });
+    }
+  // balance
+  const balance: Record<string, number> = {};
+  for (const q of ok)
+    for (const m of [q.mc && 'MC', q.text && 'TEXT'].filter(Boolean))
+      balance[`${q.category}/${q.difficulty}/${m}`] = (balance[`${q.category}/${q.difficulty}/${m}`] ?? 0) + 1;
+  return { questions: ok, issues, balance, errors: issues.filter((x) => x.level === 'error').length };
+}

@@ -234,4 +234,36 @@ describe('solo topic', () => {
     expect(ok.body.data.correct).toBe(true);
     expect(ok.body.data.reveal.officialAnswer).toBe(`代號${codeOf(q)}`);
   });
+
+  it("another user cannot read, advance, answer or cancel someone else's run (IDOR)", async () => {
+    const owner = await token(h, uid());
+    const other = await token(h, uid());
+    const run = await start(owner, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    const base = `/v1/solo/runs/${run.runId}`;
+    expect((await call(h, 'GET', base, { token: other })).status).toBe(404);
+    const next = await call(h, 'POST', `${base}/next`, {
+      token: other,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('n'),
+    });
+    expect(next.status).toBe(404);
+    const ans = await call(h, 'POST', `${base}/answers`, {
+      token: other,
+      body: {
+        questionId: uid(),
+        variantId: uid(),
+        requestId: idemKey('req'),
+        answerMode: 'MULTIPLE_CHOICE',
+        optionId: 'a',
+        expectedRevision: run.revision,
+      },
+      idem: idemKey('a'),
+    });
+    expect(ans.status).toBe(404);
+    expect((await call(h, 'POST', `${base}/cancel`, { token: other, body: {}, idem: idemKey('c') })).status).toBe(404);
+    // the owner's run is untouched
+    const mine = await call(h, 'GET', base, { token: owner });
+    expect(mine.status).toBe(200);
+    expect(mine.body.data.run.revision).toBe(run.revision);
+  });
 });

@@ -3,7 +3,7 @@ import { ApiError, type ErrorCode } from '@ka/shared';
 import type { z } from 'zod';
 import type { AppEnv } from '../app';
 
-export function ok<T>(c: Context<AppEnv>, data: T, status = 200, headers: Record<string, string> = {}) {
+export function ok<T>(c: Context<AppEnv>, data: T, status = 200, headers: Record<string, string> = {}): Response {
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
   return c.json(
     { data, error: null, request_id: c.get('requestId'), server_time: new Date(c.get('deps').now()).toISOString() },

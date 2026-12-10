@@ -1,0 +1,25 @@
+# Redemption codes — P1 design only
+
+**Not implemented and not reachable.** There is no route, screen, table or job for custom codes. `flags.customRedeem`
+defaults to `false`. Launching this requires the policy gate below and Owner approval (plan T00-11, T02B-07).
+
+## Policy gate (must be answered first)
+
+- Apple App Review 3.1.1: content unlocked by a code must not bypass in-app purchase for digital goods. Prefer
+  **platform offer codes** (App Store offer codes, Google Play promo codes) for anything a player would otherwise buy;
+  they arrive through RevenueCat like a purchase. `officialOffers` in a release already lists such campaigns.
+- Self-issued free codes (e.g. event gifts of coins or cosmetics) only if the gate matrix by platform, region, age and
+  tax says yes, and only disclosed to the reviewers. When in doubt, keep the feature off.
+
+## Design (for T02B-07 if approved)
+
+- Tables: `economy.redeem_campaigns` (budget, per-user limit, total limit, starts/ends, status), `redeem_codes`
+  (HMAC-SHA256 of the normalised code, never the plain code), `redeem_counters`, `redemptions` (unique
+  `(campaign, user)` and `(code_hash)` for single-use codes).
+- Codes: Web Crypto CSPRNG, 16 chars from the unambiguous alphabet plus a check character; shown once at generation.
+- Redeem = one transaction: lock campaign row → check status, window, budget, counters → insert redemption (unique) →
+  ledger credit with `source_type=REDEEM, source_id=redemption id` → audit. Idempotency key required.
+- Abuse: per-user and per-IP rate limits, guests excluded, lockout after repeated invalid attempts, pause switch that
+  wins every race (status re-checked under the lock).
+- Tests required before launch: 100/1,000 concurrent redemptions of one code and one campaign, budget exhaustion,
+  pause race, response loss and retry; zero over-issuance.

@@ -1,0 +1,225 @@
+// Pure manifest builder (no Directus imports) — unit tested with node:test.
+// IDs of immutable game rows are DERIVED from content hashes, so editing an approved question always yields a new
+// version id instead of mutating a published one.
+import { createHash, createHmac } from 'node:crypto';
+
+export function canonicalJson(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  const keys = Object.keys(v)
+    .filter((k) => v[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
+}
+export const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+
+/** Deterministic RFC-4122-shaped UUID (v4 layout) from a name — stable across publishes for identical content. */
+export function derivedUuid(...parts) {
+  const h = sha256(parts.join('|'));
+  const v = (parseInt(h[16], 16) & 0x3) | 0x8;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+const iso = (d) => (d ? new Date(d).toISOString() : undefined);
+const clean = (o) => JSON.parse(JSON.stringify(o)); // drops undefined
+
+/** cms = { topics, questions, prompts, variants, options, media, shopItems, skus, announcements, offers, cfg: {group: overrides} } */
+export function buildManifest(cms, release) {
+  const approvedQ = cms.questions.filter((q) => q.status === 'approved');
+  const mediaById = new Map(cms.media.filter((m) => m.status === 'approved').map((m) => [m.id, m]));
+  const usedMedia = new Map();
+  const variantIdMap = new Map(); // cms variant id → derived immutable variant id
+  const questions = [];
+  for (const q of approvedQ) {
+    const prompts = cms.prompts.filter((p) => p.question === q.id);
+    const variants = cms.variants.filter((v) => v.question === q.id);
+    if (!prompts.length || !variants.length) continue;
+    const qvid = derivedUuid(
+      'qv',
+      q.id,
+      q.version,
+      sha256(canonicalJson({ e: q.explanation, s: q.source_text, u: q.source_url, l: q.license })),
+    );
+    const promptIdMap = new Map();
+    const outPrompts = prompts.map((p) => {
+      const media = p.media ? mediaById.get(p.media) : undefined;
+      if (media) usedMedia.set(media.id, media);
+      const pvid = derivedUuid(
+        'pv',
+        p.id,
+        sha256(canonicalJson({ t: p.type, x: p.text, m: media?.sha256, i: p.instruction_key })),
+      );
+      promptIdMap.set(p.id, pvid);
+      return clean({
+        promptVersionId: pvid,
+        type: p.type,
+        text: p.text || undefined,
+        mediaVersionId: media ? derivedUuid('mv', media.id, media.sha256) : undefined,
+        instructionKey: p.instruction_key || undefined,
+      });
+    });
+    const outVariants = variants.map((v) => {
+      const opts = cms.options
+        .filter((o) => o.variant === v.id)
+        .sort((a, b) => a.option_key.localeCompare(b.option_key));
+      const key =
+        v.answer_mode === 'MULTIPLE_CHOICE'
+          ? { options: opts.map((o) => ({ id: o.option_key, text: o.text, correct: !!o.correct })) }
+          : {
+              text: clean({
+                canonical: v.canonical,
+                aliases: v.aliases ?? [],
+                negatives: v.negatives ?? [],
+                profile: v.profile ?? 'default-v1',
+                categoryLabel: v.category_label || undefined,
+                lengthHint: v.length_hint || undefined,
+              }),
+            };
+      const vid = derivedUuid(
+        'var',
+        v.id,
+        sha256(canonicalJson({ ...key, d: v.difficulty, r: !!v.ranked_eligible, p: promptIdMap.get(v.prompt) })),
+      );
+      variantIdMap.set(v.id, vid);
+      return {
+        variantId: vid,
+        promptVersionId: promptIdMap.get(v.prompt),
+        answerMode: v.answer_mode,
+        difficulty: v.difficulty,
+        rankedEligible: !!v.ranked_eligible,
+        ...key,
+      };
+    });
+    questions.push(
+      clean({
+        questionVersionId: qvid,
+        questionId: q.id,
+        version: q.version,
+        factFamilyId: q.fact_family_id,
+        category: q.category,
+        locale: q.locale,
+        region: q.region,
+        explanation: q.explanation,
+        source: clean({ text: q.source_text, url: q.source_url || undefined }),
+        license: q.license,
+        verifiedAt: iso(q.verified_at),
+        reviewer: q.reviewer,
+        validFrom: iso(q.valid_from),
+        validTo: iso(q.valid_to),
+        prompts: outPrompts,
+        variants: outVariants,
+      }),
+    );
+  }
+  const topics = cms.topics
+    .filter((t) => t.status === 'approved')
+    .map((t) => {
+      const qIds = new Set(approvedQ.filter((q) => (q.topics ?? []).includes(t.id)).map((q) => q.id));
+      const variantIds = cms.variants
+        .filter((v) => qIds.has(v.question) && variantIdMap.has(v.id))
+        .map((v) => variantIdMap.get(v.id));
+      return clean({
+        topicId: t.id,
+        slug: t.slug,
+        name: t.name,
+        description: t.description ?? '',
+        category: t.category,
+        sort: t.sort ?? 0,
+        answerModes: t.answer_modes,
+        tags: t.tags ?? [],
+        visibleFrom: iso(t.visible_from),
+        visibleTo: iso(t.visible_to),
+        variantIds,
+      });
+    });
+  const config = {};
+  for (const [group, overrides] of Object.entries(cms.cfg ?? {}))
+    if (overrides && Object.keys(overrides).length) config[group] = overrides;
+  return clean({
+    releaseId: release.release_id,
+    seq: release.seq,
+    schemaVersion: 1,
+    createdAt: new Date(release.now ?? Date.now()).toISOString(),
+    approvedBy: release.approvals,
+    config,
+    media: [...usedMedia.values()].map((m) => ({
+      mediaVersionId: derivedUuid('mv', m.id, m.sha256),
+      objectKey: m.object_key,
+      sha256: m.sha256,
+      mime: m.mime,
+      width: m.width,
+      height: m.height,
+      bytes: m.bytes,
+      alt: m.alt ?? '',
+      rightsRef: m.rights_ref,
+    })),
+    questions,
+    topics,
+    shopItems: cms.shopItems
+      .filter((s) => s.status === 'approved')
+      .map((s) =>
+        clean({
+          itemId: s.id,
+          type: s.type,
+          name: s.name,
+          description: s.description ?? '',
+          rarity: s.rarity,
+          currency: s.currency || undefined,
+          price: s.price || undefined,
+          priceVersion: s.price_version ?? 1,
+          assetId: s.asset_id,
+          sort: s.sort ?? 0,
+          availableFrom: iso(s.available_from),
+          availableTo: iso(s.available_to),
+          isDefault: !!s.is_default,
+          bundleItems: s.bundle_items ?? [],
+        }),
+      ),
+    storeSkus: cms.skus.map((k) => ({
+      platform: k.platform,
+      productId: k.product_id,
+      gems: k.gems,
+      visible: k.visible !== false,
+    })),
+    announcements: cms.announcements
+      .filter((a) => a.status === 'approved')
+      .map((a) =>
+        clean({
+          announcementId: a.id,
+          title: a.title,
+          body: a.body,
+          startsAt: iso(a.starts_at),
+          endsAt: iso(a.ends_at),
+          linkUrl: a.link_url || undefined,
+        }),
+      ),
+    officialOffers: cms.offers.map((o) =>
+      clean({
+        offerId: o.id,
+        platform: o.platform,
+        productId: o.product_id,
+        displayName: o.display_name,
+        startsAt: iso(o.starts_at),
+        endsAt: iso(o.ends_at),
+      }),
+    ),
+    tutorialVariantIds: [],
+  });
+}
+
+// Must include every registry group with highRisk: true (checked by `pnpm config:coverage`). 'shop' is stricter by choice.
+export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop', 'flags'];
+
+/** Approvals: distinct users, never the creator; high-risk config changes need two. */
+export function approvalProblem(release, cfgGroupsChanged, minApprovals) {
+  const approvers = [...new Set(release.approvals ?? [])].filter((u) => u !== release.user_created);
+  const need = Math.max(minApprovals, cfgGroupsChanged.some((g) => HIGH_RISK.includes(g)) ? 2 : 1);
+  return approvers.length >= need
+    ? null
+    : `needs ${need} approval(s) from users other than the creator (has ${approvers.length})`;
+}
+
+export function signRequest(secret, method, path, body, ts) {
+  const bodyHash = sha256(body);
+  return createHmac('sha256', secret).update(`${ts}.${method.toUpperCase()}.${path}.${bodyHash}`).digest('hex');
+}

@@ -1,0 +1,1891 @@
+[
+  {
+    "collection": "ka_topics",
+    "meta": {
+      "note": "主題（跨分類題目集合）",
+      "singleton": false,
+      "icon": "topic",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_topics"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "slug",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "name",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "category",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "answer_modes",
+        "type": "json",
+        "meta": {
+          "required": true,
+          "note": "MULTIPLE_CHOICE / TEXT_ENTRY"
+        },
+        "schema": {}
+      },
+      {
+        "field": "tags",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "visible_from",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "visible_to",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "draft",
+                "value": "draft"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "archived",
+                "value": "archived"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_questions",
+    "meta": {
+      "note": "題目（canonical question_id；修改已核准題目會產生新版本）",
+      "singleton": false,
+      "icon": "quiz",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_questions"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "version",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {
+          "default_value": 1
+        }
+      },
+      {
+        "field": "fact_family_id",
+        "type": "uuid",
+        "meta": {
+          "required": true,
+          "note": "同一事實的所有變體共用"
+        },
+        "schema": {}
+      },
+      {
+        "field": "category",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "life",
+                "value": "life"
+              },
+              {
+                "text": "geography",
+                "value": "geography"
+              },
+              {
+                "text": "science",
+                "value": "science"
+              },
+              {
+                "text": "history_culture",
+                "value": "history_culture"
+              },
+              {
+                "text": "entertainment",
+                "value": "entertainment"
+              },
+              {
+                "text": "sports",
+                "value": "sports"
+              },
+              {
+                "text": "technology",
+                "value": "technology"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "locale",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {
+          "default_value": "zh-TW"
+        }
+      },
+      {
+        "field": "region",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {
+          "default_value": "TW"
+        }
+      },
+      {
+        "field": "explanation",
+        "type": "text",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_text",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_url",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "https:// only"
+        },
+        "schema": {}
+      },
+      {
+        "field": "license",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "verified_at",
+        "type": "timestamp",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "reviewer",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "volatile",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "時效性題目：較短的重新驗證週期"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "valid_from",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "valid_to",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "topics",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "topic ids (M2M simplified)"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "draft",
+                "value": "draft"
+              },
+              {
+                "text": "in_review",
+                "value": "in_review"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "retired",
+                "value": "retired"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_prompts",
+    "meta": {
+      "note": "題幹版本（文字/圖片/圖文）",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_prompts"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "question",
+        "type": "uuid",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "type",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "TEXT",
+                "value": "TEXT"
+              },
+              {
+                "text": "IMAGE",
+                "value": "IMAGE"
+              },
+              {
+                "text": "IMAGE_TEXT",
+                "value": "IMAGE_TEXT"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "text",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "media",
+        "type": "uuid",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "instruction_key",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_variants",
+    "meta": {
+      "note": "作答變體（選擇/填空；答案鍵只在伺服器）",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_variants"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "question",
+        "type": "uuid",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "prompt",
+        "type": "uuid",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "answer_mode",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "MULTIPLE_CHOICE",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "TEXT_ENTRY",
+                "value": "TEXT_ENTRY"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "difficulty",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "EASY",
+                "value": "EASY"
+              },
+              {
+                "text": "NORMAL",
+                "value": "NORMAL"
+              },
+              {
+                "text": "HARD",
+                "value": "HARD"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "ranked_eligible",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "canonical",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "填空正解"
+        },
+        "schema": {}
+      },
+      {
+        "field": "aliases",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "人工審核的同義答案"
+        },
+        "schema": {}
+      },
+      {
+        "field": "negatives",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "必須判錯的近似答案"
+        },
+        "schema": {}
+      },
+      {
+        "field": "profile",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": "default-v1"
+        }
+      },
+      {
+        "field": "category_label",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "length_hint",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_options",
+    "meta": {
+      "note": "選擇題選項（恰 4 個、恰 1 個正確）",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_options"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "variant",
+        "type": "uuid",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "option_key",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "text",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "correct",
+        "type": "boolean",
+        "meta": {
+          "required": true
+        },
+        "schema": {
+          "default_value": false
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_media",
+    "meta": {
+      "note": "媒體（內容雜湊檔名；alt 不可洩漏答案；需授權紀錄）",
+      "singleton": false,
+      "icon": "image",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_media"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "object_key",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "sha256",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "mime",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "width",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "height",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "bytes",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "alt",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "rights_ref",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "pending",
+                "value": "pending"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "rejected",
+                "value": "rejected"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "pending"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_shop_items",
+    "meta": {
+      "note": "商城外觀物品",
+      "singleton": false,
+      "icon": "storefront",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_shop_items"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "type",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "name",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "rarity",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "common",
+                "value": "common"
+              },
+              {
+                "text": "rare",
+                "value": "rare"
+              },
+              {
+                "text": "epic",
+                "value": "epic"
+              },
+              {
+                "text": "legendary",
+                "value": "legendary"
+              },
+              {
+                "text": "limited",
+                "value": "limited"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "currency",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "options": {
+            "choices": [
+              {
+                "text": "coins",
+                "value": "coins"
+              },
+              {
+                "text": "gems",
+                "value": "gems"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "price",
+        "type": "integer",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "price_version",
+        "type": "integer",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": 1
+        }
+      },
+      {
+        "field": "asset_id",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "available_from",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "available_to",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "is_default",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "bundle_items",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "draft",
+                "value": "draft"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "retired",
+                "value": "retired"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_store_skus",
+    "meta": {
+      "note": "平台 SKU → 鑽石（已上架的對應不可改，只能新增）",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_store_skus"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "platform",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "app_store",
+                "value": "app_store"
+              },
+              {
+                "text": "play_store",
+                "value": "play_store"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "product_id",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "visible",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": true
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_announcements",
+    "meta": {
+      "note": "公告",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_announcements"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "body",
+        "type": "text",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "link_url",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "draft",
+                "value": "draft"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "archived",
+                "value": "archived"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_official_offers",
+    "meta": {
+      "note": "官方平台優惠（只導向平台兌換頁）",
+      "singleton": false,
+      "icon": "article",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_official_offers"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "platform",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "product_id",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "display_name",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_releases",
+    "meta": {
+      "note": "發布單：草稿→審核→核准（簽章送 API）→已發布/失敗",
+      "singleton": false,
+      "icon": "publish",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_releases"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "release_id",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "seq",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "notes",
+        "type": "text",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "activate",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": true
+        }
+      },
+      {
+        "field": "expected_active",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "CAS：目前生效的 release id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "publish_result",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "manifest_hash",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "draft",
+                "value": "draft"
+              },
+              {
+                "text": "in_review",
+                "value": "in_review"
+              },
+              {
+                "text": "approved",
+                "value": "approved"
+              },
+              {
+                "text": "published",
+                "value": "published"
+              },
+              {
+                "text": "failed",
+                "value": "failed"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "建立者（Directus 自動填入，不可修改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_updated",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-updated"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "最後修改者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true,
+          "note": "建立時間（Directus 自動填入；作為 manifest createdAt，確保重送時 hash 不變）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_release_approvals",
+    "meta": {
+      "note": "發布核准紀錄：每列一位核准者。核准者身分由 Directus 自動填入（不可由表單指定），且不得為發布單建立者。",
+      "icon": "verified",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ka_release_approvals"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "integer",
+        "meta": {
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": true
+        }
+      },
+      {
+        "field": "release",
+        "type": "uuid",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown-m2o",
+          "note": "ka_releases.id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "comment",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "核准者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_config",
+    "meta": {
+      "note": "遊戲設定覆寫：每個設定群組一列（group 為主鍵）。只填要覆寫的鍵；發布時由伺服器 schema 驗證。",
+      "icon": "tune",
+      "singleton": false,
+      "group": null,
+      "sort_field": null
+    },
+    "schema": {
+      "name": "ka_config"
+    },
+    "fields": [
+      {
+        "field": "group",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "global",
+                "value": "global"
+              },
+              {
+                "text": "classic",
+                "value": "classic"
+              },
+              {
+                "text": "topic",
+                "value": "topic"
+              },
+              {
+                "text": "pvp",
+                "value": "pvp"
+              },
+              {
+                "text": "room",
+                "value": "room"
+              },
+              {
+                "text": "matchmaking",
+                "value": "matchmaking"
+              },
+              {
+                "text": "ranked",
+                "value": "ranked"
+              },
+              {
+                "text": "rating",
+                "value": "rating"
+              },
+              {
+                "text": "tiers",
+                "value": "tiers"
+              },
+              {
+                "text": "xp",
+                "value": "xp"
+              },
+              {
+                "text": "rewards",
+                "value": "rewards"
+              },
+              {
+                "text": "credits",
+                "value": "credits"
+              },
+              {
+                "text": "pool",
+                "value": "pool"
+              },
+              {
+                "text": "text",
+                "value": "text"
+              },
+              {
+                "text": "shop",
+                "value": "shop"
+              },
+              {
+                "text": "emotes",
+                "value": "emotes"
+              },
+              {
+                "text": "user",
+                "value": "user"
+              },
+              {
+                "text": "leaderboard",
+                "value": "leaderboard"
+              },
+              {
+                "text": "flags",
+                "value": "flags"
+              },
+              {
+                "text": "resources",
+                "value": "resources"
+              },
+              {
+                "text": "ui",
+                "value": "ui"
+              },
+              {
+                "text": "presentation",
+                "value": "presentation"
+              },
+              {
+                "text": "ops",
+                "value": "ops"
+              }
+            ]
+          },
+          "note": "設定群組（見 docs/CONFIG_REGISTRY.md）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "length": 64,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "overrides",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "input-code",
+          "options": {
+            "language": "json"
+          },
+          "note": "只填要覆寫的鍵；未知/超界/退役鍵會讓發布失敗"
+        },
+        "schema": {}
+      },
+      {
+        "field": "change_reason",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_by",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["user-updated"]
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_players",
+    "meta": {
+      "note": "玩家（最小化 PII，唯讀投影）",
+      "singleton": false,
+      "icon": "visibility",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_players"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "payload",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "tombstoned",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "cursor",
+        "type": "bigInteger",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_matches",
+    "meta": {
+      "note": "對戰紀錄（唯讀投影）",
+      "singleton": false,
+      "icon": "visibility",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_matches"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "payload",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "tombstoned",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "cursor",
+        "type": "bigInteger",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_purchases",
+    "meta": {
+      "note": "購買（唯讀投影）",
+      "singleton": false,
+      "icon": "visibility",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_purchases"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "payload",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "tombstoned",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "cursor",
+        "type": "bigInteger",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_reports",
+    "meta": {
+      "note": "檢舉（唯讀投影）",
+      "singleton": false,
+      "icon": "visibility",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_reports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "payload",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "tombstoned",
+        "type": "boolean",
+        "meta": {
+          "required": false
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "cursor",
+        "type": "bigInteger",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_admin_requests",
+    "meta": {
+      "note": "後台操作申請（送 API 執行；需原因、冪等鍵與審核）",
+      "singleton": false,
+      "icon": "admin_panel_settings",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_admin_requests"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "action",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "ban",
+                "value": "ban"
+              },
+              {
+                "text": "unban",
+                "value": "unban"
+              },
+              {
+                "text": "nickname_reset",
+                "value": "nickname_reset"
+              },
+              {
+                "text": "credit_compensation",
+                "value": "credit_compensation"
+              },
+              {
+                "text": "coin_compensation",
+                "value": "coin_compensation"
+              },
+              {
+                "text": "entry_refund",
+                "value": "entry_refund"
+              },
+              {
+                "text": "disable_topic_tier",
+                "value": "disable_topic_tier"
+              },
+              {
+                "text": "set_flag",
+                "value": "set_flag"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "target_id",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "params",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "reason",
+        "type": "text",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_request_id",
+        "type": "uuid",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      }
+    ]
+  }
+]

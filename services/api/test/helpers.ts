@@ -15,6 +15,7 @@ import { clearConfigCache } from '../src/services/config-provider';
 import { publish } from '../src/services/releases';
 
 export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
+// Test-only HS256 key for the local DB harness; not a credential (allow-listed in .gitleaks.toml).
 const JWT_SECRET = 'test-jwt-secret-test-jwt-secret-0123456789';
 const ISSUER = 'http://test/auth/v1';
 export const SECRETS = {

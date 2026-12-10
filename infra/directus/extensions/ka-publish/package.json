@@ -1,0 +1,15 @@
+{
+  "name": "directus-extension-ka-publish",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Builds an immutable release manifest from approved CMS content, signs it and sends it to the game API. Also forwards admin action requests and pulls the ops projection.",
+  "directus:extension": {
+    "type": "hook",
+    "path": "src/index.js",
+    "source": "src/index.js",
+    "host": "^12.0.0"
+  },
+  "scripts": {
+    "test": "node --test src/manifest.test.js"
+  }
+}

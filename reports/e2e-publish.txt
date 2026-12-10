@@ -1,0 +1,10 @@
+# Directus → API one-question release E2E (local, 2026-12-10T06:33Z)
+# Directus 12.7.0 (digest-pinned) + ka-publish hook; API dev:node on the dev game DB; POOL_GATE=warn (dev)
+# command: DIRECTUS_ADMIN_PASSWORD=<local> node infra/directus/scripts/e2e-publish.mjs
+✓ release without approvals is refused — {"error":"needs 1 approval(s) from users other than the creator (has 0)"}
+✓ self-approval by the creator is ignored — {"error":"needs 1 approval(s) from users other than the creator (has 0)"}
+✓ approved release is published by the API — {"releaseId":"cms-e2e-1796884435558","status":"VERIFIED","replayed":false,"warnings":["topic e2e-1796884350632 MULTIPLE_CHOICE/EASY: 1 fact families < 60 (dev: kept open)","topic e2e-1796884350632 MUL
+✓ public config now serves the new release — active=cms-e2e-1796884435558
+✓ re-publishing the same release is a replay — {"releaseId":"cms-e2e-1796884435558","status":"VERIFIED","replayed":true}
+
+all checks passed

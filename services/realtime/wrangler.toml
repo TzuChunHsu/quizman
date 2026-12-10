@@ -1,0 +1,26 @@
+# Knowledge Arena realtime (Durable Objects with WebSocket hibernation). No game DB access here:
+# all persistence goes through signed calls to the API's /internal routes.
+name = "ka-realtime"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "MatchmakerDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO", "MatchmakerDO"]
+
+[[services]]
+binding = "API"
+service = "ka-api"
+
+[vars]
+PUBLIC_WS_URL = "ws://127.0.0.1:8788"
+
+# Secrets: SERVICE_SIGNING_SECRET, TICKET_SECRET (must equal the API's values)

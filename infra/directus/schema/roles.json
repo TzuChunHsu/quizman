@@ -1,0 +1,34 @@
+{
+  "_note": "Directus roles/policies (plan §06 後台角色). Least privilege; no role can edit ops_* projections; nobody edits published releases.",
+  "roles": [
+    {
+      "name": "Owner",
+      "admin_access": false,
+      "app_access": true,
+      "permissions": "all ka_* CRUD incl. every ka_config row; create ka_release_approvals (approve releases, incl. high-risk ka_config changes); ops_* read"
+    },
+    {
+      "name": "ContentEditor",
+      "app_access": true,
+      "permissions": "ka_topics/ka_questions/ka_prompts/ka_variants/ka_options/ka_media create+update while status in (draft, in_review); read approved; no ka_config; no releases approve"
+    },
+    {
+      "name": "ContentReviewer",
+      "app_access": true,
+      "permissions": "update ka_* status draft→approved for items they did not create; create ka_releases; create ka_release_approvals (no update/delete); the hook ignores approvals by the release creator"
+    },
+    {
+      "name": "GameOps",
+      "app_access": true,
+      "permissions": "ka_config update only for rows whose group is NOT in HIGH_RISK (Directus item permission filter group _nin [pvp, ranked, rating, rewards, credits, shop, flags]; see manifest.js); create ka_releases; ops_* read; ops_admin_requests create"
+    },
+    {
+      "name": "Support",
+      "app_access": true,
+      "permissions": "ops_players/ops_reports read (minimal PII); ops_admin_requests create for nickname_reset, entry_refund, small compensation"
+    },
+    { "name": "Finance", "app_access": true, "permissions": "ops_purchases read; ka_store_skus read" }
+  ],
+  "highRiskConfigGroups": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"],
+  "twoPersonRule": "Releases that change any high-risk group need two ka_release_approvals rows from distinct users other than the release creator. Approver and creator ids are stamped by Directus (user-created), never typed in a form; the ka-publish hook enforces this; the API independently re-validates every config value and the release hash. ka_release_approvals is append-only for every non-admin role."
+}

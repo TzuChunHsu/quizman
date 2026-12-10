@@ -1,0 +1,17 @@
+# Local development only (copy to .dev.vars for `wrangler dev`, or export for `pnpm --filter @ka/api dev:node`).
+# Never put real secrets here; .dev.vars is git-ignored. Staging/production secrets live in the Workers secret store.
+ENVIRONMENT=development
+DATABASE_URL=postgres://ka_api:ka_api_dev@127.0.0.1:54329/knowledge_arena
+POOL_GATE=warn
+JWT_ISSUER=http://127.0.0.1:54321/auth/v1
+SUPABASE_JWT_SECRET=local-dev-hs256-secret-at-least-32-chars!!
+PUBLISH_SIGNING_SECRET=local-publish-secret
+SERVICE_SIGNING_SECRET=local-service-secret
+TICKET_SECRET=local-ticket-secret
+REVENUECAT_WEBHOOK_AUTH=local-revenuecat-auth
+MEDIA_SIGNING_SECRET=local-media-secret
+PUBLIC_API_URL=http://127.0.0.1:8787
+REALTIME_PUBLIC_URL=ws://127.0.0.1:8788
+REALTIME_INTERNAL_URL=http://127.0.0.1:8788
+INVITE_BASE_URL=http://127.0.0.1:5173
+STORE_ENVIRONMENT=SANDBOX

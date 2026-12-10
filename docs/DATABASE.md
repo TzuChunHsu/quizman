@@ -1,0 +1,52 @@
+# Database
+
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0007`, applied by `packages/db` (checksummed and forward-only;
+a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
+runtime role `ka_api`.
+
+## Roles
+
+| Role                    | Use                                      | Access                                                                     |
+| ----------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| owner / migrator        | migrations only (short-lived credential) | all                                                                        |
+| `ka_api`                | API runtime                              | DML on the tables it needs; no DDL; `ops.staff` SELECT only                |
+| `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                     |
+| `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`; RLS enabled (tested) |
+
+## Schemas and main tables
+
+- **content**: `releases`, `active_release` (single row, CAS), `active_release_history`; immutable
+  `question_versions`, `prompt_versions`, `answer_variants`, `variant_options`, `answer_aliases`, `answer_negatives`,
+  `media_versions` (UPDATE/DELETE blocked by trigger); per-release `release_variants`, `release_topics`,
+  `release_topic_variants`, `release_shop_items`, `release_store_skus`, `release_announcements`,
+  `release_official_offers`; `store_sku_history`; emergency `revoked_questions`, `disabled_topic_tiers`.
+- **game**: `profiles`, `solo_runs` (revision, deadlines), `solo_question_plan`, `solo_answers`,
+  `question_exposures`, `topic_progress`, `topic_rewards`, `personal_bests`, `level_claims`, `seasons`, `ratings`,
+  `rating_history`, `matches`, `match_players`, `match_plans`, `activity_reservations` (one active activity per user),
+  `rooms` (code unique, invite hash), `reports`, `blocks`.
+- **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
+  `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
+  `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,
+  `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`.
+- **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
+  `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
+  `support_requests`, `rate_limits`, `staff`.
+
+## Integrity rules enforced in the database
+
+- Unique source ids on ledger rows, store transactions, settlements (`match_id`), chest awards, topic rewards and
+  level claims, so a retry can never grant twice.
+- Check constraints on non-negative balances and debts and on valid enums.
+- Append-only triggers (`ops.forbid_mutation`) on ledgers, audit log, approvals and content versions.
+- `activity_reservations` prevents one user from being in two runs/rooms/queues at once.
+
+## Retention and deletion
+
+Account deletion: soft delete → `account_deletion_jobs` → profile anonymised, projection TOMBSTONE sent to the CMS;
+ledger and purchase rows stay (de-identified) for reconciliation. Ephemeral rows (idempotency keys, rate limits,
+expired quotes) are pruned by the cron job. Retention periods themselves are an Owner/legal decision (T07-05).
+
+## Backups
+
+Not set up (no hosted DB yet). Required before payments: PITR on the game DB, daily CMS DB dumps, restore drill to an
+isolated environment (T08-06).

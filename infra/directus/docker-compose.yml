@@ -1,0 +1,47 @@
+# Directus CMS for content/config authoring (plan §06). It has its OWN PostgreSQL and NO credentials to the game DB.
+# Its only write path into the game is the signed publish/admin API (/internal/*). Local development only;
+# staging/production hosting, SSO and backups are Owner decisions (docs/TASKS.md).
+name: ka-cms
+services:
+  cmsdb:
+    image: postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+    environment:
+      POSTGRES_USER: directus
+      POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:-directus-local-only}
+      POSTGRES_DB: directus
+    volumes: [cmsdb:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U directus']
+      interval: 5s
+      retries: 20
+  directus:
+    # Pinned by tag + digest (docs/DEPENDENCY_REVIEW.md).
+    image: directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435014cd67bdaf3eabcff2a7
+    depends_on:
+      cmsdb: { condition: service_healthy }
+    ports: ['8055:8055']
+    environment:
+      KEY: ${DIRECTUS_KEY:-local-dev-key-change-me}
+      SECRET: ${DIRECTUS_SECRET:-local-dev-secret-change-me}
+      DB_CLIENT: pg
+      DB_HOST: cmsdb
+      DB_PORT: 5432
+      DB_DATABASE: directus
+      DB_USER: directus
+      DB_PASSWORD: ${CMS_DB_PASSWORD:-directus-local-only}
+      ADMIN_EMAIL: ${DIRECTUS_ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${DIRECTUS_ADMIN_PASSWORD:-change-me-local-only}
+      PUBLIC_URL: http://127.0.0.1:8055
+      EXTENSIONS_AUTO_RELOAD: 'true'
+      # publish target + signing secret (same value as the API's PUBLISH_SIGNING_SECRET)
+      KA_API_URL: ${KA_API_URL:-http://host.docker.internal:8787}
+      KA_PUBLISH_SIGNING_SECRET: ${KA_PUBLISH_SIGNING_SECRET:-local-publish-secret}
+      KA_PUBLISH_REQUIRED_APPROVALS: ${KA_PUBLISH_REQUIRED_APPROVALS:-1}
+      # uploaded originals stay in the CMS; approved derivatives are copied to R2 by the Owner's pipeline
+      STORAGE_LOCATIONS: local
+    volumes:
+      - ./extensions:/directus/extensions
+      - uploads:/directus/uploads
+volumes:
+  cmsdb:
+  uploads:

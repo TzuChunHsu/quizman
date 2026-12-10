@@ -12,6 +12,7 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { approveAction, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
+import { releaseConfig } from '../services/content';
 import { createMatchPlan, releaseReservation } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
@@ -151,6 +152,19 @@ export function internalRoutes() {
   });
 
   // ------------------------------------------------------------ realtime DO callbacks
+  // full (server-side) config of a release — realtime DOs pin the release a room/match started with
+  r.get('/configs/:releaseId', async (c) => {
+    const d = c.get('deps');
+    const releaseId = z.string().min(1).max(64).parse(c.req.param('releaseId'));
+    return ok(c, { releaseId, config: await releaseConfig(d.sql, releaseId) });
+  });
+
+  r.get('/configs-active', async (c) => {
+    const d = c.get('deps');
+    const a = await loadActiveConfig(d.sql, d.now());
+    return ok(c, { releaseId: a.releaseId, configHash: a.configHash, config: a.config });
+  });
+
   r.post('/match-plans', async (c) => {
     const d = c.get('deps');
     const req = await body(

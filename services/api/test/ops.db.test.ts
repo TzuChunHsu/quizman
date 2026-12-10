@@ -227,6 +227,32 @@ describe('admin actions', () => {
   });
 });
 
+describe('ops projection (config.ops)', () => {
+  it('feeds the CMS with cursor paging and tombstones on account deletion', async () => {
+    const player = uid();
+    const tok = await token(h, player);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await call(h, 'POST', '/v1/me/nickname', { token: tok, body: { nickname: '測試玩家' } });
+    const del = await call(h, 'POST', '/v1/me/delete', { token: tok, body: { confirm: 'DELETE' } });
+    expect(del.status, JSON.stringify(del.body.error)).toBe(200);
+    const p1 = await signedCall(
+      h,
+      'GET',
+      '/internal/ops/projection?after=0&limit=1',
+      undefined,
+      SECRETS.publishSigning,
+    );
+    expect(p1.status, JSON.stringify(p1.body.error)).toBe(200);
+    expect(p1.body.data.rows).toHaveLength(1);
+    const all = await signedCall(h, 'GET', `/internal/ops/projection?after=0`, undefined, SECRETS.publishSigning);
+    const mine = all.body.data.rows.filter((r: any) => r.entity_id === player);
+    expect(mine.map((r: any) => r.op)).toEqual(['UPSERT', 'TOMBSTONE']);
+    expect(JSON.stringify(all.body.data.rows)).not.toMatch(/@/); // no emails in the feed
+    // deleted accounts can no longer authenticate into the game API
+    expect((await call(h, 'GET', '/v1/me', { token: tok })).status).toBe(401);
+  });
+});
+
 describe('database least privilege', () => {
   it('anon/authenticated cannot read game data; ka_api cannot rewrite ledgers or audit', async () => {
     await expect(
@@ -252,5 +278,23 @@ describe('database least privilege', () => {
   it('tokens with service_role or wrong role are rejected', async () => {
     const r = await call(h, 'GET', '/v1/me', { token: await token(h, uid(), { role: 'service_role' }) });
     expect(r.status).toBe(401);
+  });
+});
+
+describe('rate limiting', () => {
+  it('allows `limit` hits per window, then RATE_LIMITED with retryAfter; next window resets', async () => {
+    const { rateLimit } = await import('../src/lib/ratelimit');
+    const actor = uid();
+    const t0 = 1_800_000_000_000; // aligned to a 60 s window
+    for (let i = 0; i < 20; i++) await rateLimit(h.api, actor, 'room.join', 20, 60_000, t0 + i);
+    await expect(rateLimit(h.api, actor, 'room.join', 20, 60_000, t0 + 500)).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      details: { retryAfterMs: 59_500 },
+    });
+    // other buckets and other users are independent
+    await rateLimit(h.api, actor, 'report', 20, 60_000, t0 + 500);
+    await rateLimit(h.api, uid(), 'room.join', 20, 60_000, t0 + 500);
+    // a new window starts from zero
+    await rateLimit(h.api, actor, 'room.join', 20, 60_000, t0 + 60_000);
   });
 });

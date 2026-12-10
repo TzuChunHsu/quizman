@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Status values: **proposed** (implemented as the working default, awaiting Owner sign-off), **accepted** (Owner
+signed), **superseded**. Per the plan (§ closing note), every rule or architecture change needs an ADR, and nothing
+is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
+
+| ADR                                   | Title                                                           | Status                       |
+| ------------------------------------- | --------------------------------------------------------------- | ---------------------------- |
+| [0001](0001-architecture.md)          | Separate CMS, REST + Durable Objects, single transactional path | proposed                     |
+| [0002](0002-release-pool-gate.md)     | Release pool gate: per-topic/mode closing; `warn` only in dev   | proposed                     |
+| [0003](0003-jobs-in-api-cron.md)      | Scheduled jobs run in the API Worker's cron                     | proposed                     |
+| [0004](0004-signing-keys.md)          | Two internal signing keys: publish vs service                   | proposed                     |
+| [0005](0005-ws-ticket-subprotocol.md) | WebSocket membership ticket in `Sec-WebSocket-Protocol`         | proposed                     |
+| [0006](0006-elo-symmetric-floor.md)   | Symmetric integer Elo delta with per-side floor clamp           | proposed                     |
+| [0007](0007-exposure-at-plan-time.md) | Question exposure recorded when the match plan is created       | proposed                     |
+| [0008](0008-room-code-join.md)        | Joining by 6-character room code is allowed, rate-limited       | proposed                     |
+| [0009](0009-rtt-fairness-gate.md)     | Simulated RTT gap exceeds 5 pp at 600 ms one-way — options      | proposed, **needs decision** |
+| [0010](0010-dependency-baseline.md)   | Dependency baseline and upgrade policy                          | proposed                     |

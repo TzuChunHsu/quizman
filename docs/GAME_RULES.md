@@ -1,0 +1,80 @@
+# Game rules (implemented defaults)
+
+Source of truth for numbers: `packages/shared/src/config/schema.ts` (defaults) and the published release config
+(see [CONFIG_REGISTRY.md](CONFIG_REGISTRY.md)). The engine is `packages/game-engine` (pure, no clock, no randomness
+other than an injected CSPRNG). **Status: implemented and tested; the rule set still needs Owner sign-off (T00-03,
+T00-10).**
+
+## Common
+
+- Answer modes: `MULTIPLE_CHOICE` (MC) and `TEXT_ENTRY` (TEXT). Text answers are normalised (NFKC, width, case,
+  invisible characters removed) and matched against canonical + aliases, with explicit negatives. Profiles:
+  `default-v1`, `strict-v1`, `nfc-loose-v1`. Max 64 scalars / 256 bytes.
+- Server time decides everything. A question's deadline starts when the server opens it; retries never extend it.
+  An answer received after the deadline is a timeout.
+- Questions are drawn per difficulty quota, avoiding recent questions (50 global / 30 per topic), the same fact
+  family, and more than 2 consecutive questions from one category. If the pool runs out → `POOL_UNAVAILABLE`, never a
+  repeat inside a run.
+
+## Classic (endless solo)
+
+- 5 questions per level, 3 lives (cap 3). Wrong answer or timeout −1 life. 0 lives → game over (revive window).
+- Level score = `100 × level × average multiplier` (half-up). Multiplier per question: 1.0, ×1.2 from a 3-streak,
+  ×1.5 from a 5-streak; wrong answers count 1.0 and reset the streak; the streak carries across levels. TEXT combo is
+  presentation only (`classic.textComboScores=false`).
+  - Fixture: level 1 all correct = 118 (1, 1, 1.2, 1.2, 1.5); level 2 all correct = 300; ✓✗✓✓✓ = 104.
+- Difficulty quota and time per question by stage (`classic.stages`), starting with 4 EASY + 1 NORMAL.
+- Caps: level 60, 300 questions, 4 hours per run, 10 min idle → run ends.
+- Checkpoint chest every 3 levels: 60 coins + 30 no-damage + 30 if a 5-streak was reached + 30 if fast (answered
+  within 40 % of the limit). Chests count against the daily chest cap (see ECONOMY).
+- Revive: up to 2 per run, 30 then 60 gems, restores 2 lives, must be used within 120 s of death. Revive, finish and timeout race safely (row lock + revision).
+- "Pure" personal best = a run with 0 revives (separate leaderboard filter).
+
+## Topic (10-question sets)
+
+- 10 questions; time by mode and difficulty (MC 20/15/15 s, TEXT 25/30/35 s for EASY/NORMAL/HARD).
+- Stars at 60 / 80 / 100 % correct. First clear and first 3-star give coins once per topic × difficulty
+  (10/15/25 and 30/45/75).
+
+## PvP scoring (rooms and ranked), 10 questions
+
+|                | MC                                     | TEXT                         |
+| -------------- | -------------------------------------- | ---------------------------- |
+| Time limit     | 15 s                                   | 20 s                         |
+| Base (correct) | 1000                                   | 1000                         |
+| Speed bonus    | +200 if < 3 s, +100 if < 7 s           | +100 if < 8 s, +50 if < 16 s |
+| Combo bonus    | +200 at a 3-streak, +500 at a 5-streak | none                         |
+| Climax         | Q9 ×1.5, Q10 ×2.0 on base + speed      | Q10 ×1.5 on base only        |
+| Max total      | 17,200                                 | 11,500                       |
+
+Speed boundaries use server receive time: 2,999 ms gets the top bucket, 3,000 ms does not. Wrong, timeout and PASS
+score 0. Fixture: Q10 MC answered in < 3 s with a 9-streak = 2,900. Equal totals are a **draw**. A match is valid
+for rewards when each player answered ≥ 60 % of questions; rewards against the same opponent are limited to 2 per
+day.
+
+## Rooms
+
+2–12 players, host-configured question count (10/15/20/30), time limits from an allow-list, optional
+combo/climax and text speed bonus. Lobby TTL 10 min, host transfer after 30 s offline, 30 s reconnect grace,
+3 s countdown and 3 s reveal. The first valid answer per player counts; the server broadcasts `PLAYER_LOCKED` (no
+answer content) and reveals only after all answered or the deadline passed. Optional pressure trial (off by default).
+Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
+
+## Ranked
+
+- Queue opens per schedule (MC always; TEXT 20:00–23:00 Asia/Taipei by default) and only when the active release has
+  enough unique ranked-eligible questions (`rankedReady`).
+- Matchmaking: ±100 rating, widened by 100 every 10 s up to ±400; avoids an immediate rematch; after 60 s the player
+  is asked to keep waiting or cancel. No bots.
+- Elo: initial 1000, K 32, floor 0, symmetric integer delta (ADR 0006). 1000 vs 1000 win → 1016 / 984.
+  Season 60 days; soft reset `1000 + round((r − 1000) × 0.75)`. A match settles in the season it started in.
+- Tiers: Bronze < 900 ≤ Silver < 1100 ≤ Gold < 1300 ≤ Platinum < 1500 ≤ Diamond < 1700 ≤ Master < 1900 ≤ Grandmaster;
+  Legend = top 100 with ≥ 20 games.
+- Leaving, or staying disconnected past the 30 s grace, abandons the match: the abandoning player loses and the match
+  ends when fewer than 2 players remain. If a player never shows up or the question plan cannot be built, the match
+  is NO_CONTEST; ABORTED and NO_CONTEST change no rating and pay no rewards.
+
+## Open items for the Owner
+
+- RTT fairness gate miss in simulation (ADR 0009).
+- All numbers above are defaults from the candidate plan; they become binding only after T00-10 sign-off.

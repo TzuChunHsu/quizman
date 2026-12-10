@@ -1,0 +1,12 @@
+# Accepted, time-boxed exceptions. Each entry needs a reason and an expiry; CI fails once it lapses.
+# Recorded in docs/DEPENDENCY_REVIEW.md.
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "minimatch 10.2.6 via expo@58.1.2 -> @expo/fingerprint@0.22.0 (latest). Build-time tool, patterns are project-controlled, not in the app bundle. Re-check on next Expo patch."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "Same path as GHSA-c859-jr93-m5j4 (expo build tooling). No upstream fix within Expo SDK 58 yet."

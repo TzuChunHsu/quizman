@@ -1,0 +1,281 @@
+import { DEFAULT_CONFIG, type ClientMessage, type GameConfig } from '@ka/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  answer,
+  createRoomState,
+  disconnect,
+  emote,
+  join,
+  leave,
+  nextAlarm,
+  planLoaded,
+  RoomError,
+  setReady,
+  settlementPayload,
+  standings,
+  start,
+  tick,
+  type MatchPlan,
+  type RoomState,
+} from './room-core';
+
+const cfg: GameConfig = structuredClone(DEFAULT_CONFIG);
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const C = '00000000-0000-4000-8000-00000000000c';
+const MATCH = '00000000-0000-4000-8000-0000000000ff';
+
+function plan(n = 10, mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' = 'MULTIPLE_CHOICE'): MatchPlan {
+  return {
+    matchId: MATCH,
+    releaseId: 'r1',
+    limitMs: 15_000,
+    rules: cfg.pvp.mc,
+    textLimits: { maxScalars: 64, maxBytes: 256 },
+    questions: Array.from({ length: n }, (_, i) => ({
+      index: i,
+      public: { questionId: `q${i}`, answerMode: mode, options: [{ id: 'a' }, { id: 'b' }] },
+      key: {
+        answerMode: mode,
+        correctOptionId: mode === 'MULTIPLE_CHOICE' ? 'a' : null,
+        optionIds: ['a', 'b', 'c', 'd'],
+        canonical: mode === 'TEXT_ENTRY' ? '台北' : null,
+        aliases: [],
+        negatives: [],
+        profile: mode === 'TEXT_ENTRY' ? 'default-v1' : null,
+      },
+    })),
+  };
+}
+
+const ans = (i: number, optionId: string): Extract<ClientMessage, { type: 'ANSWER' }> => ({
+  v: 1,
+  type: 'ANSWER',
+  requestId: `req-${i}-${optionId}-xx`,
+  payload: { questionIndex: i, answerMode: 'MULTIPLE_CHOICE', optionId },
+});
+
+function ranked(now = 0): RoomState {
+  const s = createRoomState({
+    roomId: 'room1',
+    code: null,
+    kind: 'RANKED',
+    hostId: null,
+    settings: {
+      answerMode: 'MULTIPLE_CHOICE',
+      topicIds: [],
+      difficulty: 'MIXED',
+      questionCount: 10,
+      timeLimitMs: 15_000,
+      maxPlayers: 2,
+      comboClimax: true,
+      speedEnabled: true,
+      pressureTrial: false,
+    },
+    releaseId: 'r1',
+    configHash: 'h',
+    seasonId: 's1',
+    expected: [A, B],
+    matchId: MATCH,
+    now,
+    cfg,
+  });
+  let st = join(cfg, s, { userId: A, nickname: 'A' }, now).state;
+  const r = join(cfg, st, { userId: B, nickname: 'B' }, now);
+  expect(r.effects).toContainEqual({ kind: 'REQUEST_PLAN', matchId: MATCH, userIds: [A, B] });
+  st = planLoaded(cfg, r.state, plan(), now).state;
+  return st;
+}
+
+describe('ranked match flow', () => {
+  it('plays 10 questions, scores server-side, answers hidden until reveal, ties are draws', () => {
+    let s = ranked(0);
+    let now = cfg.room.countdownMs;
+    s = tick(cfg, s, now).state;
+    expect(s.phase).toBe('QUESTION');
+    for (let i = 0; i < 10; i++) {
+      now += 1000;
+      const r1 = answer(cfg, s, A, ans(i, 'a'), now);
+      // lock notification carries no answer content
+      expect(JSON.stringify(r1.out.filter((o) => o.to === 'all'))).not.toMatch(/optionId|correct/);
+      s = r1.state;
+      const r2 = answer(cfg, s, B, ans(i, i < 5 ? 'a' : 'b'), now);
+      expect(r2.state.phase).toBe('REVEAL');
+      expect(r2.out.some((o) => o.type === 'REVEAL')).toBe(true);
+      s = r2.state;
+      now += cfg.room.revealMs;
+      const t = tick(cfg, s, now);
+      s = t.state;
+      if (i === 9) {
+        expect(s.phase).toBe('FINISHED');
+        expect(t.effects).toContainEqual({ kind: 'SETTLE', matchId: MATCH });
+      }
+    }
+    const st = standings(s);
+    expect(st[0]!.userId).toBe(A);
+    expect(st[0]!.total).toBeGreaterThan(st[1]!.total);
+    const sp = settlementPayload(s);
+    expect(sp).toMatchObject({ kind: 'RANKED', status: 'COMPLETED', questionCount: 10, seasonId: 's1' });
+    expect(sp.players.find((p) => p.userId === A)!.correct).toBe(10);
+  });
+
+  it('duplicate answers keep the first; late answers are rejected; timeouts score 0', () => {
+    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    const t0 = s.qOpenedAt;
+    s = answer(cfg, s, A, ans(0, 'b'), t0 + 500).state;
+    const dup = answer(cfg, s, A, ans(0, 'a'), t0 + 600);
+    expect(dup.state.players[A]!.answers[0]!.optionId).toBe('b');
+    expect(() => answer(cfg, s, B, ans(0, 'a'), s.qDeadline + 1)).toThrow(RoomError);
+    s = tick(cfg, s, s.qDeadline).state;
+    expect(s.phase).toBe('REVEAL');
+    expect(s.players[B]!.answers[0]!.kind).toBe('TIMEOUT');
+    expect(s.players[B]!.total).toBe(0);
+  });
+
+  it('equal totals share rank 1 (draw)', () => {
+    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    const t0 = s.qOpenedAt;
+    s = answer(cfg, s, A, ans(0, 'a'), t0 + 1000).state;
+    s = answer(cfg, s, B, ans(0, 'a'), t0 + 1000).state;
+    expect(standings(s).map((x) => x.rank)).toEqual([1, 1]);
+  });
+
+  it('a player who leaves mid-match forfeits and the match completes', () => {
+    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    const r = leave(cfg, s, B, s.qOpenedAt + 100);
+    s = r.state;
+    expect(s.phase).toBe('FINISHED');
+    expect(settlementPayload(s).players.find((p) => p.userId === B)!.abandoned).toBe(true);
+  });
+
+  it('disconnect beyond the grace period counts as abandonment', () => {
+    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    s = disconnect(s, B, s.qOpenedAt).state;
+    expect(nextAlarm(cfg, s)).toBe(Math.min(s.qDeadline, s.qOpenedAt + cfg.room.reconnectGraceMs));
+    // reconnect within grace: fine
+    const back = join(cfg, s, { userId: B, nickname: 'B' }, s.qOpenedAt + 1000).state;
+    expect(back.players[B]!.connected).toBe(true);
+    // never reconnects: abandoned after grace
+    let t = s;
+    let now = s.qOpenedAt;
+    while (t.phase !== 'FINISHED' && now < s.qOpenedAt + 120_000) {
+      now = nextAlarm(cfg, t) ?? now + 1000;
+      t = tick(cfg, t, now).state;
+    }
+    expect(t.phase).toBe('FINISHED');
+    expect(t.players[B]!.abandoned).toBe(true);
+  });
+
+  it('no-show within the accept window → NO_CONTEST without settlement of ratings', () => {
+    const s0 = createRoomState({
+      roomId: 'r',
+      code: null,
+      kind: 'RANKED',
+      hostId: null,
+      settings: ranked().settings,
+      releaseId: 'r1',
+      configHash: 'h',
+      seasonId: 's1',
+      expected: [A, B],
+      matchId: MATCH,
+      now: 0,
+      cfg,
+    });
+    const s1 = join(cfg, s0, { userId: A, nickname: 'A' }, 0).state;
+    const r = tick(cfg, s1, cfg.matchmaking.acceptWindowMs);
+    expect(r.state.endStatus).toBe('NO_CONTEST');
+    expect(r.effects.some((e) => e.kind === 'SETTLE')).toBe(false); // no plan was drawn → nothing to settle
+  });
+});
+
+describe('friend room', () => {
+  const settings = {
+    answerMode: 'MULTIPLE_CHOICE' as const,
+    topicIds: ['t'],
+    difficulty: 'MIXED',
+    questionCount: 10,
+    timeLimitMs: 15_000,
+    maxPlayers: 3,
+    comboClimax: false,
+    speedEnabled: true,
+    pressureTrial: false,
+  };
+  const room = () =>
+    createRoomState({
+      roomId: 'r',
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings,
+      releaseId: 'r1',
+      configHash: 'h',
+      now: 0,
+      cfg,
+    });
+
+  it('host-only start, all ready, capacity enforced, emote cooldown & cap', () => {
+    let s = join(cfg, room(), { userId: A, nickname: 'A' }, 0).state;
+    s = join(cfg, s, { userId: B, nickname: 'B' }, 0).state;
+    expect(() => start(cfg, s, B, MATCH)).toThrow(/host/);
+    expect(() => start(cfg, s, A, MATCH)).toThrow(/ready/);
+    s = setReady(s, B, true).state;
+    s = join(cfg, s, { userId: C, nickname: 'C' }, 0).state;
+    expect(() => join(cfg, s, { userId: 'x', nickname: 'X' }, 0)).toThrow(/full/);
+    s = emote(cfg, s, A, cfg.emotes.defaultIds[0]!, 1000).state;
+    expect(() => emote(cfg, s, A, cfg.emotes.defaultIds[0]!, 1500)).toThrow(/cooldown/);
+    s = setReady(s, C, true).state;
+    const r = start(cfg, s, A, MATCH);
+    expect(r.effects.map((e) => e.kind)).toEqual(['ROOM_STATUS', 'RESERVE_MATCH', 'REQUEST_PLAN']);
+    const p = planLoaded(cfg, r.state, plan(), 0).state;
+    expect(p.rules!.climaxTenths).toEqual([]); // combo/climax disabled by host
+    expect(() => emote(cfg, tick(cfg, p, cfg.room.countdownMs).state, A, cfg.emotes.defaultIds[0]!, 99_999)).toThrow(
+      /not allowed/,
+    );
+  });
+
+  it('host leaving the lobby transfers host; last player leaving closes the room', () => {
+    let s = join(cfg, room(), { userId: A, nickname: 'A' }, 0).state;
+    s = join(cfg, s, { userId: B, nickname: 'B' }, 0).state;
+    s = leave(cfg, s, A, 10).state;
+    expect(s.hostId).toBe(B);
+    const r = leave(cfg, s, B, 20);
+    expect(r.state.phase).toBe('FINISHED');
+    expect(r.effects).toContainEqual({ kind: 'ROOM_STATUS', status: 'CLOSED' });
+  });
+
+  it('lobby expires after lobbyTtlMs', () => {
+    const s = join(cfg, room(), { userId: A, nickname: 'A' }, 0).state;
+    expect(tick(cfg, s, cfg.room.lobbyTtlMs).state.phase).toBe('FINISHED');
+  });
+
+  it('text answers: empty input is not a submission', () => {
+    let s = join(
+      cfg,
+      createRoomState({
+        roomId: 'r',
+        code: 'ABCDEF',
+        kind: 'ROOM',
+        hostId: A,
+        settings: { ...settings, answerMode: 'TEXT_ENTRY', timeLimitMs: 25_000 },
+        releaseId: 'r1',
+        configHash: 'h',
+        now: 0,
+        cfg,
+      }),
+      { userId: A, nickname: 'A' },
+      0,
+    ).state;
+    s = setReady(join(cfg, s, { userId: B, nickname: 'B' }, 0).state, B, true).state;
+    s = planLoaded(cfg, start(cfg, s, A, MATCH).state, plan(10, 'TEXT_ENTRY'), 0).state;
+    s = tick(cfg, s, cfg.room.countdownMs).state;
+    const msg = (text: string): Extract<ClientMessage, { type: 'ANSWER' }> => ({
+      v: 1,
+      type: 'ANSWER',
+      requestId: 'req-text-xxxx',
+      payload: { questionIndex: 0, answerMode: 'TEXT_ENTRY', action: 'SUBMIT', answerText: text },
+    });
+    expect(() => answer(cfg, s, A, msg('   '), s.qOpenedAt + 10)).toThrow(/empty/);
+    s = answer(cfg, s, A, msg(' 臺北 '), s.qOpenedAt + 2000).state;
+    expect(s.players[A]!.answers[0]!.correct).toBe(true);
+  });
+});

@@ -1,0 +1,85 @@
+# Dependency review
+
+Reviewed 2026-12-10. Policy: [ADR 0010](adr/0010-dependency-baseline.md). Scans are re-run in CI on every PR
+(`.github/workflows/ci.yml`). The **Approved** column is for the Owner and is empty until signed.
+
+## Scan results (actually executed, 2026-12-10)
+
+| Tool                   | Version / digest                                         | Target                                            | Result                                                                                                                                                                                                                                         |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OSV-Scanner            | `ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc…4cde` | `pnpm-lock.yaml`, `apps/mobile/package-lock.json` | First run: **100 known vulnerabilities in 16 packages** (4 critical, 22 high), mostly transitive via hono 4.10, wrangler 4.50 (undici, ws, sharp, zod 3), vitest 3 (tinypool). After the upgrades below: **0 open**, 2 accepted (table below). |
+| Gitleaks               | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0…b7f`       | working tree + full git history                   | 1 finding: the test-only HS256 key in `services/api/test/helpers.ts` (not a credential) → allow-listed by exact value in `.gitleaks.toml`. Re-scan: no leaks.                                                                                  |
+| npm/pnpm audit         | —                                                        | —                                                 | not used (OSV covers the same advisories).                                                                                                                                                                                                     |
+| Trivy / container scan | —                                                        | Directus and Postgres images                      | **not run** — to do before staging (needs the hosting decision).                                                                                                                                                                               |
+
+## Upgrades made because of the scan
+
+| Package                                                                       | From        | To              | Why                                                                      |
+| ----------------------------------------------------------------------------- | ----------- | --------------- | ------------------------------------------------------------------------ |
+| hono                                                                          | 4.10.8      | 4.13.24         | 45 advisories fixed in 4.13.7+ (same major)                              |
+| @hono/node-server                                                             | 1.19.6      | 2.1.11          | GHSA-rmxm-3fg6-px4f fixed only in 2.x; used by the local dev server only |
+| wrangler                                                                      | 4.50.0      | 4.172.1         | GHSA-36p8-mvp6-cv38 and transitive undici/ws/sharp/zod 3                 |
+| vitest                                                                        | 3.2.7       | 4.1.12          | GHSA-82fw-gwwq-j7x9, tinypool, @vitest/mocker (dev only)                 |
+| zod                                                                           | 4.1.13      | 4.6.7           | GHSA-mrhx-c7xc-m3w5                                                      |
+| postgres, jose, tsx, fast-check, typescript-eslint, @cloudflare/workers-types | patch/minor | latest in major | keep current                                                             |
+
+After upgrading, all typecheck, lint and test suites (including DB integration) were re-run and pass. One code change
+was needed: `ok()` in `services/api/src/lib/http.ts` got an explicit `Response` return type (TS7056 with the newer
+hono types).
+
+## Accepted exceptions (time-boxed in `osv-scanner.toml`, expire 2027-01-31)
+
+| Advisory                                 | Package          | Path                                                | Reachability                                                                                | Decision                                          |
+| ---------------------------------------- | ---------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249 | minimatch 10.2.6 | `expo@58.1.2` → `@expo/fingerprint@0.22.0` (latest) | build-time tool only; glob patterns come from the project, not users; not in the app bundle | accept until Expo ships a fix; re-check at expiry |
+
+## Direct dependencies
+
+| Package                                                                                                                                                               | Version                                        | Licence           | Used by                         | Purpose                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------- | ------------------------------- | ------------------------------------------------- |
+| hono                                                                                                                                                                  | 4.13.24                                        | MIT               | api                             | HTTP routing on Workers                           |
+| @hono/node-server                                                                                                                                                     | 2.1.11                                         | MIT               | api (dev)                       | local Node server                                 |
+| postgres                                                                                                                                                              | 3.4.11                                         | Unlicense         | db, api                         | PostgreSQL driver (works on Workers + Hyperdrive) |
+| jose                                                                                                                                                                  | 6.3.1                                          | MIT               | api                             | JWT/JWKS verification                             |
+| zod                                                                                                                                                                   | 4.6.7                                          | MIT               | shared, api, realtime, qb       | schemas and validation                            |
+| fast-check                                                                                                                                                            | 4.11.0                                         | MIT               | game-engine (dev)               | property-based tests                              |
+| wrangler                                                                                                                                                              | 4.172.1                                        | MIT OR Apache-2.0 | api, realtime, invite-web (dev) | Workers dev/deploy CLI                            |
+| @cloudflare/workers-types                                                                                                                                             | 4.20260702.1                                   | MIT OR Apache-2.0 | Workers packages (dev)          | types                                             |
+| typescript                                                                                                                                                            | 5.9.3                                          | Apache-2.0        | all (dev)                       | compiler (7.x exists; not adopted — new major)    |
+| vitest                                                                                                                                                                | 4.1.12                                         | MIT               | all (dev)                       | tests                                             |
+| tsx                                                                                                                                                                   | 4.23.15                                        | MIT               | scripts (dev)                   | run TS scripts                                    |
+| eslint, @eslint/js                                                                                                                                                    | 9.39.5                                         | MIT               | root (dev)                      | lint (10.x exists; not adopted)                   |
+| typescript-eslint                                                                                                                                                     | 8.75.0                                         | MIT               | root (dev)                      | lint                                              |
+| prettier                                                                                                                                                              | 3.6.2                                          | MIT               | root (dev)                      | format                                            |
+| globals                                                                                                                                                               | 16.5.0                                         | MIT               | root (dev)                      | lint globals                                      |
+| expo                                                                                                                                                                  | 58.1.2                                         | MIT               | mobile                          | app runtime (SDK 58)                              |
+| expo-router, expo-audio, expo-haptics, expo-image, expo-secure-store, expo-crypto, expo-linking, expo-localization, expo-constants, expo-web-browser, expo-status-bar | ~58.x (Expo-managed ranges, exact in lockfile) | MIT               | mobile                          | navigation, feedback, storage, crypto             |
+| react / react-dom                                                                                                                                                     | 19.3.0                                         | MIT               | mobile                          | UI                                                |
+| react-native                                                                                                                                                          | 0.88.2                                         | MIT               | mobile                          | UI                                                |
+| react-native-reanimated 4.7.1, -worklets 0.13.0, -gesture-handler ~3.3.0, -screens ~4.31.0, -safe-area-context ~5.11.1                                                |                                                | MIT               | mobile                          | Expo-router peers                                 |
+| @react-native-async-storage/async-storage                                                                                                                             | 2.2.0                                          | MIT               | mobile                          | query cache persistence                           |
+| @supabase/supabase-js                                                                                                                                                 | 2.120.0                                        | MIT               | mobile                          | auth only (no direct table access)                |
+| @tanstack/react-query                                                                                                                                                 | 5.108.7                                        | MIT               | mobile                          | server state                                      |
+| zustand                                                                                                                                                               | 5.1.0                                          | MIT               | mobile                          | local state                                       |
+| react-native-purchases                                                                                                                                                | 12.1.0                                         | MIT               | mobile                          | RevenueCat IAP                                    |
+
+Mobile uses the `~` ranges that `npx expo install` chooses so Expo modules stay on SDK 58. The lockfile pins exact
+versions, and CI installs with `npm ci`.
+
+## Infrastructure pins
+
+| Item           | Pin                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| GitHub Actions | `actions/checkout` v7.0.1 `3d3c42e5…`, `actions/setup-node` v7.2.0 `8fccf151…`, `pnpm/action-setup` v6.1.1 `73e46992…` (commit SHAs) |
+| Postgres image | `postgres:16.6-alpine@sha256:1d04b9ba…3eef`                                                                                          |
+| Directus image | `directus/directus:12.7.0@sha256:f197911d…f2a7`                                                                                      |
+| Scanners       | digests above                                                                                                                        |
+
+## Directus licence finding (needs the Owner)
+
+On a local, unlicensed Directus 12.7.0 instance the server refused to create more collections (`LIMIT_EXCEEDED`,
+collections) after about two dozen, and refused a 4th user (`LIMIT_EXCEEDED`, seats). The schema was reduced to 18
+collections (config groups are rows of one `ka_config` collection), so it fits. The plan's staff roles (Owner,
+Editor, Reviewer, GameOps, Support, Finance) need more than 3 seats, so production needs a Directus licence decision
+(T00-08). Check the current Directus licence terms; the numbers above are what this build enforced, not official
+limits.

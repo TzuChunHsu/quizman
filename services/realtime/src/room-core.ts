@@ -1,0 +1,727 @@
+/**
+ * Pure multiplayer room/match state machine (plan §03.3, §06 DO, §09 WS, T04-01..08, T05-02/03).
+ * No I/O: every transition takes `now` and returns the new state plus outbound messages and side effects.
+ * The Durable Object wrapper persists state, delivers messages, schedules alarms and performs effects.
+ *
+ * Consumers of config.pvp (scoring rules), config.room (lobby/countdown/reveal/grace/host-transfer/pressure)
+ * and config.emotes (cooldown, per-match cap, allowed phases).
+ *
+ * Fairness: the server decides time (elapsed = receive − open, server clock), judges answers, keeps answers secret
+ * until REVEAL, ties are DRAW (never decided by milliseconds), and every player gets the same questions & option order.
+ */
+import {
+  judgeText,
+  scaleRules,
+  scoreQuestion,
+  validateInput,
+  type AnswerMode,
+  type JudgedAnswer,
+  type PvpScoringRules,
+} from '@ka/game-engine';
+import type { ClientMessage, GameConfig, ServerMessageType } from '@ka/shared';
+
+export type Phase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'QUESTION' | 'REVEAL' | 'FINISHED' | 'ABORTED';
+
+export interface PlanQuestion {
+  index: number;
+  public: Record<string, unknown> & { questionId: string; answerMode: AnswerMode };
+  key: {
+    answerMode: AnswerMode;
+    correctOptionId: string | null;
+    optionIds: string[];
+    canonical: string | null;
+    aliases: string[];
+    negatives: string[];
+    profile: string | null;
+  };
+}
+
+export interface MatchPlan {
+  matchId: string;
+  releaseId: string;
+  limitMs: number;
+  rules: PvpScoringRules;
+  textLimits: { maxScalars: number; maxBytes: number };
+  questions: PlanQuestion[];
+}
+
+export interface RoomSettings {
+  answerMode: AnswerMode;
+  topicIds: string[];
+  difficulty: string;
+  questionCount: number;
+  timeLimitMs: number;
+  maxPlayers: number;
+  comboClimax: boolean;
+  speedEnabled: boolean;
+  pressureTrial: boolean;
+}
+
+export interface PlayerAnswer {
+  correct: boolean;
+  kind: JudgedAnswer['kind'];
+  elapsedMs: number | null;
+  optionId: string | null;
+  points: number;
+}
+
+export interface PlayerState {
+  userId: string;
+  nickname: string;
+  connected: boolean;
+  ready: boolean;
+  left: boolean;
+  abandoned: boolean;
+  disconnectedAt: number | null;
+  total: number;
+  correct: number;
+  answered: number;
+  validSubmissions: number;
+  streak: number;
+  emotesUsed: number;
+  lastEmoteAt: number;
+  answers: Record<number, PlayerAnswer>;
+}
+
+export interface RoomState {
+  roomId: string;
+  code: string | null;
+  kind: 'ROOM' | 'RANKED';
+  seasonId: string | null;
+  releaseId: string;
+  configHash: string;
+  settings: RoomSettings;
+  phase: Phase;
+  hostId: string | null;
+  players: Record<string, PlayerState>;
+  /** ranked: the two expected players */
+  expected: string[];
+  matchId: string | null;
+  plan: MatchPlan | null;
+  rules: PvpScoringRules | null;
+  qIndex: number;
+  qOpenedAt: number;
+  qDeadline: number;
+  phaseEndsAt: number;
+  lobbyExpiresAt: number;
+  createdAt: number;
+  seq: number;
+  endedAt: number | null;
+  endStatus: 'COMPLETED' | 'ABORTED' | 'NO_CONTEST' | null;
+}
+
+export type Outbound =
+  | { to: 'all'; type: ServerMessageType; payload: unknown; requestId?: string }
+  | { to: string; type: ServerMessageType; payload: unknown; requestId?: string };
+
+export type Effect =
+  | { kind: 'REQUEST_PLAN'; matchId: string; userIds: string[] }
+  | { kind: 'SETTLE'; matchId: string }
+  | { kind: 'ROOM_STATUS'; status: 'OPEN' | 'PLAYING' | 'CLOSED' }
+  | { kind: 'RELEASE_RESERVATION'; userId: string }
+  | { kind: 'RESERVE_MATCH'; userIds: string[]; matchId: string }
+  | { kind: 'CLOSE_SOCKET'; userId: string; reason: string };
+
+export interface Step {
+  state: RoomState;
+  out: Outbound[];
+  effects: Effect[];
+}
+
+export class RoomError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const step = (state: RoomState, out: Outbound[] = [], effects: Effect[] = []): Step => ({ state, out, effects });
+
+// ------------------------------------------------------------------ creation
+
+export function createRoomState(p: {
+  roomId: string;
+  code: string | null;
+  kind: 'ROOM' | 'RANKED';
+  hostId: string | null;
+  settings: RoomSettings;
+  releaseId: string;
+  configHash: string;
+  seasonId?: string | null;
+  expected?: string[];
+  matchId?: string | null;
+  now: number;
+  cfg: GameConfig;
+}): RoomState {
+  return {
+    roomId: p.roomId,
+    code: p.code,
+    kind: p.kind,
+    seasonId: p.seasonId ?? null,
+    releaseId: p.releaseId,
+    configHash: p.configHash,
+    settings: p.settings,
+    phase: p.kind === 'RANKED' ? 'WAITING' : 'LOBBY',
+    hostId: p.hostId,
+    players: {},
+    expected: p.expected ?? [],
+    matchId: p.matchId ?? null,
+    plan: null,
+    rules: null,
+    qIndex: -1,
+    qOpenedAt: 0,
+    qDeadline: 0,
+    phaseEndsAt: p.kind === 'RANKED' ? p.now + p.cfg.matchmaking.acceptWindowMs : 0,
+    lobbyExpiresAt: p.now + p.cfg.room.lobbyTtlMs,
+    createdAt: p.now,
+    seq: 0,
+    endedAt: null,
+    endStatus: null,
+  };
+}
+
+/** Effective scoring rules for this match (ranked = config.pvp as-is; rooms scale to the chosen time/count). */
+export function effectiveRules(cfg: GameConfig, s: RoomState): PvpScoringRules {
+  const ref = s.settings.answerMode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text;
+  if (s.kind === 'RANKED') return { ...ref };
+  const scaled = scaleRules(ref, s.settings.timeLimitMs, s.settings.questionCount);
+  return {
+    ...scaled,
+    speedEnabled: s.settings.answerMode === 'TEXT_ENTRY' ? s.settings.speedEnabled : scaled.speedEnabled,
+    climaxTenths: s.settings.comboClimax ? scaled.climaxTenths : [],
+    comboThresholds: s.settings.comboClimax ? scaled.comboThresholds : [],
+    comboBonuses: s.settings.comboClimax ? scaled.comboBonuses : [],
+  };
+}
+
+// ------------------------------------------------------------------ views
+
+export function lobbyView(s: RoomState) {
+  return {
+    roomId: s.roomId,
+    code: s.code,
+    kind: s.kind,
+    phase: s.phase,
+    hostId: s.hostId,
+    settings: s.settings,
+    players: Object.values(s.players)
+      .filter((p) => !p.left)
+      .map((p) => ({ userId: p.userId, nickname: p.nickname, ready: p.ready, connected: p.connected, total: p.total })),
+    lobbyExpiresAt: s.lobbyExpiresAt,
+  };
+}
+
+/** Per-player snapshot for RESUME: never contains other players' answers or the correct answer before reveal. */
+export function snapshotFor(s: RoomState, userId: string) {
+  const q = s.plan && s.qIndex >= 0 ? s.plan.questions[s.qIndex] : null;
+  const me = s.players[userId];
+  return {
+    ...lobbyView(s),
+    matchId: s.matchId,
+    questionIndex: s.qIndex,
+    questionCount: s.plan?.questions.length ?? s.settings.questionCount,
+    question:
+      q && (s.phase === 'QUESTION' || s.phase === 'REVEAL')
+        ? { ...q.public, opensAt: s.qOpenedAt, deadlineAt: s.qDeadline }
+        : null,
+    myAnswer: q && me ? (me.answers[s.qIndex] ? { locked: true } : { locked: false }) : null,
+    reveal: s.phase === 'REVEAL' && q ? revealPayload(s, q) : null,
+    phaseEndsAt: s.phaseEndsAt,
+  };
+}
+
+function revealPayload(s: RoomState, q: PlanQuestion) {
+  return {
+    questionIndex: q.index,
+    correctOptionId: q.key.correctOptionId,
+    officialAnswer: q.key.canonical,
+    results: Object.values(s.players).map((p) => {
+      const a = p.answers[q.index];
+      return {
+        userId: p.userId,
+        correct: a?.correct ?? false,
+        points: a?.points ?? 0,
+        total: p.total,
+        streak: p.streak,
+        optionId: a?.optionId ?? null,
+      };
+    }),
+  };
+}
+
+// ------------------------------------------------------------------ membership
+
+export function join(cfg: GameConfig, s0: RoomState, user: { userId: string; nickname: string }, now: number): Step {
+  const s = structuredClone(s0);
+  const existing = s.players[user.userId];
+  if (s.phase === 'FINISHED' || s.phase === 'ABORTED') throw new RoomError('ROOM_CLOSED', 'room is closed');
+  if (existing && !existing.left) {
+    existing.connected = true;
+    existing.disconnectedAt = null;
+    return step(s, [
+      { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
+      { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
+    ]);
+  }
+  if (s.kind === 'RANKED' && !s.expected.includes(user.userId))
+    throw new RoomError('FORBIDDEN', 'not a participant of this match');
+  if (s.kind === 'ROOM' && s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'match already started');
+  const active = Object.values(s.players).filter((p) => !p.left).length;
+  if (active >= s.settings.maxPlayers) throw new RoomError('ROOM_FULL', 'room is full');
+  s.players[user.userId] = {
+    userId: user.userId,
+    nickname: user.nickname,
+    connected: true,
+    ready: s.kind === 'RANKED',
+    left: false,
+    abandoned: false,
+    disconnectedAt: null,
+    total: 0,
+    correct: 0,
+    answered: 0,
+    validSubmissions: 0,
+    streak: 0,
+    emotesUsed: 0,
+    lastEmoteAt: Number.MIN_SAFE_INTEGER, // no emote yet
+    answers: {},
+  };
+  if (!s.hostId && s.kind === 'ROOM') s.hostId = user.userId;
+  const out: Outbound[] = [
+    { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
+    { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
+  ];
+  // ranked: both expected players connected → request the frozen plan
+  if (s.kind === 'RANKED' && s.phase === 'WAITING' && s.expected.every((u) => s.players[u]?.connected)) {
+    return step(s, out, [{ kind: 'REQUEST_PLAN', matchId: s.matchId!, userIds: [...s.expected] }]);
+  }
+  void cfg;
+  void now;
+  return step(s, out);
+}
+
+export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
+  const s = structuredClone(s0);
+  const p = s.players[userId];
+  if (!p || p.left) throw new RoomError('FORBIDDEN', 'not in room');
+  if (s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'not in lobby');
+  p.ready = ready;
+  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
+}
+
+/** Host starts: needs ≥ minPlayers connected and everyone ready. The plan is requested from the API (signed). */
+export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: string): Step {
+  const s = structuredClone(s0);
+  if (s.kind !== 'ROOM' || s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'cannot start now');
+  if (s.hostId !== userId) throw new RoomError('FORBIDDEN', 'only the host can start');
+  const present = Object.values(s.players).filter((p) => !p.left && p.connected);
+  if (present.length < cfg.room.minPlayers)
+    throw new RoomError('INVALID_STATE', `need at least ${cfg.room.minPlayers} players`);
+  if (present.some((p) => !p.ready && p.userId !== s.hostId))
+    throw new RoomError('INVALID_STATE', 'everyone must be ready');
+  // players who are not present when the match starts are removed from it
+  for (const p of Object.values(s.players)) if (!p.connected) p.left = true;
+  s.matchId = matchId;
+  s.phase = 'WAITING';
+  const ids = present.map((p) => p.userId);
+  return step(
+    s,
+    [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }],
+    [
+      { kind: 'ROOM_STATUS', status: 'PLAYING' },
+      { kind: 'RESERVE_MATCH', userIds: ids, matchId },
+      { kind: 'REQUEST_PLAN', matchId, userIds: ids },
+    ],
+  );
+}
+
+export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now: number): Step {
+  const s = structuredClone(s0);
+  if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
+  s.plan = plan;
+  s.rules = effectiveRules(cfg, s);
+  s.phase = 'COUNTDOWN';
+  s.phaseEndsAt = now + cfg.room.countdownMs;
+  const active = Object.values(s.players).filter((p) => !p.left);
+  return step(s, [
+    {
+      to: 'all',
+      type: 'MATCH_START',
+      payload: {
+        matchId: s.matchId,
+        questionCount: plan.questions.length,
+        answerMode: s.settings.answerMode,
+        startsAt: s.phaseEndsAt,
+        rules: {
+          speedEnabled: s.rules.speedEnabled,
+          climax: s.rules.climaxTenths,
+          baseScore: s.rules.baseScore,
+          answerTimeMs: s.rules.answerTimeMs,
+        },
+        players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
+      },
+    },
+  ]);
+}
+
+export function planFailed(s0: RoomState, reason: string, now: number): Step {
+  const s = structuredClone(s0);
+  if (s.kind === 'RANKED')
+    return endMatch(s, 'NO_CONTEST', now, [
+      { to: 'all', type: 'ERROR', payload: { code: 'POOL_UNAVAILABLE', message: reason } },
+    ]);
+  // rooms return to the lobby so the host can change settings
+  s.phase = 'LOBBY';
+  s.matchId = null;
+  return step(
+    s,
+    [
+      { to: 'all', type: 'ERROR', payload: { code: 'POOL_UNAVAILABLE', message: reason } },
+      { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
+    ],
+    [{ kind: 'ROOM_STATUS', status: 'OPEN' }],
+  );
+}
+
+// ------------------------------------------------------------------ gameplay
+
+function openQuestion(cfg: GameConfig, s: RoomState, now: number, out: Outbound[]) {
+  const q = s.plan!.questions[s.qIndex]!;
+  s.phase = 'QUESTION';
+  s.qOpenedAt = now;
+  s.qDeadline = now + s.rules!.answerTimeMs;
+  s.phaseEndsAt = s.qDeadline;
+  out.push({
+    to: 'all',
+    type: 'QUESTION',
+    payload: {
+      ...q.public,
+      questionIndex: q.index,
+      opensAt: s.qOpenedAt,
+      deadlineAt: s.qDeadline,
+      limitMs: s.rules!.answerTimeMs,
+    },
+  });
+  void cfg;
+}
+
+function judge(
+  s: RoomState,
+  q: PlanQuestion,
+  msg: Extract<ClientMessage, { type: 'ANSWER' }>['payload'],
+): { correct: boolean; kind: JudgedAnswer['kind']; optionId: string | null } {
+  if (msg.answerMode !== q.key.answerMode) throw new RoomError('ANSWER_MODE_MISMATCH', 'answer mode mismatch');
+  if (msg.answerMode === 'MULTIPLE_CHOICE') {
+    if (!q.key.optionIds.includes(msg.optionId)) throw new RoomError('INVALID_ANSWER_PAYLOAD', 'unknown option');
+    return { correct: msg.optionId === q.key.correctOptionId, kind: 'OPTION', optionId: msg.optionId };
+  }
+  if (msg.action === 'PASS') return { correct: false, kind: 'PASS', optionId: null };
+  const raw = msg.answerText ?? '';
+  const rej = validateInput(raw, s.plan!.textLimits);
+  if (rej)
+    throw new RoomError(
+      'INVALID_ANSWER_PAYLOAD',
+      rej === 'EMPTY' ? 'answer is empty (not submitted)' : `answer rejected: ${rej}`,
+    );
+  const r = judgeText(raw, {
+    canonical: q.key.canonical!,
+    aliases: q.key.aliases,
+    negatives: q.key.negatives,
+    profileId: q.key.profile!,
+  });
+  return { correct: r.correct, kind: 'TEXT', optionId: null };
+}
+
+export function answer(
+  cfg: GameConfig,
+  s0: RoomState,
+  userId: string,
+  msg: Extract<ClientMessage, { type: 'ANSWER' }>,
+  now: number,
+): Step {
+  const s = structuredClone(s0);
+  const p = s.players[userId];
+  if (!p || p.left) throw new RoomError('FORBIDDEN', 'not in match');
+  if (s.phase !== 'QUESTION') throw new RoomError('INVALID_STATE', 'no open question');
+  if (msg.payload.questionIndex !== s.qIndex) throw new RoomError('INVALID_STATE', 'stale question');
+  if (p.answers[s.qIndex]) {
+    // first valid answer wins; duplicates/retries are acknowledged without change
+    return step(s0, [
+      {
+        to: userId,
+        type: 'ANSWER_ACK',
+        requestId: msg.requestId,
+        payload: { questionIndex: s.qIndex, locked: true, duplicate: true },
+      },
+    ]);
+  }
+  if (now > s.qDeadline) throw new RoomError('EXPIRED', 'deadline passed');
+  const q = s.plan!.questions[s.qIndex]!;
+  const j = judge(s, q, msg.payload);
+  const elapsed = now - s.qOpenedAt;
+  const sc = scoreQuestion(
+    s.rules!,
+    s.qIndex,
+    { correct: j.correct, kind: j.kind, elapsedMs: elapsed, limitMs: s.rules!.answerTimeMs },
+    p.streak,
+  );
+  p.answers[s.qIndex] = {
+    correct: j.correct,
+    kind: j.kind,
+    elapsedMs: elapsed,
+    optionId: j.optionId,
+    points: sc.total,
+  };
+  p.answered++;
+  if (j.kind !== 'PASS') p.validSubmissions++;
+  const out: Outbound[] = [
+    { to: userId, type: 'ANSWER_ACK', requestId: msg.requestId, payload: { questionIndex: s.qIndex, locked: true } },
+    { to: 'all', type: 'PLAYER_LOCKED', payload: { questionIndex: s.qIndex, userId } }, // no answer content
+  ];
+  const active = Object.values(s.players).filter((x) => !x.left && !x.abandoned);
+  const lockedCount = active.filter((x) => x.answers[s.qIndex]).length;
+  // pressure trial (rooms only, opt-in): once half the players locked, shorten the remaining time
+  const pr = cfg.room.pressure;
+  if (
+    s.kind === 'ROOM' &&
+    s.settings.pressureTrial &&
+    pr.enabled &&
+    elapsed >= pr.minElapsedMs &&
+    lockedCount * 2 >= active.length
+  ) {
+    const revised = Math.min(s.qDeadline, now + pr.remainingMs);
+    if (revised < s.qDeadline) {
+      s.qDeadline = revised;
+      s.phaseEndsAt = revised;
+      out.push({ to: 'all', type: 'DEADLINE_REVISION', payload: { questionIndex: s.qIndex, deadlineAt: revised } });
+    }
+  }
+  if (lockedCount === active.length) return toReveal(cfg, s, now, out);
+  return step(s, out);
+}
+
+function toReveal(cfg: GameConfig, s: RoomState, now: number, out: Outbound[] = []): Step {
+  const q = s.plan!.questions[s.qIndex]!;
+  for (const p of Object.values(s.players)) {
+    if (p.left) continue;
+    const a = p.answers[s.qIndex];
+    if (!a) {
+      p.answers[s.qIndex] = { correct: false, kind: 'TIMEOUT', elapsedMs: null, optionId: null, points: 0 };
+      p.streak = 0;
+      continue;
+    }
+    if (a.correct) {
+      p.streak++;
+      p.correct++;
+      p.total += a.points;
+    } else p.streak = 0;
+  }
+  s.phase = 'REVEAL';
+  s.phaseEndsAt = now + cfg.room.revealMs;
+  out.push({ to: 'all', type: 'REVEAL', payload: revealPayload(s, q) });
+  return step(s, out);
+}
+
+export function emote(cfg: GameConfig, s0: RoomState, userId: string, emoteId: string, now: number): Step {
+  const s = structuredClone(s0);
+  const p = s.players[userId];
+  if (!p || p.left) throw new RoomError('FORBIDDEN', 'not in room');
+  if (!cfg.flags.emotes) throw new RoomError('MODE_DISABLED', 'emotes are disabled');
+  const phase = s.phase === 'LOBBY' || s.phase === 'WAITING' ? 'LOBBY' : s.phase;
+  if (!(cfg.emotes.allowedPhases as string[]).includes(phase))
+    throw new RoomError('INVALID_STATE', 'emotes not allowed now');
+  if (p.emotesUsed >= cfg.emotes.perMatchCap) throw new RoomError('RATE_LIMITED', 'emote limit reached');
+  if (now - p.lastEmoteAt < cfg.emotes.cooldownMs) throw new RoomError('RATE_LIMITED', 'emote cooldown');
+  if (!(cfg.emotes.defaultIds as string[]).includes(emoteId)) throw new RoomError('VALIDATION_FAILED', 'unknown emote');
+  p.emotesUsed++;
+  p.lastEmoteAt = now;
+  return step(s, [{ to: 'all', type: 'EMOTE', payload: { userId, emoteId } }]);
+}
+
+export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: number): Step {
+  const s = structuredClone(s0);
+  const p = s.players[userId];
+  if (!p || p.left) return step(s0);
+  p.left = true;
+  p.connected = false;
+  const effects: Effect[] = [{ kind: 'RELEASE_RESERVATION', userId }];
+  const out: Outbound[] = [];
+  if (s.phase === 'LOBBY') {
+    if (s.hostId === userId) s.hostId = Object.values(s.players).find((x) => !x.left)?.userId ?? null;
+    if (!s.hostId) return endRoom(s, effects);
+    out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
+    return step(s, out, effects);
+  }
+  if (['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL'].includes(s.phase)) {
+    p.abandoned = true;
+    const r = checkForfeit(cfg, s, now, out);
+    return { ...r, effects: [...effects, ...r.effects] };
+  }
+  return step(s, out, effects);
+}
+
+export function disconnect(s0: RoomState, userId: string, now: number): Step {
+  const s = structuredClone(s0);
+  const p = s.players[userId];
+  if (!p || p.left) return step(s0);
+  p.connected = false;
+  p.disconnectedAt = now;
+  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
+}
+
+/** Ranked: an abandoning player loses; if fewer than 2 active players remain the match ends now. */
+function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[]): Step {
+  const active = Object.values(s.players).filter((p) => !p.left && !p.abandoned);
+  if (s.phase === 'WAITING' && !s.plan) {
+    return endMatch(s, 'NO_CONTEST', now, out);
+  }
+  if (active.length < 2) return endMatch(s, s.kind === 'RANKED' ? 'COMPLETED' : 'ABORTED', now, out);
+  if (s.phase === 'QUESTION') {
+    const locked = active.filter((x) => x.answers[s.qIndex]).length;
+    if (locked === active.length) return toReveal(cfg, s, now, out);
+  }
+  return step(s, out);
+}
+
+function endRoom(s: RoomState, effects: Effect[]): Step {
+  s.phase = 'FINISHED';
+  s.endStatus = null;
+  return step(
+    s,
+    [{ to: 'all', type: 'ROOM_CLOSED', payload: { reason: 'empty' } }],
+    [...effects, { kind: 'ROOM_STATUS', status: 'CLOSED' }],
+  );
+}
+
+function endMatch(
+  s: RoomState,
+  status: 'COMPLETED' | 'ABORTED' | 'NO_CONTEST',
+  now: number,
+  out: Outbound[] = [],
+): Step {
+  s.phase = status === 'COMPLETED' ? 'FINISHED' : 'ABORTED';
+  s.endStatus = status;
+  s.endedAt = now;
+  out.push({ to: 'all', type: 'MATCH_END', payload: { matchId: s.matchId, status, standings: standings(s) } });
+  const effects: Effect[] = [{ kind: 'ROOM_STATUS', status: 'CLOSED' }];
+  if (s.matchId && s.plan) effects.push({ kind: 'SETTLE', matchId: s.matchId });
+  for (const p of Object.values(s.players)) effects.push({ kind: 'RELEASE_RESERVATION', userId: p.userId });
+  return step(s, out, effects);
+}
+
+export function standings(s: RoomState) {
+  const list = Object.values(s.players)
+    .filter((p) => p.answered > 0 || !p.left)
+    .map((p) => ({
+      userId: p.userId,
+      nickname: p.nickname,
+      total: p.total,
+      correct: p.correct,
+      abandoned: p.abandoned || p.left,
+    }));
+  list.sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname));
+  let rank = 0;
+  let prev: number | null = null;
+  return list.map((e, i) => {
+    if (prev === null || e.total !== prev) rank = i + 1;
+    prev = e.total;
+    return { ...e, rank }; // equal totals share a rank (DRAW) — never decided by ms
+  });
+}
+
+/** Time-driven transitions; call from the DO alarm. Idempotent for a given `now`. */
+export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
+  let s = structuredClone(s0);
+  const out: Outbound[] = [];
+  const effects: Effect[] = [];
+  // reconnect grace
+  for (const p of Object.values(s.players)) {
+    if (!p.connected && !p.left && p.disconnectedAt !== null && now - p.disconnectedAt >= cfg.room.reconnectGraceMs) {
+      if (s.phase === 'LOBBY') {
+        p.left = true;
+        effects.push({ kind: 'RELEASE_RESERVATION', userId: p.userId });
+        if (s.hostId === p.userId && now - p.disconnectedAt >= cfg.room.hostTransferMs) {
+          s.hostId = Object.values(s.players).find((x) => !x.left && x.connected)?.userId ?? null;
+        }
+      } else if (['COUNTDOWN', 'QUESTION', 'REVEAL', 'WAITING'].includes(s.phase)) {
+        p.abandoned = true;
+      }
+    }
+  }
+  if (s.phase === 'LOBBY') {
+    if (!s.hostId || now >= s.lobbyExpiresAt || Object.values(s.players).every((p) => p.left)) {
+      const r = endRoom(s, effects);
+      return { ...r, out: [...out, ...r.out] };
+    }
+    if (effects.length) out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
+    return step(s, out, effects);
+  }
+  if (s.phase === 'WAITING') {
+    if (s.kind === 'RANKED' && !s.plan && now >= s.phaseEndsAt && !s.expected.every((u) => s.players[u]?.connected)) {
+      const r = endMatch(s, 'NO_CONTEST', now, out); // someone never showed up: no rating change
+      return { ...r, effects: [...effects, ...r.effects] };
+    }
+    return step(s, out, effects);
+  }
+  if (Object.values(s.players).some((p) => p.abandoned) && s.phase !== 'FINISHED' && s.phase !== 'ABORTED') {
+    const r = checkForfeit(cfg, s, now, out);
+    if (r.state.phase === 'FINISHED' || r.state.phase === 'ABORTED')
+      return { ...r, effects: [...effects, ...r.effects] };
+    s = r.state;
+    out.splice(0, out.length, ...r.out);
+  }
+  if (s.phase === 'COUNTDOWN' && now >= s.phaseEndsAt) {
+    s.qIndex = 0;
+    openQuestion(cfg, s, now, out);
+    return step(s, out, effects);
+  }
+  if (s.phase === 'QUESTION' && now >= s.qDeadline) {
+    const r = toReveal(cfg, s, now, out);
+    return { ...r, effects: [...effects, ...r.effects] };
+  }
+  if (s.phase === 'REVEAL' && now >= s.phaseEndsAt) {
+    if (s.qIndex + 1 >= s.plan!.questions.length) {
+      const r = endMatch(s, 'COMPLETED', now, out);
+      return { ...r, effects: [...effects, ...r.effects] };
+    }
+    s.qIndex++;
+    openQuestion(cfg, s, now, out);
+  }
+  return step(s, out, effects);
+}
+
+/** Next instant the DO alarm must fire (null = no timer needed). */
+export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
+  const times: number[] = [];
+  for (const p of Object.values(s.players))
+    if (!p.connected && !p.left && p.disconnectedAt !== null) times.push(p.disconnectedAt + cfg.room.reconnectGraceMs);
+  if (s.phase === 'LOBBY') times.push(s.lobbyExpiresAt);
+  if (s.phase === 'WAITING' && s.kind === 'RANKED' && !s.plan) times.push(s.phaseEndsAt);
+  if (s.phase === 'COUNTDOWN' || s.phase === 'REVEAL') times.push(s.phaseEndsAt);
+  if (s.phase === 'QUESTION') times.push(s.qDeadline);
+  return times.length ? Math.min(...times) : null;
+}
+
+/** Settlement payload for the API (without summaryHash, which the DO computes over canonical JSON). */
+export function settlementPayload(s: RoomState) {
+  return {
+    matchId: s.matchId!,
+    kind: s.kind,
+    answerMode: s.settings.answerMode,
+    seasonId: s.kind === 'RANKED' ? s.seasonId : null,
+    status: s.endStatus!,
+    questionCount: s.plan?.questions.length ?? 0,
+    endedAt: new Date(s.endedAt ?? 0).toISOString(),
+    players: Object.values(s.players)
+      .filter((p) => p.answered > 0 || !p.left || s.kind === 'RANKED')
+      .map((p) => ({
+        userId: p.userId,
+        total: p.total,
+        correct: p.correct,
+        answered: p.answered,
+        validSubmissions: p.validSubmissions,
+        abandoned: p.abandoned || p.left,
+      })),
+  };
+}

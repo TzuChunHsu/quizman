@@ -16,15 +16,39 @@ for (const k of keys) if (!groupFor(k)) problems.push(`key ${k} has no registry 
 
 const directusSchemaPath = resolve(root, 'infra/directus/schema/collections.json');
 const directusSchema = existsSync(directusSchemaPath)
-  ? (JSON.parse(readFileSync(directusSchemaPath, 'utf8')) as { collection: string }[])
+  ? (JSON.parse(readFileSync(directusSchemaPath, 'utf8')) as {
+      collection: string;
+      fields?: { field: string; meta?: { options?: { choices?: { value: string }[] } } }[];
+    }[])
   : [];
 const collections = new Set(directusSchema.map((c) => c.collection));
+// 'ka_config#<group>' = one row of the ka_config collection; the group must be a selectable key there.
+const configGroups = new Set(
+  (directusSchema.find((c) => c.collection === 'ka_config')?.fields ?? [])
+    .find((f) => f.field === 'group')
+    ?.meta?.options?.choices?.map((ch) => ch.value) ?? [],
+);
+
+// The CMS hook enforces 2-person approval for HIGH_RISK groups; it must cover every registry highRisk group.
+const manifestJsPath = resolve(root, 'infra/directus/extensions/ka-publish/src/manifest.js');
+const hookHighRisk = new Set(
+  existsSync(manifestJsPath)
+    ? [
+        ...(/HIGH_RISK = \[([^\]]*)\]/.exec(readFileSync(manifestJsPath, 'utf8'))?.[1] ?? '').matchAll(/'([a-z]+)'/g),
+      ].map((m) => m[1])
+    : [],
+);
 
 for (const g of CONFIG_REGISTRY) {
-  if (!collections.has(g.directusCollection))
+  const [collection, row] = g.directusCollection.split('#');
+  if (!collection || !collections.has(collection))
     problems.push(
-      `group ${g.group}: Directus collection ${g.directusCollection} missing in infra/directus/schema/collections.json`,
+      `group ${g.group}: Directus collection ${collection} missing in infra/directus/schema/collections.json`,
     );
+  else if (row !== undefined && (collection !== 'ka_config' || !configGroups.has(row)))
+    problems.push(`group ${g.group}: ${g.directusCollection} is not a selectable ka_config group`);
+  if (g.highRisk && !hookHighRisk.has(g.group))
+    problems.push(`group ${g.group}: highRisk but missing from HIGH_RISK in ka-publish/src/manifest.js`);
   for (const c of g.consumers) {
     const p = resolve(root, c);
     if (!existsSync(p)) problems.push(`group ${g.group}: consumer ${c} not found`);

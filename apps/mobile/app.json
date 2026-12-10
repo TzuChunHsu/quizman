@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "知識競技場",
+    "slug": "knowledge-arena",
+    "scheme": "knowledgearena",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.example.knowledgearena",
+      "supportsTablet": false,
+      "associatedDomains": ["applinks:invite.example.com"],
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.example.knowledgearena",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "invite.example.com", "pathPrefix": "/r/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": ["expo-router", "expo-secure-store", "expo-audio", "expo-localization"],
+    "experiments": { "typedRoutes": false },
+    "extra": {
+      "apiUrl": "http://127.0.0.1:8787",
+      "supabaseUrl": "http://127.0.0.1:54321",
+      "supabaseAnonKey": "PUBLIC_ANON_KEY_PLACEHOLDER",
+      "revenuecatAppleKey": "",
+      "revenuecatGoogleKey": "",
+      "protocol": 1,
+      "_comment": "Placeholders only. Bundle ids, invite domain and keys are set per environment by the Owner (EAS env). Never put service_role or any server secret here."
+    }
+  }
+}

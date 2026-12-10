@@ -1,0 +1,17 @@
+# Weekly update PRs (plan §15 item 5). Updates are never auto-merged or auto-deployed.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker-compose
+    directories: [/infra/dev, /infra/directus]
+    schedule: { interval: weekly }

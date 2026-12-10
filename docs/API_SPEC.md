@@ -1,0 +1,70 @@
+# API specification (v1)
+
+Implementation: `services/api/src/routes/*.ts`. Request/response schemas: `packages/shared/src/contracts/api.ts` and
+`ws.ts` (zod). Routes are mounted at `/`, `/v1`, `/internal` and `/webhooks`.
+
+## Conventions
+
+- Envelope: `{ "data": …, "error": null | { code, message, details }, "request_id": "…", "server_time": "ISO" }`.
+- Auth: `Authorization: Bearer <Supabase access token>`. The server derives the user; bodies never carry user ids,
+  scores, balances, prices or roles.
+- Mutations: `Idempotency-Key` header (8–64 chars `[A-Za-z0-9_-]`). Same key and payload → stored response; same
+  key and different payload → `IDEMPOTENCY_CONFLICT`.
+- Client version gate: `X-Client-Version` below `global.minClientVersion` → `CLIENT_TOO_OLD`.
+- Banned users can only use GET routes, `/me/delete` and `/support`.
+- Error codes (`packages/shared/src/contracts/errors.ts`): UNAUTHORIZED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED,
+  INVALID_STATE, EXPIRED, RATE_LIMITED, CONFLICT, INSUFFICIENT_FUNDS, INSUFFICIENT_PLAY_CREDIT, POOL_UNAVAILABLE,
+  QUOTE_EXPIRED, PRICE_CHANGED, ACTIVE_RUN_EXISTS, DAILY_LIMIT, RESERVE_CAP, MODE_DISABLED, MAINTENANCE,
+  CLIENT_TOO_OLD, REFUND_ALREADY_APPLIED, IDEMPOTENCY_CONFLICT, ANSWER_MODE_MISMATCH, INVALID_ANSWER_PAYLOAD,
+  MEDIA_UNAVAILABLE, ALREADY_OWNED, GUEST_NOT_ALLOWED, QUEUE_CLOSED, ROOM_FULL, ROOM_NOT_FOUND, BANNED,
+  SIGNATURE_INVALID, INTERNAL, TEMPORARY_UNAVAILABLE.
+
+## Public (no auth)
+
+| Method | Path                                                      | Notes                                                                       |
+| ------ | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/health`                                                 | liveness                                                                    |
+| GET    | `/v1/config`                                              | active `releaseId`, `configHash`, public config subset (never private keys) |
+| GET    | `/v1/media/:key?exp&sig`                                  | HMAC-signed, expiring media URL                                             |
+| GET    | `/v1/leaderboards/ranked`, `/classic`, `/topics/:topicId` | cached 30 s, page size 50, ties share rank, no user ids                     |
+
+## Player (`/v1`, Bearer)
+
+| Area             | Routes                                                                                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile          | `GET /me`, `PATCH /me/settings`, `POST /me/nickname` (10/h, cooldown 24 h), `POST /me/delete` `{confirm:"DELETE"}`, `GET /me/history`, `POST /me/equipment`                                                                     |
+| Home and content | `GET /home`, `GET /topics`                                                                                                                                                                                                      |
+| Solo             | `POST /solo/entry-quotes`, `POST /solo/runs`, `GET /solo/runs/active`, `GET /solo/runs/:runId`, `POST /solo/runs/:runId/next` (opens one question with its deadline), `…/answers` (120/min), `…/revive`, `…/finish`, `…/cancel` |
+| Credits          | `GET /credits`, `POST /credits/exchange-quotes`, `POST /credits/exchanges`                                                                                                                                                      |
+| Shop             | `GET /shop`, `POST /shop/quotes`, `POST /shop/purchases`                                                                                                                                                                        |
+| Rooms            | `POST /rooms` (10 per 10 min) → `{roomId, code, settings, inviteUrl, expiresAt, ws:{url, ticket, protocol}}`; `POST /rooms/join` `{code, inviteToken?}` (20/min); `POST /rooms/:roomId/leave`                                   |
+| Ranked           | `POST /matchmaking/tickets` `{answerMode}` (30 per 10 min) → queue ticket; `DELETE /matchmaking`                                                                                                                                |
+| Safety           | `POST /reports` (20/h), `POST /blocks`, `DELETE /blocks/:userId`, `POST /support` (10/day)                                                                                                                                      |
+
+Solo answer body (REST): `{questionId, variantId, requestId, answerMode, expectedRevision}` plus `optionId` (MC) or
+`action: "SUBMIT"|"PASS", answerText?` (TEXT). The response reveals correctness, the official answer and the
+explanation only after judging. Another user's run id returns 404 (tested).
+
+## Webhooks
+
+`POST /webhooks/revenuecat` — `Authorization` compared in constant time; stored in the inbox, then processed.
+
+## Internal (HMAC-signed, see ADR 0004)
+
+| Key           | Routes                                                                                                                                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| publish (CMS) | `POST /internal/releases/validate`, `POST /internal/releases/publish`, `POST /internal/releases/activate`, `GET /internal/releases`, `POST /internal/admin/actions`, `POST /internal/admin/actions/:requestId/decisions`, `GET /internal/ops/projection?after=`, `GET /internal/ops/pool-health` |
+| service (DOs) | `GET /internal/configs/:releaseId`, `GET /internal/configs-active`, `POST /internal/match-plans`, `POST /internal/settlements`, `POST /internal/reservations/release`, `POST /internal/reservations/match`, `POST /internal/rooms/:roomId/status`                                                |
+
+## WebSocket protocol v1 (realtime Worker)
+
+Connect to `wss://<realtime>/rooms/:roomId/ws` or `/matchmaking/:answerMode/ws` (the URL returned by the API) with `Sec-WebSocket-Protocol: ka.v1, t.<ticket>`.
+Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
+
+- Client → server: `JOIN`, `READY {ready}`, `START`, `ANSWER {questionIndex, answerMode, optionId | action, answerText}`,
+  `RESUME {lastSeq}`, `LEAVE`, `EMOTE {emoteId}`, `PING {clientTime}`.
+- Server → client (each with `matchId`, monotonically increasing `seq`, `serverTime`): `SNAPSHOT`, `LOBBY`,
+  `MATCH_START`, `QUESTION` (no answer key), `ANSWER_ACK`, `PLAYER_LOCKED`, `EMOTE`, `REVEAL`, `SCORE_DELTA`,
+  `DEADLINE_REVISION`, `MATCH_END`, `PONG`, `ERROR`, `QUEUE_STATUS`, `MATCH_FOUND` (carries a room ticket),
+  `ROOM_CLOSED`.
+- After reconnecting, the client sends `RESUME` with its last seq and receives a `SNAPSHOT` (private to that player).

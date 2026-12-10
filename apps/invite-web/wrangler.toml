@@ -1,0 +1,11 @@
+# Invite landing + universal/app links. Values are placeholders set by the Owner per environment.
+name = "ka-invite"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[vars]
+APPLE_APP_IDS = "TEAMID.com.example.knowledgearena"
+ANDROID_PACKAGE = "com.example.knowledgearena"
+ANDROID_SHA256_FINGERPRINTS = ""
+APP_STORE_URL = ""
+PLAY_STORE_URL = ""

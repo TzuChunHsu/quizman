@@ -14,11 +14,11 @@
     "migrate": "tsx src/migrate-cli.ts"
   },
   "dependencies": {
-    "postgres": "3.4.7"
+    "postgres": "3.4.11"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "tsx": "4.20.6",
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }

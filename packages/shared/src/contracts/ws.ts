@@ -50,7 +50,11 @@ export type ServerMessageType =
   | 'MATCH_END'
   | 'DEADLINE_REVISION'
   | 'PONG'
-  | 'ERROR';
+  | 'ERROR'
+  | 'QUEUE_STATUS'
+  | 'MATCH_FOUND'
+  | 'LOBBY'
+  | 'ROOM_CLOSED';
 
 export interface ServerEnvelope<T = unknown> {
   v: 1;

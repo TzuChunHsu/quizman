@@ -1,0 +1,29 @@
+/** Invite deep link: https://<invite-domain>/r/<CODE>?t=<inviteToken> → join the room after sign-in. */
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Banner, Body, Screen } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { useMatchTicket } from '../../src/state/match';
+
+export default function InviteJoin() {
+  const { code, t } = useLocalSearchParams<{ code: string; t?: string }>();
+  const router = useRouter();
+  const setTicket = useMatchTicket((s) => s.set);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!code || !/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+      setErr('邀請連結無效');
+      return;
+    }
+    api<{ roomId: string; ws: { url: string; ticket: string } }>('/v1/rooms/join', {
+      method: 'POST',
+      body: { code, ...(t ? { inviteToken: t } : {}) },
+    })
+      .then((r) => {
+        setTicket({ roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
+        router.replace(`/match/${r.roomId}`);
+      })
+      .catch((e) => setErr(errorText(e)));
+  }, [code, t, router, setTicket]);
+  return <Screen>{err ? <Banner kind="error" text={err} /> : <Body>加入房間中…</Body>}</Screen>;
+}
