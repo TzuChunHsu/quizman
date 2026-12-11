@@ -102,10 +102,13 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     const protoHeader = c.req.header('X-Protocol');
+    // a protocol header that is not a whole number would compare as NaN and slip past the minimum
+    if (protoHeader !== undefined && !/^\d{1,6}$/.test(protoHeader))
+      throw new ApiError('VALIDATION_FAILED', 'X-Protocol must be a whole number');
     assertClientSupported(
       active.config,
       c.req.header('X-Client-Version'),
-      protoHeader ? Number(protoHeader) : undefined,
+      protoHeader !== undefined ? Number(protoHeader) : undefined,
     );
     const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
     // reads and account deletion stay available to suspended players; everything else is blocked
