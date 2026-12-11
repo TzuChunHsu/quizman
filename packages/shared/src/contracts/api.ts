@@ -197,6 +197,8 @@ export const AdminActionReqZ = z.strictObject({
     'set_flag',
     'mail_publish',
     'mail_cancel',
+    'analytics_exclude',
+    'analytics_include',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

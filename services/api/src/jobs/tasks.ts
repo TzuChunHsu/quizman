@@ -4,9 +4,11 @@
  */
 import type { Sql } from '@ka/db';
 import { softReset } from '@ka/game-engine';
+import { dayKey } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
+import { reconcile, runAnalyticsJob } from '../services/analytics';
 import { sweepRuns } from '../services/solo';
 
 const DAY = 86_400_000;
@@ -87,6 +89,14 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
   return { completed: jobs.length };
 }
 
+/** Every 5th minute. */
+export const analyticsDue = (now: number) => new Date(now).getUTCMinutes() % 5 === 0;
+/** Once a day at 03:10 Asia/Taipei (19:10 UTC), after the day has settled. */
+export const reconcileDue = (now: number) => {
+  const d = new Date(now);
+  return d.getUTCHours() === 19 && d.getUTCMinutes() === 10;
+};
+
 export async function runScheduled(
   sql: Sql,
   now: number,
@@ -99,6 +109,16 @@ export async function runScheduled(
     ['prune', () => pruneEphemeral(sql, now)],
     ['season', () => rolloverSeason(sql, now)],
     ['deletions', () => processDeletions(sql, now)],
+    // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
+    ...(analyticsDue(now)
+      ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])
+      : []),
+    ...(reconcileDue(now)
+      ? ([['analyticsReconcile', () => reconcile(sql, dayKey(now - 3 * DAY), dayKey(now - DAY))]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
   ];
   for (const [name, fn] of steps) {
     try {

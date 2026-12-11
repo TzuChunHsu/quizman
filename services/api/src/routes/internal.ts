@@ -21,7 +21,20 @@ import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
+import {
+  checkFilter,
+  MAX_REPORT_DAYS,
+  questionMetrics,
+  reconcile,
+  startBackfill,
+  toCsv,
+  topicMetrics,
+  topicTrend,
+  windowsFor,
+  type AnalyticsFilter,
+} from '../services/analytics';
 import { campaignStats, upsertDraft } from '../services/mail';
+import { publicTopics } from '../services/topics';
 import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
@@ -29,7 +42,14 @@ import { poolHealth } from '../services/plans';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
-const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops', '/internal/mail', '/internal/media'];
+const CMS_PREFIXES = [
+  '/internal/releases',
+  '/internal/admin',
+  '/internal/ops',
+  '/internal/mail',
+  '/internal/media',
+  '/internal/analytics',
+];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
 const RefIdZ = z.union([uuid, z.enum(['ranked:MULTIPLE_CHOICE', 'ranked:TEXT_ENTRY'])]);
@@ -43,6 +63,21 @@ const LockChangeZ = z.strictObject({
   matchId: uuid.optional(),
   eventId: uuid.optional(),
   sessionId: SessionIdZ.optional(),
+});
+
+const DayZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const AnalyticsQueryZ = z.object({
+  from: DayZ,
+  to: DayZ,
+  topicId: uuid.optional(),
+  answerMode: AnswerModeZ.optional(),
+  difficulty: z.enum(['EASY', 'NORMAL', 'HARD']).optional(),
+  mediaType: z.enum(['TEXT', 'IMAGE', 'IMAGE_TEXT']).optional(),
+  audience: z.enum(['ALL', 'REGISTERED', 'GUEST']).optional(),
+  playerType: z.enum(['ALL', 'FIRST_TIME', 'RETURNING']).optional(),
+  releaseId: z.string().min(3).max(64).optional(),
+  includeSynthetic: z.enum(['true', 'false']).optional(),
+  format: z.enum(['json', 'csv']).default('json'),
 });
 
 export function internalRoutes() {
@@ -141,6 +176,85 @@ export function internalRoutes() {
         rng: d.rng,
       }),
     );
+  });
+
+  // ------------------------------------------------------------ topic analytics (CMS, admin only; NEW-ANALYTICS-*)
+  // Reports over analytics.* facts (docs/ANALYTICS_METRICS.md). Rates carry num/den and are null below the minimum
+  // sample. `format=csv` returns the same rows as CSV. Synthetic development runs can be included only locally.
+  const analyticsFilter = (c: Parameters<typeof query>[0]): AnalyticsFilter & { format: 'json' | 'csv' } => {
+    const d = c.get('deps');
+    const q = query(c, AnalyticsQueryZ);
+    checkFilter({ from: q.from, to: q.to }, MAX_REPORT_DAYS);
+    if (q.includeSynthetic === 'true' && (d.environment === 'production' || d.environment === 'staging'))
+      throw new ApiError('FORBIDDEN', 'synthetic runs are development data');
+    return { ...q, includeSynthetic: q.includeSynthetic === 'true' };
+  };
+  const send = (c: Parameters<typeof ok>[0], rows: Record<string, unknown>[], format: 'json' | 'csv', name: string) =>
+    format === 'csv'
+      ? new Response(toCsv(rows), {
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': `attachment; filename="${name}.csv"`,
+          },
+        })
+      : ok(c, { rows });
+
+  r.get('/analytics/topics', async (c) => {
+    const { format, ...f } = analyticsFilter(c);
+    return send(c, await topicMetrics(c.get('deps').sql, f), format, `topics-${f.from}-${f.to}`);
+  });
+  r.get('/analytics/trend', async (c) => {
+    const { format, ...f } = analyticsFilter(c);
+    const period = z.enum(['day', 'week', 'month']).catch('day').parse(c.req.query('period'));
+    return send(c, await topicTrend(c.get('deps').sql, f, period), format, `trend-${period}-${f.from}-${f.to}`);
+  });
+  r.get('/analytics/topics/:topicId/questions', async (c) => {
+    const topicId = uuid.safeParse(c.req.param('topicId'));
+    if (!topicId.success) throw new ApiError('VALIDATION_FAILED', 'invalid topic id');
+    const { format, ...f } = analyticsFilter(c);
+    const rows = await questionMetrics(c.get('deps').sql, { ...f, topicId: topicId.data });
+    return send(c, rows, format, `questions-${topicId.data}-${f.from}-${f.to}`);
+  });
+  // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
+  r.get('/analytics/snapshot', async (c) => {
+    const d = c.get('deps');
+    const includeSynthetic =
+      c.req.query('includeSynthetic') === 'true' && !['production', 'staging'].includes(d.environment);
+    const windows = [];
+    for (const w of windowsFor(d.now()))
+      windows.push({ ...w, rows: await topicMetrics(d.sql, { from: w.from, to: w.to, includeSynthetic }) });
+    const days = windowsFor(d.now())[2]!;
+    const range = { from: days.from, to: days.to, includeSynthetic };
+    const trend = [
+      ...(await topicTrend(d.sql, range, 'day')).map((t) => ({ ...t, topicId: null })),
+      ...(await topicTrend(d.sql, range, 'day', true)),
+    ];
+    // every live topic with its pool readiness, so topics nobody played still show up (cold topics)
+    const active = await loadActiveConfig(d.sql, d.now());
+    const topics = (await publicTopics(d.sql, active.config, active.releaseId, null, d.now())).map((t) => ({
+      topicId: t.topicId,
+      name: t.name,
+      category: t.category,
+      readyTiers: t.availableDifficulties.filter((x) => x.available).length,
+      totalTiers: t.availableDifficulties.length,
+      availability: t.availability,
+    }));
+    return ok(c, { generatedAt: new Date(d.now()).toISOString(), releaseId: active.releaseId, topics, windows, trend });
+  });
+  r.get('/analytics/reconcile', async (c) => {
+    const q = query(c, z.object({ from: DayZ, to: DayZ }));
+    return ok(c, await reconcile(c.get('deps').sql, q.from, q.to, false));
+  });
+  r.post('/analytics/backfill', async (c) => {
+    const d = c.get('deps');
+    const b = await body(c, z.strictObject({ requestedBy: uuid, fromDay: DayZ }));
+    const [staff] = await d.sql<{ role: string }[]>`
+      SELECT role FROM ops.staff WHERE user_id = ${b.requestedBy}::uuid AND active AND role IN ('OPS', 'OWNER')`;
+    if (!staff) throw new ApiError('FORBIDDEN', 'only active ops or owner staff can start a backfill');
+    const r2 = await startBackfill(d.sql, b.fromDay);
+    await d.sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail)
+                VALUES (${b.requestedBy}, ${staff.role}, 'analytics.backfill', ${b.fromDay}, ${d.sql.json(r2 as never)})`;
+    return ok(c, r2);
   });
 
   // ------------------------------------------------------------ media upload (CMS, NEW-TOPIC-02)

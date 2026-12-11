@@ -5,7 +5,7 @@
 -- The same file runs in the test suite against a fresh local database (services/api/test/hosted-setup.db.test.ts).
 WITH
 app_schemas AS (
-  SELECT oid, nspname FROM pg_namespace WHERE nspname IN ('content', 'game', 'economy', 'ops')
+  SELECT oid, nspname FROM pg_namespace WHERE nspname IN ('content', 'game', 'economy', 'ops', 'analytics')
 ),
 app_tables AS (
   SELECT c.oid, n.nspname || '.' || c.relname AS name, c.relrowsecurity, c.relforcerowsecurity
@@ -18,7 +18,7 @@ outsiders AS (
 ),
 checks AS (
   SELECT 'schemas.present' AS check_id,
-         count(*) = 4 AS passed,
+         count(*) = 5 AS passed,
          'found: ' || coalesce(string_agg(nspname, ', ' ORDER BY nspname), 'none') AS detail
   FROM app_schemas
 

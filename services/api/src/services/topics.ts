@@ -161,6 +161,9 @@ export async function publicTopics(
     SELECT tp.topic_id, count(DISTINCT tp.user_id)::int AS n FROM game.topic_progress tp
     JOIN game.profiles p ON p.user_id = tp.user_id AND p.deleted_at IS NULL AND NOT p.is_guest
     WHERE tp.topic_id = ANY(${topics.filter((t) => t.show_play_count).map((t) => t.topic_id)}::uuid[]) AND tp.plays > 0
+      -- test accounts and cheaters left out of analytics are left out here too (analytics.exclusions)
+      AND NOT EXISTS (SELECT 1 FROM analytics.exclusions e
+                      WHERE e.kind = 'USER' AND e.target = tp.user_id AND e.revoked_at IS NULL)
     GROUP BY tp.topic_id`;
 
   // the same eligibility rule as before: a tier is playable when it holds a full run of distinct families

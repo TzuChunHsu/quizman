@@ -46,7 +46,11 @@ db_up() {
 
 seed() {
   local url="postgres://postgres@127.0.0.1:$DB_PORT/knowledge_arena"
-  if psql "$url" -Atc "SELECT 1 FROM content.active_release" 2>/dev/null | grep -q 1; then return; fi
+  if psql "$url" -Atc "SELECT 1 FROM content.active_release" 2>/dev/null | grep -q 1; then
+    # already seeded: still apply any migrations added since
+    (cd "$REPO" && MIGRATOR_DATABASE_URL="$url" pnpm --silent db:migrate >/dev/null)
+    return
+  fi
   # original dev cover art (needs Python with Pillow; without it topics use the drawn fallback cover)
   python3 "$REPO/tools/brand/dev_covers.py" "$STATE/media" >/dev/null 2>&1 || true
   (cd "$REPO" && DATABASE_URL="$url" ENVIRONMENT=development DEV_MEDIA_DIR="$STATE/media" pnpm --silent --filter @ka/api seed:dev)

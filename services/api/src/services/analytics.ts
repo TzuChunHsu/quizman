@@ -1,0 +1,672 @@
+/**
+ * Topic analytics (NEW-ANALYTICS-*, docs/ANALYTICS_METRICS.md). Two halves:
+ *  - ingestion: an incremental, idempotent job copies ended topic runs and the questions they showed from the game
+ *    tables into analytics.* facts and rebuilds the daily rollup for what it touched;
+ *  - queries: admin-only reports over the facts (signed CMS routes), never over the game tables.
+ * Every rate carries its numerator and denominator and is null below a minimum sample, so a dashboard can show
+ * 「樣本不足」 instead of a misleading percentage.
+ */
+import type { AnySql, Sql, TxSql } from '@ka/db';
+import { ApiError, dayKey } from '@ka/shared';
+
+const TZ = 'Asia/Taipei';
+/** Runs can be finished with a time slightly in the past (deadline, sweep); look this far back for missing ones. */
+export const LOOKBACK_MS = 15 * 60_000;
+export const BATCH_RUNS = 2000;
+/** Minimum samples before a rate is shown (docs/ANALYTICS_METRICS.md "small samples"). */
+export const MIN = { runs: 20, players: 10, answers: 30 } as const;
+const PLACEHOLDER = '^\\s*(synthetic|placeholder|tbd)';
+
+type AnswerMode = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
+type Difficulty = 'EASY' | 'NORMAL' | 'HARD';
+type MediaType = 'TEXT' | 'IMAGE' | 'IMAGE_TEXT';
+
+// ------------------------------------------------------------------------------------------------ ingestion
+
+/** (Re)builds the facts of the given runs. Safe to call any number of times for the same runs. */
+export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
+  if (!runIds.length) return;
+  await tx`
+    INSERT INTO analytics.topic_runs AS f (
+      run_id, user_id, topic_id, answer_mode, difficulty, release_id, day, started_at, finished_at, outcome,
+      finish_reason, question_count, answered, correct, timeouts, passes, stars, passed, three_star, duration_ms,
+      answer_ms_sum, answer_ms_n, credits_spent, reward_coins, guest, attempt_no, topic_attempt_no, synthetic, built_at)
+    SELECT r.run_id, r.user_id, r.topic_id, r.answer_mode, r.difficulty, r.release_id,
+      (r.started_at AT TIME ZONE ${TZ})::date, r.started_at, r.finished_at,
+      CASE WHEN r.state = 'CANCELLED' THEN 'CANCELLED' WHEN r.finish_reason = 'COMPLETED' THEN 'COMPLETED' ELSE 'ABANDONED' END,
+      r.finish_reason,
+      COALESCE((r.engine_state->>'questionCount')::int, r.planned_count),
+      a.answered, r.correct, a.timeouts, a.passes,
+      COALESCE(r.stars, 0),
+      r.state = 'FINISHED' AND r.finish_reason = 'COMPLETED' AND COALESCE(r.stars, 0) >= 1,
+      r.state = 'FINISHED' AND r.finish_reason = 'COMPLETED' AND COALESCE(r.stars, 0) = 3,
+      GREATEST(0, (extract(epoch FROM r.finished_at - r.started_at) * 1000)::bigint),
+      a.ms_sum, a.ms_n,
+      CASE WHEN s.refunded_at IS NULL THEN COALESCE(s.free_spent + s.reserve_spent, 0) ELSE 0 END,
+      COALESCE(rw.coins, 0),
+      p.is_guest,
+      (SELECT count(*)::int + 1 FROM game.solo_runs o
+        WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id AND o.answer_mode = r.answer_mode
+          AND o.difficulty = r.difficulty AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)),
+      (SELECT count(*)::int + 1 FROM game.solo_runs o
+        WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id
+          AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)),
+      EXISTS (SELECT 1 FROM game.solo_question_plan q
+        JOIN content.answer_variants v ON v.variant_id = q.variant_id
+        JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
+        WHERE q.run_id = r.run_id AND (qv.license ~* ${PLACEHOLDER} OR qv.reviewer ~* ${PLACEHOLDER})),
+      now()
+    FROM game.solo_runs r
+    JOIN game.profiles p ON p.user_id = r.user_id
+    LEFT JOIN economy.entry_spends s ON s.run_id = r.run_id
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS answered,
+             count(*) FILTER (WHERE x.answer_kind = 'TIMEOUT')::int AS timeouts,
+             count(*) FILTER (WHERE x.answer_kind = 'PASS')::int AS passes,
+             COALESCE(sum(x.elapsed_ms) FILTER (WHERE x.answer_kind IN ('OPTION', 'TEXT') AND x.elapsed_ms IS NOT NULL), 0)::bigint AS ms_sum,
+             count(x.elapsed_ms) FILTER (WHERE x.answer_kind IN ('OPTION', 'TEXT'))::int AS ms_n
+      FROM game.solo_answers x WHERE x.run_id = r.run_id) a ON true
+    LEFT JOIN LATERAL (SELECT sum(amount)::bigint AS coins FROM game.topic_rewards t WHERE t.run_id = r.run_id) rw ON true
+    WHERE r.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED')
+    ON CONFLICT (run_id) DO UPDATE SET
+      outcome = EXCLUDED.outcome, finish_reason = EXCLUDED.finish_reason, finished_at = EXCLUDED.finished_at,
+      question_count = EXCLUDED.question_count, answered = EXCLUDED.answered, correct = EXCLUDED.correct,
+      timeouts = EXCLUDED.timeouts, passes = EXCLUDED.passes, stars = EXCLUDED.stars, passed = EXCLUDED.passed,
+      three_star = EXCLUDED.three_star, duration_ms = EXCLUDED.duration_ms, answer_ms_sum = EXCLUDED.answer_ms_sum,
+      answer_ms_n = EXCLUDED.answer_ms_n, credits_spent = EXCLUDED.credits_spent, reward_coins = EXCLUDED.reward_coins,
+      guest = EXCLUDED.guest, attempt_no = EXCLUDED.attempt_no, topic_attempt_no = EXCLUDED.topic_attempt_no,
+      synthetic = EXCLUDED.synthetic, built_at = now()`;
+  await tx`
+    INSERT INTO analytics.topic_answers (
+      run_id, question_index, user_id, topic_id, answer_mode, difficulty, day, question_id, question_version_id,
+      variant_id, prompt_type, answer_kind, option_id, is_correct, elapsed_ms)
+    SELECT q.run_id, q.question_index, r.user_id, r.topic_id, r.answer_mode, r.difficulty,
+      (r.started_at AT TIME ZONE ${TZ})::date, q.question_id, v.question_version_id, q.variant_id, pv.prompt_type,
+      x.answer_kind, x.option_id, COALESCE(x.is_correct, false), x.elapsed_ms
+    FROM game.solo_question_plan q
+    JOIN game.solo_runs r ON r.run_id = q.run_id
+    JOIN content.answer_variants v ON v.variant_id = q.variant_id
+    JOIN content.prompt_versions pv ON pv.prompt_version_id = v.prompt_version_id
+    LEFT JOIN game.solo_answers x ON x.run_id = q.run_id AND x.question_index = q.question_index
+    WHERE q.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND q.opened_at IS NOT NULL
+    ON CONFLICT (run_id, question_index) DO UPDATE SET
+      answer_kind = EXCLUDED.answer_kind, option_id = EXCLUDED.option_id, is_correct = EXCLUDED.is_correct,
+      elapsed_ms = EXCLUDED.elapsed_ms`;
+}
+
+/** Rebuilds the daily rollup for (day, topic) pairs, leaving out synthetic and excluded runs. */
+export async function refreshDaily(tx: AnySql, keys: { day: string; topic_id: string }[]): Promise<void> {
+  if (!keys.length) return;
+  const days = keys.map((k) => k.day);
+  const topics = keys.map((k) => k.topic_id);
+  await tx`
+    DELETE FROM analytics.topic_daily d
+    USING unnest(${days}::date[], ${topics}::uuid[]) AS k(day, topic_id)
+    WHERE d.day = k.day AND d.topic_id = k.topic_id`;
+  await tx`
+    INSERT INTO analytics.topic_daily (day, topic_id, answer_mode, difficulty, guest, started, completed, passed,
+      three_star, abandoned, cancelled, answered, correct, duration_ms, credits_spent, reward_coins, players)
+    SELECT f.day, f.topic_id, f.answer_mode, f.difficulty, f.guest,
+      count(*) FILTER (WHERE f.outcome <> 'CANCELLED')::int,
+      count(*) FILTER (WHERE f.outcome = 'COMPLETED')::int,
+      count(*) FILTER (WHERE f.passed)::int,
+      count(*) FILTER (WHERE f.three_star)::int,
+      count(*) FILTER (WHERE f.outcome = 'ABANDONED')::int,
+      count(*) FILTER (WHERE f.outcome = 'CANCELLED')::int,
+      COALESCE(sum(f.answered) FILTER (WHERE f.outcome <> 'CANCELLED'), 0)::int,
+      COALESCE(sum(f.correct) FILTER (WHERE f.outcome <> 'CANCELLED'), 0)::int,
+      COALESCE(sum(f.duration_ms) FILTER (WHERE f.outcome <> 'CANCELLED'), 0)::bigint,
+      COALESCE(sum(f.credits_spent), 0)::bigint,
+      COALESCE(sum(f.reward_coins), 0)::bigint,
+      count(DISTINCT f.user_id) FILTER (WHERE f.outcome <> 'CANCELLED')::int
+    FROM analytics.topic_runs f
+    JOIN unnest(${days}::date[], ${topics}::uuid[]) AS k(day, topic_id) ON k.day = f.day AND k.topic_id = f.topic_id
+    WHERE NOT f.synthetic AND ${included(tx, 'f')}
+    GROUP BY f.day, f.topic_id, f.answer_mode, f.difficulty, f.guest`;
+}
+
+/** SQL fragment: the run and its player are not excluded. */
+function included(sql: AnySql, f: string) {
+  return sql`NOT EXISTS (SELECT 1 FROM analytics.exclusions e WHERE e.revoked_at IS NULL
+    AND ((e.kind = 'USER' AND e.target = ${sql(f)}.user_id) OR (e.kind = 'RUN' AND e.target = ${sql(f)}.run_id)))`;
+}
+
+async function touchedKeys(tx: AnySql, runIds: string[]) {
+  if (!runIds.length) return [];
+  return tx<{ day: string; topic_id: string }[]>`
+    SELECT DISTINCT day::text AS day, topic_id FROM analytics.topic_runs WHERE run_id = ANY(${runIds}::uuid[])`;
+}
+
+/**
+ * One job step. Catch-up: runs that ended after the cursor, oldest first, at most BATCH_RUNS. Late pass: runs that
+ * ended in the look-back window but are not in the facts yet (finish times can be in the recent past). Refund pass:
+ * runs whose entry was refunded since the look-back window (credits change). The cursor only moves forward.
+ */
+export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS) {
+  return sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext('analytics.topic_runs'))`;
+    const [st] = await tx<{ cursor_at: Date }[]>`
+      SELECT cursor_at FROM analytics.job_state WHERE name = 'topic_runs' FOR UPDATE`;
+    const cursor = st?.cursor_at ?? new Date(0);
+    const until = new Date(now);
+    const fresh = await tx<{ run_id: string; finished_at: Date }[]>`
+      SELECT run_id, finished_at FROM game.solo_runs
+      WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED') AND finished_at > ${cursor} AND finished_at <= ${until}
+      ORDER BY finished_at, run_id LIMIT ${limit}`;
+    const from = new Date(cursor.getTime() - LOOKBACK_MS);
+    const late = await tx<{ run_id: string }[]>`
+      SELECT r.run_id FROM game.solo_runs r
+      WHERE r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED') AND r.finished_at > ${from} AND r.finished_at <= ${cursor}
+        AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id)
+      LIMIT ${limit}`;
+    const refunded = await tx<{ run_id: string }[]>`
+      SELECT s.run_id FROM economy.entry_spends s JOIN analytics.topic_runs f ON f.run_id = s.run_id
+      WHERE s.refunded_at > ${from} AND f.credits_spent <> 0
+      LIMIT ${limit}`;
+    const ids = [...new Set([...fresh, ...late, ...refunded].map((r) => r.run_id))];
+    await buildFacts(tx, ids);
+    await refreshDaily(tx, await touchedKeys(tx, ids));
+    const full = fresh.length === limit;
+    const next = full ? fresh[fresh.length - 1]!.finished_at : until;
+    const result = { fresh: fresh.length, late: late.length, refunded: refunded.length, caughtUp: !full };
+    await tx`
+      INSERT INTO analytics.job_state (name, cursor_at, updated_at, last_result)
+      VALUES ('topic_runs', ${next}, ${until}, ${tx.json(result as never)})
+      ON CONFLICT (name) DO UPDATE SET cursor_at = GREATEST(analytics.job_state.cursor_at, EXCLUDED.cursor_at),
+        updated_at = EXCLUDED.updated_at, last_result = EXCLUDED.last_result`;
+    return result;
+  });
+}
+
+/** Scheduled entry: keeps stepping until caught up, within a small budget per cron tick. */
+export async function runAnalyticsJob(sql: Sql, now: number, maxSteps = 5) {
+  let steps = 0;
+  let last: Awaited<ReturnType<typeof ingestTopicRuns>> | null = null;
+  do {
+    last = await ingestTopicRuns(sql, now);
+    steps++;
+  } while (!last.caughtUp && steps < maxSteps);
+  return { steps, ...last };
+}
+
+/** Historical backfill: move the cursor back; the job then rebuilds everything after it (idempotent). */
+export async function startBackfill(sql: AnySql, fromDay: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDay)) throw new ApiError('VALIDATION_FAILED', 'fromDay must be YYYY-MM-DD');
+  const at = new Date(`${fromDay}T00:00:00+08:00`);
+  await sql`
+    INSERT INTO analytics.job_state (name, cursor_at) VALUES ('topic_runs', ${at})
+    ON CONFLICT (name) DO UPDATE SET cursor_at = ${at}, updated_at = now()`;
+  return { cursorAt: at.toISOString() };
+}
+
+/**
+ * Reconciliation: ended topic runs per Taipei day in the game tables vs. the facts. A day that differs is rebuilt
+ * from the game tables (and reported) so a missed or double-counted run cannot survive.
+ */
+export async function reconcile(sql: Sql, fromDay: string, toDay: string, repair = true) {
+  const rows = await sql<{ day: string; source: number; facts: number }[]>`
+    WITH src AS (
+      SELECT (started_at AT TIME ZONE ${TZ})::date AS day, count(*)::int AS n FROM game.solo_runs
+      WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')
+        AND started_at >= ${`${fromDay}T00:00:00+08:00`}::timestamptz AND started_at < (${toDay}::date + 1)::timestamp AT TIME ZONE ${TZ}
+      GROUP BY 1),
+    fct AS (SELECT day, count(*)::int AS n FROM analytics.topic_runs WHERE day BETWEEN ${fromDay}::date AND ${toDay}::date GROUP BY 1)
+    SELECT COALESCE(src.day, fct.day)::text AS day, COALESCE(src.n, 0) AS source, COALESCE(fct.n, 0) AS facts
+    FROM src FULL JOIN fct ON fct.day = src.day ORDER BY 1`;
+  const bad = rows.filter((r) => r.source !== r.facts);
+  if (repair && bad.length)
+    await sql.begin(async (tx) => {
+      for (const b of bad) {
+        await tx`DELETE FROM analytics.topic_answers WHERE day = ${b.day}::date`;
+        await tx`DELETE FROM analytics.topic_runs WHERE day = ${b.day}::date`;
+        const ids = await tx<{ run_id: string }[]>`
+          SELECT run_id FROM game.solo_runs WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')
+            AND (started_at AT TIME ZONE ${TZ})::date = ${b.day}::date`;
+        await buildFacts(
+          tx,
+          ids.map((r) => r.run_id),
+        );
+        const topics = await tx<{ topic_id: string }[]>`
+          SELECT DISTINCT topic_id FROM analytics.topic_daily WHERE day = ${b.day}::date
+          UNION SELECT DISTINCT topic_id FROM analytics.topic_runs WHERE day = ${b.day}::date`;
+        await refreshDaily(
+          tx,
+          topics.map((t) => ({ day: b.day, topic_id: t.topic_id })),
+        );
+      }
+    });
+  return { days: rows.length, mismatched: bad, repaired: repair ? bad.length : 0 };
+}
+
+// ------------------------------------------------------------------------------------------------ exclusions
+
+export type ExclusionReason = 'TEST_ACCOUNT' | 'CHEATING' | 'VOIDED' | 'OTHER';
+
+/** Applies or lifts an exclusion and rebuilds the rollup rows it affects. Runs inside the admin action's tx. */
+export async function setExclusion(
+  tx: TxSql,
+  input: {
+    kind: 'USER' | 'RUN';
+    target: string;
+    exclude: boolean;
+    reason?: ExclusionReason;
+    note?: string;
+    requestId: string;
+  },
+) {
+  if (input.exclude) {
+    await tx`
+      INSERT INTO analytics.exclusions (kind, target, reason, note, request_id)
+      VALUES (${input.kind}, ${input.target}, ${input.reason ?? 'OTHER'}, ${input.note ?? null}, ${input.requestId})
+      ON CONFLICT (kind, target) WHERE revoked_at IS NULL DO NOTHING`;
+  } else {
+    await tx`
+      UPDATE analytics.exclusions SET revoked_at = now(), revoke_request_id = ${input.requestId}
+      WHERE kind = ${input.kind} AND target = ${input.target} AND revoked_at IS NULL`;
+  }
+  const keys = await tx<{ day: string; topic_id: string }[]>`
+    SELECT DISTINCT day::text AS day, topic_id FROM analytics.topic_runs
+    WHERE ${input.kind === 'USER' ? tx`user_id` : tx`run_id`} = ${input.target}::uuid`;
+  await refreshDaily(tx, keys);
+  return { kind: input.kind, target: input.target, excluded: input.exclude, rollupKeys: keys.length };
+}
+
+// ------------------------------------------------------------------------------------------------ queries
+
+export interface AnalyticsFilter {
+  from: string; // Asia/Taipei date, inclusive
+  to: string;
+  topicId?: string;
+  answerMode?: AnswerMode;
+  difficulty?: Difficulty;
+  mediaType?: MediaType;
+  audience?: 'ALL' | 'REGISTERED' | 'GUEST';
+  playerType?: 'ALL' | 'FIRST_TIME' | 'RETURNING';
+  releaseId?: string;
+  /** development only: count runs on synthetic content (refused in staging/production by the route) */
+  includeSynthetic?: boolean;
+}
+
+export interface Rate {
+  rate: number | null;
+  num: number;
+  den: number;
+}
+const rate = (num: number, den: number, min: number): Rate => ({
+  rate: den >= min && den > 0 ? Math.round((num / den) * 10_000) / 10_000 : null,
+  num,
+  den,
+});
+const avg = (sum: number, n: number) => (n > 0 ? Math.round(sum / n) : null);
+
+/** WHERE fragment over analytics.topic_runs aliased f. */
+function runWhere(sql: AnySql, f: AnalyticsFilter) {
+  return sql`f.day BETWEEN ${f.from}::date AND ${f.to}::date
+    ${f.topicId ? sql`AND f.topic_id = ${f.topicId}::uuid` : sql``}
+    ${f.answerMode ? sql`AND f.answer_mode = ${f.answerMode}` : sql``}
+    ${f.difficulty ? sql`AND f.difficulty = ${f.difficulty}` : sql``}
+    ${f.releaseId ? sql`AND f.release_id = ${f.releaseId}` : sql``}
+    ${f.audience === 'GUEST' ? sql`AND f.guest` : f.audience === 'REGISTERED' ? sql`AND NOT f.guest` : sql``}
+    ${f.playerType === 'FIRST_TIME' ? sql`AND f.topic_attempt_no = 1` : f.playerType === 'RETURNING' ? sql`AND f.topic_attempt_no > 1` : sql``}
+    ${f.mediaType ? sql`AND EXISTS (SELECT 1 FROM analytics.topic_answers m WHERE m.run_id = f.run_id AND m.prompt_type = ${f.mediaType})` : sql``}
+    ${f.includeSynthetic ? sql`` : sql`AND NOT f.synthetic`}
+    AND ${included(sql, 'f')}`;
+}
+
+/** Longest range a person can ask for in one report; the snapshot's all-time window is built by the server. */
+export const MAX_REPORT_DAYS = 400;
+
+export function checkFilter(f: AnalyticsFilter, maxDays = Infinity) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(f.from) || !re.test(f.to) || f.from > f.to)
+    throw new ApiError('VALIDATION_FAILED', 'from/to must be YYYY-MM-DD with from ≤ to');
+  const days = (Date.parse(f.to) - Date.parse(f.from)) / 86_400_000;
+  if (days > maxDays) throw new ApiError('VALIDATION_FAILED', `range too long (max ${maxDays} days)`);
+}
+
+interface RunAgg {
+  topic_id: string | null;
+  answer_mode: string | null;
+  difficulty: string | null;
+  players: number;
+  first_time_players: number;
+  started: number;
+  cancelled: number;
+  completed: number;
+  passed: number;
+  abandoned: number;
+  three_star: number;
+  passed_players: number;
+  first_completed: number;
+  first_passed: number;
+  answered: number;
+  correct: number;
+  timeouts: number;
+  answer_ms_sum: string;
+  answer_ms_n: number;
+  duration_ms_sum: string;
+  sessions: number;
+  credits: string;
+  coins: string;
+  mc_runs: number;
+  text_runs: number;
+}
+
+/** Topic metrics for a range, by topic and, through grouping sets, by answer mode and difficulty. */
+export async function topicMetrics(sql: AnySql, f: AnalyticsFilter) {
+  checkFilter(f);
+  const rows = await sql<RunAgg[]>`
+    WITH runs AS (SELECT f.* FROM analytics.topic_runs f WHERE ${runWhere(sql, f)})
+    SELECT r.topic_id, r.answer_mode, r.difficulty,
+      count(DISTINCT r.user_id) FILTER (WHERE r.outcome <> 'CANCELLED')::int AS players,
+      count(DISTINCT r.user_id) FILTER (WHERE r.outcome <> 'CANCELLED' AND r.topic_attempt_no = 1)::int AS first_time_players,
+      count(*) FILTER (WHERE r.outcome <> 'CANCELLED')::int AS started,
+      count(*) FILTER (WHERE r.outcome = 'CANCELLED')::int AS cancelled,
+      count(*) FILTER (WHERE r.outcome = 'COMPLETED')::int AS completed,
+      count(*) FILTER (WHERE r.passed)::int AS passed,
+      count(*) FILTER (WHERE r.outcome = 'ABANDONED')::int AS abandoned,
+      count(*) FILTER (WHERE r.three_star)::int AS three_star,
+      count(DISTINCT r.user_id) FILTER (WHERE r.passed)::int AS passed_players,
+      count(*) FILTER (WHERE r.outcome = 'COMPLETED' AND r.attempt_no = 1)::int AS first_completed,
+      count(*) FILTER (WHERE r.passed AND r.attempt_no = 1)::int AS first_passed,
+      COALESCE(sum(r.answered) FILTER (WHERE r.outcome <> 'CANCELLED'), 0)::int AS answered,
+      COALESCE(sum(r.correct) FILTER (WHERE r.outcome <> 'CANCELLED'), 0)::int AS correct,
+      COALESCE(sum(r.timeouts), 0)::int AS timeouts,
+      COALESCE(sum(r.answer_ms_sum), 0)::text AS answer_ms_sum,
+      COALESCE(sum(r.answer_ms_n), 0)::int AS answer_ms_n,
+      COALESCE(sum(r.duration_ms) FILTER (WHERE r.outcome <> 'CANCELLED'), 0)::text AS duration_ms_sum,
+      count(*) FILTER (WHERE r.outcome <> 'CANCELLED')::int AS sessions,
+      COALESCE(sum(r.credits_spent), 0)::text AS credits,
+      COALESCE(sum(r.reward_coins), 0)::text AS coins,
+      count(*) FILTER (WHERE r.outcome <> 'CANCELLED' AND r.answer_mode = 'MULTIPLE_CHOICE')::int AS mc_runs,
+      count(*) FILTER (WHERE r.outcome <> 'CANCELLED' AND r.answer_mode = 'TEXT_ENTRY')::int AS text_runs
+    FROM runs r
+    GROUP BY GROUPING SETS ((), (r.topic_id), (r.topic_id, r.answer_mode), (r.topic_id, r.difficulty),
+                            (r.topic_id, r.answer_mode, r.difficulty))
+    ORDER BY r.topic_id NULLS FIRST, r.answer_mode NULLS FIRST, r.difficulty NULLS FIRST`;
+  // the all-topics row of an empty range is all zeros: return nothing instead
+  if (!rows.some((r) => r.topic_id)) return [];
+  const topicIds = [...new Set(rows.flatMap((r) => (r.topic_id ? [r.topic_id] : [])))];
+  const [names, mastery, reports, media, firstPass] = await Promise.all([
+    sql<{ topic_id: string; name: string; category: string }[]>`
+      SELECT DISTINCT ON (t.topic_id) t.topic_id, t.name, t.category FROM content.release_topics t
+      JOIN content.releases rl ON rl.release_id = t.release_id
+      WHERE t.topic_id = ANY(${topicIds}::uuid[]) ORDER BY t.topic_id, rl.seq DESC`,
+    masteryCounts(sql, topicIds, f),
+    questionReports(sql, topicIds, f),
+    mediaAccuracy(sql, f, topicIds),
+    firstPassAttempts(sql, f),
+  ]);
+  const nameOf = new Map(names.map((n) => [n.topic_id, n]));
+  return rows.map((r) => {
+    const n = (v: string) => Number(v);
+    const key = `${r.topic_id}|${r.answer_mode ?? ''}|${r.difficulty ?? ''}`;
+    return {
+      // topicId null = all topics together (players counted once across topics)
+      topicId: r.topic_id,
+      name: r.topic_id ? (nameOf.get(r.topic_id)?.name ?? null) : '全部主題',
+      category: r.topic_id ? (nameOf.get(r.topic_id)?.category ?? null) : null,
+      answerMode: r.answer_mode ?? 'ALL',
+      difficulty: r.difficulty ?? 'ALL',
+      players: r.players,
+      firstTimePlayers: r.first_time_players,
+      started: r.started,
+      cancelled: r.cancelled,
+      completed: r.completed,
+      passed: r.passed,
+      failed: r.completed - r.passed,
+      abandoned: r.abandoned,
+      completionRate: rate(r.completed, r.started, MIN.runs),
+      passRate: rate(r.passed, r.completed, MIN.runs),
+      playerPassRate: rate(r.passed_players, r.players, MIN.players),
+      firstAttemptPassRate: rate(r.first_passed, r.first_completed, MIN.runs),
+      threeStarRate: rate(r.three_star, r.completed, MIN.runs),
+      abandonRate: rate(r.abandoned, r.started, MIN.runs),
+      accuracy: rate(r.correct, r.answered, MIN.answers),
+      timeoutRate: rate(r.timeouts, r.answered, MIN.answers),
+      imageAccuracy: media.get(key) ?? rate(0, 0, MIN.answers),
+      avgAnswerMs: avg(n(r.answer_ms_sum), r.answer_ms_n),
+      avgSessionMs: avg(n(r.duration_ms_sum), r.sessions),
+      avgAttemptsToFirstPass: firstPass.get(key) ?? null,
+      mcShare: rate(r.mc_runs, r.started, MIN.runs),
+      textShare: rate(r.text_runs, r.started, MIN.runs),
+      creditsSpent: n(r.credits),
+      rewardCoins: n(r.coins),
+      masteryPlayers: r.difficulty ? null : (mastery.get(`${r.topic_id}|${r.answer_mode ?? ''}`) ?? 0),
+      questionReports: r.answer_mode || r.difficulty ? null : (reports.get(r.topic_id ?? 'ALL') ?? 0),
+    };
+  });
+}
+
+/**
+ * Average attempt number of each player's first pass of a tier (attempt numbers count all their earlier runs, also
+ * those before the range). Only players whose first pass falls in the range are counted.
+ */
+async function firstPassAttempts(sql: AnySql, f: AnalyticsFilter) {
+  const rows = await sql<
+    { topic_id: string | null; answer_mode: string | null; difficulty: string | null; avg: string }[]
+  >`
+    WITH firsts AS (
+      SELECT f.topic_id, f.answer_mode, f.difficulty, f.user_id, min(f.attempt_no) AS a
+      FROM analytics.topic_runs f
+      WHERE f.passed AND ${runWhere(sql, f)}
+        AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs o WHERE o.user_id = f.user_id AND o.topic_id = f.topic_id
+          AND o.answer_mode = f.answer_mode AND o.difficulty = f.difficulty AND o.passed AND o.day < ${f.from}::date)
+      GROUP BY 1, 2, 3, 4)
+    SELECT topic_id, answer_mode, difficulty, round(avg(a), 2)::text AS avg FROM firsts
+    GROUP BY GROUPING SETS ((), (topic_id), (topic_id, answer_mode), (topic_id, difficulty),
+                            (topic_id, answer_mode, difficulty))`;
+  return new Map(rows.map((r) => [`${r.topic_id}|${r.answer_mode ?? ''}|${r.difficulty ?? ''}`, Number(r.avg)]));
+}
+
+/** 9-star mastery (all three difficulties of an answer mode at 3 stars), as of now, by topic and answer mode. */
+async function masteryCounts(sql: AnySql, topicIds: string[], f: AnalyticsFilter) {
+  const rows = await sql<{ topic_id: string | null; answer_mode: string | null; n: number }[]>`
+    WITH tiers AS (
+      SELECT p.user_id, p.topic_id, p.answer_mode, p.difficulty, max(p.best_stars) AS stars
+      FROM game.topic_progress p JOIN game.profiles pr ON pr.user_id = p.user_id
+      WHERE p.topic_id = ANY(${topicIds}::uuid[]) AND pr.deleted_at IS NULL
+        ${f.audience === 'GUEST' ? sql`AND pr.is_guest` : f.audience === 'REGISTERED' ? sql`AND NOT pr.is_guest` : sql``}
+        AND NOT EXISTS (SELECT 1 FROM analytics.exclusions e WHERE e.revoked_at IS NULL AND e.kind = 'USER' AND e.target = p.user_id)
+      GROUP BY 1, 2, 3, 4),
+    mastered AS (
+      SELECT user_id, topic_id, answer_mode FROM tiers GROUP BY 1, 2, 3 HAVING count(*) FILTER (WHERE stars = 3) = 3)
+    SELECT topic_id, answer_mode, count(DISTINCT user_id)::int AS n FROM mastered
+    GROUP BY GROUPING SETS ((), (topic_id), (topic_id, answer_mode))`;
+  return new Map(rows.map((r) => [`${r.topic_id}|${r.answer_mode ?? ''}`, r.n]));
+}
+
+async function questionReports(sql: AnySql, topicIds: string[], f: AnalyticsFilter) {
+  const rows = await sql<{ topic_id: string | null; n: number }[]>`
+    SELECT q.topic_id, count(DISTINCT rp.report_id)::int AS n
+    FROM (SELECT DISTINCT topic_id, question_id, question_version_id FROM analytics.topic_answers
+          WHERE topic_id = ANY(${topicIds}::uuid[])) q
+    JOIN game.reports rp ON rp.target_type = 'QUESTION'
+      AND rp.target_id IN (q.question_id::text, q.question_version_id::text)
+      AND (rp.created_at AT TIME ZONE ${TZ})::date BETWEEN ${f.from}::date AND ${f.to}::date
+    GROUP BY GROUPING SETS ((), (q.topic_id))`;
+  return new Map(rows.map((r) => [r.topic_id ?? 'ALL', r.n]));
+}
+
+async function mediaAccuracy(sql: AnySql, f: AnalyticsFilter, topicIds: string[]) {
+  const rows = await sql<
+    { topic_id: string | null; answer_mode: string | null; difficulty: string | null; n: number; c: number }[]
+  >`
+    SELECT a.topic_id, a.answer_mode, a.difficulty, count(*)::int AS n, count(*) FILTER (WHERE a.is_correct)::int AS c
+    FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
+    WHERE a.topic_id = ANY(${topicIds}::uuid[]) AND a.prompt_type IN ('IMAGE', 'IMAGE_TEXT') AND a.answer_kind IS NOT NULL
+      AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+    GROUP BY GROUPING SETS ((), (a.topic_id), (a.topic_id, a.answer_mode), (a.topic_id, a.difficulty),
+                            (a.topic_id, a.answer_mode, a.difficulty))`;
+  return new Map(
+    rows.map((r) => [`${r.topic_id}|${r.answer_mode ?? ''}|${r.difficulty ?? ''}`, rate(r.c, r.n, MIN.answers)]),
+  );
+}
+
+/** Runs and exact distinct players per day, ISO week (Monday) or month, Asia/Taipei. */
+export async function topicTrend(sql: AnySql, f: AnalyticsFilter, period: 'day' | 'week' | 'month', byTopic = false) {
+  checkFilter(f);
+  const unit = { day: 'day', week: 'week', month: 'month' }[period];
+  const rows = await sql<
+    {
+      period: string;
+      topic_id: string | null;
+      players: number;
+      started: number;
+      completed: number;
+      passed: number;
+      credits: string;
+    }[]
+  >`
+    SELECT date_trunc(${unit}, f.day)::date::text AS period, ${byTopic ? sql`f.topic_id` : sql`NULL::uuid`} AS topic_id,
+      count(DISTINCT f.user_id) FILTER (WHERE f.outcome <> 'CANCELLED')::int AS players,
+      count(*) FILTER (WHERE f.outcome <> 'CANCELLED')::int AS started,
+      count(*) FILTER (WHERE f.outcome = 'COMPLETED')::int AS completed,
+      count(*) FILTER (WHERE f.passed)::int AS passed,
+      COALESCE(sum(f.credits_spent), 0)::text AS credits
+    FROM analytics.topic_runs f WHERE ${runWhere(sql, f)}
+    GROUP BY 1, 2 ORDER BY 1, 2`;
+  return rows.map(({ topic_id, ...r }) => ({
+    ...r,
+    ...(byTopic ? { topicId: topic_id } : {}),
+    credits: Number(r.credits),
+    passRate: rate(r.passed, r.completed, MIN.runs),
+  }));
+}
+
+export type QuestionFlag =
+  | 'LOW_ACCURACY'
+  | 'EASY_TOO_HARD'
+  | 'HARD_TOO_EASY'
+  | 'MANY_TIMEOUTS'
+  | 'STRONG_WRONG_OPTION'
+  | 'REPORTED';
+
+/** Per question version in one topic: exposure, answers, accuracy, timing, option spread, reports, review date. */
+export async function questionMetrics(sql: AnySql, f: AnalyticsFilter & { topicId: string }) {
+  checkFilter(f);
+  const rows = await sql<
+    {
+      question_id: string;
+      question_version_id: string;
+      variant_id: string;
+      answer_mode: string;
+      difficulty: string;
+      prompt_type: string;
+      shown: number;
+      answered: number;
+      correct: number;
+      wrong: number;
+      timeouts: number;
+      passes: number;
+      ms_sum: string;
+      ms_n: number;
+      correct_option: string | null;
+      verified_at: Date | null;
+      reports: number;
+    }[]
+  >`
+    SELECT a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type,
+      count(*)::int AS shown,
+      count(a.answer_kind)::int AS answered,
+      count(*) FILTER (WHERE a.is_correct)::int AS correct,
+      count(*) FILTER (WHERE a.answer_kind IN ('OPTION', 'TEXT') AND NOT a.is_correct)::int AS wrong,
+      count(*) FILTER (WHERE a.answer_kind = 'TIMEOUT')::int AS timeouts,
+      count(*) FILTER (WHERE a.answer_kind = 'PASS')::int AS passes,
+      COALESCE(sum(a.elapsed_ms) FILTER (WHERE a.answer_kind IN ('OPTION', 'TEXT')), 0)::text AS ms_sum,
+      count(a.elapsed_ms) FILTER (WHERE a.answer_kind IN ('OPTION', 'TEXT'))::int AS ms_n,
+      (SELECT vo.option_id FROM content.variant_options vo WHERE vo.variant_id = a.variant_id AND vo.is_correct) AS correct_option,
+      (SELECT qv.verified_at FROM content.question_versions qv WHERE qv.question_version_id = a.question_version_id) AS verified_at,
+      (SELECT count(*)::int FROM game.reports rp WHERE rp.target_type = 'QUESTION'
+         AND rp.target_id IN (a.question_id::text, a.question_version_id::text)
+         AND (rp.created_at AT TIME ZONE ${TZ})::date BETWEEN ${f.from}::date AND ${f.to}::date) AS reports
+    FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
+    WHERE a.topic_id = ${f.topicId}::uuid AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+      ${f.mediaType ? sql`AND a.prompt_type = ${f.mediaType}` : sql``}
+    GROUP BY a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type
+    ORDER BY count(*) DESC, a.question_id`;
+  const picks = await sql<{ variant_id: string; option_id: string; n: number }[]>`
+    SELECT a.variant_id, a.option_id, count(*)::int AS n
+    FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
+    WHERE a.topic_id = ${f.topicId}::uuid AND a.option_id IS NOT NULL AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+      ${f.mediaType ? sql`AND a.prompt_type = ${f.mediaType}` : sql``}
+    GROUP BY 1, 2`;
+  const optionsOf = new Map<string, Record<string, number>>();
+  for (const p of picks) optionsOf.set(p.variant_id, { ...optionsOf.get(p.variant_id), [p.option_id]: p.n });
+  return rows.map((r) => {
+    const judged = r.answered; // includes timeouts and passes: both count as not correct
+    const accuracy = rate(r.correct, judged, MIN.answers);
+    const flags: QuestionFlag[] = [];
+    if (accuracy.rate !== null) {
+      if (accuracy.rate < 0.3) flags.push('LOW_ACCURACY');
+      if (r.difficulty === 'EASY' && accuracy.rate < 0.5) flags.push('EASY_TOO_HARD');
+      if (r.difficulty === 'HARD' && accuracy.rate > 0.95) flags.push('HARD_TOO_EASY');
+      if (r.timeouts / judged > 0.25) flags.push('MANY_TIMEOUTS');
+    }
+    const opts = optionsOf.get(r.variant_id) ?? {};
+    const picks = Object.values(opts).reduce((a, b) => a + b, 0);
+    const topWrong = Object.entries(opts)
+      .filter(([id]) => id !== r.correct_option)
+      .reduce((m, [, n]) => Math.max(m, n), 0);
+    if (picks >= MIN.answers && topWrong / picks > 0.4 && topWrong > (opts[r.correct_option ?? ''] ?? 0))
+      flags.push('STRONG_WRONG_OPTION');
+    if (r.reports >= 3) flags.push('REPORTED');
+    return {
+      questionId: r.question_id,
+      questionVersionId: r.question_version_id,
+      variantId: r.variant_id,
+      answerMode: r.answer_mode,
+      difficulty: r.difficulty,
+      promptType: r.prompt_type,
+      shown: r.shown,
+      answered: r.answered,
+      correct: r.correct,
+      wrong: r.wrong,
+      timeouts: r.timeouts,
+      passes: r.passes,
+      accuracy,
+      avgAnswerMs: avg(Number(r.ms_sum), r.ms_n),
+      optionCounts: opts,
+      correctOptionId: r.correct_option,
+      reports: r.reports,
+      lastReviewedAt: r.verified_at?.toISOString() ?? null,
+      flags,
+    };
+  });
+}
+
+/** Fixed windows for the Directus projection (7/30/90 days and all time up to today, Asia/Taipei). */
+export function windowsFor(now: number) {
+  const today = dayKey(now, TZ);
+  const back = (d: number) => dayKey(now - (d - 1) * 86_400_000, TZ);
+  return [
+    { window: 'D7', from: back(7), to: today },
+    { window: 'D30', from: back(30), to: today },
+    { window: 'D90', from: back(90), to: today },
+    { window: 'ALL', from: '2020-01-01', to: today },
+  ] as const;
+}
+
+/** Flattens metric rows for CSV: rates become a percentage (or empty below the sample minimum) plus n. */
+export function toCsv(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return '';
+  const flat = rows.map((row) => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (v && typeof v === 'object' && 'rate' in (v as object)) {
+        const r = v as Rate;
+        out[k] = r.rate === null ? '' : (r.rate * 100).toFixed(1);
+        out[`${k}_n`] = String(r.den);
+      } else if (v && typeof v === 'object') out[k] = JSON.stringify(v);
+      else out[k] = v === null || v === undefined ? '' : String(v);
+    }
+    return out;
+  });
+  const cols = Object.keys(flat[0]!);
+  const esc = (s: string) => {
+    // a leading = + - @ would be run as a formula by spreadsheet apps
+    const safe = /^[=+\-@]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return [cols.join(','), ...flat.map((r) => cols.map((c) => esc(r[c] ?? '')).join(','))].join('\n') + '\n';
+}

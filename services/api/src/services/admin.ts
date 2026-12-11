@@ -8,6 +8,7 @@ import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
 import { ApiError, uuid, type AdminActionReq } from '@ka/shared';
 import { newId } from '../lib/ids';
+import { setExclusion, type ExclusionReason } from './analytics';
 import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { grantCredits, policyFrom, refundEntry } from './credits';
@@ -56,6 +57,10 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
     facts: (sql, t) => publishFacts(sql, mailTarget(t)),
   },
   mail_cancel: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 }, // withdrawing mail is a safe kill switch
+  // analytics: leave a test account, a cheater or a voided run out of every metric (or take it back); a second
+  // person confirms because it changes reported numbers. Nothing in the game or the economy changes.
+  analytics_exclude: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
+  analytics_include: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -268,6 +273,24 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
     case 'mail_cancel':
       result = await executeCancel(tx, mailTarget(t), now);
       break;
+    case 'analytics_exclude':
+    case 'analytics_include': {
+      const kind = p.kind === 'RUN' ? 'RUN' : p.kind === 'USER' ? 'USER' : null;
+      if (!kind || !uuid.safeParse(t).success)
+        throw new ApiError('VALIDATION_FAILED', 'params.kind USER|RUN and a uuid target');
+      const reason = String(p.reason ?? 'OTHER');
+      if (!['TEST_ACCOUNT', 'CHEATING', 'VOIDED', 'OTHER'].includes(reason))
+        throw new ApiError('VALIDATION_FAILED', 'params.reason TEST_ACCOUNT|CHEATING|VOIDED|OTHER');
+      result = await setExclusion(tx, {
+        kind,
+        target: t,
+        exclude: r.action === 'analytics_exclude',
+        reason: reason as ExclusionReason,
+        note: r.reason,
+        requestId,
+      });
+      break;
+    }
   }
   await tx`UPDATE ops.admin_action_requests SET status = 'EXECUTED', result = ${tx.json(result as never)}, executed_at = ${new Date(now)} WHERE request_id = ${requestId}`;
   await audit(tx, r.requested_by, r.requested_role, `execute:${r.action}`, t, result, requestId);

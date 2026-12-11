@@ -275,21 +275,22 @@ describe('database least privilege', () => {
     await expect(h.api`CREATE TABLE game.x (id int)`).rejects.toThrow(/permission denied/);
   });
 
-  it('every table in content/game/economy/ops has forced RLS, a policy and no anon/authenticated/PUBLIC grant', async () => {
+  it('every table in content/game/economy/ops/analytics has forced RLS, a policy and no anon/authenticated/PUBLIC grant', async () => {
     const tables = await h.admin<{ name: string; rls: boolean; forced: boolean; policies: number }[]>`
       SELECT n.nspname || '.' || c.relname AS name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
         (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname IN ('content', 'game', 'economy', 'ops') AND c.relkind IN ('r', 'p') ORDER BY 1`;
+      WHERE n.nspname IN ('content', 'game', 'economy', 'ops', 'analytics') AND c.relkind IN ('r', 'p') ORDER BY 1`;
     expect(tables.length).toBeGreaterThan(40);
     expect(tables.filter((t) => !t.rls || !t.forced || t.policies === 0).map((t) => t.name)).toEqual([]);
     const grants = await h.admin<{ name: string; grantee: string }[]>`
       SELECT table_schema || '.' || table_name AS name, grantee FROM information_schema.role_table_grants
-      WHERE table_schema IN ('content', 'game', 'economy', 'ops') AND grantee IN ('anon', 'authenticated', 'PUBLIC')`;
+      WHERE table_schema IN ('content', 'game', 'economy', 'ops', 'analytics') AND grantee IN ('anon', 'authenticated', 'PUBLIC')`;
     expect(grants).toEqual([]);
     // the tables 0018 fixed still work for the API role
     await h.api`SELECT count(*) FROM game.player_stats`;
     await h.api`SELECT count(*) FROM economy.early_refunds`;
+    await h.api`SELECT count(*) FROM analytics.topic_runs`;
   });
 
   it('tokens with service_role or wrong role are rejected', async () => {
