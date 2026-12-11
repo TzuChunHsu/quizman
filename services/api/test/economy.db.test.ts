@@ -278,3 +278,123 @@ describe('concurrency', () => {
     expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(5);
   });
 });
+
+describe('daily caps and the Taipei day (B14 cross-midnight)', () => {
+  it('the exchange cap resets at Taipei midnight, not UTC midnight, and a quote counts on the day it is used', async () => {
+    const saved = h.clock.t;
+    try {
+      const userId = uid();
+      h.clock.t = Date.parse('2026-12-10T23:59:00.000Z'); // 07:59 on 12/11 in Taipei
+      let tok = await token(h, userId);
+      await call(h, 'GET', '/v1/me', { token: tok });
+      await grantCoins(userId, 5_000);
+      // the test token is minted on the fake clock; mint a fresh one after each jump
+      const at = async (iso: string) => {
+        h.clock.t = Date.parse(iso);
+        tok = await token(h, userId);
+      };
+      const exchange = async () => {
+        const q = await call(h, 'POST', '/v1/credits/exchange-quotes', {
+          token: tok,
+          body: { offerId: 'credit-coins-100' },
+        });
+        expect(q.status).toBe(201);
+        return { quote: q.body.data, use: () => use(q.body.data.quoteId) };
+      };
+      const use = (quoteId: string) =>
+        call(h, 'POST', '/v1/credits/exchanges', { token: tok, body: { quoteId }, idem: idemKey('mid') });
+
+      for (let i = 0; i < 3; i++) expect((await (await exchange()).use()).status).toBe(200);
+      await at('2026-12-11T00:01:00.000Z'); // UTC midnight passed, still 12/11 in Taipei
+      for (let i = 0; i < 2; i++) expect((await (await exchange()).use()).status).toBe(200);
+      const sixth = await exchange();
+      expect(sixth.quote.remainingToday).toBe(0);
+      expect((await sixth.use()).body.error?.code).toBe('DAILY_LIMIT');
+
+      await at('2026-12-11T15:59:30.000Z'); // 23:59:30 in Taipei
+      const lateQuote = await exchange();
+      expect(lateQuote.quote.remainingToday).toBe(0);
+      await at('2026-12-11T16:00:10.000Z'); // 00:00:10 on 12/12 in Taipei, quote still valid
+      expect((await lateQuote.use()).status).toBe(200);
+      for (let i = 0; i < 4; i++) expect((await (await exchange()).use()).status).toBe(200);
+      expect((await (await exchange()).use()).body.error?.code).toBe('DAILY_LIMIT');
+
+      const days = await h.admin<{ day_key: string; n: number }[]>`
+        SELECT day_key, count(*)::int AS n FROM economy.credit_exchanges WHERE user_id = ${userId}
+        GROUP BY day_key ORDER BY day_key`;
+      expect(days).toEqual([
+        { day_key: '2026-12-11', n: 5 },
+        { day_key: '2026-12-12', n: 5 },
+      ]);
+      const me = await call(h, 'GET', '/v1/me', { token: tok });
+      expect(me.body.data.wallet.coins).toBe(5_000 - 1_000);
+      await ledgerInvariant();
+    } finally {
+      h.clock.t = saved;
+    }
+  });
+});
+
+describe('IDOR on value-moving endpoints (B14)', () => {
+  it("another player cannot spend someone else's shop or exchange quote, or equip an item they do not own", async () => {
+    const alice = uid();
+    const bob = uid();
+    const aTok = await token(h, alice);
+    const bTok = await token(h, bob);
+    for (const t of [aTok, bTok]) await call(h, 'GET', '/v1/me', { token: t });
+    await grantCoins(alice, 1_000);
+    await grantCoins(bob, 1_000);
+
+    const shopQuote = await call(h, 'POST', '/v1/shop/quotes', { token: aTok, body: { itemId: 'frame_chalk' } });
+    expect(shopQuote.status).toBe(201);
+    const exQuote = await call(h, 'POST', '/v1/credits/exchange-quotes', {
+      token: aTok,
+      body: { offerId: 'credit-coins-100' },
+    });
+    expect(exQuote.status).toBe(201);
+
+    // Bob replays Alice's quote ids, even under the same Idempotency-Key Alice will use
+    const key = idemKey('idor');
+    const bShop = await call(h, 'POST', '/v1/shop/purchases', {
+      token: bTok,
+      body: { quoteId: shopQuote.body.data.quoteId },
+      idem: key,
+    });
+    expect(bShop.body.error?.code).toBe('NOT_FOUND');
+    const bEx = await call(h, 'POST', '/v1/credits/exchanges', {
+      token: bTok,
+      body: { quoteId: exQuote.body.data.quoteId },
+      idem: idemKey('idor-ex'),
+    });
+    expect(bEx.body.error?.code).toBe('NOT_FOUND');
+
+    // Alice's quote is untouched and her own request under the same key is not answered from Bob's attempt
+    const aShop = await call(h, 'POST', '/v1/shop/purchases', {
+      token: aTok,
+      body: { quoteId: shopQuote.body.data.quoteId },
+      idem: key,
+    });
+    expect(aShop.status).toBe(200);
+
+    const bEquip = await call(h, 'POST', '/v1/me/equipment', {
+      token: bTok,
+      body: { slot: 'frame', itemId: 'frame_chalk' },
+    });
+    expect(bEquip.body.error?.code).toBe('FORBIDDEN');
+    const aEquip = await call(h, 'POST', '/v1/me/equipment', {
+      token: aTok,
+      body: { slot: 'frame', itemId: 'frame_chalk' },
+    });
+    expect(aEquip.status).toBe(200);
+
+    const a = (await call(h, 'GET', '/v1/me', { token: aTok })).body.data;
+    const b = (await call(h, 'GET', '/v1/me', { token: bTok })).body.data;
+    expect(a.wallet.coins).toBe(1_000 - 300);
+    expect(b.wallet.coins).toBe(1_000);
+    const [{ n } = { n: -1 }] = await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM economy.inventory WHERE user_id = ${bob} AND item_id = 'frame_chalk'`;
+    expect(n).toBe(0);
+    await ledgerInvariant();
+  });
+});
