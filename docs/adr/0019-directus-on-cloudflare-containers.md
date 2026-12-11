@@ -50,6 +50,13 @@ the signed `/internal` API.
   start backs off (2 s doubling to 60 s) before the next request retries. Added after the 2026-12-11 staging error,
   where two requests started the container during the sync and the second `start()` threw (Error 1101). The idle
   timeout and `monitor()` are set again when the Durable Object restarts with the container still running.
+- Each start is bounded (2026-12-11 22:47 UTC report: the page stayed on "waiting for /server/ping"). Measured on the
+  12.7.0 image, Directus reads its extensions from R2 and checks its licence before it listens, so a silent R2
+  endpoint kept the container `running` with no HTTP server for 6 minutes. R2 now has 5 s connect and 20 s idle
+  timeouts; a start still silent after 8 minutes is stopped and counted as failed; after 3 failed starts in a row the
+  CMS is FAILED (kept in Durable Object storage): the page stops refreshing itself and no request starts the container
+  until the Owner presses the retry button or a container setting changes. Each start also logs DNS/TCP/TLS-offer to
+  the database, R2 and licence reachability from the Worker, and every change in what `/server/ping` sees.
 - Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
   the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
   (DEPENDENCY_REVIEW.md, 2026-12-11).

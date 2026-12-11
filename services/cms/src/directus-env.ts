@@ -91,6 +91,12 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     STORAGE_R2_REGION: 'auto',
     STORAGE_R2_ENDPOINT: `https://${e.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
     STORAGE_R2_FORCE_PATH_STYLE: 'true',
+    // Directus reads its extensions from R2 before it listens on 8055. With the driver's defaults (120 s per idle socket,
+    // three tries) an R2 that accepts the connection but never answers kept the container "running" for 6 minutes with
+    // no HTTP server (reproduced on the 12.7.0 image). 20 s still covers a slow upload or download, and a dead endpoint
+    // now fails in about a minute with "Failed to sync extensions" in the container log.
+    STORAGE_R2_CONNECTION_TIMEOUT: '5000',
+    STORAGE_R2_SOCKET_TIMEOUT: '20000',
     EXTENSIONS_LOCATION: 'r2',
     EXTENSIONS_PATH: 'extensions',
     // publish target: the game API's signed /internal routes, never the game database
@@ -101,7 +107,7 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
   };
   // TLS to Postgres: verified against the Supabase CA when the Owner pastes it, otherwise encrypted but unverified.
   if (env.CMS_DB_SSL_CA) {
-    out.DB_SSL__CA = env.CMS_DB_SSL_CA;
+    out.DB_SSL__CA = normalizePem(env.CMS_DB_SSL_CA).pem;
     out.DB_SSL__REJECT_UNAUTHORIZED = 'true';
   } else {
     out.DB_SSL__REJECT_UNAUTHORIZED = 'false';
@@ -113,4 +119,35 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     out.ADMIN_PASSWORD = env.DIRECTUS_ADMIN_PASSWORD;
   }
   return out;
+}
+
+export interface PemShape {
+  pem: string;
+  certificates: number;
+  /** True when the pasted text had its line breaks turned into spaces or a literal backslash-n, and was put back into PEM form. */
+  repaired: boolean;
+}
+
+const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
+
+/**
+ * The Supabase CA as Node expects it. A certificate pasted into a single-line secret field can arrive with its line
+ * breaks turned into spaces or into the two characters "\n"; Node then rejects every server certificate with
+ * UNABLE_TO_VERIFY_LEAF_SIGNATURE and Directus exits within seconds (reproduced on the 12.7.0 image). The base64 body
+ * is rewrapped at 64 characters, so verification stays on with the same certificate. Text that holds no PEM block is
+ * passed through unchanged, so Directus reports its own error.
+ */
+export function normalizePem(raw: string): PemShape {
+  const text = raw.replace(/\\n/g, '\n').replace(/\r/g, '').trim();
+  const blocks = [...text.matchAll(PEM_BLOCK)];
+  if (!blocks.length) return { pem: raw, certificates: 0, repaired: false };
+  const pem = blocks
+    .map(([, label, body]) => {
+      const b64 = (body ?? '').replace(/\s+/g, '');
+      const lines = b64.match(/.{1,64}/g) ?? [];
+      return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
+    })
+    .join('\n');
+  const certificates = blocks.filter(([, label]) => label === 'CERTIFICATE').length;
+  return { pem: `${pem}\n`, certificates, repaired: `${pem}\n` !== `${raw.replace(/\r/g, '').trim()}\n` };
 }

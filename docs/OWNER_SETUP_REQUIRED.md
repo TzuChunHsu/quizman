@@ -226,16 +226,20 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 
 ### CMS 執行驗證報告（2026-12-11）
 
-| 檢查                                                                                                      | 結果                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services/cms/wrangler.toml` 的必要設定（部署守門）                                                       | 全部填好，守門放行；仍是 Basic、1 個實例、閒置 5 分鐘休眠（測試鎖定）                                                                                                                        |
-| `wrangler deploy --dry-run`（實際部署用的 bundle 與容器設定）                                             | 通過，容器 `docker.io/directus/directus:12.7.0`                                                                                                                                              |
-| CMS Worker 在 workerd 裡啟動（`pnpm runtime:smoke`）                                                      | 通過：沒有 Access 憑證回 401，偽造的憑證回 401，都不會啟動容器                                                                                                                               |
-| Directus 12.7.0 本機實際啟動（Postgres、擴充從儲存位置載入，模擬 Worker 放進 R2 的檔案）                  | 啟動、建立管理員、載入 ka-publish 都正常                                                                                                                                                     |
-| ka-publish 建立資料表與權限                                                                               | **沒有授權金鑰時在第 26 個資料表停下**（collections limit exceeded），見 C0                                                                                                                  |
-| 雲端容器                                                                                                  | 建置已連接、金鑰已設；第一次開啟 CMS 時啟動，授權狀態照 C0 第 5 步確認                                                                                                                       |
-| 授權金鑰的傳遞與外洩（程式與本機實測，用假金鑰）                                                          | Worker 把 secret 傳成容器的 `LICENSE_KEY`；Log、`/settings`、`/license`、`/server/info` 都不會出現金鑰；存進 CMS 資料庫時加密，管理員讀到的是 `**********`；repo 掃描 131 個 commit 沒有秘密 |
-| 容器啟動競態（2026-12-11 22:11 UTC 的 `start() cannot be called on a container that is already running`） | 已修：所有請求共用一次啟動，同步 R2 後再確認一次；10、50、100 個並行冷啟動測試都只呼叫一次 `start()`；啟動失敗會等 2 秒起、最多 60 秒再重試                                                  |
+| 檢查                                                                                                      | 結果                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/cms/wrangler.toml` 的必要設定（部署守門）                                                       | 全部填好，守門放行；仍是 Basic、1 個實例、閒置 5 分鐘休眠（測試鎖定）                                                                                                                                                                                                                           |
+| `wrangler deploy --dry-run`（實際部署用的 bundle 與容器設定）                                             | 通過，容器 `docker.io/directus/directus:12.7.0`                                                                                                                                                                                                                                                 |
+| CMS Worker 在 workerd 裡啟動（`pnpm runtime:smoke`）                                                      | 通過：沒有 Access 憑證回 401，偽造的憑證回 401，都不會啟動容器                                                                                                                                                                                                                                  |
+| Directus 12.7.0 本機實際啟動（Postgres、擴充從儲存位置載入，模擬 Worker 放進 R2 的檔案）                  | 啟動、建立管理員、載入 ka-publish 都正常                                                                                                                                                                                                                                                        |
+| ka-publish 建立資料表與權限                                                                               | **沒有授權金鑰時在第 26 個資料表停下**（collections limit exceeded），見 C0                                                                                                                                                                                                                     |
+| 雲端容器                                                                                                  | 建置已連接、金鑰已設；第一次開啟 CMS 時啟動，授權狀態照 C0 第 5 步確認                                                                                                                                                                                                                          |
+| 授權金鑰的傳遞與外洩（程式與本機實測，用假金鑰）                                                          | Worker 把 secret 傳成容器的 `LICENSE_KEY`；Log、`/settings`、`/license`、`/server/info` 都不會出現金鑰；存進 CMS 資料庫時加密，管理員讀到的是 `**********`；repo 掃描 131 個 commit 沒有秘密                                                                                                    |
+| 容器啟動競態（2026-12-11 22:11 UTC 的 `start() cannot be called on a container that is already running`） | 已修：所有請求共用一次啟動，同步 R2 後再確認一次；10、50、100 個並行冷啟動測試都只呼叫一次 `start()`；啟動失敗會等 2 秒起、最多 60 秒再重試                                                                                                                                                     |
+| 雲端一直停在「waiting for Directus to answer /server/ping」（2026-12-11 22:47 UTC 回報）的實際映像重現    | 用真正的 `directus/directus:12.7.0` 映像檔、Worker 產生的容器環境、私有 CA 的 SSL Postgres 與 S3 相容儲存實測：正常時約 11 秒回應 ping，ka-publish 載入、管理員可登入；跨區延遲（單程 75 毫秒）時第一次安裝約 2 分鐘、之後重啟約 18 秒；啟動約需 10 秒 CPU，在 Basic 的 1/4 vCPU 上約 40 秒以上 |
+| 會讓容器「執行中但不回應」的情況                                                                          | R2 端點接受連線卻不回應時，Directus 在監聽 8055 前讀擴充，**卡 6 分鐘**才失敗；已改成 5 秒連線、20 秒無回應逾時，實測約 1 分鐘就失敗並寫出 `Failed to sync extensions` 與原因。授權伺服器不回應也會在監聽前卡住（Directus 沒有可設定的逾時），由下面的啟動總時限處理                            |
+| 會讓容器很快退出的情況                                                                                    | 資料庫主機錯、連線被拒、TLS 握手沒回應：3 到 33 秒內退出並寫出錯誤；CA 的換行被壓成空格或 `\n`：3 秒退出（`UNABLE_TO_VERIFY_LEAF_SIGNATURE`），已改成自動把 PEM 排回原格式，憑證驗證維持開啟，實測可正常連線                                                                                    |
+| 啟動的上限與 FAILED 狀態                                                                                  | 每次啟動最多 8 分鐘（跨所有請求計算），超過就停止容器並記為失敗；連續 3 次失敗進入 FAILED：頁面不再自動重新整理、不再喚醒容器、顯示失敗原因與「重新啟動 CMS」按鈕；改了任何 CMS 設定或 secret 後會自動再試一次                                                                                  |
 
 ## C. CMS（Directus）
 
@@ -380,6 +384,18 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 3. 匯入只建立草稿。審核者填 `verified_at` 與 `reviewer` 後才能核准。欄位說明見 `docs/QUESTION_IMPORT_SPEC.md`。
 
 ---
+
+### C7. CMS 一直停在啟動頁時要看的紀錄
+
+開發用 AI 沒有 Cloudflare 後台權限，看不到容器的實際輸出。CMS 停在啟動頁超過 8 分鐘，或頁面顯示「CMS 連續啟動失敗」時，請看這三個地方（**不要**把任何密碼、金鑰或憑證內容貼到聊天，只貼事件名稱與錯誤文字）：
+
+1. **Workers & Pages → `quizman-cms` → Deployments**：最新一筆的 commit 要是 main 上最新的版本（包含 `Bound the CMS start` 這次修正）。
+2. **Workers & Pages → `quizman-cms` → Observability → Logs**（或 Logs 分頁），時間選問題發生的那段，依序找：
+   - Worker 自己的事件：`cms_container_started`（第幾次、時限幾秒）、`cms_preflight_database`（`tcp`、`tls` 是否為 `ok`／`offered`）、`cms_preflight_db_ca`（`certificates` 應為 1 以上；`repaired: true` 代表貼上時換行不見了，已自動修回）、`cms_preflight_http`（R2 與授權伺服器有沒有回應）、`cms_container_probe`（ping 看到什麼）、`cms_container_startup_deadline`、`cms_container_stopped`（`error` 欄位）、`cms_container_failed`（`lastError`）。
+   - 容器的輸出（Directus 與 PM2 的原文）：`Initializing bootstrap`、`Running migrations`、`Done`、`PM2 log: App [directus:0] online`、`Extensions loaded`、`Server started at http://0.0.0.0:8055`。最後一行出現在哪一步之後就是卡在哪裡；`Failed to sync extensions`、`LicenseServerError`、`UNABLE_TO_VERIFY`、`password authentication failed`、`ENOTFOUND` 這類錯誤請整行貼上（不含任何秘密）。
+3. **Workers & Pages → Containers → `quizman-cms-directuscontainer-main`**：實例的狀態、CPU 與記憶體曲線，以及停止時的結束代碼。
+
+也請確認 `CMS_DB_HOST` 用的是 Supabase 的 **Session pooler** 主機（`aws-0-…pooler.supabase.com`，port 5432），不是只有 IPv6 的直連主機 `db.<專案>.supabase.co`。修正設定或 secret 後，CMS 會自動再試一次；只想重試時，按啟動頁上的「重新啟動 CMS」。
 
 ## D. App：封閉測試建置（expo.dev，雲端）
 

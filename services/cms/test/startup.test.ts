@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ContainerStarter, safeError, startBackoffMs, type StarterDeps } from '../src/startup';
+import {
+  ContainerStarter,
+  STARTUP_DEADLINE_MS,
+  safeError,
+  startBackoffMs,
+  type FailedRecord,
+  type FailedStore,
+  type StarterDeps,
+} from '../src/startup';
 import { FakeContainer } from './fake-container';
 
 const LICENCE = 'LICENCE-canary-7f3e1b';
@@ -7,7 +15,27 @@ const DB_PASSWORD = 'db-password-canary-9a2c';
 const ENV = { LICENSE_KEY: LICENCE, DB_PASSWORD, PUBLIC_URL: 'https://cms.example' };
 
 /** A clock that only moves when the code under test sleeps, so a long cold start runs in milliseconds. */
-function setup(opts: { bootMs?: number; syncMs?: number; readyWaitMs?: number; syncGate?: Promise<void> } = {}) {
+interface SetupOptions {
+  bootMs?: number;
+  syncMs?: number;
+  readyWaitMs?: number;
+  syncGate?: Promise<void>;
+  store?: FailedStore;
+  fingerprint?: string;
+}
+
+/** ctx.storage for the FAILED record, shared between "instances" of the Durable Object in a test. */
+function memoryStore(): FailedStore & { saved: FailedRecord | null } {
+  const box = {
+    saved: null as FailedRecord | null,
+    load: async () => (box.saved ? { ...box.saved } : null),
+    save: async (r: FailedRecord) => void (box.saved = { ...r }),
+    clear: async () => void (box.saved = null),
+  };
+  return box;
+}
+
+function setup(opts: SetupOptions = {}) {
   const clock = { t: Date.parse('2026-12-11T22:00:00Z') };
   const now = () => clock.t;
   const sleep = async (ms: number) => {
@@ -18,6 +46,7 @@ function setup(opts: { bootMs?: number; syncMs?: number; readyWaitMs?: number; s
   const logs: Record<string, unknown>[] = [];
   const pending: Promise<unknown>[] = [];
   let syncs = 0;
+  let diagnoses = 0;
   let startEnv: () => Record<string, string> = () => ({ ...ENV });
   const deps: StarterDeps = {
     container,
@@ -36,6 +65,9 @@ function setup(opts: { bootMs?: number; syncMs?: number; readyWaitMs?: number; s
     now,
     sleep,
     readyWaitMs: opts.readyWaitMs ?? 120_000,
+    store: opts.store,
+    fingerprint: async () => opts.fingerprint ?? 'settings-v1',
+    diagnose: async () => void (diagnoses += 1),
   };
   const starter = new ContainerStarter(deps);
   const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -46,6 +78,9 @@ function setup(opts: { bootMs?: number; syncMs?: number; readyWaitMs?: number; s
     starter,
     flush,
     syncs: () => syncs,
+    diagnoses: () => diagnoses,
+    settle: () => Promise.all(pending),
+    deps,
     setStartEnv: (f: () => Record<string, string>) => (startEnv = f),
     events: () => logs.map((l) => l.event),
   };
@@ -116,7 +151,7 @@ describe('start failures', () => {
   it('releases the shared start after a failed boot, backs off, then retries', async () => {
     const s = setup({ bootMs: 30_000, readyWaitMs: 10_000 });
     const first = await s.starter.ensureReady(); // still booting after 10 s
-    expect(first).toEqual({ ready: false, reason: 'starting', retryAfterSec: 5 });
+    expect(first).toMatchObject({ ready: false, reason: 'starting', retryAfterSec: 5, failures: 0, maxAttempts: 3 });
     s.container.stop(Object.assign(new Error('exit code 1'), { exitCode: 1 }));
     await s.flush();
     expect(s.events()).toContain('cms_container_stopped');
@@ -216,5 +251,111 @@ describe('diagnostic logs', () => {
   it('cuts long error text', () => {
     expect(safeError(new Error('x'.repeat(500))).length).toBeLessThanOrEqual(201);
     expect(safeError('plain', ['plain-but-short'])).toBe('plain');
+  });
+});
+
+describe('a container that runs but never answers (the 2026-12-11 22:47 report)', () => {
+  it('gives up at the overall deadline, stops the container and says why', async () => {
+    const s = setup({ bootMs: Infinity, readyWaitMs: 10_000 });
+    let r = await s.starter.ensureReady();
+    let polls = 0;
+    while (r.ready === false && r.reason === 'starting') {
+      polls += 1;
+      s.clock.t += 5_000; // the page refreshes every 5 s
+      r = await s.starter.ensureReady();
+    }
+    expect(polls).toBeGreaterThan(20); // many refreshes, one container
+    expect(s.container.startCalls).toBe(1);
+    expect(s.container.destroyCalls).toBe(1);
+    expect(r).toMatchObject({ ready: false, reason: 'start_failed', failures: 1 });
+    if (r.ready) throw new Error('unreachable');
+    expect(r.lastError).toMatch(
+      /^Directus did not answer \/server\/ping within 4[89]\d s \(last: no listener on port 8055/,
+    );
+    const deadline = s.logs.find((l) => l.event === 'cms_container_startup_deadline');
+    expect(Number(deadline?.elapsedSec)).toBeGreaterThanOrEqual(STARTUP_DEADLINE_MS / 1000);
+    // what ping saw is logged when it changes, not on every poll
+    expect(s.logs.filter((l) => l.event === 'cms_container_probe')).toHaveLength(1);
+    await s.flush();
+    // the stop that destroy() caused is reported but not counted twice
+    expect(s.logs.filter((l) => l.event === 'cms_container_stopped')).toHaveLength(1);
+    expect((await s.starter.ensureReady()) as { failures: number }).toMatchObject({ reason: 'backoff', failures: 1 });
+  });
+
+  it('becomes FAILED after 3 failed starts and stops starting the container, however often the page reloads', async () => {
+    const store = memoryStore();
+    const s = setup({ bootMs: Infinity, readyWaitMs: 600_000, store });
+    for (let i = 1; i <= 3; i++) {
+      const r = await s.starter.ensureReady();
+      expect(r).toMatchObject({ ready: false, failures: i });
+      s.clock.t += 120_000; // past any backoff
+    }
+    expect(s.container.startCalls).toBe(3);
+    for (let i = 0; i < 50; i++) {
+      const r = await s.starter.ensureReady();
+      expect(r).toMatchObject({ ready: false, reason: 'failed', retryAfterSec: null, failures: 3, maxAttempts: 3 });
+      s.clock.t += 60_000;
+    }
+    expect(s.container.startCalls).toBe(3);
+    expect(s.events()).toContain('cms_container_failed');
+    await s.settle();
+    expect(store.saved).toMatchObject({ attempts: 3, fingerprint: 'settings-v1' });
+    expect(store.saved?.lastError).toContain('did not answer /server/ping');
+  });
+
+  it('starts again after the retry button, and only then', async () => {
+    const store = memoryStore();
+    const s = setup({ bootMs: Infinity, readyWaitMs: 600_000, store });
+    for (let i = 0; i < 3; i++) {
+      await s.starter.ensureReady();
+      s.clock.t += 120_000;
+    }
+    await s.settle();
+    expect((await s.starter.ensureReady()) as { reason: string }).toMatchObject({ reason: 'failed' });
+    s.container.bootMs = 1_000;
+    await s.starter.retry();
+    expect(store.saved).toBeNull();
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+    expect(s.container.startCalls).toBe(4);
+    expect(s.logs.find((l) => l.event === 'cms_retry_requested')).toMatchObject({ wasFailed: true });
+  });
+
+  it('stays FAILED in a new Durable Object instance, unless the settings changed', async () => {
+    const store = memoryStore();
+    store.saved = {
+      at: 1,
+      attempts: 3,
+      lastError: 'container stopped after 3 s before Directus answered',
+      fingerprint: 'settings-v1',
+    };
+    const same = setup({ store, fingerprint: 'settings-v1' });
+    await same.starter.adopt();
+    expect((await same.starter.ensureReady()) as { reason: string }).toMatchObject({
+      reason: 'failed',
+      lastError: 'container stopped after 3 s before Directus answered',
+    });
+    expect(same.container.startCalls).toBe(0);
+
+    const fixed = setup({ store, fingerprint: 'settings-v2' });
+    await fixed.starter.adopt();
+    expect(fixed.events()).toContain('cms_failed_state_cleared');
+    expect((await fixed.starter.ensureReady()).ready).toBe(true);
+    expect(store.saved).toBeNull();
+  });
+
+  it('records why a boot died, with secrets removed, and runs the network checks once per start', async () => {
+    const s = setup({ bootMs: 30_000, readyWaitMs: 60_000 });
+    const p = s.starter.ensureReady();
+    await s.flush();
+    s.container.stop(new Error(`Container exited with code 1 (password ${DB_PASSWORD})`));
+    const r = await p;
+    expect(r).toMatchObject({ reason: 'start_failed', failures: 1 });
+    if (r.ready) throw new Error('unreachable');
+    expect(r.lastError).toMatch(
+      /^container stopped after \d+ s before Directus answered: Error: Container exited with code 1/,
+    );
+    expect(r.lastError).toContain('[redacted]');
+    expect(JSON.stringify(s.logs)).not.toContain(DB_PASSWORD);
+    expect(s.diagnoses()).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directusEnv, missingSettings, type CmsEnv } from '../src/directus-env';
+import { directusEnv, missingSettings, normalizePem, type CmsEnv } from '../src/directus-env';
 
 const long = (c: string) => c.repeat(40);
 const base: CmsEnv = {
@@ -75,5 +75,38 @@ describe('Directus container environment', () => {
   it('never starts Directus without its licence key, which the schema and roles need', () => {
     expect(missingSettings({ ...base, DIRECTUS_LICENSE_KEY: undefined })).toEqual(['DIRECTUS_LICENSE_KEY']);
     expect(() => directusEnv({ ...base, DIRECTUS_LICENSE_KEY: '' })).toThrow(/DIRECTUS_LICENSE_KEY/);
+  });
+});
+
+describe('database CA as pasted into the secret', () => {
+  const body = 'MIIDtTCCAp2gAwIBAgIUQ1'.padEnd(150, 'Ab0+/');
+  const lines = body.match(/.{1,64}/g) ?? [];
+  const pem = `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n`;
+
+  it('keeps a proper multi-line PEM as it is', () => {
+    expect(normalizePem(pem)).toEqual({ pem, certificates: 1, repaired: false });
+  });
+
+  it('puts back line breaks that became spaces or a literal backslash-n, with verification still on', () => {
+    for (const pasted of [pem.replace(/\n/g, ' '), pem.replace(/\n/g, '\\n'), pem.replace(/\n/g, '\r\n')]) {
+      expect(normalizePem(pasted).pem).toBe(pem);
+      const e = directusEnv({ ...base, CMS_DB_SSL_CA: pasted });
+      expect(e.DB_SSL__CA).toBe(pem);
+      expect(e.DB_SSL__REJECT_UNAUTHORIZED).toBe('true');
+    }
+    expect(normalizePem(pem.replace(/\n/g, ' ')).repaired).toBe(true);
+  });
+
+  it('keeps a chain of several certificates, and leaves text with no PEM block for Directus to reject', () => {
+    expect(normalizePem(`${pem}${pem}`).certificates).toBe(2);
+    expect(normalizePem('not a certificate')).toEqual({ pem: 'not a certificate', certificates: 0, repaired: false });
+  });
+});
+
+describe('R2 timeouts for the extension read before Directus listens', () => {
+  it('fails a silent R2 endpoint in about a minute instead of six', () => {
+    const e = directusEnv(base);
+    expect(e.STORAGE_R2_SOCKET_TIMEOUT).toBe('20000');
+    expect(e.STORAGE_R2_CONNECTION_TIMEOUT).toBe('5000');
   });
 });

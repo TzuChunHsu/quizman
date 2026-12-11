@@ -61,6 +61,19 @@ export class FakeContainer implements ContainerLike {
     this.envs = [];
   }
 
+  destroyCalls = 0;
+
+  /** Like ctx.container.destroy(): stops the container, and monitor() rejects with the reason. */
+  async destroy(error?: unknown): Promise<void> {
+    this.destroyCalls += 1;
+    this.stop(error ?? new Error('destroyed'));
+  }
+
+  /** Directus never listens (stuck before the HTTP server, like the R2 or licence hang). */
+  hang(): void {
+    this.readyAt = Infinity;
+  }
+
   monitor(): Promise<void> {
     return this.stopped;
   }

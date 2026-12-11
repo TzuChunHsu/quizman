@@ -6,12 +6,14 @@
  * game background job runs in the API Worker's cron.
  */
 import { DurableObject } from 'cloudflare:workers';
+import { connect } from 'cloudflare:sockets';
 import { checkAccess } from './access';
-import { directusEnv, missingSettings, type CmsEnv } from './directus-env';
+import { checkDatabase, checkHttp } from './diagnostics';
+import { directusEnv, missingSettings, normalizePem, type CmsEnv } from './directus-env';
 import { idleMinutes } from './lifecycle';
 import { EXTENSION_DIGEST, EXTENSION_FILES } from './extension-files.generated';
 import { syncExtension } from './extension-sync';
-import { ContainerStarter, safeError, type Readiness } from './startup';
+import { ContainerStarter, safeError, type FailedRecord, type FailedStore, type Readiness } from './startup';
 
 export interface Env extends CmsEnv {
   CMS: DurableObjectNamespace<DirectusContainer>;
@@ -25,18 +27,64 @@ export interface Env extends CmsEnv {
 const PORT = 8055;
 const SECRET_NAME = /KEY|SECRET|PASSWORD|TOKEN/;
 
-const starting = (detail: string, retryAfterSec: number) =>
+const RETRY_PATH = '/__cms/retry';
+const FAILED_KEY = 'cms_failed';
+
+const escapeHtml = (t: string) =>
+  t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+
+const HEADLINE: Record<Exclude<Readiness, { ready: true }>['reason'], string> = {
+  starting: 'CMS 正在啟動，這個頁面會自動重新整理。',
+  backoff: '上一次啟動失敗，稍後會自動再試一次。',
+  start_failed: '容器沒有啟動成功，稍後會自動再試一次。',
+  failed: 'CMS 連續啟動失敗，已停止自動重試，不會再自動喚醒容器。',
+};
+
+/**
+ * The page a browser gets while Directus is not answering. It refreshes itself only while a start is under way or
+ * due; once FAILED it does not, so an open tab stops waking the container, and the button is the way to try again.
+ */
+function statusPage(state: Exclude<Readiness, { ready: true }>): Response {
+  const lines = [`<p>${HEADLINE[state.reason]}</p>`];
+  if (state.reason === 'starting')
+    lines.push(
+      `<p><small>已啟動 ${state.elapsedSec ?? 0} 秒；第一次啟動在空資料庫上要建立資料表，可能需要幾分鐘。` +
+        `目前狀態：${escapeHtml(state.probe ?? '等待 Directus 回應 /server/ping')}</small></p>`,
+    );
+  lines.push(`<p><small>連續失敗 ${state.failures} / ${state.maxAttempts} 次</small></p>`);
+  if (state.lastError) lines.push(`<p><small>上次失敗原因：${escapeHtml(state.lastError)}</small></p>`);
+  if (state.reason === 'failed')
+    lines.push(
+      '<p>請先到 Cloudflare 的 quizman-cms Logs 查看 cms_container_failed 與容器輸出，修正後再按下方按鈕。</p>' +
+        `<form method="post" action="${RETRY_PATH}"><button type="submit">重新啟動 CMS</button></form>`,
+    );
+  const refresh = state.retryAfterSec === null ? '' : `<meta http-equiv="refresh" content="${state.retryAfterSec}">`;
+  const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+  if (state.retryAfterSec !== null) headers['retry-after'] = String(state.retryAfterSec);
+  return new Response(`<!doctype html><meta charset="utf-8">${refresh}<title>QuizMan CMS</title>${lines.join('')}`, {
+    status: 503,
+    headers,
+  });
+}
+
+const transient = (detail: string, retryAfterSec: number) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="${retryAfterSec}"><title>QuizMan CMS</title>` +
-      `<p>CMS 正在啟動（第一次啟動約需 1–2 分鐘），這個頁面會自動重新整理。</p><p><small>${detail}</small></p>`,
+      `<p>CMS 暫時沒有回應，這個頁面會自動重新整理。</p><p><small>${escapeHtml(detail)}</small></p>`,
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': String(retryAfterSec) } },
   );
 
-const DETAIL: Record<Exclude<Readiness, { ready: true }>['reason'], string> = {
-  starting: 'waiting for Directus to answer /server/ping',
-  backoff: 'the last start failed; retrying shortly (see the quizman-cms logs)',
-  start_failed: 'the container did not start; retrying shortly (see the quizman-cms logs)',
-};
+/** SHA-256 of every container setting: changes when a secret or var changes, and reveals none of them. */
+export async function settingsFingerprint(env: CmsEnv): Promise<string> {
+  let text: string;
+  try {
+    text = JSON.stringify(Object.entries(directusEnv(env)).sort(([a], [b]) => a.localeCompare(b)));
+  } catch {
+    return 'incomplete';
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 const log = (line: Record<string, unknown>) => console.log(JSON.stringify(line));
 
@@ -65,11 +113,42 @@ export class DirectusContainer extends DurableObject<Env> {
           log,
           secrets: () => secretValues(this.env),
           lastRequestAt: () => this.lastRequestAt,
+          store: this.failedStore(),
+          fingerprint: () => settingsFingerprint(this.env),
+          diagnose: () => this.diagnose(),
         })
       : null;
     // a container that outlived the previous Durable Object instance gets its idle timeout and monitor back
     const starter = this.starter;
     if (starter) void ctx.blockConcurrencyWhile(() => starter.adopt());
+  }
+
+  private failedStore(): FailedStore {
+    const storage = this.ctx.storage;
+    return {
+      load: async () => (await storage.get<FailedRecord>(FAILED_KEY)) ?? null,
+      save: (r) => storage.put(FAILED_KEY, r),
+      clear: async () => void (await storage.delete(FAILED_KEY)),
+    };
+  }
+
+  // What the container depends on, checked from the Worker at each start and logged one line each.
+  private async diagnose(): Promise<void> {
+    const env = this.env;
+    const ca = env.CMS_DB_SSL_CA ? normalizePem(env.CMS_DB_SSL_CA) : null;
+    log({
+      event: 'cms_preflight_db_ca',
+      verify: ca !== null,
+      certificates: ca?.certificates ?? 0,
+      repaired: ca?.repaired ?? false,
+    });
+    const checks: Promise<Record<string, unknown>>[] = [
+      checkHttp('licensing.directus.com', 'https://licensing.directus.com/', fetch),
+    ];
+    if (env.CMS_DB_HOST) checks.push(checkDatabase(env.CMS_DB_HOST, Number(env.CMS_DB_PORT || '5432'), connect));
+    if (env.R2_ACCOUNT_ID)
+      checks.push(checkHttp('r2 endpoint', `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/`, fetch));
+    for (const line of await Promise.all(checks)) log(line);
   }
 
   // The hook and schema files that match this deploy, put in R2 before Directus reads them. A failure is logged and
@@ -99,21 +178,28 @@ export class DirectusContainer extends DurableObject<Env> {
       log({ event: 'cms_container_binding_missing' });
       return new Response('CMS container binding missing: check [[containers]] in wrangler.toml', { status: 500 });
     }
+    const url = new URL(req.url);
+    if (url.pathname === RETRY_PATH && req.method === 'POST') {
+      const origin = req.headers.get('origin');
+      if (origin && origin !== url.origin) return new Response('cross-site retry refused', { status: 403 });
+      await this.starter.retry();
+      return new Response(null, { status: 303, headers: { location: '/' } });
+    }
     let state: Readiness;
     try {
       state = await this.starter.ensureReady();
     } catch (e) {
       // logged in full (secrets removed) and shown as a retryable page instead of Error 1101
       console.error(JSON.stringify({ event: 'cms_startup_error', error: safeError(e, secretValues(this.env)) }));
-      return starting('startup error; see the quizman-cms logs', 10);
+      return transient('startup error; see the quizman-cms logs', 10);
     }
-    if (!state.ready) return starting(DETAIL[state.reason], state.retryAfterSec);
+    if (!state.ready) return statusPage(state);
     try {
       return await c.getTcpPort(PORT).fetch(req);
     } catch (e) {
       this.starter.invalidate();
       console.error(JSON.stringify({ event: 'cms_forward_failed', error: safeError(e, secretValues(this.env)) }));
-      return starting('Directus did not answer this request; checking it again', 5);
+      return transient('Directus did not answer this request; checking it again', 5);
     }
   }
 }

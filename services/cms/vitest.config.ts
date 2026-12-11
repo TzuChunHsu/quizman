@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 // small stand-in for its base class and a fake container.
 export default defineConfig({
   resolve: {
-    alias: { 'cloudflare:workers': fileURLToPath(new URL('./test/stubs/cloudflare-workers.ts', import.meta.url)) },
+    alias: {
+      'cloudflare:workers': fileURLToPath(new URL('./test/stubs/cloudflare-workers.ts', import.meta.url)),
+      'cloudflare:sockets': fileURLToPath(new URL('./test/stubs/cloudflare-sockets.ts', import.meta.url)),
+    },
   },
 });
