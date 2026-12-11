@@ -54,7 +54,7 @@ binding = "API"
 service = "quizman-api-staging"
 
 [env.staging.vars]
-PUBLIC_WS_URL = "wss://quizman-realtime-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+PUBLIC_WS_URL = "wss://quizman-realtime-staging.xuzijun0201.workers.dev"
 
 [env.production]
 name = "quizman-realtime"

@@ -47,19 +47,19 @@ enabled = true
 [env.staging.vars]
 ENVIRONMENT = "staging"
 POOL_GATE = "enforce"
-JWT_ISSUER = "https://REPLACE_SUPABASE_PROJECT_REF.supabase.co/auth/v1"
+JWT_ISSUER = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1"
 JWT_AUDIENCE = "authenticated"
-SUPABASE_JWKS_URL = "https://REPLACE_SUPABASE_PROJECT_REF.supabase.co/auth/v1/.well-known/jwks.json"
+SUPABASE_JWKS_URL = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1/.well-known/jwks.json"
 STORE_ENVIRONMENT = "SANDBOX"
-PUBLIC_API_URL = "https://quizman-api-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
-REALTIME_PUBLIC_URL = "wss://quizman-realtime-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
-INVITE_BASE_URL = "https://quizman-invite-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+PUBLIC_API_URL = "https://quizman-api-staging.xuzijun0201.workers.dev"
+REALTIME_PUBLIC_URL = "wss://quizman-realtime-staging.xuzijun0201.workers.dev"
+INVITE_BASE_URL = "https://quizman-invite-staging.xuzijun0201.workers.dev"
 
 # Hyperdrive config "quizman-hyperdrive-staging" (caching OFF: every game path is transactional), connecting as
 # quizman_api (migration 0022) to the Supabase quizman-staging database.
 [[env.staging.hyperdrive]]
 binding = "HYPERDRIVE"
-id = "REPLACE_HYPERDRIVE_ID_STAGING"
+id = "9cb136d1b2724f50a401c857417c0a97"
 
 # Topic covers and question images (docs/TOPIC_MANAGEMENT.md). Private bucket: only the signed CMS route
 # /internal/media writes to it; players read through short-lived signed /v1/media links.

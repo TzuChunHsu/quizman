@@ -22,16 +22,18 @@
 | ----------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------- |
 | Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                       | Owner | 已完成                                            |
 | Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）              | Owner | 已完成                                            |
-| 遷移 0001–0024（0023 是數據分析，0024 是訪客可領的信箱對象）、SQL 編輯器用的一次貼上包、20 項安全檢查 | 開發  | 已完成（本機 PostgreSQL 16 全部測過）             |
+| 遷移 0001–0024（0023 是數據分析，0024 是訪客可領的信箱對象）、SQL 編輯器用的一次貼上包、19 項安全檢查 | 開發  | 已完成（本機 PostgreSQL 16 全部測過）             |
 | 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                                   | 開發  | 已完成                                            |
 | API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔                    | 開發  | 已完成                                            |
-| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，等 Owner 提供 B0 的值                     |
+| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，B0 的值已填入（子網域待 Owner 確認）      |
 | CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                             | 開發  | 已完成，部署（開始計費）前先告知 Owner            |
 | CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本；角色權限仍手動）                   | 開發  | 已完成（實際容器未測）                            |
 | 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）                      | 開發  | 已完成，staging 上線後驗證畫面                    |
 | 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                                         | 開發  | 伺服器與 App 已完成；綁定既有帳號的流程待實機測試 |
-| A. 套用遷移、設定 `quizman_api` 密碼                                                                  | Owner | 待做                                              |
-| B. Hyperdrive、Worker、secrets、Workers Builds                                                        | Owner | 待做                                              |
+| A. 套用遷移（0001–0024）、19/19 安全檢查通過、83 個遊戲資料表強制 RLS、`quizman_api` 密碼             | Owner | 已完成（2026-12-11）                              |
+| B1 Hyperdrive（快取關閉）、B5 R2 `quizman-media-staging`                                              | Owner | 已完成（2026-12-11）                              |
+| B2–B4. 三個 Worker、secrets、Workers Builds                                                           | Owner | 下一步                                            |
+| Worker 實際連到資料庫（B4 最後的驗證）                                                                | Owner | 待驗證                                            |
 | C. CMS 資料庫的選擇、部署、Access                                                                     | Owner | 待決定                                            |
 | D. App staging 建置（expo.dev）                                                                       | Owner | 待做                                              |
 
@@ -57,7 +59,7 @@
 ### A2. 安全檢查
 
 1. 同樣用 **Raw** 複製 `supabase/checks/security_validation.sql`，在 SQL Editor 開新查詢貼上，按 **Run**。
-2. 結果是一張表，**每一列的 `passed` 都要是 `true`**（失敗的排在最上面）。共 20 項，包括：五個遊戲 schema（含數據分析的 `analytics`）都強制
+2. 結果是一張表，**每一列的 `passed` 都要是 `true`**（失敗的排在最上面）。共 19 項，包括：五個遊戲 schema（含數據分析的 `analytics`）都強制
    RLS、`anon` 與 `authenticated` 沒有任何權限、`quizman_api` 不能改結構、帳本與稽核表不能改寫、Data API 沒有開放
    遊戲 schema。
 3. 有任何 `false`：把那一列的 `check_id` 和 `detail` 告訴開發用 AI（這兩欄不含密碼）。
@@ -105,16 +107,19 @@
 
 ### B0. 先告訴開發用 AI 這些值（都不是秘密）
 
-開發用 AI 會把它們寫進 `wrangler.toml`，部署指令才不會因為 `REPLACE_…` 停下。
+**已收到（2026-12-11），已寫進三個 `wrangler.toml` 的 staging 區段。** 這個 repository 是公開的，下面這些值
+在 GitHub 上看得到；它們不是秘密，只靠它們無法登入或連線。
 
-| 值                   | 在哪裡                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| workers.dev 子網域   | Workers & Pages → 右側 **Account details** → **Subdomain**（`<子網域>.workers.dev`） |
-| Account ID           | 同一處的 **Account ID**（CMS 連 R2 用）                                              |
-| Supabase project ref | A5                                                                                   |
-| Hyperdrive ID        | B1 建好後的 **ID**                                                                   |
+| 值                   | 在哪裡                                                                               | 已填入的值                                                      |
+| -------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| workers.dev 子網域   | Workers & Pages → 右側 **Account details** → **Subdomain**（`<子網域>.workers.dev`） | `xuzijun0201`（**待確認**：若後台顯示不同，告訴開發用 AI 改掉） |
+| Account ID           | 同一處的 **Account ID**（CMS 連 R2 用）                                              | `c3687fc7ddc377d16e85c8d4d7a633b0`                              |
+| Supabase project ref | A5                                                                                   | `ooaamvfpxflwybwmippj`                                          |
+| Hyperdrive ID        | B1 建好後的 **ID**                                                                   | `9cb136d1b2724f50a401c857417c0a97`                              |
 
-### B1. Hyperdrive：`quizman-hyperdrive-staging`
+CMS 還有四個 `REPLACE_…`（Access team 網域、Access AUD、CMS 資料庫 Host 與 User），在 C2、C3 做完後再提供。
+
+### B1. Hyperdrive：`quizman-hyperdrive-staging`（已完成）
 
 1. Supabase → 專案 quizman-staging → 上方 **Connect** → **Direct connection**，記下 Host（`db.<ref>.supabase.co`）。
 2. Cloudflare Dashboard → **Storage & Databases → Hyperdrive → Create configuration**，填寫：
@@ -179,11 +184,21 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 - 建置版本：Node 22、pnpm 10.34.9（根目錄 `package.json` 的 `packageManager`）、wrangler 4.172.1。
 - 第一次建置成功前若出現套件安裝錯誤，把建置紀錄裡的錯誤訊息告訴開發用 AI。
 
-部署成功後，開啟 `https://quizman-api-staging.<子網域>.workers.dev/health`，應回 `"status":"ok"`。
+部署成功後，用瀏覽器做兩個檢查：
+
+1. `https://quizman-api-staging.xuzijun0201.workers.dev/health` 應回 `"status":"ok"`。這只代表 Worker 在跑，**不碰**
+   資料庫。
+2. `https://quizman-api-staging.xuzijun0201.workers.dev/v1/config` 會經 Hyperdrive 查資料庫，是 Worker 實際連到
+   Supabase 的驗證：
+   - 回 `"releaseId"`：連線正常，而且已有發佈的內容。
+   - 回 `TEMPORARY_UNAVAILABLE` 與 `no active content release`：**連線正常**，只是還沒有從 CMS 發佈內容。
+   - 回 `INTERNAL`（HTTP 500）：連不上。到 Workers & Pages → `quizman-api-staging` → **Logs** 找 `unhandled error`，
+     把 `name` 與 `message` 告訴開發用 AI（不含密碼）。最常見的原因是 Hyperdrive 的密碼與 A3 不同，或 Direct
+     connection 連不上，可改用 B1 第 5 步的 Session pooler。
 
 ### B5. R2
 
-- `quizman-media-staging`（已建立）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
+- `quizman-media-staging`（已建立，2026-12-11）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
 - CMS 用的 `quizman-cms-staging`：見 C2。
 
 ---
@@ -284,8 +299,8 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 
 1. expo.dev → 建立專案（名稱 `quizman`），把 **Project ID** 告訴開發用 AI（不是秘密），由它寫進 `app.json`。
 2. 專案 → **Environment variables** → 環境 **preview**，新增（都是公開值）：
-   - `EXPO_PUBLIC_API_URL` = `https://quizman-api-staging.<子網域>.workers.dev`
-   - `EXPO_PUBLIC_SUPABASE_URL` = A5 的 Project URL
+   - `EXPO_PUBLIC_API_URL` = `https://quizman-api-staging.xuzijun0201.workers.dev`
+   - `EXPO_PUBLIC_SUPABASE_URL` = `https://ooaamvfpxflwybwmippj.supabase.co`
    - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = A5 的 publishable key
 3. 專案 → **GitHub** → 連接 `TzuChunHsu/quizman`，Base directory `apps/mobile`，建置設定檔選 **staging**。
    iOS 實機安裝需要 Apple Developer 帳號（第二部分 #6）。
@@ -315,7 +330,7 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 ### RevenueCat
 
 1. 建立專案，連接 App Store Connect 與 Google Play；依 `docs/ECONOMY.md` 建立商品（價格需 Owner 核准）。
-2. Webhook 指向 `https://quizman-api-staging.<子網域>.workers.dev/webhooks/revenuecat`，Authorization 填 B3 的
+2. Webhook 指向 `https://quizman-api-staging.xuzijun0201.workers.dev/webhooks/revenuecat`，Authorization 填 B3 的
    `REVENUECAT_WEBHOOK_AUTH`。
 3. App 的公開 SDK key：`EXPO_PUBLIC_RC_APPLE_KEY`、`EXPO_PUBLIC_RC_GOOGLE_KEY`（加到 D 的 preview 環境）。
 
@@ -340,11 +355,10 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 
 ## 其他 Owner 才能提供的東西
 
-| 項目                                             | 狀態                                                                                         | 影響                                                                                                           |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案                                                                   | 無法比對先前 Claude 對話中的決策                                                                               |
-| Knowledge_Arena_v1.5 完整企劃與 AI 交接文件      | 已在 repo（`docs/specifications/`）                                                          | 已可依原文逐項核對；不再是缺件                                                                                 |
-| Phase 2 額外 25 項的逐項清單                     | 交接文件只有數量（7 完成、9 部分、9 未開始），清單在匯出檔 `06_phase2_request_checklist.csv` | 依規格「不得推測」，這 25 項維持待確認                                                                         |
-| `proposal/v15-room-rules`（656be11）             | 仍只在 Owner 電腦上；已依企劃 §19.2 重建為 `proposal/v15-room-rules-2` 並推上 GitHub         | 不必再推送舊分支；請審閱 `proposal/v15-room-rules-2` 與 `proposal/boards-skip-banned`（見 OWNER_DECISIONS #4） |
-| 訪客政策待決問題 1–4（`docs/GUEST_POLICY.md`）   | Owner 已於 2026-12-11 決定                                                                   | 實作中                                                                                                         |
-| GitHub repo 目前是**公開**的                     | 2026-12-11 查到 `visibility: public`                                                         | 企劃（T01-01、KI-SEC-03）要求私有 repo，而完整企劃與交接文件已在 repo 裡；是否改成私有由 Owner 決定            |
+| 項目                                             | 狀態                                                                                         | 影響                                                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案                                                                   | 無法比對先前 Claude 對話中的決策                                                                    |
+| Knowledge_Arena_v1.5 完整企劃與 AI 交接文件      | 已在 repo（`docs/specifications/`）                                                          | 已可依原文逐項核對；不再是缺件                                                                      |
+| Phase 2 額外 25 項的逐項清單                     | 交接文件只有數量（7 完成、9 部分、9 未開始），清單在匯出檔 `06_phase2_request_checklist.csv` | 依規格「不得推測」，這 25 項維持待確認                                                              |
+| 訪客政策待決問題 1–4（`docs/GUEST_POLICY.md`）   | Owner 已於 2026-12-11 決定                                                                   | 實作中                                                                                              |
+| GitHub repo 目前是**公開**的                     | 2026-12-11 查到 `visibility: public`                                                         | 企劃（T01-01、KI-SEC-03）要求私有 repo，而完整企劃與交接文件已在 repo 裡；是否改成私有由 Owner 決定 |
