@@ -116,6 +116,11 @@ async function process(
         { is_guest: boolean; deleted_at: Date | null }[]
       >`SELECT is_guest, deleted_at FROM game.profiles WHERE user_id = ${userId}`;
       if (!p || p.deleted_at) return { status: 'IGNORED' as const, detail: 'unknown or deleted player' };
+      // Owner decision 2026-12-11: buying needs a Google, Facebook or Apple sign-in. The app asks a guest to link
+      // first; a guest purchase that still arrives (modified client) grants nothing and stays in the inbox as IGNORED
+      // with the store transaction id, so support can settle it after the player links.
+      if (p.is_guest)
+        return { status: 'IGNORED' as const, detail: 'guest account (link Google, Facebook or Apple to buy)' };
       const [early] = await tx<{ user_id: string }[]>`
         SELECT user_id FROM economy.early_refunds
         WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment} FOR UPDATE`;

@@ -208,6 +208,22 @@ describe('IAP webhook negatives (B14)', () => {
     await ledgerInvariant();
   });
 
+  it('grants nothing to a guest; the same account gets gems once linked (Owner decision 2026-12-11)', async () => {
+    const userId = uid();
+    await call(h, 'GET', '/v1/me', { token: await token(h, userId, { guest: true }) });
+    expect((await rc(purchase(userId, 'ev-guest-1'))).body.data).toEqual({
+      status: 'IGNORED',
+      detail: 'guest account (link Google, Facebook or Apple to buy)',
+    });
+    const rows = await h.admin`SELECT 1 FROM economy.store_transactions WHERE user_id = ${userId}`;
+    expect(rows).toHaveLength(0);
+    const linked = await token(h, userId); // Supabase keeps the user id when a provider is linked
+    expect((await call(h, 'GET', '/v1/me', { token: linked })).body.data.isGuest).toBe(false);
+    expect((await rc(purchase(userId, 'ev-guest-2'))).body.data.status).toBe('PROCESSED');
+    expect((await call(h, 'GET', '/v1/me', { token: linked })).body.data.wallet.gems).toBe(60);
+    await ledgerInvariant();
+  });
+
   it('20 deliveries of the same event at once grant once', async () => {
     const userId = uid();
     const tok = await token(h, userId);
