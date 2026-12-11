@@ -56,10 +56,40 @@ test('derived ids are deterministic and change with content', () => {
   c2.options[0].text = '玉山主峰';
   const c = buildManifest(c2, { release_id: 'r2', seq: 2, approvals: ['u2'], now: 0 });
   assert.notEqual(a.questions[0].variants[0].variantId, c.questions[0].variants[0].variantId);
-  assert.equal(a.questions[0].questionVersionId, c.questions[0].questionVersionId);
+  // KI-REV-01: an answer edit is a new question version with all-new child ids; nothing published is reused
+  assert.notEqual(a.questions[0].questionVersionId, c.questions[0].questionVersionId);
+  assert.notEqual(a.questions[0].prompts[0].promptVersionId, c.questions[0].prompts[0].promptVersionId);
+  assert.equal(c.questions[0].variants[0].promptVersionId, c.questions[0].prompts[0].promptVersionId);
   assert.deepEqual(a.topics[0].variantIds, [a.questions[0].variants[0].variantId]);
   assert.deepEqual(a.config, { classic: { maxLevel: 40 } });
   assert.match(derivedUuid('x'), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('every playable field changes the version id; review metadata does not', () => {
+  const base = buildManifest(cms(), { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions[0];
+  const edits = [
+    (c) => (c.prompts[0].text = '台灣第一高峰？'),
+    (c) => (c.options[1].correct = true),
+    (c) => (c.variants[0].difficulty = 'HARD'),
+    (c) => (c.questions[0].explanation = 'e2'),
+    (c) => (c.questions[0].source_text = 's2'),
+    (c) => (c.questions[0].category = 'history'),
+  ];
+  for (const edit of edits) {
+    const c = cms();
+    edit(c);
+    const q = buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions[0];
+    assert.notEqual(q.questionVersionId, base.questionVersionId, edit.toString());
+    assert.notEqual(q.variants[0].variantId, base.variants[0].variantId, edit.toString());
+  }
+  const r = cms();
+  r.questions[0].verified_at = '2026-12-01';
+  r.questions[0].reviewer = 'r2';
+  r.questions[0].valid_to = '2027-12-31';
+  const q = buildManifest(r, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions[0];
+  assert.equal(q.questionVersionId, base.questionVersionId);
+  assert.equal(q.variants[0].variantId, base.variants[0].variantId);
+  assert.equal(q.verifiedAt, '2026-12-01T00:00:00.000Z');
 });
 
 test('draft questions are excluded', () => {

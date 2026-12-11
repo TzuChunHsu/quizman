@@ -34,31 +34,24 @@ export function buildManifest(cms, release) {
     const prompts = cms.prompts.filter((p) => p.question === q.id);
     const variants = cms.variants.filter((v) => v.question === q.id);
     if (!prompts.length || !variants.length) continue;
-    const qvid = derivedUuid(
-      'qv',
-      q.id,
-      q.version,
-      sha256(canonicalJson({ e: q.explanation, s: q.source_text, u: q.source_url, l: q.license })),
-    );
-    const promptIdMap = new Map();
-    const outPrompts = prompts.map((p) => {
+    // Version identity (KI-REV-01, ADR 0017): the question version id is derived from the WHOLE playable content
+    // (prompts, answer keys, aliases, explanation, source…), and every child id is scoped to that version id. Any
+    // content edit therefore yields a new version with all-new child ids, which the API requires; a re-review that
+    // only changes reviewer, verified date or validity window keeps every id.
+    const rawPrompts = prompts.map((p) => {
       const media = p.media ? mediaById.get(p.media) : undefined;
       if (media) usedMedia.set(media.id, media);
-      const pvid = derivedUuid(
-        'pv',
-        p.id,
-        sha256(canonicalJson({ t: p.type, x: p.text, m: media?.sha256, i: p.instruction_key })),
-      );
-      promptIdMap.set(p.id, pvid);
-      return clean({
-        promptVersionId: pvid,
-        type: p.type,
-        text: p.text || undefined,
-        mediaVersionId: media ? derivedUuid('mv', media.id, media.sha256) : undefined,
-        instructionKey: p.instruction_key || undefined,
-      });
+      return {
+        cmsId: p.id,
+        body: clean({
+          type: p.type,
+          text: p.text || undefined,
+          mediaVersionId: media ? derivedUuid('mv', media.id, media.sha256) : undefined,
+          instructionKey: p.instruction_key || undefined,
+        }),
+      };
     });
-    const outVariants = variants.map((v) => {
+    const rawVariants = variants.map((v) => {
       const opts = cms.options
         .filter((o) => o.variant === v.id)
         .sort((a, b) => a.option_key.localeCompare(b.option_key));
@@ -75,18 +68,37 @@ export function buildManifest(cms, release) {
                 lengthHint: v.length_hint || undefined,
               }),
             };
-      const vid = derivedUuid(
-        'var',
-        v.id,
-        sha256(canonicalJson({ ...key, d: v.difficulty, r: !!v.ranked_eligible, p: promptIdMap.get(v.prompt) })),
-      );
-      variantIdMap.set(v.id, vid);
+      return {
+        cmsId: v.id,
+        prompt: v.prompt,
+        body: { answerMode: v.answer_mode, difficulty: v.difficulty, rankedEligible: !!v.ranked_eligible, ...key },
+      };
+    });
+    const content = clean({
+      f: q.fact_family_id,
+      c: q.category,
+      lo: q.locale,
+      rg: q.region,
+      e: q.explanation,
+      s: q.source_text,
+      u: q.source_url || undefined,
+      l: q.license,
+      p: rawPrompts.map((p) => ({ id: p.cmsId, ...p.body })),
+      v: rawVariants.map((v) => ({ id: v.cmsId, prompt: v.prompt, ...v.body })),
+    });
+    const qvid = derivedUuid('qv', q.id, q.version, sha256(canonicalJson(content)));
+    const promptIdMap = new Map(rawPrompts.map((p) => [p.cmsId, derivedUuid('pv', qvid, p.cmsId)]));
+    const outPrompts = rawPrompts.map((p) => ({ promptVersionId: promptIdMap.get(p.cmsId), ...p.body }));
+    const outVariants = rawVariants.map((v) => {
+      const vid = derivedUuid('var', qvid, v.cmsId);
+      variantIdMap.set(v.cmsId, vid);
+      const { answerMode, difficulty, rankedEligible, ...key } = v.body;
       return {
         variantId: vid,
         promptVersionId: promptIdMap.get(v.prompt),
-        answerMode: v.answer_mode,
-        difficulty: v.difficulty,
-        rankedEligible: !!v.ranked_eligible,
+        answerMode,
+        difficulty,
+        rankedEligible,
         ...key,
       };
     });

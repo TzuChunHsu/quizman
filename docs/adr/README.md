@@ -22,3 +22,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0014](0014-idempotency-scope.md)                  | Scope of the Idempotency-Key rule (invariant 6)                 | proposed, **needs decision** |
 | [0015](0015-ranked-handoff-stabilization.md)       | Ranked handoff and socket ownership                             | proposed, **needs decision** |
 | [0016](0016-brand-icon-and-splash.md)              | Brand icon, splash screen and display name                      | proposed                     |
+| [0017](0017-question-version-identity.md)          | Question version identity is content-addressed                  | accepted (engineering)       |

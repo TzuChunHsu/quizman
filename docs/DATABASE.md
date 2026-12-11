@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0007`, applied by `packages/db` (checksummed and forward-only;
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0009`, applied by `packages/db` (checksummed and forward-only;
 a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
 runtime role `ka_api`.
 
@@ -17,7 +17,9 @@ runtime role `ka_api`.
 
 - **content**: `releases`, `active_release` (single row, CAS), `active_release_history`; immutable
   `question_versions`, `prompt_versions`, `answer_variants`, `variant_options`, `answer_aliases`, `answer_negatives`,
-  `media_versions` (UPDATE/DELETE blocked by trigger); per-release `release_variants`, `release_topics`,
+  `media_versions` (UPDATE/DELETE blocked by `content.forbid_content_mutation`, migration 0009; a version's
+  `content_hash` makes its id content-addressed, see [ADR 0017](adr/0017-question-version-identity.md)); per-release
+  `release_variants` (with that release's `verified_at`, `valid_from`, `valid_to`), `release_topics`,
   `release_topic_variants`, `release_shop_items`, `release_store_skus`, `release_announcements`,
   `release_official_offers`; `store_sku_history`; emergency `revoked_questions`, `disabled_topic_tiers`.
 - **game**: `profiles`, `solo_runs` (revision, deadlines), `solo_question_plan`, `solo_answers`,

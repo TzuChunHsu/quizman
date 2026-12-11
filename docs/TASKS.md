@@ -53,7 +53,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02A-01 | Built (local)  | 18 collections from `schema/collections.json` via `bootstrap.mjs` (verified on Directus 12.7.0)                                                          |
 | T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                           |
 | T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)               |
-| T02A-04 | Defect         | Approval, CAS, rollback, replay work; question-version identity on edits is wrong (KI-REV-01)                                                            |
+| T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                       |
 | T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age ignored (KI-REV-07)                                   |
 | T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                             |
 | T02A-07 | Not started    | P1                                                                                                                                                       |
@@ -182,7 +182,7 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 1. Review ADR 0015 for the locally tested KI-REV-02 and KI-EMU-04 proposal. Verify the device and rollout gates.
 2. KI-REV-03 server side: persist room state before forwarding updates, and the terminal state with settlement.
    Verify reconnect and staged hibernation with real devices.
-3. KI-REV-01 publication version identity, with a two-release regression test.
+3. ~~KI-REV-01 publication version identity, with a two-release regression test.~~ Done (ADR 0017).
 4. KI-REV-05 refund-before-purchase ordering; official offer-code entry in the app.
 5. KI-REV-07 / KI-CFG-06 readiness and candidate filters (quotas, validity window, verification age).
 6. KI-REV-06 reward breakdown on finished-run reload; KI-REV-08 credit policy effective time and pending grants.
