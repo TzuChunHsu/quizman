@@ -1,6 +1,6 @@
 # ADR 0021 — Daily encrypted backups in a private R2 bucket, from a scheduled container
 
-Status: proposed (needs the Owner's approval of the container cost before deploy) · Date: 2026-12-11 · Docs: [DISASTER_RECOVERY.md](../DISASTER_RECOVERY.md)
+Status: proposed (needs the Owner's approval of the container cost before deploy) · Date: 2026-12-11 · Docs: [DISASTER_RECOVERY.md](../DISASTER_RECOVERY.md), [BACKUP_COST.md](../BACKUP_COST.md)
 
 ## Context
 

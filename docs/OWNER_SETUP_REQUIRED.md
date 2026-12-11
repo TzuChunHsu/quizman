@@ -242,7 +242,7 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
    推上 `main`。這些值填好之前部署守門會拒絕部署，CMS Worker 也會拒絕所有請求。
 7. **（開始計費）** 先在聊天告訴開發用 AI 你要部署了，確認設定都齊了再做：`quizman-cms` → **Settings → Builds →
    Connect**，欄位與 B4 相同，但 Root directory `services/cms`、watch paths `services/cms/*`、`infra/directus/*`、
-   `pnpm-lock.yaml`。第一次建置就會部署容器。價格以 Cloudflare 的 Containers 定價頁為準（開發用 AI 沒有查證目前價格）。
+   `pnpm-lock.yaml`。第一次建置就會部署容器。費用估算見 [BACKUP_COST.md](BACKUP_COST.md) 的「和 CMS 容器共用內含量」。
 8. 第一次開啟 `https://quizman-cms.xuzijun0201.workers.dev/` 會先經過 Access 登入，然後顯示「CMS 正在啟動」並自動重新整理，
    約 1–2 分鐘。用第 4 步的管理員帳號登入：
    - 左側應有 `ka_topics` 等資料表，Insights 有「主題營運分析」，**Settings → User Roles** 有六個角色。
@@ -312,8 +312,8 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 
 設計與限制見 [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)。Worker `quizman-backup` 每天 08:00 UTC（紐約凌晨 3 點）
 啟動一個 basic 容器幾分鐘，完成後立即關閉。Workers Paid 方案含一定的容器用量，預期每月用量在包含額度內，但請以
-Cloudflare Containers 定價頁為準（開發用 AI 本次沒有重新查證價格）。R2 用量約為兩個資料庫大小乘以保留份數，
-封閉測試期間遠低於 10 GB 免費額度。
+官方價格頁算過，詳見 [BACKUP_COST.md](BACKUP_COST.md)。現在的資料量下容器與 R2 都在內含量內；要注意的是 Supabase
+Free 每月 5 GB 的流出流量，每日完整備份會用掉一部分，資料變大後要改成每 2–3 天一次或升級 Pro。
 
 ### E1. 私有 bucket
 
