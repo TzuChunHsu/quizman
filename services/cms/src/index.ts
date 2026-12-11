@@ -9,6 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { connect } from 'cloudflare:sockets';
 import { checkAccess } from './access';
 import { checkDatabase, checkHttp } from './diagnostics';
+import { checkR2Key } from './r2-check';
 import { directusEnv, missingSettings, normalizePem, type CmsEnv } from './directus-env';
 import { idleMinutes } from './lifecycle';
 import { EXTENSION_DIGEST, EXTENSION_FILES } from './extension-files.generated';
@@ -116,6 +117,7 @@ export class DirectusContainer extends DurableObject<Env> {
           store: this.failedStore(),
           fingerprint: () => settingsFingerprint(this.env),
           diagnose: () => this.diagnose(),
+          precheck: () => this.precheck(),
         })
       : null;
     // a container that outlived the previous Durable Object instance gets its idle timeout and monitor back
@@ -146,9 +148,37 @@ export class DirectusContainer extends DurableObject<Env> {
       checkHttp('licensing.directus.com', 'https://licensing.directus.com/', fetch),
     ];
     if (env.CMS_DB_HOST) checks.push(checkDatabase(env.CMS_DB_HOST, Number(env.CMS_DB_PORT || '5432'), connect));
-    if (env.R2_ACCOUNT_ID)
-      checks.push(checkHttp('r2 endpoint', `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/`, fetch));
     for (const line of await Promise.all(checks)) log(line);
+  }
+
+  // R2 must accept the container's own S3 key: on an installed database the image's bootstrap reads the extensions
+  // with it first and exits with code 1 when R2 refuses it. Only a definite refusal stops the start.
+  private async precheck(): Promise<{ ok: true } | { ok: false; reason: string }> {
+    const env = this.env;
+    if (!env.R2_ACCOUNT_ID || !env.CMS_BUCKET || !env.CMS_R2_ACCESS_KEY_ID || !env.CMS_R2_SECRET_ACCESS_KEY)
+      return { ok: true };
+    const r = await checkR2Key(
+      {
+        accountId: env.R2_ACCOUNT_ID,
+        bucket: env.CMS_BUCKET,
+        accessKeyId: env.CMS_R2_ACCESS_KEY_ID,
+        secretAccessKey: env.CMS_R2_SECRET_ACCESS_KEY,
+      },
+      fetch,
+    );
+    log({
+      event: 'cms_preflight_r2_key',
+      ...r,
+      detail: 'detail' in r ? safeError(r.detail, secretValues(env)) : undefined,
+    });
+    if (r.verdict !== 'rejected') return { ok: true };
+    return {
+      ok: false,
+      reason:
+        `啟動前檢查：R2 拒絕容器使用的 S3 金鑰（${r.code}，HTTP ${r.status}），所以沒有啟動容器；` +
+        `啟動的話 Directus 同步擴充套件時會以代碼 1 退出。請確認 CMS_R2_ACCESS_KEY_ID 與 CMS_R2_SECRET_ACCESS_KEY ` +
+        `是 R2 API Token 的 Access Key ID 與 Secret Access Key（不是 Token 本身），且這組 Token 可以讀寫 ${env.CMS_BUCKET}。`,
+    };
   }
 
   // The hook and schema files that match this deploy, put in R2 before Directus reads them. A failure is logged and

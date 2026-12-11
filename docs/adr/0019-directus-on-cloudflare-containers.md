@@ -57,6 +57,14 @@ the signed `/internal` API.
   CMS is FAILED (kept in Durable Object storage): the page stops refreshing itself and no request starts the container
   until the Owner presses the retry button or a container setting changes. Each start also logs DNS/TCP/TLS-offer to
   the database, R2 and licence reachability from the Worker, and every change in what `/server/ping` sees.
+- The R2 key is checked before each start (2026-12-11 23:42 UTC report: exit code 1 after 11 s). The image's
+  entrypoint runs `directus bootstrap` first and exits with code 1 when it fails; on an installed database bootstrap
+  reads the extensions from R2 before anything else, so an R2 key that R2 refuses ends the container in seconds.
+  The Worker now signs a ListObjectsV2 on the CMS bucket with the container's own key (SigV4 checked against AWS's
+  test vectors and the image's `@smithy/signature-v4`). A definite refusal (`SignatureDoesNotMatch`,
+  `InvalidAccessKeyId`, `AccessDenied`, `NoSuchBucket`, HTTP 401) makes the CMS FAILED with that reason and no
+  container is started; anything else starts as before. `DB_SSL__CA` stays inline: Directus reads `DB_SSL__CA_FILE`
+  into the same `ssl.ca`, and the stock image has no file to point it at.
 - Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
   the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
   (DEPENDENCY_REVIEW.md, 2026-12-11).

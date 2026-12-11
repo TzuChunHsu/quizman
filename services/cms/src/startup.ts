@@ -57,6 +57,12 @@ export interface StarterDeps {
   fingerprint?: () => Promise<string>;
   /** Network checks from the Worker, run beside each start; they only log. */
   diagnose?: () => Promise<void>;
+  /**
+   * A check that runs before each start and is sure the container would exit (a setting Directus will reject). When
+   * it fails the container is not started and the CMS is FAILED at once with its reason: retrying cannot help until
+   * the setting changes, and a container started anyway only costs money and says less.
+   */
+  precheck?: () => Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 export interface FailedRecord {
@@ -213,6 +219,10 @@ export class ContainerStarter {
       if (this.terminal) return this.notReady('failed');
       const wait = this.retryAt - this.now();
       if (wait > 0) return this.notReady('backoff', Math.ceil(wait / 1000));
+      if (this.d.precheck) {
+        const pre = await this.runPrecheck(this.d.precheck);
+        if (!pre.ok) return this.refuseStart(pre.reason);
+      }
       await this.d.beforeStart();
       // checked again after the await: something else may have started the container during the sync
       if (c.running) this.d.log({ event: 'cms_container_start_skipped', reason: 'already running after sync' });
@@ -366,6 +376,25 @@ export class ContainerStarter {
   private failed(): Readiness {
     this.markFailed(this.generation, this.lastError ?? 'container stopped before Directus answered');
     return this.terminal ? this.notReady('failed') : this.notReady('start_failed', this.retryWaitSec());
+  }
+
+  private async runPrecheck(
+    precheck: () => Promise<{ ok: true } | { ok: false; reason: string }>,
+  ): Promise<{ ok: true } | { ok: false; reason: string }> {
+    try {
+      return await precheck();
+    } catch (e) {
+      // a check that breaks says nothing about the settings: start as usual and let Directus report
+      this.d.log({ event: 'cms_precheck_error', error: this.safe(e) });
+      return { ok: true };
+    }
+  }
+
+  private refuseStart(reason: string): Readiness {
+    this.d.log({ event: 'cms_container_not_started', reason });
+    this.failures = this.maxAttempts() - 1;
+    this.markFailed(++this.generation, reason);
+    return this.notReady('failed');
   }
 
   private retryWaitSec(): number {

@@ -230,9 +230,10 @@ describe('CMS after repeated failed starts', () => {
         .filter((l) => l.event === 'cms_preflight_http')
         .map((l) => l.target)
         .sort(),
-    ).toEqual(['licensing.directus.com', 'r2 endpoint']);
+    ).toEqual(['licensing.directus.com']);
+    expect(lines.find((l) => l.event === 'cms_preflight_r2_key')).toMatchObject({ verdict: 'inconclusive' });
     expect(fetched.sort()).toEqual([
-      'https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/',
+      'https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/quizman-cms-media?list-type=2&max-keys=1&prefix=extensions%2F',
       'https://licensing.directus.com/',
     ]);
     for (const secret of secretValues(env())) expect(logged.join('\n')).not.toContain(secret);
@@ -249,5 +250,56 @@ describe('CMS Worker entry', () => {
     );
     expect(forged.status).toBe(401);
     expect(await forged.text()).not.toContain('a.b.c');
+  });
+});
+
+describe('CMS with an R2 key that R2 refuses', () => {
+  const denied = `<?xml version="1.0" encoding="UTF-8"?><Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match the signature you provided.</Message></Error>`;
+
+  it('does not start the container and says which secret to fix, without the key', async () => {
+    vi.stubGlobal('fetch', async (input: string) => {
+      fetched.push(String(input));
+      return String(input).includes('r2.cloudflarestorage.com')
+        ? new Response(denied, { status: 403 })
+        : new Response(null, { status: 200 });
+    });
+    const container = new FakeContainer(Date.now);
+    const storage = memoryStorage();
+    const d = durableObject(container, env(), storage);
+    const r = await d.fetch(page());
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBeNull();
+    const html = await r.text();
+    expect(html).toContain('R2 拒絕容器使用的 S3 金鑰（SignatureDoesNotMatch，HTTP 403）');
+    expect(html).toContain('CMS_R2_SECRET_ACCESS_KEY');
+    expect(html).toContain('<form method="post" action="/__cms/retry">');
+    expect(container.startCalls).toBe(0);
+    await settle();
+    expect(storage.map.get('cms_failed')).toMatchObject({ fingerprint: await settingsFingerprint(env()) });
+    const lines = logged.map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(lines.find((l) => l.event === 'cms_preflight_r2_key')).toMatchObject({
+      verdict: 'rejected',
+      status: 403,
+      code: 'SignatureDoesNotMatch',
+    });
+    for (const secret of secretValues(env())) expect(logged.join('\n')).not.toContain(secret);
+  });
+
+  it('starts after the R2 secrets change', async () => {
+    let refuse = true;
+    vi.stubGlobal('fetch', async (input: string) =>
+      refuse && String(input).includes('r2.cloudflarestorage.com')
+        ? new Response(denied, { status: 403 })
+        : new Response('<ListBucketResult/>', { status: 200 }),
+    );
+    const storage = memoryStorage();
+    await durableObject(new FakeContainer(Date.now), env(), storage).fetch(page());
+    await settle();
+    refuse = false;
+    const container = new FakeContainer(Date.now);
+    const fixed = env({ CMS_R2_SECRET_ACCESS_KEY: 'y'.repeat(64) });
+    const r = await durableObject(container, fixed, storage).fetch(page());
+    expect(r.status).toBe(200);
+    expect(container.startCalls).toBe(1);
   });
 });

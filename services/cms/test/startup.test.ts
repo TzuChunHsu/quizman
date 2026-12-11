@@ -22,6 +22,7 @@ interface SetupOptions {
   syncGate?: Promise<void>;
   store?: FailedStore;
   fingerprint?: string;
+  precheck?: StarterDeps['precheck'];
 }
 
 /** ctx.storage for the FAILED record, shared between "instances" of the Durable Object in a test. */
@@ -68,6 +69,7 @@ function setup(opts: SetupOptions = {}) {
     store: opts.store,
     fingerprint: async () => opts.fingerprint ?? 'settings-v1',
     diagnose: async () => void (diagnoses += 1),
+    precheck: opts.precheck,
   };
   const starter = new ContainerStarter(deps);
   const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -357,5 +359,50 @@ describe('a container that runs but never answers (the 2026-12-11 22:47 report)'
     expect(r.lastError).toContain('[redacted]');
     expect(JSON.stringify(s.logs)).not.toContain(DB_PASSWORD);
     expect(s.diagnoses()).toBe(1);
+  });
+});
+
+describe('the check before a start (2026-12-11 23:42 report: exit code 1 after 11 s)', () => {
+  it('does not start a container that is sure to exit, and is FAILED at once with the reason', async () => {
+    const store = memoryStore();
+    const s = setup({ store, precheck: async () => ({ ok: false, reason: 'R2 rejected the key' }) });
+    const r = await s.starter.ensureReady();
+    expect(r).toMatchObject({
+      ready: false,
+      reason: 'failed',
+      retryAfterSec: null,
+      failures: 3,
+      lastError: 'R2 rejected the key',
+    });
+    expect(s.container.startCalls).toBe(0);
+    expect(s.syncs()).toBe(0);
+    expect(s.events()).toContain('cms_container_not_started');
+    await s.settle();
+    expect(store.saved).toMatchObject({ lastError: 'R2 rejected the key', fingerprint: 'settings-v1' });
+    // nothing starts until someone fixes the setting and asks again
+    expect((await s.starter.ensureReady()).ready).toBe(false);
+    expect(s.container.startCalls).toBe(0);
+  });
+
+  it('checks again when retry is pressed and starts once the check passes', async () => {
+    let ok = false;
+    const s = setup({ precheck: async () => (ok ? { ok: true } : { ok: false, reason: 'R2 rejected the key' }) });
+    expect((await s.starter.ensureReady()).ready).toBe(false);
+    ok = true;
+    s.starter.retry();
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+    expect(s.container.startCalls).toBe(1);
+  });
+
+  it('starts as usual when the check itself breaks', async () => {
+    const s = setup({
+      precheck: async () => {
+        throw new Error(`network down ${DB_PASSWORD}`);
+      },
+    });
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+    expect(s.container.startCalls).toBe(1);
+    const err = s.logs.find((l) => l.event === 'cms_precheck_error');
+    expect(err?.error).toBe('Error: network down [redacted]');
   });
 });
