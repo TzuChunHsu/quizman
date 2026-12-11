@@ -70,14 +70,17 @@ export async function handleRevenueCatEvent(
     >`SELECT status FROM economy.store_event_inbox WHERE provider = 'revenuecat' AND event_id = ${e.id}`;
     if (prev?.status !== 'FAILED' && prev?.status !== 'PENDING') return { status: 'DUPLICATE' };
   }
+  // Two deliveries of one event can both get here while the row is PENDING. The grant itself is unique per store
+  // transaction, so only one of them grants; the status writes below never turn PROCESSED back into IGNORED or FAILED.
   try {
     const out = await process(sql, e, opts);
     await sql`UPDATE economy.store_event_inbox SET status = ${out.status === 'PROCESSED' ? 'PROCESSED' : 'IGNORED'}, processed_at = ${new Date(opts.now)},
-              attempts = attempts + 1, error = ${out.detail ?? null} WHERE provider = 'revenuecat' AND event_id = ${e.id}`;
+              attempts = attempts + 1, error = ${out.detail ?? null}
+              WHERE provider = 'revenuecat' AND event_id = ${e.id} AND status <> 'PROCESSED'`;
     return out;
   } catch (err) {
     await sql`UPDATE economy.store_event_inbox SET status = 'FAILED', attempts = attempts + 1, error = ${String((err as Error).message).slice(0, 300)}
-              WHERE provider = 'revenuecat' AND event_id = ${e.id}`;
+              WHERE provider = 'revenuecat' AND event_id = ${e.id} AND status <> 'PROCESSED'`;
     throw err;
   }
 }

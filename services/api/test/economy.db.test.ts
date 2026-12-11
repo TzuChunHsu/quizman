@@ -153,6 +153,92 @@ describe('IAP webhook order (KI-REV-05)', () => {
   });
 });
 
+describe('IAP webhook negatives (B14)', () => {
+  const raw = (body: string, auth?: string) =>
+    Promise.resolve(
+      h.app.request('/webhooks/revenuecat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) },
+        body,
+      }),
+    ).then(async (r: Response) => ({ status: r.status, body: (await r.json()) as any }));
+  const purchase = (userId: string, id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    type: 'NON_RENEWING_PURCHASE',
+    app_user_id: userId,
+    product_id: 'gems_60',
+    transaction_id: `tx-${id}`,
+    environment: 'SANDBOX',
+    store: 'APP_STORE',
+    purchased_at_ms: h.clock.now(),
+    ...extra,
+  });
+  const inbox = async (id: string) =>
+    h.admin<{ status: string }[]>`SELECT status FROM economy.store_event_inbox WHERE event_id = ${id}`;
+
+  it('refuses unauthenticated and malformed calls before storing anything', async () => {
+    const userId = uid();
+    const ev = JSON.stringify({ event: purchase(userId, 'ev-neg-1') });
+    expect((await raw(ev)).status).toBe(401);
+    expect((await raw(ev, 'rc-test')).status).toBe(401); // the configured header value is "Bearer rc-test"
+    expect((await raw('{"event":', 'Bearer rc-test')).body.error?.code).toBe('VALIDATION_FAILED');
+    const noEnv = JSON.stringify({ event: { ...purchase(userId, 'ev-neg-2'), environment: 'STAGING' } });
+    expect((await raw(noEnv, 'Bearer rc-test')).body.error?.code).toBe('VALIDATION_FAILED');
+    expect(await inbox('ev-neg-1')).toEqual([]);
+    expect(await inbox('ev-neg-2')).toEqual([]);
+  });
+
+  it('grants nothing for unknown products, anonymous ids, unknown or deleted players and other stores', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const cases: [Record<string, unknown>, string][] = [
+      [purchase(userId, 'ev-neg-3', { product_id: 'gems_999999' }), 'unknown product'],
+      [
+        purchase(userId, 'ev-neg-4', { app_user_id: '$RCAnonymousID:abc' }),
+        'anonymous RevenueCat id (not linked to a player)',
+      ],
+      [purchase(uid(), 'ev-neg-5'), 'unknown or deleted player'],
+      [purchase(userId, 'ev-neg-6', { store: 'STRIPE' }), 'unsupported store'],
+      [purchase(userId, 'ev-neg-7', { transaction_id: null }), 'missing transaction/product'],
+      [purchase(userId, 'ev-neg-8', { type: 'TEST' }), 'test event'],
+    ];
+    for (const [ev, detail] of cases) expect((await rc(ev)).body.data).toEqual({ status: 'IGNORED', detail });
+    expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.gems).toBe(0);
+    await ledgerInvariant();
+  });
+
+  it('20 deliveries of the same event at once grant once', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const ev = purchase(userId, 'ev-neg-dup');
+    const out = await Promise.all(Array.from({ length: 20 }, () => rc(ev)));
+    expect(out.every((r) => r.status === 200)).toBe(true);
+    expect(out.filter((r) => r.body.data.status === 'PROCESSED')).toHaveLength(1);
+    expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.gems).toBe(60);
+    // the inbox keeps the event as processed even if a late delivery raced the first one
+    expect(await inbox('ev-neg-dup')).toEqual([{ status: 'PROCESSED' }]);
+    await ledgerInvariant();
+  });
+
+  it("a refund that names another player still reverses only the buyer's gems", async () => {
+    const buyer = uid();
+    const other = uid();
+    const tb = await token(h, buyer);
+    const to = await token(h, other);
+    await call(h, 'GET', '/v1/me', { token: tb });
+    await call(h, 'GET', '/v1/me', { token: to });
+    await rc(purchase(other, 'ev-neg-other-p'));
+    await rc(purchase(buyer, 'ev-neg-buy'));
+    const refund = { ...purchase(other, 'ev-neg-ref'), type: 'REFUND', transaction_id: 'tx-ev-neg-buy' };
+    expect((await rc(refund)).body.data.status).toBe('PROCESSED');
+    expect((await call(h, 'GET', '/v1/me', { token: tb })).body.data.wallet).toMatchObject({ gems: 0, gemsDebt: 0 });
+    expect((await call(h, 'GET', '/v1/me', { token: to })).body.data.wallet).toMatchObject({ gems: 60, gemsDebt: 0 });
+    await ledgerInvariant();
+  });
+});
+
 describe('concurrency', () => {
   it('100 concurrent exchanges respect the daily cap (5) and never overdraw', async () => {
     const userId = uid();
