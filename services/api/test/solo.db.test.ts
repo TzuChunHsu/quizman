@@ -4,6 +4,7 @@
  */
 import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { processDeletions, pruneEphemeral, TYPED_ANSWER_RETENTION_DAYS } from '../src/jobs/tasks';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -375,5 +376,36 @@ describe('solo topic', () => {
     const mine = await call(h, 'GET', base, { token: owner });
     expect(mine.status).toBe(200);
     expect(mine.body.data.run.revision).toBe(run.revision);
+  });
+});
+
+describe('typed answer retention (KI-SEC-04)', () => {
+  it('clears typed text after the retention window and on account deletion, keeping the result', async () => {
+    const typed = async (userId: string) =>
+      h.admin<{ private_text: string | null; is_correct: boolean }[]>`
+        SELECT a.private_text, a.is_correct FROM game.solo_answers a JOIN game.solo_runs r USING (run_id)
+        WHERE r.user_id = ${userId} AND a.answer_kind = 'TEXT'`;
+    const oldUser = uid();
+    const oldTok = await token(h, oldUser);
+    const run = await start(oldTok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' });
+    await answer(oldTok, run, false);
+    expect((await typed(oldUser))[0]!.private_text).toBe('錯誤答案');
+
+    const DAY = 86_400_000;
+    const now = h.clock.now();
+    expect((await pruneEphemeral(h.api, now + (TYPED_ANSWER_RETENTION_DAYS - 1) * DAY)).typedAnswers).toBe(0);
+    expect((await typed(oldUser))[0]!.private_text).toBe('錯誤答案');
+    expect(
+      (await pruneEphemeral(h.api, now + (TYPED_ANSWER_RETENTION_DAYS + 1) * DAY)).typedAnswers,
+    ).toBeGreaterThanOrEqual(1);
+    expect(await typed(oldUser)).toEqual([{ private_text: null, is_correct: false }]);
+
+    const goneUser = uid();
+    const goneTok = await token(h, goneUser);
+    const r2 = await start(goneTok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' });
+    await answer(goneTok, r2, false);
+    await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${goneUser}, 'PENDING')`;
+    await processDeletions(h.api, now);
+    expect((await typed(goneUser))[0]!.private_text).toBeNull();
   });
 });

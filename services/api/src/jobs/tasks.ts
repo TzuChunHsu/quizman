@@ -10,6 +10,13 @@ import { loadActiveConfig } from '../services/config-provider';
 import { sweepRuns } from '../services/solo';
 
 const DAY = 86_400_000;
+/**
+ * Typed solo answers (game.solo_answers.private_text) are kept this long, then cleared (KI-SEC-04). The match result
+ * (matched / is_correct) stays. 30 days is the engineering default; the privacy policy must state the same figure and
+ * the Owner may change it (docs/OWNER_DECISIONS.md).
+ */
+export const TYPED_ANSWER_RETENTION_DAYS = 30;
+const PURGE_BATCH = 5000;
 
 export async function expireReservationsAndRooms(sql: Sql, now: number) {
   const reservations = await reapExpiredLocks(sql, now);
@@ -23,7 +30,13 @@ export async function pruneEphemeral(sql: Sql, now: number) {
   const rl = await sql`DELETE FROM ops.rate_limits WHERE window_start < ${new Date(now - DAY)}`;
   // exposure history only needs the recent window used by selection; 90 days is far beyond recentGlobal
   const exp = await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${new Date(now - 90 * DAY)}`;
-  return { idempotency: idem.count, rateLimits: rl.count, exposures: exp.count };
+  const typed = await sql`
+    UPDATE game.solo_answers SET private_text = NULL
+    WHERE (run_id, question_index) IN (
+      SELECT run_id, question_index FROM game.solo_answers
+      WHERE private_text IS NOT NULL AND received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
+      LIMIT ${PURGE_BATCH})`;
+  return { idempotency: idem.count, rateLimits: rl.count, exposures: exp.count, typedAnswers: typed.count };
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
@@ -66,6 +79,8 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;
+      await tx`UPDATE game.solo_answers SET private_text = NULL
+               WHERE private_text IS NOT NULL AND run_id IN (SELECT run_id FROM game.solo_runs WHERE user_id = ${j.user_id})`;
       await tx`UPDATE ops.account_deletion_jobs SET status = 'COMPLETED', completed_at = ${new Date(now)} WHERE user_id = ${j.user_id}`;
     });
   }

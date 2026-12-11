@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0011`, applied by `packages/db` (checksummed and forward-only;
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0012`, applied by `packages/db` (checksummed and forward-only;
 a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
 runtime role `ka_api`.
 
