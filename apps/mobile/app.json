@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "知識競技場",
+    "name": "QuizMan 考考你",
     "slug": "knowledge-arena",
     "scheme": "knowledgearena",
     "version": "0.1.0",
@@ -11,7 +11,10 @@
       "bundleIdentifier": "com.example.knowledgearena",
       "supportsTablet": false,
       "associatedDomains": ["applinks:invite.example.com"],
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "icon": "./assets/brand/icon.png"
     },
     "android": {
       "package": "com.example.knowledgearena",
@@ -19,13 +22,44 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "invite.example.com", "pathPrefix": "/r/" }],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "invite.example.com",
+              "pathPrefix": "/r/"
+            }
+          ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "monochromeImage": "./assets/brand/adaptive-icon-monochrome.png",
+        "backgroundColor": "#FBF3DC"
+      }
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-audio", "expo-localization"],
-    "experiments": { "typedRoutes": false },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-audio",
+      "expo-localization",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FBF3DC",
+          "dark": {
+            "image": "./assets/brand/splash-icon.png",
+            "backgroundColor": "#2B1A0E"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
     "extra": {
       "apiUrl": "http://127.0.0.1:8787",
       "supabaseUrl": "http://127.0.0.1:54321",
@@ -34,6 +68,10 @@
       "revenuecatGoogleKey": "",
       "protocol": 1,
       "_comment": "Placeholders only. Bundle ids, invite domain and keys are set per environment by the Owner (EAS env). Never put service_role or any server secret here."
+    },
+    "icon": "./assets/brand/icon.png",
+    "web": {
+      "favicon": "./assets/brand/favicon-48.png"
     }
   }
 }

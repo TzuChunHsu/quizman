@@ -77,6 +77,15 @@ The CI-pinned OSV-Scanner scanned both lockfiles and reported `No issues found` 
 `minimatch` advisories above. `npm audit --omit=dev` reported the same advisories through `@expo/fingerprint` and
 `expo`. See [ADR 0011](adr/0011-expo-development-client.md).
 
+## Splash screen (NEW-UI-01, 2026-12-11)
+
+| Package            | Version  | Licence | Used by | Purpose                                             |
+| ------------------ | -------- | ------- | ------- | --------------------------------------------------- |
+| expo-splash-screen | ~58.0.15 | MIT     | mobile  | Native launch screen from the brand icon (ADR 0016) |
+
+`npm audit --omit=dev` in `apps/mobile` reports the same 3 moderate `minimatch` advisories through
+`@expo/fingerprint` before and after adding it (already accepted above); no new findings. OSV-Scanner runs in CI.
+
 ## Infrastructure pins
 
 | Item           | Pin                                                                                                                                  |
