@@ -11,6 +11,7 @@ import type { ApiEnvelope } from './types';
 import { resourceErrorText } from './remote-config.logic';
 import { useDisplay } from '../state/display';
 import { useUpdateGate } from '../state/update-gate';
+import { useService } from '../state/service';
 import { gateFromError } from './service-gate.logic';
 
 export class ApiError extends Error {
@@ -65,6 +66,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
       });
       const json = (await res.json()) as ApiEnvelope<T>;
       if (json.server_time) serverClock.sample(Date.parse(json.server_time), sent, Date.now());
+      useService.getState().note({ kind: 'answer', code: json.error?.code ?? null });
       if (json.error) {
         // a CONFLICT for an in-flight idempotent request is retried with the SAME key
         if (json.error.code === 'CONFLICT' && o.idempotencyKey && i < attempts - 1) {
@@ -87,6 +89,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
       await new Promise((r) => setTimeout(r, 500 * (i + 1)));
     }
   }
+  useService.getState().note({ kind: 'network-failed' });
   throw new ApiError('NETWORK', '網路連線不穩，請稍後再試', 0, String(lastErr));
 }
 

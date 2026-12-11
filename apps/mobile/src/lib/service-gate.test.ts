@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gateFromConfig, gateFromError, gateText, semverLt } from './service-gate.logic';
+import { gateFromConfig, gateFromError, gateText, nextServiceState, semverLt } from './service-gate.logic';
 
 const app = { version: '1.2.0', protocol: 1 };
 
@@ -31,5 +31,26 @@ describe('update gate (NEW-UI-13)', () => {
     expect(gateFromError('CLIENT_TOO_OLD', undefined, app)?.reason).toBe('PROTOCOL');
     expect(gateFromError('MAINTENANCE', undefined, app)).toBeNull();
     expect(gateText({ reason: 'VERSION', current: '1.2.0', required: '2.0.0' }).body).toContain('最低需要 2.0.0');
+  });
+});
+
+describe('maintenance and offline states', () => {
+  const base = { maintenance: false, offline: false };
+  it('follows the published flag and MAINTENANCE answers', () => {
+    expect(nextServiceState(base, { kind: 'config', maintenance: true }).maintenance).toBe(true);
+    expect(nextServiceState({ ...base, maintenance: true }, { kind: 'config', maintenance: false }).maintenance).toBe(
+      false,
+    );
+    expect(nextServiceState(base, { kind: 'config', maintenance: 'yes' }).maintenance).toBe(false);
+    expect(nextServiceState(base, { kind: 'answer', code: 'MAINTENANCE' }).maintenance).toBe(true);
+    // another error does not lift maintenance; only a config without the flag does
+    expect(nextServiceState({ ...base, maintenance: true }, { kind: 'answer', code: 'CONFLICT' }).maintenance).toBe(
+      true,
+    );
+  });
+  it('shows offline after a network failure until any answer arrives', () => {
+    const off = nextServiceState(base, { kind: 'network-failed' });
+    expect(off.offline).toBe(true);
+    expect(nextServiceState(off, { kind: 'answer', code: null }).offline).toBe(false);
   });
 });

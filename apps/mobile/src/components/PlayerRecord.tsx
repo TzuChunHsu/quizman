@@ -190,15 +190,15 @@ function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boo
 }
 
 /** A felt school badge: rarity sets the rim colour, locked badges are drawn as an empty outline. */
-export function Badge({ a, size = 56 }: { a: AchievementView; size?: number }) {
+export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: number; bare?: boolean }) {
   const on = a.state === 'UNLOCKED';
   const rim = RARITY_COLOR[a.rarity];
   const title = a.hidden && !on ? '隱藏成就' : a.title;
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
   return (
     <View
-      style={styles.badge}
-      accessible
+      style={[styles.badge, bare && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: size }]}
+      accessible={!bare}
       accessibilityLabel={`${title}，${RARITY_LABEL[a.rarity]}，${on ? '已解鎖' : progress ? `進度 ${progress}` : '未解鎖'}`}
     >
       <View
@@ -214,10 +214,12 @@ export function Badge({ a, size = 56 }: { a: AchievementView; size?: number }) {
           color={on ? rim : palette.inkSoft}
         />
       </View>
-      <Text style={[styles.badgeTitle, !on && { color: palette.inkSoft }]} numberOfLines={2}>
-        {title}
-      </Text>
-      {progress ? <Text style={styles.badgeProgress}>{progress}</Text> : null}
+      {bare ? null : (
+        <Text style={[styles.badgeTitle, !on && { color: palette.inkSoft }]} numberOfLines={2}>
+          {title}
+        </Text>
+      )}
+      {progress && !bare ? <Text style={styles.badgeProgress}>{progress}</Text> : null}
     </View>
   );
 }

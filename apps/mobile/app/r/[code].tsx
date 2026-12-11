@@ -1,7 +1,8 @@
 /** Invite deep link: https://<invite-domain>/r/<CODE>?t=<inviteToken> → join the room after sign-in. */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Banner, Body, Screen } from '../../src/components/ui';
+import { ErrorView, LoadingView } from '../../src/components/campus';
+import { Button, Screen } from '../../src/components/ui';
 import { api, errorText } from '../../src/lib/api';
 import { useMatchTicket } from '../../src/state/match';
 
@@ -25,5 +26,16 @@ export default function InviteJoin() {
       })
       .catch((e) => setErr(errorText(e)));
   }, [code, t, router, setTicket]);
-  return <Screen>{err ? <Banner kind="error" text={err} /> : <Body>加入房間中…</Body>}</Screen>;
+  return (
+    <Screen>
+      {err ? (
+        <>
+          <ErrorView text={err} />
+          <Button label="改用房號加入" kind="secondary" icon="door" onPress={() => router.replace('/room')} />
+        </>
+      ) : (
+        <LoadingView text={`正在走進 ${code ?? ''} 教室…`} />
+      )}
+    </Screen>
+  );
 }

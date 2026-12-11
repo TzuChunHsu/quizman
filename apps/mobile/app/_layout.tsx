@@ -6,7 +6,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { Mascot } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
@@ -19,6 +20,8 @@ import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { useUpdateGate } from '../src/state/update-gate';
+import { useService } from '../src/state/service';
+import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
@@ -37,6 +40,19 @@ function QueryPolicy() {
   return null;
 }
 
+/** Published config: display labels, the update gate and the maintenance flag. Failures keep the bundled defaults. */
+function loadConfig(setDisplay: (raw: unknown) => void) {
+  return api<{ config: unknown }>('/v1/config', { auth: false })
+    .then((r) => {
+      setDisplay(r.config);
+      useUpdateGate
+        .getState()
+        .set(gateFromConfig(r.config, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
+      useService.getState().note({ kind: 'config', maintenance: (r.config as { maintenance?: unknown }).maintenance });
+    })
+    .catch(() => undefined); // keep the bundled v1.5 defaults
+}
+
 function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
@@ -48,14 +64,7 @@ function AuthGate() {
 
   // display labels (resource names, answer-mode labels) come from the published config, not the bundle
   useEffect(() => {
-    api<{ config: unknown }>('/v1/config', { auth: false })
-      .then((r) => {
-        setDisplay(r.config);
-        useUpdateGate
-          .getState()
-          .set(gateFromConfig(r.config, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
-      })
-      .catch(() => undefined); // keep the bundled v1.5 defaults
+    loadConfig(setDisplay);
   }, [setDisplay]);
 
   useEffect(() => {
@@ -113,6 +122,77 @@ function LinkReminder() {
   );
 }
 
+/** 停課公告: the published maintenance flag or a MAINTENANCE answer covers the app until the flag is lifted. */
+function MaintenanceScreen() {
+  const on = useService((x) => x.maintenance);
+  const setDisplay = useDisplay((d) => d.setFromServer);
+  const [busy, setBusy] = useState(false);
+  if (!on) return null;
+  return (
+    <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
+      <Floor style={{ justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}>
+        <View style={styles.notice}>
+          <Text style={styles.noticeHead}>停課公告</Text>
+          <Mascot size={80} mood="sad" />
+          <Title>系統維護中</Title>
+          <Body style={{ textAlign: 'center' }}>我們正在整理教室，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。</Body>
+        </View>
+        <Button
+          label="重新查看"
+          kind="secondary"
+          icon="refresh"
+          busy={busy}
+          onPress={() => {
+            setBusy(true);
+            void loadConfig(setDisplay).finally(() => setBusy(false));
+          }}
+        />
+      </Floor>
+    </View>
+  );
+}
+
+/** A slim strip while requests fail for lack of network; the app keeps working with what it has loaded. */
+function OfflineStrip() {
+  const offline = useService((x) => x.offline);
+  const insets = useSafeAreaInsets();
+  if (!offline) return null;
+  return (
+    <View pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.offline, { top: insets.top + 4 }]}>
+      <Icon name="wifiOff" size={16} color={palette.white} />
+      <Text style={styles.offlineText}>網路不穩，連上後會自動重試</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: palette.plaster,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderTopWidth: 8,
+    borderTopColor: palette.buzzer,
+    padding: 24,
+  },
+  noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.buzzerDeep, letterSpacing: 8 },
+  offline: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: palette.ink,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  offlineText: { color: palette.white, fontSize: 13, fontWeight: '700' },
+});
+
 export default function RootLayout() {
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
@@ -152,8 +232,11 @@ export default function RootLayout() {
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
+            <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
           </Stack>
           <LinkReminder />
+          <OfflineStrip />
+          <MaintenanceScreen />
           <UpdateGateScreen />
         </QueryClientProvider>
       </SafeAreaProvider>

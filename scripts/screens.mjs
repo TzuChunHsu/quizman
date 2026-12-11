@@ -83,13 +83,43 @@ async function settle(page) {
     ['10-leaderboard', '/leaderboard'],
     ['11-credits', '/credits'],
     ['12-ranked', '/ranked'],
-    ['13-collection', '/collection'],
+    ['13-room', '/room'],
     ['14-tutorial', '/tutorial'],
-    ['15-stats', '/stats'],
+    ['15-profile-edit', '/profile-edit'],
   ];
   for (const [name, path] of tour) {
     await page.goto(base + path);
     await shot(name);
+  }
+
+  // the guest tutorial: practice only, no server calls
+  try {
+    await page.goto(base + '/tutorial');
+    await settle(page);
+    const click = async (name) => {
+      const b = page.getByRole('button', { name, exact: false }).first();
+      await b.waitFor({ timeout: 10000 });
+      await b.click();
+      await settle(page);
+    };
+    await click('開始練習');
+    await shot('16-tutorial-question');
+    await click(/^選項 [A-D]：和局/);
+    await shot('17-tutorial-correct');
+    await click('下一題');
+    await click(/^選項 [A-D]：會，越貴加越多/);
+    await shot('18-tutorial-wrong');
+    await click('下一題');
+    await page.getByLabel('答案').fill('考考你');
+    await page.waitForTimeout(400); // past the IME settle window
+    await click('交卷');
+    await shot('19-tutorial-typed');
+    await click('看練習成績');
+    await page.waitForTimeout(1500);
+    await shot('19b-tutorial-done');
+  } catch (e) {
+    console.log('tutorial flow stopped:', String(e).split('\n')[0]);
+    await shot('1x-tutorial-stopped');
   }
   // a real classic run on the synthetic release
   const click = async (name) => {
@@ -221,6 +251,36 @@ async function settle(page) {
       await shot('3x-room-flow-stopped');
       await shot2('3x-room-flow-stopped-p2');
     }
+  }
+
+  // app-wide states, forced in the browser only (the server and its config are not touched)
+  if (!process.argv.includes('--no-states')) {
+    const forced = async (name, patch, abortApi = false) => {
+      const c = await browser.newContext({
+        ...device,
+        deviceScaleFactor: 2,
+        locale: 'zh-TW',
+        timezoneId: 'Asia/Taipei',
+      });
+      const pg = await c.newPage();
+      await login(pg, 'player1@local.test');
+      await pg.route('**/v1/config', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        Object.assign(body.data.config, patch);
+        await route.fulfill({ response: res, json: body });
+      });
+      if (abortApi) await pg.route(/:8797\/v1\/me/, (route) => route.abort('internetdisconnected'));
+      await pg.goto(base + '/');
+      await settle(pg);
+      if (abortApi) await pg.waitForTimeout(10000); // the client retries (3 tries, then one query retry) before it gives up
+      await pg.screenshot({ path: join(outDir, `${name}.png`) });
+      console.log('shot', name);
+      await c.close();
+    };
+    await forced('40-maintenance', { maintenance: true });
+    await forced('41-update-required', { minClientVersion: '99.0.0' });
+    await forced('42-offline', {}, true);
   }
   if (errors.length) console.log('page errors:\n' + errors.join('\n'));
   await browser.close();

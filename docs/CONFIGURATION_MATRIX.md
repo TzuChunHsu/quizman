@@ -29,7 +29,7 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `global.answerModeAvailability.ROOM.TEXT_ENTRY` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.answerModeAvailability.RANKED.MULTIPLE_CHOICE` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.answerModeAvailability.RANKED.TEXT_ENTRY` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
-| `global.maintenance` | `false` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, player.ts, config-provider.ts, index.tsx | READ |
+| `global.maintenance` | `false` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, player.ts, config-provider.ts, index.tsx +2 | READ |
 | `global.minClientVersion` | `"1.0.0"` | string /^\d+\.\d+\.\d+$/ | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, service-gate.logic.ts | READ |
 | `global.minProtocol` | `1` | integer 1…100 | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, matches.ts, service-gate.logic.ts | READ |
 | `classic.questionsPerLevel` | `5` | integer 3…10 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, plans.ts, solo.ts +1 | READ |
@@ -230,9 +230,9 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `flags.officialOffers` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, releases.ts | READ |
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | — | NOT READ (KI-CFG-11) |
-| `resources.displayNames.play_credit` | `"愛的小手"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +4 | READ |
-| `resources.displayNames.coins` | `"好寶寶貼紙"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +4 | READ |
-| `resources.displayNames.gems` | `"滿分考卷"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +4 | READ |
+| `resources.displayNames.play_credit` | `"愛的小手"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +5 | READ |
+| `resources.displayNames.coins` | `"好寶寶貼紙"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +5 | READ |
+| `resources.displayNames.gems` | `"滿分考卷"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, topics.tsx, _layout.tsx +5 | READ |
 | `resources.iconIds.play_credit` | `"hand-high-five"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `resources.iconIds.coins` | `"sticker-star"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `resources.iconIds.gems` | `"exam-100"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |

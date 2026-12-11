@@ -52,3 +52,29 @@ export function gateText(g: UpdateGate): { title: string; body: string } {
         : '這個版本與伺服器的連線方式已不再相容。請到 App Store 或 Google Play 更新後再開啟。',
   };
 }
+
+/**
+ * Maintenance and offline (NEW-UI-13 states). The published config's `maintenance` flag or a MAINTENANCE answer
+ * puts the 停課 screen up; a later config without the flag takes it down. A network failure shows a slim offline
+ * strip until any answer arrives. The server enforces maintenance itself (lib/guards.ts); this only explains it.
+ */
+export interface ServiceState {
+  maintenance: boolean;
+  offline: boolean;
+}
+
+export type ServiceEvent =
+  | { kind: 'config'; maintenance: unknown }
+  | { kind: 'answer'; code: string | null }
+  | { kind: 'network-failed' };
+
+export function nextServiceState(s: ServiceState, e: ServiceEvent): ServiceState {
+  switch (e.kind) {
+    case 'config':
+      return { maintenance: e.maintenance === true, offline: false };
+    case 'answer':
+      return { maintenance: e.code === 'MAINTENANCE' ? true : s.maintenance, offline: false };
+    case 'network-failed':
+      return { ...s, offline: true };
+  }
+}

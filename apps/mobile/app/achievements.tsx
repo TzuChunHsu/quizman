@@ -4,8 +4,12 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Chip, EmptyView, ErrorView, LoadingView, SectionTitle } from '../src/components/campus';
-import { Banner, Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Chip, EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
+import { Tag } from '../src/components/game';
+import { Icon } from '../src/components/icons';
+import { Badge } from '../src/components/PlayerRecord';
+import { Banner, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import {
   categorySummaries,
@@ -15,7 +19,8 @@ import {
   STATE_LABEL,
   toggleShowcase,
 } from '../src/lib/achievements.logic';
-import { RARITY_LABEL, sortAchievements, type AwardsView } from '../src/lib/record.logic';
+import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
 
 export default function AchievementsScreen() {
   const qc = useQueryClient();
@@ -31,9 +36,18 @@ export default function AchievementsScreen() {
     if (awards.data?.showcase) setPicked(awards.data.showcase);
   }, [awards.data?.showcase]);
 
-  if (awards.isLoading) return <LoadingView />;
+  if (awards.isLoading)
+    return (
+      <Screen>
+        <SkeletonRows rows={5} />
+      </Screen>
+    );
   if (awards.error || !awards.data)
-    return <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />;
+    return (
+      <Screen>
+        <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
+      </Screen>
+    );
   const list = awards.data.achievements;
   const shown = showcaseItems(list, picked);
 
@@ -55,28 +69,38 @@ export default function AchievementsScreen() {
     <Screen>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {slots > 0 && (
-        <Card>
-          <SectionTitle right={<Body muted>{`${shown.length}/${slots}`}</Body>}>個人頁展示</SectionTitle>
-          {shown.length === 0 ? (
-            <Body muted>在下面點已解鎖成就的「展示」，最多 {slots} 個，會照你點的順序出現在個人頁。</Body>
-          ) : (
-            shown.map((a, i) => (
-              <Body key={a.id}>
-                {i + 1}. 🏅 {a.title}（{RARITY_LABEL[a.rarity]}）
-              </Body>
-            ))
-          )}
+        <View style={styles.shelf}>
+          <View style={styles.shelfHead}>
+            <Text style={styles.shelfTitle}>個人頁展示</Text>
+            <Text style={styles.shelfCount}>{`${shown.length} / ${slots}`}</Text>
+          </View>
+          <View style={styles.slots}>
+            {Array.from({ length: slots }, (_, i) => {
+              const a = shown[i];
+              return a ? (
+                <Badge key={a.id} a={a} size={52} />
+              ) : (
+                <View key={`empty-${i}`} style={styles.slot} accessible accessibilityLabel={`展示位 ${i + 1}，空的`}>
+                  <View style={styles.slotDisc} />
+                  <Text style={styles.slotText}>空位</Text>
+                </View>
+              );
+            })}
+          </View>
+          <Text style={styles.shelfNote}>點下面已解鎖成就的「展示」，會照你點的順序出現在個人頁。</Text>
           <Button
             label="儲存展示"
+            kind="secondary"
+            compact
             onPress={() => void save()}
             busy={saving}
             disabled={sameOrder(picked, saved)}
             accessibilityHint="把目前選的成就設為個人頁展示"
           />
-        </Card>
+        </View>
       )}
 
-      <Row style={{ flexWrap: 'wrap' }}>
+      <View style={styles.chips}>
         <Chip
           label={`全部 ${awards.data.unlockedCount}/${awards.data.total}`}
           selected={category === null}
@@ -90,41 +114,125 @@ export default function AchievementsScreen() {
             onPress={() => setCategory(c.category)}
           />
         ))}
-      </Row>
+      </View>
 
       {inCategory(list, category).length === 0 ? (
-        <EmptyView text="這個分類還沒有成就。" glyph="🏅" />
+        <EmptyView text="這個分類還沒有成就。" />
       ) : (
-        sortAchievements(inCategory(list, category)).map((a) => {
-          const on = picked.includes(a.id);
-          const full = !on && picked.length >= slots;
-          return (
-            <Card key={a.id}>
-              <Title>
-                {a.state === 'UNLOCKED' ? '🏅' : a.hidden ? '❔' : '🔒'} {a.title}
-              </Title>
-              <Body muted>
-                {STATE_LABEL[a.state]}・{RARITY_LABEL[a.rarity]}
-                {a.unlockedAt ? `・${new Date(a.unlockedAt).toLocaleDateString('zh-TW')} 解鎖` : ''}
-              </Body>
-              <Body>{a.description}</Body>
-              {a.progress && a.state !== 'UNLOCKED' && (
-                <Body muted>
-                  進度 {a.progress.value.toLocaleString('zh-TW')} / {a.progress.target.toLocaleString('zh-TW')}
-                </Body>
-              )}
-              {a.state === 'UNLOCKED' && slots > 0 && (
-                <Button
-                  label={on ? '取消展示' : full ? `展示已滿（${slots} 個）` : '展示'}
-                  kind="secondary"
-                  disabled={full}
-                  onPress={() => setPicked((p) => toggleShowcase(p, a.id, slots))}
-                />
-              )}
-            </Card>
-          );
-        })
+        <View style={styles.list}>
+          {sortAchievements(inCategory(list, category)).map((a, i) => {
+            const on = picked.includes(a.id);
+            const full = !on && picked.length >= slots;
+            const hiddenLocked = a.hidden && a.state !== 'UNLOCKED';
+            return (
+              <View key={a.id} style={[styles.row, i > 0 && styles.rule]}>
+                <Badge a={a} size={48} bare />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.title, a.state !== 'UNLOCKED' && { color: palette.inkSoft }]}>
+                      {hiddenLocked ? '隱藏成就' : a.title}
+                    </Text>
+                    <Tag text={RARITY_LABEL[a.rarity]} tone={RARITY_TONE[a.rarity]} />
+                  </View>
+                  <Text style={styles.desc}>{hiddenLocked ? '達成後才會揭曉。' : a.description}</Text>
+                  {a.progress && a.state !== 'UNLOCKED' ? (
+                    <>
+                      <ProgressBar
+                        fraction={Math.min(1, a.progress.value / Math.max(1, a.progress.target))}
+                        label={`${a.title} 進度`}
+                      />
+                      <Text style={styles.meta}>
+                        {STATE_LABEL[a.state]}・{a.progress.value.toLocaleString('zh-TW')} /{' '}
+                        {a.progress.target.toLocaleString('zh-TW')}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={styles.meta}>
+                      {STATE_LABEL[a.state]}
+                      {a.unlockedAt ? `・${new Date(a.unlockedAt).toLocaleDateString('zh-TW')} 解鎖` : ''}
+                    </Text>
+                  )}
+                </View>
+                {a.state === 'UNLOCKED' && slots > 0 ? (
+                  <Pressable
+                    onPress={() => setPicked((p) => toggleShowcase(p, a.id, slots))}
+                    disabled={full}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: on, disabled: full }}
+                    accessibilityLabel={`${on ? '取消展示' : full ? '展示位已滿' : '展示'} ${a.title}`}
+                    style={[styles.pin, on && styles.pinOn, full && { opacity: 0.4 }]}
+                  >
+                    <Icon name="pin" size={18} color={on ? palette.white : palette.navy} />
+                    <Text style={[styles.pinText, on && { color: palette.white }]}>{on ? '展示中' : '展示'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
       )}
     </Screen>
   );
 }
+
+const RARITY_TONE: Record<AchievementView['rarity'], 'navy' | 'green' | 'red' | 'gold'> = {
+  common: 'navy',
+  rare: 'green',
+  epic: 'red',
+  legendary: 'gold',
+};
+
+const styles = StyleSheet.create({
+  shelf: {
+    backgroundColor: palette.wainscot,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.wainscotDeep,
+    borderBottomWidth: 1 + lip.sm,
+    padding: space.md,
+    gap: space.sm,
+  },
+  shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  shelfTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.wainscotDeep },
+  shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.wainscotDeep },
+  slots: { flexDirection: 'row', justifyContent: 'space-around' },
+  slot: { flex: 1, alignItems: 'center', gap: 4 },
+  slotDisc: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: palette.wainscotDeep,
+  },
+  slotText: { color: palette.wainscotDeep, fontSize: font.caption, fontWeight: '700' },
+  shelfNote: { color: palette.wainscotDeep, fontSize: font.small },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  list: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    paddingHorizontal: space.md,
+  },
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'flex-start' },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
+  title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+  desc: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5 },
+  meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+  pin: {
+    minWidth: 56,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: palette.navy,
+    gap: 2,
+    paddingHorizontal: space.xs,
+  },
+  pinOn: { backgroundColor: palette.navy },
+  pinText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
+});

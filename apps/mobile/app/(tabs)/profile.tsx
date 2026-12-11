@@ -62,6 +62,7 @@ export default function Profile() {
           <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
           <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
           <MenuRow icon="store" label="收藏與造型" onPress={() => router.push('/shop')} />
+          <MenuRow icon="play" label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
         </MenuGroup>
       </View>
     </Screen>
