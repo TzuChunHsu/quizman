@@ -36,7 +36,8 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   {
     key: 'pool.verificationDays.',
     issue: 'KI-CFG-06',
-    reason: 'Candidate loading does not filter by verification age (V15_CODE_REVIEW finding 7).',
+    reason:
+      'Validity windows are enforced; verification age is not, because the manifest has no volatile/stable flag yet (KI-REV-07).',
   },
   { key: 'pool.minStatsN', issue: 'KI-CFG-07', reason: 'No answer-rate statistics are shown to players yet.' },
   { key: 'pool.mediaWeights.', issue: 'KI-CFG-08', reason: 'Selection does not weight TEXT/IMAGE/IMAGE_TEXT prompts.' },

@@ -67,6 +67,8 @@ export interface RunRow {
   levels_cleared: number;
   revives_used: number;
   stars: number | null;
+  /** reward breakdown written once by settle(); null before settlement and for runs settled before migration 0010 */
+  settlement: Record<string, unknown> | null;
 }
 
 interface PlanRow {
@@ -259,7 +261,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     if (r.firstThreeStarEvent) out.threeStarRefill = await awardThreeStarRefill(tx, cfg, base, now);
     if (r.xp > 0) out.xp = (await grantXp(tx, cfg, run.user_id, r.xp, now, `topic:${run.run_id}`)).granted;
   }
-  await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)} WHERE run_id = ${run.run_id}`;
+  await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
+  run.settlement = out;
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
   return out;
 }
@@ -444,7 +447,7 @@ export async function entryQuote(
     const [disabled] =
       await sql`SELECT 1 FROM content.disabled_topic_tiers WHERE topic_id = ${req.topicId} AND answer_mode = ${req.answerMode} AND difficulty = ${req.difficulty}`;
     if (disabled) throw new ApiError('POOL_UNAVAILABLE', 'this tier is temporarily closed');
-    const health = await poolHealth(sql, cfg, active.releaseId, req.topicId);
+    const health = await poolHealth(sql, cfg, active.releaseId, req.topicId, now);
     const fam =
       health.rows.find((r) => r.answer_mode === req.answerMode && r.difficulty === req.difficulty)?.families ?? 0;
     if (fam < cfg.topic.questionCount)
@@ -539,6 +542,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
   // plan BEFORE charging: pool shortage never costs a credit
   if (q.mode === 'TOPIC') {
     const planned = await planTopic(tx, cfg, rng, {
+      at: now,
       releaseId: q.release_id,
       userId,
       topicId: q.topic_id!,
@@ -548,6 +552,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
     await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!]);
   } else {
     const planned = await planClassicLevel(tx, cfg, rng, {
+      at: now,
       releaseId: q.release_id,
       userId,
       answerMode: q.answer_mode,
@@ -583,8 +588,13 @@ export async function getRun(sql: Sql, ctx: SoloCtx, userId: string, runId: stri
       const p = await planRow(tx, run.run_id, run.question_index);
       question = await publicQuestion(tx, cfg, p as never, ctx.media, ctx.now);
     }
-    return { run: runDto(cfg, run), question };
+    return { run: runDto(cfg, run), question, settlement: storedSettlement(run) };
   });
+}
+
+/** The stored reward breakdown of a finished run, so a reload shows the same report card (KI-REV-06). */
+function storedSettlement(run: RunRow) {
+  return run.state === 'FINISHED' ? (run.settlement ?? null) : null;
 }
 
 export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
@@ -600,7 +610,7 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
     }
     if (rec.timedOut) return { run: runDto(cfg, run), question: null, timedOut: true };
     if (run.state === 'FINISHED' || run.state === 'CANCELLED' || run.state === 'REVIVE_OFFER') {
-      return { run: runDto(cfg, run), question: null };
+      return { run: runDto(cfg, run), question: null, settlement: storedSettlement(run) };
     }
     if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
     let p = await planRow(tx, run.run_id, run.question_index);
@@ -608,6 +618,7 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
       const prior = await tx<{ question_id: string; fact_family_id: string; category: string }[]>`
         SELECT question_id, fact_family_id, category FROM game.solo_question_plan WHERE run_id = ${run.run_id} ORDER BY question_index`;
       const planned = await planClassicLevel(tx, cfg, ctx.rng, {
+        at: ctx.now,
         releaseId: run.release_id,
         userId,
         answerMode: run.answer_mode,
@@ -762,14 +773,15 @@ export async function finish(tx: TxSql, ctx: SoloCtx, userId: string, runId: str
   let run = await lockRun(tx, runId, userId);
   const cfg = await releaseConfig(tx, run.release_id);
   run = (await reconcile(tx, cfg, run, ctx.now)).run;
-  if (run.state === 'FINISHED' || run.state === 'CANCELLED') return { run: runDto(cfg, run), settlement: null };
+  if (run.state === 'FINISHED' || run.state === 'CANCELLED')
+    return { run: runDto(cfg, run), settlement: storedSettlement(run) };
   if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
   if (run.state === 'QUESTION_OPEN') {
     // an opened question cannot be paused: leaving counts it as a timeout first
     const p = await planRow(tx, run.run_id, run.question_index);
     await tx`INSERT INTO game.solo_answers (run_id, question_index, answer_kind, is_correct, received_at) VALUES (${run.run_id}, ${p!.question_index}, 'TIMEOUT', false, ${new Date(ctx.now)}) ON CONFLICT DO NOTHING`;
     run = (await applyJudged(tx, cfg, run, { correct: false, kind: 'TIMEOUT', limitMs: p!.limit_ms }, ctx.now)).run;
-    if (run.state === 'FINISHED') return { run: runDto(cfg, run), settlement: null };
+    if (run.state === 'FINISHED') return { run: runDto(cfg, run), settlement: storedSettlement(run) };
   }
   const f = await finishRun(tx, cfg, run, run.state === 'REVIVE_OFFER' ? 'DIED' : 'QUIT', ctx.now);
   return { run: runDto(cfg, f.run), settlement: f.settlement };

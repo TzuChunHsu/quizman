@@ -533,6 +533,7 @@ export async function createMatchPlan(
   const count = p.kind === 'RANKED' ? rules.questionCount : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
   const planned = await planMatch(sql, config, deps.rng, {
+    at: deps.now,
     releaseId,
     kind: p.kind,
     answerMode: p.answerMode,

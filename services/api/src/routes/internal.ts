@@ -162,7 +162,7 @@ export function internalRoutes() {
     >`SELECT topic_id, slug FROM content.release_topics WHERE release_id = ${active.releaseId}`;
     const out = [];
     for (const t of topics)
-      out.push({ topic: t.slug, ...(await poolHealth(d.sql, active.config, active.releaseId, t.topic_id)) });
+      out.push({ topic: t.slug, ...(await poolHealth(d.sql, active.config, active.releaseId, t.topic_id, d.now())) });
     return ok(c, { releaseId: active.releaseId, topics: out });
   });
 

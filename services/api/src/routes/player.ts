@@ -199,7 +199,7 @@ export function playerRoutes() {
     >`SELECT topic_id, answer_mode, difficulty FROM content.disabled_topic_tiers`;
     const out = [];
     for (const t of topics) {
-      const health = await poolHealth(d.sql, active.config, active.releaseId, t.topic_id);
+      const health = await poolHealth(d.sql, active.config, active.releaseId, t.topic_id, d.now());
       const tiers = t.answer_modes.flatMap((am) =>
         (['EASY', 'NORMAL', 'HARD'] as const).map((df) => {
           const fam = health.rows.find((h) => h.answer_mode === am && h.difficulty === df)?.families ?? 0;

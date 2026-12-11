@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0009`, applied by `packages/db` (checksummed and forward-only;
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0010`, applied by `packages/db` (checksummed and forward-only;
 a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
 runtime role `ka_api`.
 
@@ -22,7 +22,7 @@ runtime role `ka_api`.
   `release_variants` (with that release's `verified_at`, `valid_from`, `valid_to`), `release_topics`,
   `release_topic_variants`, `release_shop_items`, `release_store_skus`, `release_announcements`,
   `release_official_offers`; `store_sku_history`; emergency `revoked_questions`, `disabled_topic_tiers`.
-- **game**: `profiles`, `solo_runs` (revision, deadlines), `solo_question_plan`, `solo_answers`,
+- **game**: `profiles`, `solo_runs` (revision, deadlines, stored `settlement` reward breakdown), `solo_question_plan`, `solo_answers`,
   `question_exposures`, `topic_progress`, `topic_rewards`, `personal_bests`, `level_claims`, `seasons`, `ratings`,
   `rating_history`, `matches`, `match_players`, `match_plans`, `activity_reservations` (one active activity per user),
   `rooms` (code unique, invite hash), `reports`, `blocks`.

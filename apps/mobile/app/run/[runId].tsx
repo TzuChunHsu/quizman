@@ -64,9 +64,13 @@ export default function RunScreen() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ run: RunDto; question: PublicQuestion | null }>(`/v1/solo/runs/${runId}`);
+      const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
+        `/v1/solo/runs/${runId}`,
+      );
       setRun(r.run);
       setQuestion(r.question);
+      // a reload of a finished run shows the same reward breakdown as the last answer did (KI-REV-06)
+      if (r.settlement) setSettlement(r.settlement);
       setLoadErr(null);
     } catch (e) {
       setLoadErr(errorText(e));

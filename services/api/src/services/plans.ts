@@ -29,9 +29,12 @@ export interface PoolFilter {
   difficulty?: Difficulty;
   rankedOnly?: boolean;
   categories?: string[];
+  /** Serving time (ms). Variants outside their release's validity window are not served (KI-REV-07). */
+  at?: number;
 }
 
 export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candidate[]> {
+  const at = new Date(f.at ?? Date.now());
   const rows = await sql<
     { question_id: string; variant_id: string; fact_family_id: string; difficulty: Difficulty; category: string }[]
   >`
@@ -44,6 +47,8 @@ export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candid
       ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
       ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
       ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
+      AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
+      AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)`;
   return rows.map((r) => ({
     questionId: r.question_id,
@@ -127,9 +132,17 @@ export async function planTopic(
   sql: AnySql,
   cfg: GameConfig,
   rng: Rng,
-  p: { releaseId: string; userId: string; topicId: string; answerMode: AnswerMode; difficulty: Difficulty },
+  p: {
+    releaseId: string;
+    userId: string;
+    topicId: string;
+    answerMode: AnswerMode;
+    difficulty: Difficulty;
+    at?: number;
+  },
 ) {
   const candidates = await loadCandidates(sql, {
+    at: p.at,
     releaseId: p.releaseId,
     answerMode: p.answerMode,
     locale: cfg.global.locales[0]!,
@@ -174,9 +187,11 @@ export async function planClassicLevel(
     excludeQuestionIds: Set<string>;
     excludeFamilies: Set<string>;
     precedingCategories: string[];
+    at?: number;
   },
 ): Promise<PlannedQuestion[] | null> {
   const candidates = await loadCandidates(sql, {
+    at: p.at,
     releaseId: p.releaseId,
     answerMode: p.answerMode,
     locale: cfg.global.locales[0]!,
@@ -255,6 +270,7 @@ export async function planMatch(
     questionCount: number;
     topicIds?: string[];
     difficulty?: Difficulty | 'MIXED';
+    at?: number;
   },
 ) {
   const locale = cfg.global.locales[0]!;
@@ -263,6 +279,7 @@ export async function planMatch(
   try {
     if (p.kind === 'RANKED') {
       const candidates = await loadCandidates(sql, {
+        at: p.at,
         releaseId: p.releaseId,
         answerMode: p.answerMode,
         locale,
@@ -281,6 +298,7 @@ export async function planMatch(
       return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
     }
     const candidates = await loadCandidates(sql, {
+      at: p.at,
       releaseId: p.releaseId,
       answerMode: p.answerMode,
       locale,
@@ -308,12 +326,21 @@ export async function planMatch(
 }
 
 /** Pool health per topic × answer mode × difficulty (distinct fact families, revocations excluded). */
-export async function poolHealth(sql: AnySql, cfg: GameConfig, releaseId: string, topicId: string) {
+export async function poolHealth(
+  sql: AnySql,
+  cfg: GameConfig,
+  releaseId: string,
+  topicId: string,
+  atMs: number = Date.now(),
+) {
+  const at = new Date(atMs);
   const rows = await sql<{ answer_mode: AnswerMode; difficulty: Difficulty; families: number }[]>`
     SELECT rv.answer_mode, rv.difficulty, count(DISTINCT rv.fact_family_id)::int AS families
     FROM content.release_topic_variants tv
     JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
     WHERE tv.release_id = ${releaseId} AND tv.topic_id = ${topicId}
+      AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
+      AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)
     GROUP BY rv.answer_mode, rv.difficulty`;
   const need = minPoolPerTier(cfg.topic.questionCount, cfg.pool.minPerTierFloor, cfg.pool.minPerTierFactor);

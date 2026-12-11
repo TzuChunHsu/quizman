@@ -254,6 +254,38 @@ describe('solo topic', () => {
     }
   });
 
+  it('a reload of a finished run returns the same reward breakdown, without granting again (KI-REV-06)', async () => {
+    const tok = await token(h, uid());
+    let run = await start(tok, { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty: 'HARD' });
+    let last: Record<string, unknown> | null = null;
+    for (let i = 0; i < 10; i++) {
+      const r = (await answer(tok, run, true)).result;
+      run = r.run;
+      last = r.settlement ?? last;
+    }
+    if (run.state !== 'FINISHED') {
+      const f = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+        token: tok,
+        body: { expectedRevision: run.revision },
+        idem: idemKey('fin'),
+      });
+      last = f.body.data.settlement;
+    }
+    expect(last).toBeTruthy();
+    expect(last!.firstClearCoins).toBeGreaterThan(0);
+    const coins = async () => (await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins;
+    const before = await coins();
+    const reload = await call(h, 'GET', `/v1/solo/runs/${run.runId}`, { token: tok });
+    expect(reload.body.data.settlement).toEqual(last);
+    const again = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: 0 },
+      idem: idemKey('fin2'),
+    });
+    expect(again.body.data.settlement).toEqual(last);
+    expect(await coins()).toBe(before);
+  });
+
   it('first three stars refill 1 credit per topic/mode/tier, once, at most 2 per Taipei day (§19.4)', async () => {
     const tok = await token(h, uid());
     const total = async () => {
