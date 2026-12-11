@@ -12,6 +12,8 @@ Implementation: `services/api/src/routes/*.ts`. Request/response schemas: `packa
   key and different payload → `IDEMPOTENCY_CONFLICT`.
 - Client version gate: `X-Client-Version` below `global.minClientVersion` → `CLIENT_TOO_OLD`.
 - Banned users can only use GET routes, `/me/delete` and `/support`.
+- Body size: `/v1/*` bodies over 16 KB and `/webhooks/*` bodies over 64 KB → `VALIDATION_FAILED` with
+  `details.maxBytes`, before the body is parsed. Internal routes are HMAC-signed and use the platform limit.
 - Error codes (`packages/shared/src/contracts/errors.ts`): UNAUTHORIZED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED,
   INVALID_STATE, EXPIRED, RATE_LIMITED, CONFLICT, INSUFFICIENT_FUNDS, INSUFFICIENT_PLAY_CREDIT, POOL_UNAVAILABLE,
   QUOTE_EXPIRED, PRICE_CHANGED, ACTIVE_RUN_EXISTS, DAILY_LIMIT, RESERVE_CAP, MODE_DISABLED, MAINTENANCE,

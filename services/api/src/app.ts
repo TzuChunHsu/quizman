@@ -4,6 +4,7 @@
  * unexpected errors become INTERNAL without leaking details.
  */
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { ApiError, ERROR_STATUS } from '@ka/shared';
 import type { Deps } from './deps';
 import type { AuthUser } from './lib/auth';
@@ -22,6 +23,9 @@ export interface AppEnv {
     profile: ProfileRow;
   };
 }
+
+export const PLAYER_BODY_LIMIT_BYTES = 16 * 1024;
+export const WEBHOOK_BODY_LIMIT_BYTES = 64 * 1024;
 
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>();
@@ -78,6 +82,19 @@ export function createApp(deps: Deps) {
       404,
     ),
   );
+
+  // B11: player and webhook bodies are small JSON (the largest player field is a 500-character note); a larger body is
+  // refused before it is buffered or parsed. Internal routes carry release manifests and are HMAC-signed, so they are
+  // left to the platform's own request limit.
+  const tooLarge = (maxSize: number) =>
+    bodyLimit({
+      maxSize,
+      onError: () => {
+        throw new ApiError('VALIDATION_FAILED', 'request body too large', { maxBytes: maxSize });
+      },
+    });
+  app.use('/v1/*', tooLarge(PLAYER_BODY_LIMIT_BYTES));
+  app.use('/webhooks/*', tooLarge(WEBHOOK_BODY_LIMIT_BYTES));
 
   app.route('/', publicRoutes());
   app.route('/v1', playerRoutes());
