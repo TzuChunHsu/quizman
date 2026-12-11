@@ -5,16 +5,18 @@
  * live here, not on the profile.
  */
 import Constants from 'expo-constants';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
+import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
 import { api, errorText } from '../src/lib/api';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
 import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
-import { supabase } from '../src/lib/supabase';
+import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
@@ -34,6 +36,29 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const soundOn = toggleValue(settings, display, 'sfx');
   const version = Constants.expoConfig?.version ?? '—';
+  const qc = useQueryClient();
+  const [guestSave, setGuestSave] = useState<SavedGuest | null>(null);
+  const [returning, setReturning] = useState(false);
+
+  // guest rule 4: a guest who switched to an existing account can come back to the guest progress on this device
+  useEffect(() => {
+    if (!me || me.isGuest) return setGuestSave(null);
+    void savedGuest().then(setGuestSave);
+  }, [me]);
+
+  const backToGuest = async () => {
+    setReturning(true);
+    try {
+      if (await returnToSavedGuest()) {
+        qc.clear();
+        setGuestSave(null);
+      } else setMsg({ kind: 'error', text: EXISTING_ACCOUNT.savedGuestGone });
+    } catch (e) {
+      setMsg({ kind: 'error', text: errorText(e) });
+    } finally {
+      setReturning(false);
+    }
+  };
 
   const sendSupport = async () => {
     setSending(true);
@@ -72,6 +97,21 @@ export default function SettingsScreen() {
           <View style={styles.panel}>
             <Body>{LINK_REMINDER.body}</Body>
             <LinkAccountButtons />
+          </View>
+        </>
+      )}
+
+      {guestSave && (
+        <>
+          <SectionTitle>{EXISTING_ACCOUNT.savedGuestTitle}</SectionTitle>
+          <View style={styles.panel}>
+            <Body>{EXISTING_ACCOUNT.savedGuestBody}</Body>
+            <Button
+              label={EXISTING_ACCOUNT.returnToGuest}
+              kind="secondary"
+              busy={returning}
+              onPress={() => void backToGuest()}
+            />
           </View>
         </>
       )}
