@@ -103,9 +103,6 @@ export function playerRoutes() {
     if (!h?.startsWith('Bearer ')) throw new ApiError('UNAUTHORIZED', 'missing bearer token');
     const user = await d.auth.verify(h.slice(7));
     if (!user) throw new ApiError('UNAUTHORIZED', 'invalid or expired token');
-    // Owner decision 2026-12-11: play needs a Google, Facebook or Apple sign-in; anonymous (guest) sessions are refused
-    // before a profile is made, so no guest can play, buy or hold a wallet
-    if (user.isGuest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in with Google, Facebook or Apple to play');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     const protoHeader = c.req.header('X-Protocol');
@@ -513,8 +510,8 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     await rateLimit(d.sql, c.get('user').userId, 'room.join', 20, 60_000, now); // slows code enumeration
-    // accounts are cheap to make, so codes are also limited per network address (a class on one school network
-    // joining one room stays well under it)
+    // guest accounts are free to make, so codes are also limited per network address (a class on one school
+    // network joining one room stays well under it)
     const net = await networkKey(c.req.header('CF-Connecting-IP'));
     if (net) await rateLimit(d.sql, net, 'room.join', ROOM_JOIN_PER_ADDRESS_PER_MIN, 60_000, now);
     const active = await loadActiveConfig(d.sql, now);
