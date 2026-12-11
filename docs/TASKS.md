@@ -75,18 +75,18 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T03 — Single player
 
-| ID     | Status       | Notes                                                                                                                  |
-| ------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| T03-01 | Built        | Engine + golden tests                                                                                                  |
-| T03-02 | Partial      | REST run lifecycle, revision, deadlines, nonce/ids, row locks, IDOR test                                               |
-| T03-03 | Partial      | Campus-theme screens; current UI not run on a device                                                                   |
-| T03-04 | Partial      | First clear / 3-star, XP, PB, single settlement; reload shows the stored breakdown (KI-REV-06 fixed)                   |
-| T03-05 | Built        | Revive 30/60 gems, 120 s window, atomic, race-tested                                                                   |
-| T03-06 | Done (local) | Checkpoints every 3 levels, 3/day / 300 cap, auto-credit; `solo.db` cross-day and replay test                          |
-| T03-07 | Built        | Timeouts, idle sweep, one active run, pool exhaustion                                                                  |
-| T03-08 | Partial      | Fever badge, haptics, loading/error states; no audio assets (KI-UX-04)                                                 |
-| T03-09 | Built        | XP curve, milestones, 60-level / 4 h caps, topic versioned results                                                     |
-| T03-10 | Partial      | Settings incl. text size; reduce motion applied to the exam stamp; no tutorial (KI-UX-01); no device accessibility run |
+| ID     | Status       | Notes                                                                                                                                                     |
+| ------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T03-01 | Built        | Engine + golden tests                                                                                                                                     |
+| T03-02 | Partial      | REST run lifecycle, revision, deadlines, nonce/ids, row locks, IDOR test                                                                                  |
+| T03-03 | Partial      | Campus-theme screens; current UI not run on a device                                                                                                      |
+| T03-04 | Partial      | First clear / 3-star, XP, PB, single settlement; reload shows the stored breakdown (KI-REV-06 fixed)                                                      |
+| T03-05 | Built        | Revive 30/60 gems, 120 s window, atomic, race-tested                                                                                                      |
+| T03-06 | Done (local) | Checkpoints every 3 levels, 3/day / 300 cap, auto-credit; `solo.db` cross-day and replay test                                                             |
+| T03-07 | Built        | Timeouts, idle sweep, one active run, pool exhaustion                                                                                                     |
+| T03-08 | Partial      | Fever badge, haptics, loading/error states; no audio assets (KI-UX-04)                                                                                    |
+| T03-09 | Built        | XP curve, milestones, 60-level / 4 h caps, topic versioned results                                                                                        |
+| T03-10 | Partial      | Settings incl. text size; reduce motion applied to the exam stamp; five-question tutorial on the phone, skippable (KI-UX-01); no device accessibility run |
 
 ## T04 — Rooms & realtime
 

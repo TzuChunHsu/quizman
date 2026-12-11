@@ -85,7 +85,14 @@ export default function Tutorial() {
 
   const footer =
     index < 0 ? (
-      <Button label="開始練習" icon="play" onPress={() => open(0)} />
+      <View style={styles.introButtons}>
+        <Button label="開始練習" icon="play" onPress={() => open(0)} />
+        <Button
+          label="略過教學"
+          kind="quiet"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        />
+      </View>
     ) : step && result ? (
       <Button
         label={index + 1 < n ? '下一題' : '看練習成績'}
@@ -101,9 +108,10 @@ export default function Tutorial() {
         <>
           <View style={styles.intro}>
             <Mascot size={96} />
-            <Text style={styles.introTitle}>先練習三題</Text>
+            <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
-              看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}、不算成績、不發獎勵。
+              看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}
+              、不算成績、不發獎勵，隨時可以略過或再看一次。
             </Text>
           </View>
           <View style={styles.steps}>
@@ -169,6 +177,7 @@ export default function Tutorial() {
 
 const styles = StyleSheet.create({
   intro: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },
+  introButtons: { gap: space.sm },
   introTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
   introBody: { color: palette.ink, fontSize: font.body, lineHeight: font.body * 1.6, textAlign: 'center' },
   steps: {
