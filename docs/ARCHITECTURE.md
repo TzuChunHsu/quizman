@@ -35,7 +35,7 @@ and tested locally; nothing is deployed yet.
 - **Solo run**: entry quote (credit cost) → create run (spends credit, plans questions) → `next` opens one question
   with a server deadline → `answers` judged server-side (key never sent before) → checkpoint chests, revive, finish →
   rewards in the same transaction.
-- **Room / ranked**: API reserves the player's activity lock and signs a 60 s ticket → client connects to the DO →
+- **Room / ranked**: API reserves the player's activity lock and signs a 30 s ticket → client connects to the DO →
   DO requests a match plan (API records exposures, returns public payload + answer keys to the DO only) → DO runs
   questions/reveals → `POST /internal/settlements` (idempotent per match id; Elo, rewards, reservations released).
 - **IAP**: store → RevenueCat → webhook (inbox, then grant/reverse) → app polls `/v1/me` for the new balance.

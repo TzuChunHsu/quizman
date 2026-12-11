@@ -33,7 +33,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 | ID     | Status         | Notes                                                                                                                                                                                                                                |
 | ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T01-01 | Partial        | pnpm workspace, TS strict, ESLint/Prettier, lockfiles, `AGENTS.md`. **Repository is public**; the plan requires private (KI-SEC-03)                                                                                                  |
+| T01-01 | Partial        | pnpm workspace, TS strict, ESLint/Prettier, lockfiles, `AGENTS.md`. Repository is private (verified 2026-12-10, KI-SEC-03)                                                                                                           |
 | T01-02 | Partial        | Android emulator dev build ran (Codex); no physical device or iOS build                                                                                                                                                              |
 | T01-03 | Partial        | Hono + zod contracts, request id, error envelope, health, validation 4xx; staging smoke needs an account                                                                                                                             |
 | T01-04 | Partial        | Migrations, private schemas, RLS/GRANT, runtime vs migrator roles, rebuild from empty (`seed:dev`); staging Supabase needs an account                                                                                                |
@@ -92,7 +92,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 | ID     | Status  | Notes                                                                                                                                                                           |
 | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T04-01 | Built   | WS schemas, 60 s tickets, 6-char codes, hashed invite secret, rate limits                                                                                                       |
+| T04-01 | Built   | WS schemas, 30 s tickets (`WS_TICKET_TTL_MS`; plan said 60 s, Owner to confirm), 6-char codes, hashed invite secret, rate limits                                                |
 | T04-02 | Built   | RoomDO state machine, 2–12, ready/start, settings lock, host transfer, TTL                                                                                                      |
 | T04-03 | Defect  | Hibernation, checkpoints, alarms; state reloaded after wake (KI-EMU-02); update forwarded before durable save (KI-REV-03)                                                       |
 | T04-04 | Built   | Shared start, QUESTION/ACK/LOCKED/REVEAL, first valid answer, no early key                                                                                                      |

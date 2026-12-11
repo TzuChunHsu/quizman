@@ -71,7 +71,7 @@ the local image; Directus needs a patched, pinned release and a fresh scan.
 | ------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Mobile app   | Public binary; untrusted client | No secrets; server-derived values; SecureStore sessions; PKCE                                      | Device builds, deep-link association, store review          |
 | API Worker   | Public HTTPS                    | JWT (issuer/aud/exp), zod, rate limits, RLS, idempotency, HMAC internal routes                     | Hosted deployment, Hyperdrive, WAF/budget alerts            |
-| Realtime DOs | Public WSS                      | 60 s membership tickets (renewal checks DO membership), 8 KiB frames, strict schemas, emote limits | Frame-size test, real hibernation/eviction (T04-03, T08-03) |
+| Realtime DOs | Public WSS                      | 30 s membership tickets (renewal checks DO membership), 8 KiB frames, strict schemas, emote limits | Frame-size test, real hibernation/eviction (T04-03, T08-03) |
 | Directus CMS | Must not be public              | Separate DB, signed publish, two-person approval for high-risk groups                              | Access/Tunnel, MFA, staff policies, licence, patched image  |
 | CI/CD        | GitHub Actions                  | Actions pinned by SHA, read-only token, gitleaks, OSV; no deploy job                               | Branch protection, required reviews, environment approvals  |
 | Repository   | **Public** on GitHub            | No secrets in history (§1); full v1.5 plan kept out of the repo                                    | Plan requires a private repo (T01-01, KI-SEC-03)            |
@@ -85,7 +85,7 @@ reconnect). Controls:
 - The API asks the room over the HMAC-signed `/internal/rooms/:id/member` route whether the user is a current player
   (ranked: an expected player). Closed rooms, players who left and outsiders get `FORBIDDEN`; a realtime failure
   gives `TEMPORARY_UNAVAILABLE`, not a ticket.
-- The ticket is the same 60 s, HMAC-signed claim the room already accepts, scoped to that room id. Rate limit 30 per
+- The ticket is the same 30 s, HMAC-signed claim the room already accepts, scoped to that room id. Rate limit 30 per
   60 s per user. A malformed room id returns `VALIDATION_FAILED` (DB test in `matches.db.test.ts`).
 - Not done: tickets are reusable until they expire (no single-use nonce), and the endpoint is a credential issuer,
   so it needs Owner review under AGENTS.md.

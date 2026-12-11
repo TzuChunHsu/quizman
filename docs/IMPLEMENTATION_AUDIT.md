@@ -217,7 +217,7 @@ rescans.
   and `SNAPSHOT` no longer advance the sequence number, so the client stops treating its own snapshot as a gap; a
   refused join sends `ERROR` and closes with 4003 instead of throwing a 500 (KI-EMU-02).
 - New `POST /v1/rooms/{roomId}/ticket` (plan reconnect ticket): the API asks the room over the HMAC-signed
-  `/internal/rooms/:id/member` route whether the caller is still a member, then signs a 60 s ticket. Rate-limited
+  `/internal/rooms/:id/member` route whether the caller is still a member, then signs a 30 s ticket. Rate-limited
   30 per minute. The mobile socket renews its ticket before each reconnect and stops on a final refusal (KI-REV-03,
   client side).
 - Activity lock: a lock held by a closed or expired room is cleared before a new reservation; 離開 in a friend room
@@ -235,7 +235,7 @@ rescans.
 5. Repository visibility: the plan requires private; GitHub shows **public**.
 6. Directus licence and staff role matrix.
 7. Content plan and budget for the reviewed question bank.
-8. Review the new `POST /v1/rooms/{roomId}/ticket` endpoint. It issues a credential (a 60 s, reusable room ticket),
+8. Review the new `POST /v1/rooms/{roomId}/ticket` endpoint. It issues a credential (a 30 s, reusable room ticket),
    which is a permissions change under AGENTS.md.
 9. Review the stale-lock policy (KI-EMU-03): a room lock is released when the room is closed or past its expiry, and
    friend-room 離開 releases it immediately.
