@@ -204,15 +204,25 @@ describe('solo classic', () => {
     expect(after.body.data.free).toBe(before.body.data.free + 1);
   });
 
-  it('guests cannot start formal runs', async () => {
-    const tok = await token(h, uid(), { guest: true });
-    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
-      token: tok,
-      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
-    });
-    expect(q.body.error?.code).toBe('GUEST_NOT_ALLOWED');
-    const me = await call(h, 'GET', '/v1/me', { token: tok });
-    expect(me.body.data.milestones).toBeNull();
+  it('anonymous (guest) sessions are refused everywhere and get no profile (SSO only, 2026-12-11)', async () => {
+    const guest = uid();
+    const tok = await token(h, guest, { guest: true });
+    for (const [method, path, body] of [
+      ['GET', '/v1/me', undefined],
+      ['POST', '/v1/solo/entry-quotes', { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }],
+      ['POST', '/v1/rooms/join', { code: 'ABCDEF' }],
+      ['GET', '/v1/shop', undefined],
+    ] as const) {
+      const r = await call(h, method, path, { token: tok, body, idem: body ? idemKey(path) : undefined });
+      expect(r.status, path).toBe(403);
+      expect(r.body.error?.code, path).toBe('GUEST_NOT_ALLOWED');
+    }
+    const rows = await h.admin`SELECT 1 FROM game.profiles WHERE user_id = ${guest}`;
+    expect(rows).toHaveLength(0);
+    // the same account after linking Google/Facebook/Apple (Supabase keeps the user id) plays normally
+    const linked = await call(h, 'GET', '/v1/me', { token: await token(h, guest) });
+    expect(linked.status).toBe(200);
+    expect(linked.body.data.isGuest).toBe(false);
   });
 
   it("/v1/me shows today's milestone counters (Taipei day) and the shared daily caps, read-only", async () => {
