@@ -33,7 +33,10 @@ const HOST = ids[0]!;
 
 /** Budgets, with headroom over what this test measured on 2026-12-11 (see the numbers it prints). */
 const MAX_FRAME_BYTES = 16 * 1024;
-const MAX_LOCK_FRAME_BYTES = 512;
+/** A lock message names at most the other 11 players (one id is about 40 bytes). */
+const MAX_LOCK_FRAME_BYTES = 1024;
+/** Answers arrive 60 ms apart, so with 200 ms windows a question needs at most this many lock messages. */
+const MAX_LOCK_FRAMES_PER_QUESTION = 5;
 /** Lobby frames resend the whole lobby (12 joins + 11 ready toggles ≈ 2.2 KB each), so they are budgeted apart. */
 const MAX_LOBBY_BYTES_PER_PLAYER = 64 * 1024;
 const MAX_MATCH_BYTES_PER_PLAYER = 80 * 1024;
@@ -164,9 +167,16 @@ describe('12-player room downstream cost (T04-10)', () => {
       expect(resume).toBeLessThanOrEqual(MAX_FRAME_BYTES);
       expect(JSON.stringify(snapshotFor(s, ids[PLAYERS - 1]!))).not.toMatch(/correctOptionId":"a"/);
 
+      let lockFrames = 0;
       for (let p = 0; p < PLAYERS; p++) {
-        now += 200;
+        now += 60;
+        // the room's alarm: sends the locks whose window has closed
+        const t = tick(cfg, s, now);
+        lockFrames += t.out.filter((o) => o.type === 'PLAYER_LOCKED').length;
+        for (const o of t.out) expect(bytes(wire(t.state, o))).toBeLessThanOrEqual(MAX_LOCK_FRAME_BYTES);
+        s = deliver(t, 'pre-reveal');
         const r = answer(cfg, s, ids[p]!, ans(q, p % 3 === 0 ? 'b' : 'a', p), now);
+        lockFrames += r.out.filter((o) => o.type === 'PLAYER_LOCKED').length;
         const last = p === PLAYERS - 1;
         if (!last) {
           // a lock is a small delta to the room, never the whole room state again
@@ -179,6 +189,7 @@ describe('12-player room downstream cost (T04-10)', () => {
         s = deliver(r, last ? 'reveal' : 'pre-reveal');
       }
       expect(s.phase).toBe('REVEAL');
+      expect(lockFrames).toBeLessThanOrEqual(MAX_LOCK_FRAMES_PER_QUESTION);
       now += cfg.room.revealMs;
       s = deliver(tick(cfg, s, now), 'pre-reveal');
     }

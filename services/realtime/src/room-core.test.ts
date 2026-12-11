@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type ClientMessage, type GameConfig } from '@ka/shared';
+import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import {
   answer,
@@ -13,6 +13,7 @@ import {
   nextAlarm,
   planLoaded,
   RoomError,
+  snapshotFor,
   setReady,
   settlementPayload,
   standings,
@@ -515,5 +516,93 @@ describe('v1.5 friend-room rules (§19.2, KI-RULE-01)', () => {
     s = tick(pcfg, s, t0 + 12_000).state;
     expect(s.phase).toBe('REVEAL');
     expect(s.players[B]!.answers[0]!.kind).toBe('TIMEOUT');
+  });
+});
+
+describe('lock marks (T04-10: 1v1 at once, larger rooms in short batches)', () => {
+  const D = '00000000-0000-4000-8000-00000000000d';
+  function mcRoom(players: string[]) {
+    let s = join(
+      cfg,
+      createRoomState({
+        roomId: 'r',
+        code: 'ABCDEF',
+        kind: 'ROOM',
+        hostId: A,
+        settings: {
+          answerMode: 'MULTIPLE_CHOICE',
+          topicIds: ['t'],
+          difficulty: 'MIXED',
+          questionCount: 10,
+          timeLimitMs: 15_000,
+          maxPlayers: 12,
+          comboClimax: false,
+          speedEnabled: true,
+          pressureTrial: false,
+        },
+        releaseId: 'r1',
+        configHash: 'h',
+        now: 0,
+        cfg,
+      }),
+      { userId: A, nickname: 'A' },
+      0,
+    ).state;
+    for (const id of players.slice(1))
+      s = setReady(join(cfg, s, { userId: id, nickname: id.slice(-1) }, 0).state, id, true).state;
+    s = planLoaded(cfg, start(cfg, s, A, MATCH).state, plan(), 0).state;
+    return tick(cfg, s, cfg.room.countdownMs).state;
+  }
+  const locks = (out: { type: string; payload: unknown }[]) =>
+    out.filter((o) => o.type === 'PLAYER_LOCKED').map((o) => o.payload);
+
+  it('a 1v1 room shows the opponent at once', () => {
+    const s = mcRoom([A, B]);
+    const r = answer(cfg, s, A, ans(0, 'a'), s.qOpenedAt + 1000);
+    expect(locks(r.out)).toEqual([{ questionIndex: 0, userIds: [A] }]);
+    expect(r.state.lockFlushAt).toBeUndefined();
+  });
+
+  it('a larger room sends the locks of one window as one message, without moving the deadline', () => {
+    const s0 = mcRoom([A, B, C, D]);
+    const t0 = s0.qOpenedAt + 1000;
+    const r1 = answer(cfg, s0, A, ans(0, 'a'), t0);
+    expect(locks(r1.out)).toEqual([]);
+    expect(r1.out).toContainEqual(expect.objectContaining({ to: A, type: 'ANSWER_ACK' }));
+    expect(nextAlarm(cfg, r1.state)).toBe(t0 + WS_LOCK_BATCH_MS);
+    const r2 = answer(cfg, r1.state, B, ans(0, 'b'), t0 + 50);
+    expect(locks(r2.out)).toEqual([]);
+    expect(nextAlarm(cfg, r2.state)).toBe(t0 + WS_LOCK_BATCH_MS); // the window does not slide
+    expect(tick(cfg, r2.state, t0 + WS_LOCK_BATCH_MS - 1).out).toEqual([]);
+    const f = tick(cfg, r2.state, t0 + WS_LOCK_BATCH_MS);
+    expect(locks(f.out)).toEqual([{ questionIndex: 0, userIds: [A, B] }]);
+    expect(JSON.stringify(f.out)).not.toMatch(/optionId|correct|elapsed/);
+    expect(f.state.qDeadline).toBe(s0.qDeadline);
+    expect(f.state.phase).toBe('QUESTION');
+    expect(nextAlarm(cfg, f.state)).toBe(s0.qDeadline);
+    // the next lock opens a new window
+    const r3 = answer(cfg, f.state, C, ans(0, 'a'), t0 + 400);
+    expect(nextAlarm(cfg, r3.state)).toBe(t0 + 400 + WS_LOCK_BATCH_MS);
+  });
+
+  it('waiting locks go out before the reveal, and a reconnect sees every lock', () => {
+    const s0 = mcRoom([A, B, C]);
+    const t0 = s0.qOpenedAt + 1000;
+    const r1 = answer(cfg, s0, A, ans(0, 'a'), t0);
+    const r2 = answer(cfg, r1.state, B, ans(0, 'a'), t0 + 10);
+    expect(snapshotFor(r2.state, C).lockedUserIds).toEqual([A, B]);
+    const r3 = answer(cfg, r2.state, C, ans(0, 'b'), t0 + 20);
+    const types = r3.out.filter((o) => o.to === 'all').map((o) => o.type);
+    expect(types).toEqual(['PLAYER_LOCKED', 'REVEAL']);
+    expect(locks(r3.out)).toEqual([{ questionIndex: 0, userIds: [A, B, C] }]);
+    expect(r3.state.pendingLocks).toBeUndefined();
+    expect(snapshotFor(r3.state, C).lockedUserIds).toEqual([]);
+  });
+
+  it('a deadline with locks still waiting sends them, then the reveal', () => {
+    const s0 = mcRoom([A, B, C]);
+    const r1 = answer(cfg, s0, A, ans(0, 'a'), s0.qDeadline - 10);
+    const t = tick(cfg, r1.state, s0.qDeadline);
+    expect(t.out.filter((o) => o.to === 'all').map((o) => o.type)).toEqual(['PLAYER_LOCKED', 'REVEAL']);
   });
 });

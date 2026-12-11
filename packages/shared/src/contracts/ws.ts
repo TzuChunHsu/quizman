@@ -7,6 +7,12 @@ import { EMOTE_IDS } from '../config/schema';
 
 export const WS_PROTOCOL_VERSION = 1;
 export const WS_MAX_INBOUND_BYTES = 8 * 1024;
+/**
+ * Rooms with more than two players send "who has locked" as one delta per window instead of one frame per answer
+ * (plan §09: 12-player rooms coalesce locked deltas, 1v1 shows the opponent at once). It never moves the question
+ * clock: the deadline, the answer's received time and REVEAL are unchanged.
+ */
+export const WS_LOCK_BATCH_MS = 200;
 
 const env = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
   z.strictObject({ v: z.literal(1), type: z.literal(type), requestId: z.string().min(8).max(64), payload });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDuration, ServerClock } from './clock.logic';
-import { backoffMs, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
+import { backoffMs, lockedUserIds, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
 
 describe('ServerClock', () => {
   it('estimates offset from the lowest-RTT sample and computes remaining time', () => {
@@ -66,5 +66,14 @@ describe('ws helpers', () => {
   it('sanitises request ids', () => {
     expect(requestId('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')).toBe('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
     expect(requestId('x y/z.12345678')).toBe('xyz12345678');
+  });
+});
+
+describe('lockedUserIds', () => {
+  it('reads a batch, a single id from an older server, and ignores anything else', () => {
+    expect(lockedUserIds({ questionIndex: 0, userIds: ['a', 'b'] })).toEqual(['a', 'b']);
+    expect(lockedUserIds({ questionIndex: 0, userId: 'a' })).toEqual(['a']);
+    expect(lockedUserIds({ questionIndex: 0, userIds: ['a', 3] })).toEqual(['a']);
+    expect(lockedUserIds({ questionIndex: 0 })).toEqual([]);
   });
 });

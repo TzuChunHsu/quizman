@@ -78,3 +78,9 @@ export function roomErrorText(code: string, message: string): string {
 export function renewalIsFinal(code: string): boolean {
   return !['NETWORK', 'RATE_LIMITED', 'TEMPORARY_UNAVAILABLE', 'INTERNAL', 'MAINTENANCE'].includes(code);
 }
+
+/** Players named by a PLAYER_LOCKED payload: `userIds` (one or a batch), or a single `userId` from an older server. */
+export function lockedUserIds(payload: Record<string, unknown>): string[] {
+  if (Array.isArray(payload.userIds)) return payload.userIds.filter((u): u is string => typeof u === 'string');
+  return typeof payload.userId === 'string' ? [payload.userId] : [];
+}

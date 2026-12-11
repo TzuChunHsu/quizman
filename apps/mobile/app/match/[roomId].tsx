@@ -27,7 +27,7 @@ import { api } from '../../src/lib/api';
 import { cue } from '../../src/lib/feedback';
 import type { PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
-import { roomErrorText } from '../../src/lib/ws.logic';
+import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
@@ -108,12 +108,13 @@ export default function MatchScreen() {
               question: PublicQuestion | null;
               myAnswer: { locked: boolean } | null;
               reveal: RevealMsg | null;
+              lockedUserIds?: string[];
             };
             setLobby(snap);
             if (snap.question) setQuestion(snap.question);
             setLocked(!!snap.myAnswer?.locked);
             setReveal(snap.reveal ?? null);
-            setLockedIds(new Set());
+            setLockedIds(new Set(snap.lockedUserIds ?? []));
             break;
           }
           case 'LOBBY':
@@ -142,11 +143,13 @@ export default function MatchScreen() {
             setReveal(null);
             break;
           case 'PLAYER_LOCKED':
+            // one message may name several players (rooms of 3+ send locks in short batches); one cue per message
             setLockedIds((ids) => {
-              const uid = String(p.userId);
-              if (ids.has(uid)) return ids;
-              if (uid !== live.current.me?.userId && !live.current.settings.hideOthersEffects) cue('lock');
-              return new Set([...ids, uid]);
+              const fresh = lockedUserIds(p).filter((uid) => !ids.has(uid));
+              if (!fresh.length) return ids;
+              if (fresh.some((uid) => uid !== live.current.me?.userId) && !live.current.settings.hideOthersEffects)
+                cue('lock');
+              return new Set([...ids, ...fresh]);
             });
             break;
           case 'ANSWER_ACK':

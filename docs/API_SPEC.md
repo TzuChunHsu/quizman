@@ -75,4 +75,8 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
   `MATCH_START`, `QUESTION` (no answer key), `ANSWER_ACK`, `PLAYER_LOCKED`, `EMOTE`, `REVEAL`, `SCORE_DELTA`,
   `DEADLINE_REVISION`, `MATCH_END`, `PONG`, `ERROR`, `QUEUE_STATUS`, `MATCH_FOUND` (carries a room ticket),
   `ROOM_CLOSED`.
+- `PLAYER_LOCKED {questionIndex, userIds}` says who has answered, never what or how fast. A 1v1 match sends it at
+  once with one id; rooms of three or more send the locks of each 200 ms window as one message
+  (`WS_LOCK_BATCH_MS`), and any that are still waiting go out just before `REVEAL`. The question's deadline is not
+  affected. During a question the `SNAPSHOT` lists `lockedUserIds`. The app also reads the older `{userId}` form.
 - After reconnecting, the client sends `RESUME` with its last seq and receives a `SNAPSHOT` (private to that player).

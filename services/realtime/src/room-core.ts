@@ -19,6 +19,7 @@ import {
   type PvpScoringRules,
 } from '@ka/game-engine';
 import {
+  WS_LOCK_BATCH_MS,
   WS_TICKET_SKEW_MS,
   WS_TICKET_TTL_MS,
   type ClientMessage,
@@ -116,6 +117,10 @@ export interface RoomState {
   qDeadline: number;
   /** question index whose deadline the pressure trial already shortened (once per question) */
   pressuredQ?: number;
+  /** rooms of 3+: players who locked the open question but are not announced yet (sent as one PLAYER_LOCKED) */
+  pendingLocks?: string[];
+  /** when the pending locks are sent; unset while none wait */
+  lockFlushAt?: number;
   phaseEndsAt: number;
   lobbyExpiresAt: number;
   createdAt: number;
@@ -325,6 +330,12 @@ export function snapshotFor(s: RoomState, userId: string) {
         ? { ...q.public, opensAt: s.qOpenedAt, deadlineAt: s.qDeadline }
         : null,
     myAnswer: q && me ? (me.answers[s.qIndex] ? { locked: true } : { locked: false }) : null,
+    lockedUserIds:
+      q && s.phase === 'QUESTION'
+        ? Object.values(s.players)
+            .filter((p) => !p.left && p.answers[s.qIndex])
+            .map((p) => p.userId)
+        : [],
     reveal: s.phase === 'REVEAL' && q ? revealPayload(s, q) : null,
     phaseEndsAt: s.phaseEndsAt,
   };
@@ -554,6 +565,8 @@ export function planFailed(s0: RoomState, reason: string, now: number): Step {
 function openQuestion(cfg: GameConfig, s: RoomState, now: number, out: Outbound[]) {
   const q = s.plan!.questions[s.qIndex]!;
   s.phase = 'QUESTION';
+  delete s.pendingLocks;
+  delete s.lockFlushAt;
   s.qOpenedAt = now;
   s.qDeadline = now + s.rules!.answerTimeMs;
   s.phaseEndsAt = s.qDeadline;
@@ -642,9 +655,15 @@ export function answer(
   if (j.kind !== 'PASS') p.validSubmissions++;
   const out: Outbound[] = [
     { to: userId, type: 'ANSWER_ACK', requestId: msg.requestId, payload: { questionIndex: s.qIndex, locked: true } },
-    { to: 'all', type: 'PLAYER_LOCKED', payload: { questionIndex: s.qIndex, userId } }, // no answer content
   ];
   const active = Object.values(s.players).filter((x) => !x.left && !x.abandoned);
+  // Who locked, never what or how fast. 1v1 sees the opponent at once; larger rooms get one delta per window so a
+  // 12-player question is not 12 frames to 12 players. The answer itself was already timed above.
+  if (active.length <= 2) out.push(lockedMsg(s.qIndex, [userId]));
+  else {
+    s.pendingLocks = [...(s.pendingLocks ?? []), userId];
+    s.lockFlushAt ??= now + WS_LOCK_BATCH_MS;
+  }
   const lockedCount = active.filter((x) => x.answers[s.qIndex]).length;
   // Pressure trial (v1.5 §19.2): friend rooms only, opt-in, 1v1 only. The first valid non-PASS submission of the
   // question, right or wrong (correctness must not leak), shortens the deadline once to
@@ -670,7 +689,19 @@ export function answer(
   return step(s, out);
 }
 
+function lockedMsg(questionIndex: number, userIds: string[]): Outbound {
+  return { to: 'all', type: 'PLAYER_LOCKED', payload: { questionIndex, userIds } }; // no answer content
+}
+
+/** Sends the waiting lock marks as one message (rooms of 3+). */
+function flushLocks(s: RoomState, out: Outbound[]) {
+  if (s.pendingLocks?.length) out.push(lockedMsg(s.qIndex, s.pendingLocks));
+  delete s.pendingLocks;
+  delete s.lockFlushAt;
+}
+
 function toReveal(cfg: GameConfig, s: RoomState, now: number, out: Outbound[] = []): Step {
+  flushLocks(s, out);
   const q = s.plan!.questions[s.qIndex]!;
   for (const p of Object.values(s.players)) {
     if (p.left) continue;
@@ -895,6 +926,7 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
     const r = toReveal(cfg, s, now, out);
     return { ...r, effects: [...effects, ...r.effects] };
   }
+  if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined && now >= s.lockFlushAt) flushLocks(s, out);
   if (s.phase === 'REVEAL' && now >= s.phaseEndsAt) {
     if (s.qIndex + 1 >= s.plan!.questions.length) {
       const r = endMatch(s, 'COMPLETED', now, out);
@@ -918,6 +950,7 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
     times.push(s.phaseEndsAt);
   if (s.phase === 'COUNTDOWN' || s.phase === 'REVEAL') times.push(s.phaseEndsAt);
   if (s.phase === 'QUESTION') times.push(s.qDeadline);
+  if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined) times.push(s.lockFlushAt);
   return times.length ? Math.min(...times) : null;
 }
 
