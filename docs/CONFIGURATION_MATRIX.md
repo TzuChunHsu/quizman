@@ -30,8 +30,8 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `global.answerModeAvailability.RANKED.MULTIPLE_CHOICE` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.answerModeAvailability.RANKED.TEXT_ENTRY` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.maintenance` | `false` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, player.ts, config-provider.ts, index.tsx | READ |
-| `global.minClientVersion` | `"1.0.0"` | string /^\d+\.\d+\.\d+$/ | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
-| `global.minProtocol` | `1` | integer 1…100 | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, matches.ts | READ |
+| `global.minClientVersion` | `"1.0.0"` | string /^\d+\.\d+\.\d+$/ | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, service-gate.logic.ts | READ |
+| `global.minProtocol` | `1` | integer 1…100 | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, matches.ts, service-gate.logic.ts | READ |
 | `classic.questionsPerLevel` | `5` | integer 3…10 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, plans.ts, solo.ts +1 | READ |
 | `classic.initialLives` | `3` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, content.ts | READ |
 | `classic.lifeCap` | `3` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, solo.ts, [runId].tsx | READ |
@@ -73,7 +73,7 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `topic.firstThreeStarCoins.HARD` | `75` | integer 0…1000 | ka_config#topic | Content/Finance | new ruleset/board version | server+app: topic.ts, solo.ts, [runId].tsx | READ |
 | `topic.enabledAnswerModesDefault.MULTIPLE_CHOICE` | `true` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | server: releases.ts | READ |
 | `topic.enabledAnswerModesDefault.TEXT_ENTRY` | `false` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | server: releases.ts | READ |
-| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +22 | READ |
+| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +25 | READ |
 | `pvp.mc.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.mc.answerTimeMs` | `15000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.mc.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -84,7 +84,7 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `pvp.mc.climaxTenths` | `[15,20]` | array len 0…3 of integer 10…20 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts, room-core.ts | READ |
 | `pvp.mc.climaxAppliesTo` | `"BASE_AND_SPEED"` | BASE_AND_SPEED / BASE_ONLY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts | READ |
 | `pvp.mc.speedEnabled` | `true` | boolean | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, room-core.ts, [roomId].tsx +1 | READ |
-| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +22 | READ |
+| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +25 | READ |
 | `pvp.text.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.text.answerTimeMs` | `20000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.text.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -172,7 +172,7 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts | READ |
-| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +1 | READ |
+| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +2 | READ |
 | `credits.freeCap` | `5` | integer 1…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, index.tsx, credits.tsx | READ |
 | `credits.initial` | `5` | integer 0…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -240,10 +240,10 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `ui.reportCard` | `true` | boolean | ka_config#ui | Content | next /v1/config fetch (app start) | app: [runId].tsx, remote-config.logic.ts | READ |
 | `ui.stickerGridPerRow` | `10` | integer 5…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: index.tsx, campus.tsx, remote-config.logic.ts | READ |
 | `ui.homeCards` | `["classic","topics","ranked","room","shop","announcement"]` | array len 1…∞ of classic / topics / ranked / room / shop / announcement | ka_config#ui | Content | next /v1/config fetch (app start) | server: player.ts | READ |
-| `ui.answerModeLabels.MULTIPLE_CHOICE` | `"選擇題"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, topics.tsx, classic.tsx +5 | READ |
-| `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, topics.tsx, classic.tsx +5 | READ |
-| `presentation.audioDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
-| `presentation.hapticsDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
+| `ui.answerModeLabels.MULTIPLE_CHOICE` | `"選擇題"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, topics.tsx, classic.tsx +6 | READ |
+| `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, topics.tsx, classic.tsx +6 | READ |
+| `presentation.audioDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
+| `presentation.hapticsDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
 | `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [runId].tsx, remote-config.logic.ts | READ |
 | `presentation.soundAssetIds` | `["do","re","mi","fa","sol","neutral","stamp","chalk"]` | array len 0…20 of string /^[a-z0-9_-]+$/ | ka_config#presentation | Content | next /v1/config fetch (app start) | — | NOT READ (KI-CFG-12) |
 | `ops.projectionIntervalS` | `60` | integer 30…600 | ka_config#ops | Ops | next request after activation | server: internal.ts | READ |

@@ -15,8 +15,8 @@ main 0c14cff ← dev/windows-local-verification 6f6c80b ← audit/v15-stabilizat
 
 | PR  | 內容                                     | 方向              | 狀態                                           | 建議                                                          |
 | --- | ---------------------------------------- | ----------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| #8  | Windows 本機開發環境                     | dev → main        | draft；沒有跑 CI（`[skip ci]`）                | 第 2 步合併                                                   |
-| #9  | v1.5 配對與即時對戰穩定化                | audit → dev       | draft；沒有跑 CI                               | 第 1 步合併                                                   |
+| #8  | Windows 本機開發環境                     | dev → main        | **已合併** 2026-12-11（`6a42e94`）             | Owner 指示，第 2 步                                           |
+| #9  | v1.5 配對與即時對戰穩定化                | audit → dev       | **已合併** 2026-12-11（`72f79cf`）             | Owner 指示，第 1 步                                           |
 | #1  | Postgres 16 → 18（infra/dev）            | dependabot → main | CI 在 format:check 失敗（main 的 README 格式） | **暫緩**：大版本升級，需另外驗證遷移與 Supabase 版本一致      |
 | #2  | Postgres 16 → 18（infra/directus）       | dependabot → main | 同上                                           | **暫緩**，與 #1 一起決定                                      |
 | #3  | vitest 4 → 5（mobile）                   | dependabot → main | 同上                                           | 單獨處理：大版本，需跑 mobile 測試                            |
@@ -27,6 +27,11 @@ main 0c14cff ← dev/windows-local-verification 6f6c80b ← audit/v15-stabilizat
 
 所有 dependabot PR 的 CI 失敗原因相同：`main` 上的 README 沒有通過 prettier。`main` 合併 #8 之後再 rebase，
 這個失敗就會消失。
+
+2026-12-11 依 Owner 指示合併 #9、#8。合併前在本機對合併後的同一份程式（tree `a96a408`）跑了 format、lint、
+typecheck、`pnpm test`、`pnpm test:db`、mobile tsc 與 vitest，全部通過。GitHub Actions 沒有啟動，原因是帳戶付款失敗或
+用量上限（GitHub 的訊息：recent account payments have failed or your spending limit needs to be increased），需要
+Owner 到 GitHub 的 Billing 處理；在那之前所有 PR 都不會有 CI 結果。
 
 ## 建議合併順序
 

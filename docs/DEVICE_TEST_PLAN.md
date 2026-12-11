@@ -142,6 +142,8 @@ If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for T
 | D-ACH-02 | Try to pick a fourth; tap a category chip                                                      | The fourth button reads 展示已滿 and is disabled; the list shows only that category with its unlocked/total                                                     |
 | D-ACH-03 | A hidden achievement that is still locked                                                      | Shows ??? with no progress and no 展示 button                                                                                                                   |
 | D-UPD-01 | Publish a staging release with `minClientVersion` above the build's version, then open the app | A full-screen 請更新 App with the current and required versions and no way past it; the same screen appears if a request returns `CLIENT_TOO_OLD`               |
+| D-GST-01 | Start as a guest, close the app fully, open it again                                           | The link reminder shows once on each launch; 稍後再說 hides it until the next launch                                                                            |
+| D-GST-02 | As a guest tap a gem pack in 商城, then link Google                                            | The link buttons show instead of the store sheet; after linking the reminder stops, the same progress is there and the gem pack opens the store                 |
 
 ### Performance
 

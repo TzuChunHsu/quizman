@@ -46,6 +46,9 @@ text (KNOWN_ISSUES).
 - Prices are always shown with the current balance before any spend; nothing is charged automatically, including
   再來一局.
 - Guests see clear prompts to sign in before purchases, formal runs, ranked and leaderboards.
+- Guests (Owner decision 2026-12-11): play without signing in; tapping a gem pack opens the link buttons (Google,
+  Facebook, and Apple on iOS) instead of an error; once per launch a reminder says unlinked progress is lost with the
+  device, with the same buttons and 稍後再說. Linking keeps the same user id.
 - Correct answers are not in the client until reveal, so the UI cannot leak them.
 
 ## Still to do

@@ -51,7 +51,8 @@ inventory row in one transaction; equip validates ownership. Guests cannot buy.
 ## In-app purchases (RevenueCat)
 
 - Consumable gem packs only; gems are our own balance (RevenueCat virtual currency is not used). `app_user_id` is the
-  game user id; guests cannot purchase.
+  game user id; guests cannot purchase (Owner decision 2026-12-11): the app asks a guest to link Google, Facebook or
+  Apple first, and the webhook grants nothing to a guest account (`IGNORED`, kept in the inbox for support).
 - Webhook auth is compared in constant time; events are stored in `economy.store_event_inbox` before acknowledging.
   Environment must match `STORE_ENVIRONMENT` (sandbox events are ignored in production).
 - Grant: `INITIAL_PURCHASE` / `NON_RENEWING_PURCHASE` → gems from `content.store_sku_history`, unique per store
