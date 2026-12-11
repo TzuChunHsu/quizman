@@ -46,7 +46,8 @@ const EXCLUDE_FILE =
 
 function walk(dir: string, out: string[]): void {
   if (!existsSync(dir)) return;
-  for (const name of readdirSync(dir)) {
+  // sorted so the generated matrix is identical on Windows, macOS and Linux (readdir order differs by filesystem)
+  for (const name of readdirSync(dir).sort()) {
     if (name === 'node_modules' || name.startsWith('.')) continue;
     const p = join(dir, name);
     const st = statSync(p);

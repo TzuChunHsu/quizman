@@ -105,8 +105,15 @@ for (const u of unread)
 for (const g of KNOWN_UNREAD_KEYS) {
   const covered = usage.filter((u) => (g.key.endsWith('.') ? u.key.startsWith(g.key) : u.key === g.key));
   if (covered.length === 0) problems.push(`known gap ${g.key} matches no config key (remove it)`);
-  else if (covered.every((u) => u.files.length > 0))
-    problems.push(`known gap ${g.key} is now read by runtime code — remove it from known-gaps.ts (${g.issue})`);
+  else if (covered.some((u) => u.files.length > 0))
+    // A prefix gap must not hide keys that are in fact read: the matrix would mark them NOT READ while the summary
+    // counts them as read (the 210/24 vs 212/22 mismatch found in the Phase 2 audit). List unread keys exactly.
+    problems.push(
+      `known gap ${g.key} covers keys that runtime code reads (${covered
+        .filter((u) => u.files.length > 0)
+        .map((u) => u.key)
+        .join(', ')}) — narrow it in known-gaps.ts (${g.issue})`,
+    );
 }
 
 // ---------------------------------------------------------------- matrix
@@ -179,7 +186,7 @@ const matrix = [
   'No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is',
   'server-side. _Applies to_ follows the registry effect.',
   '',
-  `Summary: ${keys.length} keys in ${CONFIG_REGISTRY.length} groups; ${keys.length - unread.length} statically read; ${unread.length} not read (known gaps).`,
+  `Summary: ${keys.length} keys in ${CONFIG_REGISTRY.length} groups; ${usage.filter((u) => !knownGapFor(u.key)).length} statically read; ${usage.filter((u) => knownGapFor(u.key)).length} not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.`,
   '',
   '| Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |',
   '|---|---|---|---|---|---|---|---|',

@@ -42,9 +42,14 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   { key: 'pool.mediaWeights.', issue: 'KI-CFG-08', reason: 'Selection does not weight TEXT/IMAGE/IMAGE_TEXT prompts.' },
   { key: 'text.defaultProfile', issue: 'KI-CFG-09', reason: "Variants without a profile fall back to 'default-v1'." },
   {
-    key: 'text.hints.',
+    key: 'text.hints.firstCharInPractice',
     issue: 'KI-CFG-10',
-    reason: 'First-character hints are not implemented (length hint only).',
+    reason: 'First-character hints are not implemented (category label and length hint are).',
+  },
+  {
+    key: 'text.hints.firstCharInRanked',
+    issue: 'KI-CFG-10',
+    reason: 'First-character hints are not implemented; ranked must stay false unless the Owner approves (fairness).',
   },
   {
     key: 'flags.customRedeem',

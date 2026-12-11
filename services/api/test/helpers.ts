@@ -54,21 +54,21 @@ function withDb(url: string, db: string) {
 
 export async function setup(name: string, opts: { start?: number; overrides?: Partial<Deps> } = {}): Promise<Harness> {
   const db = `ka_test_${name}`.replace(/[^a-z0-9_]/g, '_');
+  // Roles are cluster-wide and 0001_roles creates them, so parallel test files racing through the first migration hit
+  // "duplicate key … pg_authid_rolname_index" on a fresh cluster. Serialise create+migrate+ALTER ROLE with an
+  // advisory lock held on the shared admin database (advisory locks are scoped to one database).
   const root = connect({ url: ADMIN_URL, max: 1 });
-  await root.unsafe(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
-  await root.unsafe(`CREATE DATABASE ${db}`);
-  await root.end();
-  const admin = connect({ url: withDb(ADMIN_URL, db), max: 2 });
-  await migrate(admin);
-  // roles are cluster-wide; parallel test files may race on ALTER ROLE → retry
-  for (let i = 0; ; i++) {
-    try {
-      await admin.unsafe(`ALTER ROLE ka_api WITH LOGIN PASSWORD 'ka_api_test'`);
-      break;
-    } catch (e) {
-      if (i > 10 || !/concurrently/.test(String((e as Error).message))) throw e;
-      await new Promise((r) => setTimeout(r, 50 * (i + 1)));
-    }
+  await root.unsafe(`SELECT pg_advisory_lock(7071107)`);
+  let admin: Sql;
+  try {
+    await root.unsafe(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+    await root.unsafe(`CREATE DATABASE ${db}`);
+    admin = connect({ url: withDb(ADMIN_URL, db), max: 2 });
+    await migrate(admin);
+    await admin.unsafe(`ALTER ROLE ka_api WITH LOGIN PASSWORD 'ka_api_test'`);
+  } finally {
+    await root.unsafe(`SELECT pg_advisory_unlock(7071107)`);
+    await root.end();
   }
   const apiUrl = new URL(withDb(ADMIN_URL, db));
   apiUrl.username = 'ka_api';
