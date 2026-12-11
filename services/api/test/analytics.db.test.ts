@@ -228,7 +228,9 @@ describe('topic analytics', () => {
 
   it('moves its cursor by (finished_at, run_id), so runs that end at the same instant are never skipped', async () => {
     const tie = new Date(h.clock.now() - 60 * 60_000);
-    await h.admin`UPDATE game.solo_runs SET finished_at = ${tie} WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')`;
+    // database times carry microseconds; a cursor kept as a JS Date (milliseconds) would never match them
+    await h.admin`UPDATE game.solo_runs SET finished_at = ${tie}::timestamptz + interval '123 microseconds'
+      WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')`;
     const n = (
       await h.admin<{ n: number }[]>`
         SELECT count(*)::int AS n FROM game.solo_runs WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')`

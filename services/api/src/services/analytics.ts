@@ -145,27 +145,31 @@ async function touchedKeys(tx: AnySql, runIds: string[]) {
 export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS) {
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('analytics.topic_runs'))`;
-    const [st] = await tx<{ cursor_at: Date; cursor_run_id: string | null }[]>`
-      SELECT cursor_at, last_result->>'cursorRunId' AS cursor_run_id
+    // Times travel as text (::text::timestamptz): a JS Date keeps only milliseconds, and a cursor cut to the
+    // millisecond would never equal a finish time with microseconds, so the run-id tie break would not apply.
+    const [st] = await tx<{ cursor_at: string; cursor_run_id: string | null }[]>`
+      SELECT cursor_at::text AS cursor_at, last_result->>'cursorRunId' AS cursor_run_id
       FROM analytics.job_state WHERE name = 'topic_runs' FOR UPDATE`;
-    const cursor = st?.cursor_at ?? new Date(0);
+    const cursor = st?.cursor_at ?? '1970-01-01 00:00:00+00';
     // The cursor is (finished_at, run_id): runs that share the last finish time of a full batch are picked up by the
     // next step instead of waiting for the late pass. The run id rides in last_result (no schema change needed).
     const afterRun = st?.cursor_run_id ?? null;
     const until = new Date(now);
-    const fresh = await tx<{ run_id: string; finished_at: Date }[]>`
-      SELECT run_id, finished_at FROM game.solo_runs
+    const fresh = await tx<{ run_id: string; finished_at: string }[]>`
+      SELECT run_id, finished_at::text AS finished_at FROM game.solo_runs
       WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED') AND finished_at <= ${until}
         AND ${
           afterRun
-            ? tx`(finished_at > ${cursor} OR (finished_at = ${cursor} AND run_id > ${afterRun}::uuid))`
-            : tx`finished_at > ${cursor}`
+            ? tx`(finished_at > ${cursor}::text::timestamptz
+                 OR (finished_at = ${cursor}::text::timestamptz AND run_id > ${afterRun}::uuid))`
+            : tx`finished_at > ${cursor}::text::timestamptz`
         }
       ORDER BY finished_at, run_id LIMIT ${limit}`;
-    const from = new Date(cursor.getTime() - LOOKBACK_MS);
+    const from = tx`(${cursor}::text::timestamptz - ${LOOKBACK_MS} * interval '1 millisecond')`;
     const late = await tx<{ run_id: string }[]>`
       SELECT r.run_id FROM game.solo_runs r
-      WHERE r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED') AND r.finished_at > ${from} AND r.finished_at <= ${cursor}
+      WHERE r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED') AND r.finished_at > ${from}
+        AND r.finished_at <= ${cursor}::text::timestamptz
         AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id)
       LIMIT ${limit}`;
     const refunded = await tx<{ run_id: string }[]>`
@@ -177,7 +181,7 @@ export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS)
     await refreshDaily(tx, await touchedKeys(tx, ids));
     const full = fresh.length === limit;
     const last = fresh[fresh.length - 1];
-    const next = full ? last!.finished_at : until;
+    const next = full ? last!.finished_at : until.toISOString();
     const result = {
       fresh: fresh.length,
       late: late.length,
@@ -187,7 +191,7 @@ export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS)
     };
     await tx`
       INSERT INTO analytics.job_state (name, cursor_at, updated_at, last_result)
-      VALUES ('topic_runs', ${next}, ${until}, ${tx.json(result as never)})
+      VALUES ('topic_runs', ${next}::text::timestamptz, ${until}, ${tx.json(result as never)})
       ON CONFLICT (name) DO UPDATE SET cursor_at = GREATEST(analytics.job_state.cursor_at, EXCLUDED.cursor_at),
         updated_at = EXCLUDED.updated_at,
         last_result = CASE WHEN EXCLUDED.cursor_at >= analytics.job_state.cursor_at THEN EXCLUDED.last_result
