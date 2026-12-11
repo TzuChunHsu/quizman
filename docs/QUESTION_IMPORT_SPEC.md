@@ -65,11 +65,15 @@ the canonical answer or one of its aliases (warning otherwise).
   BOM).
 - Typed-answer collision gate with the same matcher the server uses: an alias that normalises to a negative, or a
   negative equal to the canonical answer, is an error.
-- The answer must not appear in the prompt or the image alt text.
+- The answer must not appear in the prompt or the image alt text: neither the typed answer nor the correct MC option
+  (error).
+- MC distractors: a wrong option that the typed-answer key accepts (canonical or alias) is an error, because the same
+  fact would be right when typed and wrong when picked; a wrong option that contains the correct option (台北 / 台北縣)
+  is a warning, because players can guess from the wording.
 - Duplicate keys, exact and near-duplicate prompts (character-bigram Jaccard), shared fact families.
 - Verification age: unverified rows are a warning ("UNVERIFIED") until a reviewer signs them; stale verification
   is a warning.
-- Balance report per category × difficulty × answer mode.
+- Balance report per category × difficulty × answer mode, and the prompt-type mix (TEXT / IMAGE / IMAGE_TEXT).
 
 ## Origin rules
 

@@ -4,7 +4,9 @@
  *  - text keys: canonical/aliases/negatives collision gate with the same matcher the server uses
  *  - source/licence/reviewer/verification present; volatile facts need a recent verification date
  *  - duplicate & near-duplicate prompts (normalised exact + character-bigram Jaccard), shared fact families
- *  - balance report per category × difficulty × answer mode
+ *  - MC answer leaks: prompt or image alt naming the correct option, a distractor that contains the correct option, a
+ *    distractor the TEXT variant would accept (G02)
+ *  - balance report per category × difficulty × answer mode, and per prompt type (media mix)
  * It never marks anything as verified: verification is a human review step recorded in the CMS.
  */
 import { normalizeAnswer, PROFILES, validateAnswerKey } from '@ka/game-engine';
@@ -114,6 +116,30 @@ export function validateBank(
       const texts = q.mc.options.map((o) => norm(o));
       if (new Set(texts).size !== 4)
         issues.push({ key: q.key, level: 'error', message: 'MC options must be 4 distinct answers' });
+      const right = texts[q.mc.correctIndex]!;
+      if (right.length >= 2 && norm(q.prompt).includes(right))
+        issues.push({ key: q.key, level: 'error', message: 'prompt contains the correct MC option' });
+      if (q.media && right.length >= 2 && norm(q.media.alt).includes(right))
+        issues.push({ key: q.key, level: 'error', message: 'image alt text contains the correct MC option' });
+      texts.forEach((t, i) => {
+        if (i !== q.mc!.correctIndex && right.length >= 2 && t !== right && t.includes(right))
+          issues.push({
+            key: q.key,
+            level: 'warning',
+            message: `MC option ${i + 1} contains the correct option — players can guess it from the wording`,
+          });
+      });
+      if (q.text) {
+        const accepted = new Set([q.text.canonical, ...q.text.aliases].map(norm));
+        texts.forEach((t, i) => {
+          if (i !== q.mc!.correctIndex && accepted.has(t))
+            issues.push({
+              key: q.key,
+              level: 'error',
+              message: `MC option ${i + 1} is a wrong option but the TEXT answer key accepts it`,
+            });
+        });
+      }
     }
     if (q.text) {
       for (const it of validateAnswerKey({
@@ -185,5 +211,7 @@ export function validateBank(
   for (const q of ok)
     for (const m of [q.mc && 'MC', q.text && 'TEXT'].filter(Boolean))
       balance[`${q.category}/${q.difficulty}/${m}`] = (balance[`${q.category}/${q.difficulty}/${m}`] ?? 0) + 1;
-  return { questions: ok, issues, balance, errors: issues.filter((x) => x.level === 'error').length };
+  const promptTypes: Record<string, number> = {};
+  for (const q of ok) promptTypes[q.promptType] = (promptTypes[q.promptType] ?? 0) + 1;
+  return { questions: ok, issues, balance, promptTypes, errors: issues.filter((x) => x.level === 'error').length };
 }

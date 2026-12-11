@@ -13,4 +13,5 @@ const r = validateBank(raw, { now: Date.now(), volatileDays: 30, stableDays: 365
 for (const i of r.issues) console.log(`${i.level === 'error' ? '✗' : '!'} ${i.key}: ${i.message}`);
 console.log(`\n${r.questions.length} parsed, ${r.errors} errors, ${r.issues.length - r.errors} warnings`);
 console.log('balance (category/difficulty/mode):', JSON.stringify(r.balance, null, 1));
+console.log('prompt types (media mix):', JSON.stringify(r.promptTypes));
 process.exit(r.errors ? 1 : 0);

@@ -204,4 +204,40 @@ describe('CSV importer', () => {
     );
     expect(leak.issues.map((i) => i.message)).toContain('image alt text contains the answer');
   });
+
+  it('catches MC answer leaks and distractors the typed answer key would accept (G02)', () => {
+    const mc = (key: string, extra: Record<string, unknown>) => ({ ...base, key, factFamily: key, ...extra });
+    const r = validateBank(
+      [
+        mc('leak-prompt', {
+          prompt: '玉山是台灣最高的山嗎？請選出最高的山',
+          mc: { options: ['玉山', '雪山', '合歡山', '阿里山'], correctIndex: 0 },
+        }),
+        mc('leak-option', {
+          prompt: '台灣的首都在哪個城市？',
+          mc: { options: ['台北', '台北縣', '台中', '高雄'], correctIndex: 0 },
+        }),
+        mc('alias-clash', {
+          prompt: '日治時期稱為新高山的是？',
+          mc: { options: ['玉山', '新高山', '雪山', '阿里山'], correctIndex: 0 },
+          text: { canonical: '玉山', aliases: ['新高山'], negatives: [] },
+        }),
+        mc('alt-leak', {
+          prompt: '照片中是哪一座山？',
+          promptType: 'IMAGE_TEXT',
+          media: { file: 'img/yushan.webp', alt: '玉山主峰的雪景', license: 'CC0', holder: 'r1' },
+          mc: { options: ['玉山', '雪山', '合歡山', '阿里山'], correctIndex: 0 },
+        }),
+      ],
+      opts,
+    );
+    const by = (k: string) => r.issues.filter((i) => i.key === k).map((i) => `${i.level}: ${i.message}`);
+    expect(by('leak-prompt')).toContain('error: prompt contains the correct MC option');
+    expect(by('leak-option')).toContain(
+      'warning: MC option 2 contains the correct option — players can guess it from the wording',
+    );
+    expect(by('alias-clash')).toContain('error: MC option 2 is a wrong option but the TEXT answer key accepts it');
+    expect(by('alt-leak')).toContain('error: image alt text contains the correct MC option');
+    expect(r.promptTypes).toEqual({ TEXT: 3, IMAGE_TEXT: 1 });
+  });
 });
