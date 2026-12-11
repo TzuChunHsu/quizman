@@ -1,6 +1,7 @@
 /**
  * DB-backed test harness. Each test file gets its OWN database in the local Postgres (infra/dev/docker-compose.yml),
- * migrated from supabase/migrations, and the API connects as the least-privilege runtime role `ka_api`
+ * migrated from supabase/migrations, and the API connects as `quizman_api`, the login role hosted environments use
+ * through Hyperdrive, which only inherits the least-privilege runtime role `ka_api`
  * (so grants, RLS and append-only triggers are exercised for real).
  */
 import { connect, migrate, type Sql } from '@ka/db';
@@ -65,14 +66,16 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     await root.unsafe(`CREATE DATABASE ${db}`);
     admin = connect({ url: withDb(ADMIN_URL, db), max: 2 });
     await migrate(admin);
-    await admin.unsafe(`ALTER ROLE ka_api WITH LOGIN PASSWORD 'ka_api_test'`);
+    // ka_api stays NOLOGIN as in staging (security_validation.sql checks it); older runs of this harness gave it LOGIN
+    await admin.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+    await admin.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
   } finally {
     await root.unsafe(`SELECT pg_advisory_unlock(7071107)`);
     await root.end();
   }
   const apiUrl = new URL(withDb(ADMIN_URL, db));
-  apiUrl.username = 'ka_api';
-  apiUrl.password = 'ka_api_test';
+  apiUrl.username = 'quizman_api';
+  apiUrl.password = 'quizman_api_test';
   const api = connect({ url: apiUrl.toString(), max: 10 });
   const clock = new Clock(opts.start ?? Date.parse('2026-12-10T04:00:00.000Z'));
   const rng = seededRng(`test-${name}`);
