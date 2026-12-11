@@ -20,7 +20,11 @@ const TTL_MS = 3000;
 
 export function clearConfigCache() {
   cache = null;
+  parsedConfigs.clear();
 }
+
+/** Parsed release configs by release id + hash. A release's config never changes once published. */
+const parsedConfigs = new Map<string, GameConfig>();
 
 export async function loadActiveConfig(
   sql: AnySql,
@@ -28,14 +32,26 @@ export async function loadActiveConfig(
   opts: { fresh?: boolean } = {},
 ): Promise<ActiveConfig> {
   if (!opts.fresh && cache && now - cache.at < TTL_MS && now >= cache.at) return cache.value;
-  const [row] = await sql<{ release_id: string; config: unknown; config_hash: string }[]>`
-    SELECT r.release_id, r.config, r.config_hash
+  // One small round trip per refresh: the active pointer, its hash and the live kill switches. The config document
+  // itself (about 10 KB) is read only when the active release changes (F-CONN-03).
+  const [row] = await sql<{ release_id: string; config_hash: string; flags: { flag: string; enabled: boolean }[] }[]>`
+    SELECT r.release_id, r.config_hash,
+      COALESCE((SELECT json_agg(json_build_object('flag', f.flag, 'enabled', f.enabled))
+                FROM ops.runtime_flags f WHERE f.expires_at > ${new Date(now)}), '[]'::json) AS flags
     FROM content.active_release a JOIN content.releases r ON r.release_id = a.release_id
     WHERE a.id = 1`;
   if (!row) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release');
-  const base = validateStoredConfig(row.config);
-  const flags = await sql<{ flag: string; enabled: boolean }[]>`
-    SELECT flag, enabled FROM ops.runtime_flags WHERE expires_at > ${new Date(now)}`;
+  const key = `${row.release_id}\u0000${row.config_hash}`;
+  let base = parsedConfigs.get(key);
+  if (!base) {
+    const [c] = await sql<{ config: unknown }[]>`
+      SELECT config FROM content.releases WHERE release_id = ${row.release_id} AND config_hash = ${row.config_hash}`;
+    if (!c) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release');
+    base = validateStoredConfig(c.config);
+    parsedConfigs.clear();
+    parsedConfigs.set(key, base);
+  }
+  const flags = row.flags;
   const overrides: Record<string, boolean> = {};
   const config: GameConfig = structuredClone(base);
   for (const f of flags) {

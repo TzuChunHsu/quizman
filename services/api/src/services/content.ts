@@ -9,6 +9,7 @@ import {
   type GameConfig,
   type PublicQuestion,
 } from '@ka/shared';
+import { variantContent } from './variant-cache';
 
 const releaseConfigCache = new Map<string, GameConfig>();
 
@@ -67,45 +68,22 @@ export async function publicQuestion(
   media: MediaSigner | null,
   now: number,
 ): Promise<PublicQuestion> {
-  const [v] = await sql<
-    {
-      answer_mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
-      prompt_type: 'TEXT' | 'IMAGE' | 'IMAGE_TEXT';
-      prompt_text: string | null;
-      instruction_key: string | null;
-      category_label: string | null;
-      length_hint_kind: 'none' | 'range' | 'exact' | null;
-      length_min: number | null;
-      length_max: number | null;
-      object_key: string | null;
-      width: number | null;
-      height: number | null;
-      alt: string | null;
-      media_version_id: string | null;
-    }[]
-  >`
-    SELECT av.answer_mode, pv.prompt_type, pv.prompt_text, pv.instruction_key, av.category_label, av.length_hint_kind, av.length_min, av.length_max,
-           mv.object_key, mv.width, mv.height, mv.alt, mv.media_version_id
-    FROM content.answer_variants av
-    JOIN content.prompt_versions pv ON pv.prompt_version_id = av.prompt_version_id
-    LEFT JOIN content.media_versions mv ON mv.media_version_id = pv.media_version_id
-    WHERE av.variant_id = ${plan.variant_id}`;
-  if (!v) throw new ApiError('NOT_FOUND', 'variant not found');
+  const v = await variantContent(sql, plan.variant_id);
   const base = {
     questionId: plan.question_id,
     variantId: plan.variant_id,
     questionIndex: plan.question_index,
-    promptType: v.prompt_type,
-    ...(v.prompt_text ? { promptText: v.prompt_text } : {}),
-    ...(v.instruction_key ? { instructionKey: v.instruction_key } : {}),
-    ...(v.object_key && media
+    promptType: v.promptType,
+    ...(v.promptText ? { promptText: v.promptText } : {}),
+    ...(v.instructionKey ? { instructionKey: v.instructionKey } : {}),
+    ...(v.media && media
       ? {
           media: {
-            url: await signedMediaUrl(media, v.object_key, now),
-            width: v.width!,
-            height: v.height!,
-            alt: v.alt ?? '',
-            mediaVersion: v.media_version_id!,
+            url: await signedMediaUrl(media, v.media.objectKey, now),
+            width: v.media.width,
+            height: v.media.height,
+            alt: v.media.alt ?? '',
+            mediaVersion: v.media.mediaVersionId,
           },
         }
       : {}),
@@ -113,11 +91,9 @@ export async function publicQuestion(
     deadlineAt: plan.deadline_at.toISOString(),
     limitMs: plan.limit_ms,
   };
-  if (v.answer_mode === 'MULTIPLE_CHOICE') {
-    const opts = await sql<
-      { option_id: string; text: string }[]
-    >`SELECT option_id, text FROM content.variant_options WHERE variant_id = ${plan.variant_id}`;
-    const byId = new Map(opts.map((o) => [o.option_id, o.text]));
+  if (v.answerMode === 'MULTIPLE_CHOICE') {
+    // option ids and texts only: the correct flag stays on the server
+    const byId = new Map(v.options.map((o) => [o.id, o.text]));
     return {
       ...base,
       answerMode: 'MULTIPLE_CHOICE',
@@ -127,13 +103,13 @@ export async function publicQuestion(
   return {
     ...base,
     answerMode: 'TEXT_ENTRY',
-    ...(cfg.text.hints.categoryLabel && v.category_label ? { categoryLabel: v.category_label } : {}),
-    ...(cfg.text.hints.lengthHint && v.length_hint_kind && v.length_hint_kind !== 'none'
+    ...(cfg.text.hints.categoryLabel && v.categoryLabel ? { categoryLabel: v.categoryLabel } : {}),
+    ...(cfg.text.hints.lengthHint && v.lengthHintKind && v.lengthHintKind !== 'none'
       ? {
           lengthHint: {
-            kind: v.length_hint_kind,
-            ...(v.length_min !== null ? { min: v.length_min } : {}),
-            ...(v.length_max !== null ? { max: v.length_max } : {}),
+            kind: v.lengthHintKind,
+            ...(v.lengthMin !== null ? { min: v.lengthMin } : {}),
+            ...(v.lengthMax !== null ? { max: v.lengthMax } : {}),
           },
         }
       : {}),
@@ -142,25 +118,11 @@ export async function publicQuestion(
 
 /** Reveal payload: official answer, explanation and source — only after the answer locked or timed out. */
 export async function revealFor(sql: AnySql, variantId: string) {
-  const [r] = await sql<
-    {
-      answer_mode: string;
-      canonical_answer: string | null;
-      explanation: string;
-      source_text: string;
-      source_url: string | null;
-    }[]
-  >`
-    SELECT av.answer_mode, av.canonical_answer, qv.explanation, qv.source_text, qv.source_url
-    FROM content.answer_variants av JOIN content.question_versions qv ON qv.question_version_id = av.question_version_id
-    WHERE av.variant_id = ${variantId}`;
-  const [opt] = await sql<
-    { option_id: string }[]
-  >`SELECT option_id FROM content.variant_options WHERE variant_id = ${variantId} AND is_correct`;
+  const v = await variantContent(sql, variantId);
   return {
-    correctOptionId: opt?.option_id ?? null,
-    officialAnswer: r?.canonical_answer ?? null,
-    explanation: r?.explanation ?? '',
-    source: { text: r?.source_text ?? '', url: r?.source_url ?? null },
+    correctOptionId: v.options.find((o) => o.correct)?.id ?? null,
+    officialAnswer: v.canonical,
+    explanation: v.explanation,
+    source: { text: v.sourceText, url: v.sourceUrl },
   };
 }

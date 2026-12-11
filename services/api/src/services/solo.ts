@@ -29,6 +29,7 @@ import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { recordStats } from './stats';
+import { prefetchVariants } from './variant-cache';
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
@@ -108,16 +109,41 @@ async function planRow(tx: TxSql, runId: string, idx: number): Promise<PlanRow |
   return p;
 }
 
+/** One multi-row INSERT per planned level (it was one statement per question). */
 async function insertPlan(tx: TxSql, runId: string, startIndex: number, planned: PlannedQuestion[], limitMs: number) {
-  let i = startIndex;
-  for (const q of planned) {
-    await tx`
-      INSERT INTO game.solo_question_plan (run_id, question_index, variant_id, question_id, fact_family_id, difficulty, category, option_order, limit_ms, fallback_reason)
-      VALUES (${runId}, ${i}, ${q.candidate.variantId}, ${q.candidate.questionId}, ${q.candidate.factFamilyId}, ${q.candidate.difficulty}, ${q.candidate.category},
-              ${q.optionOrder}, ${limitMs}, ${q.fallbackReason})`;
-    i++;
+  if (planned.length) {
+    const rows = planned.map((q, k) => ({
+      run_id: runId,
+      question_index: startIndex + k,
+      variant_id: q.candidate.variantId,
+      question_id: q.candidate.questionId,
+      fact_family_id: q.candidate.factFamilyId,
+      difficulty: q.candidate.difficulty,
+      category: q.candidate.category,
+      option_order: q.optionOrder,
+      limit_ms: limitMs,
+      fallback_reason: q.fallbackReason,
+    }));
+    await tx`INSERT INTO game.solo_question_plan ${tx(
+      rows,
+      'run_id',
+      'question_index',
+      'variant_id',
+      'question_id',
+      'fact_family_id',
+      'difficulty',
+      'category',
+      'option_order',
+      'limit_ms',
+      'fallback_reason',
+    )}`;
   }
-  await tx`UPDATE game.solo_runs SET planned_count = ${i} WHERE run_id = ${runId}`;
+  await tx`UPDATE game.solo_runs SET planned_count = ${startIndex + planned.length} WHERE run_id = ${runId}`;
+  // warm the variant cache for the whole level in one round trip instead of one miss per question
+  await prefetchVariants(
+    tx,
+    planned.map((q) => q.candidate.variantId),
+  );
 }
 
 function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
@@ -175,13 +201,6 @@ export function runDto(cfg: GameConfig, run: RunRow) {
           }
         : null,
   };
-}
-
-async function recordExposure(tx: TxSql, run: RunRow, p: PlanRow) {
-  await tx`
-    INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
-    VALUES (${run.user_id}, ${run.run_id}, ${p.question_index}, ${p.question_id}, ${p.fact_family_id}, ${run.topic_id}, ${run.answer_mode}, ${p.difficulty})
-    ON CONFLICT DO NOTHING`;
 }
 
 async function saveRun(tx: TxSql, run: RunRow, patch: Partial<RunRow>, now: number): Promise<RunRow> {
@@ -412,10 +431,15 @@ export async function reconcile(
   cfg: GameConfig,
   run: RunRow,
   now: number,
+  /** the plan row of run.question_index when the caller has already read it (saves a round trip) */
+  current?: PlanRow,
 ): Promise<{ run: RunRow; timedOut: boolean }> {
   let timedOut = false;
   if (run.state === 'QUESTION_OPEN') {
-    const p = await planRow(tx, run.run_id, run.question_index);
+    const p =
+      current && current.question_index === run.question_index
+        ? current
+        : await planRow(tx, run.run_id, run.question_index);
     if (p?.deadline_at && now > p.deadline_at.getTime()) {
       await tx`INSERT INTO game.solo_answers (run_id, question_index, answer_kind, is_correct, received_at) VALUES (${run.run_id}, ${p.question_index}, 'TIMEOUT', false, ${p.deadline_at}) ON CONFLICT DO NOTHING`;
       run = (
@@ -673,8 +697,16 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
     if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
     const opened = new Date(ctx.now);
     const deadline = new Date(ctx.now + p.limit_ms);
-    await tx`UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}, nonce = ${newId()} WHERE run_id = ${run.run_id} AND question_index = ${p.question_index}`;
-    await recordExposure(tx, run, p);
+    // open the question and record the exposure in one round trip (same rows and values as the two statements before)
+    await tx`
+      WITH opened AS (
+        UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}, nonce = ${newId()}
+        WHERE run_id = ${run.run_id} AND question_index = ${p.question_index}
+        RETURNING question_index, question_id, fact_family_id, difficulty)
+      INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
+      SELECT ${run.user_id}, ${run.run_id}, o.question_index, o.question_id, o.fact_family_id, ${run.topic_id}, ${run.answer_mode}, o.difficulty
+      FROM opened o
+      ON CONFLICT DO NOTHING`;
     run = await saveRun(tx, run, { state: 'QUESTION_OPEN' }, ctx.now);
     return {
       run: runDto(cfg, run),
@@ -688,12 +720,20 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
     let run = await lockRun(tx, runId, userId);
     const cfg = await releaseConfig(tx, run.release_id);
     if (sub.answerMode !== run.answer_mode) throw new ApiError('ANSWER_MODE_MISMATCH', 'run answer mode differs');
-    const [target] = await tx<
-      PlanRow[]
-    >`SELECT * FROM game.solo_question_plan WHERE run_id = ${runId} AND variant_id = ${sub.variantId} AND question_id = ${sub.questionId}`;
-    if (!target) throw new ApiError('INVALID_STATE', 'question is not part of this run');
-    const [prior] = await tx<{ request_id: string | null; is_correct: boolean; answer_kind: string }[]>`
-      SELECT request_id, is_correct, answer_kind FROM game.solo_answers WHERE run_id = ${runId} AND question_index = ${target.question_index}`;
+    // the planned question and any earlier answer to it, in one round trip
+    const [row] = await tx<
+      (PlanRow & { a_request_id: string | null; a_is_correct: boolean | null; a_answer_kind: string | null })[]
+    >`
+      SELECT q.*, a.request_id AS a_request_id, a.is_correct AS a_is_correct, a.answer_kind AS a_answer_kind
+      FROM game.solo_question_plan q
+      LEFT JOIN game.solo_answers a ON a.run_id = q.run_id AND a.question_index = q.question_index
+      WHERE q.run_id = ${runId} AND q.variant_id = ${sub.variantId} AND q.question_id = ${sub.questionId}`;
+    if (!row) throw new ApiError('INVALID_STATE', 'question is not part of this run');
+    const { a_request_id, a_is_correct, a_answer_kind, ...target } = row;
+    const prior =
+      a_answer_kind !== null
+        ? { request_id: a_request_id, is_correct: a_is_correct!, answer_kind: a_answer_kind }
+        : null;
     if (prior) {
       // network retry with the same requestId returns the original lock — not a second answer
       if (prior.request_id === sub.requestId) {
@@ -708,7 +748,7 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
       }
       throw new ApiError('CONFLICT', 'question already answered', { revision: run.revision });
     }
-    const rec = await reconcile(tx, cfg, run, ctx.now);
+    const rec = await reconcile(tx, cfg, run, ctx.now, target);
     run = rec.run;
     if (rec.timedOut) {
       return {

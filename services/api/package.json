@@ -13,7 +13,8 @@
     "seed:dev": "tsx scripts/seed-dev.ts",
     "deploy:main": "node ../../tools/deploy/deploy.mjs main",
     "deploy:test": "node ../../tools/deploy/deploy.mjs test",
-    "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main"
+    "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main",
+    "bench:solo": "tsx bench/solo-ops.ts"
   },
   "dependencies": {
     "@ka/db": "workspace:*",

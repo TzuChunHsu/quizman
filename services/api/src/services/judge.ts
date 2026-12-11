@@ -5,6 +5,7 @@
 import type { AnySql } from '@ka/db';
 import { judgeText, validateInput, type AnswerKind } from '@ka/game-engine';
 import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
+import { variantContent } from './variant-cache';
 
 export interface VariantKey {
   variantId: string;
@@ -18,33 +19,16 @@ export interface VariantKey {
 }
 
 export async function loadVariantKey(sql: AnySql, variantId: string): Promise<VariantKey> {
-  const [v] = await sql<
-    {
-      answer_mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
-      canonical_answer: string | null;
-      normalization_profile: string | null;
-    }[]
-  >`
-    SELECT answer_mode, canonical_answer, normalization_profile FROM content.answer_variants WHERE variant_id = ${variantId}`;
-  if (!v) throw new ApiError('NOT_FOUND', 'variant not found');
-  const opts = await sql<
-    { option_id: string; is_correct: boolean }[]
-  >`SELECT option_id, is_correct FROM content.variant_options WHERE variant_id = ${variantId}`;
-  const aliases = await sql<
-    { value: string }[]
-  >`SELECT value FROM content.answer_aliases WHERE variant_id = ${variantId}`;
-  const negatives = await sql<
-    { value: string }[]
-  >`SELECT value FROM content.answer_negatives WHERE variant_id = ${variantId}`;
+  const v = await variantContent(sql, variantId);
   return {
     variantId,
-    answerMode: v.answer_mode,
-    correctOptionId: opts.find((o) => o.is_correct)?.option_id ?? null,
-    optionIds: opts.map((o) => o.option_id),
-    canonical: v.canonical_answer,
-    aliases: aliases.map((a) => a.value),
-    negatives: negatives.map((n) => n.value),
-    profile: v.normalization_profile,
+    answerMode: v.answerMode,
+    correctOptionId: v.options.find((o) => o.correct)?.id ?? null,
+    optionIds: v.options.map((o) => o.id),
+    canonical: v.canonical,
+    aliases: [...v.aliases],
+    negatives: [...v.negatives],
+    profile: v.profile,
   };
 }
 

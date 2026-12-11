@@ -27,6 +27,7 @@ import {
 import { loadActiveConfig, type ActiveConfig } from './config-provider';
 import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
+import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
 import { activeSeason, ensureRating } from './settlement';
 
@@ -550,6 +551,11 @@ export async function createMatchPlan(
     topicIds: p.topicIds,
     difficulty: p.difficulty,
   });
+  // every question's content in one round trip (it was up to nine statements per question)
+  await prefetchVariants(
+    sql,
+    planned.map((q) => q.candidate.variantId),
+  );
   const questions = [];
   let i = 0;
   for (const q of planned) {
@@ -592,14 +598,29 @@ export async function createMatchPlan(
   };
   await sql.begin(async (tx) => {
     await tx`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan) VALUES (${p.matchId}, ${p.kind}, ${p.answerMode}, ${releaseId}, ${tx.json(plan as never)}) ON CONFLICT DO NOTHING`;
-    for (const u of p.userIds) {
-      let idx = 0;
-      for (const q of planned) {
-        await tx`INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, answer_mode, difficulty)
-                 VALUES (${u}, ${p.matchId}, ${idx}, ${q.candidate.questionId}, ${q.candidate.factFamilyId}, ${p.answerMode}, ${q.candidate.difficulty}) ON CONFLICT DO NOTHING`;
-        idx++;
-      }
-    }
+    // one multi-row INSERT for every player × question (it was one statement each: 12 players × 15 questions = 180)
+    const exposures = p.userIds.flatMap((u) =>
+      planned.map((q, idx) => ({
+        user_id: u,
+        context_id: p.matchId,
+        question_index: idx,
+        question_id: q.candidate.questionId,
+        fact_family_id: q.candidate.factFamilyId,
+        answer_mode: p.answerMode,
+        difficulty: q.candidate.difficulty,
+      })),
+    );
+    if (exposures.length)
+      await tx`INSERT INTO game.question_exposures ${tx(
+        exposures,
+        'user_id',
+        'context_id',
+        'question_index',
+        'question_id',
+        'fact_family_id',
+        'answer_mode',
+        'difficulty',
+      )} ON CONFLICT DO NOTHING`;
   });
   const [stored] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
   return stored!.plan;

@@ -41,12 +41,67 @@ function verifiedRecently(sql: AnySql, at: Date, days: { volatile: number; stabl
   return sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)`;
 }
 
-export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candidate[]> {
-  const at = new Date(f.at ?? Date.now());
+/**
+ * One row of a release's pool index, with the validity facts needed to filter it at serving time. A release's
+ * content.release_variants rows are written once at publish and never change, so the rows for one filter can be kept
+ * in memory per isolate (docs/DATABASE_SCALABILITY_AUDIT.md F-QP-01). What CAN change after publish is checked on
+ * every call and is never cached: emergency revocations (content.revoked_questions), the serving time and the review
+ * age. Rows carry ids, difficulty and category only: no prompt, option or answer text.
+ */
+interface PoolRow extends Candidate {
+  validFrom: number | null;
+  validTo: number | null;
+  verifiedAt: number | null;
+  volatile: boolean;
+}
+
+/** Bounded in-memory cache: at most POOL_CACHE_MAX_ROWS rows over all keys, least recently used evicted first. */
+export const POOL_CACHE_MAX_ROWS = 60_000;
+const poolCache = new Map<string, PoolRow[]>();
+let poolCacheRows = 0;
+
+export function clearPoolCache() {
+  poolCache.clear();
+  poolCacheRows = 0;
+}
+
+function poolKey(f: PoolFilter) {
+  return JSON.stringify([
+    f.releaseId,
+    f.answerMode,
+    f.locale,
+    f.region,
+    f.topicIds ? [...f.topicIds].sort() : null,
+    f.difficulty ?? null,
+    f.rankedOnly ?? false,
+    f.categories ? [...f.categories].sort() : null,
+  ]);
+}
+
+async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
+  const key = poolKey(f);
+  const hit = poolCache.get(key);
+  if (hit) {
+    // refresh recency
+    poolCache.delete(key);
+    poolCache.set(key, hit);
+    return hit;
+  }
   const rows = await sql<
-    { question_id: string; variant_id: string; fact_family_id: string; difficulty: Difficulty; category: string }[]
+    {
+      question_id: string;
+      variant_id: string;
+      fact_family_id: string;
+      difficulty: Difficulty;
+      category: string;
+      valid_from: Date | null;
+      valid_to: Date | null;
+      verified_at: Date | null;
+      volatile: boolean;
+    }[]
   >`
-    SELECT DISTINCT rv.question_id, rv.variant_id, rv.fact_family_id, rv.difficulty, rv.category
+    SELECT DISTINCT rv.question_id, rv.variant_id, rv.fact_family_id, rv.difficulty, rv.category,
+           rv.valid_from, rv.valid_to, rv.verified_at, rv.volatile
     FROM content.release_variants rv
     ${f.topicIds ? sql`JOIN content.release_topic_variants tv ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id AND tv.topic_id = ANY(${f.topicIds}::uuid[])` : sql``}
     WHERE rv.release_id = ${f.releaseId}
@@ -54,21 +109,73 @@ export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candid
       AND rv.locale = ${f.locale} AND rv.region = ${f.region}
       ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
       ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
-      ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
-      AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
-      AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
-      ${verifiedRecently(sql, at, f.verificationDays)}
-      AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)`;
-  return rows.map((r) => ({
+      ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}`;
+  const out: PoolRow[] = rows.map((r) => ({
     questionId: r.question_id,
     variantId: r.variant_id,
     factFamilyId: r.fact_family_id,
     difficulty: r.difficulty,
     category: r.category,
+    validFrom: r.valid_from?.getTime() ?? null,
+    validTo: r.valid_to?.getTime() ?? null,
+    verifiedAt: r.verified_at?.getTime() ?? null,
+    volatile: r.volatile,
   }));
+  if (out.length <= POOL_CACHE_MAX_ROWS) {
+    poolCache.set(key, out);
+    poolCacheRows += out.length;
+    for (const [k, v] of poolCache) {
+      if (poolCacheRows <= POOL_CACHE_MAX_ROWS) break;
+      poolCache.delete(k);
+      poolCacheRows -= v.length;
+    }
+  }
+  return out;
 }
 
-/** Recent exposure for one or many players (multiplayer uses the UNION). Bounded by config.pool. */
+const DAY_MS = 86_400_000;
+
+/** Same rules as the SQL this replaced: validity window at `at`, review age, and no revoked question. */
+function servable(r: PoolRow, at: number, days: PoolFilter['verificationDays'], revoked: Set<string>) {
+  if (r.validFrom !== null && r.validFrom > at) return false;
+  if (r.validTo !== null && r.validTo <= at) return false;
+  if (days) {
+    if (r.verifiedAt === null) return false;
+    if (!(r.verifiedAt > at - (r.volatile ? days.volatile : days.stable) * DAY_MS)) return false;
+  }
+  return !revoked.has(r.questionId);
+}
+
+/**
+ * Emergency takedowns apply at once: the denylist is read on every planning call and never cached. It is a short list
+ * (a handful of rows in normal operation), so reading it whole is cheaper than sending every candidate id.
+ */
+async function revokedQuestionIds(sql: AnySql): Promise<Set<string>> {
+  const rows = await sql<{ question_id: string }[]>`SELECT question_id FROM content.revoked_questions`;
+  return new Set(rows.map((r) => r.question_id));
+}
+
+export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candidate[]> {
+  const at = f.at ?? Date.now();
+  const rows = await poolRows(sql, f);
+  const revoked = await revokedQuestionIds(sql);
+  return rows
+    .filter((r) => servable(r, at, f.verificationDays, revoked))
+    .map((r) => ({
+      questionId: r.questionId,
+      variantId: r.variantId,
+      factFamilyId: r.factFamilyId,
+      difficulty: r.difficulty,
+      category: r.category,
+    }));
+}
+
+/**
+ * Recent exposure for one or many players (multiplayer uses the UNION). Bounded by config.pool: per player, the newest
+ * recentGlobal exposures overall plus, with a topic scope, the newest recentPerTopic in that topic × mode × difficulty.
+ * Each part is a LIMIT on an index walk per player (exposures_recent / exposures_recent_topic), so the cost does not
+ * grow with a player's history (F-QP-02); one round trip for both parts.
+ */
 export async function recentExposure(
   sql: AnySql,
   cfg: GameConfig,
@@ -77,25 +184,29 @@ export async function recentExposure(
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (!userIds.length) return out;
-  const global = await sql<{ question_id: string; fact_family_id: string; at: Date }[]>`
-    SELECT question_id, fact_family_id, exposed_at AS at FROM (
-      SELECT question_id, fact_family_id, exposed_at, row_number() OVER (PARTITION BY user_id ORDER BY exposed_at DESC) AS rn
-      FROM game.question_exposures WHERE user_id = ANY(${userIds}::uuid[])
-    ) x WHERE rn <= ${cfg.pool.recentGlobal}`;
-  const add = (r: { question_id: string; fact_family_id: string; at: Date }) => {
+  const topic = scope?.topicId && scope.difficulty ? scope : null;
+  const rows = await sql<{ question_id: string; fact_family_id: string; at: Date }[]>`
+    SELECT e.question_id, e.fact_family_id, e.exposed_at AS at
+    FROM unnest(${userIds}::uuid[]) AS u(user_id)
+    CROSS JOIN LATERAL (
+      SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
+      WHERE x.user_id = u.user_id ORDER BY x.exposed_at DESC LIMIT ${cfg.pool.recentGlobal}) e
+    ${
+      topic
+        ? sql`UNION ALL
+    SELECT e.question_id, e.fact_family_id, e.exposed_at AS at
+    FROM unnest(${userIds}::uuid[]) AS u(user_id)
+    CROSS JOIN LATERAL (
+      SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
+      WHERE x.user_id = u.user_id AND x.topic_id = ${topic.topicId!} AND x.answer_mode = ${topic.answerMode}
+        AND x.difficulty = ${topic.difficulty!}
+      ORDER BY x.exposed_at DESC LIMIT ${cfg.pool.recentPerTopic}) e`
+        : sql``
+    }`;
+  for (const r of rows) {
     const t = r.at.getTime();
     out.set(r.question_id, Math.max(out.get(r.question_id) ?? 0, t));
     out.set(r.fact_family_id, Math.max(out.get(r.fact_family_id) ?? 0, t));
-  };
-  global.forEach(add);
-  if (scope?.topicId && scope.difficulty) {
-    const topic = await sql<{ question_id: string; fact_family_id: string; at: Date }[]>`
-      SELECT question_id, fact_family_id, exposed_at AS at FROM (
-        SELECT question_id, fact_family_id, exposed_at, row_number() OVER (PARTITION BY user_id ORDER BY exposed_at DESC) AS rn
-        FROM game.question_exposures
-        WHERE user_id = ANY(${userIds}::uuid[]) AND topic_id = ${scope.topicId} AND answer_mode = ${scope.answerMode} AND difficulty = ${scope.difficulty}
-      ) x WHERE rn <= ${cfg.pool.recentPerTopic}`;
-    topic.forEach(add);
   }
   return out;
 }
