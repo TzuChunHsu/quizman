@@ -46,8 +46,8 @@ describe('report card stamp', () => {
   });
   it('uses cleared levels for classic runs, never a made-up grade', () => {
     expect(resultStamp({ isTopic: false, levelsCleared: 4 })).toBe('過 4 關');
-    expect(resultStamp({ isTopic: false, levelsCleared: 0 })).toBe('交卷');
-    expect(resultStamp({ isTopic: false })).toBe('交卷');
+    expect(resultStamp({ isTopic: false, levelsCleared: 0 })).toBe('完賽');
+    expect(resultStamp({ isTopic: false })).toBe('完賽');
   });
 });
 

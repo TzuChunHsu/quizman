@@ -148,7 +148,7 @@ export default function CreditsScreen() {
           <Text style={styles.reserveTitle}>
             備用 {c.reserve} / {c.reserveCap}
           </Text>
-          <Text style={styles.note}>兌換拿到的放這裡，不會過期。開考時先用免費的，用完才用備用。</Text>
+          <Text style={styles.note}>兌換拿到的放這裡，不會過期。開局時先用免費的，用完才用備用。</Text>
         </View>
       </View>
 

@@ -54,7 +54,7 @@ export function PlayerRecord() {
 
   return (
     <>
-      <SectionTitle>成績單</SectionTitle>
+      <SectionTitle>戰績</SectionTitle>
       {stats.isLoading ? (
         <SkeletonRows rows={3} />
       ) : stats.error ? (

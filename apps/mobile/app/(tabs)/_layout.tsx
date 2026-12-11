@@ -10,7 +10,7 @@ import { useTextScale } from '../../src/state/text-scale';
 import { DISPLAY_FONT, palette } from '../../src/theme';
 
 const ICONS: Record<string, IconName> = {
-  index: 'school',
+  index: 'home',
   topics: 'book',
   battle: 'buzzer',
   shop: 'store',

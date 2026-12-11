@@ -43,7 +43,7 @@ export function resultStamp(r: { stars?: number | null; levelsCleared?: number |
     return s >= 3 ? '三星' : s === 2 ? '二星' : s === 1 ? '一星' : '再挑戰';
   }
   const l = r.levelsCleared ?? 0;
-  return l > 0 ? `過 ${l} 關` : '交卷';
+  return l > 0 ? `過 ${l} 關` : '完賽';
 }
 
 /** Fever display level from the server-reported streak: 0 none, 1 Fever (tier 1), 2 Fever MAX (tier 2, capped). */

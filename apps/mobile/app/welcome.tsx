@@ -4,7 +4,8 @@
  */
 import { useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Banner, Button, Display, Screen } from '../src/components/ui';
+import { SpeechBubble } from '../src/components/campus';
+import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
@@ -15,14 +16,14 @@ const mascot = require('../assets/brand/mascot-256.png');
 function Lockup() {
   return (
     <View style={styles.lockup}>
+      <SpeechBubble text="讓我考考你！" size={font.hero + 4} />
       <View style={styles.mascotWrap}>
         <Image source={mascot} style={styles.mascot} accessibilityLabel="QuizMan 的柯基主持人" />
       </View>
-      <Text style={styles.latin}>QuizMan</Text>
-      <Display size={font.mega + 8} color={palette.navy} header style={styles.brand}>
-        考考你
-      </Display>
-      <Text style={styles.tagline}>台灣校園知識搶答，一題一題比出高下</Text>
+      <Text style={styles.wordmark} accessibilityRole="header">
+        QuizMan 考考你
+      </Text>
+      <Text style={styles.tagline}>懂得多，不如答得快。</Text>
     </View>
   );
 }
@@ -129,6 +130,7 @@ export default function Welcome() {
 
 const styles = StyleSheet.create({
   lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
+  wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
   mascotWrap: {
     width: 152,
     height: 152,
@@ -138,13 +140,12 @@ const styles = StyleSheet.create({
     borderColor: palette.navy,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: -6,
     marginBottom: space.md,
     overflow: 'hidden',
   },
   mascot: { width: 144, height: 144, borderRadius: 72 },
-  latin: { fontFamily: DISPLAY_FONT, color: palette.corgiDeep, fontSize: font.title, letterSpacing: 2 },
-  brand: { letterSpacing: 6 },
-  tagline: { color: palette.inkSoft, fontSize: font.body, marginTop: space.xs },
+  tagline: { color: palette.inkSoft, fontSize: font.lead, marginTop: space.xs },
   providers: { flexDirection: 'row', gap: space.sm },
   fine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19, textAlign: 'center' },
   devBox: {

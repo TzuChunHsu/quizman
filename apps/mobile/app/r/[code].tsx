@@ -34,7 +34,7 @@ export default function InviteJoin() {
           <Button label="改用房號加入" kind="secondary" icon="door" onPress={() => router.replace('/room')} />
         </>
       ) : (
-        <LoadingView text={`正在走進 ${code ?? ''} 教室…`} />
+        <LoadingView text={`正在進入 ${code ?? ''} 房間…`} />
       )}
     </Screen>
   );

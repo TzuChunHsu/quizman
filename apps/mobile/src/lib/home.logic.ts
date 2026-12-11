@@ -12,14 +12,17 @@ export function taipeiBoardDate(nowMs: number): string {
   return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 星期${WEEKDAYS[d.getUTCDay()]}`;
 }
 
-/** Greeting on the board by Taipei hour: 早自習 / 午休 / 放學後 / 晚自習. Two short lines, broken at the comma, so a
- * narrow phone never leaves one character alone on the second line. */
+/**
+ * The home sign's line by Taipei hour, written for adults as much as students (no school-day vocabulary). Two
+ * short lines, broken at the comma, so a narrow phone never leaves one character alone on the second line.
+ */
 export function boardGreeting(nowMs: number): string {
   const h = new Date(nowMs + TAIPEI_OFFSET_MS).getUTCHours();
-  if (h >= 5 && h < 11) return '早自習時間，\n先來暖暖身';
-  if (h >= 11 && h < 14) return '午休前，\n考一題就好？';
-  if (h >= 14 && h < 18) return '放學後，\n來比一場';
-  return '晚自習，\n今天也辛苦了';
+  if (h < 5) return '還沒睡？\n來一題就好';
+  if (h < 11) return '早安，\n先來一題醒腦';
+  if (h < 14) return '午休時間，\n考一題就好？';
+  if (h < 18) return '下午有點累？\n來比一場提神';
+  return '收工了嗎？\n讓我考考你！';
 }
 
 export interface ModeEntry {
@@ -29,12 +32,12 @@ export interface ModeEntry {
   href: string;
 }
 
-/** The three door plates under the buzzer, in the order the published home config lists them. */
+/** The three mode tiles under the buzzer, in the order the published home config lists them. */
 export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
   const all: Record<ModeEntry['key'], ModeEntry> = {
-    topics: { key: 'topics', title: '主題挑戰', caption: '10 題拿三星', href: '/topics' },
-    room: { key: 'room', title: '好友房', caption: '開房邀朋友', href: '/room' },
-    ranked: { key: 'ranked', title: '排位對戰', caption: '1 對 1 即時', href: '/battle' },
+    topics: { key: 'topics', title: '主題挑戰', caption: '10 題拚三星', href: '/topics' },
+    room: { key: 'room', title: '好友房', caption: '房號揪朋友', href: '/room' },
+    ranked: { key: 'ranked', title: '排位對戰', caption: '1 對 1 即時對決', href: '/battle' },
   };
   const order = (cards ?? ['topics', 'room', 'ranked']).filter((k): k is ModeEntry['key'] => k in all);
   for (const k of ['topics', 'room', 'ranked'] as const) if (!order.includes(k)) order.push(k);

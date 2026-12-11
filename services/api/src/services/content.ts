@@ -5,7 +5,7 @@ import {
   canonicalJson,
   hmacHex,
   sha256,
-  validateConfig,
+  validateStoredConfig,
   type GameConfig,
   type PublicQuestion,
 } from '@ka/shared';
@@ -18,7 +18,7 @@ export async function releaseConfig(sql: AnySql, releaseId: string): Promise<Gam
   if (hit) return hit;
   const [r] = await sql<{ config: unknown }[]>`SELECT config FROM content.releases WHERE release_id = ${releaseId}`;
   if (!r) throw new ApiError('NOT_FOUND', 'release not found');
-  const cfg = validateConfig(r.config);
+  const cfg = validateStoredConfig(r.config);
   releaseConfigCache.set(releaseId, cfg);
   return cfg;
 }

@@ -5,7 +5,6 @@
 import { type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,20 +19,9 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
 import { Icon, type IconName } from './icons';
 
-const terrazzo = require('../../assets/textures/terrazzo.png');
-
-/** The terrazzo floor every screen stands on. */
+/** The plain background every screen stands on (no texture: patterns are kept for the few places that mean something). */
 export function Floor({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return (
-    <ImageBackground
-      source={terrazzo}
-      resizeMode="repeat"
-      imageStyle={{ width: '100%', height: '100%' }}
-      style={[{ flex: 1, backgroundColor: palette.floor }, style]}
-    >
-      {children}
-    </ImageBackground>
-  );
+  return <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>{children}</View>;
 }
 
 /**

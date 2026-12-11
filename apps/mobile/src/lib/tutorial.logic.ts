@@ -29,7 +29,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     kind: 'choice',
     id: 't-tie',
-    lesson: '點一個選項就交卷，交了不能改。',
+    lesson: '點一個選項就送出，送出後不能改。',
     prompt: '排位賽兩個人同分，結果算什麼？',
     options: [
       { id: 'a', text: '比誰按得快' },
@@ -57,7 +57,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     kind: 'text',
     id: 't-type',
-    lesson: '打字快答：用注音、拼音或手寫都可以。選字時按的確認不會交卷，選好字再按交卷。',
+    lesson: '打字快答：用注音、拼音或手寫都可以。選字時按的確認不會送出，選好字再按送出。',
     prompt: '請打出「考考你」三個字',
     accepted: ['考考你'],
     explanation: '正式題目也會接受常見的別名和繁簡寫法，不用擔心標點和空白。',

@@ -7,7 +7,15 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, LoadingView, MultiplierBadge, PaperSheet, SectionTitle } from '../../src/components/campus';
+import {
+  ErrorView,
+  LoadingView,
+  MultiplierBadge,
+  PaperSheet,
+  ReactionLine,
+  SectionTitle,
+} from '../../src/components/campus';
+import { useReaction } from '../../src/lib/use-reaction';
 import { VsBanner } from '../../src/components/game';
 import { RoomCode, ScoreStrip, SeatChart, Standings } from '../../src/components/match';
 import { QuestionView } from '../../src/components/QuestionView';
@@ -53,6 +61,7 @@ const EMOTES: Record<string, string> = {
 
 export default function MatchScreen() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
+  const reaction = useReaction();
   const router = useRouter();
   const ticket = useMatchTicket((s) => s.t);
   const me = useSession((s) => s.me);
@@ -211,6 +220,7 @@ export default function MatchScreen() {
   const ranked = lobby?.kind === 'RANKED';
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   const myReady = !!lobby?.players.find((p) => p.userId === me?.userId)?.ready;
+  const myReveal = reveal?.results.find((r) => r.userId === me?.userId);
 
   const connection =
     status === 'closed' && !end ? (
@@ -249,9 +259,15 @@ export default function MatchScreen() {
           emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
           note={allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
         >
+          {end.status === 'COMPLETED' && myRank !== undefined ? (
+            <ReactionLine
+              text={reaction(allTied ? 'draw' : myRank === 1 ? 'win' : 'lose', `${roomId}:end`)}
+              tone={allTied ? 'neutral' : myRank === 1 ? 'good' : 'neutral'}
+            />
+          ) : null}
           <Standings rows={end.standings} meId={me?.userId} />
           <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="school" onPress={() => router.replace('/')} />
+          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
         </Certificate>
       </Screen>
     );
@@ -266,7 +282,7 @@ export default function MatchScreen() {
         {(mult || (locked && !reveal)) && (
           <View style={styles.statusRow}>
             <MultiplierBadge label={mult} />
-            {locked && !reveal ? <Text style={styles.waiting}>已交卷，等其他人作答…</Text> : null}
+            {locked && !reveal ? <Text style={styles.waiting}>已送出，等其他人作答…</Text> : null}
           </View>
         )}
         <QuestionView
@@ -282,7 +298,7 @@ export default function MatchScreen() {
                 } satisfies Reveal)
               : null
           }
-          graded={reveal ? (reveal.results.find((r) => r.userId === me?.userId)?.correct ?? null) : null}
+          graded={myReveal ? myReveal.correct : null}
           myOptionId={myOption}
           onAnswerOption={(id) => {
             setMyOption(id);
@@ -303,6 +319,12 @@ export default function MatchScreen() {
             });
           }}
         />
+        {reveal && myReveal ? (
+          <ReactionLine
+            text={reaction(myReveal.correct ? 'correct' : 'wrong', `${roomId}:${question.questionIndex}`)}
+            tone={myReveal.correct ? 'good' : 'bad'}
+          />
+        ) : null}
         {reveal && (
           <View style={styles.emotes} accessibilityLabel="送出表情">
             {Object.entries(EMOTES).map(([id, e]) => (
@@ -353,7 +375,7 @@ export default function MatchScreen() {
       <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
-      {!lobby && status === 'open' && <LoadingView text="正在進入教室…" />}
+      {!lobby && status === 'open' && <LoadingView text="正在進入房間…" />}
       {lobby?.kind === 'ROOM' && (
         <View style={styles.door}>
           <Text style={styles.doorLabel}>房號</Text>
@@ -374,9 +396,7 @@ export default function MatchScreen() {
       {ranked && lobby && (
         <VsBanner
           left={<Text style={styles.vsName}>{lobby.players[0]?.nickname ?? '…'}</Text>}
-          right={
-            <Text style={[styles.vsName, { color: palette.ink }]}>{lobby.players[1]?.nickname ?? '等待對手'}</Text>
-          }
+          right={<Text style={styles.vsName}>{lobby.players[1]?.nickname ?? '等待對手'}</Text>}
           caption="雙方連線後自動開始"
         />
       )}

@@ -57,7 +57,7 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
   {
     title: '畫面',
     toggles: [
-      { key: 'reduceMotion', label: '減少動態效果', effect: '略過「開考」蓋章動畫；系統的減少動態也會生效' },
+      { key: 'reduceMotion', label: '減少動態效果', effect: '略過「讓我考考你！」開場動畫；系統的減少動態也會生效' },
       { key: 'hideOthersEffects', label: '隱藏他人特效', effect: '對戰時對手鎖定不發出聲音或震動，也不顯示對手的表情' },
       { key: 'muteEmotes', label: '關閉表情', effect: '對戰時不顯示其他玩家的表情' },
     ],

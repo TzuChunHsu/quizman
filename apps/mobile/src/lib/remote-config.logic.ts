@@ -4,6 +4,8 @@
  * `presentation.*`). The bundled fallback equals the v1.5 defaults so the app never shows the retired names
  * (入場券 / 金幣 / 鑽石) even before the first config fetch.
  */
+import { FALLBACK_DECK, mergeDeck, type FeedbackDeck } from './feedback-copy.logic';
+
 export type ResourceId = 'play_credit' | 'coins' | 'gems';
 export type AnswerModeId = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
 
@@ -22,6 +24,8 @@ export interface DisplayConfig {
   room: RoomOptions;
   /** play credits each mode costs to enter (credits.entryCost); the server charges from its own copy */
   entryCost: Record<'CLASSIC' | 'TOPIC' | 'ROOM' | 'RANKED', number>;
+  /** reaction lines (copy.*), display only */
+  copy: FeedbackDeck;
 }
 
 export interface RoomOptions {
@@ -59,6 +63,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
     defaultTimeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 25_000 },
   },
   entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
+  copy: FALLBACK_DECK,
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -114,6 +119,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   if (Array.isArray(ft) && ft.length === 2 && ft.every((x) => typeof x === 'number'))
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
   out.room = mergeRoom((raw as { room?: unknown }).room, out.room);
+  out.copy = mergeDeck((raw as { copy?: unknown }).copy);
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
     const v = cost?.[m];

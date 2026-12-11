@@ -81,7 +81,7 @@ export default function Classic() {
             />
           )}
           <Button
-            label={`用${d.ui.answerModeLabels[mode]}開考`}
+            label={`用${d.ui.answerModeLabels[mode]}開始`}
             icon="buzzer"
             onPress={ask}
             busy={busy && !quote}
@@ -164,7 +164,7 @@ export default function Classic() {
         </Body>
       ) : null}
 
-      <Sheet visible={!!quote} onClose={() => setQuote(null)} title="確定開考？">
+      <Sheet visible={!!quote} onClose={() => setQuote(null)} title="確定開始？">
         {quote ? (
           <>
             <Body>經典闖關・{d.ui.answerModeLabels[mode]}</Body>
@@ -179,7 +179,7 @@ export default function Classic() {
                 這次會用到 {quote.payment.fromReserve} 個備用的{names.play_credit}；獎勵規則和免費的一樣。
               </Body>
             ) : null}
-            <Button label="確認開考" onPress={go} busy={busy} />
+            <Button label="確認開始" onPress={go} busy={busy} />
             <Button label="先不要" kind="quiet" onPress={() => setQuote(null)} />
           </>
         ) : null}

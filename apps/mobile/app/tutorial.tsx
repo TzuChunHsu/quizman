@@ -107,7 +107,7 @@ export default function Tutorial() {
             </Text>
           </View>
           <View style={styles.steps}>
-            {['點選項就交卷', '答錯會圈出正解和解析', '打字可用注音、拼音、手寫'].map((t, i) => (
+            {['點選項就送出', '答錯會圈出正解和解析', '打字可用注音、拼音、手寫'].map((t, i) => (
               <View key={t} style={styles.stepRow}>
                 <Text style={styles.stepNo}>{i + 1}</Text>
                 <Text style={styles.stepText}>{t}</Text>
@@ -146,7 +146,7 @@ export default function Tutorial() {
       {index >= n && (
         <Certificate
           heading="練習結束"
-          stamp="結業"
+          stamp="完成"
           big={`${score}`}
           unit={`/ ${n} 題`}
           stats={[

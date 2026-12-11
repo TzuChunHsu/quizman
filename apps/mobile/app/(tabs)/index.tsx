@@ -1,7 +1,7 @@
 /**
- * 首頁 — the lobby (docs/DESIGN_SYSTEM.md §Home). Order of reading: who I am and what I have (HUD) → today's board
- * (date, duty student, the newest notice) → the buzzer that starts a classic run → the three classroom doors →
- * today's sticker card → topic exercise books → the notice board. Every number is server data.
+ * 首頁 — the lobby (docs/DESIGN_SYSTEM.md §Home). Order of reading: who I am and what I have (HUD) → today's sign
+ * (date and the newest notice or the hour's line) → the buzzer that starts a classic run → the three mode tiles →
+ * today's sticker card → popular topics → news. Every number is server data.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -9,7 +9,6 @@ import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
 import { CostLine, DoorPlate, PlayerHud, type HudResource } from '../../src/components/game';
-import { Icon } from '../../src/components/icons';
 import { TopicCover } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
@@ -19,7 +18,7 @@ import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate }
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lines, palette, radius, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -33,7 +32,7 @@ interface TopicSummary {
   tiers: { stars: number; plays: number }[];
 }
 
-const BANDS = { topics: palette.wainscotDeep, room: palette.corgiDeep, ranked: palette.navy } as const;
+const BANDS = { topics: lines.green, room: lines.orange, ranked: lines.blue } as const;
 const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
 
 export default function HomeScreen() {
@@ -54,7 +53,7 @@ export default function HomeScreen() {
   if (me.isLoading)
     return (
       <Floor style={{ justifyContent: 'center' }}>
-        <LoadingView text="柯基老師正在點名…" />
+        <LoadingView text="柯基正在暖身…" />
       </Floor>
     );
   if (me.error || !me.data)
@@ -116,16 +115,14 @@ export default function HomeScreen() {
           <View
             style={styles.board}
             accessible
-            accessibilityLabel={`今日黑板：${taipeiBoardDate(now)}，值日生 ${m.nickname}`}
+            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? notice.title : boardGreeting(now)}`}
           >
+            <View style={styles.signLight} />
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
               <Display size={font.title} color={palette.boardText} numberOfLines={2}>
                 {notice ? notice.title : boardGreeting(now)}
               </Display>
-              <Text style={styles.boardDuty} numberOfLines={1}>
-                值日生　{m.nickname}
-              </Text>
             </View>
             <Mascot size={64} />
           </View>
@@ -144,7 +141,7 @@ export default function HomeScreen() {
               <Button
                 hero
                 icon="buzzer"
-                label="開考　經典闖關"
+                label="開始　經典闖關"
                 accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
                 disabled={noCredits}
                 onPress={() => router.push('/classic')}
@@ -209,7 +206,7 @@ export default function HomeScreen() {
                 </Text>
               }
             >
-              今天複習哪一科
+              熱門主題
             </SectionTitle>
           )}
         </View>
@@ -219,7 +216,7 @@ export default function HomeScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.shelf}
-            accessibilityLabel="主題作業簿"
+            accessibilityLabel="熱門主題"
           >
             {covers.map((t) => (
               <TopicCover
@@ -238,15 +235,9 @@ export default function HomeScreen() {
 
         {(home.data?.announcements.length ?? 0) > 1 && (
           <View style={styles.body}>
-            <SectionTitle>布告欄</SectionTitle>
-            {home.data!.announcements.slice(1).map((a, i) => (
-              <View
-                key={a.announcement_id}
-                style={[styles.notice, { transform: [{ rotate: i % 2 ? '0.6deg' : '-0.6deg' }] }]}
-              >
-                <View style={styles.pin}>
-                  <Icon name="pin" size={16} color={palette.buzzer} />
-                </View>
+            <SectionTitle>最新消息</SectionTitle>
+            {home.data!.announcements.slice(1).map((a) => (
+              <View key={a.announcement_id} style={styles.notice}>
                 <Body style={{ fontWeight: '800' }}>{a.title}</Body>
                 <Body muted small>
                   {a.body}
@@ -269,18 +260,12 @@ const styles = StyleSheet.create({
     gap: space.md,
     backgroundColor: palette.board,
     borderRadius: radius.tile,
-    borderWidth: 4,
-    borderColor: palette.navyDeep,
     padding: space.lg,
+    paddingLeft: space.lg + 6,
+    overflow: 'hidden',
   },
+  signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
   boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-  boardDuty: {
-    color: palette.boardText,
-    opacity: 0.8,
-    fontSize: font.small,
-    fontFamily: DISPLAY_FONT,
-    alignSelf: 'flex-start',
-  },
   costChip: {
     backgroundColor: palette.buzzerDeep,
     borderRadius: radius.pill,
@@ -296,11 +281,9 @@ const styles = StyleSheet.create({
   notice: {
     backgroundColor: palette.white,
     padding: space.md,
-    paddingTop: space.lg,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: palette.line,
+    borderRadius: radius.md,
+    borderLeftWidth: 4,
+    borderLeftColor: palette.navy,
     gap: 4,
   },
-  pin: { position: 'absolute', top: -6, alignSelf: 'center' },
 });

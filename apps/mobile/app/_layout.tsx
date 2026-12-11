@@ -135,7 +135,9 @@ function MaintenanceScreen() {
           <Text style={styles.noticeHead}>停課公告</Text>
           <Mascot size={80} mood="sad" />
           <Title>系統維護中</Title>
-          <Body style={{ textAlign: 'center' }}>我們正在整理教室，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。</Body>
+          <Body style={{ textAlign: 'center' }}>
+            我們正在更新伺服器，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。
+          </Body>
         </View>
         <Button
           label="重新查看"

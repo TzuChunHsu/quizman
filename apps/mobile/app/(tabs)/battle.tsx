@@ -60,14 +60,10 @@ export default function Battle() {
           {MODES.map((m) => {
             const r = me?.ratings.find((x) => x.answerMode === m);
             return (
-              <View key={m} style={[styles.rating, m === 'TEXT_ENTRY' && styles.ratingWhite]}>
-                <Text style={[styles.ratingMode, m === 'TEXT_ENTRY' && { color: palette.inkSoft }]}>
-                  {d.ui.answerModeLabels[m]}
-                </Text>
-                <Text style={[styles.ratingNum, m === 'TEXT_ENTRY' && { color: palette.navy }]}>
-                  {r ? r.rating : '—'}
-                </Text>
-                <Text style={[styles.ratingNote, m === 'TEXT_ENTRY' && { color: palette.inkSoft }]}>
+              <View key={m} style={styles.rating}>
+                <Text style={styles.ratingMode}>{d.ui.answerModeLabels[m]}</Text>
+                <Text style={styles.ratingNum}>{r ? r.rating : '—'}</Text>
+                <Text style={styles.ratingNote}>
                   {r ? `${TIER[r.tier] ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}
                 </Text>
               </View>
@@ -153,20 +149,21 @@ const styles = StyleSheet.create({
   ratings: { flexDirection: 'row', gap: space.sm },
   rating: {
     flex: 1,
-    backgroundColor: palette.teamRed,
+    backgroundColor: palette.navyDeep,
     borderRadius: radius.md,
+    borderTopWidth: 3,
+    borderTopColor: palette.chalk,
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
-  ratingWhite: { backgroundColor: palette.teamWhite },
-  ratingMode: { color: palette.buzzerSoft, fontSize: font.small, fontWeight: '800' },
+  ratingMode: { color: palette.chalk, fontSize: font.small, fontWeight: '800' },
   ratingNum: {
     color: palette.white,
     fontFamily: DISPLAY_FONT,
     fontSize: font.display - 6,
     fontVariant: ['tabular-nums'],
   },
-  ratingNote: { color: palette.buzzerSoft, fontSize: font.caption, fontWeight: '700' },
+  ratingNote: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
   fieldNote: { color: palette.navySoft, fontSize: font.small },
   lane: {
     flexDirection: 'row',

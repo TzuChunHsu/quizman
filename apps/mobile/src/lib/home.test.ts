@@ -7,12 +7,15 @@ describe('home presentation', () => {
     expect(taipeiBoardDate(Date.UTC(2026, 11, 10, 16, 30))).toBe('12 月 11 日 星期五');
     expect(taipeiBoardDate(Date.UTC(2026, 11, 10, 15, 59))).toBe('12 月 10 日 星期四');
   });
-  it('greets by the Taipei school day', () => {
-    expect(boardGreeting(Date.UTC(2026, 11, 10, 23))).toContain('早自習'); // 07:00 Taipei
+  it('greets by the Taipei hour, without school-day words', () => {
+    expect(boardGreeting(Date.UTC(2026, 11, 10, 23))).toContain('早安'); // 07:00 Taipei
     expect(boardGreeting(Date.UTC(2026, 11, 11, 4))).toContain('午休'); // 12:00
-    expect(boardGreeting(Date.UTC(2026, 11, 11, 8))).toContain('放學後'); // 16:00
-    expect(boardGreeting(Date.UTC(2026, 11, 11, 13))).toContain('晚自習'); // 21:00
-    for (const h of [0, 4, 8, 13]) expect(boardGreeting(Date.UTC(2026, 11, 11, h)).split('\n')).toHaveLength(2);
+    expect(boardGreeting(Date.UTC(2026, 11, 11, 8))).toContain('來比一場'); // 16:00
+    expect(boardGreeting(Date.UTC(2026, 11, 11, 13))).toContain('讓我考考你'); // 21:00
+    expect(boardGreeting(Date.UTC(2026, 11, 11, 18))).toContain('還沒睡'); // 02:00
+    for (let h = 0; h < 24; h++)
+      expect(boardGreeting(Date.UTC(2026, 11, 11, h))).not.toMatch(/早自習|放學|晚自習|值日/);
+    for (const h of [0, 4, 8, 13, 18]) expect(boardGreeting(Date.UTC(2026, 11, 11, h)).split('\n')).toHaveLength(2);
   });
   it('keeps the published order and always shows the three modes once', () => {
     expect(modeEntries(['ranked', 'classic', 'shop', 'room']).map((m) => m.key)).toEqual(['ranked', 'room', 'topics']);

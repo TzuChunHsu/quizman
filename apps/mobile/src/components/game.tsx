@@ -141,11 +141,12 @@ export function AvatarRing({
   );
 }
 
-// ---------------------------------------------------------------- door plates
+// ---------------------------------------------------------------- mode tiles
 
 /**
- * Mode entry drawn as a classroom door plate (班級門牌): a printed plate with a coloured class band. Plates sit in
- * a row like doors along a corridor; the buzzer above them is the one primary action.
+ * Mode entry as a line tile (路線牌): a white tile with a coloured line roundel and stripe, the way transit lines
+ * are told apart. Tiles sit in a row under the buzzer, which stays the one primary action. (Named DoorPlate for
+ * history; `band` is the line colour.)
  */
 export function DoorPlate({
   title,
@@ -176,9 +177,11 @@ export function DoorPlate({
       accessibilityLabel={`${title}：${caption}${badge ? `，${badge}` : ''}`}
       style={({ pressed }) => [styles.plate, pressed && styles.platePressed, disabled && { opacity: 0.5 }, style]}
     >
-      <View style={styles.plateHanger} />
-      <View style={[styles.plateBand, { backgroundColor: band }]}>
-        <Icon name={icon} size={22} color={palette.white} />
+      <View style={[styles.plateStripe, { backgroundColor: band }]} />
+      <View style={styles.plateTop}>
+        <View style={[styles.plateRoundel, { backgroundColor: band }]}>
+          <Icon name={icon} size={20} color={palette.white} />
+        </View>
         {badge ? (
           <View style={styles.plateBadge}>
             <Text style={styles.plateBadgeText}>{badge}</Text>
@@ -186,7 +189,7 @@ export function DoorPlate({
         ) : null}
       </View>
       <View style={styles.plateBody}>
-        <Display size={font.body + 1} color={palette.navy} numberOfLines={1}>
+        <Display size={font.body + 1} color={palette.ink} numberOfLines={1}>
           {title}
         </Display>
         <Text style={[styles.plateCaption, fCap]} numberOfLines={2}>
@@ -197,12 +200,12 @@ export function DoorPlate({
   );
 }
 
-// ---------------------------------------------------------------- student ID
+// ---------------------------------------------------------------- player card
 
 /**
- * 學生證: the player's own identity card on 我的. A navy school band on top, the avatar where the photo goes, the
- * nickname, the public alias embroidered like a uniform number (never the user id), and the XP bar. Only the
- * player sees their own card; the public player card is {@link PlayerCard}.
+ * 玩家名片: the player's own card on 我的. A night-blue header with the avatar, the nickname, the public alias
+ * (never the user id) and the XP bar. Only the player sees their own card; the public card is {@link PlayerCard}.
+ * (Named StudentId for history; it no longer looks like a school ID.)
  */
 export function StudentId({
   name,
@@ -223,20 +226,13 @@ export function StudentId({
 }) {
   return (
     <View style={styles.sid}>
-      <View style={styles.sidBand}>
-        <Icon name="school" size={16} color={palette.chalk} />
-        <Text style={styles.sidSchool}>QuizMan 考考你</Text>
-        <Text style={styles.sidKind}>學生證</Text>
-      </View>
       <View style={styles.sidBody}>
-        <View style={styles.sidPhoto}>
-          <AvatarRing level={level} size={76} frame={palette.navy} />
-        </View>
+        <AvatarRing level={level} size={76} frame={palette.chalk} />
         <View style={{ flex: 1, gap: 4 }}>
-          <Display size={font.title} color={palette.ink} numberOfLines={1}>
+          <Display size={font.title} color={palette.white} numberOfLines={1}>
             {name}
           </Display>
-          <Text style={styles.embroidery} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
+          <Text style={styles.embroideryDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
             {alias}
           </Text>
           {tags ? <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>{tags}</View> : null}
@@ -249,13 +245,13 @@ export function StudentId({
             hitSlop={8}
             style={({ pressed }) => [styles.sidEdit, pressed && { opacity: 0.6 }]}
           >
-            <Icon name="pencil" size={20} color={palette.navy} />
+            <Icon name="pencil" size={20} color={palette.white} />
           </Pressable>
         ) : null}
       </View>
       <View style={styles.sidXp}>
         <Text style={styles.sidXpText}>{xpLabel}</Text>
-        <ProgressBar fraction={xpFraction} label={xpLabel} tone="corgi" />
+        <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
       </View>
     </View>
   );
@@ -626,43 +622,35 @@ const styles = StyleSheet.create({
   levelText: { fontFamily: DISPLAY_FONT, color: palette.navyDeep, fontSize: 12 },
   plate: {
     flex: 1,
-    minHeight: 128,
+    minHeight: 124,
     backgroundColor: palette.plaster,
-    borderRadius: radius.plate,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    borderBottomWidth: 2 + lip.md,
-    overflow: 'visible',
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.md,
+    overflow: 'hidden',
   },
-  platePressed: { borderBottomWidth: 2, marginTop: lip.md },
-  plateHanger: {
-    position: 'absolute',
-    top: -7,
-    alignSelf: 'center',
-    width: 26,
-    height: 7,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    backgroundColor: palette.navy,
-  },
-  plateBand: {
-    height: 40,
-    borderTopLeftRadius: radius.plate - 2,
-    borderTopRightRadius: radius.plate - 2,
+  platePressed: { borderBottomWidth: 1, marginTop: lip.md },
+  plateStripe: { height: 5 },
+  plateTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: space.sm },
+  plateRoundel: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: palette.white,
   },
   plateBadge: {
-    position: 'absolute',
-    right: 4,
-    top: 4,
     backgroundColor: palette.chalk,
     borderRadius: radius.pill,
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
   },
-  plateBadgeText: { color: palette.navyDeep, fontSize: 10, fontWeight: '900' },
-  plateBody: { padding: space.sm, gap: 2, alignItems: 'center' },
-  plateCaption: { color: palette.inkSoft, textAlign: 'center' },
+  plateBadgeText: { color: palette.navyDeep, fontSize: 11, fontWeight: '900' },
+  plateBody: { paddingHorizontal: space.sm, paddingBottom: space.sm, gap: 2 },
+  plateCaption: { color: palette.inkSoft },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -688,31 +676,13 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: palette.navy, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
   segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
   sid: {
-    backgroundColor: palette.plaster,
+    backgroundColor: palette.navy,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
+    borderBottomWidth: lip.md,
+    borderBottomColor: palette.navyDeep,
     overflow: 'hidden',
   },
-  sidBand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    backgroundColor: palette.navy,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs + 2,
-  },
-  sidSchool: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.small, flex: 1 },
-  sidKind: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.small, letterSpacing: 4 },
-  sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  sidPhoto: {
-    padding: 4,
-    borderRadius: radius.md,
-    backgroundColor: palette.white,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
+  sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
   sidEdit: {
     width: touch,
     height: touch,
@@ -722,8 +692,9 @@ const styles = StyleSheet.create({
     marginTop: -space.xs,
     marginRight: -space.xs,
   },
-  sidXp: { paddingHorizontal: space.md, paddingBottom: space.md, gap: 6 },
-  sidXpText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+  sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
+  sidXpText: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
+  embroideryDark: { color: palette.chalk, fontSize: font.small, fontWeight: '700', letterSpacing: 1 },
   tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
   tileValue: {
     fontFamily: DISPLAY_FONT,

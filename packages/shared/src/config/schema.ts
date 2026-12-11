@@ -396,6 +396,41 @@ export const PresentationSchema = z.strictObject({
   soundAssetIds: z.array(z.string().regex(/^[a-z0-9_-]+$/)).max(20),
 });
 
+/**
+ * Player-facing reaction lines (答對、答錯、連對、Fever、過關、勝利、敗北、平手、成就). Display only: shown after the
+ * server has judged or revealed, never while a question is open, and never part of scoring or timing. Content team
+ * edits them in Directus (ka_config#copy); each publish is a new config version, and `deckVersion` names the deck.
+ */
+export const FEEDBACK_CATEGORIES = [
+  'correct',
+  'wrong',
+  'streak',
+  'fever',
+  'clear',
+  'win',
+  'lose',
+  'draw',
+  'achievement',
+] as const;
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+// short plain text: no links, markup or control characters
+const FeedbackLine = z
+  .string()
+  .min(1)
+  .max(24)
+  .regex(/^[^<>\n\r\t]+$/)
+  .refine((t) => !/https?:|www\./i.test(t), 'no links');
+const feedbackLines = z.array(FeedbackLine).min(1).max(40);
+export const CopySchema = z.strictObject({
+  deckVersion: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,31}$/),
+  feedback: z.strictObject(
+    Object.fromEntries(FEEDBACK_CATEGORIES.map((c) => [c, feedbackLines])) as Record<
+      FeedbackCategory,
+      typeof feedbackLines
+    >,
+  ),
+});
+
 export const OpsSchema = z.strictObject({ projectionIntervalS: int(30, 600), projectionBatchSize: int(100, 1000) });
 
 export const GameConfigSchema = z.strictObject({
@@ -422,6 +457,7 @@ export const GameConfigSchema = z.strictObject({
   resources: ResourcesSchema,
   ui: UiSchema,
   presentation: PresentationSchema,
+  copy: CopySchema,
   ops: OpsSchema,
 });
 
@@ -559,6 +595,20 @@ export const DEFAULT_CONFIG: GameConfig = {
     hapticsDefault: true,
     feverTiers: [3, 5],
     soundAssetIds: ['do', 're', 'mi', 'fa', 'sol', 'neutral', 'stamp', 'chalk'],
+  },
+  copy: {
+    deckVersion: '2026-12-11.1',
+    feedback: {
+      correct: ['這題穩了', '懂喔！', '太神啦', '反應有夠快', '這你也知道？', '答得漂亮', '有料喔', '穩穩拿下'],
+      wrong: ['差一點點', '沒事，下一題', '這題有陷阱啦', '記起來就是你的了', '下一題扳回來', '這題比較冷門'],
+      streak: ['手感來了', '連對停不下來', '這波很順', '越答越順'],
+      fever: ['燒起來了', '火力全開', '現在誰都擋不住', '速度跟上了'],
+      clear: ['這關拿下', '輕鬆過關', '穩穩過關', '下一關也交給你'],
+      win: ['不服？來考考我啊！', '這場是你的', '實力說話', '懂得多，也答得快'],
+      lose: ['輸一場而已，再來', '下一場討回來', '差一點就是你的', '對手今天手感好'],
+      draw: ['平手！再一場分高下', '勢均力敵', '這場不分上下'],
+      achievement: ['解鎖新成就', '又多一個勳章', '收藏又多一個'],
+    },
   },
   ops: { projectionIntervalS: 60, projectionBatchSize: 500 },
 };

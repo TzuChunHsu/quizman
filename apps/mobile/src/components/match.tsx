@@ -159,12 +159,12 @@ function DuelSide({ p, side, me, tick }: { p: SeatPlayer; side: 'red' | 'white';
   const red = side === 'red';
   return (
     <View style={[styles.duelSide, red ? styles.duelRed : styles.duelWhite, !p.connected && { opacity: 0.6 }]}>
-      <Text style={[styles.duelName, { color: red ? palette.white : palette.ink }]} numberOfLines={1}>
+      <Text style={[styles.duelName, { color: palette.white }]} numberOfLines={1}>
         {p.nickname}
         {me ? '（你）' : ''}
       </Text>
-      <Text style={[styles.duelScore, { color: red ? palette.white : palette.navy }]}>{p.total}</Text>
-      <Text style={[styles.duelNote, { color: red ? palette.buzzerSoft : palette.inkSoft }]}>
+      <Text style={[styles.duelScore, { color: palette.white }]}>{p.total}</Text>
+      <Text style={[styles.duelNote, { color: red ? palette.buzzerSoft : palette.navySoft }]}>
         {!p.connected ? '離線' : tick ? '已作答' : ' '}
       </Text>
     </View>

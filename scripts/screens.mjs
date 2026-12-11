@@ -116,7 +116,7 @@ async function settle(page) {
     await click('下一題');
     await page.getByLabel('答案').fill('考考你');
     await page.waitForTimeout(400); // past the IME settle window
-    await click('交卷');
+    await click('送出');
     await shot('19-tutorial-typed');
     await click('看練習成績');
     await page.waitForTimeout(1500);
@@ -138,29 +138,29 @@ async function settle(page) {
   try {
     await page.goto(base + '/classic');
     await settle(page);
-    const start = page.getByRole('button', { name: '用選擇題開考' }).first();
+    const start = page.getByRole('button', { name: '用選擇題開始' }).first();
     if (await start.isDisabled()) {
       // out of play credits (they regenerate on the server's schedule); balances are never edited for screenshots
       await shot('20-classic-no-credits');
       throw new Error('no play credits left; skipped the classic run');
     }
-    await click('用選擇題開考');
+    await click('用選擇題開始');
     if (await has('回到那場考試')) {
       // a run from an earlier tour is still open: the refusal now offers the way back
       await shot('20-classic-active-run');
       await click('回到那場考試');
     } else {
       await shot('20-classic-confirm');
-      await click('確認開考');
+      await click('確認開始');
     }
     await shot('21-run-ready');
     let answered = 0;
     const seen = new Set();
     for (let step = 0; step < 40; step++) {
-      if (await has('交卷看成績')) break;
+      if (await has('結束看成績')) break;
       if (await has('開始作答')) {
         await click('開始作答');
-        await page.waitForTimeout(1600); // 開考 stamp
+        await page.waitForTimeout(1600); // 讓我考考你 overlay
         if (!seen.has('q')) {
           seen.add('q');
           await shot('22-run-question');
@@ -176,7 +176,7 @@ async function settle(page) {
       } else break;
     }
     await shot('25-run-revive');
-    await click('交卷看成績');
+    await click('結束看成績');
     await page.waitForTimeout(1800); // stamp animation
     await shot('26-run-result');
   } catch (e) {

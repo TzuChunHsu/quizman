@@ -248,6 +248,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     tests: ['packages/shared/src/config/config.test.ts'],
   },
   {
+    group: 'copy',
+    directusCollection: 'ka_config#copy',
+    label: '遊戲回饋文案',
+    effect: 'DISPLAY',
+    approvers: ['Content'],
+    highRisk: false,
+    consumers: ['packages/shared/src/config/resolve.ts'],
+    tests: ['packages/shared/src/config/config.test.ts', 'apps/mobile/src/lib/feedback-copy.test.ts'],
+  },
+  {
     group: 'ops',
     directusCollection: 'ka_config#ops',
     label: '營運投影',

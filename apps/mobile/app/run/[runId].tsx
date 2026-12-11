@@ -15,6 +15,7 @@ import {
   LoadingView,
   Mascot,
   ProgressDots,
+  ReactionLine,
 } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
 import { QuestionView } from '../../src/components/QuestionView';
@@ -23,7 +24,9 @@ import { Banner, Button, Screen } from '../../src/components/ui';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { feverLevel, rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue } from '../../src/lib/feedback';
+import { answerCategory } from '../../src/lib/feedback-copy.logic';
 import { eventText, isFever } from '../../src/lib/remote-config.logic';
+import { useReaction } from '../../src/lib/use-reaction';
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
@@ -41,10 +44,13 @@ interface Settlement {
   firstClearCoins?: number;
   firstThreeStarCoins?: number;
   xp?: number;
+  /** award ids this run unlocked (server-side stats projection) */
+  awardsUnlocked?: string[];
 }
 
 export default function RunScreen() {
   const disp = useDisplay((x) => x.display);
+  const reaction = useReaction();
   const { runId } = useLocalSearchParams<{ runId: string }>();
   const router = useRouter();
   const [run, setRun] = useState<RunDto | null>(null);
@@ -223,7 +229,7 @@ export default function RunScreen() {
   if (!run)
     return (
       <Screen>
-        {loadErr ? <ErrorView text={loadErr} onRetry={() => void load()} /> : <LoadingView text="考卷發下來了…" />}
+        {loadErr ? <ErrorView text={loadErr} onRetry={() => void load()} /> : <LoadingView text="題目準備中…" />}
       </Screen>
     );
 
@@ -295,7 +301,7 @@ export default function RunScreen() {
         {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
           <View style={styles.ready}>
             <Mascot size={72} />
-            <Text style={styles.readyTitle}>準備好就開考</Text>
+            <Text style={styles.readyTitle}>準備好就開始</Text>
             <Text style={styles.readyBody}>
               {run.classic
                 ? `每 ${run.classic.questionsPerLevel} 題一關，${run.classic.lifeCap} 條命，答錯扣一條。連續答對進入 Fever。`
@@ -342,7 +348,7 @@ export default function RunScreen() {
                 }
               />
             ) : null}
-            <Button label="交卷看成績" kind="secondary" onPress={finish} busy={busy} />
+            <Button label="結束看成績" kind="secondary" onPress={finish} busy={busy} />
           </View>
         )}
 
@@ -357,6 +363,13 @@ export default function RunScreen() {
               onAnswerOption={() => undefined}
               onAnswerText={() => undefined}
             />
+            <ReactionLine
+              text={reaction(
+                answerCategory(result.correct, run.classic?.streak ?? 0, disp.presentation.feverTiers[0]),
+                `${runId}:${run.questionIndex}`,
+              )}
+              tone={result.correct ? 'good' : 'bad'}
+            />
             {result.events.map((e, i) => {
               const text = eventText(disp, e);
               return text ? <Banner key={i} kind="success" text={text} /> : null;
@@ -365,6 +378,16 @@ export default function RunScreen() {
         )}
         {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
 
+        {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
+          <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
+        )}
+        {run.state === 'FINISHED' && (settlement?.awardsUnlocked?.length ?? 0) > 0 && (
+          <Banner
+            kind="success"
+            text={`${reaction('achievement', `${runId ?? ''}:awards`)}：這局解鎖 ${settlement!.awardsUnlocked!.length} 個成就`}
+            action={{ label: '去看看', onPress: () => router.push('/achievements') }}
+          />
+        )}
         {run.state === 'FINISHED' && (
           <Certificate
             heading={disp.ui.reportCard ? '成績單' : '結算'}
@@ -424,7 +447,7 @@ export default function RunScreen() {
                 現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
               </Text>
             ) : null}
-            <Button label="回首頁" kind="secondary" icon="school" onPress={() => router.replace('/')} />
+            <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
           </Certificate>
         )}
       </Screen>

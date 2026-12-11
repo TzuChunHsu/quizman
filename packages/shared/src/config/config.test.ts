@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from './schema';
-import { ConfigValidationError, configHash, flattenKeys, publicConfig, resolveConfig, validateConfig } from './resolve';
+import {
+  ConfigValidationError,
+  configHash,
+  flattenKeys,
+  publicConfig,
+  resolveConfig,
+  validateConfig,
+  validateStoredConfig,
+} from './resolve';
 import { CONFIG_REGISTRY, groupFor } from './registry';
 import { dayKey, inWindow, isQueueOpen } from '../time';
 import { signRequest, signToken, verifySignedRequest, verifyToken } from '../crypto';
@@ -28,6 +36,26 @@ describe('config contract (T01-12)', () => {
     expect(() => resolveConfig({ pvp: { mc: { speedThresholdsMs: [7000, 3000] } } } as never)).toThrow(/ascend/);
     expect(() => resolveConfig({ flags: { customRedeem: true } } as never)).toThrow();
     expect(() => resolveConfig({ room: { maxPlayers: 13 } })).toThrow();
+  });
+
+  it('feedback copy is short plain text, published with the config and exposed to the app', () => {
+    const c = resolveConfig({ copy: { deckVersion: '2026-12-12.1', feedback: { correct: ['好樣的'] } } } as never);
+    expect(c.copy.feedback.correct).toEqual(['好樣的']);
+    expect(c.copy.feedback.wrong.length).toBeGreaterThan(0); // untouched categories keep the defaults
+    expect(publicConfig(c, 'v').copy.deckVersion).toBe('2026-12-12.1');
+    expect(() => resolveConfig({ copy: { feedback: { correct: [] } } } as never)).toThrow();
+    expect(() => resolveConfig({ copy: { feedback: { correct: ['看這裡 https://x.example'] } } } as never)).toThrow();
+    expect(() => resolveConfig({ copy: { feedback: { correct: ['<b>贏</b>'] } } } as never)).toThrow();
+    expect(() => resolveConfig({ copy: { feedback: { correct: ['一'.repeat(25)] } } } as never)).toThrow();
+    expect(() => resolveConfig({ copy: { feedback: { taunt: ['x'] } } } as never)).toThrow();
+  });
+
+  it('a release stored before the copy group existed still loads, but a missing rule group does not', () => {
+    const { copy: _copy, ...old } = structuredClone(DEFAULT_CONFIG);
+    expect(() => validateConfig(old)).toThrow(/copy/);
+    expect(validateStoredConfig(old).copy).toEqual(DEFAULT_CONFIG.copy);
+    const { credits: _credits, ...noCredits } = structuredClone(DEFAULT_CONFIG);
+    expect(() => validateStoredConfig(noCredits)).toThrow(/credits/);
   });
 
   it('retired §19.7 keys are refused, not ignored', () => {

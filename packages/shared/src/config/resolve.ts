@@ -63,6 +63,22 @@ export function validateConfig(candidate: unknown): GameConfig {
   return r.data;
 }
 
+/**
+ * Groups added after releases were already published, and only ever read for display. A stored release that
+ * predates one of them gets the default for that group when it is loaded, so publishing a new app version never
+ * takes the API down on an old snapshot. Anything that touches scoring, money or eligibility must never be listed
+ * here: a missing rule group still fails validation.
+ */
+export const ADDITIVE_DISPLAY_GROUPS = ['copy'] as const satisfies readonly (keyof GameConfig)[];
+
+/** Validate a config snapshot read back from a stored release (see {@link ADDITIVE_DISPLAY_GROUPS}). */
+export function validateStoredConfig(candidate: unknown): GameConfig {
+  if (!isPlainObject(candidate)) return validateConfig(candidate);
+  const filled: Record<string, unknown> = { ...candidate };
+  for (const g of ADDITIVE_DISPLAY_GROUPS) if (filled[g] === undefined) filled[g] = structuredClone(DEFAULT_CONFIG[g]);
+  return validateConfig(filled);
+}
+
 export interface OverrideLayer {
   scope: string; // e.g. "region:TW", "topic:<uuid>", "mode:RANKED"
   patch: DeepPartial<GameConfig>;
@@ -121,6 +137,7 @@ export function publicConfig(c: GameConfig, version: string) {
     resources: c.resources,
     ui: c.ui,
     presentation: c.presentation,
+    copy: c.copy,
     emotes: { cooldownMs: c.emotes.cooldownMs, perMatchCap: c.emotes.perMatchCap, ids: c.emotes.defaultIds },
     classic: {
       initialLives: c.classic.initialLives,

@@ -189,7 +189,7 @@ export function QuestionView({
           />
           <View style={styles.answerActions}>
             <Button
-              label="交卷"
+              label="送出"
               icon="check"
               compact
               onPress={() => text.trim() && onAnswerText(text, false)}

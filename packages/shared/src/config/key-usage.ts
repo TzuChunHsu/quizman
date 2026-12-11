@@ -13,6 +13,16 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const DYNAMIC = new Set([
+  // copy.feedback.<category>: read as deck.feedback[category] (apps/mobile/src/lib/feedback-copy.logic.ts)
+  'correct',
+  'wrong',
+  'streak',
+  'fever',
+  'clear',
+  'win',
+  'lose',
+  'draw',
+  'achievement',
   'CLASSIC',
   'TOPIC',
   'ROOM',

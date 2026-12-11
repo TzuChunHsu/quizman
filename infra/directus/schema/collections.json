@@ -1520,6 +1520,10 @@
                 "value": "presentation"
               },
               {
+                "text": "copy",
+                "value": "copy"
+              },
+              {
                 "text": "ops",
                 "value": "ops"
               }

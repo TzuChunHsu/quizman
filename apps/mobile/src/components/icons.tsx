@@ -48,9 +48,13 @@ export type IconName =
   | 'trash'
   | 'chat'
   | 'logout'
-  | 'info';
+  | 'info'
+  | 'home'
+  | 'mail';
 
 const strokes: Record<IconName, string> = {
+  home: 'M3.5 11.5 12 4.5l8.5 7M6 10v10h12V10M10 20v-5.5h4V20',
+  mail: 'M3.5 6h17v12.5h-17zM3.8 6.5 12 13l8.2-6.5',
   school: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5M12 5V2.5h3',
   book: 'M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0v-14ZM12 5.5c2.5-1.5 5.5-1.5 8 0v14c-2.5-1.5-5.5-1.5-8 0',
   buzzer: 'M5 17h14v3H5zM7 17v-3a5 5 0 0 1 10 0v3M12 4v2M5.5 6.5 7 8M18.5 6.5 17 8',

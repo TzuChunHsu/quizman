@@ -16,7 +16,10 @@ const mascot = require('../../assets/brand/mascot-256.png');
 
 // ---------------------------------------------------------------- surfaces
 
-/** Classroom chalkboard: the surface for game content (questions, scoreboards). Navy frame, chalk tray. */
+/**
+ * The game stage: the surface for game content (questions, scoreboards, the home sign). Night blue with a row of
+ * sign-yellow bulbs along the top, like a quiz-show set or a night-market light box. (Named Chalkboard for history.)
+ */
 export function Chalkboard({
   title,
   subtitle,
@@ -31,6 +34,11 @@ export function Chalkboard({
   const fSub = useFont(font.small + 1, 20);
   return (
     <View style={s.boardFrame}>
+      <View style={s.bulbs} pointerEvents="none">
+        {BULBS.map((i) => (
+          <View key={i} style={s.bulb} />
+        ))}
+      </View>
       <View style={s.board}>
         {(title || right) && (
           <View style={s.boardHead}>
@@ -47,13 +55,11 @@ export function Chalkboard({
         {subtitle ? <Text style={[s.boardSub, fSub]}>{subtitle}</Text> : null}
         {children}
       </View>
-      <View style={s.chalkTray}>
-        <View style={[s.chalkStick, { backgroundColor: palette.boardText }]} />
-        <View style={[s.chalkStick, { backgroundColor: palette.chalk, width: 18 }]} />
-      </View>
     </View>
   );
 }
+
+const BULBS = Array.from({ length: 9 }, (_, i) => i);
 
 /** Chalk-coloured text for use inside a Chalkboard. */
 export function Chalk({
@@ -122,7 +128,8 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
 // ---------------------------------------------------------------- 開考 overlay
 
 /**
- * 「開考！」 stamp shown once when a run opens its first question (§19.5). Tap anywhere to skip; auto-dismisses.
+ * 「讓我考考你！」 speech bubble shown once when a run opens its first question (§19.5; the Owner's 2026-12-11 brand
+ * line replaces the old 「開考！」 stamp). Tap anywhere to skip; auto-dismisses.
  * Never delays the server deadline: it is drawn over the screen while the first question is still closed.
  */
 export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone: () => void }) {
@@ -148,7 +155,7 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
       .catch(() => false)
       .then((systemReduce) => {
         if (cancelled) return;
-        AccessibilityInfo.announceForAccessibility?.('開考');
+        AccessibilityInfo.announceForAccessibility?.('讓我考考你！');
         const reduce = systemReduce || appReduce;
         if (reduce) {
           scale.setValue(1);
@@ -171,15 +178,52 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
       style={s.overlay}
       onPress={finish}
       accessibilityRole="button"
-      accessibilityLabel="開考！點一下略過"
+      accessibilityLabel="讓我考考你！點一下略過"
       accessibilityViewIsModal
     >
       <Animated.View style={{ transform: [{ scale }], opacity, alignItems: 'center', gap: space.md }}>
+        <SpeechBubble text="讓我考考你！" size={font.hero + 4} />
         <Image source={mascot} style={s.overlayMascot} />
-        <RedStamp text="開考！" size={font.mega} rotate={-10} color={palette.white} />
       </Animated.View>
       <Text style={s.overlayHint}>點一下略過</Text>
     </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------- speech bubble
+
+/**
+ * The 「讓我考考你！」 speech bubble: the brand's one loud typographic moment (welcome, the first question of a
+ * run). White bubble, thick navy outline, a tail pointing down-left at the corgi. Friendly challenge, never a taunt.
+ */
+export function SpeechBubble({ text, size = font.hero }: { text: string; size?: number }) {
+  return (
+    <View style={s.bubbleWrap} accessibilityRole="header" accessibilityLabel={text}>
+      <View style={s.bubble}>
+        <Display size={size} color={palette.navy} style={{ letterSpacing: 1 }}>
+          {text}
+        </Display>
+      </View>
+      <View style={s.bubbleTail} />
+      <View style={s.bubbleTailFill} />
+    </View>
+  );
+}
+
+/**
+ * A one-line reaction from the corgi (config `copy.*`), shown after the server has judged or revealed. Polite live
+ * region, so screen readers hear it once without interrupting.
+ */
+export function ReactionLine({ text, tone = 'neutral' }: { text: string; tone?: 'good' | 'bad' | 'neutral' }) {
+  if (!text) return null;
+  const edge = tone === 'good' ? palette.correct : tone === 'bad' ? palette.wrong : palette.navy;
+  return (
+    <View style={s.reaction} accessibilityLiveRegion="polite" accessible accessibilityLabel={text}>
+      <Image source={mascot} style={s.reactionFace} />
+      <View style={[s.reactionBubble, { borderColor: edge }]}>
+        <Text style={[s.reactionText, { color: edge }]}>{text}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -487,11 +531,19 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
 
 const s = StyleSheet.create({
   boardFrame: {
-    backgroundColor: palette.navyDeep,
+    backgroundColor: palette.boardDeep,
     borderRadius: radius.lg,
-    padding: 5,
-    paddingBottom: 0,
+    padding: 4,
+    paddingTop: 0,
   },
+  bulbs: {
+    height: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+  },
+  bulb: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.chalk, opacity: 0.9 },
   board: {
     backgroundColor: palette.board,
     borderRadius: radius.tile,
@@ -501,14 +553,6 @@ const s = StyleSheet.create({
   },
   boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   boardSub: { color: palette.boardText, opacity: 0.85 },
-  chalkTray: {
-    height: 12,
-    flexDirection: 'row',
-    gap: space.sm,
-    alignItems: 'center',
-    paddingHorizontal: space.xl,
-  },
-  chalkStick: { width: 28, height: 5, borderRadius: 3 },
   chalkText: { color: palette.boardText },
   sheet: {
     backgroundColor: palette.white,
@@ -542,10 +586,53 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(155,23,23,0.92)',
+    backgroundColor: 'rgba(17,26,58,0.94)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.lg,
+  },
+  bubbleWrap: { alignItems: 'center', paddingBottom: 14 },
+  reaction: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  reactionFace: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: palette.corgi },
+  reactionBubble: {
+    flexShrink: 1,
+    backgroundColor: palette.white,
+    borderWidth: 2,
+    borderRadius: radius.lg,
+    borderBottomLeftRadius: radius.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs + 2,
+  },
+  reactionText: { fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  bubble: {
+    backgroundColor: palette.white,
+    borderWidth: 4,
+    borderColor: palette.navy,
+    borderRadius: radius.sheet,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.md,
+    transform: [{ rotate: '-2deg' }],
+  },
+  bubbleTail: {
+    position: 'absolute',
+    bottom: 2,
+    left: '32%',
+    width: 26,
+    height: 26,
+    backgroundColor: palette.white,
+    borderColor: palette.navy,
+    borderRightWidth: 4,
+    borderBottomWidth: 4,
+    transform: [{ rotate: '40deg' }],
+  },
+  bubbleTailFill: {
+    position: 'absolute',
+    bottom: 16,
+    left: '31%',
+    width: 34,
+    height: 10,
+    backgroundColor: palette.white,
+    transform: [{ rotate: '-2deg' }],
   },
   overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
   overlayHint: { color: palette.white, opacity: 0.85, fontSize: font.small },

@@ -5,3 +5,6 @@ docs/CONFIG_REGISTRY.md
 docs/CONFIGURATION_MATRIX.md
 reports/
 .local-dev/
+
+# Owner-provided specifications are preserved byte for byte
+docs/specifications/

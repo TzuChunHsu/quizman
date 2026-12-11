@@ -247,7 +247,7 @@ export default function Topics() {
               cost={pending.quote.cost}
               left={pending.quote.balance.free + pending.quote.balance.reserve - pending.quote.cost}
             />
-            <Button label="確認開考" icon="buzzer" busy={busy === 'confirm'} onPress={() => void confirm()} />
+            <Button label="確認開始" icon="buzzer" busy={busy === 'confirm'} onPress={() => void confirm()} />
             <Button label="換一個難度" kind="quiet" onPress={() => setPending(null)} />
           </>
         )}
