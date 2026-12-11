@@ -74,6 +74,21 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     await root.unsafe(`SELECT pg_advisory_unlock(7071107)`);
     await root.end();
   }
+  return harnessFor(db, name, admin, opts);
+}
+
+/** A harness on a database another process already created with setup() (bench/load.ts worker processes). */
+export async function attach(name: string, opts: { start?: number; overrides?: Partial<Deps> } = {}) {
+  const db = `ka_test_${name}`.replace(/[^a-z0-9_]/g, '_');
+  return harnessFor(db, name, connect({ url: withDb(ADMIN_URL, db), max: 2 }), opts);
+}
+
+function harnessFor(
+  db: string,
+  name: string,
+  admin: Sql,
+  opts: { start?: number; overrides?: Partial<Deps> },
+): Harness {
   const apiUrl = new URL(withDb(ADMIN_URL, db));
   apiUrl.username = 'quizman_api';
   apiUrl.password = 'quizman_api_test';

@@ -15,7 +15,8 @@
     "deploy:test": "node ../../tools/deploy/deploy.mjs test",
     "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main",
     "bench:solo": "tsx bench/solo-ops.ts",
-    "bench:leaderboard": "tsx bench/leaderboard.ts"
+    "bench:leaderboard": "tsx bench/leaderboard.ts",
+    "bench:load": "tsx bench/load.ts"
   },
   "dependencies": {
     "@ka/db": "workspace:*",
