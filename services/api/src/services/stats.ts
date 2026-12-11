@@ -1,0 +1,203 @@
+/**
+ * Server-authoritative player statistics, achievements and milestones (handoff D, NEW-PROF-01..05).
+ *
+ * - recordStats() runs inside the settlement transaction of a solo run or a match. stat_events makes it idempotent:
+ *   a replayed settlement, retry or backfilled run never counts twice.
+ * - Only finished, settled solo runs and COMPLETED matches count. Cancelled runs, aborted / no-contest matches and room
+ *   leavers do not. A ranked leaver counts as a game and a loss, as the rating does.
+ * - evaluateAwards() unlocks achievements and milestone tiers whose whitelisted condition is met. The primary key
+ *   (user_id, award_id) is the grant key. Rewards are not granted (definitions carry reward: null pending approval).
+ * - Accuracy and win rate are derived on read; with no questions or games they are null ("no record"), never 0.
+ */
+import type { AnySql, TxSql } from '@ka/db';
+import {
+  ACHIEVEMENTS,
+  MILESTONES,
+  milestoneAwardId,
+  type AchievementDef,
+  type Metric,
+  type StatScope,
+} from '@ka/shared';
+
+export interface StatDelta {
+  userId: string;
+  /** dedup key: 'run:<runId>' or 'match:<matchId>:<userId>' */
+  eventKey: string;
+  mode: 'CLASSIC' | 'TOPIC' | 'RANKED' | 'ROOM';
+  answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
+  questions: number;
+  correct: number;
+  outcome?: 'WIN' | 'LOSS' | 'DRAW' | null;
+  score?: number | null;
+  levels?: number | null;
+  playMs?: number;
+}
+
+interface StatRow {
+  scope: string;
+  games: number;
+  questions: number;
+  correct: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  best_score: string | number | null;
+  best_levels: number | null;
+  play_ms: string | number;
+}
+
+/** Apply one settled game to the ALL, mode and mode:answerMode rows. Returns award ids newly unlocked. */
+export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise<string[]> {
+  const first = await tx`
+    INSERT INTO game.stat_events (event_key, user_id, applied_at) VALUES (${d.eventKey}, ${d.userId}, ${new Date(now)})
+    ON CONFLICT DO NOTHING RETURNING event_key`;
+  if (first.length === 0) return [];
+  const correct = Math.min(Math.max(0, d.correct), Math.max(0, d.questions));
+  const questions = Math.max(0, d.questions);
+  const w = d.outcome === 'WIN' ? 1 : 0;
+  const l = d.outcome === 'LOSS' ? 1 : 0;
+  const dr = d.outcome === 'DRAW' ? 1 : 0;
+  const playMs = Math.max(0, Math.round(d.playMs ?? 0));
+  for (const scope of ['ALL', d.mode, `${d.mode}:${d.answerMode}`]) {
+    await tx`
+      INSERT INTO game.player_stats AS s (user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, play_ms, updated_at)
+      VALUES (${d.userId}, ${scope}, 1, ${questions}, ${correct}, ${w}, ${l}, ${dr}, ${d.score ?? null}, ${d.levels ?? null}, ${playMs}, ${new Date(now)})
+      ON CONFLICT (user_id, scope) DO UPDATE SET
+        games = s.games + 1,
+        questions = s.questions + EXCLUDED.questions,
+        correct = s.correct + EXCLUDED.correct,
+        wins = s.wins + EXCLUDED.wins,
+        losses = s.losses + EXCLUDED.losses,
+        draws = s.draws + EXCLUDED.draws,
+        best_score = greatest(s.best_score, EXCLUDED.best_score),
+        best_levels = greatest(s.best_levels, EXCLUDED.best_levels),
+        play_ms = s.play_ms + EXCLUDED.play_ms,
+        updated_at = EXCLUDED.updated_at`;
+  }
+  return evaluateAwards(tx, d.userId, now, d.eventKey);
+}
+
+const COLUMN: Record<Exclude<Metric, 'threeStarTiers'>, keyof StatRow> = {
+  games: 'games',
+  questions: 'questions',
+  correct: 'correct',
+  wins: 'wins',
+  bestScore: 'best_score',
+  bestLevels: 'best_levels',
+};
+
+/** Read every metric the definitions use, in two bounded queries. */
+export async function metricReader(sql: AnySql, userId: string) {
+  const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId}`;
+  const byScope = new Map(rows.map((r) => [r.scope, r]));
+  const stars = await sql<{ scope: string; n: number }[]>`
+    SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
+    FROM game.topic_progress WHERE user_id = ${userId} AND best_stars = 3 GROUP BY answer_mode`;
+  const starBy = new Map(stars.map((s) => [s.scope, s.n]));
+  const starTotal = stars.reduce((n, s) => n + s.n, 0);
+  return (metric: Metric, scope: StatScope): number => {
+    if (metric === 'threeStarTiers') return scope === 'ALL' || scope === 'TOPIC' ? starTotal : (starBy.get(scope) ?? 0);
+    const v = byScope.get(scope)?.[COLUMN[metric]];
+    return v === null || v === undefined ? 0 : Number(v);
+  };
+}
+
+export async function evaluateAwards(tx: TxSql, userId: string, now: number, source: string | null) {
+  const read = await metricReader(tx, userId);
+  const have = new Set(
+    (await tx<{ award_id: string }[]>`SELECT award_id FROM game.player_awards WHERE user_id = ${userId}`).map(
+      (r) => r.award_id,
+    ),
+  );
+  const unlocked: string[] = [];
+  const grant = async (id: string, kind: 'ACHIEVEMENT' | 'MILESTONE', version: number) => {
+    const r = await tx`
+      INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at, source_event)
+      VALUES (${userId}, ${id}, ${kind}, ${version}, ${new Date(now)}, ${source}) ON CONFLICT DO NOTHING RETURNING award_id`;
+    if (r.length) unlocked.push(id);
+  };
+  for (const a of ACHIEVEMENTS)
+    if (!have.has(a.id) && read(a.condition.metric, a.condition.scope) >= a.condition.target)
+      await grant(a.id, 'ACHIEVEMENT', a.version);
+  for (const m of MILESTONES) {
+    const v = read(m.metric, m.scope);
+    for (let i = 0; i < m.tiers.length; i++) {
+      const id = milestoneAwardId(m.id, i);
+      if (!have.has(id) && v >= m.tiers[i]!) await grant(id, 'MILESTONE', m.version);
+    }
+  }
+  return unlocked;
+}
+
+const ratio = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);
+
+/** Player-facing stats DTO: one entry per scope that has a record. */
+export async function statsView(sql: AnySql, userId: string) {
+  const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId} ORDER BY scope`;
+  const read = await metricReader(sql, userId);
+  return {
+    scopes: rows.map((r) => {
+      const pvp = r.scope.startsWith('RANKED');
+      const decided = r.wins + r.losses + r.draws;
+      return {
+        scope: r.scope,
+        games: r.games,
+        questions: r.questions,
+        correct: r.correct,
+        accuracyPct: ratio(r.correct, r.questions),
+        playMinutes: Math.floor(Number(r.play_ms) / 60_000),
+        bestScore: r.best_score === null ? null : Number(r.best_score),
+        bestLevels: r.best_levels,
+        ...(pvp ? { wins: r.wins, losses: r.losses, draws: r.draws, winRatePct: ratio(r.wins, decided) } : {}),
+      };
+    }),
+    threeStarTiers: read('threeStarTiers', 'ALL'),
+  };
+}
+
+function achievementDto(a: AchievementDef, value: number, unlockedAt: Date | undefined) {
+  const unlocked = !!unlockedAt;
+  const secret = a.hidden && !unlocked;
+  return {
+    id: a.id,
+    category: a.category,
+    rarity: a.rarity,
+    hidden: a.hidden,
+    title: secret ? '???' : a.title,
+    description: secret ? '繼續遊玩來解鎖這個隱藏成就。' : a.description,
+    iconAssetId: secret ? '' : a.iconAssetId,
+    state: unlocked ? 'UNLOCKED' : value > 0 ? 'IN_PROGRESS' : 'LOCKED',
+    progress: secret ? null : { value: Math.min(value, a.condition.target), target: a.condition.target },
+    unlockedAt: unlockedAt?.toISOString() ?? null,
+  };
+}
+
+/** Achievements and milestones for the profile: progress, unlock time, next milestone tier. */
+export async function awardsView(sql: AnySql, userId: string) {
+  const read = await metricReader(sql, userId);
+  const rows = await sql<{ award_id: string; unlocked_at: Date }[]>`
+    SELECT award_id, unlocked_at FROM game.player_awards WHERE user_id = ${userId}`;
+  const at = new Map(rows.map((r) => [r.award_id, r.unlocked_at]));
+  const achievements = ACHIEVEMENTS.map((a) =>
+    achievementDto(a, read(a.condition.metric, a.condition.scope), at.get(a.id)),
+  );
+  const milestones = MILESTONES.map((m) => {
+    const value = read(m.metric, m.scope);
+    const reached = m.tiers.filter((_, i) => at.has(milestoneAwardId(m.id, i))).length;
+    const next = m.tiers[reached];
+    return {
+      id: m.id,
+      title: m.title,
+      value,
+      tiersReached: reached,
+      tiers: m.tiers,
+      next: next === undefined ? null : { tier: reached + 1, target: next, remaining: Math.max(0, next - value) },
+    };
+  });
+  return {
+    achievements,
+    unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
+    total: achievements.length,
+    milestones,
+  };
+}

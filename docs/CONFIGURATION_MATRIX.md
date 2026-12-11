@@ -73,7 +73,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). S
 | `topic.firstThreeStarCoins.HARD` | `75` | integer 0…1000 | ka_config#topic | Content/Finance | new ruleset/board version | server+app: topic.ts, solo.ts, [runId].tsx | READ |
 | `topic.enabledAnswerModesDefault.MULTIPLE_CHOICE` | `true` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | — | NOT READ (KI-CFG-01) |
 | `topic.enabledAnswerModesDefault.TEXT_ENTRY` | `false` | boolean | ka_config#topic | Content/Finance | new ruleset/board version | — | NOT READ (KI-CFG-01) |
-| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +20 | READ |
+| `pvp.mc.answerMode` | `"MULTIPLE_CHOICE"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +21 | READ |
 | `pvp.mc.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.mc.answerTimeMs` | `15000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.mc.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -84,7 +84,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). S
 | `pvp.mc.climaxTenths` | `[15,20]` | array len 0…3 of integer 10…20 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts, room-core.ts | READ |
 | `pvp.mc.climaxAppliesTo` | `"BASE_AND_SPEED"` | BASE_AND_SPEED / BASE_ONLY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: pvp.ts | READ |
 | `pvp.mc.speedEnabled` | `true` | boolean | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, room-core.ts, [roomId].tsx +1 | READ |
-| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +20 | READ |
+| `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, player.ts +21 | READ |
 | `pvp.text.questionCount` | `10` | number | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, player.ts, content.ts +12 | READ |
 | `pvp.text.answerTimeMs` | `20000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +2 | READ |
 | `pvp.text.baseScore` | `1000` | integer 1…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, campus.logic.ts | READ |
@@ -142,7 +142,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +5 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +6 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -172,7 +172,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). S
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts | READ |
-| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, config.ts | READ |
+| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +1 | READ |
 | `credits.freeCap` | `5` | integer 1…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, index.tsx, credits.tsx | READ |
 | `credits.initial` | `5` | integer 0…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |

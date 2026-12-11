@@ -1,0 +1,42 @@
+# Player statistics (handoff D, NEW-PROF-01/02)
+
+Server-authoritative. The client never sends statistics; it reads `GET /v1/me/stats`.
+
+## Source of truth
+
+| Table               | Purpose                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `game.player_stats` | One row per `(user_id, scope)`. Counters only: games, questions, correct, wins, losses, draws, best score, best levels, play time. |
+| `game.stat_events`  | One row per counted settlement (`run:<runId>`, `match:<matchId>:<userId>`). Makes the projection idempotent.                       |
+
+`services/api/src/services/stats.ts` `recordStats()` runs inside the same transaction that settles a solo run
+(`solo.ts settle()`) or a match (`settlement.ts`). If that transaction rolls back, the statistics roll back with it.
+
+Scopes: `ALL`, a mode (`CLASSIC`, `TOPIC`, `RANKED`, `ROOM`), or mode × answer mode (`TOPIC:TEXT_ENTRY`, …).
+
+## What counts (denominators)
+
+| Game                                     | Counts as a game                            | Questions / correct                           | W/L/D                             |
+| ---------------------------------------- | ------------------------------------------- | --------------------------------------------- | --------------------------------- |
+| Solo run, `FINISHED` and settled         | yes                                         | answered questions, incl. timeouts and passes | –                                 |
+| Solo run cancelled or never finished     | no                                          | no                                            | –                                 |
+| Ranked match `COMPLETED`                 | yes, also for a leaver (as the rating does) | questions the player answered                 | win / loss / draw from the result |
+| Room match `COMPLETED`, player stayed    | yes                                         | as ranked                                     | none (rooms rank, they don't win) |
+| Room leaver, aborted or no-contest match | no                                          | no                                            | –                                 |
+
+- Accuracy = correct ÷ questions; win rate = wins ÷ (wins + losses + draws). Both are computed on read and are
+  `null` when the denominator is 0, so the app shows "no record" rather than 0 %.
+- A replayed or retried settlement inserts nothing (dedup on `stat_events`).
+- Void / cheat handling: a match an admin later voids is not yet subtracted. When the void flow lands (handoff E),
+  it must write a negative delta keyed `void:<matchId>:<userId>`. Recorded as an open item in `KNOWN_ISSUES.md`.
+
+## Backfill
+
+Migration `0013_player_stats_awards.sql` rebuilds the table from finished solo runs and completed matches with the
+same rules and fills `stat_events`, so settlements that happen after the migration are not counted twice.
+`services/api/test/stats.db.test.ts` checks that the backfill SQL reproduces the live projection.
+
+## API
+
+`GET /v1/me/stats` → `{ scopes: [{ scope, games, questions, correct, accuracyPct, wins, losses, draws, winRatePct,
+bestScore, bestLevels, playMinutes }], threeStarTiers }`. An account with no finished games gets `scopes: []`.

@@ -11,6 +11,7 @@ import { completeMatchLocks } from './activity-lock';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
 import { awardMatchCoins, grantXp } from './rewards';
+import { recordStats } from './stats';
 
 export async function activeSeason(
   sql: Sql | TxSql,
@@ -115,6 +116,19 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           const rank = ranked.find((x) => x.userId === p.userId)!.rank;
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
                    VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted})`;
+          const awardsUnlocked = await recordStats(
+            tx,
+            {
+              userId: p.userId,
+              eventKey: `match:${req.matchId}:${p.userId}`,
+              mode: 'RANKED',
+              answerMode: req.answerMode,
+              questions: p.abandoned ? Math.min(p.correct, req.questionCount) : req.questionCount,
+              correct: p.correct,
+              outcome: out,
+            },
+            now,
+          );
           results.push({
             userId: p.userId,
             outcome: out,
@@ -123,6 +137,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             delta,
             coins: granted,
             xp: xp.granted,
+            ...(awardsUnlocked.length ? { awardsUnlocked } : {}),
           });
         }
       } else {
@@ -177,7 +192,29 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         }
         await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
                  VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, NULL, ${p.abandoned}, ${isValid}, ${coins}, ${xpGranted})`;
-        results.push({ userId: p.userId, rank, coins, xp: xpGranted, validForReward: isValid });
+        const awardsUnlocked =
+          completed && !p.abandoned
+            ? await recordStats(
+                tx,
+                {
+                  userId: p.userId,
+                  eventKey: `match:${req.matchId}:${p.userId}`,
+                  mode: 'ROOM',
+                  answerMode: req.answerMode,
+                  questions: req.questionCount,
+                  correct: p.correct,
+                },
+                now,
+              )
+            : [];
+        results.push({
+          userId: p.userId,
+          rank,
+          coins,
+          xp: xpGranted,
+          validForReward: isValid,
+          ...(awardsUnlocked.length ? { awardsUnlocked } : {}),
+        });
       }
     }
     await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('match', ${req.matchId}, 'UPSERT', ${tx.json({ kind: req.kind, answerMode: req.answerMode, status: req.status, players: req.players.length } as never)})`;

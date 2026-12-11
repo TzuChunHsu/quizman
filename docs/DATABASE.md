@@ -25,7 +25,8 @@ runtime role `ka_api`.
 - **game**: `profiles`, `solo_runs` (revision, deadlines, stored `settlement` reward breakdown), `solo_question_plan`, `solo_answers`,
   `question_exposures`, `topic_progress`, `topic_rewards`, `personal_bests`, `level_claims`, `seasons`, `ratings`,
   `rating_history`, `matches`, `match_players`, `match_plans`, `activity_reservations` (one active activity per user),
-  `rooms` (code unique, invite hash), `reports`, `blocks`.
+  `rooms` (code unique, invite hash), `reports`, `blocks`; `player_stats`, `stat_events`, `player_awards`
+  (server-side statistics, achievements and milestones, migration 0013, see [PLAYER_STATISTICS.md](PLAYER_STATISTICS.md)).
 - **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
   `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,

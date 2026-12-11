@@ -1,0 +1,189 @@
+/**
+ * Player statistics, achievements and milestones (handoff D, NEW-PROF-01/03/04/05).
+ * Server-side projection in the settlement transaction, idempotent per settlement, no rewards before approval,
+ * hidden achievements masked, backfill SQL agrees with the live projection.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recordStats } from '../src/services/stats';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+let topicId: string;
+beforeAll(async () => {
+  h = await setup('stats');
+  const r = await publishSynthetic(h, { releaseId: 'r-stats-1', seq: 1 });
+  topicId = r.manifest.topics[0]!.topicId;
+});
+afterAll(async () => h?.close());
+
+async function topicRun(tok: string, answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY', rightCount: number) {
+  const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+    token: tok,
+    body: { mode: 'TOPIC', answerMode, topicId, difficulty: 'EASY' },
+  });
+  const r = await call(h, 'POST', '/v1/solo/runs', {
+    token: tok,
+    body: { quoteId: q.body.data.quoteId },
+    idem: idemKey('c'),
+  });
+  expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+  let run = r.body.data.run;
+  let settlement: Record<string, unknown> | null = null;
+  for (let i = 0; i < 10; i++) {
+    const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+    });
+    const qu = n.body.data.question;
+    const right = i < rightCount;
+    const code = /測試題 (\d+)/.exec(qu.promptText ?? '')![1]!;
+    const sub =
+      answerMode === 'MULTIPLE_CHOICE'
+        ? { answerMode, optionId: right ? 'a' : 'b' }
+        : { answerMode, action: 'SUBMIT', answerText: right ? `代號${code}` : '錯誤答案' };
+    const a = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+      token: tok,
+      body: {
+        questionId: qu.questionId,
+        variantId: qu.variantId,
+        requestId: idemKey('a'),
+        expectedRevision: n.body.data.run.revision,
+        ...sub,
+      },
+    });
+    expect(a.status, JSON.stringify(a.body.error)).toBe(200);
+    run = a.body.data.run;
+    settlement = a.body.data.settlement ?? settlement;
+  }
+  expect(run.state).toBe('FINISHED');
+  return { run, settlement };
+}
+
+describe('player stats and awards', () => {
+  it('a finished run updates ALL, mode and mode:answer rows and unlocks achievements once', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    const empty = await call(h, 'GET', '/v1/me/stats', { token: tok });
+    expect(empty.body.data).toEqual({ scopes: [], threeStarTiers: 0 });
+
+    const { run, settlement } = await topicRun(tok, 'MULTIPLE_CHOICE', 10);
+    expect(settlement!.awardsUnlocked).toEqual(
+      expect.arrayContaining(['first_exam', 'first_ten_right', 'three_star_1']),
+    );
+
+    const stats = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
+    const all = stats.scopes.find((s: { scope: string }) => s.scope === 'ALL');
+    expect(all).toMatchObject({ games: 1, questions: 10, correct: 10, accuracyPct: 100, bestScore: null });
+    expect(stats.scopes.map((s: { scope: string }) => s.scope).sort()).toEqual([
+      'ALL',
+      'TOPIC',
+      'TOPIC:MULTIPLE_CHOICE',
+    ]);
+    expect(stats.threeStarTiers).toBe(1);
+
+    // a replayed settlement never counts twice
+    await h.api.begin(async (tx) =>
+      expect(
+        await recordStats(
+          tx,
+          {
+            userId: user,
+            eventKey: `run:${run.runId}`,
+            mode: 'TOPIC',
+            answerMode: 'MULTIPLE_CHOICE',
+            questions: 10,
+            correct: 10,
+          },
+          h.clock.now(),
+        ),
+      ).toEqual([]),
+    );
+    const again = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
+    expect(again).toEqual(stats);
+
+    // no wallet effect: achievement rewards stay off until approved
+    const ledger = await h.admin<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.ledger WHERE user_id = ${user} AND source_type ILIKE '%ACHIEVEMENT%'`;
+    expect(ledger[0]!.n).toBe(0);
+  });
+
+  it('shows progress, masks hidden achievements and reports the next milestone tier', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    await topicRun(tok, 'TEXT_ENTRY', 4);
+    const v = (await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data;
+    const byId = new Map(v.achievements.map((a: { id: string }) => [a.id, a]));
+    expect(byId.get('first_exam')).toMatchObject({ state: 'UNLOCKED' });
+    expect(byId.get('first_ten_right')).toMatchObject({ state: 'IN_PROGRESS', progress: { value: 4, target: 10 } });
+    expect(byId.get('ranked_first_win')).toMatchObject({ state: 'LOCKED', progress: { value: 0, target: 1 } });
+    expect(byId.get('classic_level_20')).toMatchObject({ title: '???', progress: null, hidden: true });
+    const answered = v.milestones.find((m: { id: string }) => m.id === 'answered');
+    expect(answered).toMatchObject({ value: 10, tiersReached: 0, next: { tier: 1, target: 100, remaining: 90 } });
+    const stats = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
+    expect(stats.scopes.find((s: { scope: string }) => s.scope === 'TOPIC:TEXT_ENTRY')).toMatchObject({
+      questions: 10,
+      correct: 4,
+      accuracyPct: 40,
+    });
+  });
+
+  it('ranked games keep W/L/D and win rate; milestone tiers are reached once', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const outcomes = ['WIN', 'LOSS', 'DRAW', 'WIN'] as const;
+    for (let i = 0; i < 12; i++) {
+      await h.api.begin((tx) =>
+        recordStats(
+          tx,
+          {
+            userId: user,
+            eventKey: `match:m-${i}:${user}`,
+            mode: 'RANKED',
+            answerMode: 'MULTIPLE_CHOICE',
+            questions: 10,
+            correct: 6,
+            outcome: outcomes[i % 4],
+          },
+          h.clock.now(),
+        ),
+      );
+    }
+    const stats = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
+    expect(stats.scopes.find((s: { scope: string }) => s.scope === 'RANKED')).toMatchObject({
+      games: 12,
+      wins: 6,
+      losses: 3,
+      draws: 3,
+      winRatePct: 50,
+    });
+    const awards = await h.admin<{ award_id: string }[]>`
+      SELECT award_id FROM game.player_awards WHERE user_id = ${user} ORDER BY award_id`;
+    expect(awards.map((a) => a.award_id)).toEqual(
+      expect.arrayContaining(['ms:answered:1', 'ms:exams:1', 'ms:ranked:1', 'ms:right:1', 'ranked_first_win']),
+    );
+    expect(awards.filter((a) => a.award_id === 'ms:answered:1')).toHaveLength(1);
+  });
+
+  it('the migration backfill reproduces the live projection', async () => {
+    const live =
+      await h.admin`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels
+                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
+    const sqlText = readFileSync(join(__dirname, '../../../supabase/migrations/0013_player_stats_awards.sql'), 'utf8');
+    const backfill = sqlText.slice(sqlText.indexOf('WITH runs AS'));
+    await h.admin
+      .begin(async (tx) => {
+        await tx`DELETE FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs)`;
+        await tx`DELETE FROM game.stat_events`;
+        await tx.unsafe(backfill.replace(/INSERT INTO game\.stat_events[\s\S]*$/, ''));
+        const rebuilt =
+          await tx`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels
+                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
+        expect(rebuilt).toEqual(live);
+        throw new Error('rollback');
+      })
+      .catch((e) => expect((e as Error).message).toBe('rollback'));
+  });
+});

@@ -36,6 +36,7 @@ import { loadActiveConfig } from '../services/config-provider';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
+import { awardsView, statsView } from '../services/stats';
 import {
   assertActive,
   assertRegistered,
@@ -140,6 +141,17 @@ export function playerRoutes() {
     const d = c.get('deps');
     await body(c, z.strictObject({ confirm: z.literal('DELETE') }));
     return ok(c, await d.sql.begin((tx) => requestDeletion(tx, c.get('user').userId, d.now())));
+  });
+
+  // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.
+  r.get('/me/stats', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await statsView(d.sql, c.get('user').userId));
+  });
+
+  r.get('/me/achievements', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await awardsView(d.sql, c.get('user').userId));
   });
 
   r.get('/me/history', async (c) => {

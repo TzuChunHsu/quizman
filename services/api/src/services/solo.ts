@@ -28,6 +28,7 @@ import { creditProjection, policyFrom, refundEntry, spendForEntry } from './cred
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
+import { recordStats } from './stats';
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
@@ -261,6 +262,27 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     if (r.firstThreeStarEvent) out.threeStarRefill = await awardThreeStarRefill(tx, cfg, base, now);
     if (r.xp > 0) out.xp = (await grantXp(tx, cfg, run.user_id, r.xp, now, `topic:${run.run_id}`)).granted;
   }
+  const answered = isClassic(run)
+    ? { questions: run.engine_state.questionsAnswered, correct: run.engine_state.correctAnswers }
+    : {
+        questions: (run.engine_state as TopicEngineState).answered,
+        correct: (run.engine_state as TopicEngineState).correct,
+      };
+  const unlocked = await recordStats(
+    tx,
+    {
+      userId: run.user_id,
+      eventKey: `run:${run.run_id}`,
+      mode: run.mode,
+      answerMode: run.answer_mode,
+      ...answered,
+      score: isClassic(run) ? run.engine_state.score : null,
+      levels: isClassic(run) ? run.engine_state.levelsCleared : null,
+      playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
+    },
+    now,
+  );
+  if (unlocked.length) out.awardsUnlocked = unlocked;
   await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
