@@ -129,16 +129,16 @@ Summary: 245 keys in 24 groups; 229 statically read; 16 not read (known gaps). S
 | `ranked.schedule.MULTIPLE_CHOICE.windows` | `[]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
 | `ranked.schedule.TEXT_ENTRY.alwaysOpen` | `false` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
 | `ranked.schedule.TEXT_ENTRY.windows` | `[{"start":"20:00","end":"23:00"}]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
-| `ranked.categoryWeights.life` | `20` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.geography` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.science` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.history_culture` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.entertainment` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.sports` | `10` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.categoryWeights.technology` | `10` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.difficultyWeights.EASY` | `40` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.difficultyWeights.NORMAL` | `45` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
-| `ranked.difficultyWeights.HARD` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts | READ |
+| `ranked.categoryWeights.life` | `20` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.geography` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.science` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.history_culture` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.entertainment` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.sports` | `10` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.categoryWeights.technology` | `10` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.difficultyWeights.EASY` | `40` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.difficultyWeights.NORMAL` | `45` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
+| `ranked.difficultyWeights.HARD` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts | READ |

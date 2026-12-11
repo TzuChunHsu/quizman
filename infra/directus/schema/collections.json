@@ -379,6 +379,34 @@
         }
       },
       {
+        "field": "origin",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "note": "題目來源：只有「人工撰寫」的題目可以核准發布；AI 草稿須由編輯改寫、查證後改為人工撰寫",
+          "options": {
+            "choices": [
+              {
+                "text": "人工撰寫（HUMAN）",
+                "value": "HUMAN"
+              },
+              {
+                "text": "AI 草稿，未查證（AI_DRAFT）",
+                "value": "AI_DRAFT"
+              },
+              {
+                "text": "版面測試用（PLACEHOLDER）",
+                "value": "PLACEHOLDER"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "HUMAN"
+        }
+      },
+      {
         "field": "valid_from",
         "type": "timestamp",
         "meta": {

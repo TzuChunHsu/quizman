@@ -1,7 +1,7 @@
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
-import { approvalProblem, buildManifest, canonicalJson, sha256, signRequest } from './manifest.js';
+import { approvalProblem, buildManifest, canonicalJson, originProblem, sha256, signRequest } from './manifest.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
 import { Readable } from 'node:stream';
@@ -63,7 +63,7 @@ async function signedText(env, path) {
   return { ok: res.ok, text: await res.text() };
 }
 
-export default ({ action, init, schedule }, { services, getSchema, env, logger }) => {
+export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
 
   // ---------------------------------------------------------------- table setup on start
@@ -75,6 +75,36 @@ export default ({ action, init, schedule }, { services, getSchema, env, logger }
     setTimeout(() => {
       setupTables().catch((e) => logger.error(`ka-publish table setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
+  });
+
+  // ---------------------------------------------------------------- question origin (KI-QB-01)
+  // Only a HUMAN question can be approved. The API refuses non-HUMAN questions at publish too; this stops the save
+  // first, so one AI draft cannot fail a whole release. The error is shaped like a Directus 400 so the editor sees it.
+  const refuse = (message) =>
+    Object.assign(new Error(message), {
+      name: 'DirectusError',
+      code: 'INVALID_PAYLOAD',
+      status: 400,
+      extensions: { reason: message },
+    });
+  filter('ka_questions.items.create', (payload) => {
+    const problem = originProblem(payload);
+    if (problem) throw refuse(problem);
+    return payload;
+  });
+  filter('ka_questions.items.update', async (payload, meta, context) => {
+    if (!('origin' in payload) && !('status' in payload)) return payload;
+    const keys = meta?.keys ?? [];
+    const rows = keys.length
+      ? await new ItemsService('ka_questions', { schema: context?.schema ?? (await getSchema()) }).readMany(keys, {
+          fields: ['id', 'origin', 'status'],
+        })
+      : [];
+    for (const row of rows) {
+      const problem = originProblem({ ...row, ...payload });
+      if (problem) throw refuse(problem);
+    }
+    return payload;
   });
 
   async function setupTables() {

@@ -110,5 +110,8 @@ Review age is enforced at serving time: a question marked `volatile` (time-sensi
 and pool health until they are re-reviewed (a new `verifiedAt` keeps the version id). Publishing warns about each
 question that is already past its limit.
 
-**Known gap (KI-QB-01):** Directus `ka_questions` has no `origin` field yet, so the origin recorded in the CSV is lost
-once a draft is loaded into the CMS. Until the field exists, the reviewer step and the markers above are the controls.
+**Origin in the CMS (KI-QB-01, 2026-12-11):** Directus `ka_questions` has an `origin` field (default `HUMAN`). The CMS
+refuses to save a non-HUMAN question as `approved`, and the publish hook sends `origin` only when it is not `HUMAN`
+(so manifests of HUMAN questions hash as before). The API refuses an `AI_DRAFT` or `PLACEHOLDER` question under
+`enforce` and never accepts one as ranked-eligible, even in development. Tests: `manifest.test.js`, `unit.test.ts`.
+There is still no loader that creates CMS drafts from the import JSON; rows are entered in the CMS.

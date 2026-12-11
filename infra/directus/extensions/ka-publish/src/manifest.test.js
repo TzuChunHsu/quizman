@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approvalProblem, buildManifest, canonicalJson, derivedUuid, signRequest } from './manifest.js';
+import { approvalProblem, buildManifest, canonicalJson, derivedUuid, originProblem, signRequest } from './manifest.js';
 
 const Q = '11111111-1111-4111-8111-111111111111';
 const T = '22222222-2222-4222-8222-222222222222';
@@ -130,6 +130,31 @@ test('draft questions are excluded', () => {
   const c = cms();
   c.questions[0].status = 'draft';
   assert.equal(buildManifest(c, { release_id: 'r', seq: 1, approvals: [] }).questions.length, 0);
+});
+
+test('origin: HUMAN is not sent (same hash as before the field); other origins are sent unchanged (KI-QB-01)', () => {
+  const rel = { release_id: 'r', seq: 1, approvals: [], now: 0 };
+  const before = buildManifest(cms(), rel);
+  const human = cms();
+  human.questions[0].origin = 'HUMAN';
+  const h = buildManifest(human, rel);
+  assert.equal('origin' in h.questions[0], false);
+  assert.equal(canonicalJson(h), canonicalJson(before));
+  const draft = cms();
+  draft.questions[0].origin = 'AI_DRAFT';
+  const d = buildManifest(draft, rel).questions[0];
+  assert.equal(d.origin, 'AI_DRAFT');
+  assert.equal(d.questionVersionId, before.questions[0].questionVersionId);
+});
+
+test('only a HUMAN question can be approved in the CMS (KI-QB-01)', () => {
+  assert.equal(originProblem({ status: 'approved' }), null); // no origin yet = HUMAN (the field default)
+  assert.equal(originProblem({ origin: 'HUMAN', status: 'approved' }), null);
+  assert.equal(originProblem({ origin: 'AI_DRAFT', status: 'draft' }), null);
+  assert.equal(originProblem({ origin: 'PLACEHOLDER', status: 'in_review' }), null);
+  assert.match(originProblem({ origin: 'AI_DRAFT', status: 'approved' }), /AI_DRAFT.*不能核准/);
+  assert.match(originProblem({ origin: 'PLACEHOLDER', status: 'approved' }), /PLACEHOLDER.*不能核准/);
+  assert.match(originProblem({ origin: 'GPT', status: 'draft' }), /未知的題目來源/);
 });
 
 test('two-person rule for high-risk config', () => {

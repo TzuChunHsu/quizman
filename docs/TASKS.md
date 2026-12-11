@@ -52,7 +52,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | ------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T02A-01 | Built (local)  | 18 collections from `schema/collections.json` via `bootstrap.mjs` (verified on Directus 12.7.0); the hook applies the same plan on start (`setup.js`, not yet run in a container) |
 | T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                                                    |
-| T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)                                        |
+| T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; origin kept in the CMS and gated at approval and publish (KI-QB-01); no CMS loader  |
 | T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                                                |
 | T02A-05 | Done (local)   | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age enforced; ranked readiness checks category and difficulty quotas (KI-REV-07)   |
 | T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                                                      |
@@ -189,6 +189,7 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 7. ~~Tests the plan asks for: 100 concurrent purchases (T06-02), cross-midnight counters (T02B-05, T03-06), "change a
    timer, old run unchanged" (T01-12), pool shortage charges nothing (T03-V13-01), WS frame size (T04-10).~~ Done
    2026-12-11; T04-10 still needs a staging run.
-8. Directus `origin` field and loader that creates drafts only (KI-QB-01); typed config forms (KI-CMS-01).
+8. ~~Directus `origin` field (KI-QB-01)~~ Done 2026-12-11; a loader that creates CMS drafts only; typed config forms
+   (KI-CMS-01).
 9. Guest tutorial (KI-UX-01) and the remaining KI-CFG keys.
 10. After Owner sign-off only: merge `proposal/v15-room-rules` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.

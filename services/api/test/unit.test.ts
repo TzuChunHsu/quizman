@@ -9,7 +9,7 @@ import { webpInfo } from '../src/lib/webp';
 import { verifyWebhookAuth } from '../src/services/iap';
 import { validateRoomSettings } from '../src/services/matches';
 import { validateNickname } from '../src/services/profiles';
-import { isPlaceholderContent, validateManifest } from '../src/services/releases';
+import { isPlaceholderContent, questionContentHash, validateManifest } from '../src/services/releases';
 
 const base = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x',
@@ -127,6 +127,43 @@ describe('placeholder content gate (QUESTION_IMPORT_SPEC.md)', () => {
     const dev = await validateManifest(m, 'warn');
     expect(dev.errors.filter((e) => e.includes('placeholder'))).toEqual([]);
     expect(dev.warnings.some((w) => w.includes('development only'))).toBe(true);
+  });
+});
+
+describe('question origin gate (KI-QB-01)', () => {
+  type M = Parameters<typeof validateManifest>[0];
+  const withOrigin = (origin: 'AI_DRAFT' | 'PLACEHOLDER', ranked: boolean) => {
+    const m = syntheticManifest({ releaseId: 'r-origin', seq: 1 }) as M;
+    const q = m.questions[0]!;
+    q.origin = origin;
+    for (const v of q.variants) v.rankedEligible = ranked;
+    return { m, id: q.questionId };
+  };
+  const mine = (list: string[], id: string) => list.filter((x) => x.includes(id) && x.includes('origin'));
+
+  it('refuses an AI draft or placeholder in staging/production and only warns in dev', async () => {
+    for (const origin of ['AI_DRAFT', 'PLACEHOLDER'] as const) {
+      const { m, id } = withOrigin(origin, false);
+      expect(mine((await validateManifest(m, 'enforce')).errors, id)).toEqual([
+        `question ${id}: origin ${origin} (not written and checked by an editor) cannot be published`,
+      ]);
+      const dev = await validateManifest(m, 'warn');
+      expect(mine(dev.errors, id)).toEqual([]);
+      expect(mine(dev.warnings, id)).toHaveLength(1);
+    }
+  });
+
+  it('never lets a non-HUMAN question be ranked-eligible, not even in dev', async () => {
+    const { m, id } = withOrigin('AI_DRAFT', true);
+    expect(mine((await validateManifest(m, 'warn')).errors, id)).toEqual([
+      `question ${id}: origin AI_DRAFT (not written and checked by an editor) can never be ranked-eligible`,
+    ]);
+  });
+
+  it('an explicit HUMAN origin is the same content as no origin (same version hash)', async () => {
+    const m = syntheticManifest({ releaseId: 'r-origin-h', seq: 1 }) as M;
+    const q = m.questions[0]!;
+    expect(await questionContentHash({ ...q, origin: 'HUMAN' })).toBe(await questionContentHash(q));
   });
 });
 

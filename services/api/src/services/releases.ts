@@ -57,6 +57,8 @@ const QuestionZ = z.strictObject({
   reviewer: z.string().min(1).max(100),
   /** Time-sensitive fact: re-verified on pool.verificationDays.volatile instead of .stable (KI-CFG-06). */
   volatile: z.boolean().optional(),
+  /** Who wrote it (QUESTION_IMPORT_SPEC.md origin rules); absent means HUMAN. Only HUMAN may reach players (KI-QB-01). */
+  origin: z.enum(['HUMAN', 'AI_DRAFT', 'PLACEHOLDER']).optional(),
   validFrom: z.string().optional(),
   validTo: z.string().optional(),
   prompts: z
@@ -361,6 +363,12 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
           `question ${q.questionId}: verified ${Math.floor(ageDays)} days ago (limit ${maxDays}); not served until re-reviewed`,
         );
     }
+    if (q.origin && q.origin !== 'HUMAN') {
+      const msg = `question ${q.questionId}: origin ${q.origin} (not written and checked by an editor)`;
+      if (q.variants.some((v) => v.rankedEligible)) errors.push(`${msg} can never be ranked-eligible`);
+      if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
+      else warnings.push(`${msg}; development only`);
+    }
     if (isPlaceholderContent(q)) {
       const msg = `question ${q.questionId}: placeholder or synthetic content (licence/reviewer/text marker)`;
       if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
@@ -491,7 +499,7 @@ export async function questionContentHash(
   q: Manifest['questions'][number],
   config?: Pick<GameConfig, 'text'> | null,
 ): Promise<string> {
-  const { verifiedAt: _v, reviewer: _r, validFrom: _f, validTo: _t, volatile: _vo, ...content } = q;
+  const { verifiedAt: _v, reviewer: _r, validFrom: _f, validTo: _t, volatile: _vo, origin: _o, ...content } = q;
   // hash the profile that will actually judge answers, so "omitted" and "explicit default" are the same content and a
   // ruleset that changes text.defaultProfile cannot silently re-judge an already published version
   const resolved = {

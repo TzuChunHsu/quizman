@@ -23,6 +23,20 @@ export function derivedUuid(...parts) {
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
 const clean = (o) => JSON.parse(JSON.stringify(o)); // drops undefined
 
+export const QUESTION_ORIGINS = ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER'];
+
+/**
+ * KI-QB-01: only a HUMAN question can be approved (QUESTION_IMPORT_SPEC.md, origin rules). `next` is the row as it
+ * would be after the save (current values with the change applied). Returns a message for the editor, or null.
+ */
+export function originProblem(next) {
+  const origin = next.origin ?? 'HUMAN';
+  if (!QUESTION_ORIGINS.includes(origin)) return `未知的題目來源：${origin}`;
+  if (origin !== 'HUMAN' && next.status === 'approved')
+    return `來源為 ${origin} 的題目不能核准：請由編輯改寫、查證來源，再把來源改為「人工撰寫」`;
+  return null;
+}
+
 /** cms = { topics, questions, prompts, variants, options, media, shopItems, skus, announcements, offers, cfg: {group: overrides} } */
 export function buildManifest(cms, release) {
   const approvedQ = cms.questions.filter((q) => q.status === 'approved');
@@ -119,6 +133,8 @@ export function buildManifest(cms, release) {
         reviewer: q.reviewer,
         // review cadence only (pool.verificationDays): not part of the content, so it never changes version ids
         volatile: q.volatile ? true : undefined,
+        // sent only when not HUMAN, so existing releases hash the same; the API refuses it in staging/production
+        origin: q.origin && q.origin !== 'HUMAN' ? q.origin : undefined,
         validFrom: iso(q.valid_from),
         validTo: iso(q.valid_to),
         prompts: outPrompts,
