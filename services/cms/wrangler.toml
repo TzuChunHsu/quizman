@@ -1,0 +1,55 @@
+# QuizMan CMS: Directus 12 in a Cloudflare Container behind Cloudflare Access (docs/adr/0019-directus-on-cloudflare-containers.md).
+# Local development keeps using infra/directus/docker-compose.yml; this Worker is only deployed with --env staging.
+name = "quizman-cms-local"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[[durable_objects.bindings]]
+name = "CMS"
+class_name = "DirectusContainer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DirectusContainer"]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Staging. Values marked REPLACE_ are filled in after the Owner creates the resource (docs/OWNER_SETUP_REQUIRED.md);
+# tools/deploy/deploy.mjs refuses to deploy while any remain. None of them is a secret.
+# Secrets (dashboard → Workers & Pages → quizman-cms-staging → Settings → Variables and Secrets → Type: Secret):
+#   DIRECTUS_KEY  DIRECTUS_SECRET  KA_PUBLISH_SIGNING_SECRET (= the API's PUBLISH_SIGNING_SECRET)   each ≥ 32 characters
+#   CMS_DB_PASSWORD  CMS_R2_ACCESS_KEY_ID  CMS_R2_SECRET_ACCESS_KEY
+#   optional: CMS_DB_SSL_CA (Supabase CA certificate), DIRECTUS_ADMIN_EMAIL + DIRECTUS_ADMIN_PASSWORD (first start only)
+# ---------------------------------------------------------------------------------------------------------------------
+[env.staging]
+name = "quizman-cms-staging"
+workers_dev = true
+preview_urls = false
+
+[env.staging.observability]
+enabled = true
+
+# Official image from Docker Hub, so no Docker is needed to deploy (Workers Builds has none). The ka-publish
+# extension is loaded from the R2 bucket (EXTENSIONS_LOCATION). infra/directus/Dockerfile bakes it in instead, for
+# when an image registry pipeline exists. Same version as local: directus/directus:12.7.0 (docs/DEPENDENCY_REVIEW.md).
+[[env.staging.containers]]
+class_name = "DirectusContainer"
+image = "docker.io/directus/directus:12.7.0"
+instance_type = "standard-1"
+max_instances = 1
+
+[[env.staging.durable_objects.bindings]]
+name = "CMS"
+class_name = "DirectusContainer"
+
+[env.staging.vars]
+PUBLIC_URL = "https://quizman-cms-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+ACCESS_TEAM_DOMAIN = "https://REPLACE_ACCESS_TEAM.cloudflareaccess.com"
+ACCESS_AUD = "REPLACE_ACCESS_AUD"
+R2_ACCOUNT_ID = "REPLACE_CLOUDFLARE_ACCOUNT_ID"
+CMS_BUCKET = "quizman-cms-staging"
+KA_API_URL = "https://quizman-api-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+KA_PUBLISH_REQUIRED_APPROVALS = "1"
+CMS_DB_HOST = "REPLACE_CMS_DB_HOST"
+CMS_DB_PORT = "5432"
+CMS_DB_NAME = "postgres"
+CMS_DB_USER = "REPLACE_CMS_DB_USER"

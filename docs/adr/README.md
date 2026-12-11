@@ -24,3 +24,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0016](0016-brand-icon-and-splash.md)              | Brand icon, splash screen and display name                      | proposed                     |
 | [0017](0017-question-version-identity.md)          | Question version identity is content-addressed                  | accepted (engineering)       |
 | [0018](0018-ui-redesign-toolkit.md)                | UI redesign toolkit: SVG icons, display font, web preview       | proposed                     |
+| [0019](0019-directus-on-cloudflare-containers.md)  | Staging CMS: Directus in a Cloudflare Container behind Access   | proposed                     |

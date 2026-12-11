@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { directusEnv, missingSettings, type CmsEnv } from '../src/directus-env';
+
+const long = (c: string) => c.repeat(40);
+const base: CmsEnv = {
+  PUBLIC_URL: 'https://quizman-cms-staging.example.workers.dev',
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+  CMS_BUCKET: 'quizman-cms-staging',
+  KA_API_URL: 'https://quizman-api-staging.example.workers.dev',
+  CMS_DB_HOST: 'aws-0-ap-northeast-1.pooler.supabase.com',
+  CMS_DB_NAME: 'postgres',
+  CMS_DB_USER: 'quizman_directus.abcdefghijklmnopqrst',
+  DIRECTUS_KEY: long('k'),
+  DIRECTUS_SECRET: long('s'),
+  CMS_DB_PASSWORD: 'db-password',
+  CMS_R2_ACCESS_KEY_ID: 'r2-key',
+  CMS_R2_SECRET_ACCESS_KEY: 'r2-secret',
+  KA_PUBLISH_SIGNING_SECRET: long('p'),
+};
+
+describe('Directus container environment', () => {
+  it('maps Worker settings to Directus variables, with files and extensions in R2', () => {
+    const e = directusEnv(base);
+    expect(e).toMatchObject({
+      DB_CLIENT: 'pg',
+      DB_HOST: base.CMS_DB_HOST,
+      DB_PORT: '5432',
+      STORAGE_LOCATIONS: 'r2',
+      STORAGE_R2_ENDPOINT: 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com',
+      EXTENSIONS_LOCATION: 'r2',
+      KA_PUBLISH_REQUIRED_APPROVALS: '1',
+      DB_SSL__REJECT_UNAUTHORIZED: 'false',
+    });
+    expect(e).not.toHaveProperty('ADMIN_PASSWORD');
+  });
+
+  it('verifies the database certificate when the CA is provided', () => {
+    const e = directusEnv({ ...base, CMS_DB_SSL_CA: '-----BEGIN CERTIFICATE-----' });
+    expect(e.DB_SSL__REJECT_UNAUTHORIZED).toBe('true');
+    expect(e.DB_SSL__CA).toBe('-----BEGIN CERTIFICATE-----');
+  });
+
+  it('passes only the listed settings, never other Worker secrets', () => {
+    const e = directusEnv({ ...base, TICKET_SECRET: 'x' } as CmsEnv);
+    expect(Object.values(e)).not.toContain('x');
+  });
+
+  it('names what is missing or too short instead of starting', () => {
+    expect(missingSettings({ ...base, CMS_DB_PASSWORD: '', DIRECTUS_SECRET: 'short' })).toEqual([
+      'CMS_DB_PASSWORD',
+      'DIRECTUS_SECRET (at least 32 characters)',
+    ]);
+    expect(() => directusEnv({ ...base, KA_API_URL: '' })).toThrow(/KA_API_URL/);
+  });
+});

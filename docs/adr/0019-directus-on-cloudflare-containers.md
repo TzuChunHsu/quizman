@@ -1,0 +1,41 @@
+# ADR 0019 — Host the staging CMS (Directus) in a Cloudflare Container behind Cloudflare Access
+
+Status: proposed · Date: 2026-12-11 · Tasks: T00-08 (CMS hosting), Owner request 2026-12-11 (cloud-only deploys)
+
+## Context
+
+Directus was only runnable through `infra/directus/docker-compose.yml` on a developer machine. The Owner wants
+staging built and deployed in the cloud, without their Windows computer, and manages Cloudflare resources by hand.
+Workers Builds runs `wrangler deploy` but its build image has no Docker, so a container image cannot be built there.
+The CMS must keep its own database and no credentials to the game database (plan §06): its only path into the game is
+the signed `/internal` API.
+
+## Decision
+
+1. **Cloudflare Containers** run Directus for staging (`services/cms`, Worker `quizman-cms-staging`). One Durable
+   Object instance owns one `standard-1` container (½ vCPU, 4 GiB), started on the first request and stopped after
+   30 minutes without traffic.
+2. **Image:** the official `docker.io/directus/directus:12.7.0`, pulled by Cloudflare, so a deploy needs no Docker.
+   The `ka-publish` hook is loaded from the private R2 bucket `quizman-cms-staging` (`EXTENSIONS_LOCATION`), which
+   also holds uploaded files, because the container's disk does not survive a restart.
+   `infra/directus/Dockerfile` bakes the hook into the image for later, when a pipeline with Docker can push to
+   Cloudflare's registry. Wrangler 4.172.1 warns that pulling from Docker Hub uses the legacy scheduling policy; the
+   newer policy needs that registry, so the Dockerfile is also the way off the warning.
+3. **Access:** Cloudflare Access on the Worker's hostname admits only the Owner's listed emails. The Worker also
+   verifies the `Cf-Access-Jwt-Assertion` token itself (team domain and AUD tag), and refuses every request while
+   either setting is missing, so removing the Access application by mistake closes the CMS instead of opening it.
+   Directus keeps its own login behind that.
+4. **Database:** a separate Supabase project for the CMS is recommended. `supabase/optional/directus_same_project.sql`
+   is the fallback: a `quizman_directus` role owning only a `directus` schema, with no rights on the game schemas.
+5. **No new npm dependency:** the Worker uses the Durable Object container API directly instead of
+   `@cloudflare/containers`, and `jose` 6.3.1, already pinned for the API.
+
+## Consequences
+
+- Cost: Containers are billed by use on Workers Paid, beyond the included amount. Nothing is deployed until the Owner
+  approves it; the 30-minute sleep keeps an idle CMS from running all day.
+- The first request after a sleep waits for Directus to start (about a minute on first boot); the Worker shows a
+  page that refreshes itself meanwhile.
+- The analytics sync in the Directus hook runs only while the container is awake. A scheduled wake-up is a follow-up.
+- The Directus licence limits found locally (3 seats, collection cap) still apply; T00-08 stays open.
+- Production hosting is not decided by this ADR.
