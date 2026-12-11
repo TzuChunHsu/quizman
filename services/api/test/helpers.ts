@@ -108,7 +108,10 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     storeEnvironment: 'SANDBOX',
     media: null,
     mediaStore: null,
-    log: () => {},
+    // Silent, except that a 500 prints its cause, so a failure that only shows up in CI can be read from the job log.
+    log: (level, msg, fields) => {
+      if (level === 'error' && msg === 'unhandled error') console.error('[api test] unhandled error', fields);
+    },
     ...opts.overrides,
   };
   return {
