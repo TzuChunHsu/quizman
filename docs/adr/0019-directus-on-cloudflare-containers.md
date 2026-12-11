@@ -45,6 +45,11 @@ the signed `/internal` API.
   projection, analytics dashboards) catch up when an admin next opens it: they resume from their cursors.
 - The first request after a sleep waits for Directus to start (about a minute on first boot); the Worker shows a
   page that refreshes itself meanwhile.
+- All requests in the Durable Object share one start (`services/cms/src/startup.ts`): the R2 extension sync, the
+  `start()` call and the `/server/ping` wait run once, `running` is checked again right before `start()`, and a failed
+  start backs off (2 s doubling to 60 s) before the next request retries. Added after the 2026-12-11 staging error,
+  where two requests started the container during the sync and the second `start()` threw (Error 1101). The idle
+  timeout and `monitor()` are set again when the Durable Object restarts with the container still running.
 - Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
   the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
   (DEPENDENCY_REVIEW.md, 2026-12-11).

@@ -1,0 +1,88 @@
+import type { ContainerLike } from '../src/startup';
+
+export const ALREADY_RUNNING = 'start() cannot be called on a container that is already running.';
+
+const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * A stand-in for `ctx.container` that behaves like the Cloudflare reference: start() sets `running` at once and throws
+ * when it is already set, monitor() settles when the container stops, and the port refuses connections until Directus
+ * has booted (`bootMs` after start on the given clock).
+ */
+export class FakeContainer implements ContainerLike {
+  running = false;
+  startCalls = 0;
+  envs: Record<string, string>[] = [];
+  timeouts: number[] = [];
+  pings = 0;
+  forwarded: string[] = [];
+  /** Thrown by the next start() instead of starting. */
+  throwOnStart: Error | null = null;
+  private readyAt = Infinity;
+  private settle: { resolve: () => void; reject: (e: unknown) => void } | null = null;
+  private stopped: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly now: () => number,
+    public bootMs = 0,
+  ) {}
+
+  start(options?: { enableInternet?: boolean; env?: Record<string, string> }): void {
+    if (this.running) throw new Error(ALREADY_RUNNING);
+    if (this.throwOnStart) {
+      const e = this.throwOnStart;
+      this.throwOnStart = null;
+      throw e;
+    }
+    this.startCalls += 1;
+    this.envs.push(options?.env ?? {});
+    this.running = true;
+    this.readyAt = this.now() + this.bootMs;
+    this.stopped = new Promise<void>((resolve, reject) => {
+      this.settle = { resolve, reject };
+    });
+  }
+
+  /** The container stops: cleanly (sleep after the idle timeout) or with an error (crash, failed boot). */
+  stop(error?: unknown): void {
+    this.running = false;
+    this.readyAt = Infinity;
+    const s = this.settle;
+    this.settle = null;
+    if (!s) return;
+    if (error === undefined) s.resolve();
+    else s.reject(error);
+  }
+
+  /** Pretend a container is already running (left over from an earlier Durable Object instance). */
+  alreadyRunning(): void {
+    this.start();
+    this.startCalls = 0;
+    this.envs = [];
+  }
+
+  monitor(): Promise<void> {
+    return this.stopped;
+  }
+
+  async setInactivityTimeout(ms: number): Promise<void> {
+    this.timeouts.push(ms);
+  }
+
+  getTcpPort(port: number) {
+    if (port !== 8055) throw new Error(`unexpected port ${port}`);
+    return {
+      fetch: async (input: string | Request): Promise<Response> => {
+        await tick();
+        if (!this.running || this.now() < this.readyAt) throw new TypeError('Network connection lost.');
+        const url = typeof input === 'string' ? input : input.url;
+        if (url === 'http://cms/server/ping') {
+          this.pings += 1;
+          return new Response('pong');
+        }
+        this.forwarded.push(new URL(url).pathname);
+        return new Response(`directus ${new URL(url).pathname}`);
+      },
+    };
+  }
+}

@@ -8,9 +8,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { checkAccess } from './access';
 import { directusEnv, missingSettings, type CmsEnv } from './directus-env';
-import { idleMinutes, stopReport } from './lifecycle';
+import { idleMinutes } from './lifecycle';
 import { EXTENSION_DIGEST, EXTENSION_FILES } from './extension-files.generated';
 import { syncExtension } from './extension-sync';
+import { ContainerStarter, safeError, type Readiness } from './startup';
 
 export interface Env extends CmsEnv {
   CMS: DurableObjectNamespace<DirectusContainer>;
@@ -22,45 +23,53 @@ export interface Env extends CmsEnv {
 }
 
 const PORT = 8055;
-const READY_WAIT_MS = 20_000;
+const SECRET_NAME = /KEY|SECRET|PASSWORD|TOKEN/;
 
-const starting = (detail: string) =>
+const starting = (detail: string, retryAfterSec: number) =>
   new Response(
-    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>QuizMan CMS</title>` +
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="${retryAfterSec}"><title>QuizMan CMS</title>` +
       `<p>CMS 正在啟動（第一次啟動約需 1–2 分鐘），這個頁面會自動重新整理。</p><p><small>${detail}</small></p>`,
-    { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '10' } },
+    { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': String(retryAfterSec) } },
   );
+
+const DETAIL: Record<Exclude<Readiness, { ready: true }>['reason'], string> = {
+  starting: 'waiting for Directus to answer /server/ping',
+  backoff: 'the last start failed; retrying shortly (see the quizman-cms logs)',
+  start_failed: 'the container did not start; retrying shortly (see the quizman-cms logs)',
+};
+
+const log = (line: Record<string, unknown>) => console.log(JSON.stringify(line));
+
+/** Every configured secret value, so no log line can carry one even inside an error message. */
+export function secretValues(env: object): string[] {
+  return Object.entries(env)
+    .filter(([k, v]) => SECRET_NAME.test(k) && typeof v === 'string')
+    .map(([, v]) => v as string);
+}
 
 export class DirectusContainer extends DurableObject<Env> {
   private lastRequestAt: number | null = null;
+  private readonly starter: ContainerStarter | null;
 
-  private async ensureRunning(): Promise<boolean> {
-    const c = this.ctx.container;
-    if (!c) throw new Error('container binding missing: check [[containers]] in wrangler.toml');
-    if (!c.running) {
-      const idle = idleMinutes(this.env.CMS_IDLE_MINUTES);
-      const startedAt = Date.now();
-      await this.syncHook();
-      c.start({ enableInternet: true, env: directusEnv(this.env) });
-      console.log(JSON.stringify({ event: 'cms_container_started', idleMinutes: idle }));
-      // one log line per stop, so staging logs show how long after the last request the container really stopped
-      const stopped = (error?: unknown) =>
-        console.log(JSON.stringify(stopReport(startedAt, this.lastRequestAt, Date.now(), idle, error)));
-      this.ctx.waitUntil(c.monitor().then(() => stopped(), stopped));
-      await c.setInactivityTimeout(idle * 60_000);
-    }
-    const port = c.getTcpPort(PORT);
-    const deadline = Date.now() + READY_WAIT_MS;
-    while (Date.now() < deadline) {
-      try {
-        const r = await port.fetch('http://cms/server/ping');
-        if (r.ok) return true;
-      } catch {
-        // not listening yet
-      }
-      await new Promise((res) => setTimeout(res, 1000));
-    }
-    return false;
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const c = ctx.container;
+    this.starter = c
+      ? new ContainerStarter({
+          container: c,
+          port: PORT,
+          idleMinutes: idleMinutes(env.CMS_IDLE_MINUTES),
+          startEnv: () => directusEnv(this.env),
+          beforeStart: () => this.syncHook(),
+          waitUntil: (p) => this.ctx.waitUntil(p),
+          log,
+          secrets: () => secretValues(this.env),
+          lastRequestAt: () => this.lastRequestAt,
+        })
+      : null;
+    // a container that outlived the previous Durable Object instance gets its idle timeout and monitor back
+    const starter = this.starter;
+    if (starter) void ctx.blockConcurrencyWhile(() => starter.adopt());
   }
 
   // The hook and schema files that match this deploy, put in R2 before Directus reads them. A failure is logged and
@@ -69,26 +78,43 @@ export class DirectusContainer extends DurableObject<Env> {
     if (!this.env.CMS_FILES) return;
     try {
       const r = await syncExtension(this.env.CMS_FILES, EXTENSION_FILES);
-      console.log(
-        JSON.stringify({
-          event: 'cms_extension_synced',
-          digest: EXTENSION_DIGEST.slice(0, 12),
-          written: r.written.length,
-          removed: r.removed.length,
-          unchanged: r.unchanged,
-        }),
-      );
+      log({
+        event: 'cms_extension_synced',
+        digest: EXTENSION_DIGEST.slice(0, 12),
+        written: r.written.length,
+        removed: r.removed.length,
+        unchanged: r.unchanged,
+      });
     } catch (e) {
       console.error(
-        JSON.stringify({ event: 'cms_extension_sync_failed', message: String((e as Error)?.message ?? e) }),
+        JSON.stringify({ event: 'cms_extension_sync_failed', message: safeError(e, secretValues(this.env)) }),
       );
     }
   }
 
   override async fetch(req: Request): Promise<Response> {
     this.lastRequestAt = Date.now();
-    if (!(await this.ensureRunning())) return starting('waiting for Directus to answer /server/ping');
-    return this.ctx.container!.getTcpPort(PORT).fetch(req);
+    const c = this.ctx.container;
+    if (!c || !this.starter) {
+      log({ event: 'cms_container_binding_missing' });
+      return new Response('CMS container binding missing: check [[containers]] in wrangler.toml', { status: 500 });
+    }
+    let state: Readiness;
+    try {
+      state = await this.starter.ensureReady();
+    } catch (e) {
+      // logged in full (secrets removed) and shown as a retryable page instead of Error 1101
+      console.error(JSON.stringify({ event: 'cms_startup_error', error: safeError(e, secretValues(this.env)) }));
+      return starting('startup error; see the quizman-cms logs', 10);
+    }
+    if (!state.ready) return starting(DETAIL[state.reason], state.retryAfterSec);
+    try {
+      return await c.getTcpPort(PORT).fetch(req);
+    } catch (e) {
+      this.starter.invalidate();
+      console.error(JSON.stringify({ event: 'cms_forward_failed', error: safeError(e, secretValues(this.env)) }));
+      return starting('Directus did not answer this request; checking it again', 5);
+    }
   }
 }
 

@@ -1,0 +1,10 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+// The Worker imports `cloudflare:workers`, which only exists in workerd; tests run the Durable Object class with a
+// small stand-in for its base class and a fake container.
+export default defineConfig({
+  resolve: {
+    alias: { 'cloudflare:workers': fileURLToPath(new URL('./test/stubs/cloudflare-workers.ts', import.meta.url)) },
+  },
+});
