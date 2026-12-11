@@ -27,12 +27,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   { key: 'room.visibilityDefault', issue: 'KI-CFG-03', reason: 'Rooms are always private (join by code/link).' },
   { key: 'pool.familyDedup', issue: 'KI-CFG-05', reason: 'Fact-family de-duplication is always on in plans.ts.' },
   { key: 'pool.selectionAlgorithm', issue: 'KI-CFG-05', reason: 'Only one selection algorithm exists.' },
-  {
-    key: 'pool.verificationDays.',
-    issue: 'KI-CFG-06',
-    reason:
-      'Validity windows are enforced; verification age is not, because the manifest has no volatile/stable flag yet (KI-REV-07).',
-  },
   { key: 'pool.minStatsN', issue: 'KI-CFG-07', reason: 'No answer-rate statistics are shown to players yet.' },
   { key: 'pool.mediaWeights.', issue: 'KI-CFG-08', reason: 'Selection does not weight TEXT/IMAGE/IMAGE_TEXT prompts.' },
   {

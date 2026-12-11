@@ -88,5 +88,11 @@ non-loopback database. Tests: `services/api/test/unit.test.ts` (placeholder cont
 Every published question must also carry `verifiedAt` and `reviewer` (manifest schema), so an unreviewed draft
 cannot be published even without a marker.
 
+Review age is enforced at serving time: a question marked `volatile` (time-sensitive facts) is served only while its
+`verifiedAt` is within `pool.verificationDays.volatile` (default 90 days), every other question within
+`pool.verificationDays.stable` (default 365 days). Older questions stay published but are skipped by candidate loading
+and pool health until they are re-reviewed (a new `verifiedAt` keeps the version id). Publishing warns about each
+question that is already past its limit.
+
 **Known gap (KI-QB-01):** Directus `ka_questions` has no `origin` field yet, so the origin recorded in the CSV is lost
 once a draft is loaded into the CMS. Until the field exists, the reviewer step and the markers above are the controls.

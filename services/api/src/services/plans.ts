@@ -31,6 +31,14 @@ export interface PoolFilter {
   categories?: string[];
   /** Serving time (ms). Variants outside their release's validity window are not served (KI-REV-07). */
   at?: number;
+  /** pool.verificationDays: a variant whose review is older than this (volatile or stable) is not served. */
+  verificationDays?: { volatile: number; stable: number };
+}
+
+/** SQL condition: the variant's review is recent enough at `at` (KI-CFG-06). */
+function verifiedRecently(sql: AnySql, at: Date, days: { volatile: number; stable: number } | undefined) {
+  if (!days) return sql``;
+  return sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)`;
 }
 
 export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candidate[]> {
@@ -49,6 +57,7 @@ export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candid
       ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
+      ${verifiedRecently(sql, at, f.verificationDays)}
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)`;
   return rows.map((r) => ({
     questionId: r.question_id,
@@ -143,6 +152,7 @@ export async function planTopic(
 ) {
   const candidates = await loadCandidates(sql, {
     at: p.at,
+    verificationDays: cfg.pool.verificationDays,
     releaseId: p.releaseId,
     answerMode: p.answerMode,
     locale: cfg.global.locales[0]!,
@@ -192,6 +202,7 @@ export async function planClassicLevel(
 ): Promise<PlannedQuestion[] | null> {
   const candidates = await loadCandidates(sql, {
     at: p.at,
+    verificationDays: cfg.pool.verificationDays,
     releaseId: p.releaseId,
     answerMode: p.answerMode,
     locale: cfg.global.locales[0]!,
@@ -280,6 +291,7 @@ export async function planMatch(
     if (p.kind === 'RANKED') {
       const candidates = await loadCandidates(sql, {
         at: p.at,
+        verificationDays: cfg.pool.verificationDays,
         releaseId: p.releaseId,
         answerMode: p.answerMode,
         locale,
@@ -299,6 +311,7 @@ export async function planMatch(
     }
     const candidates = await loadCandidates(sql, {
       at: p.at,
+      verificationDays: cfg.pool.verificationDays,
       releaseId: p.releaseId,
       answerMode: p.answerMode,
       locale,
@@ -341,6 +354,7 @@ export async function poolHealth(
     WHERE tv.release_id = ${releaseId} AND tv.topic_id = ${topicId}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
+      ${verifiedRecently(sql, at, cfg.pool.verificationDays)}
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)
     GROUP BY rv.answer_mode, rv.difficulty`;
   const need = minPoolPerTier(cfg.topic.questionCount, cfg.pool.minPerTierFloor, cfg.pool.minPerTierFactor);

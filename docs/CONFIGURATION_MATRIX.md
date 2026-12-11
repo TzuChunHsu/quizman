@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 234 keys in 23 groups; 216 statically read; 18 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -142,7 +142,7 @@ Summary: 234 keys in 23 groups; 216 statically read; 18 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +6 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +7 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -194,8 +194,8 @@ Summary: 234 keys in 23 groups; 216 statically read; 18 not read (known gaps). S
 | `pool.familyDedup` | `true` | boolean | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
 | `pool.classicAdjacentFallback` | `true` | boolean | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
 | `pool.selectionAlgorithm` | `"v1"` | string | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
-| `pool.verificationDays.volatile` | `90` | integer 7…365 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-06) |
-| `pool.verificationDays.stable` | `365` | integer 30…1095 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-06) |
+| `pool.verificationDays.volatile` | `90` | integer 7…365 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
+| `pool.verificationDays.stable` | `365` | integer 30…1095 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.minStatsN` | `100` | integer 30…10000 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-07) |
 | `pool.mediaWeights.MULTIPLE_CHOICE.TEXT` | `60` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `pool.mediaWeights.MULTIPLE_CHOICE.IMAGE` | `20` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |

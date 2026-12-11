@@ -55,6 +55,8 @@ const QuestionZ = z.strictObject({
   license: z.string().min(1).max(100),
   verifiedAt: z.string(),
   reviewer: z.string().min(1).max(100),
+  /** Time-sensitive fact: re-verified on pool.verificationDays.volatile instead of .stable (KI-CFG-06). */
+  volatile: z.boolean().optional(),
   validFrom: z.string().optional(),
   validTo: z.string().optional(),
   prompts: z
@@ -246,6 +248,15 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
     }
     // Placeholder/synthetic content is for local development only (QUESTION_IMPORT_SPEC.md § Publication gate).
     // The pool gate is always 'enforce' in staging and production, so such a release can never go live there.
+    if (config) {
+      // already past its verification age at build time: published, but not served until it is re-reviewed
+      const maxDays = q.volatile ? config.pool.verificationDays.volatile : config.pool.verificationDays.stable;
+      const ageDays = (Date.parse(m.createdAt) - Date.parse(q.verifiedAt)) / 86_400_000;
+      if (ageDays >= maxDays)
+        warnings.push(
+          `question ${q.questionId}: verified ${Math.floor(ageDays)} days ago (limit ${maxDays}); not served until re-reviewed`,
+        );
+    }
     if (isPlaceholderContent(q)) {
       const msg = `question ${q.questionId}: placeholder or synthetic content (licence/reviewer/text marker)`;
       if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
@@ -361,14 +372,14 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
 }
 
 /**
- * Hash of everything that defines a question version's content. Review dates, reviewer and validity windows are
- * excluded: they are per-release facts (release_variants) so a re-review does not need a new version.
+ * Hash of everything that defines a question version's content. Review dates, reviewer, the volatile flag and
+ * validity windows are excluded: they are per-release facts (release_variants) so a re-review does not need a new version.
  */
 export async function questionContentHash(
   q: Manifest['questions'][number],
   config?: Pick<GameConfig, 'text'> | null,
 ): Promise<string> {
-  const { verifiedAt: _v, reviewer: _r, validFrom: _f, validTo: _t, ...content } = q;
+  const { verifiedAt: _v, reviewer: _r, validFrom: _f, validTo: _t, volatile: _vo, ...content } = q;
   // hash the profile that will actually judge answers, so "omitted" and "explicit default" are the same content and a
   // ruleset that changes text.defaultProfile cannot silently re-judge an already published version
   const resolved = {
@@ -477,9 +488,9 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
     }
     const promptType = new Map(q.prompts.map((p) => [p.promptVersionId, p.type]));
     for (const v of q.variants) {
-      await tx`INSERT INTO content.release_variants (release_id, variant_id, question_id, fact_family_id, answer_mode, difficulty, category, prompt_type, ranked_eligible, locale, region, valid_from, valid_to, verified_at)
+      await tx`INSERT INTO content.release_variants (release_id, variant_id, question_id, fact_family_id, answer_mode, difficulty, category, prompt_type, ranked_eligible, locale, region, valid_from, valid_to, verified_at, volatile)
                VALUES (${m.releaseId}, ${v.variantId}, ${q.questionId}, ${q.factFamilyId}, ${v.answerMode}, ${v.difficulty}, ${q.category}, ${promptType.get(v.promptVersionId)!}, ${v.rankedEligible}, ${q.locale}, ${q.region},
-                       ${q.validFrom ?? null}, ${q.validTo ?? null}, ${q.verifiedAt})`;
+                       ${q.validFrom ?? null}, ${q.validTo ?? null}, ${q.verifiedAt}, ${q.volatile ?? false})`;
     }
   }
   const poolOk = (topicId: string, mode: AnswerMode) =>

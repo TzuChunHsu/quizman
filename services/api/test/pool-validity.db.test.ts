@@ -1,9 +1,10 @@
 /**
  * Candidate loading honours each release's validity window (KI-REV-07, handoff B05).
  * A question whose validTo has passed, or whose validFrom is still ahead, is neither served nor counted as pool.
+ * A question whose review is older than pool.verificationDays (volatile or stable) is not served either (KI-CFG-06).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { syntheticPublishBody } from '../src/dev/synthetic';
+import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { loadCandidates, poolHealth } from '../src/services/plans';
 import { publish } from '../src/services/releases';
 import { canonicalJson, sha256 } from '@ka/shared';
@@ -66,5 +67,75 @@ describe('pool validity window', () => {
     };
     expect(await families(T0)).toBe(qs.length - 2);
     expect(await families(T0 - 2 * DAY)).toBe(qs.length - 2); // expired one valid again, window and future not yet
+  });
+});
+
+describe('verification age (pool.verificationDays, KI-CFG-06)', () => {
+  // the shipped defaults; the test layer itself allows 1095 stable days so fixtures stay served
+  const config = {
+    ...TEST_CONFIG_LAYER,
+    pool: { ...TEST_CONFIG_LAYER.pool, verificationDays: { volatile: 90, stable: 365 } },
+  };
+  it('skips variants whose review is older than the volatile or stable limit', async () => {
+    const b = await syntheticPublishBody(
+      { releaseId: 'r-verify', seq: 2, topics: 1, seed: 'verify-seed', config },
+      { expectedActive: 'r-valid' },
+    );
+    const qs = b.manifest.questions as Array<
+      (typeof b.manifest.questions)[number] & { volatile?: boolean; verifiedAt: string }
+    >;
+    // defaults: volatile 90 days, stable 365 days
+    const freshVolatile = qs[0]!;
+    const staleVolatile = qs[1]!;
+    const staleStable = qs[2]!;
+    const oldStable = qs[3]!;
+    freshVolatile.volatile = true;
+    freshVolatile.verifiedAt = new Date(T0 - 30 * DAY).toISOString();
+    staleVolatile.volatile = true;
+    staleVolatile.verifiedAt = new Date(T0 - 120 * DAY).toISOString();
+    staleStable.verifiedAt = new Date(T0 - 400 * DAY).toISOString();
+    oldStable.verifiedAt = new Date(T0 - 120 * DAY).toISOString(); // older than 90 but stable → still served
+    b.manifestHash = await sha256(canonicalJson(b.manifest));
+    const r = await publish(h.api, b, { poolGate: 'warn', activate: { expectedActive: 'r-valid' }, actor: 'test' });
+    expect(r.status).toBe('VERIFIED');
+    clearConfigCache();
+    const active = (await loadActiveConfig(h.api, T0, { fresh: true })).config;
+    expect(active.pool.verificationDays).toEqual({ volatile: 90, stable: 365 });
+
+    const served = new Set(
+      (
+        await loadCandidates(h.api, {
+          at: T0,
+          releaseId: 'r-verify',
+          answerMode: 'MULTIPLE_CHOICE',
+          locale: 'zh-TW',
+          region: 'TW',
+          verificationDays: active.pool.verificationDays,
+        })
+      ).map((c) => c.questionId),
+    );
+    expect(served.has(freshVolatile.questionId)).toBe(true);
+    expect(served.has(oldStable.questionId)).toBe(true);
+    expect(served.has(staleVolatile.questionId)).toBe(false);
+    expect(served.has(staleStable.questionId)).toBe(false);
+    expect(served.size).toBe(qs.length - 2);
+
+    const health = await poolHealth(h.api, active, 'r-verify', b.manifest.topics[0]!.topicId, T0);
+    const families = health.rows.filter((x) => x.answer_mode === 'MULTIPLE_CHOICE').reduce((n, x) => n + x.families, 0);
+    expect(families).toBe(qs.length - 2);
+  });
+
+  it('warns at publish about a question already past its verification age', async () => {
+    const b = await syntheticPublishBody(
+      { releaseId: 'r-verify-2', seq: 3, topics: 1, seed: 'verify-seed-2', config },
+      undefined,
+    );
+    const q = b.manifest.questions[0]! as { verifiedAt: string; questionId: string };
+    q.verifiedAt = new Date(Date.parse(b.manifest.createdAt) - 400 * DAY).toISOString();
+    b.manifestHash = await sha256(canonicalJson(b.manifest));
+    const r = await publish(h.api, b, { poolGate: 'warn', actor: 'test' });
+    expect((r as { warnings?: string[] }).warnings?.join('\n')).toMatch(
+      new RegExp(`${q.questionId}: verified 400 days ago \\(limit 365\\)`),
+    );
   });
 });

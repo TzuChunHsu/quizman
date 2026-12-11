@@ -30,7 +30,8 @@ export interface SyntheticOptions {
 
 /** Small-pool config suitable for tests: pool floor 10 → need = max(10, 3×10) = 30 families per tier. */
 export const TEST_CONFIG_LAYER: DeepPartial<GameConfig> = {
-  pool: { minPerTierFloor: 10, minPerTierFactor: 3 },
+  // synthetic questions are reviewed 2026-01-01: allow the longest stable age so fixtures stay served until 2029
+  pool: { minPerTierFloor: 10, minPerTierFactor: 3, verificationDays: { volatile: 90, stable: 1095 } },
   ranked: {
     minUniquePerMode: 100,
     schedule: { MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] }, TEXT_ENTRY: { alwaysOpen: true, windows: [] } },

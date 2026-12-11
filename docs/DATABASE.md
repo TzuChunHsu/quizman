@@ -19,7 +19,7 @@ runtime role `ka_api`.
   `question_versions`, `prompt_versions`, `answer_variants`, `variant_options`, `answer_aliases`, `answer_negatives`,
   `media_versions` (UPDATE/DELETE blocked by `content.forbid_content_mutation`, migration 0009; a version's
   `content_hash` makes its id content-addressed, see [ADR 0017](adr/0017-question-version-identity.md)); per-release
-  `release_variants` (with that release's `verified_at`, `valid_from`, `valid_to`), `release_topics`,
+  `release_variants` (with that release's `verified_at`, `volatile`, `valid_from`, `valid_to`), `release_topics`,
   `release_topic_variants`, `release_shop_items`, `release_store_skus`, `release_announcements`,
   `release_official_offers`; `store_sku_history`; emergency `revoked_questions`, `disabled_topic_tiers`.
 - **game**: `profiles`, `solo_runs` (revision, deadlines, stored `settlement` reward breakdown), `solo_question_plan`, `solo_answers`,

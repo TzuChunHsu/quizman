@@ -86,10 +86,13 @@ test('every playable field changes the version id; review metadata does not', ()
   r.questions[0].verified_at = '2026-12-01';
   r.questions[0].reviewer = 'r2';
   r.questions[0].valid_to = '2027-12-31';
+  r.questions[0].volatile = true;
   const q = buildManifest(r, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions[0];
   assert.equal(q.questionVersionId, base.questionVersionId);
   assert.equal(q.variants[0].variantId, base.variants[0].variantId);
   assert.equal(q.verifiedAt, '2026-12-01T00:00:00.000Z');
+  assert.equal(q.volatile, true);
+  assert.equal('volatile' in base, false);
 });
 
 test('a text variant without a profile takes the ruleset default (KI-CFG-09)', () => {

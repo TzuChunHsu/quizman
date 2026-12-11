@@ -117,6 +117,8 @@ export function buildManifest(cms, release) {
         license: q.license,
         verifiedAt: iso(q.verified_at),
         reviewer: q.reviewer,
+        // review cadence only (pool.verificationDays): not part of the content, so it never changes version ids
+        volatile: q.volatile ? true : undefined,
         validFrom: iso(q.valid_from),
         validTo: iso(q.valid_to),
         prompts: outPrompts,
