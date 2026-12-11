@@ -5,3 +5,9 @@ useDefault = true
 [[allowlists]]
 description = "Test-only HS256 key used by the local DB test harness (reviewed 2026-12-10, not a credential)"
 regexes = ['''test-jwt-secret-test-jwt-secret-0123456789''']
+
+[[allowlists]]
+description = "Backup key page source builds a PEM header in the browser; the file holds no key (reviewed 2026-12-11)"
+condition = "AND"
+commits = ["2865c93d45cbf603c68fb9b87019025390bde82b"]
+paths = ['''services/backup/src/keygen\.ts''']
