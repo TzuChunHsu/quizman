@@ -189,6 +189,28 @@
         "schema": {
           "default_value": false
         }
+      },
+      {
+        "field": "analytics",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "readonly": true,
+          "note": "營運分析（唯讀）"
+        },
+        "schema": null
+      },
+      {
+        "field": "question_analytics",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "readonly": true,
+          "note": "題目表現（唯讀）"
+        },
+        "schema": null
       }
     ]
   },
@@ -411,6 +433,17 @@
         "schema": {
           "default_value": "draft"
         }
+      },
+      {
+        "field": "analytics",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "readonly": true,
+          "note": "題目表現（唯讀）"
+        },
+        "schema": null
       }
     ]
   },
@@ -2169,6 +2202,14 @@
               {
                 "text": "mail_cancel",
                 "value": "mail_cancel"
+              },
+              {
+                "text": "analytics_exclude（統計排除）",
+                "value": "analytics_exclude"
+              },
+              {
+                "text": "analytics_include（恢復統計）",
+                "value": "analytics_include"
               }
             ]
           },
@@ -2305,6 +2346,1166 @@
           "required": false,
           "readonly": true,
           "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_topic_stats",
+    "meta": {
+      "note": "主題營運分析（唯讀，每 10 分鐘由 API 同步）。7/30/90 天及全部；比率在樣本不足時留空。",
+      "icon": "insights",
+      "singleton": false,
+      "group": null,
+      "sort_field": null,
+      "display_template": "{{window}} {{topic_name}} {{answer_mode}} {{difficulty}}"
+    },
+    "schema": {
+      "name": "ana_topic_stats"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "window",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "D7 / D30 / D90 / ALL（台北時間）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "topic",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "主題；空白＝全部主題合計"
+        },
+        "schema": {
+          "foreign_key_table": "ka_topics"
+        },
+        "relation": {
+          "one_field": "analytics",
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "topic_name",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "answer_mode",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "ALL / MULTIPLE_CHOICE / TEXT_ENTRY"
+        },
+        "schema": {}
+      },
+      {
+        "field": "difficulty",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "ALL / EASY / NORMAL / HARD"
+        },
+        "schema": {}
+      },
+      {
+        "field": "players",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "不重複玩家（有開始且未取消的場次）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "first_time_players",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "第一次挑戰這個主題的玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "started",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "有效開始場次（不含開局前取消）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "completed",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "完成場次（答完全部題目）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "passed",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "通過場次（完成且至少 1 星）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "failed",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "abandoned",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "中途結束（閒置或超時）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "cancelled",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "第一題前取消（已退還）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "completion_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "完成率＝完成 ÷ 有效開始。樣本不足時為空（見 docs/ANALYTICS_METRICS.md）",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "pass_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "通過率＝通過 ÷ 完成。樣本不足時為空（見 docs/ANALYTICS_METRICS.md）",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "player_pass_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "玩家通過率＝曾通過的玩家 ÷ 挑戰過的玩家",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "first_attempt_pass_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "首次通過率＝第一次挑戰該難度就通過 ÷ 第一次挑戰且完成",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "three_star_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "三星率＝三星場次 ÷ 完成",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "abandon_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "中途退出率＝中途結束 ÷ 有效開始",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "accuracy",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "答題正確率＝答對 ÷ 已判定題數（超時、跳過算錯）",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "image_accuracy",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "圖片題正確率",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "timeout_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "超時比例",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "avg_answer_s",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "平均作答秒數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "avg_session_min",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "平均每場分鐘數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "attempts_to_first_pass",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "第一次通過平均是第幾次挑戰"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mc_share",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "選擇題場次比例",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "text_share",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "打字題場次比例",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "credits_spent",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "消耗愛的小手（扣除退還）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_coins",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "首通與首次三星發出的獎勵"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mastery_players",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "九星精通玩家（目前）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "question_reports",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "題目檢舉數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "ready_tiers",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "題庫準備好的玩法×難度數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "total_tiers",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "開放的玩法×難度數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "sample_note",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "from_day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "to_day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_topic_trend",
+    "meta": {
+      "note": "每日遊玩趨勢（近 90 天，唯讀）；空白主題＝全部主題",
+      "icon": "show_chart",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_topic_trend"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "topic",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "主題；空白＝全部主題"
+        },
+        "schema": {
+          "foreign_key_table": "ka_topics"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "topic_name",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "players",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "當日不重複玩家（不可跨日相加）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "started",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "completed",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "passed",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "pass_rate",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "通過率；樣本不足時為空（見 docs/ANALYTICS_METRICS.md）",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "credits_spent",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_question_stats",
+    "meta": {
+      "note": "題目表現（唯讀，每小時同步；含正確選項，僅限有題庫權限的角色）。不會自動修改題目。",
+      "icon": "quiz",
+      "singleton": false,
+      "group": null,
+      "display_template": "{{window}} {{question_id}} {{answer_mode}}"
+    },
+    "schema": {
+      "name": "ana_question_stats"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "window",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "D30 / D90（台北時間）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "topic",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "主題"
+        },
+        "schema": {
+          "foreign_key_table": "ka_topics"
+        },
+        "relation": {
+          "one_field": "question_analytics",
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "question",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "題目"
+        },
+        "schema": {
+          "foreign_key_table": "ka_questions"
+        },
+        "relation": {
+          "one_field": "analytics",
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "question_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "question_version_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "題目版本"
+        },
+        "schema": {}
+      },
+      {
+        "field": "variant_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "answer_mode",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "difficulty",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "prompt_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "TEXT / IMAGE / IMAGE_TEXT"
+        },
+        "schema": {}
+      },
+      {
+        "field": "shown",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "曝光次數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "answered",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "已判定（含超時、跳過）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "correct",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "wrong",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "timeouts",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "passes",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "跳過"
+        },
+        "schema": {}
+      },
+      {
+        "field": "accuracy",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "正確率；樣本不足時為空（見 docs/ANALYTICS_METRICS.md）",
+          "display": "formatted-value",
+          "display_options": {
+            "suffix": " %",
+            "format": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "avg_answer_s",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "option_counts",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "選項選擇分布（選項代號 → 次數）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "correct_option",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "reports",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "檢舉次數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "last_reviewed_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後人工審核時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "flags",
+        "type": "csv",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "tags",
+          "display": "labels",
+          "note": "LOW_ACCURACY 正確率過低、EASY_TOO_HARD 簡單題太難、HARD_TOO_EASY 困難題太簡單、MANY_TIMEOUTS 超時多、STRONG_WRONG_OPTION 某錯誤選項特別多、REPORTED 檢舉 ≥ 3"
+        },
+        "schema": {}
+      },
+      {
+        "field": "flag_count",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_reports",
+    "meta": {
+      "note": "自訂分析報表：填篩選條件後儲存，系統產生結果與 CSV（日期為台北時間）。",
+      "icon": "summarize",
+      "singleton": false,
+      "group": null,
+      "display_template": "{{name}} {{from_day}}–{{to_day}}"
+    },
+    "schema": {
+      "name": "ana_reports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "name",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "報表名稱"
+        },
+        "schema": {}
+      },
+      {
+        "field": "from_day",
+        "type": "date",
+        "meta": {
+          "required": true,
+          "note": "開始日（含）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "to_day",
+        "type": "date",
+        "meta": {
+          "required": true,
+          "note": "結束日（含），最長 400 天"
+        },
+        "schema": {}
+      },
+      {
+        "field": "topic",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "只看一個主題（選填）；選了才會產生題目明細"
+        },
+        "schema": {
+          "foreign_key_table": "ka_topics"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "answer_mode",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "選擇題",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "打字題",
+                "value": "TEXT_ENTRY"
+              }
+            ]
+          },
+          "note": "玩法（選填）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "difficulty",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "簡單",
+                "value": "EASY"
+              },
+              {
+                "text": "普通",
+                "value": "NORMAL"
+              },
+              {
+                "text": "困難",
+                "value": "HARD"
+              }
+            ]
+          },
+          "note": "難度（選填）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "media_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "文字題",
+                "value": "TEXT"
+              },
+              {
+                "text": "看圖題",
+                "value": "IMAGE"
+              },
+              {
+                "text": "圖文題",
+                "value": "IMAGE_TEXT"
+              }
+            ]
+          },
+          "note": "題型（選填）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "全部",
+                "value": "ALL"
+              },
+              {
+                "text": "正式帳號",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "訪客",
+                "value": "GUEST"
+              }
+            ]
+          },
+          "note": "帳號類型"
+        },
+        "schema": {}
+      },
+      {
+        "field": "player_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "全部",
+                "value": "ALL"
+              },
+              {
+                "text": "第一次挑戰",
+                "value": "FIRST_TIME"
+              },
+              {
+                "text": "回訪",
+                "value": "RETURNING"
+              }
+            ]
+          },
+          "note": "新舊玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "release_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "內容版本（選填）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "PENDING → DONE 或 ERROR"
+        },
+        "schema": {}
+      },
+      {
+        "field": "summary",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "全部主題合計"
+        },
+        "schema": {}
+      },
+      {
+        "field": "topics_csv",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "file",
+          "special": ["file"],
+          "note": "各主題指標 CSV"
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "trend_csv",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "file",
+          "special": ["file"],
+          "note": "每日趨勢 CSV"
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "questions_csv",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "file",
+          "special": ["file"],
+          "note": "題目明細 CSV（選了主題才有）"
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "error",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "generated_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true
         },
         "schema": {}
       }

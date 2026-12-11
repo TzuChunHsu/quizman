@@ -1,8 +1,10 @@
-// Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline and the ops
-// projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02).
+// Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
+// analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { approvalProblem, buildManifest, canonicalJson, sha256, signRequest } from './manifest.js';
+import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
+import { Readable } from 'node:stream';
 
 const CFG_GROUPS = [
   'global',
@@ -47,7 +49,19 @@ async function signedFetch(env, method, path, body) {
   return { ok: res.ok && !json?.error, status: res.status, data: json?.data, error: json?.error };
 }
 
-export default ({ action, schedule }, { services, getSchema, env, logger }) => {
+// CSV and other non-JSON answers (signed the same way)
+async function signedText(env, path) {
+  const ts = Date.now();
+  const res = await fetch(`${env.KA_API_URL}${path}`, {
+    headers: {
+      'X-KA-Timestamp': String(ts),
+      'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'GET', path, '', ts),
+    },
+  });
+  return { ok: res.ok, text: await res.text() };
+}
+
+export default ({ action, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
 
@@ -335,6 +349,144 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
   action('files.update', async ({ keys }, { accountability }) => {
     const rows = await readAll('ka_media', { source: { _in: keys } }).catch(() => []);
     for (const row of rows) await run('media', processRow(row.id, accountability));
+  });
+
+  // ---------------------------------------------------------------- topic analytics projection (src/analytics.js)
+  // Read-only copies of the API's admin analytics for Insights dashboards and drill-down. Synthetic development runs
+  // are included only when KA_ANALYTICS_INCLUDE_SYNTHETIC=true, which the API refuses outside local development.
+  const synth = () => (env.KA_ANALYTICS_INCLUDE_SYNTHETIC === 'true' ? '&includeSynthetic=true' : '');
+
+  async function knownIds(name, ids) {
+    const want = [...new Set(ids.filter(Boolean))];
+    const have = new Set();
+    for (let i = 0; i < want.length; i += 500) {
+      const found = await (
+        await svc(name)
+      ).readByQuery({ filter: { id: { _in: want.slice(i, i + 500) } }, fields: ['id'], limit: -1 });
+      for (const row of found) have.add(row.id);
+    }
+    return have;
+  }
+
+  // upsert this sync's rows, then drop rows an earlier sync left behind
+  async function replaceRows(name, all, syncedAt) {
+    const known = {
+      topics: await knownIds(
+        'ka_topics',
+        all.map((r) => r.topic),
+      ),
+      questions: await knownIds(
+        'ka_questions',
+        all.map((r) => r.question),
+      ),
+    };
+    const rows = linkKnown(all, known);
+    const s = await svc(name);
+    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+    await s.deleteByQuery({ filter: { synced_at: { _neq: syncedAt } }, limit: -1 }, { emitEvents: false });
+  }
+
+  let lastSnapshot = null;
+  async function syncAnalytics() {
+    const r = await signedFetch(env, 'GET', `/internal/analytics/snapshot?v=1${synth()}`);
+    if (!r.ok) throw new Error(`snapshot: ${r.error?.code ?? r.status}`);
+    lastSnapshot = r.data;
+    await replaceRows('ana_topic_stats', snapshotRows(r.data), r.data.generatedAt);
+    await replaceRows('ana_topic_trend', trendRows(r.data), r.data.generatedAt);
+    return r.data;
+  }
+
+  async function syncQuestions() {
+    const snap = lastSnapshot ?? (await syncAnalytics());
+    const syncedAt = new Date().toISOString();
+    const rows = [];
+    for (const w of snap.windows.filter((x) => x.window === 'D30' || x.window === 'D90')) {
+      const played = w.rows.filter(
+        (x) => x.topicId && x.answerMode === 'ALL' && x.difficulty === 'ALL' && x.started > 0,
+      );
+      for (const t of played) {
+        const q = await signedFetch(
+          env,
+          'GET',
+          `/internal/analytics/topics/${t.topicId}/questions?from=${w.from}&to=${w.to}${synth()}`,
+        );
+        if (q.ok) rows.push(...questionRows(w.window, t.topicId, q.data.rows, syncedAt));
+      }
+    }
+    await replaceRows('ana_question_stats', rows, syncedAt);
+  }
+
+  schedule('*/10 * * * *', () => run('analytics sync', syncAnalytics()));
+  schedule('7 * * * *', () => run('question analytics sync', syncQuestions()));
+  // after a deploy or restart, fill the dashboard now instead of at the next 10-minute mark
+  init('app.after', () => {
+    setTimeout(() => run('analytics sync', syncAnalytics().then(syncQuestions)), 15_000).unref?.();
+  });
+
+  // custom reports: any date range and filter, with CSV files
+  async function saveCsv(name, text) {
+    const files = new services.FilesService({ schema: await getSchema() });
+    return files.uploadOne(Readable.from([Buffer.from(text, 'utf8')]), {
+      title: name,
+      filename_download: `${name}.csv`,
+      type: 'text/csv',
+      storage: String(env.STORAGE_LOCATIONS ?? 'local')
+        .split(',')[0]
+        .trim(),
+    });
+  }
+
+  async function runReport(id) {
+    const reports = await svc('ana_reports');
+    const r = await reports.readOne(id);
+    await reports.updateOne(id, { status: 'PENDING', error: null }, { emitEvents: false });
+    const q = reportQuery(r) + synth();
+    const res = await signedFetch(env, 'GET', `/internal/analytics/topics?${q}`);
+    if (!res.ok) {
+      await reports.updateOne(
+        id,
+        { status: 'ERROR', error: res.error?.message ?? `HTTP ${res.status}` },
+        { emitEvents: false },
+      );
+      return;
+    }
+    const stamp = `${r.from_day}_${r.to_day}`.replace(/[^0-9_-]/g, '');
+    const topicsCsv = await signedText(env, `/internal/analytics/topics?${q}&format=csv`);
+    const trendCsv = await signedText(env, `/internal/analytics/trend?${q}&period=day&format=csv`);
+    const questionsCsv = r.topic
+      ? await signedText(env, `/internal/analytics/topics/${r.topic}/questions?${q}&format=csv`)
+      : null;
+    const total =
+      res.data.rows.find(
+        (x) =>
+          (r.topic ? x.topicId === r.topic : x.topicId === null) && x.answerMode === 'ALL' && x.difficulty === 'ALL',
+      ) ?? null;
+    const pctOf = (x) => (x?.rate === null || x?.rate === undefined ? null : Math.round(x.rate * 1000) / 10);
+    await reports.updateOne(
+      id,
+      {
+        status: 'DONE',
+        summary: total && {
+          players: total.players,
+          started: total.started,
+          completed: total.completed,
+          passRate: pctOf(total.passRate),
+          threeStarRate: pctOf(total.threeStarRate),
+          accuracy: pctOf(total.accuracy),
+          note: pctOf(total.passRate) === null ? '樣本不足：比率需至少 20 場完成' : null,
+        },
+        topics_csv: topicsCsv.ok && topicsCsv.text ? await saveCsv(`topics_${stamp}`, topicsCsv.text) : null,
+        trend_csv: trendCsv.ok && trendCsv.text ? await saveCsv(`trend_${stamp}`, trendCsv.text) : null,
+        questions_csv:
+          questionsCsv?.ok && questionsCsv.text ? await saveCsv(`questions_${stamp}`, questionsCsv.text) : null,
+        generated_at: new Date().toISOString(),
+      },
+      { emitEvents: false },
+    );
+  }
+  action('ana_reports.items.create', ({ key }) => run('analytics report', runReport(key)));
+  action('ana_reports.items.update', async ({ keys }) => {
+    for (const id of keys) await run('analytics report', runReport(id));
   });
 
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)

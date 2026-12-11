@@ -5,22 +5,22 @@
       "name": "Owner",
       "admin_access": false,
       "app_access": true,
-      "permissions": "all ka_* CRUD incl. every ka_config row; create ka_release_approvals (approve releases, incl. high-risk ka_config changes); ops_* read; create ops_admin_decisions (approve/reject; the API refuses self-approval)"
+      "permissions": "all ka_* CRUD incl. every ka_config row; create ka_release_approvals (approve releases, incl. high-risk ka_config changes); ops_* read; create ops_admin_decisions (approve/reject; the API refuses self-approval); ana_topic_stats/ana_topic_trend/ana_question_stats read (incl. correct_option); ana_reports create+read; ops_admin_requests create for analytics_exclude / analytics_include"
     },
     {
       "name": "ContentEditor",
       "app_access": true,
-      "permissions": "ka_topics/ka_questions/ka_prompts/ka_variants/ka_options/ka_media create+update while status in (draft, in_review); read approved; no ka_config; no releases approve"
+      "permissions": "ka_topics/ka_questions/ka_prompts/ka_variants/ka_options/ka_media create+update while status in (draft, in_review); read approved; no ka_config; no releases approve; ana_question_stats read without the correct_option field (question quality only; answers stay with content roles that already see them in ka_options)"
     },
     {
       "name": "ContentReviewer",
       "app_access": true,
-      "permissions": "update ka_* status draft→approved for items they did not create; create ka_releases; create ka_release_approvals (no update/delete); the hook ignores approvals by the release creator"
+      "permissions": "update ka_* status draft→approved for items they did not create; create ka_releases; create ka_release_approvals (no update/delete); the hook ignores approvals by the release creator; ana_topic_stats read; ana_question_stats read (incl. correct_option, which reviewers already see in ka_options)"
     },
     {
       "name": "GameOps",
       "app_access": true,
-      "permissions": "ka_config update only for rows whose group is NOT in HIGH_RISK (Directus item permission filter group _nin [pvp, ranked, rating, rewards, credits, shop, flags]; see manifest.js); create ka_releases; ops_* read; ops_admin_requests create; ka_mail_campaigns create, and update only while api_status is null, DRAFT or ERROR; create ops_admin_decisions"
+      "permissions": "ka_config update only for rows whose group is NOT in HIGH_RISK (Directus item permission filter group _nin [pvp, ranked, rating, rewards, credits, shop, flags]; see manifest.js); create ka_releases; ops_* read; ops_admin_requests create; ka_mail_campaigns create, and update only while api_status is null, DRAFT or ERROR; create ops_admin_decisions; ana_topic_stats/ana_topic_trend/ana_question_stats read (incl. correct_option); ana_reports create+read; ops_admin_requests create for analytics_exclude / analytics_include (approved by another GameOps/Owner)"
     },
     {
       "name": "Support",
@@ -35,5 +35,6 @@
   ],
   "highRiskConfigGroups": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"],
   "twoPersonRule": "Releases that change any high-risk group need two ka_release_approvals rows from distinct users other than the release creator. Approver and creator ids are stamped by Directus (user-created), never typed in a form; the ka-publish hook enforces this; the API independently re-validates every config value and the release hash. ka_release_approvals is append-only for every non-admin role.",
-  "mailRule": "Official mail: drafts live in ka_mail_campaigns and are copied to the API on save. Only mail_publish (server reads the draft's amounts, audience and revision; 1 approver for notices and small targeted compensation, 2 for value sent to every player) makes them visible. Gems can never be attached. mail_cancel needs no approval (it only withdraws)."
+  "mailRule": "Official mail: drafts live in ka_mail_campaigns and are copied to the API on save. Only mail_publish (server reads the draft's amounts, audience and revision; 1 approver for notices and small targeted compensation, 2 for value sent to every player) makes them visible. Gems can never be attached. mail_cancel needs no approval (it only withdraws).",
+  "analyticsRule": "Topic analytics (docs/ANALYTICS_METRICS.md): ana_* collections are read-only projections written only by the ka-publish hook from the API's signed /internal/analytics routes (no game DB credential). Pass rates stay admin-only; players only ever see play counts (showPlayCount). Support and Finance get no ana_* access. Excluding a test or cheating account from analytics is an ops_admin_requests action (analytics_exclude / analytics_include) with an approver other than the requester; nothing in Directus edits analytics rows or questions automatically."
 }

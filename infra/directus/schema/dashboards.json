@@ -1,0 +1,304 @@
+{
+  "_note": "Directus Insights dashboards created by scripts/bootstrap.mjs (once, by name). Data comes from the read-only ana_* projections synced by the ka-publish hook; definitions in docs/ANALYTICS_METRICS.md.",
+  "dashboards": [
+    {
+      "name": "主題營運分析",
+      "icon": "insights",
+      "note": "近 30 天（台北時間）。點清單項目可下鑽到主題，再到題目。其他期間與篩選請用「自訂分析報表」。",
+      "color": "#1F3A93",
+      "panels": [
+        {
+          "name": "近 30 天不重複玩家",
+          "icon": "group",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "note": "全部主題合計，每位玩家只算一次",
+          "options": {
+            "collection": "ana_topic_stats",
+            "field": "players",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "D30|ALL|ALL|ALL" } }] }
+          }
+        },
+        {
+          "name": "近 30 天挑戰次數",
+          "icon": "sports_esports",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "note": "有效開始場次，不含第一題前取消",
+          "options": {
+            "collection": "ana_topic_stats",
+            "field": "started",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "D30|ALL|ALL|ALL" } }] }
+          }
+        },
+        {
+          "name": "整體通過率",
+          "icon": "task_alt",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "note": "通過 ÷ 完成；樣本不足時顯示空白",
+          "options": {
+            "collection": "ana_topic_stats",
+            "field": "pass_rate",
+            "function": "max",
+            "suffix": "%",
+            "filter": { "_and": [{ "id": { "_eq": "D30|ALL|ALL|ALL" } }] }
+          }
+        },
+        {
+          "name": "三星達成率",
+          "icon": "star",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "note": "三星 ÷ 完成",
+          "options": {
+            "collection": "ana_topic_stats",
+            "field": "three_star_rate",
+            "function": "max",
+            "suffix": "%",
+            "filter": { "_and": [{ "id": { "_eq": "D30|ALL|ALL|ALL" } }] }
+          }
+        },
+        {
+          "name": "每日挑戰次數（全部主題）",
+          "icon": "show_chart",
+          "type": "time-series",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_topic_trend",
+            "dateField": "day",
+            "valueField": "started",
+            "function": "sum",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "topic": { "_null": true } }] }
+          }
+        },
+        {
+          "name": "每日不重複玩家（全部主題）",
+          "icon": "group",
+          "type": "time-series",
+          "position_x": 25,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "note": "每天各算一次；不可把每天相加當成月人數",
+          "options": {
+            "collection": "ana_topic_trend",
+            "dateField": "day",
+            "valueField": "players",
+            "function": "max",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "topic": { "_null": true } }] }
+          }
+        },
+        {
+          "name": "熱門主題（玩家數）",
+          "icon": "local_fire_department",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 17,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_topic_stats",
+            "limit": 10,
+            "sortField": "players",
+            "sortDirection": "desc",
+            "displayTemplate": "{{topic_name}}：{{players}} 人，{{started}} 場",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "answer_mode": { "_eq": "ALL" } },
+                { "difficulty": { "_eq": "ALL" } },
+                { "topic": { "_nnull": true } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "冷門主題",
+          "icon": "ac_unit",
+          "type": "list",
+          "position_x": 17,
+          "position_y": 17,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "note": "近 30 天玩家最少的上架主題（含沒有人玩的）",
+          "options": {
+            "collection": "ana_topic_stats",
+            "limit": 10,
+            "sortField": "players",
+            "sortDirection": "asc",
+            "displayTemplate": "{{topic_name}}：{{players}} 人，題庫 {{ready_tiers}}/{{total_tiers}}",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "answer_mode": { "_eq": "ALL" } },
+                { "difficulty": { "_eq": "ALL" } },
+                { "topic": { "_nnull": true } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "通過率最低的主題",
+          "icon": "trending_down",
+          "type": "list",
+          "position_x": 33,
+          "position_y": 17,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "note": "只列樣本足夠的主題",
+          "options": {
+            "collection": "ana_topic_stats",
+            "limit": 10,
+            "sortField": "pass_rate",
+            "sortDirection": "asc",
+            "displayTemplate": "{{topic_name}}：通過 {{pass_rate}}%（{{completed}} 場完成）",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "answer_mode": { "_eq": "ALL" } },
+                { "difficulty": { "_eq": "ALL" } },
+                { "pass_rate": { "_nnull": true } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "各難度通過率（全部主題）",
+          "icon": "bar_chart",
+          "type": "bar-chart",
+          "position_x": 1,
+          "position_y": 29,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_topic_stats",
+            "xAxis": "difficulty",
+            "yAxis": "pass_rate",
+            "function": "max",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "topic": { "_null": true } },
+                { "answer_mode": { "_eq": "ALL" } },
+                { "difficulty": { "_neq": "ALL" } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "選擇題 vs 打字題（玩家數）",
+          "icon": "compare_arrows",
+          "type": "bar-chart",
+          "position_x": 17,
+          "position_y": 29,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_topic_stats",
+            "xAxis": "answer_mode",
+            "yAxis": "players",
+            "function": "max",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "topic": { "_null": true } },
+                { "difficulty": { "_eq": "ALL" } },
+                { "answer_mode": { "_neq": "ALL" } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "中途退出率最高",
+          "icon": "logout",
+          "type": "list",
+          "position_x": 33,
+          "position_y": 29,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_topic_stats",
+            "limit": 10,
+            "sortField": "abandon_rate",
+            "sortDirection": "desc",
+            "displayTemplate": "{{topic_name}}：退出 {{abandon_rate}}%，圖片題正確率 {{image_accuracy}}%",
+            "filter": {
+              "_and": [
+                { "window": { "_eq": "D30" } },
+                { "answer_mode": { "_eq": "ALL" } },
+                { "difficulty": { "_eq": "ALL" } },
+                { "abandon_rate": { "_nnull": true } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "需要檢查的題目",
+          "icon": "flag",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 41,
+          "width": 32,
+          "height": 12,
+          "show_header": true,
+          "note": "正確率過低、難度不符、超時多、某錯誤選項特別多或檢舉多；不會自動修改題目",
+          "options": {
+            "collection": "ana_question_stats",
+            "limit": 15,
+            "sortField": "flag_count",
+            "sortDirection": "desc",
+            "displayTemplate": "{{flags}}｜正確率 {{accuracy}}%（{{answered}} 次）｜{{difficulty}} {{answer_mode}}",
+            "filter": { "_and": [{ "window": { "_eq": "D30" } }, { "flag_count": { "_gt": 0 } }] }
+          }
+        },
+        {
+          "name": "怎麼看這頁",
+          "icon": "help",
+          "type": "label",
+          "position_x": 33,
+          "position_y": 41,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "text": "通過＝完成且至少 1 星。比率需至少 20 場完成，否則顯示空白（樣本不足）。測試帳號、作弊與作廢場次已排除。其他期間、玩法、題型、帳號類型或版本：到「自訂分析報表」新增一筆，會產生 CSV。每 10 分鐘更新。"
+          }
+        }
+      ]
+    }
+  ]
+}
