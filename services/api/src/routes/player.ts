@@ -147,7 +147,8 @@ export function playerRoutes() {
   // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.
   r.get('/me/stats', async (c) => {
     const d = c.get('deps');
-    return ok(c, await statsView(d.sql, c.get('user').userId));
+    const { releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await statsView(d.sql, c.get('user').userId, releaseId));
   });
 
   r.get('/me/achievements', async (c) => {

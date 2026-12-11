@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { api, errorText } from '../lib/api';
 import {
   RARITY_LABEL,
+  collectionText,
   milestoneText,
   orderedScopes,
   pctText,
@@ -62,6 +63,7 @@ export function PlayerRecord() {
             ))}
           <Card>
             <Body muted>主題三星：{stats.data.threeStarTiers} 個難度</Body>
+            {collectionText(stats.data.collection) ? <Body muted>{collectionText(stats.data.collection)}</Body> : null}
             <Button
               label={showAll ? '收起作答方式細項' : '依作答方式查看'}
               kind="secondary"

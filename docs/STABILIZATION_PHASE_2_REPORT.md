@@ -46,11 +46,11 @@
 | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `pnpm format:check` / `lint` / `typecheck` | 通過                                                                                      |
 | `pnpm test`                                | 170 通過（invite-web 3、game-engine 74、question-bank 9、shared 27、realtime 45、api 12） |
-| `pnpm test:db`                             | 10 個檔案、81 通過（基準 44）                                                             |
+| `pnpm test:db`                             | 10 個檔案、82 通過（基準 44）                                                             |
 | `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）          |
 | `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                |
 | `node scripts/smoke-game.mjs`（本機整套）  | 通過：單人經典與主題、好友房重連、兩種排位都結算（`reports/smoke-2026-12-11-linux.md`）   |
-| mobile `tsc --noEmit` / `vitest run`       | 通過 / 40 通過（基準 32）                                                                 |
+| mobile `tsc --noEmit` / `vitest run`       | 通過 / 41 通過（基準 32）                                                                 |
 | Directus `ka-publish` node tests           | 7 通過（基準 4）                                                                          |
 
 沒有執行：任何實機或雲端測試、Directus 後台的發布端對端（`e2e-publish.mjs`，需要 Docker）。`pnpm simulate` 已重跑，結果與 `reports/simulation.md` 相同。
@@ -82,7 +82,7 @@
 | B15 公平模擬              | PARTIAL                        | 2026-12-11 重跑 `pnpm simulate`（固定種子），結果與 `reports/simulation.md` 完全相同；100–300 ms 全部過關，600 ms 時 MC 完整規則 5.39 pp、文字 ×1.5 5.20 pp 未過 5 pp 門檻（已知，ADR 0009）；計分未改 | ADR 0009 待 Owner 決定                     |
 | B12                       | PARTIAL                        | 30 天清除與刪帳已測；天數待 Owner 確認                                                                                                                                                                 | 待確認                                     |
 | C（UI）                   | PARTIAL                        | 只做了圖示／啟動畫面與個人頁戰績區；沒有截圖（無實機）                                                                                                                                                 |                                            |
-| D NEW-PROF-01             | PARTIAL                        | 場次、題數、答對、正確率、勝敗和、最高分／關數、遊玩時間、三星數、單人最高連對；收藏進度尚未做                                                                                                         |                                            |
+| D NEW-PROF-01             | PARTIAL                        | 場次、題數、答對、正確率、勝敗和、最高分／關數、遊玩時間、三星數、單人最高連對、收藏進度（目前商品、依類型）；沒有實機截圖                                                                             |                                            |
 | D NEW-PROF-02             | PARTIAL                        | 歷史分頁與篩選、排位摘要（最高分、勝率、目前／最長連勝）；App「對局紀錄」畫面（單人／對戰、載入更多）；沒有實機截圖                                                                                    |                                            |
 | D NEW-PROF-03/04          | PARTIAL                        | 定義、白名單條件、隱藏、進度、一次性授予、里程碑；獎勵為 null                                                                                                                                          | 獎勵與門檻                                 |
 | D NEW-PROF-05             | PARTIAL                        | 同交易、唯一授予鍵、backfill；作廢扣回未做                                                                                                                                                             | 作廢政策                                   |

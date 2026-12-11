@@ -46,7 +46,9 @@ same rules and fills `stat_events`, so settlements that happen after the migrati
 ## API
 
 `GET /v1/me/stats` → `{ scopes: [{ scope, games, questions, correct, accuracyPct, wins, losses, draws, winRatePct,
-bestScore, bestLevels, playMinutes }], threeStarTiers }`. An account with no finished games gets `scopes: []`.
+bestScore, bestLevels, bestStreak, playMinutes }], threeStarTiers, collection: { owned, total, byType: [{ type, owned,
+total }] } }`. An account with no finished games gets `scopes: []`. `collection` counts the cosmetics of the active
+release that the player owns; bundles and default items are left out, and items from retired releases do not count.
 
 ## History and ranked summary (NEW-PROF-02)
 

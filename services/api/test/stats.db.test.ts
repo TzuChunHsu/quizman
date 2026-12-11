@@ -66,7 +66,15 @@ describe('player stats and awards', () => {
     const user = uid();
     const tok = await token(h, user);
     const empty = await call(h, 'GET', '/v1/me/stats', { token: tok });
-    expect(empty.body.data).toEqual({ scopes: [], threeStarTiers: 0 });
+    const noItems = {
+      owned: 0,
+      total: 2,
+      byType: [
+        { type: 'frame', owned: 0, total: 1 },
+        { type: 'title', owned: 0, total: 1 },
+      ],
+    };
+    expect(empty.body.data).toEqual({ scopes: [], threeStarTiers: 0, collection: noItems });
 
     const { run, settlement } = await topicRun(tok, 'MULTIPLE_CHOICE', 10);
     expect(settlement!.awardsUnlocked).toEqual(
@@ -218,5 +226,29 @@ describe('player stats and awards', () => {
         throw new Error('rollback');
       })
       .catch((e) => expect((e as Error).message).toBe('rollback'));
+  });
+});
+
+describe('collection progress (NEW-PROF-01)', () => {
+  it('counts owned cosmetics of the active release, leaving out default items and retired ones', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    // equipping the default avatar puts it in the inventory, but it is everyone's and does not count
+    expect(
+      (await call(h, 'POST', '/v1/me/equipment', { token: tok, body: { slot: 'avatar', itemId: 'avatar_default' } }))
+        .status,
+    ).toBe(200);
+    await h.admin`INSERT INTO economy.inventory (user_id, item_id, source) VALUES
+      (${user}, 'frame_chalk', 'PURCHASE'), (${user}, 'frame_from_an_old_release', 'PURCHASE')`;
+    const { collection } = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
+    expect(collection).toEqual({
+      owned: 1,
+      total: 2,
+      byType: [
+        { type: 'frame', owned: 1, total: 1 },
+        { type: 'title', owned: 0, total: 1 },
+      ],
+    });
   });
 });

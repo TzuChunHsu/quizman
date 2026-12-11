@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  collectionText,
   milestoneText,
   orderedScopes,
   pctText,
@@ -72,5 +73,22 @@ describe('profile record formatting', () => {
     expect(
       milestoneText({ id: 'answered', title: '累計作答', value: 120, tiersReached: 1, tiers: [100], next: null }),
     ).toBe('累計作答：已全部達成（120）');
+  });
+});
+
+describe('collection progress', () => {
+  it('lists owned out of total per cosmetic type, and hides when there is nothing to collect', () => {
+    expect(
+      collectionText({
+        owned: 1,
+        total: 3,
+        byType: [
+          { type: 'frame', owned: 1, total: 2 },
+          { type: 'title', owned: 0, total: 1 },
+        ],
+      }),
+    ).toBe('收藏：1 / 3（邊框 1/2、稱號 0/1）');
+    expect(collectionText(undefined)).toBeNull();
+    expect(collectionText({ owned: 0, total: 0, byType: [] })).toBeNull();
   });
 });

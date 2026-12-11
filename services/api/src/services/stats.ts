@@ -136,9 +136,30 @@ export async function evaluateAwards(tx: TxSql, userId: string, now: number, sou
 const ratio = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);
 
 /** Player-facing stats DTO: one entry per scope that has a record. */
-export async function statsView(sql: AnySql, userId: string) {
+/**
+ * Collection progress (NEW-PROF-01): cosmetics of the active release the player owns, out of all of them. Bundles and
+ * default items are left out (a bundle is a way to buy items, a default item is everyone's). Items from retired
+ * releases stay in the inventory but do not count toward the current collection.
+ */
+async function collectionView(sql: AnySql, userId: string, releaseId: string | null) {
+  if (!releaseId) return { owned: 0, total: 0, byType: [] };
+  const rows = await sql<{ item_type: string; owned: number; total: number }[]>`
+    SELECT s.item_type, count(i.item_id)::int AS owned, count(*)::int AS total
+    FROM content.release_shop_items s
+    LEFT JOIN economy.inventory i ON i.user_id = ${userId} AND i.item_id = s.item_id
+    WHERE s.release_id = ${releaseId} AND s.item_type <> 'bundle' AND NOT s.is_default
+    GROUP BY s.item_type ORDER BY s.item_type`;
+  return {
+    owned: rows.reduce((n, r) => n + r.owned, 0),
+    total: rows.reduce((n, r) => n + r.total, 0),
+    byType: rows.map((r) => ({ type: r.item_type, owned: r.owned, total: r.total })),
+  };
+}
+
+export async function statsView(sql: AnySql, userId: string, activeReleaseId: string | null = null) {
   const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId} ORDER BY scope`;
   const read = await metricReader(sql, userId);
+  const collection = await collectionView(sql, userId, activeReleaseId);
   return {
     scopes: rows.map((r) => {
       const pvp = r.scope.startsWith('RANKED');
@@ -157,6 +178,7 @@ export async function statsView(sql: AnySql, userId: string) {
       };
     }),
     threeStarTiers: read('threeStarTiers', 'ALL'),
+    collection,
   };
 }
 

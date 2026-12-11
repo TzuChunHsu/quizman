@@ -15,9 +15,16 @@ export interface StatScopeView {
   draws?: number;
   winRatePct?: number | null;
 }
+export interface CollectionView {
+  owned: number;
+  total: number;
+  byType: { type: string; owned: number; total: number }[];
+}
 export interface StatsView {
   scopes: StatScopeView[];
   threeStarTiers: number;
+  /** absent from servers older than NEW-PROF-01 collection progress */
+  collection?: CollectionView;
 }
 export interface AchievementView {
   id: string;
@@ -100,4 +107,24 @@ export function sortAchievements(list: AchievementView[]): AchievementView[] {
 export function milestoneText(m: MilestoneView): string {
   if (!m.next) return `${m.title}：已全部達成（${m.value.toLocaleString('zh-TW')}）`;
   return `${m.title}：${m.value.toLocaleString('zh-TW')} / ${m.next.target.toLocaleString('zh-TW')}（第 ${m.next.tier} 階）`;
+}
+
+const ITEM_TYPE_LABELS: Record<string, string> = {
+  avatar: '頭像',
+  frame: '邊框',
+  nameplate: '名牌',
+  profile_background: '個人背景',
+  battle_background: '對戰背景',
+  vs_banner: '對戰橫幅',
+  answer_effect: '答題特效',
+  victory_animation: '勝利動畫',
+  emote_pack: '表情',
+  title: '稱號',
+};
+
+/** "收藏：3 / 12（頭像 1/4、邊框 2/5…）"; null when the server sent nothing or the shop has no cosmetics. */
+export function collectionText(c: CollectionView | undefined): string | null {
+  if (!c || c.total === 0) return null;
+  const parts = c.byType.map((t) => `${ITEM_TYPE_LABELS[t.type] ?? t.type} ${t.owned}/${t.total}`);
+  return `收藏：${c.owned} / ${c.total}（${parts.join('、')}）`;
 }
