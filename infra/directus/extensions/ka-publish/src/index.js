@@ -1,7 +1,16 @@
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
-import { approvalProblem, buildManifest, canonicalJson, originProblem, sha256, signRequest } from './manifest.js';
+import {
+  approvalProblem,
+  buildManifest,
+  canonicalJson,
+  originProblem,
+  reviewProblem,
+  sha256,
+  signRequest,
+} from './manifest.js';
+import { importReport, planDraftImport } from './drafts.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
 import { Readable } from 'node:stream';
@@ -87,24 +96,71 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       status: 400,
       extensions: { reason: message },
     });
+  const saveProblem = (next) => originProblem(next) ?? reviewProblem(next);
   filter('ka_questions.items.create', (payload) => {
-    const problem = originProblem(payload);
+    const problem = saveProblem(payload);
     if (problem) throw refuse(problem);
     return payload;
   });
   filter('ka_questions.items.update', async (payload, meta, context) => {
-    if (!('origin' in payload) && !('status' in payload)) return payload;
+    if (!['origin', 'status', 'verified_at', 'reviewer'].some((f) => f in payload)) return payload;
     const keys = meta?.keys ?? [];
     const rows = keys.length
       ? await new ItemsService('ka_questions', { schema: context?.schema ?? (await getSchema()) }).readMany(keys, {
-          fields: ['id', 'origin', 'status'],
+          fields: ['id', 'origin', 'status', 'verified_at', 'reviewer'],
         })
       : [];
     for (const row of rows) {
-      const problem = originProblem({ ...row, ...payload });
+      const problem = saveProblem({ ...row, ...payload });
       if (problem) throw refuse(problem);
     }
     return payload;
+  });
+
+  // ---------------------------------------------------------------- browser CSV import of drafts (KI-QB-01)
+  // The API checks the pasted sheet; the rows are created with the editor's own permissions in one transaction, so
+  // an import is whole or nothing and an editor can only create what they could create by hand. Drafts only.
+  action('ka_question_imports.items.create', async ({ key, payload }, { accountability, database }) => {
+    const imports = await svc('ka_question_imports');
+    const finish = (status, report, ids = null) =>
+      imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
+    try {
+      const r = await signedFetch(env, 'POST', '/internal/question-drafts/check', { csv: String(payload?.csv ?? '') });
+      if (!r.ok) return await finish('failed', `檢查服務沒有回應：${r.error?.message ?? r.status}`);
+      if (!r.data.ok) return await finish('failed', importReport(r.data, null));
+      const schema = await getSchema();
+      const topics = await new ItemsService('ka_topics', { schema }).readByQuery({ limit: -1, fields: ['id', 'slug'] });
+      const prompts = r.data.questions.map((q) => q.prompt.trim());
+      const existing = await new ItemsService('ka_prompts', { schema }).readByQuery({
+        limit: -1,
+        fields: ['text'],
+        filter: { text: { _in: prompts } },
+      });
+      const { problems, plan } = planDraftImport(
+        r.data.questions,
+        new Map(topics.map((t) => [t.slug, t.id])),
+        new Set(existing.map((p) => p.text)),
+      );
+      if (problems.length) return await finish('failed', importReport(r.data, null, problems));
+      const ids = await database.transaction(async (trx) => {
+        const as = (c) => new ItemsService(c, { schema, accountability, knex: trx });
+        const [qs, ps, vs, os] = ['ka_questions', 'ka_prompts', 'ka_variants', 'ka_options'].map(as);
+        const out = [];
+        for (const item of plan) {
+          const question = await qs.createOne(item.question);
+          const prompt = await ps.createOne({ ...item.prompt, question });
+          for (const v of item.variants) {
+            const variant = await vs.createOne({ ...v.row, question, prompt });
+            for (const o of v.options) await os.createOne({ ...o, variant });
+          }
+          out.push(question);
+        }
+        return out;
+      });
+      await finish('imported', importReport(r.data, ids.length), ids);
+    } catch (e) {
+      await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
+    }
   });
 
   async function setupTables() {

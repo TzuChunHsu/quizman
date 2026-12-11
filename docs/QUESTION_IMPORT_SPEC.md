@@ -13,9 +13,16 @@ question becomes publishable only after a named reviewer approves it in Directus
    error, so a file is imported whole or not at all. Leave out `<drafts.json>` for a dry run that only reports.
    Example: `pnpm qb:import-csv tools/question-bank/samples/sample-questions.csv .local-dev/imported-drafts.json`.
 3. Run `pnpm qb:validate <drafts.json>` again in CI or after hand edits.
-4. Load the drafts into Directus as **draft** rows. There is no loader script yet: rows are entered or pasted by
-   an editor (a loader that only creates drafts is a follow-up for T02A-03). A reviewer fact-checks each row, fills
-   in `verified_at` and `reviewer`, and approves it. High-risk changes need a second person.
+4. Load the drafts into Directus as **draft** rows. In the browser: open **ka_question_imports**, create an item,
+   paste the whole CSV (header row included, at most 500 rows) into `csv` and save. The hook sends the sheet to the
+   API (`POST /internal/question-drafts/check`), which runs steps 2–3 there, so no computer setup is needed. If any
+   row has an error, nothing is created and `report` lists each problem with its CSV row. Otherwise every row becomes
+   a `ka_questions` draft with its prompt, variants and options, created in one transaction with the editor's own
+   permissions; `created_questions` lists them. The import refuses image prompts (create those by hand and upload
+   the image in `ka_media`), unknown topic slugs and a prompt that already exists in the CMS, and it drops
+   `verified_at` and `reviewer`. A fact family name maps to the same id on every import. A reviewer fact-checks each
+   row, fills in `verified_at` and `reviewer` (the CMS refuses approval without both), and approves it. High-risk
+   changes need a second person.
 5. The CMS hook builds a signed manifest from **approved** rows only; the API validates it again before it can
    become the active release.
 

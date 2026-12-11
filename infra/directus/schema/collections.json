@@ -355,7 +355,8 @@
         "field": "verified_at",
         "type": "timestamp",
         "meta": {
-          "required": true
+          "required": false,
+          "note": "查證日期：草稿可留空，核准前必填（hook 檢查）"
         },
         "schema": {}
       },
@@ -363,7 +364,8 @@
         "field": "reviewer",
         "type": "string",
         "meta": {
-          "required": true
+          "required": false,
+          "note": "審稿人：草稿可留空，核准前必填（hook 檢查）"
         },
         "schema": {}
       },
@@ -766,6 +768,106 @@
         "schema": {
           "default_value": false
         }
+      }
+    ]
+  },
+  {
+    "collection": "ka_question_imports",
+    "meta": {
+      "note": "題目匯入：貼上題目 CSV 後儲存，系統檢查並建立草稿題（不會核准或發布）。",
+      "icon": "upload_file",
+      "singleton": false,
+      "group": null,
+      "display_template": "{{title}} {{status}}"
+    },
+    "schema": {
+      "name": "ka_question_imports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "這批題目的名稱（選填）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "csv",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "interface": "input-multiline",
+          "note": "整張 CSV（含標題列），欄位見 QUESTION_IMPORT_SPEC.md；最多 500 列；看圖題請在 ka_questions 手動建立"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "imported（已建立草稿）或 failed（沒有建立任何題目）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "report",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "note": "檢查結果：每個問題都標出 CSV 第幾列"
+        },
+        "schema": {}
+      },
+      {
+        "field": "created_questions",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "建立的草稿題 id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "匯入者"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true,
+          "note": "匯入時間"
+        },
+        "schema": {}
       }
     ]
   },

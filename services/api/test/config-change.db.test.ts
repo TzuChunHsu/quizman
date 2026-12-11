@@ -147,7 +147,7 @@ describe('changing a timer (T01-12)', () => {
     const before = await call(h, 'GET', '/v1/me', { token: tokStale });
     const stale = await create(tokStale, staleQuote);
     expect(stale.status).toBe(410);
-    expect(stale.body.error.code).toBe('QUOTE_EXPIRED');
+    expect(stale.body.error?.code).toBe('QUOTE_EXPIRED');
     const afterMe = await call(h, 'GET', '/v1/me', { token: tokStale });
     expect(afterMe.body.data.credits).toEqual(before.body.data.credits);
   });

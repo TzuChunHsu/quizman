@@ -109,6 +109,9 @@ importers:
       '@ka/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
+      '@ka/question-bank':
+        specifier: workspace:*
+        version: link:../../tools/question-bank
       '@ka/shared':
         specifier: workspace:*
         version: link:../../packages/shared

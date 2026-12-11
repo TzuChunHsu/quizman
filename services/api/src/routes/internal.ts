@@ -15,6 +15,7 @@ import {
   uuid,
   verifySignedRequest,
 } from '@ka/shared';
+import { checkDraftCsv } from '@ka/question-bank';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
@@ -49,6 +50,7 @@ const CMS_PREFIXES = [
   '/internal/mail',
   '/internal/media',
   '/internal/analytics',
+  '/internal/question-drafts',
 ];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
@@ -263,6 +265,15 @@ export function internalRoutes() {
     const d = c.get('deps');
     const input = await body(c, z.strictObject({ editedBy: uuid, dataBase64: z.string().min(1) }));
     return ok(c, await storeMedia(d.sql, d.mediaStore, input));
+  });
+
+  // ------------------------------------------------------------ question CSV import (CMS, KI-QB-01)
+  // Checks a pasted sheet with the same validator as `pnpm qb:import-csv` and returns DRAFT questions only. It reads
+  // and writes nothing: the CMS hook creates the draft rows, and a reviewer approves them there.
+  r.post('/question-drafts/check', async (c) => {
+    const d = c.get('deps');
+    const input = await body(c, z.strictObject({ csv: z.string().max(2_000_000) }));
+    return ok(c, checkDraftCsv(input.csv, d.now()));
   });
 
   // ------------------------------------------------------------ official mailbox drafts (CMS)

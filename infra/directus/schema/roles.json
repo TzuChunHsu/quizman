@@ -5,12 +5,12 @@
       "name": "Owner",
       "admin_access": false,
       "app_access": true,
-      "permissions": "all ka_* CRUD incl. every ka_config row; create ka_release_approvals (approve releases, incl. high-risk ka_config changes); ops_* read; create ops_admin_decisions (approve/reject; the API refuses self-approval); ana_topic_stats/ana_topic_trend/ana_question_stats read (incl. correct_option); ana_reports create+read; ops_admin_requests create for analytics_exclude / analytics_include"
+      "permissions": "all ka_* CRUD incl. every ka_config row; create ka_release_approvals (approve releases, incl. high-risk ka_config changes); ops_* read; create ops_admin_decisions (approve/reject; the API refuses self-approval); ana_topic_stats/ana_topic_trend/ana_question_stats read (incl. correct_option); ana_reports create+read; ops_admin_requests create for analytics_exclude / analytics_include; ka_question_imports create+read"
     },
     {
       "name": "ContentEditor",
       "app_access": true,
-      "permissions": "ka_topics/ka_questions/ka_prompts/ka_variants/ka_options/ka_media create+update while status in (draft, in_review); read approved; no ka_config; no releases approve; ana_question_stats read without the correct_option field (question quality only; answers stay with content roles that already see them in ka_options)"
+      "permissions": "ka_topics/ka_questions/ka_prompts/ka_variants/ka_options/ka_media create+update while status in (draft, in_review); read approved; no ka_config; no releases approve; ana_question_stats read without the correct_option field (question quality only; answers stay with content roles that already see them in ka_options); ka_question_imports create+read own (pasted CSV becomes draft questions created with the editor's own permissions; never approved)"
     },
     {
       "name": "ContentReviewer",

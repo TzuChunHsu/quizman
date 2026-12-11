@@ -1,0 +1,100 @@
+// Browser CSV import of draft questions (KI-QB-01, T02A-03). The editor pastes a sheet into ka_question_imports; the
+// API checks it with the authoring validator (POST /internal/question-drafts/check); this file turns the checked
+// questions into CMS rows. Every row is a DRAFT with no reviewer and no verification date: approval stays a named
+// reviewer's step in the CMS. Pure functions only; index.js does the reads and writes.
+import { derivedUuid } from './manifest.js';
+
+export const OPTION_KEYS = ['a', 'b', 'c', 'd'];
+
+/** Same fact family → same uuid on every import, so families group across sheets. */
+export const factFamilyUuid = (name) => derivedUuid('fact-family', name);
+
+/**
+ * questions: the API's checked drafts. topicIdBySlug: Map of ka_topics slug → id. existingPrompts: Set of prompt
+ * texts already in ka_prompts. Returns { problems, plan }; plan is empty when there is any problem, so an import is
+ * created whole or not at all.
+ */
+export function planDraftImport(questions, topicIdBySlug, existingPrompts) {
+  const problems = [];
+  const seen = new Set();
+  for (const q of questions) {
+    for (const slug of q.topics ?? [])
+      if (!topicIdBySlug.has(slug))
+        problems.push(`${q.key}：找不到主題 ${slug}（請先建立 ka_topics 或改用現有的 slug）`);
+    const text = q.prompt.trim();
+    if (existingPrompts.has(text)) problems.push(`${q.key}：CMS 已有一模一樣的題幹，未重複匯入`);
+    if (seen.has(text)) problems.push(`${q.key}：同一張表裡有一模一樣的題幹`);
+    seen.add(text);
+  }
+  if (problems.length) return { problems, plan: [] };
+  const plan = questions.map((q) => ({
+    key: q.key,
+    question: {
+      version: 1,
+      fact_family_id: factFamilyUuid(q.factFamily),
+      category: q.category,
+      locale: q.locale ?? 'zh-TW',
+      explanation: q.explanation,
+      source_text: q.source.text,
+      source_url: q.source.url ?? null,
+      license: q.license,
+      volatile: !!q.volatile,
+      origin: q.origin ?? 'HUMAN',
+      topics: (q.topics ?? []).map((s) => topicIdBySlug.get(s)),
+      status: 'draft',
+      verified_at: null,
+      reviewer: null,
+    },
+    prompt: { type: 'TEXT', text: q.prompt.trim() },
+    variants: [
+      ...(q.mc
+        ? [
+            {
+              row: {
+                answer_mode: 'MULTIPLE_CHOICE',
+                difficulty: q.difficulty,
+                ranked_eligible: !!q.rankedEligible,
+              },
+              options: q.mc.options.map((text, i) => ({
+                option_key: OPTION_KEYS[i],
+                text,
+                correct: i === q.mc.correctIndex,
+              })),
+            },
+          ]
+        : []),
+      ...(q.text
+        ? [
+            {
+              row: {
+                answer_mode: 'TEXT_ENTRY',
+                difficulty: q.difficulty,
+                ranked_eligible: !!q.rankedEligible,
+                canonical: q.text.canonical,
+                aliases: q.text.aliases ?? [],
+                negatives: q.text.negatives ?? [],
+                profile: q.text.profile ?? 'default-v1',
+              },
+              options: [],
+            },
+          ]
+        : []),
+    ],
+  }));
+  return { problems: [], plan };
+}
+
+/** The import row's report, in the editor's language. check: the API answer. */
+export function importReport(check, created, extra = []) {
+  const lines = [];
+  if (created !== null)
+    lines.push(`已建立 ${created} 題草稿（狀態 draft）。請審稿人查證後填寫查證日期與審稿人，再核准。`);
+  else lines.push(`沒有建立任何題目：請修正下列問題後，新增一筆匯入再試。`);
+  if (check) lines.push(`共 ${check.rows} 列，錯誤 ${check.errors}，提醒 ${check.warnings}。`);
+  for (const p of extra) lines.push(`✗ ${p}`);
+  for (const p of check?.problems ?? []) {
+    const at = p.line ? `第 ${p.line} 列` : '整張表';
+    lines.push(`${p.level === 'error' ? '✗' : '!'} ${at}${p.key ? ` ${p.key}` : ''}：${p.message}`);
+  }
+  return lines.slice(0, 300).join('\n');
+}

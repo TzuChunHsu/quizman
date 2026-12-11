@@ -37,6 +37,14 @@ export function originProblem(next) {
   return null;
 }
 
+/** An approved question needs a named reviewer and a verification date (drafts may leave both empty). */
+export function reviewProblem(next) {
+  if (next.status !== 'approved') return null;
+  if (!next.verified_at || !String(next.reviewer ?? '').trim())
+    return '核准前請填寫查證日期（verified_at）與審稿人（reviewer）';
+  return null;
+}
+
 /** cms = { topics, questions, prompts, variants, options, media, shopItems, skus, announcements, offers, cfg: {group: overrides} } */
 export function buildManifest(cms, release) {
   const approvedQ = cms.questions.filter((q) => q.status === 'approved');

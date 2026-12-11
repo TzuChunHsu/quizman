@@ -17,6 +17,7 @@
   "dependencies": {
     "@ka/db": "workspace:*",
     "@ka/game-engine": "workspace:*",
+    "@ka/question-bank": "workspace:*",
     "@ka/shared": "workspace:*",
     "hono": "4.13.24",
     "jose": "6.3.1",

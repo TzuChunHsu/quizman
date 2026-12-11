@@ -270,6 +270,14 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 4. 一週後到 Cloudflare 的帳單用量頁看 Containers 的用量，確認在預期範圍內。開發用 AI 沒有核對這些後台頁面的最新
    位置，找不到時跟它說。
 
+### C5. 匯入題目（只用瀏覽器）
+
+1. 在 CMS 開 **ka_question_imports** → 新增 → 把整張題目 CSV（含標題列，最多 500 列）貼進 `csv` → 儲存。
+2. 幾秒後重新整理：`status` 是 `imported` 表示已建立草稿題；`failed` 表示一題都沒建，`report` 會列出每個問題在
+   CSV 的第幾列。修正後新增一筆再貼一次。
+3. 匯入只會建立草稿。審稿人查證後填 `verified_at` 與 `reviewer` 再核准；沒填這兩欄，CMS 不讓核准。
+4. 看圖題請在 `ka_questions` 手動建立，圖片在 `ka_media` 上傳裁切。欄位說明見 `docs/QUESTION_IMPORT_SPEC.md`。
+
 ---
 
 ## D. App：staging 建置（expo.dev，雲端）
