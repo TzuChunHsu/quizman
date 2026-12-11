@@ -6,10 +6,12 @@
 import { useState } from 'react';
 import { Alert, Switch, TextInput } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
+import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Card, Row, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
 import { SETTING_GROUPS, toggleDisabled, toggleValue, VOLUME_STEPS } from '../src/lib/settings.logic';
-import { signInWithProvider, supabase } from '../src/lib/supabase';
+import { supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
@@ -86,21 +88,8 @@ export default function SettingsScreen() {
       {me?.isGuest && (
         <Card>
           <SectionTitle>帳號連結</SectionTitle>
-          <Body>綁定帳號以保存進度並解鎖正式模式</Body>
-          <Button
-            label="綁定 Google"
-            onPress={() => signInWithProvider('google').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
-          />
-          <Button
-            label="綁定 Facebook"
-            kind="secondary"
-            onPress={() => signInWithProvider('facebook').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
-          />
-          <Button
-            label="綁定 Apple"
-            kind="secondary"
-            onPress={() => signInWithProvider('apple').catch((e) => setMsg({ kind: 'error', text: errorText(e) }))}
-          />
+          <Body>{LINK_REMINDER.body}</Body>
+          <LinkAccountButtons />
         </Card>
       )}
 

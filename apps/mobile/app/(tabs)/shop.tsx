@@ -7,9 +7,11 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { Chip, EmptyView, ErrorView, LoadingView, Pill, SectionTitle } from '../../src/components/campus';
+import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
 import { api, errorText, newKey } from '../../src/lib/api';
 import { APP_CONFIG } from '../../src/lib/config';
+import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { amount, glyph, type ResourceId } from '../../src/lib/remote-config.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -70,11 +72,13 @@ export default function ShopScreen() {
   } | null>(null);
   const platform = Platform.OS === 'ios' ? 'app_store' : 'play_store';
   const [type, setType] = useState<string | null>(null);
+  const [needLink, setNeedLink] = useState(false);
   const types = [...new Set(shop.data?.items.map((i) => i.type) ?? [])];
   const items = (shop.data?.items ?? []).filter((i) => !type || i.type === type);
 
   const buyGems = async (productId: string) => {
-    if (!me || me.isGuest) return setMsg({ kind: 'error', text: '請先綁定帳號才能購買。' });
+    if (!me) return;
+    if (me.isGuest) return setNeedLink(true); // buying needs a Google, Facebook or Apple link (2026-12-11)
     try {
       await ensureRevenueCat(me.userId);
       const products = await Purchases.getProducts([productId], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
@@ -198,6 +202,13 @@ export default function ShopScreen() {
       ))}
       <SectionTitle>{disp.resources.displayNames.gems}</SectionTitle>
       <Body muted>{disp.resources.displayNames.gems}只用於外觀與復活；所有遊戲獎勵規則與付費無關。</Body>
+      {needLink && me?.isGuest && (
+        <Card>
+          <Body>{LINK_TO_BUY}</Body>
+          <LinkAccountButtons onLinked={() => setNeedLink(false)} />
+          <Button label="取消" kind="secondary" onPress={() => setNeedLink(false)} />
+        </Card>
+      )}
       {shop.data?.gemPacks
         .filter((g) => g.platform === platform)
         .map((g) => (
