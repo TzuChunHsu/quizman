@@ -12,20 +12,20 @@
 
 ## 升格前必須完成（任何一項沒完成就不升格）
 
-| #   | 項目                                                                                                                                 | 誰          | 備註                                                                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
-| 1   | 遊戲資料庫開啟備份（Supabase Pro 每日備份，或另行核准的免費匯出方案）                                                                | Owner 核准  | `docs/DISASTER_RECOVERY.md`。付費項目，開發端不會自行開通                                        |
-| 2   | 封閉測試資料的處理：決定保留或清除測試帳號、測試戰績、測試購買與排行榜                                                               | Owner 決定  | 開發端準備一份可先在 `[env.test]` 試跑、需 Owner 審閱的清理 SQL；**不會**直接在主要環境執行      |
-| 3   | 審批人數：至少為高風險設定群組與全體獎勵找到第二位核准人；`KA_PUBLISH_REQUIRED_APPROVALS` 從 1 改為 2（有兩位內容人員時）            | Owner       | `docs/SINGLE_OPERATOR_APPROVALS.md`                                                              |
-| 4   | 正式網域：API、即時對戰、邀請頁改用自己的網域（商店送審前就要定，App 與邀請連結會寫死網址）                                          | Owner 決定  | 網域費用由 Owner 決定；改網域要同時改 `PUBLIC_API_URL`、`REALTIME_PUBLIC_URL`、`INVITE_BASE_URL` |
-| 5   | Apple、Google 開發者帳號、App 上架資料、內購商品、隱私權與條款頁、客服信箱                                                           | Owner       | `OWNER_SETUP_REQUIRED.md` 第二部分                                                               |
-| 6   | RevenueCat 正式專案：連正式商店、webhook 指向主要 API、`REVENUECAT_WEBHOOK_AUTH`                                                     | Owner       |                                                                                                  |
-| 7   | 邀請頁填入正式值：`APPLE_APP_IDS`、`ANDROID_PACKAGE`、`ANDROID_SHA256_FINGERPRINTS`、`APP_STORE_URL`、`PLAY_STORE_URL`               | Owner 提供  | 都不是秘密，告訴開發端寫入 `apps/invite-web/wrangler.toml`                                       |
-| 8   | EAS：expo.dev 的 **production** 環境變數（API 網址、Supabase URL、publishable key、RevenueCat 公開 key），用 `production` 設定檔建置 | Owner       | 都是公開值                                                                                       |
-| 9   | Directus 授權：超過免費版帳號數前決定                                                                                                | Owner 決定  | `docs/DEPENDENCY_REVIEW.md`                                                                      |
-| 10  | 實機測試、題庫審核、素材授權、監控                                                                                                   | Owner＋開發 | `docs/DEVICE_TEST_PLAN.md`                                                                       |
-| 11  | `[env.test]` 已建好並跑過一次完整測試（見下方）                                                                                      | Owner＋開發 | 上線後的新功能都在這裡測                                                                         |
-| 12  | CMS 權限報告 `ka_cms_access_reports` 最新一列沒有嚴重項目                                                                            | Owner 確認  |                                                                                                  |
+| #   | 項目                                                                                                                                 | 誰          | 備註                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------- |
+| 1   | 每日加密備份已部署並連續成功至少 7 天（`status/latest.json`），且 Owner 用 `/verify` 解開過一次（Supabase 維持免費方案）             | Owner       | `docs/DISASTER_RECOVERY.md`、`OWNER_SETUP_REQUIRED.md` E 節。備份容器是計費資源，部署前要 Owner 核准 |
+| 2   | 封閉測試資料的處理：決定保留或清除測試帳號、測試戰績、測試購買與排行榜                                                               | Owner 決定  | 開發端準備一份可先在 `[env.test]` 試跑、需 Owner 審閱的清理 SQL；**不會**直接在主要環境執行          |
+| 3   | 營運模式：確認 `OPERATING_MODE`（預設 `SINGLE_OWNER`，不需要第二位管理員）、Owner 已啟用兩步驟驗證、單人額度符合營運需求             | Owner       | `docs/SINGLE_OPERATOR_APPROVALS.md`。有第二位營運人員後可改 `MULTI_APPROVER`                         |
+| 4   | 正式網域：API、即時對戰、邀請頁改用自己的網域（商店送審前就要定，App 與邀請連結會寫死網址）                                          | Owner 決定  | 網域費用由 Owner 決定；改網域要同時改 `PUBLIC_API_URL`、`REALTIME_PUBLIC_URL`、`INVITE_BASE_URL`     |
+| 5   | Apple、Google 開發者帳號、App 上架資料、內購商品、隱私權與條款頁、客服信箱                                                           | Owner       | `OWNER_SETUP_REQUIRED.md` 第二部分                                                                   |
+| 6   | RevenueCat 正式專案：連正式商店、webhook 指向主要 API、`REVENUECAT_WEBHOOK_AUTH`                                                     | Owner       |                                                                                                      |
+| 7   | 邀請頁填入正式值：`APPLE_APP_IDS`、`ANDROID_PACKAGE`、`ANDROID_SHA256_FINGERPRINTS`、`APP_STORE_URL`、`PLAY_STORE_URL`               | Owner 提供  | 都不是秘密，告訴開發端寫入 `apps/invite-web/wrangler.toml`                                           |
+| 8   | EAS：expo.dev 的 **production** 環境變數（API 網址、Supabase URL、publishable key、RevenueCat 公開 key），用 `production` 設定檔建置 | Owner       | 都是公開值                                                                                           |
+| 9   | Directus 授權：超過免費版帳號數前決定                                                                                                | Owner 決定  | `docs/DEPENDENCY_REVIEW.md`                                                                          |
+| 10  | 實機測試、題庫審核、素材授權、監控                                                                                                   | Owner＋開發 | `docs/DEVICE_TEST_PLAN.md`                                                                           |
+| 11  | `[env.test]` 已建好並跑過一次完整測試（見下方）                                                                                      | Owner＋開發 | 上線後的新功能都在這裡測                                                                             |
+| 12  | CMS 權限報告 `ka_cms_access_reports` 最新一列沒有嚴重項目                                                                            | Owner 確認  |                                                                                                      |
 
 ## 升格當天
 

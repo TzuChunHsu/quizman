@@ -1,0 +1,62 @@
+# QuizMan daily backup (docs/DISASTER_RECOVERY.md, docs/adr/0021-daily-backups-in-r2.md).
+# A cron trigger starts one Basic container that backs up the game database and the CMS database, runs a restore
+# test, encrypts each dump for the Owner's public key, and the Worker stores it in the private R2 bucket
+# quizman-backups. Only deployed with --env main, and only once the Owner approves the container cost and connects this
+# Worker in Workers Builds (docs/OWNER_SETUP_REQUIRED.md E). Until the secrets below exist a run starts no container: it
+# records the missing setting in status/latest.json and sends the alert.
+name = "quizman-backup-local"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[[durable_objects.bindings]]
+name = "BACKUP"
+class_name = "BackupContainer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BackupContainer"]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# [env.main]
+# Secrets (dashboard → Workers & Pages → quizman-backup → Settings → Variables and Secrets → Type: Secret):
+#   BACKUP_PUBLIC_KEY  the one-line public key from /keygen on this Worker (public, but kept beside the others so the
+#                      Owner sets it in the browser and a deploy never resets it)
+#   GAME_DB_URL   the game database (Supabase quizman-staging), Session pooler connection string, user postgres
+#   CMS_DB_URL    the CMS database (Supabase quizman-cms), Session pooler connection string, user postgres
+#   ALERT_WEBHOOK_URL  optional: a Discord or Slack webhook that gets a message when a backup fails
+# None of them is ever sent to chat, GitHub or a log line (src/plan.ts redact()).
+# ---------------------------------------------------------------------------------------------------------------------
+[env.main]
+name = "quizman-backup"
+workers_dev = true
+preview_urls = false
+
+[env.main.observability]
+enabled = true
+
+[env.main.triggers]
+# 08:00 UTC = 03:00 New York (EST), a quiet hour for players
+crons = ["0 8 * * *"]
+
+# The official Node image; PostgreSQL 17 is added from Alpine's signed packages when the container starts, so no Docker
+# build is needed (Workers Builds has none). "basic" is 1/4 vCPU and 1 GiB, one instance, running only during the job.
+[[env.main.containers]]
+class_name = "BackupContainer"
+image = "docker.io/library/node:22.24.0-alpine3.24"
+instance_type = "basic"
+max_instances = 1
+
+[[env.main.durable_objects.bindings]]
+name = "BACKUP"
+class_name = "BackupContainer"
+
+# Private bucket, no public access, no custom domain. Only this Worker writes to it.
+[[env.main.r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "quizman-backups"
+
+[env.main.vars]
+RELEASE_STAGE = "closed-test"
+# keep the newest 14 days, plus the first backup of each of the last 6 months
+KEEP_DAILY = "14"
+KEEP_MONTHLY = "6"

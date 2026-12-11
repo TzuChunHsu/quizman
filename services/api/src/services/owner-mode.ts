@@ -1,0 +1,159 @@
+/**
+ * Single-owner operation (Owner decision 2026-12-11, docs/SINGLE_OPERATOR_APPROVALS.md). Pure rules only; the database
+ * flow is in admin.ts.
+ *
+ * In MULTI_APPROVER mode nothing here applies: approvals come from staff other than the requester, as before.
+ * In SINGLE_OWNER mode an OWNER may carry out an action that would need approvals alone, through a recorded
+ * self-confirmation that is never counted as an approval. Every such action gets a server-built preview and a typed
+ * confirmation phrase, within 24 hours. PROTECTED actions (anything that hands out value) also need re-authentication
+ * (TOTP in the CMS), wait a cooldown and stay inside a rolling 24-hour budget. Anything over the budget stays a normal
+ * request that needs another approver; it has no single-owner path.
+ */
+import { ApiError, type AdminActionReq } from '@ka/shared';
+
+export type OperatingMode = 'SINGLE_OWNER' | 'MULTI_APPROVER';
+export const OPERATING_MODES: readonly OperatingMode[] = ['SINGLE_OWNER', 'MULTI_APPROVER'];
+
+export function parseOperatingMode(v: string | undefined): OperatingMode {
+  if (v === undefined || v === '') return 'MULTI_APPROVER'; // the original rules unless a deploy says otherwise
+  if ((OPERATING_MODES as readonly string[]).includes(v)) return v as OperatingMode;
+  throw new Error(`OPERATING_MODE must be one of ${OPERATING_MODES.join(', ')}`);
+}
+
+/** Single-owner limits. Raising one is a code change, reviewed like any other. */
+export const SOLO_LIMITS = {
+  /** coins handed out alone in any 24 hours: compensation plus targeted reward mail (coins × recipients) */
+  coinsPerDay: 10_000,
+  /** play credits handed out alone in any 24 hours */
+  creditsPerDay: 60,
+  /** reward mail to every player: at most this many campaigns in any 24 hours, and these per-player amounts */
+  broadcastRewardsPerDay: 1,
+  broadcastCoinsPerPlayer: 1_000,
+  broadcastCreditsPerPlayer: 5,
+  /** minutes between the request and the earliest confirmation of a PROTECTED action */
+  protectedCooldownMinutes: 30,
+  /** a confirmation must arrive within this many hours, or the request expires */
+  confirmWindowHours: 24,
+  /** the CMS re-authentication must be this fresh when a PROTECTED action is confirmed */
+  reauthMaxAgeSeconds: 300,
+  /** a second identical value-handing request within this many minutes is refused as a duplicate */
+  duplicateWindowMinutes: 10,
+} as const;
+
+export type SoloTier = 'CONFIRM' | 'PROTECTED';
+
+export interface SoloCost {
+  coins: number;
+  credits: number;
+  broadcasts: number;
+}
+
+export type SoloPlan = { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string } | { blocked: string };
+
+const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS'];
+const n = (p: AdminActionReq['params'], k: string) => Number(p[k] ?? 0);
+const none: SoloCost = { coins: 0, credits: 0, broadcasts: 0 };
+
+/**
+ * How the Owner may carry out an action alone. Only called for actions that need at least one approval; actions
+ * that need none (kill switches, small fixes) run at once in both modes, as before.
+ */
+export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['params']): SoloPlan {
+  const confirm = (undo: string): SoloPlan => ({ tier: 'CONFIRM', cooldownMinutes: 0, cost: none, undo });
+  switch (action) {
+    case 'ban':
+      return confirm('以 unban 解除停權');
+    case 'unban':
+      return confirm('以 ban 重新停權');
+    case 'set_flag':
+      return confirm('以 set_flag（enabled=false）立即關閉，不需核准');
+    case 'analytics_exclude':
+      return confirm('以 analytics_include 恢復統計');
+    case 'analytics_include':
+      return confirm('以 analytics_exclude 再次排除');
+    case 'credit_compensation':
+      return {
+        tier: 'CONFIRM',
+        cooldownMinutes: 0,
+        cost: { coins: 0, credits: n(p, 'amount'), broadcasts: 0 },
+        undo: '已發出的遊玩次數無法收回；請在確認前核對預覽',
+      };
+    case 'coin_compensation': {
+      const coins = n(p, 'amount');
+      return {
+        tier: coins > 500 ? 'PROTECTED' : 'CONFIRM',
+        cooldownMinutes: coins > 500 ? SOLO_LIMITS.protectedCooldownMinutes : 0,
+        cost: { coins, credits: 0, broadcasts: 0 },
+        undo: '已發出的金幣無法收回；請在確認前核對預覽',
+      };
+    }
+    case 'mail_publish': {
+      const coins = n(p, 'coins');
+      const credits = n(p, 'credits');
+      if (coins === 0 && credits === 0) return confirm('以 mail_cancel 撤回信件，不需核准');
+      const undo = '以 mail_cancel 撤回信件，尚未領取的附件不再能領；已領取的無法收回';
+      if (BROADCAST.includes(String(p.audience))) {
+        if (coins > SOLO_LIMITS.broadcastCoinsPerPlayer || credits > SOLO_LIMITS.broadcastCreditsPerPlayer)
+          return {
+            blocked: `全體獎勵信每人上限為 ${SOLO_LIMITS.broadcastCoinsPerPlayer} 金幣、${SOLO_LIMITS.broadcastCreditsPerPlayer} 次遊玩次數`,
+          };
+        return {
+          tier: 'PROTECTED',
+          cooldownMinutes: SOLO_LIMITS.protectedCooldownMinutes,
+          cost: { coins: 0, credits: 0, broadcasts: 1 },
+          undo,
+        };
+      }
+      const r = n(p, 'recipients');
+      return {
+        tier: 'PROTECTED',
+        cooldownMinutes: SOLO_LIMITS.protectedCooldownMinutes,
+        cost: { coins: coins * r, credits: credits * r, broadcasts: 0 },
+        undo,
+      };
+    }
+    default:
+      return { blocked: `${action} 不需要核准，不走單人確認` };
+  }
+}
+
+/** The remaining budget check: the cost of this request on top of what was handed out or is waiting. */
+export function budgetProblem(used: SoloCost, cost: SoloCost): string | null {
+  if (used.coins + cost.coins > SOLO_LIMITS.coinsPerDay)
+    return `24 小時內單人發出的金幣會超過 ${SOLO_LIMITS.coinsPerDay}（已用或待確認 ${used.coins}，這次 ${cost.coins}）`;
+  if (used.credits + cost.credits > SOLO_LIMITS.creditsPerDay)
+    return `24 小時內單人發出的遊玩次數會超過 ${SOLO_LIMITS.creditsPerDay}（已用或待確認 ${used.credits}，這次 ${cost.credits}）`;
+  if (used.broadcasts + cost.broadcasts > SOLO_LIMITS.broadcastRewardsPerDay)
+    return `24 小時內最多 ${SOLO_LIMITS.broadcastRewardsPerDay} 封全體獎勵信`;
+  return null;
+}
+
+/** Six characters the Owner types to confirm: read from the preview, so confirming means having opened it. */
+export const confirmPhrase = (requestId: string) => requestId.replace(/-/g, '').slice(0, 6).toUpperCase();
+
+export interface ConfirmInput {
+  phrase?: string | undefined;
+  reauth?: { method: 'TOTP'; at: string } | undefined;
+}
+
+/** Checks on a confirmation, given the stored request. Throws ApiError; returns nothing when it may run. */
+export function confirmProblem(
+  r: { solo_tier: SoloTier; confirm_phrase: string; not_before: Date | null },
+  input: ConfirmInput,
+  now: number,
+): void {
+  if ((input.phrase ?? '').trim().toUpperCase() !== r.confirm_phrase)
+    throw new ApiError('VALIDATION_FAILED', 'confirmation phrase does not match the preview');
+  if (r.not_before && now < r.not_before.getTime())
+    throw new ApiError(
+      'INVALID_STATE',
+      `cooldown: this action can be confirmed from ${r.not_before.toISOString()}; cancel it if you changed your mind`,
+    );
+  if (r.solo_tier === 'PROTECTED') {
+    const at = input.reauth ? Date.parse(input.reauth.at) : NaN;
+    if (!input.reauth || input.reauth.method !== 'TOTP' || !Number.isFinite(at))
+      throw new ApiError('FORBIDDEN', 'this action needs re-authentication (TOTP) in the CMS');
+    if (at > now + 60_000 || now - at > SOLO_LIMITS.reauthMaxAgeSeconds * 1000)
+      throw new ApiError('FORBIDDEN', 're-authentication is too old; enter a new code');
+  }
+}

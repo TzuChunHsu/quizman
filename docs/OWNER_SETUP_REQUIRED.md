@@ -23,21 +23,22 @@
 
 ## 進度總覽
 
-| 項目                                                                                       | 誰    | 狀態                                   |
-| ------------------------------------------------------------------------------------------ | ----- | -------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                            | Owner | 已完成                                 |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）   | Owner | 已完成                                 |
-| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼             | Owner | 已完成（2026-12-11）                   |
-| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`      | Owner | 已完成（2026-12-11）                   |
-| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`） | 開發  | 已完成                                 |
-| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）         | 開發  | 已完成（實際容器未測，見 C5）          |
-| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                        | 開發  | 已完成                                 |
-| 備份與災難復原方案（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)）                         | 開發  | 已完成；遊戲資料庫備份在升格前需你決定 |
-| 單人營運的審批評估（[SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md)）         | 開發  | 已完成；待你選方案                     |
-| B2–B4. 三個 Worker、secrets、Workers Builds                                                | Owner | **下一步**                             |
-| Worker 實際連到資料庫（B4 最後的驗證）                                                     | Owner | 待驗證                                 |
-| C. CMS：資料庫、bucket、Access、部署（開始計費）                                           | Owner | 待做                                   |
-| D. App 封閉測試建置（expo.dev）                                                            | Owner | 待做                                   |
+| 項目                                                                                               | 誰    | 狀態                                   |
+| -------------------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                 |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                 |
+| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                   |
+| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                   |
+| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                 |
+| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）          |
+| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                 |
+| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費） |
+| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；兩項額外設計待你核准           |
+| B2–B4. 三個 Worker、secrets、Workers Builds                                                        | Owner | **下一步**                             |
+| Worker 實際連到資料庫（B4 最後的驗證）                                                             | Owner | 待驗證                                 |
+| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                   |
+| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                   |
+| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費）                                            | Owner | 待你核准後做                           |
 
 ## 怎麼產生隨機密碼
 
@@ -257,8 +258,12 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 2. 複製回傳的 `user_id`。CMS → 右上角你的帳號 → 使用者資料 → `ka_staff_id` 貼上 → 儲存。
 3. 建議（非必要）：日常工作另建一個自己的帳號、指派 **Owner** 角色，管理員帳號只留給設定用。Owner 角色有營運需要的
    全部權限，但改不到玩家資料、已核准的題目與已發布版本。其他人的帳號與角色都由你在 **User Directory** 管理。
-4. 目前只有你一人時，內容發布與官方信件都需要「別人」核准，會做不到。請看
-   [SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md) 選一個方案。
+4. **兩步驟驗證（必要）**：權限版本 0002 讓 Owner 政策要求兩步驟驗證。下次登入 CMS 時 Directus 會請你用驗證器 App
+   （1Password、Google Authenticator 等）掃描 QR code。高風險確認（發放金幣或遊玩次數、停權、含獎勵或對戰設定的
+   內容發布）都要輸入這裡的 6 位數驗證碼。驗證器請一併備份，換手機時先轉移。
+5. **單人營運**：主要環境預設 `OPERATING_MODE = "SINGLE_OWNER"`，你一個人就能發布題庫、管理主題、發官方公告與
+   免費活動獎勵，不需要第二位管理員。高風險操作會顯示影響預覽、要你輸入確認碼，部分還有 30 分鐘冷卻與每日額度。
+   怎麼操作、額度多少、什麼情況仍需第二個人，見 [SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md)。
 
 ### C5. 休眠、重啟與費用實測（部署後一週內）
 
@@ -286,6 +291,63 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 3. 專案 → **GitHub** → 連接 `TzuChunHsu/quizman`，Base directory `apps/mobile`，建置設定檔選 **closed-test**
    （只做內部發佈，不上架）。iOS 實機安裝需要 Apple Developer 帳號（第二部分 #6）。
 4. 正式上線時改用 **production** 設定檔與 **production** 環境變數，見 [PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md)。
+
+---
+
+## E. 每日備份（開始計費，先在聊天告訴開發用 AI 你核准了）
+
+設計與限制見 [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)。Worker `quizman-backup` 每天 08:00 UTC（紐約凌晨 3 點）
+啟動一個 basic 容器幾分鐘，完成後立即關閉。Workers Paid 方案含一定的容器用量，預期每月用量在包含額度內，但請以
+Cloudflare Containers 定價頁為準（開發用 AI 本次沒有重新查證價格）。R2 用量約為兩個資料庫大小乘以保留份數，
+封閉測試期間遠低於 10 GB 免費額度。
+
+### E1. 私有 bucket
+
+R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、**Standard**（不要選 Infrequent Access）。
+**不要**開 public access 或 r2.dev 網域，不需要 API token（Worker 直接綁定）。
+
+選擇性的保險：bucket → **Settings → Object lifecycle rules → Add rule** → Prefix `daily/` → 220 天後刪除。正常情況
+程式自己會清理（14 天＋6 個月），這條只防程式出錯時無限累積。
+
+### E2. Worker 與雲端部署
+
+1. Workers & Pages → **Create** → Hello World → 名稱 `quizman-backup` → **Deploy**。
+2. `quizman-backup` → **Settings → Builds → Connect**，欄位與 B4 相同，但 Root directory `services/backup`，
+   watch paths `services/backup/*`、`pnpm-lock.yaml`。第一次建置就會部署 Worker、每日排程與容器設定。
+3. 部署成功後先不用等排程：還沒有金鑰與連線字串時，排程只會記錄設定不完整（不會啟動容器）。
+
+### E3. 備份金鑰（只用瀏覽器）
+
+1. 開 `https://quizman-backup.xuzijun0201.workers.dev/keygen` → **產生金鑰**。金鑰在你的瀏覽器裡產生，不會傳到任何地方。
+2. **下載私密金鑰**，存進密碼管理器（例如 1Password 的檔案附件），再存一份離線備份（例如加密隨身碟）。
+   **弄丟私密金鑰，所有備份都無法還原；不要貼到聊天、Cloudflare 或 GitHub。**
+3. **複製公開金鑰** → `quizman-backup` → **Settings → Variables and Secrets → Add** → Type **Secret**、名稱
+   `BACKUP_PUBLIC_KEY` → 貼上 → **Deploy**。公開金鑰本身不怕外流，用 secret 只是為了不寫進 repo。
+4. 記下頁面上的金鑰識別碼，之後每份備份的說明檔都會寫它。
+
+### E4. 資料庫連線字串（只貼在 Cloudflare）
+
+兩個都用 Supabase 的 **Session pooler**（port 5432），不要用 Transaction pooler（6543，不支援備份需要的一致快照），
+也不要用 Direct connection。
+
+1. Supabase → `quizman-staging` → **Connect** → **Session pooler** → 複製 URI，把 `[YOUR-PASSWORD]` 換成這個專案
+   建立時的資料庫密碼（`postgres` 角色，不是 A3 的 `quizman_api`）。貼到 `quizman-backup` 的 Secret `GAME_DB_URL`。
+   - 找不到密碼時，可以在 **Project Settings → Database → Reset database password** 重設。遊戲 API 用的是
+     `quizman_api`，不受影響。
+2. Supabase → `quizman-cms` → 同樣複製 Session pooler URI，密碼就是 C2 的 `CMS_DB_PASSWORD`。貼到 Secret
+   `CMS_DB_URL`。
+   - **不要**重設 `quizman-cms` 的資料庫密碼；若真的重設，`quizman-cms` Worker 的 `CMS_DB_PASSWORD` 也要一起換。
+3. 選擇性：失敗通知。Discord 頻道 → **編輯頻道 → 整合 → Webhook → 新 Webhook → 複製網址**（或 Slack 的
+   Incoming Webhook），貼到 Secret `ALERT_WEBHOOK_URL`。通知內容不含任何連線字串或密碼。
+4. CMS 還沒建立（C 節）時，可以先只設 `GAME_DB_URL`；每天的報告會把 CMS 列為設定不完整並通知，但遊戲資料庫照常備份。
+
+### E5. 第一次備份後檢查（隔天）
+
+1. 08:00 UTC 之後：R2 → `quizman-backups` → `status/latest.json` → 下載打開。`ok` 應為 `true`，每個資料庫有
+   `bytes`、`tables` 與 `restoreTest.ok: true`。
+2. `quizman-backup` → **Logs** 搜尋 `backup_ok` 或 `backup_failed`。失敗時把那一行（不含秘密）貼給開發用 AI；
+   第一次雲端執行最可能的問題是套件安裝或連線方式，都可以從日誌看出來。
+3. 用 `/verify` 頁面檢查一次（DISASTER_RECOVERY「確認備份是好的」）：證明你的私密金鑰解得開。
 
 ---
 
@@ -348,6 +410,6 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 ## 相關文件
 
 - [PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md)：正式上線的升格清單（不重建任何資源）與上線後的獨立測試環境。
-- [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)：備份現況（免費方案沒有自動備份）、每個元件的復原方式、CMS 從零重建。
-- [SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md)：一人營運時審批規則的影響與兩個方案。
+- [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)：每日加密備份、免費方案的限制、每個元件的復原方式、還原步驟。
+- [SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md)：單人營運與多人審批兩種模式、保護措施、待核准的設計。
 - [adr/0019-directus-on-cloudflare-containers.md](adr/0019-directus-on-cloudflare-containers.md)：CMS 架構。

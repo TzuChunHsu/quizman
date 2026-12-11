@@ -1,0 +1,21 @@
+{
+  "name": "@ka/backup",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "script:embed": "node scripts/embed-script.mjs",
+    "script:check": "node scripts/embed-script.mjs --check",
+    "deploy:check": "node scripts/embed-script.mjs --check && node ../../tools/deploy/deploy.mjs main --dry-run",
+    "deploy:main": "node scripts/embed-script.mjs && node ../../tools/deploy/deploy.mjs main"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.172.1"
+  }
+}

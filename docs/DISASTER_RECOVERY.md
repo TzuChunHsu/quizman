@@ -1,42 +1,138 @@
 # 備份與災難復原
 
 更新：2026-12-11。適用於單一主要雲端環境（`[env.main]`，現在是封閉測試，之後直接升格正式環境）。
+設計決策見 [ADR 0021](adr/0021-daily-backups-in-r2.md)。
 
 ## 先講結論
 
-- **遊戲資料庫目前沒有任何自動備份。** Supabase 免費方案不做自動每日備份（Supabase 官方 FAQ「Does Supabase automatically back up my database on the Free plan?」：No），每日備份從 Pro 方案開始，保留 7 天；時間點還原（PITR）是另外付費的加購（7 天約 US$100／月，Supabase Database Backups 文件，2026-12-11 讀取）。
-- 封閉測試期間的資料是測試資料，遺失可以接受；**正式上線前必須開啟備份**，這是升格檢查清單的必要項目。開啟付費方案要 Owner 核准，開發端不會自行開通。
-- 程式、設定、資料庫結構、CMS 的資料表與角色權限都在 Git，可以從零重建。
+- **Supabase 免費方案本身沒有備份。** 官方 FAQ「Does Supabase automatically back up my database on the Free plan?」：No；
+  每日備份從 Pro 方案開始，時間點還原（PITR）另外付費（Supabase Database Backups 文件，2026-12-11 讀取）。
+  依 Owner 指示**維持免費方案**，不升級 Pro。
+- **QuizMan 自己做每日備份**：Worker `quizman-backup` 每天 08:00 UTC（紐約凌晨 3 點）啟動一個小型 Cloudflare
+  Container，對遊戲資料庫與 CMS 資料庫各做一份**完整的邏輯備份**，在容器裡實際還原一次檢查每個資料表，加密後放進
+  私有 R2 bucket `quizman-backups`。不需要你的電腦。
+- **這是完整資料庫備份，不是部分匯出**：遊戲資料庫備份 Supabase Auth（`auth` 整個 schema：帳號、登入方式、session）
+  與 QuizMan 的所有 schema（`public`、`content`、`economy`、`game`、`ops`、`analytics`）的結構與全部資料列；CMS 資料庫
+  備份 `public` 整個 schema（Directus 的使用者、角色、權限與所有 `ka_` 資料表、草稿）。沒有備份的只有 Supabase 自己
+  管理、QuizMan 沒有存資料的 schema（storage、realtime、vault 等）。
+- **還沒有部署**：Worker 與容器是新的計費資源，要你核准後依 `OWNER_SETUP_REQUIRED.md` E 節建立。部署之前，正式
+  資料仍然沒有任何備份。
+
+## 每日備份做了什麼
+
+每個資料庫依序：
+
+1. **一致的快照**：在唯讀、REPEATABLE READ 的交易裡匯出快照（`pg_export_snapshot`），同一個快照裡算出每個資料表的
+   列數與不受順序影響的內容檢查碼，`pg_dump --snapshot` 也用同一個快照。所以錢包、帳本、交易彼此一致，不會一半新
+   一半舊。
+2. **還原測試**：在容器裡建一個全新的 PostgreSQL，把備份還原進去，**每個資料表的列數與檢查碼都必須相同**，必要的
+   資料表（`auth.users`、`auth.identities`、`game.profiles`、`economy.wallets`、`economy.ledger`、
+   `economy.store_transactions`、`economy.shop_orders`、`economy.play_credit_ledger`、`content.releases`、
+   `content.question_versions`、`ops.audit_log`、`ops.owner_confirmations`；CMS 的 `directus_users`、
+   `directus_roles`、`directus_policies`、`directus_permissions`、`ka_questions`、`ka_variants`、`ka_options`、
+   `ka_releases`、`ka_mail_campaigns`、`ka_cms_migrations`）缺一個就算失敗。
+3. **加密**：每個檔案用新的 AES-256-GCM 金鑰分段加密（每段都驗證內容、順序與是否被截斷），這把金鑰再用你的
+   RSA-4096 公開金鑰包起來。Cloudflare 上只有公開金鑰；**私密金鑰只在你的密碼管理器**，所以就算 R2 或 Worker 被看到，
+   也讀不到備份內容。
+4. **上傳與核對**：上傳到 `daily/<日期>/game.qmbk`、`cms.qmbk` 時由 R2 檢查 SHA-256，最後才寫說明檔
+   `<資料庫>.manifest.json`（時間、PostgreSQL 版本、每個資料表的列數、兩個 SHA-256、金鑰識別碼、還原測試結果）。
+   沒有說明檔的日期視為沒有備份。
+5. **保留與清理**：保留最近 14 天，加上最近 6 個月每月第一份。**只有當天兩個資料庫都成功時才清理**，所以連續失敗
+   不會刪掉舊的好備份。
+6. **狀態與通知**：每次都寫 `status/latest.json`（成功或失敗、每個資料庫的大小與列數、錯誤）。失敗時 Worker 日誌有
+   `backup_failed`；若設定了 `ALERT_WEBHOOK_URL`（Discord 或 Slack 的 webhook），會送出中文通知。成功時日誌是
+   `backup_ok`。
+
+## 免費方案的限制（誠實評估）
+
+| 限制                        | 影響                                                                                                                            | 做法                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 沒有 PITR、只有每日備份     | 最多遺失約 24 小時的資料（RPO 24 h）。購買若在這段時間內，RevenueCat 與商店仍有紀錄                                             | 遺失後用 RevenueCat 的交易紀錄補發（`store_transactions` 可對照），並發官方補償信                                                   |
+| 資料傳出流量（egress）      | 每天的備份大小計入 Supabase 免費方案的流量額度（以 Supabase 定價頁為準，本次未重新查證數字）                                    | 封閉測試期間每天只有幾 MB。`status/latest.json` 記錄大小，接近額度前開發端會提出調整（例如改成隔天備份）                            |
+| 免費專案閒置會暫停          | CMS 資料庫一週沒有活動可能被暫停；暫停時當天 CMS 備份失敗並通知                                                                 | 到 Supabase 後台按恢復；遊戲不受影響                                                                                                |
+| 每個組織最多 2 個啟用中專案 | 遊戲與 CMS 已用掉兩個，無法常駐一個「還原演練用」的 Supabase 專案                                                               | 每日還原測試在容器裡做；真正災難時原專案已不可用，名額會空出來；演練時可先暫停 CMS 專案                                             |
+| 備份用 `postgres` 角色連線  | 這組連線字串可以讀取所有資料，只存在 `quizman-backup` 的 secret                                                                 | 只在 Cloudflare 後台貼上；不放在聊天、GitHub 或其他 Worker                                                                          |
+| 第一次雲端執行尚未驗證      | 容器安裝 PostgreSQL 17 套件、Supabase session pooler 的快照匯入、`postgres` 角色讀取所有 RLS 資料表，只能在第一次真正執行時確認 | 部署後隔天檢查 `status/latest.json`（E 節）；失敗訊息（不含秘密）告訴開發用 AI                                                      |
+| 還原需要能執行指令的環境    | 解密用的私密金鑰只在你手上，所以還原要在你掌控的環境執行（Node 22 與 PostgreSQL 17 用戶端）                                     | 首選 GitHub Codespaces（瀏覽器）；GitHub 帳單問題未解決前可能不能用，這時需要一台電腦。這是唯一可能用到電腦的步驟，且只在真正災難時 |
 
 ## 每一部分怎麼復原
 
-| 部分                                     | 資料在哪裡                            | 目前的保護                                         | 復原方式                                                                                                                     | 會失去什麼                                       |
-| ---------------------------------------- | ------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Worker 程式與設定                        | GitHub `main`、`wrangler.toml`        | Git 歷史                                           | Workers Builds 重新部署，或在 Cloudflare 後台把 Worker 換回較早的版本（Deployments）                                         | 無                                               |
-| Worker secrets                           | Cloudflare（只寫入、讀不回來）        | Owner 的密碼管理器                                 | 依 `OWNER_SETUP_REQUIRED.md` B3、C2 重新貼上                                                                                 | 沒存進密碼管理器的值要重新產生（相關兩端一起換） |
-| 遊戲資料庫結構                           | `supabase/migrations/0001…0024`       | Git                                                | 新專案 → SQL Editor 貼上 `supabase/bundle/apply_migrations.sql` → 19 項安全檢查 → 設 `quizman_api` 密碼 → 改 Hyperdrive 連線 | 無                                               |
-| 遊戲資料（玩家、錢包、戰績、購買、帳本） | Supabase `quizman-staging`            | **無**（免費方案）                                 | 只能從備份還原；目前沒有備份                                                                                                 | 封閉測試：全部（可接受）。正式上線後：必須有備份 |
-| 已發布的遊戲內容                         | 遊戲資料庫的內容版本                  | 同上                                               | 隨遊戲資料庫一起還原；或從 CMS 重新發布                                                                                      | 同上                                             |
-| 遊戲媒體（題目圖片、封面）               | R2 `quizman-media-staging`            | R2 本身的耐久性；沒有版本紀錄                      | 從 CMS 重新處理圖片（CMS 保留原始檔）                                                                                        | 刪錯的物件                                       |
-| CMS 結構、儀表板、角色、政策、權限、書籤 | Git（`infra/directus/schema`）        | Git                                                | **全自動**：CMS 啟動時建立（見下方「CMS 從零重建」）                                                                         | 無                                               |
-| CMS 內容（草稿題目、審核狀態、信件草稿） | Supabase `quizman-cms`                | **無**（免費方案）                                 | 只能從備份還原                                                                                                               | 尚未發布的草稿；已發布的內容在遊戲資料庫裡       |
-| CMS 上傳的原始檔與 ka-publish 擴充       | R2 `quizman-cms-media`                | 擴充每次啟動由 Worker 重新放入；上傳檔靠 R2 耐久性 | 擴充自動；上傳檔無版本紀錄                                                                                                   | 刪錯的上傳檔                                     |
-| 官方信件、數據分析背景工作               | API Worker 的排程（Cron）與遊戲資料庫 | 與 CMS 無關                                        | CMS 停機、休眠或重建期間照常執行                                                                                             | 無                                               |
+| 部分                                     | 資料在哪裡                      | 保護                                               | 復原方式                                                                             | 會失去什麼                       |
+| ---------------------------------------- | ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
+| Worker 程式與設定                        | GitHub `main`、`wrangler.toml`  | Git 歷史                                           | Workers Builds 重新部署，或在 Cloudflare 後台把 Worker 換回較早的版本（Deployments） | 無                               |
+| Worker secrets                           | Cloudflare（只寫入、讀不回來）  | Owner 的密碼管理器                                 | 依 `OWNER_SETUP_REQUIRED.md` B3、C2、E 重新貼上                                      | 沒存的值要重新產生（兩端一起換） |
+| 遊戲資料庫結構                           | `supabase/migrations/0001…0025` | Git                                                | 新專案 → SQL Editor 貼上 `supabase/bundle/apply_migrations.sql` → 安全檢查           | 無                               |
+| 遊戲資料（帳號、玩家、錢包、交易、帳本） | Supabase `quizman-staging`      | **每日加密備份**（部署後）                         | 下方「還原遊戲資料庫」                                                               | 最近一次備份之後的變更（≤ 24 h） |
+| 已發布的題庫與內容版本                   | 遊戲資料庫的 `content` schema   | 同上                                               | 隨遊戲資料庫還原；或從 CMS 重新發布                                                  | 同上                             |
+| CMS 內容（草稿、審核狀態、信件草稿）     | Supabase `quizman-cms`          | **每日加密備份**（部署後）                         | 下方「還原 CMS 資料庫」                                                              | 最近一次備份之後的草稿修改       |
+| CMS 結構、角色、政策、權限、書籤         | Git（`infra/directus/schema`）  | Git                                                | 全自動：CMS 啟動時建立（見下方「CMS 從零重建」）                                     | 無                               |
+| 遊戲媒體（題目圖片、封面）               | R2 `quizman-media-staging`      | R2 本身的耐久性；沒有版本紀錄                      | 從 CMS 重新處理圖片（CMS 保留原始檔）                                                | 刪錯的物件                       |
+| CMS 上傳的原始檔與 ka-publish 擴充       | R2 `quizman-cms-media`          | 擴充每次啟動由 Worker 重新放入；上傳檔靠 R2 耐久性 | 擴充自動；上傳檔無版本紀錄                                                           | 刪錯的上傳檔                     |
+| 備份本身                                 | R2 `quizman-backups`（私有）    | 加密、保留 14 天＋6 個月                           | —                                                                                    | 私密金鑰遺失＝所有備份無法還原   |
 
-## 目標（正式上線後）
+## 目標
 
-| 項目                        | 目標                                              | 需要                                               |
-| --------------------------- | ------------------------------------------------- | -------------------------------------------------- |
-| 遊戲資料最多遺失多少（RPO） | 24 小時（每日備份）；若要更短需 PITR              | Supabase Pro（付費，需 Owner 核准）；PITR 另外付費 |
-| 遊戲恢復時間（RTO）         | 數小時：還原備份或建新專案＋貼遷移＋改 Hyperdrive | 本文件的步驟、密碼管理器裡的 secrets               |
-| CMS 恢復時間                | 一次啟動（約 2 分鐘）＋重新指派使用者角色         | 本文件「CMS 從零重建」                             |
+| 項目                        | 目標                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| 遊戲資料最多遺失多少（RPO） | 24 小時                                                                      |
+| 遊戲恢復時間（RTO）         | 半天內：建新專案 → 貼遷移 → 還原備份 → 改 Hyperdrive 與 App 的 Supabase 網址 |
+| CMS 恢復時間                | 約 1 小時：建新專案 → 還原備份 → 改 CMS 設定 → 啟動                          |
 
-## 免費方案的兩個注意事項
+## 確認備份是好的（只用瀏覽器）
 
-1. **閒置會暫停。** Supabase 免費專案一週內資料庫活動太少會被暫停（Supabase「Project Pausing」文件）。遊戲資料庫每分鐘都有 API 排程工作，不會閒置。CMS 資料庫只在你使用 CMS 時才有活動，一週沒開 CMS 可能被暫停：玩家完全不受影響，到 Supabase 後台按恢復即可（可恢復的期限以後台顯示為準）。
-2. **沒有下載備份的按鈕。** 免費方案的手動備份要用 Supabase CLI（需要一台電腦），不符合「只用瀏覽器」。若正式上線前不想付費，開發端可以另外做一個免費方案：由 API 排程每天把關鍵資料表（玩家、錢包、帳本、購買）匯出到 R2 的私有位置，並附還原步驟。這會增加一點 R2 儲存量，做之前會先說明。
+**每天（自動）**：容器內的還原測試。失敗會通知。
 
-## CMS 從零重建（CMS 資料庫遺失或換新專案）
+**每週看一次**：Cloudflare → R2 → `quizman-backups` → `status/latest.json` → 下載打開，`ok` 應為 `true`，
+`finishedAt` 是當天。
+
+**每季一次，或換金鑰之後**：證明你的私密金鑰真的解得開備份。
+
+1. R2 → `quizman-backups` → `daily/<最近日期>/` → 下載 `game.qmbk` 與 `game.manifest.json`（CMS 同樣做一次）。
+2. 開 `https://quizman-backup.xuzijun0201.workers.dev/verify`，選私密金鑰、備份檔、說明檔 → 開始檢查。
+3. 每一行都應是 ✓，最後一行「這份備份可以用你的私密金鑰還原」。檔案只在瀏覽器裡解密，不會上傳。
+4. 看完刪掉下載的檔案。
+
+## 還原遊戲資料庫（真正的災難）
+
+需要：私密金鑰、Node 22、PostgreSQL 17 用戶端（Codespaces 裡用 `sudo apt-get install postgresql-client-17` 或
+官方說明安裝）。開發用 AI 不會也不應該拿到私密金鑰，所以這幾步由你執行；不確定時先問。
+
+1. 新建 Supabase 專案（設定與 `quizman-staging` 相同：東京、Data API 關、匿名登入），SQL Editor 貼上
+   `supabase/bundle/apply_migrations.sql`（與備份同一版遷移），跑完安全檢查。
+2. 從 R2 下載要還原那天的 `game.qmbk` 與 `game.manifest.json`，先用 `/verify` 確認。
+3. 在 Codespace（`TzuChunHsu/quizman`）的終端機：
+
+   ```sh
+   read -s RESTORE_DATABASE_URL   # 貼上新專案 Session pooler 的連線字串（不會顯示、不會留在歷史紀錄）
+   export RESTORE_DATABASE_URL
+   node tools/backup/restore.mjs --key quizman-backup-private-key.pem --in game.qmbk \
+     --manifest game.manifest.json --mode supabase-data
+   ```
+
+   工具會解密、核對 SHA-256、還原帳號與所有 QuizMan 資料，最後逐表比對列數，列出不同的地方。
+
+4. 新專案設定 `quizman_api` 密碼（A3），Hyperdrive 改連新專案，`quizman-api` 的 Supabase issuer、JWKS 網址由開發
+   用 AI 改在 `wrangler.toml`；App 的 `EXPO_PUBLIC_SUPABASE_URL` 也要改（OTA 更新或新建置）。
+5. 玩家帳號、訪客 ID、錢包、交易、戰績都在；因為新專案的簽章金鑰不同，玩家可能需要重新登入一次（預期可行，
+   尚未實測）。
+6. 用 RevenueCat 的交易紀錄比對備份之後的購買，缺的用官方補償補上。
+
+**不要**直接把備份還原到還在使用中的原專案上。只是某些資料改錯時，先找開發用 AI 做針對性的修正。
+
+## 還原 CMS 資料庫
+
+1. 新建 Supabase 專案 `quizman-cms`（或在原專案被刪除後重建）。
+2. 下載 `cms.qmbk`、`cms.manifest.json`，用 `/verify` 確認，然後同上執行，但 `--mode full`。
+3. 新的 Host、User 告訴開發用 AI 寫進 `services/cms/wrangler.toml`，新密碼貼到 `CMS_DB_PASSWORD`，`quizman-backup` 的
+   `CMS_DB_URL` 也換成新的連線字串。
+4. 開啟 CMS：使用者、角色、草稿、審核狀態都在；ka-publish 只會補上缺少的權限版本。**不需要**再設定第一位管理員。
+
+## 換金鑰
+
+私密金鑰外流或遺失時：開 `/keygen` 產生新的一組，把新的公開金鑰貼到 `BACKUP_PUBLIC_KEY`。之後的備份用新金鑰；
+舊備份只能用舊私密金鑰解開，保留期過後自動清掉。遺失私密金鑰時，請當天就換，避免之後的備份也無法還原。
+
+## CMS 從零重建（沒有任何備份時）
 
 1. 新建（或恢復）Supabase 專案 `quizman-cms`，把新的 Host、User 告訴開發端寫進 `services/cms/wrangler.toml`；新的資料庫密碼貼到 Worker secret `CMS_DB_PASSWORD`。
 2. **先**在 Worker `quizman-cms` 暫時加回 `DIRECTUS_ADMIN_EMAIL` 與 `DIRECTUS_ADMIN_PASSWORD` 兩個 secret。Directus 在空資料庫第一次啟動時用它們建立第一位管理員；沒有設定的話，Directus 會自己產生一組隨機密碼並寫進日誌，這不安全。

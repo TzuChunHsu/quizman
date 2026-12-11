@@ -9,6 +9,7 @@ import { Hono } from 'hono';
 import {
   AdminActionReqZ,
   AdminApproveReqZ,
+  OwnerDecisionReqZ,
   ApiError,
   ConfigValidationError,
   MailDraftZ,
@@ -22,7 +23,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
-import { approveAction, requestAction } from '../services/admin';
+import { approveAction, ownerDecision, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
 import {
   checkFilter,
@@ -168,7 +169,36 @@ export function internalRoutes() {
   r.post('/admin/actions', async (c) => {
     const d = c.get('deps');
     const req = await body(c, AdminActionReqZ);
-    return ok(c, await requestAction(d.sql, req, { now: d.now(), rng: d.rng }), 201);
+    return ok(c, await requestAction(d.sql, req, { now: d.now(), rng: d.rng, mode: d.operatingMode }), 201);
+  });
+
+  // the Owner's own confirmation (SINGLE_OWNER) or a cancellation; never counted as an approval
+  r.post('/admin/actions/:requestId/owner', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, OwnerDecisionReqZ);
+    return ok(
+      c,
+      await ownerDecision(
+        d.sql,
+        uuid.parse(c.req.param('requestId')),
+        req.owner,
+        req.decision,
+        { phrase: req.phrase, reauth: req.reauth },
+        { now: d.now(), rng: d.rng, mode: d.operatingMode },
+      ),
+    );
+  });
+
+  // which operating mode applies, and the CMS user's staff role (releases are checked in the CMS hook)
+  r.get('/admin/mode', async (c) => {
+    const d = c.get('deps');
+    const staffId = uuid.safeParse(c.req.query('staffId'));
+    const [s] = staffId.success
+      ? await d.sql<
+          { role: string; active: boolean }[]
+        >`SELECT role, active FROM ops.staff WHERE user_id = ${staffId.data}`
+      : [];
+    return ok(c, { mode: d.operatingMode, role: s?.active ? s.role : null });
   });
 
   r.post('/admin/actions/:requestId/decisions', async (c) => {
@@ -179,6 +209,7 @@ export function internalRoutes() {
       await approveAction(d.sql, uuid.parse(c.req.param('requestId')), req.approver, req.decision, req.note, {
         now: d.now(),
         rng: d.rng,
+        mode: d.operatingMode,
       }),
     );
   });

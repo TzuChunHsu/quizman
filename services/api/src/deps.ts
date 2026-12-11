@@ -1,3 +1,4 @@
+import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
@@ -41,6 +42,8 @@ export interface Deps {
   auth: AuthVerifier;
   secrets: Secrets;
   environment: 'development' | 'test' | 'staging' | 'production';
+  /** OPERATING_MODE: who may carry out back-office actions that need approvals (services/owner-mode.ts) */
+  operatingMode: OperatingMode;
   poolGate: 'enforce' | 'warn';
   realtime: RealtimeClient;
   realtimePublicUrl: string;

@@ -89,6 +89,7 @@ export async function setup(name: string, opts: { start?: number; overrides?: Pa
     auth: hs256Verifier({ secret: JWT_SECRET, issuer: ISSUER, audience: 'authenticated', now: clock.now }),
     secrets: SECRETS,
     environment: 'test',
+    operatingMode: 'MULTI_APPROVER',
     poolGate: 'warn',
     realtime: {
       createRoom: async (i) => void realtimeCalls.push(i),

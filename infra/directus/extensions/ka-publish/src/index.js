@@ -1,19 +1,21 @@
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
-import {
-  approvalProblem,
-  buildManifest,
-  canonicalJson,
-  originProblem,
-  reviewProblem,
-  sha256,
-  signRequest,
-} from './manifest.js';
+import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
+import {
+  changedGroups,
+  contentHash,
+  OTP_FORMAT,
+  otpReplayGuard,
+  publishProblem,
+  releaseConfirmProblem,
+  releasePhrase,
+  releasePreview,
+} from './owner.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
@@ -296,22 +298,92 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   }
 
   // ---------------------------------------------------------------- publish on approval
+  // The config overrides (one ka_config row per group; the API rejects unknown groups/keys) and the manifest for a
+  // release. createdAt comes from the server-stamped date_created so a re-sent release hashes identically.
+  async function releaseContent(rel, approvals) {
+    const cfg = {};
+    for (const row of await readAll('ka_config')) {
+      if (!CFG_GROUPS.includes(row.group)) {
+        logger.warn(`ka-publish: ignoring unknown ka_config group ${row.group}`);
+        continue;
+      }
+      if (row.overrides && Object.keys(row.overrides).length) cfg[row.group] = row.overrides;
+    }
+    const manifest = buildManifest(
+      {
+        topics: await readAll('ka_topics'),
+        questions: await readAll('ka_questions'),
+        prompts: await readAll('ka_prompts'),
+        variants: await readAll('ka_variants'),
+        options: await readAll('ka_options'),
+        media: await readAll('ka_media'),
+        shopItems: await readAll('ka_shop_items'),
+        skus: await readAll('ka_store_skus'),
+        announcements: await readAll('ka_announcements'),
+        offers: await readAll('ka_official_offers'),
+        cfg,
+      },
+      { ...rel, approvals, now: Date.parse(rel.date_created) },
+    );
+    return { cfg, manifest };
+  }
+
+  // The operating mode and the staff role come from the API (OPERATING_MODE on the API Worker), never from the CMS.
+  async function modeOf(staffId) {
+    const r = await signedFetch(env, 'GET', `/internal/admin/mode?staffId=${encodeURIComponent(staffId ?? '')}`);
+    return r.ok ? { mode: r.data.mode, role: r.data.role } : { mode: 'MULTI_APPROVER', role: null };
+  }
+
+  // The last published release's config, to tell which groups this release changes.
+  async function lastPublishedConfig(exceptId) {
+    const rows = await (
+      await svc('ka_releases')
+    ).readByQuery({
+      filter: { status: { _eq: 'published' }, id: { _neq: exceptId } },
+      sort: ['-date_created'],
+      limit: 1,
+      fields: ['config_snapshot'],
+    });
+    return rows[0]?.config_snapshot ?? null;
+  }
+
+  // Sending a release to review stamps what the review is about: the content hash, the preview the Owner confirms
+  // and the 6-character confirmation phrase. Any later edit changes the hash and the confirmation no longer applies.
+  async function stampReview(id) {
+    const releases = await svc('ka_releases');
+    const rel = await releases.readOne(id);
+    if (rel.status !== 'in_review' || !rel.date_created) return;
+    const { cfg, manifest } = await releaseContent(rel, []);
+    const hash = contentHash(manifest);
+    const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)));
+    await releases.updateOne(
+      id,
+      {
+        review_started_at: new Date().toISOString(),
+        review_hash: hash,
+        solo_preview: preview,
+        confirm_phrase: releasePhrase(id, hash),
+      },
+      { emitEvents: false },
+    );
+  }
+  action('ka_releases.items.create', ({ key, payload }) =>
+    payload?.status === 'in_review' ? run('release review', stampReview(key)) : null,
+  );
+
   action('ka_releases.items.update', async ({ keys, payload }) => {
+    if (payload?.status === 'in_review') {
+      for (const id of keys) await run('release review', stampReview(id));
+      return;
+    }
     if (payload?.status !== 'approved') return;
     const releases = await svc('ka_releases');
     for (const id of keys) {
       const rel = await releases.readOne(id);
-      // one ka_config row per config group (group = primary key); the API rejects unknown groups/keys
-      const cfg = {};
-      for (const row of await readAll('ka_config')) {
-        if (!CFG_GROUPS.includes(row.group)) {
-          logger.warn(`ka-publish: ignoring unknown ka_config group ${row.group}`);
-          continue;
-        }
-        if (row.overrides && Object.keys(row.overrides).length) cfg[row.group] = row.overrides;
-      }
       // approvers come from server-stamped ka_release_approvals.user_created, never from a form field
-      const approvals = (await readAll('ka_release_approvals', { release: { _eq: id } }))
+      const rows = await readAll('ka_release_approvals', { release: { _eq: id } });
+      const approvals = rows
+        .filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL')
         .map((a) => a.user_created)
         .filter(Boolean)
         .sort();
@@ -324,28 +396,23 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         );
         continue;
       }
-      const problem = approvalProblem(rel, Object.keys(cfg), Number(env.KA_PUBLISH_REQUIRED_APPROVALS ?? 1));
+      const { cfg, manifest } = await releaseContent(rel, approvals);
+      const ownerConfirmed = rows.some((a) => a.kind === 'OWNER_CONFIRM');
+      const { mode } = ownerConfirmed
+        ? await modeOf(await staffIdOfUser(rel.user_created))
+        : { mode: 'MULTI_APPROVER' };
+      const problem = publishProblem({
+        release: rel,
+        approvals: rows,
+        cfgGroups: Object.keys(cfg),
+        minApprovals: Number(env.KA_PUBLISH_REQUIRED_APPROVALS ?? 1),
+        mode,
+        currentHash: contentHash(manifest),
+      });
       if (problem) {
         await releases.updateOne(id, { status: 'failed', publish_result: { error: problem } }, { emitEvents: false });
         continue;
       }
-      const manifest = buildManifest(
-        {
-          topics: await readAll('ka_topics'),
-          questions: await readAll('ka_questions'),
-          prompts: await readAll('ka_prompts'),
-          variants: await readAll('ka_variants'),
-          options: await readAll('ka_options'),
-          media: await readAll('ka_media'),
-          shopItems: await readAll('ka_shop_items'),
-          skus: await readAll('ka_store_skus'),
-          announcements: await readAll('ka_announcements'),
-          offers: await readAll('ka_official_offers'),
-          cfg,
-        },
-        // createdAt comes from the server-stamped date_created so a re-sent release hashes identically (replay-safe)
-        { ...rel, approvals: rel.approvals ?? [], now: Date.parse(rel.date_created) },
-      );
       const manifestHash = sha256(canonicalJson(manifest));
       const r = await signedFetch(env, 'POST', '/internal/releases/publish', {
         manifest,
@@ -355,24 +422,167 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
       await releases.updateOne(
         id,
-        { status: r.ok ? 'published' : 'failed', manifest_hash: manifestHash, publish_result: r.ok ? r.data : r.error },
+        {
+          status: r.ok ? 'published' : 'failed',
+          manifest_hash: manifestHash,
+          publish_result: r.ok ? r.data : r.error,
+          ...(r.ok ? { config_snapshot: cfg } : {}),
+        },
         { emitEvents: false },
       );
       logger.info(`ka-publish ${rel.release_id}: ${r.ok ? 'published' : 'failed'} (${r.status})`);
     }
   });
 
+  // ---------------------------------------------------------------- confirmations made by the Owner alone
+  // The form carries a 6-character phrase and, for high-risk steps, an authenticator code. The code is checked here
+  // against the user's own Directus two-factor secret, never stored, and accepted once. What the filter decided is
+  // handed to the action through this map; a row the action never stamped counts as nothing (fail-safe).
+  const pending = new Map();
+  const otpOnce = otpReplayGuard();
+  async function checkOtp(context, otp) {
+    if (otp === undefined || otp === null || otp === '') return false;
+    if (!OTP_FORMAT.test(String(otp))) throw refuse('驗證碼是驗證器 App 上的 6 位數字。');
+    const user = context.accountability.user;
+    let good;
+    try {
+      good = await new services.TFAService({
+        knex: context.database,
+        schema: context.schema ?? (await getSchema()),
+      }).verifyOTP(user, String(otp));
+    } catch {
+      throw refuse('這個帳號還沒有啟用兩步驟驗證（TFA），請先在個人設定啟用驗證器 App。');
+    }
+    if (!good) throw refuse('驗證碼不正確或已過期，請輸入驗證器 App 上目前的 6 位數字。');
+    if (!otpOnce(user, String(otp))) throw refuse('這組驗證碼剛用過，請等下一組驗證碼出現再試。');
+    return true;
+  }
+
+  filter('ka_release_approvals.items.create', async (payload, meta, context) => {
+    const user = context?.accountability?.user;
+    if (!user) return payload;
+    const otp = payload.otp;
+    delete payload.otp;
+    const rel = await (await svc('ka_releases')).readOne(payload.release).catch(() => null);
+    if (!rel) throw refuse('找不到這個發布。');
+    if (rel.user_created !== user) {
+      delete payload.confirm_phrase;
+      pending.set(`approval:${user}:${rel.id}`, { kind: 'APPROVAL' });
+      return payload;
+    }
+    // the creator: only an Owner confirmation in SINGLE_OWNER mode, for exactly the reviewed content
+    const { mode, role } = await modeOf(await staffIdOf(context.accountability));
+    const { manifest } = await releaseContent(rel, []);
+    const currentHash = contentHash(manifest);
+    const base = { release: rel, mode, role, phrase: payload.confirm_phrase, currentHash, now: Date.now() };
+    const first = releaseConfirmProblem({ ...base, otpVerified: true });
+    if (first) throw refuse(first);
+    const otpVerified = rel.solo_preview?.highRisk ? await checkOtp(context, otp) : false;
+    const problem = releaseConfirmProblem({ ...base, otpVerified });
+    if (problem) throw refuse(problem);
+    pending.set(`approval:${user}:${rel.id}`, {
+      kind: 'OWNER_CONFIRM',
+      confirmed_hash: currentHash,
+      reauth_at: otpVerified ? new Date().toISOString() : null,
+    });
+    return payload;
+  });
+  action('ka_release_approvals.items.create', async ({ key, payload }, { accountability }) => {
+    const k = `approval:${accountability?.user}:${payload?.release}`;
+    const stamp = pending.get(k);
+    pending.delete(k);
+    if (stamp) await (await svc('ka_release_approvals')).updateOne(key, stamp, { emitEvents: false });
+  });
+
+  filter('ops_owner_confirmations.items.create', async (payload, meta, context) => {
+    const user = context?.accountability?.user;
+    if (!user) return payload;
+    const otp = payload.otp;
+    delete payload.otp;
+    const verified = payload.decision === 'CONFIRM' ? await checkOtp(context, otp) : false;
+    pending.set(`owner:${user}:${payload.api_request_id}`, verified ? new Date().toISOString() : null);
+    return payload;
+  });
+  action('ops_owner_confirmations.items.create', async ({ key, payload }, { accountability }) => {
+    const rows = await svc('ops_owner_confirmations');
+    const k = `owner:${accountability?.user}:${payload.api_request_id}`;
+    const reauthAt = pending.get(k) ?? null;
+    pending.delete(k);
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) {
+      await rows.updateOne(
+        key,
+        { api_status: 'REJECTED', api_result: { error: 'CMS user is not linked to a staff id' } },
+        { emitEvents: false },
+      );
+      return;
+    }
+    const r = await signedFetch(env, 'POST', `/internal/admin/actions/${payload.api_request_id}/owner`, {
+      owner: staffId,
+      decision: payload.decision,
+      ...(payload.phrase ? { phrase: String(payload.phrase).slice(0, 32) } : {}),
+      ...(reauthAt ? { reauth: { method: 'TOTP', at: reauthAt } } : {}),
+    });
+    await rows.updateOne(
+      key,
+      {
+        reauth_at: reauthAt,
+        api_status: r.ok ? r.data.status : 'ERROR',
+        api_result: r.ok ? (r.data.result ?? r.data) : r.error,
+      },
+      { emitEvents: false },
+    );
+    await mirrorRequest(payload.api_request_id, r);
+  });
+
+  // ---------------------------------------------------------------- rollback to an earlier release (Owner)
+  // Points the game back at an earlier published (VERIFIED) release. The API checks the active release did not change
+  // in between (compare-and-set), records the move in active_release_history and the audit log.
+  action('ka_release_rollbacks.items.create', async ({ key, payload }, { accountability }) => {
+    const rows = await svc('ka_release_rollbacks');
+    const staffId = await staffIdOf(accountability);
+    const done = (api_status, api_result) => rows.updateOne(key, { api_status, api_result }, { emitEvents: false });
+    if (!staffId) return done('REJECTED', { error: 'CMS user is not linked to a staff id' });
+    const { role } = await modeOf(staffId);
+    if (role !== 'OWNER') return done('REJECTED', { error: '只有 Owner 可以回滾發布。' });
+    const list = await signedFetch(env, 'GET', '/internal/releases');
+    if (!list.ok) return done('ERROR', list.error);
+    if (list.data.active === payload.release_id) return done('REJECTED', { error: '這個發布已經是目前使用中的版本。' });
+    const r = await signedFetch(env, 'POST', '/internal/releases/activate', {
+      releaseId: String(payload.release_id),
+      expectedActive: list.data.active,
+      reason: String(payload.reason ?? '').slice(0, 500),
+      actor: String(staffId).slice(0, 64),
+    });
+    await done(r.ok ? 'DONE' : 'ERROR', r.ok ? { from: list.data.active, to: r.data.active } : r.error);
+  });
+
   // ---------------------------------------------------------------- admin actions
   // The requester and approver ids come from the logged-in Directus user's linked staff id, never from a form field.
-  async function staffIdOf(accountability) {
+  async function staffIdOfUser(user) {
     const users = await svc('directus_users');
-    const me = accountability?.user
-      ? await users.readOne(accountability.user, { fields: ['ka_staff_id'] }).catch((e) => {
+    const me = user
+      ? await users.readOne(user, { fields: ['ka_staff_id'] }).catch((e) => {
           logger.warn(`ka-publish staff lookup failed: ${e?.message ?? e}`);
           return null;
         })
       : null;
     return me?.ka_staff_id ?? null;
+  }
+  const staffIdOf = (accountability) => staffIdOfUser(accountability?.user);
+
+  // mirror the API request's new status onto its ops_admin_requests row
+  async function mirrorRequest(apiRequestId, r) {
+    if (!r.ok) return;
+    const requests = await svc('ops_admin_requests');
+    const [req] = await requests.readByQuery({ filter: { api_request_id: { _eq: apiRequestId } }, limit: 1 });
+    if (!req) return;
+    await requests.updateOne(
+      req.id,
+      { api_status: r.data.status, api_result: r.data.result ?? req.api_result },
+      { emitEvents: false },
+    );
+    if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
   }
 
   action('ops_admin_requests.items.create', async ({ key, payload }, { accountability }) => {
@@ -394,12 +604,18 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       requestedBy: staffId,
       idempotencyKey: `cms-${key}`.slice(0, 64),
     });
+    const solo = r.ok && r.data.status === 'AWAITING_CONFIRMATION' ? r.data.result : null;
     await requests.updateOne(
       key,
       {
         api_request_id: r.data?.requestId ?? null,
         api_status: r.ok ? r.data.status : 'ERROR',
         api_result: r.ok ? r.data.result : r.error,
+        // single owner: what the Owner checks and types back before the action runs
+        api_preview: solo?.preview ?? null,
+        api_confirm_phrase: solo?.confirmPhrase ?? null,
+        api_not_before: solo?.notBefore ?? null,
+        api_confirm_by: solo?.confirmBy ?? null,
       },
       { emitEvents: false },
     );
@@ -427,17 +643,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { api_status: r.ok ? r.data.status : 'ERROR', api_result: r.ok ? (r.data.result ?? r.data) : r.error },
       { emitEvents: false },
     );
-    // mirror the request's new status onto its ops_admin_requests row
-    const requests = await svc('ops_admin_requests');
-    const [req] = await requests.readByQuery({ filter: { api_request_id: { _eq: payload.api_request_id } }, limit: 1 });
-    if (req && r.ok) {
-      await requests.updateOne(
-        req.id,
-        { api_status: r.data.status, api_result: r.data.result ?? req.api_result },
-        { emitEvents: false },
-      );
-      if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
-    }
+    await mirrorRequest(payload.api_request_id, r);
   });
 
   // ---------------------------------------------------------------- official mail drafts

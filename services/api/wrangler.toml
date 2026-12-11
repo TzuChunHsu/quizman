@@ -57,6 +57,10 @@ enabled = true
 [env.main.vars]
 # Promotion (docs/PRODUCTION_PROMOTION.md) changes exactly these three: "public", "production", "PRODUCTION".
 RELEASE_STAGE = "closed-test"
+# Who may carry out back-office actions that need approvals (docs/SINGLE_OPERATOR_APPROVALS.md). SINGLE_OWNER: the
+# Owner alone, with a preview, a confirmation phrase, re-authentication, cooldowns and budgets. MULTI_APPROVER: the
+# original rules (another staff member approves). Switching is a reviewed change to this file and a deploy.
+OPERATING_MODE = "SINGLE_OWNER"
 ENVIRONMENT = "staging"
 STORE_ENVIRONMENT = "SANDBOX"
 POOL_GATE = "enforce"
@@ -93,6 +97,7 @@ enabled = true
 
 [env.test.vars]
 RELEASE_STAGE = "test"
+OPERATING_MODE = "SINGLE_OWNER"
 ENVIRONMENT = "staging"
 STORE_ENVIRONMENT = "SANDBOX"
 POOL_GATE = "enforce"

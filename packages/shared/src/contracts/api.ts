@@ -260,6 +260,16 @@ export interface MailItemDto {
   /** true when the attachment can be claimed now (registered player, not claimed, not expired). */
   claimable: boolean;
 }
+/** The Owner's own confirmation (SINGLE_OWNER mode) or cancellation of a request; never an approval. */
+export const OwnerDecisionReqZ = z.strictObject({
+  owner: uuid,
+  decision: z.enum(['CONFIRM', 'CANCEL']),
+  phrase: z.string().max(32).optional(),
+  /** set by the CMS after it checked the Owner's TOTP code; the code itself never leaves the CMS */
+  reauth: z.strictObject({ method: z.literal('TOTP'), at: z.iso.datetime() }).optional(),
+});
+export type OwnerDecisionReq = z.infer<typeof OwnerDecisionReqZ>;
+
 export const AdminApproveReqZ = z.strictObject({
   approver: uuid,
   decision: z.enum(['APPROVE', 'REJECT']),

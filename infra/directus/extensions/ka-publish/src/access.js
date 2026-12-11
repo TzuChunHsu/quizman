@@ -184,6 +184,8 @@ export const READ_ONLY = [
 // Rows that are a record: they can be added, never changed or removed.
 export const APPEND_ONLY = [
   'ka_release_approvals',
+  'ka_release_rollbacks',
+  'ops_owner_confirmations',
   'ops_admin_requests',
   'ops_admin_decisions',
   'ana_reports',
@@ -196,7 +198,37 @@ export const QUESTION_PATHS = {
   ka_variants: ['question', 'status'],
   ka_options: ['variant', 'question', 'status'],
 };
-const RELEASE_STAMPED = ['release_id', 'seq', 'manifest_hash', 'publish_result', 'user_created', 'user_updated'];
+const RELEASE_STAMPED = [
+  'release_id',
+  'seq',
+  'manifest_hash',
+  'publish_result',
+  'user_created',
+  'user_updated',
+  'review_started_at',
+  'review_hash',
+  'solo_preview',
+  'confirm_phrase',
+  'config_snapshot',
+];
+// Fields only the hook or the API writes back. A role that could set them could forge a confirmation or a result.
+const HOOK_STAMPED = {
+  ka_release_approvals: ['kind', 'reauth_at', 'confirmed_hash', 'user_created', 'date_created'],
+  ops_owner_confirmations: ['reauth_at', 'api_status', 'api_result', 'user_created', 'date_created'],
+  ka_release_rollbacks: ['api_status', 'api_result', 'user_created', 'date_created'],
+  ops_admin_requests: [
+    'api_request_id',
+    'api_status',
+    'api_result',
+    'api_preview',
+    'api_confirm_phrase',
+    'api_not_before',
+    'api_confirm_by',
+  ],
+  ops_admin_decisions: ['api_status', 'api_result'],
+};
+// The Owner's own confirmations and release rollbacks: no other policy may create them.
+export const OWNER_ONLY = ['ops_owner_confirmations', 'ka_release_rollbacks'];
 const USER_PROTECTED = [
   'role',
   'policies',
@@ -228,6 +260,13 @@ export function permissionProblems(policyName, perm) {
     if (p.action === 'update' && fieldsTouch(p.fields, RELEASE_STAMPED))
       add('release_stamp', 'ka_releases update may not reach the fields the publish step stamps');
   }
+  if (p.collection === 'ka_releases' && p.action === 'create' && fieldsTouch(p.fields, RELEASE_STAMPED))
+    add('release_stamp', 'ka_releases create may not set the fields the review and publish steps stamp');
+  if (HOOK_STAMPED[p.collection] && (p.action === 'create' || p.action === 'update'))
+    if (fieldsTouch(p.fields, HOOK_STAMPED[p.collection]))
+      add('hook_stamp', `${p.collection} ${p.action} may not reach the fields the server writes back`);
+  if (OWNER_ONLY.includes(p.collection) && p.action === 'create' && policyName !== OWNER_POLICY)
+    add('owner_only', `only the Owner policy may create ${p.collection}`);
   if (QUESTION_PATHS[p.collection] && (p.action === 'update' || p.action === 'delete'))
     if (!within(allowedValues(p.permissions, QUESTION_PATHS[p.collection]), OPEN))
       add(

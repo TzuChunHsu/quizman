@@ -350,21 +350,21 @@ test('a new version applies only its own change, keeps hand edits elsewhere, and
   s.permissions.push({ id: 'manual', policy: pid, collection: 'ka_topics', action: 'read', fields: ['*'] });
   const fin = structuredClone(migrations[0].policies.find((p) => p.name === 'QuizMan 財務'));
   fin.permissions.push({ collection: 'ana_reports', action: 'read' });
-  const next = { version: '0002', title: 'finance reads reports', policies: [fin] };
+  const next = { version: '9001', title: 'finance reads reports', policies: [fin] }; // after every repo version
   const { ops, report } = plan(s, { migrations: [...migrations, next] });
   assert.deepEqual(
     ops.map((o) => [o.op, o.policy ?? o.version, o.key]),
     [
       ['createPermission', 'QuizMan 財務', 'ana_reports|read'],
-      ['recordVersion', '0002', undefined],
+      ['recordVersion', '9001', undefined],
     ],
   );
-  assert.deepEqual(report.versions, ['0002']);
+  assert.deepEqual(report.versions, ['9001']);
   assert.match(report.warnings.join('\n'), /客服.*ka_topics\|read 是手動加上的權限/);
   apply(s, ops);
   const again = plan(s, { migrations: [...migrations, next] });
   assert.deepEqual(again.ops, []);
-  assert.equal(s.migrations.filter((m) => m.version === '0002').length, 1);
+  assert.equal(s.migrations.filter((m) => m.version === '9001').length, 1);
 });
 
 test('a new version numbered below one already applied is refused', () => {
@@ -644,4 +644,87 @@ test('the hook runner looks ids up by name and never writes a user', async () =>
     ['ka_cms_migrations', 'create', { version: '0001', checksum: 'c', title: 't' }],
   ]);
   await assert.rejects(run({ op: 'createUser' }), /unknown access step/);
+});
+
+// ---------------------------------------------------------------- single owner (0002)
+const codes = (policy, perm) => permissionProblems(policy, perm).map((x) => x.code);
+
+test('fields the server writes back cannot be granted to anyone', () => {
+  assert.ok(
+    codes('QuizMan Owner', {
+      collection: 'ka_release_approvals',
+      action: 'create',
+      fields: ['release', 'kind'],
+    }).includes('hook_stamp'),
+  );
+  assert.ok(
+    codes('QuizMan Owner', { collection: 'ka_release_approvals', action: 'create', fields: ['*'] }).includes(
+      'hook_stamp',
+    ),
+  );
+  assert.ok(
+    codes('QuizMan Owner', {
+      collection: 'ops_admin_requests',
+      action: 'create',
+      fields: ['action', 'api_confirm_phrase'],
+    }).includes('hook_stamp'),
+  );
+  assert.ok(
+    codes('QuizMan Owner', {
+      collection: 'ops_owner_confirmations',
+      action: 'create',
+      fields: ['decision', 'reauth_at'],
+    }).includes('hook_stamp'),
+  );
+  assert.ok(
+    codes('QuizMan Owner', { collection: 'ka_releases', action: 'create', fields: ['notes', 'review_hash'] }).includes(
+      'release_stamp',
+    ),
+  );
+  assert.ok(
+    codes('QuizMan Owner', {
+      collection: 'ka_releases',
+      action: 'create',
+      fields: ['notes', 'confirm_phrase'],
+    }).includes('release_stamp'),
+  );
+  assert.deepEqual(
+    codes('QuizMan Owner', {
+      collection: 'ka_release_approvals',
+      action: 'create',
+      fields: ['release', 'comment', 'confirm_phrase', 'otp'],
+    }),
+    [],
+  );
+});
+
+test('only the Owner policy may confirm alone or roll back, and those rows are a record', () => {
+  for (const c of ['ops_owner_confirmations', 'ka_release_rollbacks']) {
+    assert.ok(codes('QuizMan 營運', { collection: c, action: 'create', fields: ['reason'] }).includes('owner_only'));
+    assert.ok(!codes('QuizMan Owner', { collection: c, action: 'create', fields: ['reason'] }).includes('owner_only'));
+    for (const action of ['update', 'delete'])
+      assert.ok(codes('QuizMan Owner', { collection: c, action, fields: ['reason'] }).includes('append_only'));
+  }
+});
+
+test('0002 gives the Owner the confirmation forms, requires two-factor sign-in, and keeps every 0001 rule', () => {
+  const owner = desired.policies.get('QuizMan Owner');
+  assert.equal(owner.enforce_tfa, true);
+  const has = (collection, action) => owner.permissions.some((p) => p.collection === collection && p.action === action);
+  assert.ok(has('ops_owner_confirmations', 'create') && has('ka_release_rollbacks', 'create'));
+  for (const p of desired.policies.values()) {
+    assert.deepEqual(policyProblems(p), [], p.name);
+    if (p.name !== 'QuizMan Owner') {
+      assert.ok(
+        !p.permissions.some((x) => x.collection === 'ops_owner_confirmations' && x.action === 'create'),
+        p.name,
+      );
+      assert.ok(!p.permissions.some((x) => x.collection === 'ka_release_rollbacks' && x.action === 'create'), p.name);
+    }
+  }
+  // the Owner's 0001 rights are all still there (0002 is a full copy plus the new forms)
+  const first = foldMigrations(migrations.filter((m) => m.version === '0001')).policies.get('QuizMan Owner');
+  const key = (p) => `${p.collection}|${p.action}`;
+  const now = new Set(owner.permissions.map(key));
+  for (const p of first.permissions) assert.ok(now.has(key(p)), key(p));
 });

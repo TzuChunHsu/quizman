@@ -82,6 +82,14 @@ describe('environment guards', () => {
       }),
     ).toThrow(/PRODUCTION store/);
   });
+  it('reads OPERATING_MODE: unset keeps the original approvals, an unknown value refuses to start', () => {
+    const dev = { ...base, ENVIRONMENT: 'development', SUPABASE_JWT_SECRET: 's' };
+    expect(depsFromEnv(dev).operatingMode).toBe('MULTI_APPROVER');
+    expect(depsFromEnv({ ...dev, OPERATING_MODE: 'SINGLE_OWNER' }).operatingMode).toBe('SINGLE_OWNER');
+    expect(() => depsFromEnv({ ...dev, OPERATING_MODE: 'single_owner' })).toThrow(ConfigError);
+    const cfg = readFileSync(join(__dirname, '..', 'wrangler.toml'), 'utf8');
+    expect(cfg.match(/^OPERATING_MODE = "SINGLE_OWNER"$/gm)).toHaveLength(2); // main and test
+  });
   it('development forces nothing unsafe into staging/production pool gates', () => {
     const d = depsFromEnv({ ...base, ENVIRONMENT: 'development', SUPABASE_JWT_SECRET: 's', POOL_GATE: 'warn' });
     expect(d.poolGate).toBe('warn');

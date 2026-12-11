@@ -1835,6 +1835,56 @@
           "note": "建立時間（Directus 自動填入；作為 manifest createdAt，確保重送時 hash 不變）"
         },
         "schema": {}
+      },
+      {
+        "field": "review_started_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "送審時間（hook 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "review_hash",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "送審時的內容雜湊；確認後內容若有變更會拒絕發布"
+        },
+        "schema": {}
+      },
+      {
+        "field": "solo_preview",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發布預覽：題目、主題、素材數量與變更的設定群組"
+        },
+        "schema": {}
+      },
+      {
+        "field": "confirm_phrase",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單人營運：Owner 自行確認時輸入的確認碼"
+        },
+        "schema": {}
+      },
+      {
+        "field": "config_snapshot",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發布時的設定（下一版比對變更用）"
+        },
+        "schema": {}
       }
     ]
   },
@@ -1898,6 +1948,58 @@
         "meta": {
           "special": ["date-created"],
           "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "confirm_phrase",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "單人營運：自行確認自己建立的發布時，輸入發布單上的確認碼"
+        },
+        "schema": {}
+      },
+      {
+        "field": "otp",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "雙重驗證碼（高風險設定變更時需要；只用來驗證，不會儲存）",
+          "interface": "input",
+          "options": {
+            "masked": true
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "APPROVAL（他人核准）或 OWNER_CONFIRM（Owner 自行確認）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reauth_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "重新驗證時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "confirmed_hash",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "確認時的內容雜湊"
         },
         "schema": {}
       }
@@ -2398,6 +2500,46 @@
           "required": false
         },
         "schema": {}
+      },
+      {
+        "field": "api_preview",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單人營運：伺服器產生的影響預覽（確認前請看）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_confirm_phrase",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單人營運：確認碼（在「Owner 確認」輸入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_not_before",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單人營運：最早可確認的時間（冷卻）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_confirm_by",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單人營運：確認期限，逾時自動失效"
+        },
+        "schema": {}
       }
     ]
   },
@@ -2480,6 +2622,221 @@
           "required": false,
           "readonly": true,
           "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_owner_confirmations",
+    "meta": {
+      "note": "Owner 自行確認或取消後台操作（單人營運）。紀錄不可修改；不算作第二位核准者。",
+      "icon": "task_alt",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_owner_confirmations"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "api_request_id",
+        "type": "uuid",
+        "meta": {
+          "required": true,
+          "note": "ops_admin_requests 的 api_request_id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "decision",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "確認執行",
+                "value": "CONFIRM"
+              },
+              {
+                "text": "取消",
+                "value": "CANCEL"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "phrase",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "操作申請上的確認碼（6 碼）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "otp",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "雙重驗證碼（發放獎勵等受保護操作需要；只用來驗證，不會儲存）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reauth_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "重新驗證時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "note": "建立者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_release_rollbacks",
+    "meta": {
+      "note": "回滾：把生效中的內容切回先前已發布的版本（只有 Owner）。",
+      "icon": "history",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ka_release_rollbacks"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "release_id",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "要切回的已發布版本 release_id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reason",
+        "type": "text",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "note": "建立者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
         },
         "schema": {}
       }

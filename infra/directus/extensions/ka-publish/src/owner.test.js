@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  changedGroups,
+  contentHash,
+  otpReplayGuard,
+  publishProblem,
+  releaseConfirmProblem,
+  releasePhrase,
+  releasePreview,
+  RELEASE_COOLDOWN_MINUTES,
+} from './owner.js';
+
+const T0 = Date.parse('2026-12-11T12:00:00Z');
+const manifest = { releaseId: 'r1', questions: [1, 2, 3], topics: [1], approvedBy: ['x'], config: { a: 1 } };
+
+test('changed groups compare with the last published snapshot; no snapshot means every present group', () => {
+  assert.deepEqual(changedGroups({ topic: { a: 1 }, rewards: { b: 2 } }, null), ['rewards', 'topic']);
+  assert.deepEqual(changedGroups({ topic: { a: 1 }, rewards: { b: 2 } }, { topic: { a: 1 }, rewards: { b: 2 } }), []);
+  assert.deepEqual(changedGroups({ topic: { a: 1 } }, { topic: { a: 1 }, shop: { x: 1 } }), ['shop']); // removed counts
+  assert.deepEqual(changedGroups({ topic: { b: 1, a: 2 } }, { topic: { a: 2, b: 1 } }), []); // key order is not a change
+});
+
+test('the content hash ignores approvals and follows every other change', () => {
+  assert.equal(contentHash(manifest), contentHash({ ...manifest, approvedBy: ['y', 'z'] }));
+  assert.notEqual(contentHash(manifest), contentHash({ ...manifest, questions: [1, 2] }));
+});
+
+test('the preview counts sections and marks high-risk groups with a cooldown', () => {
+  const p = releasePreview(manifest, ['rewards', 'topic']);
+  assert.deepEqual(p.counts, { questions: 3, topics: 1, approvedBy: 1 });
+  assert.deepEqual(p.highRiskGroups, ['rewards']);
+  assert.equal(p.highRisk, true);
+  assert.equal(p.cooldownMinutes, RELEASE_COOLDOWN_MINUTES);
+  assert.equal(releasePreview(manifest, ['topic']).highRisk, false);
+});
+
+test('the phrase is six characters tied to the release and its content', () => {
+  const a = releasePhrase('rel-1', 'h1');
+  assert.match(a, /^[0-9A-F]{6}$/);
+  assert.notEqual(a, releasePhrase('rel-1', 'h2'));
+  assert.notEqual(a, releasePhrase('rel-2', 'h1'));
+});
+
+const reviewed = (highRisk) => ({
+  status: 'in_review',
+  review_hash: 'H',
+  confirm_phrase: 'ABC123',
+  review_started_at: new Date(T0).toISOString(),
+  solo_preview: { highRisk },
+});
+const ok = { mode: 'SINGLE_OWNER', role: 'OWNER', phrase: 'abc123', otpVerified: false, currentHash: 'H', now: T0 };
+
+test('an ordinary release: the Owner confirms alone with the phrase, at once', () => {
+  assert.equal(releaseConfirmProblem({ ...ok, release: reviewed(false) }), null);
+});
+
+test('self-confirmation is refused outside SINGLE_OWNER, for non-Owners and before review', () => {
+  assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), mode: 'MULTI_APPROVER' }), /多人審批/);
+  assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), role: 'EDITOR' }), /只有 Owner/);
+  assert.match(releaseConfirmProblem({ ...ok, release: { ...reviewed(false), status: 'draft' } }), /送審/);
+  assert.match(releaseConfirmProblem({ ...ok, release: { ...reviewed(false), review_hash: null } }), /送審摘要/);
+});
+
+test('an edit after review or a wrong phrase blocks the confirmation', () => {
+  assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), currentHash: 'H2' }), /有變更/);
+  assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), phrase: 'ABC124' }), /確認碼不符/);
+  assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), phrase: undefined }), /確認碼不符/);
+});
+
+test('a high-risk release waits for the cooldown and then needs a fresh authenticator code', () => {
+  const r = reviewed(true);
+  assert.match(releaseConfirmProblem({ ...ok, release: r, otpVerified: true }), /冷卻/);
+  const later = T0 + RELEASE_COOLDOWN_MINUTES * 60_000;
+  assert.match(releaseConfirmProblem({ ...ok, release: r, now: later }), /驗證碼/);
+  assert.equal(releaseConfirmProblem({ ...ok, release: r, now: later, otpVerified: true }), null);
+  assert.match(
+    releaseConfirmProblem({ ...ok, release: { ...r, review_started_at: null }, now: later, otpVerified: true }),
+    /冷卻/,
+  );
+});
+
+const rel = { user_created: 'owner', approvals: [] };
+const base = { release: rel, cfgGroups: ['topic'], minApprovals: 1, currentHash: 'H' };
+
+test('MULTI_APPROVER keeps the original rule; an Owner confirmation never counts as an approval', () => {
+  const own = [{ kind: 'OWNER_CONFIRM', user_created: 'owner', confirmed_hash: 'H' }];
+  assert.match(publishProblem({ ...base, approvals: own, mode: 'MULTI_APPROVER' }), /needs 1 approval/);
+  assert.equal(
+    publishProblem({ ...base, approvals: [{ kind: 'APPROVAL', user_created: 'ana' }], mode: 'MULTI_APPROVER' }),
+    null,
+  );
+  // high-risk groups still need two other people in MULTI_APPROVER
+  assert.match(
+    publishProblem({ ...base, cfgGroups: ['rewards'], approvals: [{ user_created: 'ana' }], mode: 'MULTI_APPROVER' }),
+    /needs 2/,
+  );
+  // an unstamped row (kind missing) from the creator is no approval either
+  assert.match(publishProblem({ ...base, approvals: [{ user_created: 'owner' }], mode: 'MULTI_APPROVER' }), /needs 1/);
+});
+
+test("SINGLE_OWNER accepts the creator's confirmation of exactly this content", () => {
+  const own = (h) => [{ kind: 'OWNER_CONFIRM', user_created: 'owner', confirmed_hash: h }];
+  assert.equal(publishProblem({ ...base, approvals: own('H'), mode: 'SINGLE_OWNER' }), null);
+  assert.equal(publishProblem({ ...base, cfgGroups: ['rewards'], approvals: own('H'), mode: 'SINGLE_OWNER' }), null);
+  assert.match(publishProblem({ ...base, approvals: own('OLD'), mode: 'SINGLE_OWNER' }), /確認後內容有變更/);
+  // someone else's OWNER_CONFIRM row is not the creator's confirmation
+  assert.match(
+    publishProblem({
+      ...base,
+      approvals: [{ kind: 'OWNER_CONFIRM', user_created: 'x', confirmed_hash: 'H' }],
+      mode: 'SINGLE_OWNER',
+    }),
+    /needs 1/,
+  );
+  // ordinary approvals still work in SINGLE_OWNER
+  assert.equal(
+    publishProblem({ ...base, approvals: [{ kind: 'APPROVAL', user_created: 'ana' }], mode: 'SINGLE_OWNER' }),
+    null,
+  );
+});
+
+test('an authenticator code is accepted once per user within the replay window', () => {
+  let now = T0;
+  const once = otpReplayGuard(() => now);
+  assert.equal(once('u1', '123456'), true);
+  assert.equal(once('u1', '123456'), false);
+  assert.equal(once('u2', '123456'), true);
+  now += 91_000;
+  assert.equal(once('u1', '123456'), true);
+});

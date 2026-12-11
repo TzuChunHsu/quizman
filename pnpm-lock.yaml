@@ -147,6 +147,24 @@ importers:
         specifier: 4.172.1
         version: 4.172.1(@types/node@22.20.7)(vitest@4.1.12(@types/node@22.20.7)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15)))
 
+  services/backup:
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 4.20260702.1
+        version: 4.20260702.1
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.20.7)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15))
+      wrangler:
+        specifier: 4.172.1
+        version: 4.172.1(@types/node@22.20.7)(vitest@4.1.12(@types/node@22.20.7)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15)))
+
   services/cms:
     dependencies:
       jose:

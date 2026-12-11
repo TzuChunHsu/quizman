@@ -8,9 +8,12 @@ import type { Deps, MediaStore, RealtimeClient } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { signRequest } from '@ka/shared';
+import { parseOperatingMode } from './services/owner-mode';
 
 export interface EnvBindings {
   ENVIRONMENT?: string;
+  /** SINGLE_OWNER or MULTI_APPROVER (services/owner-mode.ts); unset means MULTI_APPROVER */
+  OPERATING_MODE?: string;
   DATABASE_URL?: string;
   HYPERDRIVE?: { connectionString: string };
   POOL_GATE?: string;
@@ -137,6 +140,13 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     auth,
     secrets,
     environment,
+    operatingMode: (() => {
+      try {
+        return parseOperatingMode(env.OPERATING_MODE);
+      } catch (e) {
+        throw new ConfigError((e as Error).message);
+      }
+    })(),
     poolGate: prod ? 'enforce' : env.POOL_GATE === 'enforce' ? 'enforce' : 'warn',
     realtime: realtimeClient(env, secrets.serviceSigning, now),
     realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
