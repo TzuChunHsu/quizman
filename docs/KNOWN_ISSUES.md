@@ -35,21 +35,21 @@ or recorded evidence, and that needs Owner review. Severity: **High** blocks sta
 Each entry is listed in `packages/shared/src/config/known-gaps.ts`; `pnpm config:coverage` fails if a key is unread and
 not listed, or listed but read. Editing these keys in Directus changes nothing until the issue is fixed.
 
-| ID        | Keys                                          | Behaviour today                                                                                                                                                 |
-| --------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`           | Topic answer modes come from each topic row; the default is not applied.                                                                                        |
-| KI-CFG-02 | `pvp.tiePolicy`                               | Ties are always draws (hard-coded; matches v1.5).                                                                                                               |
-| KI-CFG-03 | `room.visibilityDefault`                      | Rooms are always private (join by code or link).                                                                                                                |
-| KI-CFG-04 | `room.inviteTtlMs`                            | Invite links live as long as the lobby (`room.lobbyTtlMs`).                                                                                                     |
-| KI-CFG-05 | `pool.familyDedup`, `pool.selectionAlgorithm` | Dedup is always on; only one algorithm exists.                                                                                                                  |
-| KI-CFG-06 | `pool.verificationDays.*`                     | Selection does not filter by verification age (KI-REV-07).                                                                                                      |
-| KI-CFG-07 | `pool.minStatsN`                              | No answer-rate statistics are shown.                                                                                                                            |
-| KI-CFG-08 | `pool.mediaWeights.*`                         | Selection does not weight prompt media types.                                                                                                                   |
-| KI-CFG-09 | `text.defaultProfile`                         | **Closed 2026-12-11.** A text variant without a profile is judged and stored with the release ruleset's default; the ruleset must list it in `allowedProfiles`. |
-| KI-CFG-10 | `text.hints.*` (first-character hint)         | Only the category label and length hint exist.                                                                                                                  |
-| KI-CFG-11 | `flags.customRedeem`                          | **Must stay unread** (invariant 8: no custom-code route).                                                                                                       |
-| KI-CFG-12 | `presentation.soundAssetIds`                  | No sound assets (KI-UX-04).                                                                                                                                     |
-| KI-CFG-13 | `room.textSpeedReferenceMs`                   | Read only on `proposal/v15-room-rules` (KI-RULE-01).                                                                                                            |
+| ID        | Keys                                          | Behaviour today                                                                                                                                                       |
+| --------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`           | Topic answer modes come from each topic row; the default is not applied.                                                                                              |
+| KI-CFG-02 | `pvp.tiePolicy`                               | Ties are always draws (hard-coded; matches v1.5).                                                                                                                     |
+| KI-CFG-03 | `room.visibilityDefault`                      | Rooms are always private (join by code or link).                                                                                                                      |
+| KI-CFG-04 | `room.inviteTtlMs`                            | **Closed 2026-12-11.** The invite link's token stops working at `min(inviteTtlMs, lobbyTtlMs)` (migration 0016); joining by room code still follows the lobby expiry. |
+| KI-CFG-05 | `pool.familyDedup`, `pool.selectionAlgorithm` | Dedup is always on; only one algorithm exists.                                                                                                                        |
+| KI-CFG-06 | `pool.verificationDays.*`                     | Selection does not filter by verification age (KI-REV-07).                                                                                                            |
+| KI-CFG-07 | `pool.minStatsN`                              | No answer-rate statistics are shown.                                                                                                                                  |
+| KI-CFG-08 | `pool.mediaWeights.*`                         | Selection does not weight prompt media types.                                                                                                                         |
+| KI-CFG-09 | `text.defaultProfile`                         | **Closed 2026-12-11.** A text variant without a profile is judged and stored with the release ruleset's default; the ruleset must list it in `allowedProfiles`.       |
+| KI-CFG-10 | `text.hints.*` (first-character hint)         | Only the category label and length hint exist.                                                                                                                        |
+| KI-CFG-11 | `flags.customRedeem`                          | **Must stay unread** (invariant 8: no custom-code route).                                                                                                             |
+| KI-CFG-12 | `presentation.soundAssetIds`                  | No sound assets (KI-UX-04).                                                                                                                                           |
+| KI-CFG-13 | `room.textSpeedReferenceMs`                   | Read only on `proposal/v15-room-rules` (KI-RULE-01).                                                                                                                  |
 
 ## CMS, content and infrastructure
 

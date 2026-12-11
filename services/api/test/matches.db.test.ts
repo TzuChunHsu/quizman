@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -325,5 +326,53 @@ describe('ranked', () => {
       body: { answerMode: 'TEXT_ENTRY' },
     });
     expect(open.status, JSON.stringify(open.body.error)).toBe(201);
+  });
+});
+
+describe('room invite links (room.inviteTtlMs, KI-CFG-04)', () => {
+  it('an invite link stops working at inviteTtlMs while the room code keeps working until the lobby expires', async () => {
+    await publishSynthetic(
+      h,
+      { releaseId: 'r-mp-3', seq: 3, seed: 'r-mp-1', config: { ...TEST_CONFIG_LAYER, room: { inviteTtlMs: 120_000 } } },
+      'r-mp-2',
+    );
+    const t0 = h.clock.now();
+    const created = await call(h, 'POST', '/v1/rooms', {
+      token: await token(h, uid()),
+      body: {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: [topicId],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 4,
+      },
+    });
+    expect(created.status, JSON.stringify(created.body.error)).toBe(201);
+    const { code, inviteUrl, inviteExpiresAt, expiresAt } = created.body.data;
+    expect(Date.parse(inviteExpiresAt) - t0).toBe(120_000);
+    expect(Date.parse(expiresAt) - t0).toBe(600_000); // lobbyTtlMs default
+    const inviteToken = new URL(inviteUrl).searchParams.get('t')!;
+    const join = async (withToken: boolean) =>
+      call(h, 'POST', '/v1/rooms/join', {
+        token: await token(h, uid()),
+        body: withToken ? { code, inviteToken } : { code },
+      });
+
+    h.clock.t = t0 + 60_000;
+    expect((await join(true)).status).toBe(200);
+    h.clock.t = t0 + 120_000;
+    const late = await join(true);
+    expect(late.body.error?.code).toBe('FORBIDDEN');
+    expect(late.body.error?.details).toMatchObject({ reason: 'INVITE_EXPIRED' });
+    expect((await join(false)).status).toBe(200);
+    h.clock.t = t0 + 600_000;
+    expect((await join(false)).body.error?.code).toBe('ROOM_NOT_FOUND');
+  });
+
+  it('a link never outlives its lobby, whatever inviteTtlMs says', async () => {
+    const [row] = await h.admin<{ ok: boolean }[]>`
+      SELECT bool_and(invite_expires_at <= expires_at) AS ok FROM game.rooms`;
+    expect(row!.ok).toBe(true);
   });
 });

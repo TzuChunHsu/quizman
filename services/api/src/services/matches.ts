@@ -93,6 +93,9 @@ export async function createRoom(
   const roomId = newId();
   const inviteToken = randomHex(16);
   const inviteHash = await sha256(inviteToken);
+  const expiresAt = new Date(deps.now + cfg.room.lobbyTtlMs);
+  // the share link may expire before the lobby (room.inviteTtlMs), never after it
+  const inviteExpiresAt = new Date(deps.now + Math.min(cfg.room.inviteTtlMs, cfg.room.lobbyTtlMs));
   const { lock, code } = await sql.begin(async (tx) => {
     const lock = await acquireLock(tx, {
       ...user,
@@ -105,9 +108,9 @@ export async function createRoom(
     for (let attempt = 0; attempt < 8; attempt++) {
       const code = randomCode(deps.rng, 6);
       const ins = await tx`
-      INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, invite_hash, release_id, config_hash, status, expires_at)
+      INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, invite_hash, release_id, config_hash, status, expires_at, invite_expires_at)
       VALUES (${roomId}, ${code}, ${user.userId}, ${settings.answerMode}, ${tx.json(settings)}, ${inviteHash}, ${active.releaseId}, ${active.configHash},
-              'OPEN', ${new Date(deps.now + cfg.room.lobbyTtlMs)})
+              'OPEN', ${expiresAt}, ${inviteExpiresAt})
       ON CONFLICT DO NOTHING RETURNING room_id`;
       if (ins.length) return { lock, code };
     }
@@ -159,7 +162,8 @@ export async function createRoom(
     code,
     settings,
     inviteUrl: `${deps.inviteBaseUrl}/r/${code}?t=${inviteToken}`,
-    expiresAt: new Date(deps.now + cfg.room.lobbyTtlMs).toISOString(),
+    inviteExpiresAt: inviteExpiresAt.toISOString(),
+    expiresAt: expiresAt.toISOString(),
     ws: { url: `${deps.realtimePublicUrl}/rooms/${roomId}/ws`, ticket, protocol: cfg.global.minProtocol },
   };
 }
@@ -217,18 +221,22 @@ export async function joinRoom(
       room_id: string;
       answer_mode: AnswerMode;
       invite_hash: string;
+      invite_expires_at: Date;
       status: string;
       expires_at: Date;
       host_user_id: string;
       settings: { maxPlayers: number };
     }[]
   >`
-    SELECT room_id, answer_mode, invite_hash, status, expires_at, host_user_id, settings FROM game.rooms WHERE code = ${code} AND status <> 'CLOSED'`;
+    SELECT room_id, answer_mode, invite_hash, invite_expires_at, status, expires_at, host_user_id, settings FROM game.rooms WHERE code = ${code} AND status <> 'CLOSED'`;
   if (!room || room.expires_at.getTime() <= deps.now) throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired');
   if (room.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'match already started');
   assertModeEnabled(active.config, 'ROOM', room.answer_mode);
-  if (inviteToken !== undefined && (await sha256(inviteToken)) !== room.invite_hash)
-    throw new ApiError('FORBIDDEN', 'invalid invite link');
+  if (inviteToken !== undefined) {
+    if ((await sha256(inviteToken)) !== room.invite_hash) throw new ApiError('FORBIDDEN', 'invalid invite link');
+    if (room.invite_expires_at.getTime() <= deps.now)
+      throw new ApiError('FORBIDDEN', 'invite link expired', { reason: 'INVITE_EXPIRED' });
+  }
   const [blocked] =
     await sql`SELECT 1 FROM game.blocks WHERE (user_id = ${room.host_user_id} AND blocked_user_id = ${user.userId}) OR (user_id = ${user.userId} AND blocked_user_id = ${room.host_user_id})`;
   if (blocked) throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired'); // do not reveal blocks

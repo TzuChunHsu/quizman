@@ -30,7 +30,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
       'Fix awaits Owner sign-off on branch proposal/v15-room-rules.',
   },
   { key: 'room.visibilityDefault', issue: 'KI-CFG-03', reason: 'Rooms are always private (join by code/link).' },
-  { key: 'room.inviteTtlMs', issue: 'KI-CFG-04', reason: 'Invite links live as long as the lobby (lobbyTtlMs).' },
   { key: 'pool.familyDedup', issue: 'KI-CFG-05', reason: 'Fact-family de-duplication is always on in plans.ts.' },
   { key: 'pool.selectionAlgorithm', issue: 'KI-CFG-05', reason: 'Only one selection algorithm exists.' },
   {

@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 234 keys in 23 groups; 213 statically read; 21 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 234 keys in 23 groups; 214 statically read; 20 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -117,7 +117,7 @@ Summary: 234 keys in 23 groups; 213 statically read; 21 not read (known gaps). S
 | `room.pressure.enabled` | `false` | boolean | ka_config#room | GameOps | rooms created after activation | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `room.pressure.minElapsedMs` | `12000` | integer 5000…30000 | ka_config#room | GameOps | rooms created after activation | server: room-core.ts | READ |
 | `room.pressure.remainingMs` | `8000` | integer 3000…20000 | ka_config#room | GameOps | rooms created after activation | server+app: room-core.ts, [runId].tsx, QuestionView.tsx | READ |
-| `room.inviteTtlMs` | `3600000` | integer 60000…86400000 | ka_config#room | GameOps | rooms created after activation | — | NOT READ (KI-CFG-04) |
+| `room.inviteTtlMs` | `3600000` | integer 60000…86400000 | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
 | `matchmaking.rangeStart` | `100` | integer 10…1000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: elo.ts | READ |
 | `matchmaking.rangeStep` | `100` | integer 10…1000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: elo.ts | READ |
 | `matchmaking.stepIntervalMs` | `10000` | integer 3000…60000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: elo.ts, matchmaker-core.ts | READ |
