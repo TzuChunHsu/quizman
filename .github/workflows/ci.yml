@@ -50,6 +50,8 @@ jobs:
         run: git diff --exit-code -- docs/CONFIG_REGISTRY.md docs/CONFIGURATION_MATRIX.md
       - name: SQL-editor migration bundle is up to date
         run: pnpm --filter @ka/db run bundle:check
+      - name: Wrangler configs bundle for staging and production (dry run, no upload)
+        run: pnpm deploy:check
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json
       - name: Directus publish hook tests

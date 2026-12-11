@@ -6,7 +6,10 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "dev": "wrangler dev --port 8788"
+    "dev": "wrangler dev --port 8788",
+    "deploy:staging": "node ../../tools/deploy/deploy.mjs staging",
+    "deploy:check": "node ../../tools/deploy/deploy.mjs staging --dry-run && node ../../tools/deploy/deploy.mjs production --dry-run",
+    "deploy:production": "node ../../tools/deploy/deploy.mjs production"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

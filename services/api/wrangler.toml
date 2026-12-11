@@ -4,11 +4,6 @@ main = "src/index.ts"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Hyperdrive with caching DISABLED for transactional paths (plan §06, T01-05).
-# [[hyperdrive]]
-# binding = "HYPERDRIVE"
-# id = "<staging-hyperdrive-id>"
-
 [vars]
 ENVIRONMENT = "development"
 POOL_GATE = "warn"            # production is forced to "enforce" in code
@@ -27,16 +22,82 @@ crons = ["*/1 * * * *"]
 #   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  ANSWER_ENCRYPTION_KEY
 #   MEDIA_SIGNING_SECRET (with var PUBLIC_API_URL: turns on signed /v1/media links)
 
-# Media bucket: topic covers and question images (docs/TOPIC_MANAGEMENT.md). Only the signed CMS route
-# /internal/media writes to it; players read through short-lived signed /v1/media links. Owner creates the bucket.
-# [[env.staging.r2_buckets]]
-# binding = "MEDIA_BUCKET"
-# bucket_name = "quizman-media-staging"
+# ---------------------------------------------------------------------------------------------------------------------
+# Hosted environments (docs/OWNER_SETUP_REQUIRED.md). The top level above is local development only.
+# Deploy with `pnpm run deploy:staging` (Workers Builds runs it on every push to main). Production is never deployed by
+# a build: `deploy:production` refuses to run without the Owner's explicit approval.
+# Values marked REPLACE_ are filled in once the Owner has created the resource; the deploy script refuses to deploy
+# while any remain. Resource IDs and URLs are not secrets. Secrets are set in the dashboard, never in this file.
+#
+# Secrets per environment (Workers & Pages → <worker> → Settings → Variables and Secrets → Add → Type: Secret):
+#   SUPABASE_JWKS_URL is a plain var below; HS256 (SUPABASE_JWT_SECRET) is refused outside development.
+#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  (each ≥ 32 characters)
+#   ANSWER_ENCRYPTION_KEY   MEDIA_SIGNING_SECRET
+#   SERVICE_SIGNING_SECRET and TICKET_SECRET must equal the realtime Worker's values in the same environment.
+# ---------------------------------------------------------------------------------------------------------------------
+
+[env.staging]
+name = "quizman-api-staging"
+workers_dev = true
+preview_urls = false
+
+[env.staging.observability]
+enabled = true
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
 POOL_GATE = "enforce"
+JWT_ISSUER = "https://REPLACE_SUPABASE_PROJECT_REF.supabase.co/auth/v1"
+JWT_AUDIENCE = "authenticated"
+SUPABASE_JWKS_URL = "https://REPLACE_SUPABASE_PROJECT_REF.supabase.co/auth/v1/.well-known/jwks.json"
+STORE_ENVIRONMENT = "SANDBOX"
+PUBLIC_API_URL = "https://quizman-api-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+REALTIME_PUBLIC_URL = "wss://quizman-realtime-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+INVITE_BASE_URL = "https://quizman-invite-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+
+# Hyperdrive config "quizman-hyperdrive-staging" (caching OFF: every game path is transactional), connecting as
+# quizman_api (migration 0022) to the Supabase quizman-staging database.
+[[env.staging.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_HYPERDRIVE_ID_STAGING"
+
+# Topic covers and question images (docs/TOPIC_MANAGEMENT.md). Private bucket: only the signed CMS route
+# /internal/media writes to it; players read through short-lived signed /v1/media links.
+[[env.staging.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "quizman-media-staging"
+
+[[env.staging.services]]
+binding = "REALTIME"
+service = "quizman-realtime-staging"
+
+[env.production]
+name = "quizman-api"
+workers_dev = false
+preview_urls = false
+
+[env.production.observability]
+enabled = true
 
 [env.production.vars]
 ENVIRONMENT = "production"
 POOL_GATE = "enforce"
+JWT_ISSUER = "https://REPLACE_SUPABASE_PROJECT_REF_PRODUCTION.supabase.co/auth/v1"
+JWT_AUDIENCE = "authenticated"
+SUPABASE_JWKS_URL = "https://REPLACE_SUPABASE_PROJECT_REF_PRODUCTION.supabase.co/auth/v1/.well-known/jwks.json"
+STORE_ENVIRONMENT = "PRODUCTION"
+PUBLIC_API_URL = "https://REPLACE_PRODUCTION_API_HOST"
+REALTIME_PUBLIC_URL = "wss://REPLACE_PRODUCTION_REALTIME_HOST"
+INVITE_BASE_URL = "https://REPLACE_PRODUCTION_INVITE_HOST"
+
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_HYPERDRIVE_ID_PRODUCTION"
+
+[[env.production.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "quizman-media"
+
+[[env.production.services]]
+binding = "REALTIME"
+service = "quizman-realtime"

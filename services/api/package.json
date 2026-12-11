@@ -8,6 +8,9 @@
     "test": "vitest run --exclude \"test/**/*.db.test.ts\"",
     "test:db": "vitest run",
     "dev": "wrangler dev",
+    "deploy:staging": "node ../../tools/deploy/deploy.mjs staging",
+    "deploy:check": "node ../../tools/deploy/deploy.mjs staging --dry-run && node ../../tools/deploy/deploy.mjs production --dry-run",
+    "deploy:production": "node ../../tools/deploy/deploy.mjs production",
     "dev:node": "tsx src/node-server.ts",
     "seed:dev": "tsx scripts/seed-dev.ts"
   },

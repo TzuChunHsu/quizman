@@ -24,3 +24,57 @@ service = "ka-api"
 PUBLIC_WS_URL = "ws://127.0.0.1:8788"
 
 # Secrets: SERVICE_SIGNING_SECRET, TICKET_SECRET (must equal the API's values)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Hosted environments (docs/OWNER_SETUP_REQUIRED.md). The top level above is local development only. The Durable
+# Object [[migrations]] above are inherited by every environment; durable_objects, services and vars are not, so they
+# are repeated here. Each environment is its own Worker with its own Durable Object storage.
+# Secrets per environment (dashboard → Variables and Secrets → Type: Secret): SERVICE_SIGNING_SECRET, TICKET_SECRET,
+# equal to the API Worker's values in the same environment.
+# ---------------------------------------------------------------------------------------------------------------------
+
+[env.staging]
+name = "quizman-realtime-staging"
+workers_dev = true
+preview_urls = false
+
+[env.staging.observability]
+enabled = true
+
+[[env.staging.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "MatchmakerDO"
+
+[[env.staging.services]]
+binding = "API"
+service = "quizman-api-staging"
+
+[env.staging.vars]
+PUBLIC_WS_URL = "wss://quizman-realtime-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
+
+[env.production]
+name = "quizman-realtime"
+workers_dev = false
+preview_urls = false
+
+[env.production.observability]
+enabled = true
+
+[[env.production.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[env.production.durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "MatchmakerDO"
+
+[[env.production.services]]
+binding = "API"
+service = "quizman-api"
+
+[env.production.vars]
+PUBLIC_WS_URL = "wss://REPLACE_PRODUCTION_REALTIME_HOST"
