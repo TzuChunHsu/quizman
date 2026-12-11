@@ -172,7 +172,7 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts | READ |
-| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +2 | READ |
+| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +3 | READ |
 | `credits.freeCap` | `5` | integer 1…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `5` | integer 0…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |

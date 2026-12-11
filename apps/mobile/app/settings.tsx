@@ -1,22 +1,27 @@
 /**
- * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and shows
- * the value the app actually uses, published defaults included. Account linking, support, sign-out and deletion live
- * here, not on the profile.
+ * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
+ * shows the value the app actually uses, published defaults included. Switches for features the app does not have
+ * yet (sound files, analytics) are hidden (SETTING_CAPABILITIES). Account linking, support, sign-out and deletion
+ * live here, not on the profile.
  */
+import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Alert, Switch, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
+import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
-import { Banner, Body, Button, Card, Row, Screen } from '../src/components/ui';
+import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
-import { SETTING_GROUPS, toggleDisabled, toggleValue, VOLUME_STEPS } from '../src/lib/settings.logic';
+import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
 import { supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { colors } from '../src/theme';
+import { font, lip, palette, radius, space } from '../src/theme';
+
+const GROUPS = visibleSettingGroups();
 
 export default function SettingsScreen() {
   const me = useSession((x) => x.me);
@@ -24,127 +29,154 @@ export default function SettingsScreen() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const { settings, patch } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [support, setSupport] = useState('');
+  const [sending, setSending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const soundOn = toggleValue(settings, display, 'sfx');
+  const version = Constants.expoConfig?.version ?? '—';
+
+  const sendSupport = async () => {
+    setSending(true);
+    try {
+      await api('/v1/support', { method: 'POST', body: { category: 'OTHER', message: support.trim() } });
+      setSupport('');
+      setMsg({ kind: 'success', text: '已送出給客服。' });
+    } catch (e) {
+      setMsg({ kind: 'error', text: errorText(e) });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await api('/v1/me/delete', { method: 'POST', body: { confirm: 'DELETE' } });
+      setConfirmDelete(false);
+      await supabase.auth.signOut();
+    } catch (e) {
+      setConfirmDelete(false);
+      setMsg({ kind: 'error', text: errorText(e) });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Screen>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
-      {SETTING_GROUPS.map((g) => (
-        <Card key={g.title}>
-          <SectionTitle>{g.title}</SectionTitle>
-          {g.toggles.map((t) => {
-            const disabled = toggleDisabled(settings, display, t);
-            return (
-              <Row key={t.key} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Body style={{ flex: 1 }}>
-                  {t.label}
-                  {'\n'}
-                  <Body muted>{t.effect}</Body>
-                </Body>
-                <Switch
-                  value={toggleValue(settings, display, t.key)}
-                  disabled={disabled}
-                  onValueChange={(v) => void patch(t.key, v)}
-                  accessibilityLabel={t.label}
-                  accessibilityHint={t.effect}
-                />
-              </Row>
-            );
-          })}
-          {g.title === '聲音與震動' && (
-            <>
-              <Body>音量</Body>
-              <Row style={{ flexWrap: 'wrap' }}>
-                {VOLUME_STEPS.map((v) => (
-                  <Button
-                    key={v.value}
-                    label={v.label}
-                    disabled={!soundOn}
-                    kind={(settings.volume ?? 100) === v.value ? 'primary' : 'secondary'}
-                    onPress={() => void patch('volume', v.value)}
-                  />
-                ))}
-              </Row>
-            </>
-          )}
-          {g.title === '畫面' && (
-            <>
-              <Body>文字大小</Body>
-              <Row style={{ flexWrap: 'wrap' }}>
-                {TEXT_SCALE_STEPS.map((t) => (
-                  <Button
-                    key={t.value}
-                    label={t.label}
-                    kind={(settings.textScale ?? 1) === t.value ? 'primary' : 'secondary'}
-                    onPress={() => void patch('textScale', t.value)}
-                  />
-                ))}
-              </Row>
-            </>
-          )}
-        </Card>
-      ))}
 
       {me?.isGuest && (
-        <Card>
-          <SectionTitle>帳號連結</SectionTitle>
-          <Body>{LINK_REMINDER.body}</Body>
-          <LinkAccountButtons />
-        </Card>
+        <>
+          <SectionTitle>綁定帳號</SectionTitle>
+          <View style={styles.panel}>
+            <Body>{LINK_REMINDER.body}</Body>
+            <LinkAccountButtons />
+          </View>
+        </>
       )}
 
-      <Card>
-        <SectionTitle>聯絡客服</SectionTitle>
+      {GROUPS.map((g) => (
+        <View key={g.title} style={{ gap: space.sm }}>
+          <SectionTitle>{g.title}</SectionTitle>
+          <View style={styles.panel}>
+            {g.toggles.map((t, i) => (
+              <SwitchRow
+                key={t.key}
+                first={i === 0}
+                label={t.label}
+                effect={t.effect}
+                value={toggleValue(settings, display, t.key)}
+                disabled={toggleDisabled(settings, display, t)}
+                onChange={(v) => void patch(t.key, v)}
+              />
+            ))}
+            {g.volume && (
+              <Segmented
+                label="音量"
+                options={VOLUME_STEPS}
+                value={settings.volume ?? 100}
+                disabled={!soundOn}
+                onChange={(v) => void patch('volume', v)}
+              />
+            )}
+            {g.textSize && (
+              <View style={g.toggles.length > 0 ? styles.ruleTop : undefined}>
+                <Segmented
+                  label="文字大小"
+                  options={TEXT_SCALE_STEPS}
+                  value={settings.textScale ?? 1}
+                  onChange={(v) => void patch('textScale', v)}
+                />
+              </View>
+            )}
+          </View>
+        </View>
+      ))}
+
+      <SectionTitle>聯絡客服</SectionTitle>
+      <View style={styles.panel}>
+        <Body muted small>
+          遇到題目錯誤、扣款問題或帳號狀況，寫下發生的時間和畫面上的訊息，客服比較好查。
+        </Body>
         <TextInput
           value={support}
           onChangeText={setSupport}
           maxLength={2000}
           multiline
-          placeholder="請描述問題"
+          placeholder="發生了什麼事？"
+          placeholderTextColor={palette.inkSoft}
           accessibilityLabel="客服問題描述"
-          style={{ borderWidth: 1, borderColor: colors.rule, borderRadius: 8, padding: 10, minHeight: 80 }}
+          style={styles.note}
         />
         <Button
-          label="送出"
+          label="送出給客服"
           kind="secondary"
+          icon="chat"
+          busy={sending}
           disabled={support.trim().length === 0}
-          onPress={async () => {
-            try {
-              await api('/v1/support', { method: 'POST', body: { category: 'OTHER', message: support.trim() } });
-              setSupport('');
-              setMsg({ kind: 'success', text: '已送出' });
-            } catch (e) {
-              setMsg({ kind: 'error', text: errorText(e) });
-            }
-          }}
+          onPress={() => void sendSupport()}
         />
-      </Card>
+      </View>
 
-      <Card>
-        <SectionTitle>帳號</SectionTitle>
-        <Button label="登出" kind="secondary" onPress={() => void supabase.auth.signOut()} />
-        <Button
-          label="刪除帳號"
-          kind="danger"
-          onPress={() =>
-            Alert.alert('刪除帳號', '帳號與個人資料將被刪除且無法復原；交易紀錄依法保留去識別化資料。', [
-              { text: '取消', style: 'cancel' },
-              {
-                text: '確認刪除',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await api('/v1/me/delete', { method: 'POST', body: { confirm: 'DELETE' } });
-                    await supabase.auth.signOut();
-                  } catch (e) {
-                    setMsg({ kind: 'error', text: errorText(e) });
-                  }
-                },
-              },
-            ])
-          }
-        />
-      </Card>
+      <SectionTitle>帳號</SectionTitle>
+      <MenuGroup>
+        <MenuRow first icon="logout" label="登出" onPress={() => void supabase.auth.signOut()} />
+        <MenuRow icon="trash" label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
+      </MenuGroup>
+      <Text style={styles.version}>QuizMan 考考你　版本 {version}</Text>
+
+      <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
+        <Body>帳號、暱稱、收藏與紀錄會被刪除，無法復原。交易紀錄依法保留去識別化資料。</Body>
+        <Button label="確認刪除" kind="danger" icon="trash" busy={deleting} onPress={() => void deleteAccount()} />
+        <Button label="先不要" kind="quiet" onPress={() => setConfirmDelete(false)} />
+      </Dialog>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  panel: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    gap: space.sm,
+  },
+  ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
+  note: {
+    borderWidth: 1.5,
+    borderColor: palette.line,
+    borderRadius: radius.md,
+    padding: space.sm + 2,
+    minHeight: 96,
+    textAlignVertical: 'top',
+    backgroundColor: palette.white,
+    color: palette.ink,
+    fontSize: font.body,
+  },
+  version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
+});

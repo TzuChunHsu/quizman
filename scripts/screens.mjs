@@ -2,7 +2,9 @@
 // Evidence for UI review only: it renders the same React Native screens through react-native-web, so native-only
 // behaviour (IME, haptics, store sheets, safe-area notches) still needs devices (docs/DEVICE_TEST_PLAN.md).
 //
-//   node scripts/screens.mjs <outDir> [--small] [--large-text]
+//   node scripts/screens.mjs <outDir> [--small] [--large-text] [--tall]
+//
+// --tall uses a 2400 px high viewport so a whole scrolling screen fits in one picture (review only).
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -23,7 +25,9 @@ const env = Object.fromEntries(
 );
 mkdirSync(outDir, { recursive: true });
 
-const device = small ? { ...devices['iPhone SE'] } : { ...devices['iPhone 13'] };
+const tall = process.argv.includes('--tall');
+const picked = small ? { ...devices['iPhone SE'] } : { ...devices['iPhone 13'] };
+const device = tall ? { ...picked, viewport: { width: picked.viewport.width, height: 2400 } } : picked;
 
 async function settle(page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);

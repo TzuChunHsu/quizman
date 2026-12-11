@@ -126,3 +126,25 @@ export function queryPolicy(lowData: boolean): {
 export function pollInterval(lowData: boolean, ms: number): number | false {
   return lowData ? false : ms;
 }
+
+/**
+ * What the app can actually do today. The sound files are Owner-supplied (docs/ASSET_RIGHTS.md) and none are bundled
+ * yet, so the sound switches and volume would change nothing; the app collects no analytics, so a consent switch
+ * would only record a choice. Both are hidden rather than shown as promises; the saved keys and server schema stay,
+ * and flipping a capability here brings the switches back.
+ */
+export const SETTING_CAPABILITIES = { sound: false, analytics: false } as const;
+
+const SOUND_KEYS: ReadonlySet<ToggleKey> = new Set(['sfx', 'feverSfx', 'lockSfx']);
+
+/** The groups the settings page shows: only switches whose feature exists, and no empty groups. */
+export function visibleSettingGroups(cap: { sound: boolean; analytics: boolean } = SETTING_CAPABILITIES) {
+  return SETTING_GROUPS.map((g) => ({
+    title: g.title === '聲音與震動' && !cap.sound ? '震動' : g.title,
+    toggles: g.toggles.filter(
+      (t) => (cap.sound || !SOUND_KEYS.has(t.key)) && (cap.analytics || t.key !== 'analyticsConsent'),
+    ),
+    volume: g.title === '聲音與震動' && cap.sound,
+    textSize: g.title === '畫面',
+  })).filter((g) => g.toggles.length > 0 || g.textSize);
+}

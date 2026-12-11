@@ -1,11 +1,14 @@
 /**
- * 我的 (NEW-UI-03): player card, record (stats, achievements, milestones, collection). Settings and account actions
- * open from the gear (app/settings.tsx); the nickname is edited on its own page (app/profile-edit.tsx).
+ * 我的 (NEW-UI-03): the player's student ID card, report card, badges and milestones, then the places a player
+ * looks things up. Settings and account actions open from the gear in the header only (app/settings.tsx); the
+ * pencil on the card edits the nickname (app/profile-edit.tsx).
  */
 import { useRouter } from 'expo-router';
-import { Chalk, Chalkboard, ProgressBar } from '../../src/components/campus';
+import { View } from 'react-native';
+import { Banner, Screen } from '../../src/components/ui';
+import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
+import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
-import { Button, Row, Screen } from '../../src/components/ui';
 import { xpFraction } from '../../src/lib/campus.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -14,27 +17,53 @@ export default function Profile() {
   const router = useRouter();
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  if (!me) return <Screen edges={[]}>{null}</Screen>;
+  const xpLabel =
+    me.xp.toNext === null
+      ? `Lv.${me.xp.level}・已達最高等級`
+      : `Lv.${me.xp.level}・${me.xp.intoLevel} / ${me.xp.toNext} XP`;
   return (
     <Screen edges={[]}>
-      {me && (
-        <Chalkboard title={me.nickname} subtitle={me.isGuest ? '訪客帳號' : `代號 ${me.publicAlias}`}>
-          <Chalk yellow>
-            Lv.{me.xp.level}（{me.xp.toNext === null ? 'MAX' : `${me.xp.intoLevel}/${me.xp.toNext} XP`}）
-          </Chalk>
-          <ProgressBar fraction={xpFraction(me.xp.intoLevel, me.xp.toNext)} label={`經驗值 Lv.${me.xp.level}`} />
-          {me.ratings.length === 0 && <Chalk>本季尚無排位紀錄</Chalk>}
-          {me.ratings.map((r) => (
-            <Chalk key={r.answerMode}>
-              {labels[r.answerMode]}排位 {r.rating}・{r.wins} 勝 {r.losses} 敗 {r.draws} 和
-            </Chalk>
-          ))}
-        </Chalkboard>
+      <StudentId
+        name={me.nickname}
+        alias={me.isGuest ? '訪客（尚未綁定）' : me.publicAlias}
+        level={me.xp.level}
+        xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}
+        xpLabel={xpLabel}
+        onEdit={() => router.push('/profile-edit')}
+        tags={
+          me.ratings.length === 0 ? (
+            <Tag text="本季尚未參加排位" tone="navy" />
+          ) : (
+            me.ratings.map((r) => (
+              <Tag
+                key={r.answerMode}
+                text={`${labels[r.answerMode]} ${r.rating}・${r.wins}勝${r.losses}敗`}
+                tone="navy"
+              />
+            ))
+          )
+        }
+      />
+      {me.isGuest && (
+        <Banner
+          kind="info"
+          text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple 後，換手機也不會遺失，也才能參加排位和儲值。"
+          action={{ label: '去綁定', onPress: () => router.push('/settings') }}
+        />
       )}
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Button label="編輯個人資料" kind="secondary" onPress={() => router.push('/profile-edit')} />
-        <Button label="設定" kind="secondary" onPress={() => router.push('/settings')} />
-      </Row>
-      {me && <PlayerRecord />}
+
+      <PlayerRecord />
+
+      <SectionTitle>查詢</SectionTitle>
+      <View>
+        <MenuGroup>
+          <MenuRow first icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
+          <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
+          <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
+          <MenuRow icon="store" label="收藏與造型" onPress={() => router.push('/shop')} />
+        </MenuGroup>
+      </View>
     </Screen>
   );
 }

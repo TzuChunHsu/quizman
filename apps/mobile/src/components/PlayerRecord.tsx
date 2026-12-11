@@ -1,10 +1,12 @@
 /**
- * Profile record (handoff D, NEW-PROF-01..04): server statistics, achievements and milestones.
- * Presentation only: every number comes from GET /v1/me/stats and GET /v1/me/achievements.
+ * Profile record (handoff D, NEW-PROF-01..04): server statistics, achievements and milestones, drawn as a school
+ * report card (成績單), a badge board and progress rulers. Presentation only: every number comes from
+ * GET /v1/me/stats and GET /v1/me/achievements.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, errorText } from '../lib/api';
 import {
   RARITY_LABEL,
@@ -14,16 +16,30 @@ import {
   pctText,
   scopeLabel,
   sortAchievements,
+  type AchievementView,
   type AwardsView,
+  type StatScopeView,
   type StatsView,
 } from '../lib/record.logic';
 import { showcaseItems } from '../lib/achievements.logic';
 import { useDisplay } from '../state/display';
-import { EmptyView, ErrorView, LoadingView, ProgressBar, SectionTitle } from './campus';
-import { Body, Button, Card, Row, Title } from './ui';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../theme';
+import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from './campus';
+import { StatTile } from './game';
+import { Icon } from './icons';
+import { Body, Button } from './ui';
 
 /** The profile shows the first few (unlocked newest first, then closest to done); the rest are on /achievements. */
 const PREVIEW_COUNT = 4;
+
+export const RARITY_COLOR: Record<AchievementView['rarity'], string> = {
+  common: palette.navy,
+  rare: '#2563A6',
+  epic: '#A13E6C',
+  legendary: palette.gold,
+};
+
+const count = (n: number) => n.toLocaleString('zh-TW');
 
 export function PlayerRecord() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
@@ -32,114 +48,234 @@ export function PlayerRecord() {
   const stats = useQuery({ queryKey: ['me', 'stats'], queryFn: () => api<StatsView>('/v1/me/stats') });
   const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
 
+  const scopes = stats.data ? orderedScopes(stats.data.scopes) : [];
+  const all = scopes.find((s) => s.scope === 'ALL');
+  const rows = scopes.filter((s) => s.scope !== 'ALL' && (showAll || !s.scope.includes(':')));
+
   return (
     <>
-      <SectionTitle>我的戰績</SectionTitle>
+      <SectionTitle>成績單</SectionTitle>
       {stats.isLoading ? (
-        <LoadingView />
+        <SkeletonRows rows={3} />
       ) : stats.error ? (
         <ErrorView text={errorText(stats.error)} onRetry={() => void stats.refetch()} />
       ) : !stats.data || stats.data.scopes.length === 0 ? (
-        <EmptyView text="還沒有完成的對局。完成一場考試後，戰績會顯示在這裡。" glyph="📊" />
+        <EmptyView text="還沒有完成的考試。考完一場，成績會登記在這裡。" />
       ) : (
-        <>
-          {orderedScopes(stats.data.scopes)
-            .filter((s) => showAll || !s.scope.includes(':'))
-            .map((s) => (
-              <Card key={s.scope}>
-                <Title>{scopeLabel(s.scope, labels)}</Title>
-                <Body>
-                  {s.games} 場・作答 {s.questions} 題・答對 {s.correct} 題・正確率 {pctText(s.accuracyPct)}
-                </Body>
-                {s.bestStreak !== null && s.bestStreak > 0 && <Body muted>單局最高連對 {s.bestStreak} 題</Body>}
-                {s.wins !== undefined && (
-                  <Body>
-                    {s.wins} 勝 {s.losses} 敗 {s.draws} 和・勝率 {pctText(s.winRatePct)}
-                  </Body>
-                )}
-                {s.bestLevels !== null && (
-                  <Body muted>
-                    最佳紀錄：{s.bestLevels} 關
-                    {s.bestScore !== null ? `・${s.bestScore.toLocaleString('zh-TW')} 分` : ''}
-                  </Body>
-                )}
-              </Card>
+        <View style={styles.report}>
+          {all && (
+            <View style={styles.tiles}>
+              <StatTile value={count(all.games)} label="考試場次" />
+              <StatTile value={count(all.correct)} label="答對題數" accent={palette.correct} />
+              <StatTile value={pctText(all.accuracyPct)} label="正確率" />
+              <StatTile value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" accent={palette.buzzer} />
+            </View>
+          )}
+          <View style={styles.table} accessibilityLabel="各模式成績">
+            <View style={[styles.tr, styles.th]}>
+              <Text style={[styles.thText, styles.cName]}>模式</Text>
+              <Text style={[styles.thText, styles.cNum]}>場次</Text>
+              <Text style={[styles.thText, styles.cNum]}>正確率</Text>
+              <Text style={[styles.thText, styles.cBest]}>最佳</Text>
+            </View>
+            {rows.map((s) => (
+              <ScopeRow key={s.scope} s={s} label={scopeLabel(s.scope, labels)} sub={s.scope.includes(':')} />
             ))}
-          <Card>
-            <Body muted>主題三星：{stats.data.threeStarTiers} 個難度</Body>
-            {collectionText(stats.data.collection) ? <Body muted>{collectionText(stats.data.collection)}</Body> : null}
-            <Button
-              label={showAll ? '收起作答方式細項' : '依作答方式查看'}
-              kind="secondary"
-              onPress={() => setShowAll((v) => !v)}
-            />
-            <Button label="查看對局紀錄" kind="secondary" onPress={() => router.push('/history')} />
-          </Card>
-        </>
+          </View>
+          <View style={styles.reportFoot}>
+            <Text style={styles.footText}>主題三星 {stats.data.threeStarTiers} 個難度</Text>
+            {collectionText(stats.data.collection) ? (
+              <Text style={styles.footText}>{collectionText(stats.data.collection)}</Text>
+            ) : null}
+          </View>
+          <Button
+            label={showAll ? '收起作答方式細項' : '依作答方式細分'}
+            kind="quiet"
+            onPress={() => setShowAll((v) => !v)}
+          />
+        </View>
       )}
 
       <SectionTitle
-        right={awards.data ? <Body muted>{`${awards.data.unlockedCount}/${awards.data.total}`}</Body> : undefined}
+        right={
+          awards.data ? (
+            <Text style={styles.count}>{`${awards.data.unlockedCount} / ${awards.data.total}`}</Text>
+          ) : undefined
+        }
       >
-        成就
+        成就徽章
       </SectionTitle>
       {awards.isLoading ? (
-        <LoadingView />
+        <SkeletonRows rows={2} />
       ) : awards.error ? (
         <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
       ) : awards.data ? (
         <>
-          {showcaseItems(awards.data.achievements, awards.data.showcase).length > 0 && (
-            <Card>
-              <Body muted>展示中</Body>
-              <Row style={{ flexWrap: 'wrap' }}>
-                {showcaseItems(awards.data.achievements, awards.data.showcase).map((a) => (
-                  <Body key={a.id}>
-                    🏅 {a.title}（{RARITY_LABEL[a.rarity]}）{'  '}
-                  </Body>
+          <Pressable
+            onPress={() => router.push('/achievements')}
+            accessibilityRole="button"
+            accessibilityLabel={`查看全部成就，已解鎖 ${awards.data.unlockedCount} 個，共 ${awards.data.total} 個`}
+            style={({ pressed }) => [styles.badgeBoard, pressed && { opacity: 0.85 }]}
+          >
+            {showcaseItems(awards.data.achievements, awards.data.showcase).length > 0 && (
+              <Text style={styles.boardNote}>
+                展示中：
+                {showcaseItems(awards.data.achievements, awards.data.showcase)
+                  .map((a) => a.title)
+                  .join('、')}
+              </Text>
+            )}
+            <View style={styles.badges}>
+              {sortAchievements(awards.data.achievements)
+                .slice(0, PREVIEW_COUNT)
+                .map((a) => (
+                  <Badge key={a.id} a={a} />
                 ))}
-              </Row>
-            </Card>
-          )}
-          <Card>
-            {sortAchievements(awards.data.achievements)
-              .slice(0, PREVIEW_COUNT)
-              .map((a) => (
-                <Row key={a.id} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <Body style={{ flex: 1 }}>
-                    {a.state === 'UNLOCKED' ? '🏅' : a.hidden ? '❔' : '🔒'} {a.title}（{RARITY_LABEL[a.rarity]}）{'\n'}
-                    {a.description}
-                    {a.progress && a.state !== 'UNLOCKED' ? `　${a.progress.value}/${a.progress.target}` : ''}
-                  </Body>
-                </Row>
-              ))}
-            <Button
-              label={`查看全部成就與展示（${awards.data.total}）`}
-              kind="secondary"
-              onPress={() => router.push('/achievements')}
-            />
-          </Card>
+            </View>
+            <View style={styles.boardLink}>
+              <Text style={styles.boardLinkText}>全部成就與展示</Text>
+              <Icon name="chevron" size={16} color={palette.navy} />
+            </View>
+          </Pressable>
+
           <SectionTitle>里程碑</SectionTitle>
-          <Card>
+          <View style={styles.report}>
             {awards.data.milestones.map((m) => (
-              <Body key={m.id}>
-                {milestoneText(m)}
-                {m.next ? '' : ' 🎉'}
-              </Body>
-            ))}
-            {awards.data.milestones
-              .filter((m) => m.next)
-              .slice(0, 1)
-              .map((m) => (
+              <View key={m.id} style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+                  <Text style={styles.msTitle}>{m.title}</Text>
+                  <Text style={styles.msValue}>
+                    {m.next ? `${count(m.value)} / ${count(m.next.target)}` : `${count(m.value)}・全數達成`}
+                  </Text>
+                </View>
                 <ProgressBar
-                  key={m.id}
-                  fraction={m.next ? m.value / m.next.target : 1}
-                  label={`${m.title} 下一階進度`}
+                  fraction={m.next ? Math.min(1, m.value / m.next.target) : 1}
+                  label={milestoneText(m)}
+                  tone={m.next ? 'corgi' : 'correct'}
                 />
-              ))}
-          </Card>
+              </View>
+            ))}
+          </View>
         </>
       ) : null}
     </>
   );
 }
+
+function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boolean }) {
+  const best =
+    s.wins !== undefined
+      ? `${s.wins} 勝 ${s.losses ?? 0} 敗`
+      : s.bestLevels !== null
+        ? `${s.bestLevels} 關${s.bestScore !== null ? `・${count(s.bestScore)}` : ''}`
+        : s.bestStreak
+          ? `連對 ${s.bestStreak}`
+          : '—';
+  return (
+    <View
+      style={styles.tr}
+      accessible
+      accessibilityLabel={`${label}，${s.games} 場，正確率 ${pctText(s.accuracyPct)}，最佳 ${best}`}
+    >
+      <Text style={[styles.td, styles.cName, sub && styles.tdSub]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={[styles.tdNum, styles.cNum]}>{count(s.games)}</Text>
+      <Text style={[styles.tdNum, styles.cNum]}>{pctText(s.accuracyPct)}</Text>
+      <Text style={[styles.td, styles.cBest]} numberOfLines={1}>
+        {best}
+      </Text>
+    </View>
+  );
+}
+
+/** A felt school badge: rarity sets the rim colour, locked badges are drawn as an empty outline. */
+export function Badge({ a, size = 56 }: { a: AchievementView; size?: number }) {
+  const on = a.state === 'UNLOCKED';
+  const rim = RARITY_COLOR[a.rarity];
+  const title = a.hidden && !on ? '隱藏成就' : a.title;
+  const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
+  return (
+    <View
+      style={styles.badge}
+      accessible
+      accessibilityLabel={`${title}，${RARITY_LABEL[a.rarity]}，${on ? '已解鎖' : progress ? `進度 ${progress}` : '未解鎖'}`}
+    >
+      <View
+        style={[
+          styles.badgeDisc,
+          { width: size, height: size, borderRadius: size / 2, borderColor: on ? rim : palette.line },
+          on ? { backgroundColor: palette.white } : styles.badgeOff,
+        ]}
+      >
+        <Icon
+          name={on ? 'medal' : a.hidden ? 'sparkle' : 'lock'}
+          size={size * 0.46}
+          color={on ? rim : palette.inkSoft}
+        />
+      </View>
+      <Text style={[styles.badgeTitle, !on && { color: palette.inkSoft }]} numberOfLines={2}>
+        {title}
+      </Text>
+      {progress ? <Text style={styles.badgeProgress}>{progress}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  report: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    padding: space.md,
+    gap: space.md,
+  },
+  tiles: {
+    flexDirection: 'row',
+    borderBottomWidth: 2,
+    borderBottomColor: palette.buzzer,
+    paddingBottom: space.sm,
+  },
+  table: { gap: 0 },
+  tr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 36,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.line,
+    gap: space.xs,
+  },
+  th: { minHeight: 28 },
+  thText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '800' },
+  cName: { flex: 1.4 },
+  cNum: { flex: 0.8, textAlign: 'right' },
+  cBest: { flex: 1.3, textAlign: 'right' },
+  td: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
+  tdSub: { color: palette.inkSoft, fontWeight: '500', paddingLeft: space.sm },
+  tdNum: { color: palette.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+  reportFoot: { gap: 2 },
+  footText: { color: palette.inkSoft, fontSize: font.small },
+  count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+  badgeBoard: {
+    backgroundColor: palette.wainscot,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.wainscotDeep,
+    borderBottomWidth: 1 + lip.sm,
+    padding: space.md,
+    gap: space.sm,
+  },
+  boardNote: { color: palette.wainscotDeep, fontSize: font.small, fontWeight: '700' },
+  badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
+  badge: { flex: 1, alignItems: 'center', gap: 4 },
+  badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
+  badgeOff: { backgroundColor: 'transparent', borderStyle: 'dashed' },
+  badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
+  badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
+  boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
+  boardLinkText: { color: palette.navy, fontSize: font.small, fontWeight: '800' },
+  msTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
+  msValue: { color: palette.inkSoft, fontSize: font.small, fontFamily: DISPLAY_FONT },
+});

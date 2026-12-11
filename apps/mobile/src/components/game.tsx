@@ -3,7 +3,7 @@
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
 import { type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
@@ -197,6 +197,208 @@ export function DoorPlate({
   );
 }
 
+// ---------------------------------------------------------------- student ID
+
+/**
+ * 學生證: the player's own identity card on 我的. A navy school band on top, the avatar where the photo goes, the
+ * nickname, the public alias embroidered like a uniform number (never the user id), and the XP bar. Only the
+ * player sees their own card; the public player card is {@link PlayerCard}.
+ */
+export function StudentId({
+  name,
+  alias,
+  level,
+  xpFraction,
+  xpLabel,
+  tags,
+  onEdit,
+}: {
+  name: string;
+  alias: string;
+  level: number;
+  xpFraction: number;
+  xpLabel: string;
+  tags?: ReactNode;
+  onEdit?: () => void;
+}) {
+  return (
+    <View style={styles.sid}>
+      <View style={styles.sidBand}>
+        <Icon name="school" size={16} color={palette.chalk} />
+        <Text style={styles.sidSchool}>QuizMan 考考你</Text>
+        <Text style={styles.sidKind}>學生證</Text>
+      </View>
+      <View style={styles.sidBody}>
+        <View style={styles.sidPhoto}>
+          <AvatarRing level={level} size={76} frame={palette.navy} />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Display size={font.title} color={palette.ink} numberOfLines={1}>
+            {name}
+          </Display>
+          <Text style={styles.embroidery} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
+            {alias}
+          </Text>
+          {tags ? <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>{tags}</View> : null}
+        </View>
+        {onEdit ? (
+          <Pressable
+            onPress={onEdit}
+            accessibilityRole="button"
+            accessibilityLabel="編輯個人資料"
+            hitSlop={8}
+            style={({ pressed }) => [styles.sidEdit, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name="pencil" size={20} color={palette.navy} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.sidXp}>
+        <Text style={styles.sidXpText}>{xpLabel}</Text>
+        <ProgressBar fraction={xpFraction} label={xpLabel} tone="corgi" />
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- report numbers and menu rows
+
+/** One figure on a report card: a big number with a small label under it. */
+export function StatTile({ value, label, accent }: { value: string; label: string; accent?: string }) {
+  return (
+    <View style={styles.tile} accessible accessibilityLabel={`${label} ${value}`}>
+      <Text style={[styles.tileValue, accent ? { color: accent } : null]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={styles.tileLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** A list of navigation rows on one panel, separated by hairlines. */
+export function MenuGroup({ children }: { children: ReactNode }) {
+  return <View style={styles.menu}>{children}</View>;
+}
+
+/** One navigation row: icon, label, an optional value, and a chevron. The whole row is the touch target. */
+export function MenuRow({
+  icon,
+  label,
+  value,
+  onPress,
+  first,
+  danger,
+}: {
+  icon: IconName;
+  label: string;
+  value?: string;
+  onPress: () => void;
+  first?: boolean;
+  /** destructive actions (刪除帳號): red label, no chevron */
+  danger?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}，${value}` : label}
+      style={({ pressed }) => [
+        styles.menuRow,
+        !first && styles.menuRule,
+        pressed && { backgroundColor: palette.navySoft },
+      ]}
+    >
+      <View style={[styles.menuIcon, danger && { backgroundColor: palette.buzzerSoft }]}>
+        <Icon name={icon} size={20} color={danger ? palette.buzzerDeep : palette.navy} />
+      </View>
+      <Text style={[styles.menuLabel, danger && { color: palette.buzzerDeep }]}>{label}</Text>
+      {value ? <Text style={styles.menuValue}>{value}</Text> : null}
+      {danger ? null : <Icon name="chevron" size={18} color={palette.inkSoft} />}
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------- settings controls
+
+/** A row on a settings panel: what it is, one line on what it changes, and a switch. */
+export function SwitchRow({
+  label,
+  effect,
+  value,
+  disabled,
+  onChange,
+  first,
+}: {
+  label: string;
+  effect: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+  first?: boolean;
+}) {
+  return (
+    <View style={[styles.switchRow, !first && styles.menuRule, disabled && { opacity: 0.5 }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.menuLabel}>{label}</Text>
+        <Text style={styles.switchEffect}>{effect}</Text>
+      </View>
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        accessibilityLabel={label}
+        accessibilityHint={effect}
+        trackColor={{ false: palette.line, true: palette.navy }}
+        thumbColor={palette.white}
+        ios_backgroundColor={palette.line}
+      />
+    </View>
+  );
+}
+
+/** Pick one of a few steps (text size, volume): a navy plate slides between printed labels. */
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text style={styles.menuLabel}>{label}</Text>
+      <View
+        style={[styles.seg, disabled && { opacity: 0.5 }]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+      >
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={String(o.value)}
+              onPress={() => onChange(o.value)}
+              disabled={disabled}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on, disabled }}
+              accessibilityLabel={o.label}
+              style={[styles.segItem, on && styles.segOn]}
+            >
+              <Text style={[styles.segText, on && { color: palette.white }]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------- player card
 
 /**
@@ -344,11 +546,14 @@ export function CostLine({
   label,
   cost,
   left,
+  leftLabel = '開始後剩',
 }: {
   kind: ResourceKind;
   label: string;
   cost: number;
   left?: number;
+  /** what "left" means here: 開始後剩 for entries, 買完剩 for purchases */
+  leftLabel?: string;
 }) {
   return (
     <View
@@ -359,7 +564,11 @@ export function CostLine({
       <Text style={styles.costText}>消耗</Text>
       <ResourceIcon kind={kind} size={22} />
       <Text style={[styles.costText, { fontFamily: DISPLAY_FONT, fontSize: font.lead }]}>{cost}</Text>
-      {left !== undefined ? <Text style={styles.costLeft}>開始後剩 {left}</Text> : null}
+      {left !== undefined ? (
+        <Text style={styles.costLeft}>
+          {leftLabel} {left}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -454,6 +663,101 @@ const styles = StyleSheet.create({
   plateBadgeText: { color: palette.navyDeep, fontSize: 10, fontWeight: '900' },
   plateBody: { padding: space.sm, gap: 2, alignItems: 'center' },
   plateCaption: { color: palette.inkSoft, textAlign: 'center' },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm,
+    minHeight: touch + 8,
+  },
+  switchEffect: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.45 },
+  seg: {
+    flexDirection: 'row',
+    backgroundColor: palette.navySoft,
+    borderRadius: radius.md,
+    padding: 3,
+    gap: 3,
+  },
+  segItem: {
+    flex: 1,
+    minHeight: touch - 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md - 3,
+  },
+  segOn: { backgroundColor: palette.navy, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
+  segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
+  sid: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.md,
+    overflow: 'hidden',
+  },
+  sidBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    backgroundColor: palette.navy,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs + 2,
+  },
+  sidSchool: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.small, flex: 1 },
+  sidKind: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.small, letterSpacing: 4 },
+  sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  sidPhoto: {
+    padding: 4,
+    borderRadius: radius.md,
+    backgroundColor: palette.white,
+    borderWidth: 1,
+    borderColor: palette.line,
+  },
+  sidEdit: {
+    width: touch,
+    height: touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    marginTop: -space.xs,
+    marginRight: -space.xs,
+  },
+  sidXp: { paddingHorizontal: space.md, paddingBottom: space.md, gap: 6 },
+  sidXpText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+  tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
+  tileValue: {
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.title,
+    color: palette.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  tileLabel: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+  menu: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: touch + 8,
+    paddingHorizontal: space.md,
+  },
+  menuRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  menuIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm + 4,
+    backgroundColor: palette.navySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+  menuValue: { color: palette.inkSoft, fontSize: font.small },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

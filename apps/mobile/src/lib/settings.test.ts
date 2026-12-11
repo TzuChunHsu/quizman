@@ -3,9 +3,11 @@ import { cueChannels, FALLBACK_DISPLAY, mergeDisplayConfig } from './remote-conf
 import {
   pollInterval,
   queryPolicy,
+  SETTING_CAPABILITIES,
   SETTING_GROUPS,
   toggleDisabled,
   toggleValue,
+  visibleSettingGroups,
   volumeFraction,
   type ToggleKey,
 } from './settings.logic';
@@ -73,5 +75,29 @@ describe('settings page (NEW-UI-04)', () => {
     expect(queryPolicy(true)).toEqual({ staleTime: 120_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
     expect(pollInterval(false, 30_000)).toBe(30_000);
     expect(pollInterval(true, 30_000)).toBe(false);
+  });
+});
+
+describe('settings page shows only working switches', () => {
+  it('hides sound and analytics switches while the app has no sound files or analytics', () => {
+    const groups = visibleSettingGroups({ sound: false, analytics: false });
+    const keys = groups.flatMap((g) => g.toggles.map((t) => t.key));
+    expect(keys).not.toContain('sfx');
+    expect(keys).not.toContain('feverSfx');
+    expect(keys).not.toContain('lockSfx');
+    expect(keys).not.toContain('analyticsConsent');
+    expect(keys).toContain('haptics');
+    expect(groups.some((g) => g.volume)).toBe(false);
+    expect(groups.find((g) => g.toggles.some((t) => t.key === 'haptics'))?.title).toBe('震動');
+  });
+
+  it('brings every switch back once the capability exists', () => {
+    const groups = visibleSettingGroups({ sound: true, analytics: true });
+    expect(groups.flatMap((g) => g.toggles).length).toBe(all.length);
+    expect(groups.find((g) => g.title === '聲音與震動')?.volume).toBe(true);
+  });
+
+  it('matches what is shipped: no sound assets are bundled and no analytics run', () => {
+    expect(SETTING_CAPABILITIES).toEqual({ sound: false, analytics: false });
   });
 });

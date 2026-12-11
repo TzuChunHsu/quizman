@@ -43,7 +43,12 @@ export type IconName =
   | 'flag'
   | 'play'
   | 'link'
-  | 'sparkle';
+  | 'sparkle'
+  | 'pencil'
+  | 'trash'
+  | 'chat'
+  | 'logout'
+  | 'info';
 
 const strokes: Record<IconName, string> = {
   school: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5M12 5V2.5h3',
@@ -78,6 +83,11 @@ const strokes: Record<IconName, string> = {
   wrench: 'M14.5 4.5a4.5 4.5 0 0 0 5 6.2L12 18.2a2.1 2.1 0 1 1-3-3l7.5-7.5a4.5 4.5 0 0 1-2-3.2ZM4 20l3-3',
   history: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4.5l3 1.5',
   chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
+  trash: 'M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6',
+  chat: 'M4 5h16v11H9l-5 4V5ZM8 9.5h8M8 12.5h5',
+  logout: 'M14 4H5v16h9M10 12h10M16.5 8.5 20 12l-3.5 3.5',
+  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 11v5.5M12 7.5h.01',
+  pencil: 'M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5 4 20ZM13.5 7l3 3',
   medal:
     'M8 3h8l-2.5 6h-3L8 3ZM12 9.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 12l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3L12 12Z',
   keyboard: 'M3 7h18v11H3zM6.5 10.5h1M10 10.5h1M13.5 10.5h1M17 10.5h.5M7.5 14.5h9',
