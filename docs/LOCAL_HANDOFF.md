@@ -10,8 +10,7 @@ git switch work/v15-phase2-handoff
 ```
 
 原本的 `C:\Projects\quizman`（含 `proposal/v15-room-rules` 與未推送的修改）請保留，不要在那裡 reset。
-若要比較提案規則，在那個 checkout 執行 `git log --oneline proposal/v15-room-rules -5`，再 `git push origin proposal/v15-room-rules`
-把它推上 GitHub，下一次開發就能審閱（ADR 0013）。
+提案規則已依企劃重建為 GitHub 上的 `proposal/v15-room-rules-2`，不必再推送舊分支（ADR 0013）。
 
 ## 啟動本機環境
 

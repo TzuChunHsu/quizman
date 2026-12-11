@@ -192,4 +192,4 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 8. ~~Directus `origin` field (KI-QB-01)~~ Done 2026-12-11; a loader that creates CMS drafts only; typed config forms
    (KI-CMS-01).
 9. Guest tutorial (KI-UX-01) and the remaining KI-CFG keys.
-10. After Owner sign-off only: merge `proposal/v15-room-rules` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.
+10. After Owner sign-off only: merge `proposal/v15-room-rules-2` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.
