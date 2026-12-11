@@ -10,6 +10,7 @@ import {
   type Pairing,
   type QueueState,
   type QueueTicket,
+  rememberPair,
 } from './matchmaker-core';
 import { doTicketStore, TicketGuard } from './ticket-guard';
 
@@ -364,8 +365,7 @@ export class MatchmakerDO implements DurableObject {
         if (sent) ws.close(1000, 'match found');
       }
     }
-    state.queue.lastOpponent[a.userId] = b.userId;
-    state.queue.lastOpponent[b.userId] = a.userId;
+    rememberPair(state.queue.lastOpponent, a.userId, b.userId);
     state.pending = state.pending.filter((p) => p !== match);
     await this.save(Date.now() + RETRY_MS);
   }

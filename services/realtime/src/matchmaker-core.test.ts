@@ -1,8 +1,59 @@
-import { DEFAULT_MATCHMAKING_RULES } from '@ka/game-engine';
+import { compatible, DEFAULT_MATCHMAKING_RULES, type MatchmakingRules } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
-import { dequeue, emptyQueue, enqueue, matchTick, nextQueueAlarm } from './matchmaker-core';
+import {
+  dequeue,
+  emptyQueue,
+  enqueue,
+  LAST_OPPONENT_LIMIT,
+  matchTick,
+  nextQueueAlarm,
+  rememberPair,
+  type QueueState,
+  type QueueTicket,
+} from './matchmaker-core';
 
 const R = DEFAULT_MATCHMAKING_RULES;
+
+/** The original every-pair comparison, kept as the reference the faster search must agree with exactly. */
+function referencePairs(rules: MatchmakingRules, s: QueueState, now: number) {
+  const pool = [...s.tickets].sort((x, y) => x.joinedAt - y.joinedAt);
+  const used = new Set<string>();
+  const pairs: [string, string][] = [];
+  for (const a of pool) {
+    if (used.has(a.userId)) continue;
+    let best: QueueTicket | null = null;
+    let bestScore = Infinity;
+    for (const b of pool) {
+      if (b.userId === a.userId || used.has(b.userId) || b.seasonId !== a.seasonId || b.releaseId !== a.releaseId)
+        continue;
+      if (
+        !compatible(
+          rules,
+          { rating: a.rating, waitedMs: now - a.joinedAt },
+          { rating: b.rating, waitedMs: now - b.joinedAt },
+        )
+      )
+        continue;
+      const score = (s.lastOpponent[a.userId] === b.userId ? 1_000_000 : 0) + Math.abs(a.rating - b.rating);
+      if (score < bestScore) {
+        best = b;
+        bestScore = score;
+      }
+    }
+    if (best) {
+      used.add(a.userId);
+      used.add(best.userId);
+      pairs.push([a.userId, best.userId]);
+    }
+  }
+  return pairs;
+}
+
+/** Small deterministic PRNG for the property test (test data only). */
+function lcg(seed: number) {
+  let x = seed >>> 0;
+  return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+}
 const t = (userId: string, rating: number, joinedAt = 0) => ({
   userId,
   nickname: userId,
@@ -81,5 +132,41 @@ describe('matchmaker', () => {
     expect(enqueue(q, { ...joined, joinedAt: 20 }).tickets[0]?.joinedAt).toBe(10);
     expect(enqueue(q, { ...joined, joinedAt: 25, seasonId: 'next' }).tickets[0]?.joinedAt).toBe(25);
     expect(enqueue(q, { ...joined, joinedAt: 30, lockId: 'new-lock' }).tickets[0]?.joinedAt).toBe(30);
+  });
+
+  it('remembers only the most recent opponents, so the stored queue cannot grow without bound', () => {
+    const map: Record<string, string> = {};
+    for (let i = 0; i < 3000; i++) rememberPair(map, `u${i}`, `v${i}`);
+    expect(Object.keys(map)).toHaveLength(LAST_OPPONENT_LIMIT);
+    expect(map['u2999']).toBe('v2999');
+    expect(map['u0']).toBeUndefined();
+    expect(JSON.stringify(map).length).toBeLessThan(200_000);
+    // a rematch moves the pair to the newest end instead of being dropped first
+    rememberPair(map, 'u2600', 'v2600');
+    for (let i = 0; i < LAST_OPPONENT_LIMIT / 2 - 1; i++) rememberPair(map, `w${i}`, `x${i}`);
+    expect(map['u2600']).toBe('v2600');
+    expect(map['u2700']).toBeUndefined();
+  });
+
+  it('pairs exactly like comparing every pair, on thousands of random queues', () => {
+    const rand = lcg(20261211);
+    for (let round = 0; round < 3000; round++) {
+      const n = 1 + Math.floor(rand() * 40);
+      const now = 200_000;
+      const tickets: QueueTicket[] = [];
+      for (let i = 0; i < n; i++)
+        tickets.push({
+          ...t(`u${i}`, 800 + Math.floor(rand() * 12) * (rand() < 0.5 ? 25 : 60), now - Math.floor(rand() * 60_000)),
+          seasonId: rand() < 0.9 ? 's' : 's2',
+          releaseId: rand() < 0.9 ? 'release-test' : 'release-old',
+          prompted: false,
+        });
+      const lastOpponent: Record<string, string> = {};
+      for (let i = 0; i + 1 < n; i += 2)
+        if (rand() < 0.4) Object.assign(lastOpponent, { [`u${i}`]: `u${i + 1}`, [`u${i + 1}`]: `u${i}` });
+      const q: QueueState = { answerMode: 'MULTIPLE_CHOICE', tickets, lastOpponent };
+      const fast = matchTick(R, q, now).pairs.map((p) => [p.a.userId, p.b.userId]);
+      expect(fast, `round ${round}`).toEqual(referencePairs(R, q, now));
+    }
   });
 });
