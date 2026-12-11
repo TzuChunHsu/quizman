@@ -120,8 +120,9 @@ defects; it is not vulnerability-free.
   [CONFIGURATION_MATRIX.md](CONFIGURATION_MATRIX.md) (key, default, range, Directus row, approvers, read-by, status).
   CI now also fails if the committed generated docs are stale.
 - "Read" means wired, not behaviour-tested per value. Per-key behaviour tests remain T08-12.
-- Directus stores config as one JSON override field per group. Ranges are enforced by the API when a release is
-  validated, not in the form (KI-CMS-01). Typed per-key forms would need more collections or an interface
+- Directus stores config as one JSON override field per group. The hook asks the API's resolver on every save, so
+  an out-of-range or unknown key is refused in the form with its path, and the API checks again at publish
+  (KI-CMS-01). Typed per-key forms would need more collections or an interface
   extension; the free-licence limits seen on the unlicensed 12.7 instance and the licence eligibility are an Owner
   decision (KI-CMS-03). Nothing here works around licence terms.
 - Roles: only `Administrator` exists locally. Independent approval was exercised with a second administrator; the

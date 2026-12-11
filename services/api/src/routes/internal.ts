@@ -10,7 +10,9 @@ import {
   AdminActionReqZ,
   AdminApproveReqZ,
   ApiError,
+  ConfigValidationError,
   MailDraftZ,
+  resolveConfig,
   SettlementReqZ,
   uuid,
   verifySignedRequest,
@@ -51,6 +53,7 @@ const CMS_PREFIXES = [
   '/internal/media',
   '/internal/analytics',
   '/internal/question-drafts',
+  '/internal/config-check',
 ];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
@@ -265,6 +268,21 @@ export function internalRoutes() {
     const d = c.get('deps');
     const input = await body(c, z.strictObject({ editedBy: uuid, dataBase64: z.string().min(1) }));
     return ok(c, await storeMedia(d.sql, d.mediaStore, input));
+  });
+
+  // ------------------------------------------------------------ config check on save (CMS, KI-CMS-01)
+  // The CMS sends every ka_config group as it would be after the save; the same resolver the publish step uses
+  // reports each out-of-range or unknown key, so an editor sees the problem at save time, not at publish.
+  r.post('/config-check', async (c) => {
+    const input = await body(c, z.strictObject({ config: z.record(z.string(), z.unknown()) }));
+    try {
+      resolveConfig(input.config as never);
+      return ok(c, { ok: true, errors: [] });
+    } catch (e) {
+      const errors =
+        e instanceof ConfigValidationError ? e.issues : [{ path: '', message: (e as Error).message ?? String(e) }];
+      return ok(c, { ok: false, errors: errors.slice(0, 50) });
+    }
   });
 
   // ------------------------------------------------------------ question CSV import (CMS, KI-QB-01)

@@ -57,7 +57,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02A-05 | Done (local)   | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age enforced; ranked readiness checks category and difficulty quotas (KI-REV-07)                           |
 | T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                                                                              |
 | T02A-07 | Not started    | P1                                                                                                                                                                                                        |
-| T02A-08 | Partial        | Config rows per group (JSON override), server-side validation, key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01)                                                  |
+| T02A-08 | Partial        | Config rows per group (JSON override), server-side validation (also at save time in the CMS), key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01)                   |
 | T02A-09 | Partial        | Verification expiry in validator and server pool rules; denylist (`revoked_questions`); media licence review is human work                                                                                |
 
 ## T02-B — Identity, economy & ops

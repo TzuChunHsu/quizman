@@ -11,6 +11,7 @@ import {
   signRequest,
 } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
+import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
 import { Readable } from 'node:stream';
@@ -116,6 +117,29 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
     return payload;
   });
+
+  // ---------------------------------------------------------------- config check on save (KI-CMS-01)
+  // A ka_config save is checked by the API's resolver first, so an out-of-range value is refused in the form with
+  // its path. If the API cannot be reached the save goes through (the publish step checks again) and is logged.
+  const checkConfig = async (payload, keys, context) => {
+    if (!('overrides' in payload)) return payload;
+    const rows = await new ItemsService('ka_config', { schema: context?.schema ?? (await getSchema()) }).readByQuery({
+      limit: -1,
+      fields: ['group', 'overrides'],
+    });
+    const r = await signedFetch(env, 'POST', '/internal/config-check', {
+      config: configAfterSave(rows, keys, payload),
+    }).catch((e) => ({ ok: false, error: { message: e?.message ?? String(e) } }));
+    if (!r.ok) {
+      logger.warn(`ka-publish: config check unavailable, save allowed: ${r.error?.message ?? r.status}`);
+      return payload;
+    }
+    const problem = configProblem(r.data);
+    if (problem) throw refuse(problem);
+    return payload;
+  };
+  filter('ka_config.items.create', (payload, meta, context) => checkConfig(payload, [], context));
+  filter('ka_config.items.update', (payload, meta, context) => checkConfig(payload, meta?.keys ?? [], context));
 
   // ---------------------------------------------------------------- browser CSV import of drafts (KI-QB-01)
   // The API checks the pasted sheet; the rows are created with the editor's own permissions in one transaction, so
