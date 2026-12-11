@@ -48,17 +48,17 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T02-A — Content / Directus
 
-| ID      | Status         | Notes                                                                                                                                                    |
-| ------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T02A-01 | Built (local)  | 18 collections from `schema/collections.json` via `bootstrap.mjs` (verified on Directus 12.7.0)                                                          |
-| T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                           |
-| T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)               |
-| T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                       |
-| T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age ignored (KI-REV-07)                                   |
-| T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                             |
-| T02A-07 | Not started    | P1                                                                                                                                                       |
-| T02A-08 | Partial        | Config rows per group (JSON override), server-side validation, key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01) |
-| T02A-09 | Partial        | Verification expiry in validator and server pool rules; denylist (`revoked_questions`); media licence review is human work                               |
+| ID      | Status         | Notes                                                                                                                                                                             |
+| ------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T02A-01 | Built (local)  | 18 collections from `schema/collections.json` via `bootstrap.mjs` (verified on Directus 12.7.0); the hook applies the same plan on start (`setup.js`, not yet run in a container) |
+| T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                                                    |
+| T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)                                        |
+| T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                                                |
+| T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age ignored (KI-REV-07)                                                            |
+| T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                                                      |
+| T02A-07 | Not started    | P1                                                                                                                                                                                |
+| T02A-08 | Partial        | Config rows per group (JSON override), server-side validation, key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01)                          |
+| T02A-09 | Partial        | Verification expiry in validator and server pool rules; denylist (`revoked_questions`); media licence review is human work                                                        |
 
 ## T02-B — Identity, economy & ops
 

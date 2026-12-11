@@ -6,6 +6,8 @@ FROM directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435
 
 # The hook has no build step and no dependencies of its own (package.json "path": "src/index.js").
 COPY --chown=node:node infra/directus/extensions/ka-publish /directus/extensions/ka-publish
+# Table and dashboard definitions the hook applies on start (src/setup.js).
+COPY --chown=node:node infra/directus/schema /directus/extensions/ka-publish/schema
 
 ENV TELEMETRY=false \
     WEBSOCKETS_ENABLED=false \

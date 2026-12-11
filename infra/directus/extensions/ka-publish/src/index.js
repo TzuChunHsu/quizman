@@ -5,6 +5,8 @@ import { approvalProblem, buildManifest, canonicalJson, sha256, signRequest } fr
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
 import { Readable } from 'node:stream';
+import { readFile } from 'node:fs/promises';
+import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
 
 const CFG_GROUPS = [
   'global',
@@ -63,6 +65,44 @@ async function signedText(env, path) {
 
 export default ({ action, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
+
+  // ---------------------------------------------------------------- table setup on start
+  // Adds missing collections, fields, relations and dashboards from schema/*.json (uploaded beside this hook, or
+  // mounted there locally), so a fresh CMS needs no local bootstrap run. Never alters or drops anything.
+  // KA_SCHEMA_SETUP=false turns it off.
+  init('app.after', () => {
+    if (String(env.KA_SCHEMA_SETUP ?? 'true') === 'false') return;
+    setTimeout(() => {
+      setupTables().catch((e) => logger.error(`ka-publish table setup failed: ${e?.message ?? e}`));
+    }, 1_000).unref?.();
+  });
+
+  async function setupTables() {
+    const load = async (name) => {
+      try {
+        return JSON.parse(await readFile(new URL(`../schema/${name}`, import.meta.url), 'utf8'));
+      } catch (e) {
+        if (e?.code === 'ENOENT') return null;
+        throw e;
+      }
+    };
+    const collections = await load('collections.json');
+    if (!collections) {
+      logger.warn('ka-publish table setup skipped: schema/collections.json is not next to the hook');
+      return;
+    }
+    const dashboards = await load('dashboards.json');
+    const current = await readCurrentWithServices(services, getSchema, collections);
+    const ops = planSetup({ collections, dashboards }, current);
+    if (!ops.length) {
+      logger.info('ka-publish table setup: nothing to add');
+      return;
+    }
+    const n = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
+      logger.info(`ka-publish setup ${line}`),
+    );
+    logger.info(`ka-publish table setup: ${n} changes applied`);
+  }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
 
   async function readAll(name, filter) {

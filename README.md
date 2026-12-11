@@ -53,8 +53,8 @@ pnpm --filter @ka/api dev:node                 # http://127.0.0.1:8787/health
 cd apps/mobile && npx -y npm@11 ci && npx tsc --noEmit && npx vitest run
 ```
 
-CMS: `docker compose -f infra/directus/docker-compose.yml up -d`, then `node infra/directus/scripts/bootstrap.mjs`
-(see the file header). `infra/directus/scripts/e2e-publish.mjs` runs the Directus → API release check.
+CMS: `docker compose -f infra/directus/docker-compose.yml up -d`. The ka-publish hook creates the tables and dashboards
+on start; `node infra/directus/scripts/bootstrap.mjs` does the same by hand (see the file header). `infra/directus/scripts/e2e-publish.mjs` runs the Directus → API release check.
 
 ## Ground rules
 

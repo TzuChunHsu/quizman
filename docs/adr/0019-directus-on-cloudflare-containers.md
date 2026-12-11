@@ -19,7 +19,10 @@ the signed `/internal` API.
    is capped at 768 MB so a memory problem shows in the logs instead of the container being killed.
 2. **Image:** the official `docker.io/directus/directus:12.7.0`, pulled by Cloudflare, so a deploy needs no Docker.
    The `ka-publish` hook is loaded from the private R2 bucket `quizman-cms-staging` (`EXTENSIONS_LOCATION`), which
-   also holds uploaded files, because the container's disk does not survive a restart.
+   also holds uploaded files, because the container's disk does not survive a restart. The hook's `schema/` folder
+   (copies of `infra/directus/schema/collections.json` and `dashboards.json`) lets it add missing tables, fields,
+   relations and dashboards on every start (`src/setup.js`), so nobody has to run `bootstrap.mjs` from a computer.
+   It only adds; roles and permissions stay manual.
    `infra/directus/Dockerfile` bakes the hook into the image for later, when a pipeline with Docker can push to
    Cloudflare's registry. Wrangler 4.172.1 warns that pulling from Docker Hub uses the legacy scheduling policy; the
    newer policy needs that registry, so the Dockerfile is also the way off the warning.

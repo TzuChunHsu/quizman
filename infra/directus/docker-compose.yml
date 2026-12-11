@@ -41,6 +41,8 @@ services:
       STORAGE_LOCATIONS: local
     volumes:
       - ./extensions:/directus/extensions
+      # the hook adds missing tables and dashboards on start from these files (extensions/ka-publish/src/setup.js)
+      - ./schema:/directus/extensions/ka-publish/schema:ro
       - uploads:/directus/uploads
 volumes:
   cmsdb:

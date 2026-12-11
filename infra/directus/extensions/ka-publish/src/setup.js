@@ -1,0 +1,161 @@
+// CMS table setup (collections, fields, relations, Insights dashboards, the staff-link field) from
+// infra/directus/schema/*.json. One plan, two runners: the ka-publish hook applies it through Directus services when
+// the CMS container starts (no local computer needed), and scripts/bootstrap.mjs applies it over the REST API for
+// local development. Only adds what is missing and aligns editor meta; it never alters or drops a column, a
+// collection or a dashboard. Roles and permissions stay a manual step (schema/roles.json describes them in words).
+
+const META_KEYS = ['required', 'readonly', 'note'];
+
+export const STAFF_FIELD = {
+  field: 'ka_staff_id',
+  type: 'uuid',
+  meta: { note: 'Game staff id (ops.staff.user_id) used for admin actions', readonly: false },
+};
+
+// `relation` on a field is setup-only (reverse O2M name, on_delete); Directus does not take it on the field itself
+export const fieldBody = ({ relation: _relation, ...f }) => f;
+
+/**
+ * Work out what is missing. `current` is what Directus has now:
+ *   collections: string[]; fields: { [collection]: [{ field, meta }] }; relations: [{ collection, field, meta, schema }];
+ *   dashboards: string[] (names); userFields: string[].
+ * Returns an ordered list of operations; an empty list means the CMS is already set up.
+ */
+export function planSetup({ collections, dashboards }, current) {
+  const ops = [];
+  const have = new Set(current.collections);
+  for (const c of collections) {
+    if (!have.has(c.collection)) {
+      ops.push({
+        op: 'createCollection',
+        collection: c.collection,
+        body: { ...c, fields: (c.fields ?? []).map(fieldBody) },
+      });
+      continue;
+    }
+    const now = current.fields[c.collection] ?? [];
+    const names = new Set(now.map((f) => f.field));
+    for (const f of c.fields ?? []) {
+      if (!names.has(f.field)) {
+        ops.push({ op: 'createField', collection: c.collection, body: fieldBody(f) });
+        continue;
+      }
+      const meta = now.find((x) => x.field === f.field)?.meta;
+      if (!meta || !f.meta) continue;
+      const patch = Object.fromEntries(
+        META_KEYS.filter((k) => k in f.meta && (meta[k] ?? null) !== f.meta[k]).map((k) => [k, f.meta[k]]),
+      );
+      if (Object.keys(patch).length)
+        ops.push({ op: 'patchFieldMeta', collection: c.collection, field: f.field, meta: patch });
+    }
+  }
+  for (const c of collections)
+    for (const f of c.fields ?? []) {
+      const target = f.schema?.foreign_key_table;
+      if (!target) continue;
+      const oneField = f.relation?.one_field ?? null;
+      const onDelete = f.relation?.on_delete ?? null;
+      const r = current.relations.find((x) => x.collection === c.collection && x.field === f.field);
+      if (!r) {
+        ops.push({
+          op: 'createRelation',
+          body: {
+            collection: c.collection,
+            field: f.field,
+            related_collection: target,
+            ...(oneField ? { meta: { one_field: oneField } } : {}),
+            ...(onDelete ? { schema: { on_delete: onDelete } } : {}),
+          },
+        });
+        continue;
+      }
+      const patch = {
+        ...(oneField && r.meta?.one_field !== oneField ? { meta: { one_field: oneField } } : {}),
+        ...(onDelete && r.schema?.on_delete !== onDelete ? { schema: { on_delete: onDelete } } : {}),
+      };
+      if (Object.keys(patch).length) ops.push({ op: 'patchRelation', collection: c.collection, field: f.field, patch });
+    }
+  for (const d of dashboards?.dashboards ?? []) {
+    if (current.dashboards.includes(d.name)) continue;
+    const { panels, ...board } = d;
+    ops.push({ op: 'createDashboard', name: d.name, board, panels: panels ?? [] });
+  }
+  if (!current.userFields.includes(STAFF_FIELD.field))
+    ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
+  return ops;
+}
+
+export function describeOp(o) {
+  switch (o.op) {
+    case 'createCollection':
+      return `+ ${o.collection}`;
+    case 'createField':
+      return `+ ${o.collection}.${o.body.field}`;
+    case 'patchFieldMeta':
+      return `~ ${o.collection}.${o.field} ${Object.keys(o.meta).join(', ')}`;
+    case 'createRelation':
+      return `+ relation ${o.body.collection}.${o.body.field} → ${o.body.related_collection}`;
+    case 'patchRelation':
+      return `~ relation ${o.collection}.${o.field} ${Object.keys(o.patch).join(', ')}`;
+    case 'createDashboard':
+      return `+ dashboard ${o.name} (${o.panels.length} panels)`;
+    default:
+      return `? ${o.op}`;
+  }
+}
+
+/** Run the plan in order. `run` maps an operation to the Directus call (services or REST). */
+export async function applySetup(ops, run, log = () => {}) {
+  for (const o of ops) {
+    await run(o);
+    log(describeOp(o));
+  }
+  return ops.length;
+}
+
+/** Read what Directus has now through its services (inside the hook). */
+export async function readCurrentWithServices(services, getSchema, collections) {
+  const schema = await getSchema();
+  const cs = new services.CollectionsService({ schema });
+  const fs = new services.FieldsService({ schema });
+  const rs = new services.RelationsService({ schema });
+  const ds = new services.DashboardsService({ schema });
+  const existing = (await cs.readByQuery()).map((c) => c.collection);
+  const fields = {};
+  for (const c of collections)
+    if (existing.includes(c.collection)) fields[c.collection] = await fs.readAll(c.collection);
+  return {
+    collections: existing,
+    fields,
+    relations: await rs.readAll(),
+    dashboards: (await ds.readByQuery({ fields: ['name'], limit: -1 })).map((d) => d.name),
+    userFields: (await fs.readAll('directus_users')).map((f) => f.field),
+  };
+}
+
+/** Apply one operation through Directus services; a fresh schema each time, since every step changes it. */
+export function serviceRunner(services, getSchema) {
+  return async (o) => {
+    const schema = await getSchema();
+    switch (o.op) {
+      case 'createCollection':
+        return new services.CollectionsService({ schema }).createOne(o.body);
+      case 'createField':
+        return new services.FieldsService({ schema }).createField(o.collection, o.body);
+      case 'patchFieldMeta':
+        return new services.FieldsService({ schema }).updateField(o.collection, { field: o.field, meta: o.meta });
+      case 'createRelation':
+        return new services.RelationsService({ schema }).createOne(o.body);
+      case 'patchRelation':
+        return new services.RelationsService({ schema }).updateOne(o.collection, o.field, o.patch);
+      case 'createDashboard': {
+        const id = await new services.DashboardsService({ schema }).createOne(o.board);
+        const panels = new services.PanelsService({ schema: await getSchema() });
+        for (const p of o.panels) await panels.createOne({ ...p, dashboard: id });
+        return id;
+      }
+      default:
+        throw new Error(`unknown setup step ${o.op}`);
+    }
+  };
+}

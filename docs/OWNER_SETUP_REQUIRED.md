@@ -27,7 +27,7 @@
 | API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔                    | 開發  | 已完成                                            |
 | 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，等 Owner 提供 B0 的值                     |
 | CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                             | 開發  | 已完成，部署（開始計費）前先告知 Owner            |
-| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                                   | 開發  | 開發中                                            |
+| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本；角色權限仍手動）                   | 開發  | 已完成（實際容器未測）                            |
 | 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）                      | 開發  | 已完成，staging 上線後驗證畫面                    |
 | 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                                         | 開發  | 伺服器與 App 已完成；綁定既有帳號的流程待實機測試 |
 | A. 套用遷移、設定 `quizman_api` 密碼                                                                  | Owner | 待做                                              |
@@ -217,7 +217,9 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 2. R2 → **Create bucket** → 名稱 `quizman-cms-staging`、Location Asia-Pacific、Standard。**不要**開 public access。
 3. 上傳發布擴充：bucket → **Objects** → 建立資料夾 `extensions`，裡面建立 `ka-publish`，上傳 repo 的
    `infra/directus/extensions/ka-publish/package.json`；再建立 `ka-publish/src`，上傳 `src/index.js`、`src/manifest.js`、
-   `src/media.js`、`src/analytics.js`（`*.test.js` 不用）。
+   `src/media.js`、`src/analytics.js`、`src/setup.js`（`*.test.js` 不用）。再建立 `ka-publish/schema`，上傳 repo 的
+   `infra/directus/schema/collections.json` 與 `infra/directus/schema/dashboards.json`：CMS 每次啟動時會照這兩個檔
+   自動補上缺少的資料表、欄位與儀表板，不會改動或刪除既有的資料。
 4. R2 → **Manage API tokens → Create API token**：
    - Name：`quizman-cms-staging-r2`
    - Permissions：**Object Read & Write**
@@ -242,7 +244,11 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
    `services/cms`，watch paths `services/cms/*`、`pnpm-lock.yaml`，其餘欄位與 API 相同。第一次建置就會部署容器。
 7. 告訴開發用 AI（都不是秘密）：第 1 步的 Host 與 User，以及 C3 的 Team domain 與 AUD。它寫進
    `services/cms/wrangler.toml` 推上 `main`，Workers Builds 會自動重新部署。這些值填好之前，CMS 會拒絕所有請求。
-8. 第一次開啟 CMS 會顯示「CMS 正在啟動」並自動重新整理，約 1–2 分鐘。
+8. 第一次開啟 CMS 會顯示「CMS 正在啟動」並自動重新整理，約 1–2 分鐘。登入後左側應該出現 `ka_topics` 等資料表，
+   Insights 裡有「主題營運分析」。沒有的話，到 Workers & Pages → `quizman-cms-staging` → **Logs** 搜尋
+   `ka-publish table setup`，把那幾行（不含秘密）貼給開發用 AI。
+9. 角色與權限還要手動建立：照 `infra/directus/schema/roles.json` 的說明，在 CMS 的 **Settings → User Roles** 建立。
+   開發用 AI 可以在你需要時一步步帶你做。
 
 ### C3. Cloudflare Access
 
