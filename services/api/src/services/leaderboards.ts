@@ -7,10 +7,18 @@
  * Every board leaves out guest accounts (AGENTS.md invariant 9; guest policy C keeps guests off official boards even
  * though they now play Classic and keep personal bests).
  * A rank is 1 + the number of rows that sort before the caller's row. Callers that are not on a board get null.
+ * The caller's row is read first and the count runs with its values as parameters: PostgreSQL then plans the count for
+ * that position (timestamps are sent as ::text::timestamptz: a bare ::timestamptz parameter goes through a JS Date and loses microseconds; an index range scan from the top for high ranks) instead of a generic plan that scanned the whole
+ * board and every profile (about 0.3 s per rank at a million players, docs/PERFORMANCE_BENCHMARK.md).
  */
 import type { AnySql } from '@ka/db';
 
 type Mode = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
+
+/** The board's eligibility rule (not deleted, not a guest, not banned), as a correlated check on alias `a`. */
+const listed = (sql: AnySql, a: string) =>
+  sql`EXISTS (SELECT 1 FROM game.profiles p WHERE p.user_id = ${sql(a)}.user_id AND p.deleted_at IS NULL AND NOT p.is_guest
+    AND (p.banned_until IS NULL OR p.banned_until < now()))`;
 interface Named {
   nickname: string;
   public_alias: string;
@@ -27,18 +35,17 @@ export function rankedPage(sql: AnySql, seasonId: string, answerMode: Mode, limi
 }
 
 export async function rankedRank(sql: AnySql, seasonId: string, answerMode: Mode, userId: string) {
-  const [row] = await sql<{ rank: number; rating: number; games: number }[]>`
-    WITH me AS (
-      SELECT r.user_id, r.rating, r.games FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
-      WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.user_id = ${userId} AND r.games > 0
-        AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now()))
-    SELECT me.rating, me.games, 1 + (
-      SELECT count(*) FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
-      WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.games > 0 AND p.deleted_at IS NULL AND NOT p.is_guest
-        AND (p.banned_until IS NULL OR p.banned_until < now())
-        AND (r.rating > me.rating OR (r.rating = me.rating AND r.user_id < me.user_id)))::int AS rank
-    FROM me`;
-  return row ?? null;
+  const [me] = await sql<{ user_id: string; rating: number; games: number }[]>`
+    SELECT r.user_id, r.rating, r.games FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
+    WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.user_id = ${userId} AND r.games > 0
+      AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
+  if (!me) return null;
+  const [{ n }] = (await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.ratings r
+    WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.games > 0
+      AND r.rating >= ${me.rating} AND (r.rating > ${me.rating} OR (r.rating = ${me.rating} AND r.user_id < ${me.user_id}))
+      AND ${listed(sql, 'r')}`) as unknown as [{ n: number }];
+  return { rating: me.rating, games: me.games, rank: 1 + n };
 }
 
 export function classicPage(
@@ -59,18 +66,19 @@ export async function classicRank(
   b: { answerMode: Mode; ruleset: string; kind: 'ANY' | 'PURE' },
   userId: string,
 ) {
-  const [row] = await sql<{ rank: number; score: number; levels: number }[]>`
-    WITH me AS (
-      SELECT b.user_id, b.score, b.levels, b.achieved_at FROM game.personal_bests b JOIN game.profiles p ON p.user_id = b.user_id
-      WHERE b.mode = 'CLASSIC' AND b.answer_mode = ${b.answerMode} AND b.ruleset = ${b.ruleset} AND b.kind = ${b.kind}
-        AND b.user_id = ${userId} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now()))
-    SELECT me.score, me.levels, 1 + (
-      SELECT count(*) FROM game.personal_bests b JOIN game.profiles p ON p.user_id = b.user_id
-      WHERE b.mode = 'CLASSIC' AND b.answer_mode = ${b.answerMode} AND b.ruleset = ${b.ruleset} AND b.kind = ${b.kind}
-        AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())
-        AND (b.score > me.score OR (b.score = me.score AND (b.achieved_at, b.user_id) < (me.achieved_at, me.user_id))))::int AS rank
-    FROM me`;
-  return row ? { ...row, score: Number(row.score) } : null;
+  const [me] = await sql<{ user_id: string; score: string | number; levels: number; achieved_at: string }[]>`
+    SELECT b.user_id, b.score, b.levels, b.achieved_at::text AS achieved_at FROM game.personal_bests b JOIN game.profiles p ON p.user_id = b.user_id
+    WHERE b.mode = 'CLASSIC' AND b.answer_mode = ${b.answerMode} AND b.ruleset = ${b.ruleset} AND b.kind = ${b.kind}
+      AND b.user_id = ${userId} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
+  if (!me) return null;
+  const score = Number(me.score);
+  const [{ n }] = (await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.personal_bests b
+    WHERE b.mode = 'CLASSIC' AND b.answer_mode = ${b.answerMode} AND b.ruleset = ${b.ruleset} AND b.kind = ${b.kind}
+      AND b.score >= ${score}
+      AND (b.score > ${score} OR (b.score = ${score} AND (b.achieved_at, b.user_id) < (${me.achieved_at}::text::timestamptz, ${me.user_id}::uuid)))
+      AND ${listed(sql, 'b')}`) as unknown as [{ n: number }];
+  return { score, levels: me.levels, rank: 1 + n };
 }
 
 export function topicPage(
@@ -91,16 +99,17 @@ export async function topicRank(
   t: { topicId: string; answerMode: Mode; difficulty: string; ruleset: string },
   userId: string,
 ) {
-  const [row] = await sql<{ rank: number; correct: number; stars: number }[]>`
-    WITH me AS (
-      SELECT t.user_id, t.best_correct, t.best_stars, t.updated_at FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
-      WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset}
-        AND t.user_id = ${userId} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now()))
-    SELECT me.best_correct AS correct, me.best_stars AS stars, 1 + (
-      SELECT count(*) FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
-      WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset}
-        AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())
-        AND (t.best_correct > me.best_correct OR (t.best_correct = me.best_correct AND (t.updated_at, t.user_id) < (me.updated_at, me.user_id))))::int AS rank
-    FROM me`;
-  return row ?? null;
+  const [me] = await sql<{ user_id: string; best_correct: number; best_stars: number; updated_at: string }[]>`
+    SELECT t.user_id, t.best_correct, t.best_stars, t.updated_at::text AS updated_at FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
+    WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset}
+      AND t.user_id = ${userId} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
+  if (!me) return null;
+  const [{ n }] = (await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.topic_progress t
+    WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset}
+      AND t.best_correct >= ${me.best_correct}
+      AND (t.best_correct > ${me.best_correct}
+           OR (t.best_correct = ${me.best_correct} AND (t.updated_at, t.user_id) < (${me.updated_at}::text::timestamptz, ${me.user_id}::uuid)))
+      AND ${listed(sql, 't')}`) as unknown as [{ n: number }];
+  return { correct: me.best_correct, stars: me.best_stars, rank: 1 + n };
 }

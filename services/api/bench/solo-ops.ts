@@ -135,6 +135,9 @@ async function main() {
   await playRun(heavy[2]!, { mode: 'CLASSIC', answerMode: 'TEXT_ENTRY' }, QUESTIONS);
   await playRun(heavy[3]!, { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty: 'NORMAL' }, 10);
   await playRun(heavy[4]!, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' }, 10);
+  // warm runs: the same topic board again with players who have no history (per-isolate caches are warm now)
+  for (let i = 0; i < env('BENCH_TOPIC_REPEAT', 3); i++)
+    await playRun(uid(), { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty: 'NORMAL' }, 10);
 
   const byOp = new Map<string, Sample[]>();
   for (const s of samples) byOp.set(s.op, [...(byOp.get(s.op) ?? []), s]);
