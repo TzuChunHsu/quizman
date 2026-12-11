@@ -2,7 +2,8 @@
  * Back-office actions (plan §06 後台, §10, T08-03/04). The CMS never writes game tables: it calls this API with a
  * service-signed request. Every action is: request (reason ≥5 chars, idempotency key) → approvals (approver ≠ requester,
  * role checked against ops.staff) → single execution → audit row. Amount limits are enforced server-side.
- * Paid currency (gems) can never be granted by an admin action.
+ * Paid currency (gems) can never be granted by an admin action. A mistaken grant can be clawed back (grant_clawback,
+ * clawback.ts): TOTP, a cooldown and a preview, unspent free value only.
  */
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
@@ -12,15 +13,20 @@ import { setExclusion, type ExclusionReason } from './analytics';
 import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './credits';
-import { executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
+import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
+import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
   budgetProblem,
   confirmPhrase,
   confirmProblem,
+  LARGE_GRANT,
+  largeGrantPlan,
+  reauthProblem,
   soloPlan,
   SOLO_LIMITS,
+  totalProblem,
   type ConfirmInput,
   type OperatingMode,
   type SoloCost,
@@ -34,7 +40,11 @@ interface Policy {
   roles: StaffRole[];
   approvals: (params: AdminActionReq['params']) => number; // throws if over the hard limit
   /** When set, the request's params are replaced by facts the server reads itself (what approvers approve). */
-  facts?: (sql: Sql | TxSql, targetId: string) => Promise<AdminActionReq['params']>;
+  facts?: (tx: TxSql, targetId: string, now: number) => Promise<AdminActionReq['params']>;
+  /** TOTP in the CMS when the request is made, in both modes */
+  reauthOnRequest?: boolean;
+  /** minutes between the request and the earliest execution, in both modes */
+  cooldownMinutes?: number;
 }
 
 const mailTarget = (t: string) => {
@@ -72,6 +82,15 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   // person confirms because it changes reported numbers. Nothing in the game or the economy changes.
   analytics_exclude: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
   analytics_include: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
+  // take back the unspent free value of one mistaken grant (targetId = that grant's admin request); the facts are a
+  // dry run of the clawback, so approvers see exactly who loses how much
+  grant_clawback: {
+    roles: ['OPS', 'OWNER'],
+    approvals: () => 2,
+    facts: (tx, t, now) => clawbackFacts(tx, t, now),
+    reauthOnRequest: true,
+    cooldownMinutes: SOLO_LIMITS.clawbackCooldownMinutes,
+  },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -116,8 +135,9 @@ export async function requestAction(sql: Sql, req: AdminActionReq, ctx: AdminCtx
         throw new ApiError('IDEMPOTENCY_CONFLICT', 'idempotency key reused for a different action');
       return { requestId: prior.request_id, status: prior.status, result: prior.result, replayed: true };
     }
+    if (policy.reauthOnRequest) reauthProblem(req.reauth, ctx.now, req.action);
     // after the replay check: a replayed publish must not fail because its campaign is no longer a draft
-    const params = policy.facts ? await policy.facts(tx, req.targetId) : req.params;
+    const params = policy.facts ? await policy.facts(tx, req.targetId, ctx.now) : req.params;
     const required = policy.approvals(params);
     const requestId = newId();
     // Single-owner path: only the OWNER, only for actions that would need approvals, and only inside the budget.
@@ -127,16 +147,23 @@ export async function requestAction(sql: Sql, req: AdminActionReq, ctx: AdminCtx
       if ('unavailable' in solo) soloUnavailable = solo.unavailable ?? null;
       else return solo;
     }
+    const notBefore = policy.cooldownMinutes ? new Date(ctx.now + policy.cooldownMinutes * 60_000) : null;
     await tx`
-      INSERT INTO ops.admin_action_requests (request_id, action, target_id, params, reason, requested_by, requested_role, idempotency_key, required_approvals, status, operating_mode)
-      VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(params)}, ${req.reason}, ${req.requestedBy}, ${role}, ${req.idempotencyKey}, ${required}, 'PENDING', ${mode})`;
+      INSERT INTO ops.admin_action_requests (request_id, action, target_id, params, reason, requested_by, requested_role, idempotency_key, required_approvals, status, operating_mode, not_before)
+      VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(params)}, ${req.reason}, ${req.requestedBy}, ${role}, ${req.idempotencyKey}, ${required}, 'PENDING', ${mode}, ${notBefore})`;
     await audit(
       tx,
       req.requestedBy,
       role,
       `request:${req.action}`,
       req.targetId,
-      { reason: req.reason, params, required },
+      {
+        reason: req.reason,
+        params,
+        required,
+        ...(req.reauth ? { reauth: req.reauth.method, reauthAt: req.reauth.at } : {}),
+        ...(notBefore ? { notBefore: notBefore.toISOString() } : {}),
+      },
       requestId,
     );
     if (required === 0) {
@@ -144,12 +171,12 @@ export async function requestAction(sql: Sql, req: AdminActionReq, ctx: AdminCtx
       return { requestId, status: 'EXECUTED', result, replayed: false };
     }
     // over the single-owner budget: an ordinary request that needs another approver, and the reason why
-    return {
-      requestId,
-      status: 'PENDING',
-      result: soloUnavailable ? { soloUnavailable } : null,
-      replayed: false,
+    const shown = {
+      ...(soloUnavailable ? { soloUnavailable } : {}),
+      // a clawback's approvers see the dry run they approve and when they may approve it
+      ...(policy.cooldownMinutes ? { preview: params, notBefore: notBefore?.toISOString() } : {}),
     };
+    return { requestId, status: 'PENDING', result: Object.keys(shown).length ? shown : null, replayed: false };
   });
 }
 
@@ -160,7 +187,7 @@ const BUDGET_STATUSES = ['EXECUTED', 'AWAITING_CONFIRMATION'];
 async function soloUsed(tx: TxSql, now: number, except?: string): Promise<SoloCost> {
   const rows = await tx<{ action: AdminActionReq['action']; params: AdminActionReq['params'] }[]>`
     SELECT action, params FROM ops.admin_action_requests
-    WHERE solo_tier IS NOT NULL AND status = ANY(${BUDGET_STATUSES})
+    WHERE solo_tier IS NOT NULL AND solo_tier <> 'TIMELOCK' AND status = ANY(${BUDGET_STATUSES})
       AND (status <> 'EXECUTED' OR executed_at > ${new Date(now - 86_400_000)})
       AND (status <> 'AWAITING_CONFIRMATION' OR confirm_by > ${new Date(now)})
       AND request_id::text <> ${except ?? ''}`;
@@ -182,7 +209,7 @@ async function buildPreview(
   params: AdminActionReq['params'],
   plan: { tier: SoloTier; cost: SoloCost; undo: string },
   used: SoloCost,
-) {
+): Promise<Record<string, unknown>> {
   const base = {
     action: req.action,
     target: req.targetId,
@@ -229,19 +256,83 @@ async function buildPreview(
   return base;
 }
 
+/** A large payout (TIMELOCK) that is open or was executed in the last LARGE_GRANT.everyDays days, other than this one. */
+async function recentLargeGrant(tx: TxSql, now: number, except?: string): Promise<string | null> {
+  const [r] = await tx<{ request_id: string }[]>`
+    SELECT request_id FROM ops.admin_action_requests
+    WHERE solo_tier = 'TIMELOCK' AND request_id::text <> ${except ?? ''}
+      AND ((status = 'AWAITING_CONFIRMATION' AND confirm_by > ${new Date(now)})
+           OR (status = 'EXECUTED' AND executed_at > ${new Date(now - LARGE_GRANT.everyDays * 86_400_000)}))
+    LIMIT 1`;
+  return r?.request_id ?? null;
+}
+
+/**
+ * The time-locked path for a reward mail over the single-owner limits (Owner decision 2026-12-11): TOTP now and at
+ * confirmation, a 24-hour cooldown, one in any 7 days, per-player and whole-payout caps. The audience is counted now,
+ * at a fixed cutoff, and that count becomes the payout's hard cap, so the preview's totals are the most that can go out.
+ */
+async function largeGrant(tx: TxSql, req: AdminActionReq, params: AdminActionReq['params'], now: number) {
+  const plan = largeGrantPlan(params);
+  if ('blocked' in plan) return { unavailable: plan.blocked };
+  // without a code it is not on offer (a normal request); with a code that does not hold, the request is refused
+  if (!req.reauth) return { unavailable: '大額發放要在提出時輸入驗證器 App 的驗證碼（TOTP）' };
+  reauthProblem(req.reauth, now, 'a large payout');
+  const open = await recentLargeGrant(tx, now);
+  if (open) return { unavailable: `${LARGE_GRANT.everyDays} 天內最多一次大額發放（${open}）` };
+  const [c] = await tx<{ audience_cutoff: Date | null }[]>`
+    SELECT audience_cutoff FROM game.mail_campaigns WHERE campaign_id = ${req.targetId}::uuid`;
+  const cutoff = c?.audience_cutoff ?? new Date(now);
+  const { players, sample } = await eligibleAt(tx, req.targetId, cutoff);
+  const coins = Number(params.coins ?? 0);
+  const credits = Number(params.credits ?? 0);
+  const over = totalProblem(players, coins, credits);
+  if (over) return { unavailable: over };
+  return {
+    plan,
+    params: { ...params, cutoff: cutoff.toISOString(), maxClaims: players },
+    preview: {
+      audience: params.audience,
+      cutoff: cutoff.toISOString(),
+      players,
+      samplePlayers: sample,
+      perPlayer: { coins, credits },
+      total: { coins: players * coins, credits: players * credits },
+      caps: {
+        perPlayerCoins: LARGE_GRANT.perPlayerCoins,
+        perPlayerCredits: LARGE_GRANT.perPlayerCredits,
+        totalCoins: LARGE_GRANT.totalCoins,
+        totalCredits: LARGE_GRANT.totalCredits,
+      },
+      cooldownHours: LARGE_GRANT.cooldownHours,
+      oncePerDays: LARGE_GRANT.everyDays,
+    },
+  };
+}
+
 async function soloRequest(
   tx: TxSql,
   req: AdminActionReq,
-  params: AdminActionReq['params'],
+  params: AdminActionReq['params'], // replaced for a large payout: cutoff and player cap added
   requestId: string,
   required: number,
   now: number,
 ) {
-  const plan = soloPlan(req.action, params);
-  if ('blocked' in plan) return { unavailable: plan.blocked }; // stays a normal request for another approver
+  const first = soloPlan(req.action, params);
+  if ('blocked' in first && !first.largeGrant) return { unavailable: first.blocked }; // a normal request for another approver
   const used = await soloUsed(tx, now);
-  const over = budgetProblem(used, plan.cost);
-  if (over) return { unavailable: over };
+  let plan: { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string };
+  let large: Awaited<ReturnType<typeof largeGrant>> | null = null;
+  const over = 'blocked' in first ? first.blocked : budgetProblem(used, first.cost);
+  if (over) {
+    // a reward mail over the daily limits (to everyone or to a list) may still go out alone under the time lock
+    if (req.action !== 'mail_publish' || !(Number(params.coins ?? 0) > 0 || Number(params.credits ?? 0) > 0))
+      return { unavailable: over };
+    large = await largeGrant(tx, req, params, now);
+    if ('unavailable' in large) return { unavailable: `${over}；大額發放也不可用：${large.unavailable}` };
+    plan = large.plan;
+    params = large.params;
+  } else plan = first as typeof plan;
   // the same value-handing action twice in a row is almost always a double click or a retry with a new key
   const [dup] = await tx<{ request_id: string }[]>`
     SELECT request_id FROM ops.admin_action_requests
@@ -251,21 +342,38 @@ async function soloRequest(
     LIMIT 1`;
   if (dup) throw new ApiError('CONFLICT', `the same action is already open or was just done (${dup.request_id})`);
   const preview = await buildPreview(tx, req, params, plan, used);
+  if (large) preview.largeGrant = large.preview;
   const phrase = confirmPhrase(requestId);
   const notBefore = new Date(now + plan.cooldownMinutes * 60_000);
-  const confirmBy = new Date(now + SOLO_LIMITS.confirmWindowHours * 3_600_000);
-  await tx`
-    INSERT INTO ops.admin_action_requests (request_id, action, target_id, params, reason, requested_by, requested_role, idempotency_key,
-      required_approvals, status, operating_mode, solo_tier, preview, confirm_phrase, not_before, confirm_by)
-    VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(params)}, ${req.reason}, ${req.requestedBy}, 'OWNER', ${req.idempotencyKey},
-      ${required}, 'AWAITING_CONFIRMATION', 'SINGLE_OWNER', ${plan.tier}, ${tx.json(preview as never)}, ${phrase}, ${notBefore}, ${confirmBy})`;
+  const confirmBy = new Date(
+    large
+      ? notBefore.getTime() + LARGE_GRANT.confirmWindowHours * 3_600_000
+      : now + SOLO_LIMITS.confirmWindowHours * 3_600_000,
+  );
+  try {
+    await tx`
+      INSERT INTO ops.admin_action_requests (request_id, action, target_id, params, reason, requested_by, requested_role, idempotency_key,
+        required_approvals, status, operating_mode, solo_tier, preview, confirm_phrase, not_before, confirm_by)
+      VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(params)}, ${req.reason}, ${req.requestedBy}, 'OWNER', ${req.idempotencyKey},
+        ${required}, 'AWAITING_CONFIRMATION', 'SINGLE_OWNER', ${plan.tier}, ${tx.json(preview as never)}, ${phrase}, ${notBefore}, ${confirmBy})`;
+  } catch (e) {
+    if (large) migrationMissing(e); // TIMELOCK needs migration 0026
+    throw e;
+  }
   await audit(
     tx,
     req.requestedBy,
     'OWNER',
     `request:${req.action}`,
     req.targetId,
-    { reason: req.reason, params, required, soloTier: plan.tier, notBefore: notBefore.toISOString() },
+    {
+      reason: req.reason,
+      params,
+      required,
+      soloTier: plan.tier,
+      notBefore: notBefore.toISOString(),
+      ...(req.reauth ? { reauth: req.reauth.method, reauthAt: req.reauth.at } : {}),
+    },
     requestId,
   );
   return {
@@ -339,10 +447,24 @@ export async function ownerDecision(
     // the budget again, without this request: two requests made side by side cannot both pass
     const [row] = await tx<{ action: AdminActionReq['action']; params: AdminActionReq['params'] }[]>`
       SELECT action, params FROM ops.admin_action_requests WHERE request_id = ${requestId}`;
-    const plan = soloPlan(row!.action, row!.params);
-    if ('blocked' in plan) throw new ApiError('INVALID_STATE', plan.blocked);
-    const over = budgetProblem(await soloUsed(tx, ctx.now, requestId), plan.cost);
-    if (over) throw new ApiError('DAILY_LIMIT', over);
+    if (r.solo_tier === 'TIMELOCK') {
+      // its own caps instead of the daily budget, checked again: nothing may have slipped in during the cooldown
+      const plan = largeGrantPlan(row!.params);
+      if ('blocked' in plan) throw new ApiError('INVALID_STATE', plan.blocked);
+      const open = await recentLargeGrant(tx, ctx.now, requestId);
+      if (open) throw new ApiError('DAILY_LIMIT', `${LARGE_GRANT.everyDays} 天內最多一次大額發放（${open}）`);
+      const over = totalProblem(
+        Number(row!.params.maxClaims ?? 0),
+        Number(row!.params.coins ?? 0),
+        Number(row!.params.credits ?? 0),
+      );
+      if (over) throw new ApiError('DAILY_LIMIT', over);
+    } else {
+      const plan = soloPlan(row!.action, row!.params);
+      if ('blocked' in plan) throw new ApiError('INVALID_STATE', plan.blocked);
+      const over = budgetProblem(await soloUsed(tx, ctx.now, requestId), plan.cost);
+      if (over) throw new ApiError('DAILY_LIMIT', over);
+    }
     await tx`
       INSERT INTO ops.owner_confirmations (request_id, owner, decision, reauth_method, reauth_at, phrase)
       VALUES (${requestId}, ${owner}, 'CONFIRM', ${input.reauth?.method ?? null}, ${input.reauth ? new Date(input.reauth.at) : null}, ${r.confirm_phrase})`;
@@ -372,10 +494,20 @@ export async function approveAction(
   if (RANK[role] < RANK.OPS) throw new ApiError('FORBIDDEN', 'only OPS/OWNER may approve');
   return sql.begin(async (tx) => {
     const [r] = await tx<
-      { requested_by: string; status: string; required_approvals: number; action: string; target_id: string }[]
+      {
+        requested_by: string;
+        status: string;
+        required_approvals: number;
+        action: string;
+        target_id: string;
+        not_before: Date | null;
+      }[]
     >`
-      SELECT requested_by, status, required_approvals, action, target_id FROM ops.admin_action_requests WHERE request_id = ${requestId} FOR UPDATE`;
+      SELECT requested_by, status, required_approvals, action, target_id, not_before FROM ops.admin_action_requests WHERE request_id = ${requestId} FOR UPDATE`;
     if (!r) throw new ApiError('NOT_FOUND', 'request not found');
+    // a cooldown holds for approvers too (grant_clawback): time to notice a wrong target; rejecting is always allowed
+    if (decision === 'APPROVE' && r.not_before && ctx.now < r.not_before.getTime())
+      throw new ApiError('INVALID_STATE', `cooldown: this request can be approved from ${r.not_before.toISOString()}`);
     // a request waiting for the Owner's own confirmation may still be approved by someone else
     if (r.status !== 'PENDING' && r.status !== 'AWAITING_CONFIRMATION')
       throw new ApiError('INVALID_STATE', `request is ${r.status}`);
@@ -511,6 +643,9 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'mail_cancel':
       result = await executeCancel(tx, mailTarget(t), now);
+      break;
+    case 'grant_clawback':
+      result = await executeClawback(tx, t, requestId, r.requested_by, now);
       break;
     case 'analytics_exclude':
     case 'analytics_include': {

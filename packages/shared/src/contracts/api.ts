@@ -199,12 +199,16 @@ export const AdminActionReqZ = z.strictObject({
     'mail_cancel',
     'analytics_exclude',
     'analytics_include',
+    /** take back the unspent free value of one mistaken grant (targetId: that grant's admin request id) */
+    'grant_clawback',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),
   params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   requestedBy: uuid,
   idempotencyKey: z.string().min(8).max(64),
+  /** set by the CMS after it checked the requester's TOTP code (a large payout needs it when proposed) */
+  reauth: z.strictObject({ method: z.literal('TOTP'), at: z.iso.datetime() }).optional(),
 });
 export type AdminActionReq = z.infer<typeof AdminActionReqZ>;
 

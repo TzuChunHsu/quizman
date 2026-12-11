@@ -441,3 +441,77 @@ export async function executeExchange(tx: TxSql, cfg: GameConfig, userId: string
   await tx`INSERT INTO economy.credit_exchanges (exchange_id, quote_id, user_id, offer_id, currency, price, credits, day_key) VALUES (${exchangeId}, ${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price}, ${offer.credits}, ${dk})`;
   return { exchangeId, free: next.freeBalance, reserve: next.reserveBalance };
 }
+
+/**
+ * Take back the unspent play credits of one grant (grant_clawback, migration 0026). Only that grant's own credits:
+ *  - a pending entitlement still waiting is withdrawn (voided, never added to any balance),
+ *  - its reserve lot (and the lot of a pending entitlement claimed later) gives back what is left in it,
+ *  - credits that went to the free slots count as spent first: only what is left of them after every free spend since
+ *    the grant, and never more than the free balance now.
+ * Nothing becomes negative and no debt is created. Replays are no-ops (the CLAWBACK ledger row is unique per grant).
+ */
+export async function clawbackCredits(
+  tx: TxSql,
+  userId: string,
+  policy: CreditPolicy,
+  grant: { sourceType: string; sourceId: string },
+  now: number,
+): Promise<{ granted: number; withdrawn: number; recovered: number }> {
+  const [done] = await tx`
+    SELECT 1 FROM economy.play_credit_ledger
+    WHERE source_type = 'CLAWBACK' AND source_id = ${grant.sourceId} AND user_id = ${userId}`;
+  const [row] = await tx<{ id: number; free_delta: number; reserve_delta: number }[]>`
+    SELECT id, free_delta, reserve_delta FROM economy.play_credit_ledger
+    WHERE source_type = ${grant.sourceType} AND source_id = ${grant.sourceId} AND user_id = ${userId}`;
+  const [pend] = await tx<
+    { entitlement_id: string; amount: number; claimed_at: Date | null; voided_at: Date | null }[]
+  >`
+    SELECT entitlement_id, amount, claimed_at, voided_at FROM economy.pending_entitlements
+    WHERE source_type = ${grant.sourceType} AND source_id = ${grant.sourceId} AND user_id = ${userId} FOR UPDATE`;
+  const granted = (row ? row.free_delta + row.reserve_delta : 0) + (pend?.amount ?? 0);
+  if (done || granted === 0) return { granted, withdrawn: 0, recovered: 0 };
+  let withdrawn = 0;
+  if (pend && !pend.claimed_at) {
+    await tx`UPDATE economy.pending_entitlements SET claimed_at = ${new Date(now)}, voided_at = ${new Date(now)}
+             WHERE entitlement_id = ${pend.entitlement_id}`;
+    withdrawn = pend.amount;
+  }
+  // the lots this grant created: its own reserve part, and the lot a later claim of its pending part made
+  const origins = [grant.sourceId, ...(pend?.claimed_at && !pend.voided_at ? [`pending:${pend.entitlement_id}`] : [])];
+  const lots = await tx<{ lot_id: string; remaining: number }[]>`
+    SELECT lot_id, remaining FROM economy.play_credit_lots
+    WHERE user_id = ${userId} AND origin_transaction_id = ANY(${origins}) AND remaining > 0 FOR UPDATE`;
+  const s = await lockAndAccrue(tx, userId, policy, now);
+  let reserveTake = 0;
+  for (const l of lots) {
+    const take = Math.min(l.remaining, s.reserveBalance - reserveTake);
+    if (take <= 0) continue;
+    await tx`UPDATE economy.play_credit_lots SET remaining = remaining - ${take} WHERE lot_id = ${l.lot_id}`;
+    reserveTake += take;
+  }
+  let freeTake = 0;
+  if (row && row.free_delta > 0) {
+    const [{ spent } = { spent: 0 }] = await tx<{ spent: number }[]>`
+      SELECT coalesce(sum(-free_delta), 0)::int AS spent FROM economy.play_credit_ledger
+      WHERE user_id = ${userId} AND id > ${row.id} AND free_delta < 0`;
+    freeTake = Math.max(0, Math.min(row.free_delta - spent, s.freeBalance));
+  }
+  if (freeTake || reserveTake) {
+    const next: CreditState = {
+      ...s,
+      freeBalance: s.freeBalance - freeTake,
+      reserveBalance: s.reserveBalance - reserveTake,
+    };
+    await persist(tx, userId, next, policy);
+    await writeLedger(tx, userId, {
+      sourceType: 'CLAWBACK',
+      sourceId: grant.sourceId,
+      freeDelta: -freeTake,
+      reserveDelta: -reserveTake,
+      after: next,
+      policy,
+      group: newId(),
+    });
+  }
+  return { granted, withdrawn, recovered: freeTake + reserveTake };
+}

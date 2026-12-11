@@ -369,9 +369,9 @@ test('a new version applies only its own change, keeps hand edits elsewhere, and
 
 test('a new version numbered below one already applied is refused', () => {
   const s = bootstrapped();
-  s.migrations.push({ version: '0005', checksum: checksum({ version: '0005', title: 'x' }) });
+  s.migrations.push({ version: '0009', checksum: checksum({ version: '0009', title: 'x' }) });
   const { ops, report } = plan(s, {
-    migrations: [...migrations, { version: '0005', title: 'x' }, { version: '0003', title: 'late' }],
+    migrations: [...migrations, { version: '0009', title: 'x' }, { version: '0008', title: 'late' }],
   });
   assert.deepEqual(ops, []);
   assert.match(report.critical.join('\n'), /版本號只能遞增/);

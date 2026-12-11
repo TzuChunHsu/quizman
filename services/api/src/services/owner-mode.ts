@@ -6,8 +6,10 @@
  * In SINGLE_OWNER mode an OWNER may carry out an action that would need approvals alone, through a recorded
  * self-confirmation that is never counted as an approval. Every such action gets a server-built preview and a typed
  * confirmation phrase, within 24 hours. PROTECTED actions (anything that hands out value) also need re-authentication
- * (TOTP in the CMS), wait a cooldown and stay inside a rolling 24-hour budget. Anything over the budget stays a normal
- * request that needs another approver; it has no single-owner path.
+ * (TOTP in the CMS), wait a cooldown and stay inside a rolling 24-hour budget. A reward mail over that budget may take
+ * the TIMELOCK path (LARGE_GRANT below): TOTP when proposing and when executing, a 24-hour cooldown, at most one in any
+ * 7 days, per-player and whole-payout caps. Anything else over the budget stays a normal request that needs another
+ * approver; it has no single-owner path.
  */
 import { ApiError, type AdminActionReq } from '@ka/shared';
 
@@ -38,9 +40,30 @@ export const SOLO_LIMITS = {
   reauthMaxAgeSeconds: 300,
   /** a second identical value-handing request within this many minutes is refused as a duplicate */
   duplicateWindowMinutes: 10,
+  /** minutes between a clawback request and the earliest confirmation */
+  clawbackCooldownMinutes: 60,
 } as const;
 
-export type SoloTier = 'CONFIRM' | 'PROTECTED';
+/**
+ * Large official rewards (Owner decision 2026-12-11): a reward mail over the daily single-owner limits, alone, under a
+ * time lock. Per-player amounts are the mail's hard limits; the whole payout (players × amount) has its own caps.
+ * Raising one is a code change, reviewed like any other.
+ */
+export const LARGE_GRANT = {
+  perPlayerCoins: 5_000,
+  perPlayerCredits: 20,
+  /** coins across every player of one large payout */
+  totalCoins: 1_000_000,
+  /** play credits across every player of one large payout */
+  totalCredits: 4_000,
+  cooldownHours: 24,
+  /** after the cooldown ends, the Owner has this long to confirm, or the request expires */
+  confirmWindowHours: 24,
+  /** at most one large payout executed or waiting in any this many days */
+  everyDays: 7,
+} as const;
+
+export type SoloTier = 'CONFIRM' | 'PROTECTED' | 'TIMELOCK';
 
 export interface SoloCost {
   coins: number;
@@ -48,7 +71,9 @@ export interface SoloCost {
   broadcasts: number;
 }
 
-export type SoloPlan = { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string } | { blocked: string };
+export type SoloPlan =
+  | { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string }
+  | { blocked: string; largeGrant?: boolean };
 
 const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS'];
 const n = (p: AdminActionReq['params'], k: string) => Number(p[k] ?? 0);
@@ -95,7 +120,8 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       if (BROADCAST.includes(String(p.audience))) {
         if (coins > SOLO_LIMITS.broadcastCoinsPerPlayer || credits > SOLO_LIMITS.broadcastCreditsPerPlayer)
           return {
-            blocked: `全體獎勵信每人上限為 ${SOLO_LIMITS.broadcastCoinsPerPlayer} 金幣、${SOLO_LIMITS.broadcastCreditsPerPlayer} 次遊玩次數`,
+            blocked: `全體獎勵信每人上限為 ${SOLO_LIMITS.broadcastCoinsPerPlayer} 金幣、${SOLO_LIMITS.broadcastCreditsPerPlayer} 次遊玩次數；超過時走大額發放（24 小時冷卻）`,
+            largeGrant: true,
           };
         return {
           tier: 'PROTECTED',
@@ -112,6 +138,14 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
         undo,
       };
     }
+    case 'grant_clawback':
+      // takes value back, so nothing counts against the budget; the cooldown leaves time to notice a wrong target
+      return {
+        tier: 'PROTECTED',
+        cooldownMinutes: SOLO_LIMITS.clawbackCooldownMinutes,
+        cost: none,
+        undo: '回收後無法自動復原；收錯時以補償發還',
+      };
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }
@@ -126,6 +160,44 @@ export function budgetProblem(used: SoloCost, cost: SoloCost): string | null {
   if (used.broadcasts + cost.broadcasts > SOLO_LIMITS.broadcastRewardsPerDay)
     return `24 小時內最多 ${SOLO_LIMITS.broadcastRewardsPerDay} 封全體獎勵信`;
   return null;
+}
+
+/** The time-locked plan for a reward mail over the daily limits; null when it cannot take that path either. */
+export function largeGrantPlan(
+  p: AdminActionReq['params'],
+): { tier: 'TIMELOCK'; cooldownMinutes: number; cost: SoloCost; undo: string } | { blocked: string } {
+  const coins = n(p, 'coins');
+  const credits = n(p, 'credits');
+  if (coins === 0 && credits === 0) return { blocked: '沒有附件的信不是大額發放' };
+  if (coins > LARGE_GRANT.perPlayerCoins || credits > LARGE_GRANT.perPlayerCredits)
+    return {
+      blocked: `大額發放每人上限為 ${LARGE_GRANT.perPlayerCoins} 金幣、${LARGE_GRANT.perPlayerCredits} 次遊玩次數`,
+    };
+  return {
+    tier: 'TIMELOCK',
+    cooldownMinutes: LARGE_GRANT.cooldownHours * 60,
+    cost: none, // has its own caps (totalProblem), outside the daily budget
+    undo: '確認前可隨時取消；發出後以 mail_cancel 撤回未領取的部分，已領取的用 grant_clawback 回收未使用的部分',
+  };
+}
+
+/** The whole-payout caps of a large grant, for a given number of players. */
+export function totalProblem(players: number, coins: number, credits: number): string | null {
+  if (players < 1) return '名單裡沒有符合資格的玩家';
+  if (players * coins > LARGE_GRANT.totalCoins)
+    return `這次總共會發出 ${players * coins} 金幣，超過大額發放的總量上限 ${LARGE_GRANT.totalCoins}`;
+  if (players * credits > LARGE_GRANT.totalCredits)
+    return `這次總共會發出 ${players * credits} 次遊玩次數，超過大額發放的總量上限 ${LARGE_GRANT.totalCredits}`;
+  return null;
+}
+
+/** A TOTP re-authentication the CMS reported, fresh enough to count. Throws ApiError otherwise. */
+export function reauthProblem(reauth: ConfirmInput['reauth'], now: number, what: string): void {
+  const at = reauth ? Date.parse(reauth.at) : NaN;
+  if (!reauth || reauth.method !== 'TOTP' || !Number.isFinite(at))
+    throw new ApiError('FORBIDDEN', `${what} needs re-authentication (TOTP) in the CMS`);
+  if (at > now + 60_000 || now - at > SOLO_LIMITS.reauthMaxAgeSeconds * 1000)
+    throw new ApiError('FORBIDDEN', 're-authentication is too old; enter a new code');
 }
 
 /** Six characters the Owner types to confirm: read from the preview, so confirming means having opened it. */
@@ -149,11 +221,5 @@ export function confirmProblem(
       'INVALID_STATE',
       `cooldown: this action can be confirmed from ${r.not_before.toISOString()}; cancel it if you changed your mind`,
     );
-  if (r.solo_tier === 'PROTECTED') {
-    const at = input.reauth ? Date.parse(input.reauth.at) : NaN;
-    if (!input.reauth || input.reauth.method !== 'TOTP' || !Number.isFinite(at))
-      throw new ApiError('FORBIDDEN', 'this action needs re-authentication (TOTP) in the CMS');
-    if (at > now + 60_000 || now - at > SOLO_LIMITS.reauthMaxAgeSeconds * 1000)
-      throw new ApiError('FORBIDDEN', 're-authentication is too old; enter a new code');
-  }
+  if (r.solo_tier === 'PROTECTED' || r.solo_tier === 'TIMELOCK') reauthProblem(input.reauth, now, 'this action');
 }

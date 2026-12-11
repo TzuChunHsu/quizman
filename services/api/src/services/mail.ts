@@ -126,10 +126,37 @@ export async function executePublish(
   if (c.revision !== Number(approved.revision))
     throw new ApiError('CONFLICT', 'draft changed after the publish request; request again');
   if (c.expires_at && c.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'campaign has already expired');
+  // a large payout (TIMELOCK) fixed its audience when it was proposed, so the count the Owner saw is the count paid
+  const cutoff = typeof approved.cutoff === 'string' ? new Date(approved.cutoff) : new Date(now);
   await tx`UPDATE game.mail_campaigns SET status = 'PUBLISHED', publish_request = ${requestId}, published_at = ${new Date(now)},
-             audience_cutoff = coalesce(audience_cutoff, ${new Date(now)})
+             audience_cutoff = coalesce(audience_cutoff, ${cutoff})
            WHERE campaign_id = ${campaignId}::uuid`;
   return { campaignId, status: 'PUBLISHED', revision: c.revision };
+}
+
+/**
+ * The players a draft would reach if published with this cutoff: the same rule as visible() below, counted. Used by
+ * the large-payout preview, whose count becomes the payout's hard cap (params.maxClaims).
+ */
+export async function eligibleAt(
+  sql: Sql | TxSql,
+  campaignId: string,
+  cutoff: Date,
+): Promise<{ players: number; sample: string[] }> {
+  const rows = await sql<{ nickname: string; n: number }[]>`
+    SELECT p.nickname, count(*) OVER ()::int AS n
+    FROM game.mail_campaigns c JOIN game.profiles p ON p.deleted_at IS NULL
+    WHERE c.campaign_id = ${campaignId}::uuid
+      AND ((c.audience = 'ALL_REGISTERED' AND NOT p.is_guest AND p.created_at <= ${cutoff})
+           OR (c.audience = 'ALL_PLAYERS' AND p.created_at <= ${cutoff}
+               AND (NOT p.is_guest OR EXISTS (
+                 SELECT 1 FROM game.solo_runs sr
+                 WHERE sr.user_id = p.user_id AND sr.state = 'FINISHED' AND sr.started_at <= ${cutoff})))
+           OR (c.audience = 'USER_LIST' AND EXISTS (
+                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id)))
+    ORDER BY p.created_at, p.user_id
+    LIMIT 5`;
+  return { players: rows[0]?.n ?? 0, sample: rows.map((r) => r.nickname) };
 }
 
 /** Cancelling hides the mail and stops new claims; rewards already claimed stay (they are in the ledgers). */
@@ -278,6 +305,7 @@ export async function claimMail(
   if (!hasReward(r)) throw new ApiError('INVALID_STATE', 'this mail has nothing to claim');
   if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
   if (r.expires_at && r.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'this mail has expired');
+  await claimCap(tx, campaignId);
   const src = sourceId(campaignId, p.user_id);
   let coins = 0;
   if (r.coins > 0) {
@@ -311,6 +339,23 @@ export async function claimMail(
              claim_result = ${tx.json(result as never)}
            WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
   return { ...result, alreadyClaimed: false };
+}
+
+/**
+ * A large payout (TIMELOCK) is paid to at most the number of players its preview showed (params.maxClaims of the
+ * publish request): the whole-payout cap holds even if more players qualify later. Claims of such a mail are
+ * serialised on the campaign row. Other mail has no cap and keeps the shared lock.
+ */
+async function claimCap(tx: TxSql, campaignId: string) {
+  const [cap] = await tx<{ max: number | null }[]>`
+    SELECT (r.params ->> 'maxClaims')::int AS max
+    FROM game.mail_campaigns c JOIN ops.admin_action_requests r ON r.request_id::text = c.publish_request
+    WHERE c.campaign_id = ${campaignId}::uuid`;
+  if (cap?.max == null) return;
+  await tx`SELECT 1 FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
+  const [{ n } = { n: 0 }] = await tx<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.mail_state WHERE campaign_id = ${campaignId}::uuid AND claimed_at IS NOT NULL`;
+  if (n >= cap.max) throw new ApiError('INVALID_STATE', 'every reward of this mail has been claimed');
 }
 
 /** Claim every claimable mail. One failing mail (e.g. it just expired) does not stop the rest. */

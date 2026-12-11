@@ -2446,6 +2446,10 @@
               {
                 "text": "analytics_include（恢復統計）",
                 "value": "analytics_include"
+              },
+              {
+                "text": "grant_clawback（錯誤獎勵回收）",
+                "value": "grant_clawback"
               }
             ]
           },
@@ -2474,6 +2478,19 @@
         "type": "text",
         "meta": {
           "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "otp",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "驗證器 App 的 6 位數驗證碼（grant_clawback 與大額發放提出時需要；只用來驗證，不會儲存）"
         },
         "schema": {}
       },

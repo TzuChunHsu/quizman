@@ -585,7 +585,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
   }
 
+  // A clawback, and a large reward payout, need the requester's authenticator code when proposed. The code is checked
+  // here, never stored, and only the time of the check reaches the API.
+  filter('ops_admin_requests.items.create', async (payload, meta, context) => {
+    const user = context?.accountability?.user;
+    if (!user) return payload;
+    const otp = payload.otp;
+    delete payload.otp;
+    const verified = await checkOtp(context, otp);
+    if (verified) pending.set(`request:${user}:${payload.action}:${payload.target_id}`, new Date().toISOString());
+    return payload;
+  });
   action('ops_admin_requests.items.create', async ({ key, payload }, { accountability }) => {
+    const k = `request:${accountability?.user}:${payload.action}:${payload.target_id}`;
+    const reauthAt = pending.get(k) ?? null;
+    pending.delete(k);
     const requests = await svc('ops_admin_requests');
     const staffId = await staffIdOf(accountability);
     if (!staffId) {
@@ -603,8 +617,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       params: payload.params ?? {},
       requestedBy: staffId,
       idempotencyKey: `cms-${key}`.slice(0, 64),
+      ...(reauthAt ? { reauth: { method: 'TOTP', at: reauthAt } } : {}),
     });
     const solo = r.ok && r.data.status === 'AWAITING_CONFIRMATION' ? r.data.result : null;
+    const shown = r.ok && r.data.status === 'PENDING' ? r.data.result : null;
     await requests.updateOne(
       key,
       {
@@ -612,9 +628,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         api_status: r.ok ? r.data.status : 'ERROR',
         api_result: r.ok ? r.data.result : r.error,
         // single owner: what the Owner checks and types back before the action runs
-        api_preview: solo?.preview ?? null,
+        api_preview: solo?.preview ?? shown?.preview ?? null,
         api_confirm_phrase: solo?.confirmPhrase ?? null,
-        api_not_before: solo?.notBefore ?? null,
+        api_not_before: solo?.notBefore ?? shown?.notBefore ?? null,
         api_confirm_by: solo?.confirmBy ?? null,
       },
       { emitEvents: false },

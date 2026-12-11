@@ -1,0 +1,687 @@
+{
+  "version": "0003",
+  "title": "提出回收與大額發放時輸入驗證碼（Owner 2026-12-11 決定）",
+  "note": "ops_admin_requests 新增 otp 欄位：grant_clawback（錯誤獎勵回收）和大額發放在提出時要輸入驗證器 App 的驗證碼。驗證碼只在 ka-publish hook 裡檢查，不會儲存。其餘權限與 0001、0002 相同。",
+  "policies": [
+    {
+      "name": "QuizMan Owner",
+      "icon": "shield_person",
+      "description": "營運者：管理全部內容與設定（含高風險設定群組）、建立與核准發布、提出與決定管理請求、看全部數據。不能改玩家錢包、戰績、交易紀錄、已核准的題目或已發布的版本。；單人營運：自行確認操作與發布（需雙重驗證碼）、回滾內容版本",
+      "permissions": [
+        {
+          "collection": "ka_topics",
+          "action": "create"
+        },
+        {
+          "collection": "ka_topics",
+          "action": "read"
+        },
+        {
+          "collection": "ka_topics",
+          "action": "update"
+        },
+        {
+          "collection": "ka_topics",
+          "action": "delete",
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_questions",
+          "action": "create"
+        },
+        {
+          "collection": "ka_questions",
+          "action": "read"
+        },
+        {
+          "collection": "ka_questions",
+          "action": "update",
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_questions",
+          "action": "delete",
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "create"
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "read"
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "update",
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft", "in_review"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "delete",
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_variants",
+          "action": "create"
+        },
+        {
+          "collection": "ka_variants",
+          "action": "read"
+        },
+        {
+          "collection": "ka_variants",
+          "action": "update",
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft", "in_review"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_variants",
+          "action": "delete",
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_options",
+          "action": "create"
+        },
+        {
+          "collection": "ka_options",
+          "action": "read"
+        },
+        {
+          "collection": "ka_options",
+          "action": "update",
+          "permissions": {
+            "variant": {
+              "question": {
+                "status": {
+                  "_in": ["draft", "in_review"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_options",
+          "action": "delete",
+          "permissions": {
+            "variant": {
+              "question": {
+                "status": {
+                  "_in": ["draft"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_media",
+          "action": "create"
+        },
+        {
+          "collection": "ka_media",
+          "action": "read"
+        },
+        {
+          "collection": "ka_media",
+          "action": "update"
+        },
+        {
+          "collection": "ka_media",
+          "action": "delete",
+          "permissions": {
+            "status": {
+              "_in": ["pending", "rejected"]
+            }
+          }
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "create"
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "read"
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "update"
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "delete",
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "create"
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "read"
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "update"
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "create"
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "read"
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "update"
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "delete",
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "create"
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "read"
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "update"
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "create",
+          "fields": [
+            "kind",
+            "title",
+            "body",
+            "coins",
+            "credits",
+            "audience",
+            "recipients",
+            "audience_cutoff",
+            "starts_at",
+            "expires_at"
+          ]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "read"
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "update",
+          "fields": [
+            "kind",
+            "title",
+            "body",
+            "coins",
+            "credits",
+            "audience",
+            "recipients",
+            "audience_cutoff",
+            "starts_at",
+            "expires_at"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "create",
+          "fields": ["notes", "activate", "expected_active", "status"],
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "read"
+        },
+        {
+          "collection": "ka_releases",
+          "action": "update",
+          "fields": ["notes", "activate", "expected_active", "status"],
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          },
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review", "approved"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "delete",
+          "permissions": {
+            "_and": [
+              {
+                "status": {
+                  "_in": ["draft"]
+                }
+              },
+              {
+                "user_created": {
+                  "_eq": "$CURRENT_USER"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_release_approvals",
+          "action": "create",
+          "fields": ["release", "comment", "confirm_phrase", "otp"]
+        },
+        {
+          "collection": "ka_release_approvals",
+          "action": "read"
+        },
+        {
+          "collection": "ka_config",
+          "action": "create",
+          "fields": ["group", "overrides", "change_reason"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "read"
+        },
+        {
+          "collection": "ka_config",
+          "action": "update",
+          "fields": ["overrides", "change_reason"]
+        },
+        {
+          "collection": "ka_question_imports",
+          "action": "create",
+          "fields": ["title", "csv"]
+        },
+        {
+          "collection": "ka_question_imports",
+          "action": "read"
+        },
+        {
+          "collection": "ops_players",
+          "action": "read"
+        },
+        {
+          "collection": "ops_matches",
+          "action": "read"
+        },
+        {
+          "collection": "ops_purchases",
+          "action": "read"
+        },
+        {
+          "collection": "ops_reports",
+          "action": "read"
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "create",
+          "fields": ["action", "target_id", "params", "reason", "otp"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "read"
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "note"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "read"
+        },
+        {
+          "collection": "ana_topic_stats",
+          "action": "read"
+        },
+        {
+          "collection": "ana_topic_trend",
+          "action": "read"
+        },
+        {
+          "collection": "ana_question_stats",
+          "action": "read"
+        },
+        {
+          "collection": "ana_reports",
+          "action": "create",
+          "fields": [
+            "name",
+            "from_day",
+            "to_day",
+            "topic",
+            "answer_mode",
+            "difficulty",
+            "media_type",
+            "audience",
+            "player_type",
+            "release_id"
+          ]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "read"
+        },
+        {
+          "collection": "ka_cms_migrations",
+          "action": "read"
+        },
+        {
+          "collection": "ka_cms_access_reports",
+          "action": "read"
+        },
+        {
+          "collection": "directus_dashboards",
+          "action": "read"
+        },
+        {
+          "collection": "directus_panels",
+          "action": "read"
+        },
+        {
+          "collection": "directus_files",
+          "action": "create"
+        },
+        {
+          "collection": "directus_files",
+          "action": "update",
+          "permissions": {
+            "uploaded_by": {
+              "_eq": "$CURRENT_USER"
+            }
+          },
+          "fields": ["title", "description", "tags", "folder", "focal_point_x", "focal_point_y", "filename_download"]
+        },
+        {
+          "collection": "ops_owner_confirmations",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "phrase", "otp"]
+        },
+        {
+          "collection": "ops_owner_confirmations",
+          "action": "read"
+        },
+        {
+          "collection": "ka_release_rollbacks",
+          "action": "create",
+          "fields": ["release_id", "reason"]
+        },
+        {
+          "collection": "ka_release_rollbacks",
+          "action": "read"
+        }
+      ],
+      "enforce_tfa": true
+    },
+    {
+      "name": "QuizMan 遊戲營運",
+      "icon": "sports_esports",
+      "description": "一般設定群組（不含高風險群組）、建立發布單、官方信件草稿、提出與決定管理請求、看營運資料與數據。",
+      "permissions": [
+        {
+          "collection": "ka_topics",
+          "action": "read"
+        },
+        {
+          "collection": "ka_config",
+          "action": "read"
+        },
+        {
+          "collection": "ka_config",
+          "action": "update",
+          "permissions": {
+            "group": {
+              "_nin": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"]
+            }
+          },
+          "validation": {
+            "group": {
+              "_nin": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"]
+            }
+          },
+          "fields": ["overrides", "change_reason"]
+        },
+        {
+          "collection": "ka_releases",
+          "action": "create",
+          "fields": ["notes", "activate", "expected_active", "status"],
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "read"
+        },
+        {
+          "collection": "ka_releases",
+          "action": "update",
+          "fields": ["notes", "activate", "expected_active", "status"],
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          },
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review", "approved"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "delete",
+          "permissions": {
+            "_and": [
+              {
+                "status": {
+                  "_in": ["draft"]
+                }
+              },
+              {
+                "user_created": {
+                  "_eq": "$CURRENT_USER"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "create",
+          "fields": [
+            "kind",
+            "title",
+            "body",
+            "coins",
+            "credits",
+            "audience",
+            "recipients",
+            "audience_cutoff",
+            "starts_at",
+            "expires_at"
+          ]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "read"
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "update",
+          "fields": [
+            "kind",
+            "title",
+            "body",
+            "coins",
+            "credits",
+            "audience",
+            "recipients",
+            "audience_cutoff",
+            "starts_at",
+            "expires_at"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ops_players",
+          "action": "read"
+        },
+        {
+          "collection": "ops_matches",
+          "action": "read"
+        },
+        {
+          "collection": "ops_purchases",
+          "action": "read"
+        },
+        {
+          "collection": "ops_reports",
+          "action": "read"
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "create",
+          "fields": ["action", "target_id", "params", "reason", "otp"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "read"
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "note"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "read"
+        },
+        {
+          "collection": "ana_topic_stats",
+          "action": "read"
+        },
+        {
+          "collection": "ana_topic_trend",
+          "action": "read"
+        },
+        {
+          "collection": "ana_question_stats",
+          "action": "read"
+        },
+        {
+          "collection": "ana_reports",
+          "action": "create",
+          "fields": [
+            "name",
+            "from_day",
+            "to_day",
+            "topic",
+            "answer_mode",
+            "difficulty",
+            "media_type",
+            "audience",
+            "player_type",
+            "release_id"
+          ]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "read"
+        },
+        {
+          "collection": "directus_dashboards",
+          "action": "read"
+        },
+        {
+          "collection": "directus_panels",
+          "action": "read"
+        }
+      ]
+    }
+  ]
+}

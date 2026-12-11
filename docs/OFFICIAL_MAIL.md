@@ -57,6 +57,14 @@ Requirement IDs NEW-MAIL-01..06 ([REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACE
    read/claimed/removed counts back to `api_stats` every 5 minutes and after each action.
 5. **Withdraw**: `mail_cancel` needs no approval. It hides the mail and stops new claims; what players already
    claimed stays in their wallets (it is in the ledgers).
+6. **A mistaken reward**: `grant_clawback` with `target_id` = the publish request's `api_request_id` withdraws the
+   mail and takes back only the unspent part of what each player claimed from it, with a notice to each of them
+   ([SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md) §錯誤獎勵回收). It needs the requester's TOTP code,
+   a 60-minute cooldown and two approvers (or the Owner's own confirmation in single-owner mode).
+
+In single-owner mode a reward mail over the daily limits can go out under the time lock (`TIMELOCK`: TOTP when
+proposed and confirmed, 24-hour wait, once in 7 days, per-player and total caps, the previewed player count is also
+the claim cap). See [SINGLE_OPERATOR_APPROVALS.md](SINGLE_OPERATOR_APPROVALS.md) §大額官方獎勵.
 
 Every step is in `ops.audit_log` (request, each decision, execution) and `ops.admin_action_requests`.
 

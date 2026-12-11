@@ -201,3 +201,20 @@ describe('WebP header check (NEW-TOPIC-02 media upload)', () => {
     expect(webpInfo(padded)).toBeNull();
   });
 });
+
+describe('large payout rules (owner-mode)', () => {
+  it('caps per player and across the whole payout', async () => {
+    const { LARGE_GRANT, largeGrantPlan, totalProblem } = await import('../src/services/owner-mode');
+    expect(largeGrantPlan({ coins: LARGE_GRANT.perPlayerCoins, credits: LARGE_GRANT.perPlayerCredits })).toMatchObject({
+      tier: 'TIMELOCK',
+      cooldownMinutes: LARGE_GRANT.cooldownHours * 60,
+    });
+    expect('blocked' in largeGrantPlan({ coins: LARGE_GRANT.perPlayerCoins + 1 })).toBe(true);
+    expect('blocked' in largeGrantPlan({ credits: LARGE_GRANT.perPlayerCredits + 1 })).toBe(true);
+    expect('blocked' in largeGrantPlan({})).toBe(true);
+    expect(totalProblem(200, 5000, 20)).toBeNull();
+    expect(totalProblem(201, 5000, 0)).toMatch(/總量上限/);
+    expect(totalProblem(201, 0, 20)).toMatch(/總量上限/);
+    expect(totalProblem(0, 100, 0)).toMatch(/沒有符合資格/);
+  });
+});

@@ -23,24 +23,26 @@
 
 ## 進度總覽
 
-| 項目                                                                                               | 誰    | 狀態                                    |
-| -------------------------------------------------------------------------------------------------- | ----- | --------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                  |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                  |
-| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                    |
-| A7. 遷移 0025（單人營運模式；只有 CMS 的管理動作用到，遊戲與排程不需要）                           | Owner | **CMS 部署前**貼上（A1、A2）            |
-| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                    |
-| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                  |
-| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）           |
-| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                  |
-| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費）  |
-| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；兩項額外設計待你核准            |
-| B2–B4. 三個 Worker、secrets、Workers Builds（獨立 token `quizman-worker-deploy`）                  | Owner | 已完成（2026-12-11）                    |
-| 第一次建置（2865c93）：`quizman-realtime`、`quizman-invite` 成功；`quizman-api` 失敗               | 開發  | 已找到原因並修好（B4 最後），重新建置中 |
-| Worker 實際連到資料庫（B4 最後的驗證）                                                             | Owner | 待驗證                                  |
-| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                    |
-| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                    |
-| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費）                                            | Owner | 待你核准後做                            |
+| 項目                                                                                               | 誰    | 狀態                                   |
+| -------------------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                 |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                 |
+| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                   |
+| A7. 遷移 0025、0026（單人營運、大額發放與錯誤獎勵回收；只有 CMS 的管理動作用到）                   | Owner | **CMS 部署前**貼上（A1、A2）           |
+| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                   |
+| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                 |
+| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）          |
+| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                 |
+| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費） |
+| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；正式上線後繼續使用             |
+| B2–B4. 三個 Worker、secrets、Workers Builds（獨立 token `quizman-worker-deploy`）                  | Owner | 已完成（2026-12-11）                   |
+| `quizman-api` 建置失敗（錯誤 10021）：Worker 載入了 Node 專用的遷移工具                            | 開發  | 已修好（2027164），三個建置都成功      |
+| Worker 經 Hyperdrive 連到資料庫（`/v1/config` 回 `no active content release`）                     | Owner | 已驗證（2026-12-11）                   |
+| 其餘雲端驗證（見「雲端驗證報告」）                                                                 | 兩邊  | 進行中，多數要等 CMS 發佈內容          |
+| 大額官方獎勵（時間鎖）與錯誤獎勵回收（[說明](SINGLE_OPERATOR_APPROVALS.md)）                       | 開發  | 已完成；需要遷移 0026（A7）            |
+| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                   |
+| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                   |
+| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費，[成本估算](BACKUP_COST.md)）                | Owner | 原則同意；CMS 完成後依實際用量再決定   |
 
 ## 怎麼產生隨機密碼
 
@@ -91,11 +93,21 @@
 
 開發端新增遷移時會重新產生 `apply_migrations.sql`，你依 A1 再貼一次，再跑一次 A2。
 
-### A7. 遷移 0025（CMS 部署前做）
+### A7. 遷移 0025 與 0026（CMS 部署前做）
 
-`0025_single_owner_mode.sql` 加上單人營運的確認紀錄（新欄位與一個只能新增的資料表 `ops.owner_confirmations`）。
-只有 CMS 送出的管理動作（官方信件、補償、停權等）會用到；遊戲、玩家登入與 API 排程都不需要，所以三個 Worker 可以
-先部署。依 A1 重新貼一次整份 `apply_migrations.sql`（只會套用 0025，前面 24 個略過），再跑 A2，19 列都要是 `true`。
+- `0025_single_owner_mode.sql`：單人營運的確認紀錄（新欄位與只能新增的資料表 `ops.owner_confirmations`）。
+- `0026_large_grants_and_clawbacks.sql`：大額發放的時間鎖等級，以及錯誤獎勵回收的兩個只能新增的紀錄表
+  （`ops.grant_clawbacks`、`economy.clawback_items`）。
+
+依 A1 重新貼一次整份 `apply_migrations.sql`，會依序只套用 0025、0026，前面 24 個略過；再跑 A2，19 列都要是 `true`。
+
+**部署順序**（已確認）：
+
+1. 0001–0024 已套用，三個遊戲 Worker 已上線：玩家、排程都不需要 0025、0026。
+2. **0025 一定要在 CMS 部署前**：CMS 的所有管理動作都會寫 0025 的欄位。
+3. 0026 跟 0025 一起貼最簡單；也可以之後再貼。沒套用前，只有「大額發放」和「錯誤獎勵回收」會回覆
+   `apply database migration 0026 first`，其他功能照常。
+4. 之後的新遷移都一樣：程式先上線也安全（新功能會等遷移），你依 A1 貼整份檔案即可，順序由檔案自己決定。
 
 ---
 
@@ -187,6 +199,25 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 - `quizman-media-staging`（已建立）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
 - CMS 的 `quizman-cms-media`：見 C2。
 
+### 雲端驗證報告（2026-12-11）
+
+| #   | 項目                     | 結果                                                                                                |
+| --- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+| 1   | API health               | 通過：`/health` 回 `status: ok`（開發端 20:14 UTC 再看一次）                                        |
+| 2   | Hyperdrive／Supabase     | 通過：`/v1/config` 回 `no active content release`（Owner 確認），代表查得到資料庫、只是還沒發佈內容 |
+| 3   | Realtime                 | `/health` 通過；玩家連線要等 App（D）                                                               |
+| 4   | Durable Objects          | 在 workerd 裡實測通過（每次 CI）；雲端要等第一個房間                                                |
+| 5   | Service Binding API→即時 | 雲端要等第一個房間（建房間時 API 會呼叫 `quizman-realtime`）                                        |
+| 6   | R2                       | 要等第一次上傳（CMS 媒體或玩家頭像）                                                                |
+| 7   | Cron                     | 見下方說明                                                                                          |
+| 8   | 邀請頁                   | 通過：首頁「知識競技場」正常顯示                                                                    |
+| 9   | Supabase 匿名登入        | 要等 App（D）第一次以訪客進入                                                                       |
+| 10  | Runtime Secrets          | 在 workerd 裡實測：簽章錯誤的內部請求被拒；雲端要等 CMS 第一次呼叫 API                              |
+
+- **Cron**：`quizman-api` → **Logs** 每次排程會出現一筆 `scheduled task season failed`、`no active content release`。
+  這是正常的，代表排程有在跑；CMS 第一次發佈內容後就不會再出現。
+- CMS 上線後，依 C2 最後的「上線後驗證」把第 4、5、6、10 項一起確認。
+
 ---
 
 ## C. CMS（Directus）
@@ -209,7 +240,7 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 
 ### C2. 建立資源與部署
 
-0. 先完成 A7（遷移 0025）。
+0. 先完成 A7（遷移 0025、0026）。
 1. **CMS 資料庫**：Supabase → **New project**
    - Name：`quizman-cms`；Region：**Northeast Asia (Tokyo)**；Database password：用密碼管理器產生並保存。
    - 建立前看畫面上的方案說明：如果多一個專案會收費，**先停下來**告訴開發用 AI（Supabase 免費方案每個組織最多 2 個
@@ -246,9 +277,15 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 8. 第一次開啟 `https://quizman-cms.xuzijun0201.workers.dev/` 會先經過 Access 登入，然後顯示「CMS 正在啟動」並自動重新整理，
    約 1–2 分鐘。用第 4 步的管理員帳號登入：
    - 左側應有 `ka_topics` 等資料表，Insights 有「主題營運分析」，**Settings → User Roles** 有六個角色。
-   - 開啟 `ka_cms_access_reports`：最新一列「嚴重」應為 0，摘要列出「套用權限版本：0001」。
+   - 開啟 `ka_cms_access_reports`：最新一列「嚴重」應為 0，摘要列出「套用權限版本：0001, 0002, 0003」。
    - 沒有的話，到 `quizman-cms` → **Logs** 搜尋 `ka-publish`，把那幾行（不含秘密）貼給開發用 AI。
 9. 登入成功後，刪除 `DIRECTUS_ADMIN_EMAIL` 與 `DIRECTUS_ADMIN_PASSWORD` 兩個 secret。
+10. **上線後驗證**（做完 C4 之後；對應「雲端驗證報告」第 6、10 項，結果告訴開發用 AI）：
+    - Runtime Secrets：在 `ka_mail_campaigns` 建一封 NOTICE 草稿並儲存。`api_status` 變成 `DRAFT` 代表 CMS 與 API
+      的簽章 secret 一致；`ERROR` 時把 `api_result` 告訴開發用 AI。
+    - R2：上傳一張主題封面並發佈第一個內容版本。發佈成功後 `/v1/config` 會回 `releaseId`，封面經 `quizman-media-staging`
+      提供；Cron 那筆 `no active content release` 也會停止出現。
+    - Durable Objects 與 API→即時的 Service Binding（第 4、5 項）要用 App（D）開一個好友房間才會用到。
 
 ### C3. Cloudflare Access
 
