@@ -40,6 +40,10 @@ if (build.status !== 0) {
   process.exit(1);
 }
 
+// wrangler resolves [[containers]] settings even with containers off, and asks for an account to do it. The smoke never
+// starts a container and never calls Cloudflare, so a dummy account id keeps it offline instead of failing on login.
+if (worker === 'services/cms') process.env.CLOUDFLARE_ACCOUNT_ID ??= '0'.repeat(32);
+
 const wrangler = await import(pathToFileURL(createRequire(join(cwd, 'package.json')).resolve('wrangler')).href);
 if (process.env.SMOKE_DATABASE_URL)
   process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = process.env.SMOKE_DATABASE_URL;

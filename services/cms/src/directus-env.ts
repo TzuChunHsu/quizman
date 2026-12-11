@@ -27,6 +27,11 @@ export interface CmsEnv {
   CMS_R2_ACCESS_KEY_ID?: string;
   CMS_R2_SECRET_ACCESS_KEY?: string;
   KA_PUBLISH_SIGNING_SECRET?: string;
+  /**
+   * Directus 12 licence key (Open Innovation Grant). Without one Directus runs on its Core terms: 25 collections, 3
+   * users, and no permission that limits fields or rows, which the QuizMan schema and roles need (DEPENDENCY_REVIEW.md).
+   */
+  DIRECTUS_LICENSE_KEY?: string;
 }
 const REQUIRED = [
   'PUBLIC_URL',
@@ -42,6 +47,7 @@ const REQUIRED = [
   'CMS_R2_ACCESS_KEY_ID',
   'CMS_R2_SECRET_ACCESS_KEY',
   'KA_PUBLISH_SIGNING_SECRET',
+  'DIRECTUS_LICENSE_KEY',
 ] as const satisfies readonly (keyof CmsEnv)[];
 
 export function missingSettings(env: CmsEnv): string[] {
@@ -63,6 +69,8 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     PUBLIC_URL: e.PUBLIC_URL,
     KEY: e.DIRECTUS_KEY,
     SECRET: e.DIRECTUS_SECRET,
+    // read on every start; with the key in the environment nobody can swap the licence from the Directus settings page
+    LICENSE_KEY: e.DIRECTUS_LICENSE_KEY,
     TELEMETRY: 'false',
     WEBSOCKETS_ENABLED: 'false',
     IP_TRUST_PROXY: 'true',

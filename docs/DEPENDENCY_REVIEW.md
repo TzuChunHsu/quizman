@@ -122,9 +122,17 @@ Scans on 2026-12-11 in the cloud container:
 
 ## Directus licence finding (needs the Owner)
 
-On a local, unlicensed Directus 12.7.0 instance the server refused to create more collections (`LIMIT_EXCEEDED`,
-collections) after about two dozen, and refused a 4th user (`LIMIT_EXCEEDED`, seats). The schema was reduced to 18
-collections (config groups are rows of one `ka_config` collection), so it fits. The plan's staff roles (Owner,
-Editor, Reviewer, GameOps, Support, Finance) need more than 3 seats, so production needs a Directus licence decision
-(T00-08). Check the current Directus licence terms; the numbers above are what this build enforced, not official
-limits.
+Checked on 2026-12-11 by running Directus 12.7.0 locally against Postgres with the ka-publish hook loaded from a
+storage location, the way the CMS container loads it from R2. Without a licence key Directus applies its built-in
+Core entitlements (`DIRECTUS_CORE_LICENSE` in `@directus/license`): 25 active collections, 3 seats, 5 flows, and
+`custom_permission_rules_enabled: false`, which refuses every permission that lists fields other than `*` or has a
+filter, validation or preset (`@directus/api` `services/permissions.js`). QuizMan's schema has 29 collections and the
+access versions 0001–0003 contain 126 such permissions, so an unlicensed CMS stops at the 26th collection
+(`ka-publish setup failed: collections limit exceeded`) and cannot create its roles.
+
+Directus's pricing page (read 2026-12-11) lists the Open Innovation Grant: free self-hosting with no feature limits for
+organisations under US$5M annual revenue and fewer than 50 employees. The paid Core plan has the same limits as no key.
+The Owner applies (docs/OWNER_SETUP_REQUIRED.md C0) and sets the key as the `quizman-cms` secret
+`DIRECTUS_LICENSE_KEY`; the Worker passes it to Directus as `LICENSE_KEY` and refuses to start the container without
+it (services/cms/src/directus-env.ts). Core also requires telemetry to Directus; whether the Grant changes that is not
+verified.

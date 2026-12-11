@@ -23,28 +23,30 @@
 
 ## 進度總覽
 
-| 項目                                                                                               | 誰    | 狀態                                   |
-| -------------------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                 |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                 |
-| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                   |
-| A7. 遷移 0025、0026（單人營運、大額發放與錯誤獎勵回收；只有 CMS 的管理動作用到）                   | Owner | **CMS 部署前**貼上（A1、A2）           |
-| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                   |
-| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                 |
-| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）          |
-| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                 |
-| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費） |
-| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；正式上線後繼續使用             |
-| B2–B4. 三個 Worker、secrets、Workers Builds（獨立 token `quizman-worker-deploy`）                  | Owner | 已完成（2026-12-11）                   |
-| `quizman-api` 建置失敗（錯誤 10021）：Worker 載入了 Node 專用的遷移工具                            | 開發  | 已修好（2027164），三個建置都成功      |
-| Worker 經 Hyperdrive 連到資料庫（`/v1/config` 回 `no active content release`）                     | Owner | 已驗證（2026-12-11）                   |
-| 其餘雲端驗證（見「雲端驗證報告」）                                                                 | 兩邊  | 進行中，多數要等 CMS 發佈內容          |
-| 大額官方獎勵（時間鎖）與錯誤獎勵回收（[說明](SINGLE_OPERATOR_APPROVALS.md)）                       | 開發  | 已完成；需要遷移 0026（A7）            |
-| C2.1 CMS 資料庫 `quizman-cms`（東京、Free、Session pooler、Data API 關、自動 RLS）                 | Owner | 已完成（2026-12-11）                   |
-| CMS 資料庫 Host、User 寫進 `services/cms/wrangler.toml`                                            | 開發  | 已完成；密碼由你直接設在 Secret        |
-| C. CMS：bucket、Access（Team domain、AUD）、部署（開始計費）                                       | Owner | 待做；部署要等你說要開始               |
-| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                   |
-| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費，[成本估算](BACKUP_COST.md)）                | Owner | 原則同意；CMS 完成後依實際用量再決定   |
+| 項目                                                                                               | 誰    | 狀態                                                       |
+| -------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                                     |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                                     |
+| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                                       |
+| A7. 遷移 0025、0026（單人營運、大額發放與錯誤獎勵回收）                                            | Owner | 已完成（2026-12-11）：共 26 個、安全檢查全部通過           |
+| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                                       |
+| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                                     |
+| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成；本機用 Directus 12.7.0 實測（見 CMS 執行驗證報告） |
+| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                                     |
+| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費）                     |
+| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；正式上線後繼續使用                                 |
+| B2–B4. 三個 Worker、secrets、Workers Builds（部署 token `quizman-build-deploy`，舊 token 已移除）  | Owner | 已完成（2026-12-11）                                       |
+| `quizman-api` 建置失敗（錯誤 10021）：Worker 載入了 Node 專用的遷移工具                            | 開發  | 已修好（2027164），三個建置都成功                          |
+| Worker 經 Hyperdrive 連到資料庫（`/v1/config` 回 `no active content release`）                     | Owner | 已驗證（2026-12-11）                                       |
+| 其餘雲端驗證（見「雲端驗證報告」）                                                                 | 兩邊  | 進行中，多數要等 CMS 發佈內容                              |
+| 大額官方獎勵（時間鎖）與錯誤獎勵回收（[說明](SINGLE_OPERATOR_APPROVALS.md)）                       | 開發  | 已完成；需要遷移 0026（A7）                                |
+| C2.1 CMS 資料庫 `quizman-cms`（東京、Free、Session pooler、Data API 關、自動 RLS）                 | Owner | 已完成（2026-12-11）                                       |
+| C2.2–C2.5、C3：bucket、R2 token、九個 secrets、Cloudflare Access                                   | Owner | 已完成（2026-12-11）                                       |
+| CMS 的 Host、User、Access Team domain、AUD 寫進 `services/cms/wrangler.toml`                       | 開發  | 已完成；部署守門已放行 CMS                                 |
+| **C0. Directus 授權金鑰**（Open Innovation Grant，免費）與 secret `DIRECTUS_LICENSE_KEY`           | Owner | **連接 CMS 建置前必須**                                    |
+| C2.7 連接 `quizman-cms` 的 Workers Builds（開始計費）                                              | Owner | C0 完成後再連接                                            |
+| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                                       |
+| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費，[成本估算](BACKUP_COST.md)）                | Owner | 原則同意；CMS 完成後依實際用量再決定                       |
 
 ## 怎麼產生隨機密碼
 
@@ -184,7 +186,7 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
   Node.js 的遷移與檢查工具，`migrate.ts` 在載入時用了 Workers 沒有的 `import.meta.dirname`，Worker 一啟動就出錯。
   已改成 Worker 只載入 `@ka/db`，Node 工具移到 `@ka/db/tooling`；`tools/deploy/runtime-boundary.mjs` 會擋下 Worker
   再載入 Node 專用的程式，`pnpm runtime:smoke` 會在 workerd 裡實際啟動部署用的 bundle（CI 每次都跑）。
-- 部署 token `quizman-worker-deploy` 的權限不必再加。
+- 部署 token 已整理為 `quizman-build-deploy`（2026-12-11，舊的兩個已移除），權限不必再加。
 
 部署成功後用瀏覽器檢查：
 
@@ -222,12 +224,37 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 
 ---
 
+### CMS 執行驗證報告（2026-12-11）
+
+| 檢查                                                                                     | 結果                                                                        |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `services/cms/wrangler.toml` 的必要設定（部署守門）                                      | 全部填好，守門放行；仍是 Basic、1 個實例、閒置 5 分鐘休眠（測試鎖定）       |
+| `wrangler deploy --dry-run`（實際部署用的 bundle 與容器設定）                            | 通過，容器 `docker.io/directus/directus:12.7.0`                             |
+| CMS Worker 在 workerd 裡啟動（`pnpm runtime:smoke`）                                     | 通過：沒有 Access 憑證回 401，偽造的憑證回 401，都不會啟動容器              |
+| Directus 12.7.0 本機實際啟動（Postgres、擴充從儲存位置載入，模擬 Worker 放進 R2 的檔案） | 啟動、建立管理員、載入 ka-publish 都正常                                    |
+| ka-publish 建立資料表與權限                                                              | **沒有授權金鑰時在第 26 個資料表停下**（collections limit exceeded），見 C0 |
+| 雲端容器                                                                                 | 未部署（等你完成 C0 並連接建置）                                            |
+
 ## C. CMS（Directus）
 
 設計見 [ADR 0019](adr/0019-directus-on-cloudflare-containers.md)：Directus 12.7.0 跑在 Cloudflare Container，Basic
 大小、單一實例、閒置 5 分鐘自動休眠，只能經 Cloudflare Access 進入，資料在獨立的 Supabase 專案 `quizman-cms`，檔案在
 私有 R2 `quizman-cms-media`，**沒有**遊戲資料庫的權限。官方信件、數據分析等背景工作都在 API Worker 的排程裡，不依賴
 CMS：CMS 休眠、故障或重建都不影響玩家。
+
+### C0. Directus 授權金鑰（連接 CMS 建置前必須）
+
+2026-12-11 在本機用和雲端相同的 Directus 12.7.0 實際啟動（見下方「CMS 執行驗證報告」）發現：Directus 12 沒有授權金鑰時
+使用 Core 條件，只允許 **25 個資料表、3 個使用者、5 個 Flow**，而且**不允許任何限制欄位或資料列的權限**。QuizMan 的 CMS
+需要 29 個資料表，六個角色共用到 126 條這類權限，所以沒有金鑰時 CMS 會在建立第 26 個資料表時停下，角色與權限也建立不了。
+
+1. 到 Directus 官網的 [Pricing 頁](https://directus.com/pricing) 申請 **Open Innovation Grant**。官網寫的條件是年營收低於
+   500 萬美元且員工少於 50 人，自架免費、沒有功能限制。申請時填的公司資料由你自己判斷是否符合。
+2. 拿到授權金鑰後，在 `quizman-cms` → **Settings → Variables and Secrets** 加入 Secret `DIRECTUS_LICENSE_KEY`。
+   **不要**貼到聊天，也不要存進 repo。
+3. 沒有這個 secret 時，CMS Worker 會回「CMS settings missing: DIRECTUS_LICENSE_KEY」並且**不會啟動容器**，所以不會產生
+   容器費用。
+4. 若申請沒有通過，先停下來告訴開發用 AI：付費的 Core 方案一樣有上面的限制，要另外評估。
 
 ### C1. 第一次啟動會自動完成的事（不用手動做）
 
@@ -242,7 +269,7 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 
 ### C2. 建立資源與部署
 
-0. 先完成 A7（遷移 0025、0026）。
+0. 先完成 A7（遷移 0025、0026，已完成）與 C0（Directus 授權金鑰）。
 1. **CMS 資料庫**：Supabase → **New project**
    - Name：`quizman-cms`；Region：**Northeast Asia (Tokyo)**；Database password：用密碼管理器產生並保存。
    - 建立前看畫面上的方案說明：如果多一個專案會收費，**先停下來**告訴開發用 AI（Supabase 免費方案每個組織最多 2 個
@@ -272,12 +299,13 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
    | `DIRECTUS_ADMIN_EMAIL`      | 你自己的管理員 email（只在第一次啟動使用；登入成功後刪除這個 secret） |
    | `DIRECTUS_ADMIN_PASSWORD`   | 你自己的管理員密碼（同上；Directus 不會在重啟時用它重設密碼）         |
    | `CMS_DB_SSL_CA`（建議）     | Supabase → Project Settings → Database → SSL 下載的 CA 憑證全文       |
+   | `DIRECTUS_LICENSE_KEY`      | C0 的 Directus 授權金鑰（2026-12-11 新增，第十個 secret）             |
 
 5. Cloudflare Access（C3）先做好，記下 Team domain 與 AUD。
 6. 告訴開發用 AI（都不是秘密）：第 1 步的 Host 與 User、C3 的 Team domain 與 AUD。它寫進 `services/cms/wrangler.toml`
    推上 `main`。這些值填好之前部署守門會拒絕部署，CMS Worker 也會拒絕所有請求。
-   - 目前（2026-12-11）：Host、User 已填，**只差 Team domain 與 AUD**，所以部署守門仍會拒絕部署 CMS。
-7. **（開始計費）** 先在聊天告訴開發用 AI 你要部署了，確認設定都齊了再做：`quizman-cms` → **Settings → Builds →
+   - **已完成（2026-12-11）**：Host、User、Team domain、AUD 都已填入並推上 `main`，部署守門已放行 CMS。
+7. **（開始計費）** C0 的 `DIRECTUS_LICENSE_KEY` 設好之後，先在聊天告訴開發用 AI 你要部署了，確認設定都齊了再做：`quizman-cms` → **Settings → Builds →
    Connect**，欄位與 B4 相同，但 Root directory `services/cms`、watch paths `services/cms/*`、`infra/directus/*`、
    `pnpm-lock.yaml`。第一次建置就會部署容器。費用估算見 [BACKUP_COST.md](BACKUP_COST.md) 的「和 CMS 容器共用內含量」。
 8. 第一次開啟 `https://quizman-cms.xuzijun0201.workers.dev/` 會先經過 Access 登入，然後顯示「CMS 正在啟動」並自動重新整理，
@@ -412,21 +440,21 @@ R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、
 
 價格與免費額度：除 R2 外本次沒有逐一查證，狀態 NOT VERIFIED，請 Owner 在官方網站確認後再決定。
 
-| #   | 服務                                        | 為什麼需要                                                    | 狀態                                    | 會卡住的工作       |
-| --- | ------------------------------------------- | ------------------------------------------------------------- | --------------------------------------- | ------------------ |
-| 1   | GitHub 方案與帳單                           | Actions 目前因帳單問題不執行；私有 repo 的分支保護 API 回 403 | 待 Owner 處理                           | 自動 CI、分支保護  |
-| 2   | Supabase                                    | 登入、遊戲資料庫                                              | `quizman-staging`、`quizman-cms` 已建立 | —                  |
-| 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                              | B1–B5 已完成；C 待做                    | —                  |
-| 4   | Directus 授權                               | 正式上線後營收或帳號數超過免費條件時需要                      | 待決定（T00-08）                        | 正式內容發布       |
-| 5   | RevenueCat                                  | App 內購與退款 webhook                                        | 未見證據                                | IAP sandbox 測試   |
-| 6   | Apple Developer Program + App Store Connect | iOS 建置、內購、Sign in with Apple、Universal Links           | 未見證據                                | iOS 實機、上架     |
-| 7   | Google Play Console                         | Android 上架、內購、App Links                                 | 未見證據                                | Android 上架       |
-| 8   | Expo EAS                                    | 雲端建置 App                                                  | D 部分待做                              | 實機測試           |
-| 9   | 網域                                        | 正式環境的 API、即時對戰、邀請連結網址                        | 封閉測試用 workers.dev 即可；升格前需要 | 正式環境           |
-| 10  | Google Cloud、Meta Developers               | Google、Facebook 登入                                         | 未見證據                                | 真實登入、訪客綁定 |
-| 11  | AdMob                                       | 自願觀看的獎勵廣告，預設關閉                                  | 未見證據                                | 需 Owner 先核准    |
-| 12  | 監控、客服信箱、條款與隱私頁                | 錯誤追蹤、客服、刪帳                                          | 未見證據                                | Beta 前            |
-| 13  | 實機、測試者、題庫審核、合法素材            | 實機測試與正式題庫                                            | 未見證據                                | 實機、正式題庫     |
+| #   | 服務                                        | 為什麼需要                                                                   | 狀態                                    | 會卡住的工作       |
+| --- | ------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- | ------------------ |
+| 1   | GitHub 方案與帳單                           | Actions 目前因帳單問題不執行；私有 repo 的分支保護 API 回 403                | 待 Owner 處理                           | 自動 CI、分支保護  |
+| 2   | Supabase                                    | 登入、遊戲資料庫                                                             | `quizman-staging`、`quizman-cms` 已建立 | —                  |
+| 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                                             | B1–B5 已完成；C 待做                    | —                  |
+| 4   | Directus 授權                               | Directus 12 沒有金鑰時只允許 25 個資料表、3 個使用者，且不允許限制欄位的權限 | 申請 Open Innovation Grant（C0）        | CMS 第一次啟動     |
+| 5   | RevenueCat                                  | App 內購與退款 webhook                                                       | 未見證據                                | IAP sandbox 測試   |
+| 6   | Apple Developer Program + App Store Connect | iOS 建置、內購、Sign in with Apple、Universal Links                          | 未見證據                                | iOS 實機、上架     |
+| 7   | Google Play Console                         | Android 上架、內購、App Links                                                | 未見證據                                | Android 上架       |
+| 8   | Expo EAS                                    | 雲端建置 App                                                                 | D 部分待做                              | 實機測試           |
+| 9   | 網域                                        | 正式環境的 API、即時對戰、邀請連結網址                                       | 封閉測試用 workers.dev 即可；升格前需要 | 正式環境           |
+| 10  | Google Cloud、Meta Developers               | Google、Facebook 登入                                                        | 未見證據                                | 真實登入、訪客綁定 |
+| 11  | AdMob                                       | 自願觀看的獎勵廣告，預設關閉                                                 | 未見證據                                | 需 Owner 先核准    |
+| 12  | 監控、客服信箱、條款與隱私頁                | 錯誤追蹤、客服、刪帳                                                         | 未見證據                                | Beta 前            |
+| 13  | 實機、測試者、題庫審核、合法素材            | 實機測試與正式題庫                                                           | 未見證據                                | 實機、正式題庫     |
 
 ### RevenueCat
 

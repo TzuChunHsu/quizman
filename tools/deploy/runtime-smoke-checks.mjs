@@ -10,7 +10,20 @@ export const SMOKE_SECRETS = {
     MEDIA_SIGNING_SECRET: secret('m'),
   },
   'services/realtime': { SERVICE_SIGNING_SECRET: secret('s'), TICKET_SECRET: secret('t') },
+  'services/cms': {
+    DIRECTUS_KEY: secret('k'),
+    DIRECTUS_SECRET: secret('d'),
+    KA_PUBLISH_SIGNING_SECRET: secret('p'),
+    CMS_DB_PASSWORD: secret('c'),
+    CMS_R2_ACCESS_KEY_ID: secret('a'),
+    CMS_R2_SECRET_ACCESS_KEY: secret('r'),
+    DIRECTUS_LICENSE_KEY: secret('l'),
+  },
 };
+
+// a JWT that looks like an Access token but is signed by nobody: the Worker must refuse it before any container starts
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const FORGED_ACCESS_JWT = `${b64({ alg: 'RS256', kid: 'smoke' })}.${b64({ email: 'smoke@example.com' })}.${'x'.repeat(43)}`;
 
 const json = (body) => {
   try {
@@ -86,6 +99,20 @@ export const CHECKS = {
       path: '/internal/rooms/00000000-0000-4000-8000-000000000000/init',
       init: { method: 'POST', body: '{}', headers: { 'X-KA-Timestamp': '1', 'X-KA-Signature': 'bad' } },
       expect: (s) => (s === 401 || s === 404 ? null : 'expected 401'),
+    },
+  ],
+  // The container itself is not started here (no Docker in Workers Builds or this test); the gate in front of it is.
+  'services/cms': [
+    {
+      name: 'module starts and a request without an Access token is refused (Access settings are read)',
+      path: '/',
+      expect: (s, b) => (s === 401 && /missing Access token/.test(b) ? null : 'expected 401 missing Access token'),
+    },
+    {
+      name: 'a forged Access token is refused',
+      path: '/admin',
+      init: { headers: { 'Cf-Access-Jwt-Assertion': FORGED_ACCESS_JWT } },
+      expect: (s, b) => (s === 401 && /invalid Access token/.test(b) ? null : 'expected 401 invalid Access token'),
     },
   ],
   'apps/invite-web': [

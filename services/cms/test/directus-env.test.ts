@@ -16,6 +16,7 @@ const base: CmsEnv = {
   CMS_R2_ACCESS_KEY_ID: 'r2-key',
   CMS_R2_SECRET_ACCESS_KEY: 'r2-secret',
   KA_PUBLISH_SIGNING_SECRET: long('p'),
+  DIRECTUS_LICENSE_KEY: 'licence-key',
 };
 
 describe('Directus container environment', () => {
@@ -30,6 +31,7 @@ describe('Directus container environment', () => {
       EXTENSIONS_LOCATION: 'r2',
       KA_PUBLISH_REQUIRED_APPROVALS: '1',
       DB_SSL__REJECT_UNAUTHORIZED: 'false',
+      LICENSE_KEY: 'licence-key',
     });
     expect(e).not.toHaveProperty('ADMIN_PASSWORD');
   });
@@ -68,5 +70,10 @@ describe('Directus container environment', () => {
       'DIRECTUS_SECRET (at least 32 characters)',
     ]);
     expect(() => directusEnv({ ...base, KA_API_URL: '' })).toThrow(/KA_API_URL/);
+  });
+
+  it('never starts Directus without its licence key, which the schema and roles need', () => {
+    expect(missingSettings({ ...base, DIRECTUS_LICENSE_KEY: undefined })).toEqual(['DIRECTUS_LICENSE_KEY']);
+    expect(() => directusEnv({ ...base, DIRECTUS_LICENSE_KEY: '' })).toThrow(/DIRECTUS_LICENSE_KEY/);
   });
 });

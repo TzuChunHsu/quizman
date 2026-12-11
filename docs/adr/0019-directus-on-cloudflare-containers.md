@@ -45,5 +45,13 @@ the signed `/internal` API.
   projection, analytics dashboards) catch up when an admin next opens it: they resume from their cursors.
 - The first request after a sleep waits for Directus to start (about a minute on first boot); the Worker shows a
   page that refreshes itself meanwhile.
-- The Directus licence limits found locally (3 seats, collection cap) still apply; T00-08 stays open.
+- Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
+  the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
+  (DEPENDENCY_REVIEW.md, 2026-12-11).
+- Cloudflare now marks the application-wide (`default`) container scheduling as deprecated (wrangler 4.172 warns on
+  every deploy; no end date published, 2026-12-11). The replacement, `durable_object` scheduling, is in public beta,
+  takes images only from Cloudflare's registry (no Docker Hub, so it needs a Docker push that Workers Builds cannot do)
+  and has no `max_instances`. The CMS stays on `default` for now. The Worker already drives the container through the
+  Durable Object container API and keeps one instance by name, and Directus keeps no state in the container or its
+  Durable Object, so a later move to a replacement application loses nothing.
 - Production hosting is not decided by this ADR.

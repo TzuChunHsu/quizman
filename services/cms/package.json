@@ -9,7 +9,8 @@
     "extension:embed": "node scripts/embed-extension.mjs",
     "extension:check": "node scripts/embed-extension.mjs --check",
     "deploy:check": "node scripts/embed-extension.mjs --check && node ../../tools/deploy/deploy.mjs main --dry-run",
-    "deploy:main": "node scripts/embed-extension.mjs && node ../../tools/deploy/deploy.mjs main"
+    "deploy:main": "node scripts/embed-extension.mjs && node ../../tools/deploy/deploy.mjs main",
+    "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main"
   },
   "dependencies": {
     "jose": "6.3.1"
