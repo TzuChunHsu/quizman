@@ -57,7 +57,12 @@ day.
 2–12 players, host-configured question count (10/15/20/30), time limits from an allow-list, optional
 combo/climax and text speed bonus. Lobby TTL 10 min, host transfer after 30 s offline, 30 s reconnect grace,
 3 s countdown and 3 s reveal. The first valid answer per player counts; the server broadcasts `PLAYER_LOCKED` (no
-answer content) and reveals only after all answered or the deadline passed. Optional pressure trial (off by default).
+answer content) and reveals only after all answered or the deadline passed. TEXT rooms put the speed buckets at
+32 %/64 % of the chosen time (`room.textSpeedReferenceMs` = 25 s reference), MC rooms scale from the ranked MC time.
+Optional pressure trial (off by default, `room.pressure.enabled` plus the host's opt-in): 1v1 rooms only; the first
+non-PASS submission of a question, right or wrong, moves the deadline once to
+`min(original, max(start + minElapsedMs, received + remainingMs))` (defaults 12 s and 8 s) and sends
+`DEADLINE_REVISION`; speed buckets keep the original time.
 Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
 
 ## Ranked

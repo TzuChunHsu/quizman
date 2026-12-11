@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 245 keys in 24 groups; 229 statically read; 16 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -105,7 +105,7 @@ Summary: 245 keys in 24 groups; 229 statically read; 16 not read (known gaps). S
 | `room.allowedTimesMs.TEXT_ENTRY` | `[20000,25000,30000,40000]` | array len 1…∞ of  | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
 | `room.defaultTimeMs.MULTIPLE_CHOICE` | `15000` | integer 10000…30000 | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
 | `room.defaultTimeMs.TEXT_ENTRY` | `25000` | integer 20000…40000 | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
-| `room.textSpeedReferenceMs` | `25000` | integer 20000…40000 | ka_config#room | GameOps | rooms created after activation | — | NOT READ (KI-CFG-13) |
+| `room.textSpeedReferenceMs` | `25000` | integer 20000…40000 | ka_config#room | GameOps | rooms created after activation | server: room-core.ts | READ |
 | `room.visibilityDefault` | `"private"` | private / public | ka_config#room | GameOps | rooms created after activation | — | NOT READ (KI-CFG-03) |
 | `room.lobbyTtlMs` | `600000` | integer 60000…1800000 | ka_config#room | GameOps | rooms created after activation | server: matches.ts, room-core.ts | READ |
 | `room.hostTransferMs` | `30000` | integer 10000…120000 | ka_config#room | GameOps | rooms created after activation | server: room-core.ts | READ |

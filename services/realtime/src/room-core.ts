@@ -114,6 +114,8 @@ export interface RoomState {
   qIndex: number;
   qOpenedAt: number;
   qDeadline: number;
+  /** question index whose deadline the pressure trial already shortened (once per question) */
+  pressuredQ?: number;
   phaseEndsAt: number;
   lobbyExpiresAt: number;
   createdAt: number;
@@ -257,7 +259,16 @@ export function createRoomState(p: {
 export function effectiveRules(cfg: GameConfig, s: RoomState): PvpScoringRules {
   const ref = s.settings.answerMode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text;
   if (s.kind === 'RANKED') return { ...ref };
-  const scaled = scaleRules(ref, s.settings.timeLimitMs, s.settings.questionCount);
+  // v1.5 §19.2: TEXT friend rooms put the speed buckets at the same share of the chosen time as ranked TEXT does of
+  // the 25 s reference (8 s / 16 s of 25 s = 32 % / 64 %), not of the 20 s ranked limit (which gave 40 % / 80 %)
+  const scaled =
+    s.settings.answerMode === 'TEXT_ENTRY'
+      ? scaleRules(
+          { ...ref, answerTimeMs: cfg.room.textSpeedReferenceMs },
+          s.settings.timeLimitMs,
+          s.settings.questionCount,
+        )
+      : scaleRules(ref, s.settings.timeLimitMs, s.settings.questionCount);
   return {
     ...scaled,
     speedEnabled: s.settings.answerMode === 'TEXT_ENTRY' ? s.settings.speedEnabled : scaled.speedEnabled,
@@ -635,16 +646,20 @@ export function answer(
   ];
   const active = Object.values(s.players).filter((x) => !x.left && !x.abandoned);
   const lockedCount = active.filter((x) => x.answers[s.qIndex]).length;
-  // pressure trial (rooms only, opt-in): once half the players locked, shorten the remaining time
+  // Pressure trial (v1.5 §19.2): friend rooms only, opt-in, 1v1 only. The first valid non-PASS submission of the
+  // question, right or wrong (correctness must not leak), shortens the deadline once to
+  // min(original, max(start + minElapsedMs, received + remainingMs)). Speed buckets keep the original time.
   const pr = cfg.room.pressure;
   if (
     s.kind === 'ROOM' &&
     s.settings.pressureTrial &&
     pr.enabled &&
-    elapsed >= pr.minElapsedMs &&
-    lockedCount * 2 >= active.length
+    active.length === 2 &&
+    j.kind !== 'PASS' &&
+    s.pressuredQ !== s.qIndex
   ) {
-    const revised = Math.min(s.qDeadline, now + pr.remainingMs);
+    s.pressuredQ = s.qIndex;
+    const revised = Math.min(s.qDeadline, Math.max(s.qOpenedAt + pr.minElapsedMs, now + pr.remainingMs));
     if (revised < s.qDeadline) {
       s.qDeadline = revised;
       s.phaseEndsAt = revised;

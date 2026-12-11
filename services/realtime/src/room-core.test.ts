@@ -5,6 +5,7 @@ import {
   createRoomState,
   disconnect,
   canRenewTicket,
+  effectiveRules,
   emote,
   envelopeSeq,
   join,
@@ -398,5 +399,121 @@ describe('reconnect tickets', () => {
     expect(canRenewTicket(s1, A)).toBe(true);
     const closed = tick(cfg, s1, cfg.matchmaking.acceptWindowMs).state; // no-show → NO_CONTEST, room finished
     expect(canRenewTicket(closed, A)).toBe(false);
+  });
+});
+
+describe('v1.5 friend-room rules (§19.2, KI-RULE-01)', () => {
+  const pcfg: GameConfig = structuredClone(DEFAULT_CONFIG);
+  pcfg.room.pressure = { ...pcfg.room.pressure, enabled: true };
+
+  function textRoom(o: { timeLimitMs?: number; players?: string[]; pressureTrial?: boolean; c?: GameConfig } = {}) {
+    const c = o.c ?? pcfg;
+    const players = o.players ?? [A, B];
+    let s = join(
+      c,
+      createRoomState({
+        roomId: 'r',
+        code: 'ABCDEF',
+        kind: 'ROOM',
+        hostId: A,
+        settings: {
+          answerMode: 'TEXT_ENTRY',
+          topicIds: ['t'],
+          difficulty: 'MIXED',
+          questionCount: 10,
+          timeLimitMs: o.timeLimitMs ?? 20_000,
+          maxPlayers: 12,
+          comboClimax: false,
+          speedEnabled: true,
+          pressureTrial: o.pressureTrial ?? true,
+        },
+        releaseId: 'r1',
+        configHash: 'h',
+        now: 0,
+        cfg: c,
+      }),
+      { userId: A, nickname: 'A' },
+      0,
+    ).state;
+    for (const id of players.slice(1))
+      s = setReady(join(c, s, { userId: id, nickname: id.slice(-1) }, 0).state, id, true).state;
+    s = planLoaded(c, start(c, s, A, MATCH).state, plan(10, 'TEXT_ENTRY'), 0).state;
+    return tick(c, s, c.room.countdownMs).state;
+  }
+  const submit = (text: string, action: 'SUBMIT' | 'PASS' = 'SUBMIT'): Extract<ClientMessage, { type: 'ANSWER' }> => ({
+    v: 1,
+    type: 'ANSWER',
+    requestId: `req-${action}-${text}-xx`,
+    payload: {
+      questionIndex: 0,
+      answerMode: 'TEXT_ENTRY',
+      action,
+      ...(action === 'SUBMIT' ? { answerText: text } : {}),
+    },
+  });
+  const revisions = (out: { type: string }[]) => out.filter((o) => o.type === 'DEADLINE_REVISION');
+
+  it('TEXT rooms put the speed buckets at 32% / 64% of the chosen time', () => {
+    expect(textRoom({ timeLimitMs: 25_000 }).rules!.speedThresholdsMs).toEqual([8_000, 16_000]);
+    expect(textRoom({ timeLimitMs: 20_000 }).rules!.speedThresholdsMs).toEqual([6_400, 12_800]);
+    expect(textRoom({ timeLimitMs: 40_000 }).rules!.speedThresholdsMs).toEqual([12_800, 25_600]);
+    // ranked TEXT keeps 8 s / 16 s of 20 s
+    expect(effectiveRules(cfg, ranked(0)).speedThresholdsMs).toEqual(cfg.pvp.mc.speedThresholdsMs);
+  });
+
+  it('a submission at 3 s cuts a 20 s question to 12 s; at 14 s the original 20 s stays', () => {
+    let s = textRoom();
+    const t0 = s.qOpenedAt;
+    const early = answer(pcfg, s, A, submit('台北'), t0 + 3_000);
+    expect(revisions(early.out)).toEqual([
+      { to: 'all', type: 'DEADLINE_REVISION', payload: { questionIndex: 0, deadlineAt: t0 + 12_000 } },
+    ]);
+    expect(early.state.qDeadline).toBe(t0 + 12_000);
+    s = textRoom();
+    const late = answer(pcfg, s, A, submit('台北'), s.qOpenedAt + 14_000);
+    expect(revisions(late.out)).toEqual([]);
+    expect(late.state.qDeadline).toBe(s.qOpenedAt + 20_000);
+  });
+
+  it('a wrong answer cuts the time too, so the cut never tells the other player it was right', () => {
+    const s = textRoom();
+    const r = answer(pcfg, s, A, submit('高雄'), s.qOpenedAt + 3_000);
+    expect(r.state.players[A]!.answers[0]!.correct).toBe(false);
+    expect(r.state.qDeadline).toBe(s.qOpenedAt + 12_000);
+  });
+
+  it('PASS never cuts the time', () => {
+    const s = textRoom();
+    const r = answer(pcfg, s, A, submit('', 'PASS'), s.qOpenedAt + 3_000);
+    expect(revisions(r.out)).toEqual([]);
+    expect(r.state.qDeadline).toBe(s.qOpenedAt + 20_000);
+  });
+
+  it('the cut keeps the original speed buckets', () => {
+    let s = textRoom();
+    const t0 = s.qOpenedAt;
+    s = answer(pcfg, s, A, submit('台北'), t0 + 3_000).state;
+    const r = answer(pcfg, s, B, submit('台北'), t0 + 11_000);
+    // 11 s < 12.8 s (64 % of the original 20 s) → second bucket, as without the cut
+    expect(r.state.players[B]!.answers[0]!.points).toBe(1000 + pcfg.pvp.text.speedBonuses[1]!);
+  });
+
+  it('only 1v1 rooms that chose the trial, and only when the ruleset enables it', () => {
+    const three = textRoom({ players: [A, B, C] });
+    expect(revisions(answer(pcfg, three, A, submit('台北'), three.qOpenedAt + 3_000).out)).toEqual([]);
+    const notChosen = textRoom({ pressureTrial: false });
+    expect(revisions(answer(pcfg, notChosen, A, submit('台北'), notChosen.qOpenedAt + 3_000).out)).toEqual([]);
+    const off = textRoom({ c: cfg });
+    expect(revisions(answer(cfg, off, A, submit('台北'), off.qOpenedAt + 3_000).out)).toEqual([]);
+  });
+
+  it('a submission after the cut deadline is refused', () => {
+    let s = textRoom();
+    const t0 = s.qOpenedAt;
+    s = answer(pcfg, s, A, submit('台北'), t0 + 3_000).state;
+    expect(() => answer(pcfg, s, B, submit('台北'), t0 + 12_001)).toThrow(RoomError);
+    s = tick(pcfg, s, t0 + 12_000).state;
+    expect(s.phase).toBe('REVEAL');
+    expect(s.players[B]!.answers[0]!.kind).toBe('TIMEOUT');
   });
 });
