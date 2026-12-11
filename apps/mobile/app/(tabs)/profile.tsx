@@ -1,8 +1,9 @@
-/** Profile & settings (plan §05.1): nickname, sound/haptics/motion, privacy, account linking, support, deletion. */
+/** Profile & settings (plan §05.1): record (stats, achievements, milestones), nickname, sound/haptics/motion, privacy, account linking, support, deletion. */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Switch, TextInput } from 'react-native';
 import { Chalk, Chalkboard, ProgressBar, SectionTitle } from '../../src/components/campus';
+import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { Banner, Body, Button, Card, Row, Screen, Title } from '../../src/components/ui';
 import { xpFraction } from '../../src/lib/campus.logic';
 import { useDisplay } from '../../src/state/display';
@@ -60,6 +61,7 @@ export default function Profile() {
           ))}
         </Chalkboard>
       )}
+      {me && <PlayerRecord />}
       <SectionTitle>帳號與設定</SectionTitle>
       <Card>
         <Body>暱稱{me?.nicknameFreeChange ? '（首次免費修改）' : ''}</Body>
