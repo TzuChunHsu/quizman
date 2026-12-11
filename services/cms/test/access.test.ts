@@ -20,7 +20,7 @@ async function setup() {
 }
 
 const req = (token?: string) =>
-  new Request('https://quizman-cms-staging.example.workers.dev/admin', {
+  new Request('https://quizman-cms.example.workers.dev/admin', {
     headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {},
   });
 

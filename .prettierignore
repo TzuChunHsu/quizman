@@ -3,6 +3,7 @@ pnpm-lock.yaml
 apps/mobile/package-lock.json
 docs/CONFIG_REGISTRY.md
 docs/CONFIGURATION_MATRIX.md
+services/cms/src/extension-files.generated.ts
 reports/
 .local-dev/
 

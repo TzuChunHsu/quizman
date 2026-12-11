@@ -1,5 +1,5 @@
 # QuizMan CMS: Directus 12 in a Cloudflare Container behind Cloudflare Access (docs/adr/0019-directus-on-cloudflare-containers.md).
-# Local development keeps using infra/directus/docker-compose.yml; this Worker is only deployed with --env staging.
+# Local development keeps using infra/directus/docker-compose.yml; this Worker is only deployed with --env main.
 name = "quizman-cms-local"
 main = "src/index.ts"
 compatibility_date = "2025-12-01"
@@ -13,45 +13,58 @@ tag = "v1"
 new_sqlite_classes = ["DirectusContainer"]
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Staging. Values marked REPLACE_ are filled in after the Owner creates the resource (docs/OWNER_SETUP_REQUIRED.md);
+# [env.main]: the one main cloud environment's CMS (closed test now, kept as is at promotion; docs/PRODUCTION_PROMOTION.md).
+# Its own database (Supabase project "quizman-cms", never the game database) and its own private bucket
+# "quizman-cms-media" (uploads, and the ka-publish extension that the Worker itself puts there). Players never depend on it: official mail and analytics
+# run in the API's cron, so a sleeping or broken CMS stops editing only.
+# Values marked REPLACE_ are filled in after the Owner creates the resource (docs/OWNER_SETUP_REQUIRED.md);
 # tools/deploy/deploy.mjs refuses to deploy while any remain. None of them is a secret.
-# Secrets (dashboard → Workers & Pages → quizman-cms-staging → Settings → Variables and Secrets → Type: Secret):
+# Secrets (dashboard → Workers & Pages → quizman-cms → Settings → Variables and Secrets → Type: Secret):
 #   DIRECTUS_KEY  DIRECTUS_SECRET  KA_PUBLISH_SIGNING_SECRET (= the API's PUBLISH_SIGNING_SECRET)   each ≥ 32 characters
 #   CMS_DB_PASSWORD  CMS_R2_ACCESS_KEY_ID  CMS_R2_SECRET_ACCESS_KEY
 #   optional: CMS_DB_SSL_CA (Supabase CA certificate), DIRECTUS_ADMIN_EMAIL + DIRECTUS_ADMIN_PASSWORD (first start only)
 # ---------------------------------------------------------------------------------------------------------------------
-[env.staging]
-name = "quizman-cms-staging"
+[env.main]
+name = "quizman-cms"
 workers_dev = true
 preview_urls = false
 
-[env.staging.observability]
+[env.main.observability]
 enabled = true
 
 # Official image from Docker Hub, so no Docker is needed to deploy (Workers Builds has none). The ka-publish
 # extension is loaded from the R2 bucket (EXTENSIONS_LOCATION). infra/directus/Dockerfile bakes it in instead, for
 # when an image registry pipeline exists. Same version as local: directus/directus:12.7.0 (docs/DEPENDENCY_REVIEW.md).
-# Owner decision 2026-12-11: the cheapest size that fits Directus for the staging trial, one instance, no instance kept
-# running. "basic" is 1/4 vCPU, 1 GiB memory. Propose standard-1 only if staging logs show it running out of memory.
-[[env.staging.containers]]
+# Owner decision 2026-12-11: the cheapest size that fits Directus, one instance, no instance kept running. "basic" is
+# 1/4 vCPU, 1 GiB memory. Propose standard-1 only if the logs show it running out of memory.
+[[env.main.containers]]
 class_name = "DirectusContainer"
 image = "docker.io/directus/directus:12.7.0"
 instance_type = "basic"
 max_instances = 1
 
-[[env.staging.durable_objects.bindings]]
+[[env.main.durable_objects.bindings]]
 name = "CMS"
 class_name = "DirectusContainer"
 
-[env.staging.vars]
+# The same private bucket Directus stores uploads in (through its S3 key). The Worker uses this binding only to put
+# the ka-publish hook and schema files (embedded at deploy) under extensions/ka-publish/ before each container start,
+# so nobody uploads extension files by hand (services/cms/src/extension-sync.ts).
+[[env.main.r2_buckets]]
+binding = "CMS_FILES"
+bucket_name = "quizman-cms-media"
+
+[env.main.vars]
+RELEASE_STAGE = "closed-test"
 # minutes without traffic before the container stops (1–60); see services/cms/src/lifecycle.ts
 CMS_IDLE_MINUTES = "5"
-PUBLIC_URL = "https://quizman-cms-staging.xuzijun0201.workers.dev"
+PUBLIC_URL = "https://quizman-cms.xuzijun0201.workers.dev"
 ACCESS_TEAM_DOMAIN = "https://REPLACE_ACCESS_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_ACCESS_AUD"
 R2_ACCOUNT_ID = "c3687fc7ddc377d16e85c8d4d7a633b0"
-CMS_BUCKET = "quizman-cms-staging"
-KA_API_URL = "https://quizman-api-staging.xuzijun0201.workers.dev"
+CMS_BUCKET = "quizman-cms-media"
+KA_API_URL = "https://quizman-api.xuzijun0201.workers.dev"
+# Promotion raises this to 2 (two people approve every release) when there are two content staff.
 KA_PUBLISH_REQUIRED_APPROVALS = "1"
 CMS_DB_HOST = "REPLACE_CMS_DB_HOST"
 CMS_DB_PORT = "5432"

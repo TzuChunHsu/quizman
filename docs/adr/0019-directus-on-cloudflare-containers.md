@@ -12,13 +12,13 @@ the signed `/internal` API.
 
 ## Decision
 
-1. **Cloudflare Containers** run Directus for staging (`services/cms`, Worker `quizman-cms-staging`). One Durable
+1. **Cloudflare Containers** run Directus for staging (`services/cms`, Worker `quizman-cms`; first named `quizman-cms-staging`). One Durable
    Object instance owns one `basic` container (¼ vCPU, 1 GiB), started on the first request and stopped after
    5 minutes without traffic (`CMS_IDLE_MINUTES`). No instance is kept running. Owner decision 2026-12-11: start
    with the cheapest size and propose `standard-1` only if staging shows 1 GiB is not enough. Directus's Node heap
    is capped at 768 MB so a memory problem shows in the logs instead of the container being killed.
 2. **Image:** the official `docker.io/directus/directus:12.7.0`, pulled by Cloudflare, so a deploy needs no Docker.
-   The `ka-publish` hook is loaded from the private R2 bucket `quizman-cms-staging` (`EXTENSIONS_LOCATION`), which
+   The `ka-publish` hook is loaded from the private R2 bucket `quizman-cms-media` (`EXTENSIONS_LOCATION`), which
    also holds uploaded files, because the container's disk does not survive a restart. The hook's `schema/` folder
    (copies of `infra/directus/schema/collections.json` and `dashboards.json`) lets it add missing tables, fields,
    relations and dashboards on every start (`src/setup.js`), so nobody has to run `bootstrap.mjs` from a computer.

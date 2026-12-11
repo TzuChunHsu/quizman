@@ -54,7 +54,7 @@ Mobile 的 `EXPO_PUBLIC_*` 會進入 JavaScript bundle，只放公開設定。�
 
 ## Directus 發布與玩法驗證
 
-啟動時會檢查 Studio 管理員、安裝 collections 並列出實際角色。`infra/directus/schema/roles.json` 是 Owner 待核准的權限矩陣。下列測試透過兩個本機 Administrator 驗證發佈需要獨立簽核，並在驗證後恢復原本的 active release。
+啟動時會檢查 Studio 管理員、安裝 collections 並列出實際角色。六個角色與權限在啟動時依 `infra/directus/schema/access/` 的版本檔自動建立（`roles.json` 是文字說明）。下列測試透過兩個本機 Administrator 驗證發佈需要獨立簽核，並在驗證後恢復原本的 active release。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev.ps1 -VerifyPublish

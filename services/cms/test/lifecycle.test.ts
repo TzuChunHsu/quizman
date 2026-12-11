@@ -31,10 +31,10 @@ describe('container lifecycle', () => {
 describe('Directus memory on a Basic instance', () => {
   it('caps the Node heap below 1 GiB', () => {
     const env = directusEnv({
-      PUBLIC_URL: 'https://quizman-cms-staging.example.workers.dev',
+      PUBLIC_URL: 'https://quizman-cms.example.workers.dev',
       R2_ACCOUNT_ID: 'a'.repeat(32),
-      CMS_BUCKET: 'quizman-cms-staging',
-      KA_API_URL: 'https://quizman-api-staging.example.workers.dev',
+      CMS_BUCKET: 'quizman-cms-media',
+      KA_API_URL: 'https://quizman-api.example.workers.dev',
       CMS_DB_HOST: 'db.example.supabase.co',
       CMS_DB_NAME: 'postgres',
       CMS_DB_USER: 'postgres',

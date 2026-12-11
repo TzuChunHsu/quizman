@@ -10,6 +10,6 @@
     "host": "^12.0.0"
   },
   "scripts": {
-    "test": "node --test src/manifest.test.js src/media.test.js src/analytics.test.js src/setup.test.js src/drafts.test.js src/config.test.js"
+    "test": "node --test src/access.test.js src/manifest.test.js src/media.test.js src/analytics.test.js src/setup.test.js src/drafts.test.js src/config.test.js"
   }
 }

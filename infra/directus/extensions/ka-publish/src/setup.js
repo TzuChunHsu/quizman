@@ -2,7 +2,7 @@
 // infra/directus/schema/*.json. One plan, two runners: the ka-publish hook applies it through Directus services when
 // the CMS container starts (no local computer needed), and scripts/bootstrap.mjs applies it over the REST API for
 // local development. Only adds what is missing and aligns editor meta; it never alters or drops a column, a
-// collection or a dashboard. Roles and permissions stay a manual step (schema/roles.json describes them in words).
+// collection or a dashboard. Roles, policies, permissions and bookmarks are applied separately by access.js from schema/access/*.json.
 
 const META_KEYS = ['required', 'readonly', 'note'];
 

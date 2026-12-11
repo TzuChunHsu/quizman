@@ -1,4 +1,4 @@
-# CI for pull requests and main. No deploy jobs: staging/production deployment is manual and Owner-approved
+# CI for pull requests and main. No deploy jobs: Workers Builds deploys the main environment; after promotion a push only uploads a version and the Owner deploys it
 # (plan T01-08). No production credentials are available to this workflow.
 name: ci
 
@@ -50,7 +50,7 @@ jobs:
         run: git diff --exit-code -- docs/CONFIG_REGISTRY.md docs/CONFIGURATION_MATRIX.md
       - name: SQL-editor migration bundle is up to date
         run: pnpm --filter @ka/db run bundle:check
-      - name: Wrangler configs bundle for staging and production (dry run, no upload)
+      - name: Deploy guard tests and Wrangler dry runs for the main and test environments (no upload)
         run: pnpm deploy:check
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json

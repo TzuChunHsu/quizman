@@ -121,8 +121,8 @@ defects; it is not vulnerability-free.
   (KI-CMS-01). Typed per-key forms would need more collections or an interface
   extension; the free-licence limits seen on the unlicensed 12.7 instance and the licence eligibility are an Owner
   decision (KI-CMS-03). Nothing here works around licence terms.
-- Roles: only `Administrator` exists locally. Independent approval was exercised with a second administrator; the
-  staff policies are not created or negative-tested (KI-CMS-02).
+- Roles: six staff roles and their policies are created on start from the versioned files in `schema/access/`, with
+  positive and negative tests in `access.test.js`; they have not yet run in a deployed container (KI-CMS-02).
 
 ## 6. Ranked fairness
 

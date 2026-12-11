@@ -70,5 +70,5 @@ expired quotes) are pruned by the cron job. Retention periods themselves are an 
 
 ## Backups
 
-Not set up (no hosted DB yet). Required before payments: PITR on the game DB, daily CMS DB dumps, restore drill to an
-isolated environment (T08-06).
+Not set up yet: the hosted game DB is on the Supabase free plan, which has no automatic backups. Options, recovery
+steps and the launch requirement are in [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) (T08-06).

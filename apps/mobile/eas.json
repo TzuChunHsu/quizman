@@ -7,9 +7,13 @@
       "developmentClient": true,
       "distribution": "internal"
     },
-    "staging": {
+    "closed-test": {
       "distribution": "internal",
       "environment": "preview"
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production"
     }
   }
 }

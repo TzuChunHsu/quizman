@@ -7,9 +7,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "dev": "wrangler dev --port 5173",
-    "deploy:staging": "node ../../tools/deploy/deploy.mjs staging",
-    "deploy:check": "node ../../tools/deploy/deploy.mjs staging --dry-run && node ../../tools/deploy/deploy.mjs production --dry-run",
-    "deploy:production": "node ../../tools/deploy/deploy.mjs production"
+    "deploy:check": "node ../../tools/deploy/deploy.mjs main --dry-run && node ../../tools/deploy/deploy.mjs test --dry-run",
+    "deploy:main": "node ../../tools/deploy/deploy.mjs main",
+    "deploy:test": "node ../../tools/deploy/deploy.mjs test"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "4.20260702.1",

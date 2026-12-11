@@ -1,7 +1,7 @@
 // Browser CSV import of draft questions (KI-QB-01, T02A-03). The editor pastes a sheet into ka_question_imports; the
 // API checks it with the authoring validator (POST /internal/question-drafts/check); this file turns the checked
-// questions into CMS rows. Every row is a DRAFT with no reviewer and no verification date: approval stays a named
-// reviewer's step in the CMS. Pure functions only; index.js does the reads and writes.
+// questions into CMS rows. Every row is a DRAFT with no reviewer and no verification date (the fields are left out, so
+// the editor's own permissions, which do not reach them, accept the row): approval stays a named reviewer's step in the CMS. Pure functions only; index.js does the reads and writes.
 import { derivedUuid } from './manifest.js';
 
 export const OPTION_KEYS = ['a', 'b', 'c', 'd'];
@@ -42,8 +42,6 @@ export function planDraftImport(questions, topicIdBySlug, existingPrompts) {
       origin: q.origin ?? 'HUMAN',
       topics: (q.topics ?? []).map((s) => topicIdBySlug.get(s)),
       status: 'draft',
-      verified_at: null,
-      reviewer: null,
     },
     prompt: { type: 'TEXT', text: q.prompt.trim() },
     variants: [

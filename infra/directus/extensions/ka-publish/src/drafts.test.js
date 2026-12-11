@@ -32,8 +32,8 @@ test('a checked sheet becomes draft rows with no reviewer and no verification da
   assert.equal(plan.length, 2);
   const [a, b] = plan;
   assert.equal(a.question.status, 'draft');
-  assert.equal(a.question.verified_at, null);
-  assert.equal(a.question.reviewer, null);
+  assert.equal('verified_at' in a.question, false);
+  assert.equal('reviewer' in a.question, false);
   assert.deepEqual(a.question.topics, ['topic-1']);
   assert.equal(a.question.fact_family_id, factFamilyUuid('water-freezing'));
   assert.equal(b.question.fact_family_id, a.question.fact_family_id); // same family across rows and imports

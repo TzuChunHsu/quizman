@@ -9,9 +9,13 @@ import { DurableObject } from 'cloudflare:workers';
 import { checkAccess } from './access';
 import { directusEnv, missingSettings, type CmsEnv } from './directus-env';
 import { idleMinutes, stopReport } from './lifecycle';
+import { EXTENSION_DIGEST, EXTENSION_FILES } from './extension-files.generated';
+import { syncExtension } from './extension-sync';
 
 export interface Env extends CmsEnv {
   CMS: DurableObjectNamespace<DirectusContainer>;
+  /** The CMS bucket (quizman-cms-media); the Worker puts the ka-publish hook in it before Directus starts. */
+  CMS_FILES?: R2Bucket;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   CMS_IDLE_MINUTES?: string;
@@ -36,6 +40,7 @@ export class DirectusContainer extends DurableObject<Env> {
     if (!c.running) {
       const idle = idleMinutes(this.env.CMS_IDLE_MINUTES);
       const startedAt = Date.now();
+      await this.syncHook();
       c.start({ enableInternet: true, env: directusEnv(this.env) });
       console.log(JSON.stringify({ event: 'cms_container_started', idleMinutes: idle }));
       // one log line per stop, so staging logs show how long after the last request the container really stopped
@@ -56,6 +61,28 @@ export class DirectusContainer extends DurableObject<Env> {
       await new Promise((res) => setTimeout(res, 1000));
     }
     return false;
+  }
+
+  // The hook and schema files that match this deploy, put in R2 before Directus reads them. A failure is logged and
+  // Directus starts with the files already in the bucket, so editing still works; the log says what to check.
+  private async syncHook(): Promise<void> {
+    if (!this.env.CMS_FILES) return;
+    try {
+      const r = await syncExtension(this.env.CMS_FILES, EXTENSION_FILES);
+      console.log(
+        JSON.stringify({
+          event: 'cms_extension_synced',
+          digest: EXTENSION_DIGEST.slice(0, 12),
+          written: r.written.length,
+          removed: r.removed.length,
+          unchanged: r.unchanged,
+        }),
+      );
+    } catch (e) {
+      console.error(
+        JSON.stringify({ event: 'cms_extension_sync_failed', message: String((e as Error)?.message ?? e) }),
+      );
+    }
   }
 
   override async fetch(req: Request): Promise<Response> {

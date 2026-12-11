@@ -3,10 +3,10 @@ import { directusEnv, missingSettings, type CmsEnv } from '../src/directus-env';
 
 const long = (c: string) => c.repeat(40);
 const base: CmsEnv = {
-  PUBLIC_URL: 'https://quizman-cms-staging.example.workers.dev',
+  PUBLIC_URL: 'https://quizman-cms.example.workers.dev',
   R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
-  CMS_BUCKET: 'quizman-cms-staging',
-  KA_API_URL: 'https://quizman-api-staging.example.workers.dev',
+  CMS_BUCKET: 'quizman-cms-media',
+  KA_API_URL: 'https://quizman-api.example.workers.dev',
   CMS_DB_HOST: 'aws-0-ap-northeast-1.pooler.supabase.com',
   CMS_DB_NAME: 'postgres',
   CMS_DB_USER: 'quizman_directus.abcdefghijklmnopqrst',
@@ -32,6 +32,23 @@ describe('Directus container environment', () => {
       DB_SSL__REJECT_UNAUTHORIZED: 'false',
     });
     expect(e).not.toHaveProperty('ADMIN_PASSWORD');
+  });
+
+  it('keeps every piece of CMS state outside the container, so sleep, restart and a new image lose nothing', () => {
+    const e = directusEnv(base);
+    // data in Postgres, files and the hook in R2; nothing on the container disk
+    expect(e.DB_CLIENT).toBe('pg');
+    expect(e).not.toHaveProperty('DB_FILENAME');
+    expect(e.STORAGE_LOCATIONS?.split(',')).toEqual(['r2']);
+    expect(e.STORAGE_R2_DRIVER).toBe('s3');
+    expect(e.EXTENSIONS_LOCATION).toBe('r2');
+    expect(e).not.toHaveProperty('STORAGE_LOCAL_ROOT');
+    expect(e).not.toHaveProperty('CACHE_STORE');
+    // the first administrator only on request, and the access repair stays at its safe default
+    expect(e).not.toHaveProperty('ADMIN_EMAIL');
+    expect(e.KA_ACCESS_REPAIR).toBe('invariants');
+    expect(directusEnv({ ...base, KA_ACCESS_REPAIR: 'everything' }).KA_ACCESS_REPAIR).toBe('invariants');
+    expect(directusEnv({ ...base, KA_ACCESS_REPAIR: 'all' }).KA_ACCESS_REPAIR).toBe('all');
   });
 
   it('verifies the database certificate when the CA is provided', () => {

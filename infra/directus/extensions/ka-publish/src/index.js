@@ -15,8 +15,16 @@ import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
 import { Readable } from 'node:stream';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import {
+  accessRunner,
+  migrationFiles,
+  planAccess,
+  questionLockProblem,
+  readAccessWithServices,
+  reportText,
+} from './access.js';
 
 const CFG_GROUPS = [
   'global',
@@ -80,11 +88,43 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // Adds missing collections, fields, relations and dashboards from schema/*.json (uploaded beside this hook, or
   // mounted there locally), so a fresh CMS needs no local bootstrap run. Never alters or drops anything.
   // KA_SCHEMA_SETUP=false turns it off.
+  // Then the roles, policies, permissions and bookmarks from schema/access/NNNN_*.json (src/access.js): versioned,
+  // safe to run on every start, never creates a user or touches the Administrator. KA_ACCESS_SETUP=false turns it off.
   init('app.after', () => {
     if (String(env.KA_SCHEMA_SETUP ?? 'true') === 'false') return;
     setTimeout(() => {
-      setupTables().catch((e) => logger.error(`ka-publish table setup failed: ${e?.message ?? e}`));
+      setupTables()
+        .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
+        .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
+  });
+
+  // ---------------------------------------------------------------- published question bank stays locked
+  const lockCheck = (collection, parentOf) =>
+    filter(`${collection}.items.create`, async (payload, meta, context) => {
+      if (!context?.accountability?.user || context.accountability.admin) return payload;
+      const schema = context?.schema ?? (await getSchema());
+      const status = await parentOf(payload, (c) => new ItemsService(c, { schema }));
+      const problem = questionLockProblem(status, context.accountability);
+      if (problem) throw refuse(problem);
+      return payload;
+    });
+  const questionStatus = async (id, items) =>
+    id
+      ? ((
+          await items('ka_questions')
+            .readOne(id, { fields: ['status'] })
+            .catch(() => null)
+        )?.status ?? null)
+      : null;
+  lockCheck('ka_prompts', (p, items) => questionStatus(p?.question, items));
+  lockCheck('ka_variants', (p, items) => questionStatus(p?.question, items));
+  lockCheck('ka_options', async (p, items) => {
+    if (!p?.variant) return null;
+    const v = await items('ka_variants')
+      .readOne(p.variant, { fields: ['question'] })
+      .catch(() => null);
+    return questionStatus(v?.question, items);
   });
 
   // ---------------------------------------------------------------- question origin (KI-QB-01)
@@ -212,6 +252,42 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.info(`ka-publish setup ${line}`),
     );
     logger.info(`ka-publish table setup: ${n} changes applied`);
+  }
+
+  async function setupAccess() {
+    const dir = new URL('../schema/access/', import.meta.url);
+    let names;
+    try {
+      names = migrationFiles(await readdir(dir));
+    } catch (e) {
+      if (e?.code === 'ENOENT')
+        return logger.warn('ka-publish access setup skipped: schema/access is not next to the hook');
+      throw e;
+    }
+    const migrations = [];
+    for (const n of names) migrations.push(JSON.parse(await readFile(new URL(n, dir), 'utf8')));
+    const items = async (c) => new ItemsService(c, { schema: await getSchema() });
+    const applied = await (
+      await items('ka_cms_migrations')
+    ).readByQuery({ limit: -1, fields: ['version', 'checksum'] });
+    const current = await readAccessWithServices(services, getSchema);
+    const repair = String(env.KA_ACCESS_REPAIR ?? 'invariants') === 'all' ? 'all' : 'invariants';
+    const { ops, report } = planAccess({ migrations, applied, current, repair });
+    const run = accessRunner(services, getSchema, items);
+    for (const o of ops) await run(o);
+    const text = reportText(report);
+    for (const line of text.split('\n')) logger[report.critical.length ? 'warn' : 'info'](`ka-publish access ${line}`);
+    // keep a row only when something happened, so a quiet restart leaves no noise
+    if (ops.length || report.critical.length || report.warnings.length)
+      await (
+        await items('ka_cms_access_reports')
+      ).createOne({
+        versions: report.versions.join(', '),
+        critical: report.critical.length,
+        warnings: report.warnings.length,
+        changes: ops.length,
+        summary: text,
+      });
   }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
 

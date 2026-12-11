@@ -23,9 +23,18 @@ crons = ["*/1 * * * *"]
 #   MEDIA_SIGNING_SECRET (with var PUBLIC_API_URL: turns on signed /v1/media links)
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Hosted environments (docs/OWNER_SETUP_REQUIRED.md). The top level above is local development only.
-# Deploy with `pnpm run deploy:staging` (Workers Builds runs it on every push to main). Production is never deployed by
-# a build: `deploy:production` refuses to run without the Owner's explicit approval.
+# Hosted environments (docs/OWNER_SETUP_REQUIRED.md, docs/PRODUCTION_PROMOTION.md). The top level above is local
+# development only.
+#
+# [env.main] is the one main cloud environment: a closed test now (RELEASE_STAGE "closed-test", ENVIRONMENT "staging",
+# store events SANDBOX), promoted to production later by changing those three values (and nothing else) with the
+# Owner's approval. No resource is rebuilt at promotion. Workers Builds runs `pnpm run deploy:main` on every push to
+# main: during the closed test it deploys; once RELEASE_STAGE is "public" it only uploads a version, and the Owner
+# deploys that version in the dashboard (tools/deploy/guard.mjs).
+#
+# [env.test] is for testing new features after launch, away from real players: its own Worker names, its own database
+# and buckets. It stays REPLACE_ until it is needed, so it can never be deployed by accident.
+#
 # Values marked REPLACE_ are filled in once the Owner has created the resource; the deploy script refuses to deploy
 # while any remain. Resource IDs and URLs are not secrets. Secrets are set in the dashboard, never in this file.
 #
@@ -36,68 +45,73 @@ crons = ["*/1 * * * *"]
 #   SERVICE_SIGNING_SECRET and TICKET_SECRET must equal the realtime Worker's values in the same environment.
 # ---------------------------------------------------------------------------------------------------------------------
 
-[env.staging]
-name = "quizman-api-staging"
+[env.main]
+name = "quizman-api"
 workers_dev = true
+# Version preview URLs would serve an uploaded, not yet approved version against the real database: keep them off.
 preview_urls = false
 
-[env.staging.observability]
+[env.main.observability]
 enabled = true
 
-[env.staging.vars]
+[env.main.vars]
+# Promotion (docs/PRODUCTION_PROMOTION.md) changes exactly these three: "public", "production", "PRODUCTION".
+RELEASE_STAGE = "closed-test"
 ENVIRONMENT = "staging"
+STORE_ENVIRONMENT = "SANDBOX"
 POOL_GATE = "enforce"
 JWT_ISSUER = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1"
 JWT_AUDIENCE = "authenticated"
 SUPABASE_JWKS_URL = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1/.well-known/jwks.json"
-STORE_ENVIRONMENT = "SANDBOX"
-PUBLIC_API_URL = "https://quizman-api-staging.xuzijun0201.workers.dev"
-REALTIME_PUBLIC_URL = "wss://quizman-realtime-staging.xuzijun0201.workers.dev"
-INVITE_BASE_URL = "https://quizman-invite-staging.xuzijun0201.workers.dev"
+PUBLIC_API_URL = "https://quizman-api.xuzijun0201.workers.dev"
+REALTIME_PUBLIC_URL = "wss://quizman-realtime.xuzijun0201.workers.dev"
+INVITE_BASE_URL = "https://quizman-invite.xuzijun0201.workers.dev"
 
-# Hyperdrive config "quizman-hyperdrive-staging" (caching OFF: every game path is transactional), connecting as
-# quizman_api (migration 0022) to the Supabase quizman-staging database.
-[[env.staging.hyperdrive]]
+# Hyperdrive config "quizman-hyperdrive-staging" (kept under its first name; caching OFF: every game path is
+# transactional), connecting as quizman_api (migration 0022) to the Supabase game database (project ref above).
+[[env.main.hyperdrive]]
 binding = "HYPERDRIVE"
 id = "9cb136d1b2724f50a401c857417c0a97"
 
-# Topic covers and question images (docs/TOPIC_MANAGEMENT.md). Private bucket: only the signed CMS route
-# /internal/media writes to it; players read through short-lived signed /v1/media links.
-[[env.staging.r2_buckets]]
+# Topic covers and question images (docs/TOPIC_MANAGEMENT.md). Private bucket "quizman-media-staging", kept under its
+# first name. Only the signed CMS route /internal/media writes to it; players read through short-lived signed links.
+[[env.main.r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "quizman-media-staging"
 
-[[env.staging.services]]
-binding = "REALTIME"
-service = "quizman-realtime-staging"
-
-[env.production]
-name = "quizman-api"
-workers_dev = false
-preview_urls = false
-
-[env.production.observability]
-enabled = true
-
-[env.production.vars]
-ENVIRONMENT = "production"
-POOL_GATE = "enforce"
-JWT_ISSUER = "https://REPLACE_SUPABASE_PROJECT_REF_PRODUCTION.supabase.co/auth/v1"
-JWT_AUDIENCE = "authenticated"
-SUPABASE_JWKS_URL = "https://REPLACE_SUPABASE_PROJECT_REF_PRODUCTION.supabase.co/auth/v1/.well-known/jwks.json"
-STORE_ENVIRONMENT = "PRODUCTION"
-PUBLIC_API_URL = "https://REPLACE_PRODUCTION_API_HOST"
-REALTIME_PUBLIC_URL = "wss://REPLACE_PRODUCTION_REALTIME_HOST"
-INVITE_BASE_URL = "https://REPLACE_PRODUCTION_INVITE_HOST"
-
-[[env.production.hyperdrive]]
-binding = "HYPERDRIVE"
-id = "REPLACE_HYPERDRIVE_ID_PRODUCTION"
-
-[[env.production.r2_buckets]]
-binding = "MEDIA_BUCKET"
-bucket_name = "quizman-media"
-
-[[env.production.services]]
+[[env.main.services]]
 binding = "REALTIME"
 service = "quizman-realtime"
+
+[env.test]
+name = "quizman-api-test"
+workers_dev = true
+preview_urls = false
+
+[env.test.observability]
+enabled = true
+
+[env.test.vars]
+RELEASE_STAGE = "test"
+ENVIRONMENT = "staging"
+STORE_ENVIRONMENT = "SANDBOX"
+POOL_GATE = "enforce"
+JWT_ISSUER = "https://REPLACE_TEST_SUPABASE_PROJECT_REF.supabase.co/auth/v1"
+JWT_AUDIENCE = "authenticated"
+SUPABASE_JWKS_URL = "https://REPLACE_TEST_SUPABASE_PROJECT_REF.supabase.co/auth/v1/.well-known/jwks.json"
+PUBLIC_API_URL = "https://quizman-api-test.xuzijun0201.workers.dev"
+REALTIME_PUBLIC_URL = "wss://quizman-realtime-test.xuzijun0201.workers.dev"
+INVITE_BASE_URL = "https://quizman-invite-test.xuzijun0201.workers.dev"
+
+# Its own database: never the main Hyperdrive or the main game database.
+[[env.test.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_TEST_HYPERDRIVE_ID"
+
+[[env.test.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "quizman-media-test"
+
+[[env.test.services]]
+binding = "REALTIME"
+service = "quizman-realtime-test"

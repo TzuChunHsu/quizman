@@ -21,7 +21,7 @@
     "db:migrate": "pnpm --filter @ka/db run migrate",
     "db:bundle": "pnpm --filter @ka/db run bundle",
     "db:verify": "pnpm --filter @ka/db run verify",
-    "deploy:check": "pnpm -r --if-present run deploy:check",
+    "deploy:check": "node --test tools/deploy/guard.test.mjs && pnpm -r --if-present run deploy:check",
     "qb:validate": "pnpm --filter @ka/question-bank run validate",
     "qb:import-csv": "pnpm --filter @ka/question-bank run import-csv",
     "qb:export-csv": "pnpm --filter @ka/question-bank run export-csv",

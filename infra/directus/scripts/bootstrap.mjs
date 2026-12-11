@@ -3,7 +3,7 @@
 // script is only for local development.
 // Set DIRECTUS_URL and either DIRECTUS_TOKEN or the local DIRECTUS_ADMIN_EMAIL/DIRECTUS_ADMIN_PASSWORD.
 // Idempotent: existing collections/fields are kept; fields missing from an existing collection are added and the
-// editor meta (required, read-only, note) of existing fields is brought in line. Roles/policies are applied by the Owner per schema/roles.json.
+// editor meta (required, read-only, note) of existing fields is brought in line. Roles/policies are applied by the hook from schema/access/ (see access.js).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { applySetup, planSetup } from '../extensions/ka-publish/src/setup.js';

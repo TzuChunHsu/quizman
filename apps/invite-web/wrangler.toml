@@ -10,28 +10,31 @@ ANDROID_SHA256_FINGERPRINTS = ""
 APP_STORE_URL = ""
 PLAY_STORE_URL = ""
 
-# Hosted environments (docs/OWNER_SETUP_REQUIRED.md). Store links and app ids stay empty until the store listings
-# exist; the page then offers the web fallback only.
-[env.staging]
-name = "quizman-invite-staging"
+# Hosted environments (docs/OWNER_SETUP_REQUIRED.md, docs/PRODUCTION_PROMOTION.md). Store links and app ids stay
+# empty during the closed test, so the page offers the web fallback only and points no one to a store. Promotion
+# fills them in when the store listings exist and sets RELEASE_STAGE to "public".
+[env.main]
+name = "quizman-invite"
 workers_dev = true
 preview_urls = false
 
-[env.staging.vars]
+[env.main.vars]
+RELEASE_STAGE = "closed-test"
 APPLE_APP_IDS = ""
 ANDROID_PACKAGE = ""
 ANDROID_SHA256_FINGERPRINTS = ""
 APP_STORE_URL = ""
 PLAY_STORE_URL = ""
 
-[env.production]
-name = "quizman-invite"
-workers_dev = false
+[env.test]
+name = "quizman-invite-test"
+workers_dev = true
 preview_urls = false
 
-[env.production.vars]
-APPLE_APP_IDS = "REPLACE_APPLE_TEAM_ID.REPLACE_BUNDLE_ID"
-ANDROID_PACKAGE = "REPLACE_ANDROID_PACKAGE"
-ANDROID_SHA256_FINGERPRINTS = "REPLACE_ANDROID_SHA256"
-APP_STORE_URL = "REPLACE_APP_STORE_URL"
-PLAY_STORE_URL = "REPLACE_PLAY_STORE_URL"
+[env.test.vars]
+RELEASE_STAGE = "test"
+APPLE_APP_IDS = ""
+ANDROID_PACKAGE = ""
+ANDROID_SHA256_FINGERPRINTS = ""
+APP_STORE_URL = ""
+PLAY_STORE_URL = ""

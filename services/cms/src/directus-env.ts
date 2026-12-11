@@ -11,6 +11,8 @@ export interface CmsEnv {
   CMS_BUCKET?: string;
   KA_API_URL?: string;
   KA_PUBLISH_REQUIRED_APPROVALS?: string;
+  /** 'all' also puts back hand edits of the managed CMS permissions (default: only safety-rule breaches). */
+  KA_ACCESS_REPAIR?: string;
   CMS_DB_HOST?: string;
   CMS_DB_PORT?: string;
   CMS_DB_NAME?: string;
@@ -87,6 +89,7 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     KA_API_URL: e.KA_API_URL,
     KA_PUBLISH_SIGNING_SECRET: e.KA_PUBLISH_SIGNING_SECRET,
     KA_PUBLISH_REQUIRED_APPROVALS: env.KA_PUBLISH_REQUIRED_APPROVALS || '1',
+    KA_ACCESS_REPAIR: env.KA_ACCESS_REPAIR === 'all' ? 'all' : 'invariants',
   };
   // TLS to Postgres: verified against the Supabase CA when the Owner pastes it, otherwise encrypted but unverified.
   if (env.CMS_DB_SSL_CA) {
@@ -95,7 +98,8 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
   } else {
     out.DB_SSL__REJECT_UNAUTHORIZED = 'false';
   }
-  // only needed for the very first start, which creates the admin user
+  // Only read by Directus's first start on an empty database, which creates the first administrator. Directus never
+  // resets an existing administrator's password from these, so a restart, a wake from sleep or a new image is safe.
   if (env.DIRECTUS_ADMIN_EMAIL && env.DIRECTUS_ADMIN_PASSWORD) {
     out.ADMIN_EMAIL = env.DIRECTUS_ADMIN_EMAIL;
     out.ADMIN_PASSWORD = env.DIRECTUS_ADMIN_PASSWORD;

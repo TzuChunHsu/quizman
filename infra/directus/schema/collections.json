@@ -3644,5 +3644,148 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ka_cms_migrations",
+    "meta": {
+      "note": "CMS 權限遷移紀錄：每列是一個已套用的 infra/directus/schema/access 版本（自動寫入，只能看）。",
+      "icon": "history",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ka_cms_migrations"
+    },
+    "fields": [
+      {
+        "field": "version",
+        "type": "string",
+        "meta": {
+          "readonly": true,
+          "note": "版本號（四位數字）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "length": 16
+        }
+      },
+      {
+        "field": "checksum",
+        "type": "string",
+        "meta": {
+          "readonly": true,
+          "note": "檔案內容的 SHA-256；套用後檔案若被改動，下次啟動會報告並停止套用新版本"
+        },
+        "schema": {
+          "length": 64
+        }
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "applied_at",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_cms_access_reports",
+    "meta": {
+      "note": "每次 CMS 啟動時的角色權限檢查報告：套用了哪些版本、改了什麼、哪些手動修改與安全風險（自動寫入，只能看）。",
+      "icon": "policy",
+      "singleton": false,
+      "group": null,
+      "sort_field": null
+    },
+    "schema": {
+      "name": "ka_cms_access_reports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "integer",
+        "meta": {
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": true
+        }
+      },
+      {
+        "field": "ran_at",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true,
+          "note": "檢查時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "versions",
+        "type": "string",
+        "meta": {
+          "readonly": true,
+          "note": "這次套用的權限版本（空白表示沒有新版本）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "critical",
+        "type": "integer",
+        "meta": {
+          "readonly": true,
+          "note": "嚴重項目數（安全規則被違反；自動管理的已改回）"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "warnings",
+        "type": "integer",
+        "meta": {
+          "readonly": true,
+          "note": "提醒項目數（手動修改，保留不動）"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "changes",
+        "type": "integer",
+        "meta": {
+          "readonly": true,
+          "note": "這次實際變更的項目數"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "summary",
+        "type": "text",
+        "meta": {
+          "readonly": true,
+          "interface": "input-multiline",
+          "note": "完整報告"
+        },
+        "schema": {}
+      }
+    ]
   }
 ]

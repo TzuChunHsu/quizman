@@ -1,5 +1,5 @@
 {
-  "_note": "Directus roles/policies (plan §06 後台角色). Least privilege; no role can edit ops_* projections; nobody edits published releases.",
+  "_note": "Human-readable role matrix. The roles, policies and field-level permissions are created automatically from the versioned files in schema/access/ (ka-publish access.js); change access by adding a new version there, not by editing this file. Directus roles/policies (plan §06 後台角色). Least privilege; no role can edit ops_* projections; nobody edits published releases.",
   "roles": [
     {
       "name": "Owner",
