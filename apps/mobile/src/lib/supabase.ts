@@ -25,7 +25,7 @@ const secureStorage =
         removeItem: (k: string) => SecureStore.deleteItemAsync(k),
       };
 
-export const supabase = createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey, {
+export const supabase = createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseKey, {
   auth: {
     storage: secureStorage,
     autoRefreshToken: true,

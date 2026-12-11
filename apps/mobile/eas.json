@@ -6,6 +6,10 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal"
+    },
+    "staging": {
+      "distribution": "internal",
+      "environment": "preview"
     }
   }
 }

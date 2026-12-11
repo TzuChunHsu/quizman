@@ -63,6 +63,7 @@
     "extra": {
       "apiUrl": "http://127.0.0.1:8787",
       "supabaseUrl": "http://127.0.0.1:54321",
+      "supabasePublishableKey": "",
       "supabaseAnonKey": "PUBLIC_ANON_KEY_PLACEHOLDER",
       "revenuecatAppleKey": "",
       "revenuecatGoogleKey": "",
