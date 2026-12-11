@@ -1,6 +1,7 @@
 // Create the CMS collections (schema/collections.json) and the staff-link field in a fresh Directus.
 // Set DIRECTUS_URL and either DIRECTUS_TOKEN or the local DIRECTUS_ADMIN_EMAIL/DIRECTUS_ADMIN_PASSWORD.
-// Idempotent: existing collections/fields are kept; fields missing from an existing collection are added. Roles/policies are applied by the Owner per schema/roles.json.
+// Idempotent: existing collections/fields are kept; fields missing from an existing collection are added and the
+// editor meta (required, read-only, note) of existing fields is brought in line. Roles/policies are applied by the Owner per schema/roles.json.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -32,11 +33,27 @@ const existing = new Set((await directus('/collections')).map((c) => c.collectio
 for (const c of collections) {
   if (existing.has(c.collection)) {
     // add fields introduced after the collection was first created (never alters or drops existing fields)
-    const have = new Set((await directus(`/fields/${c.collection}`)).map((f) => f.field));
+    const current = await directus(`/fields/${c.collection}`);
+    const have = new Set(current.map((f) => f.field));
     const missing = (c.fields ?? []).filter((f) => !have.has(f.field));
     for (const f of missing) {
       await directus(`/fields/${c.collection}`, 'POST', f);
       console.log(`+ ${c.collection}.${f.field}`);
+    }
+    // editor-facing meta only (required / read-only / note), e.g. ka_media's file columns became system-filled;
+    // the database column itself is never altered here
+    for (const f of c.fields ?? []) {
+      const now = current.find((x) => x.field === f.field)?.meta;
+      if (!now || !f.meta) continue;
+      const patch = Object.fromEntries(
+        ['required', 'readonly', 'note']
+          .filter((k) => k in f.meta && (now[k] ?? null) !== f.meta[k])
+          .map((k) => [k, f.meta[k]]),
+      );
+      if (Object.keys(patch).length) {
+        await directus(`/fields/${c.collection}/${f.field}`, 'PATCH', { meta: patch });
+        console.log(`~ ${c.collection}.${f.field} ${Object.keys(patch).join(', ')}`);
+      }
     }
     console.log(`= ${c.collection}${missing.length ? ` (+${missing.length} fields)` : ''}`);
     continue;

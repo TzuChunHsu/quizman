@@ -30,6 +30,7 @@ export interface EnvBindings {
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: {
     get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+    put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   };
 }
 
@@ -123,6 +124,9 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         async get(key) {
           const o = await env.MEDIA_BUCKET!.get(key);
           return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? 'application/octet-stream' } : null;
+        },
+        async put(key, bytes, contentType) {
+          await env.MEDIA_BUCKET!.put(key, bytes, { httpMetadata: { contentType } });
         },
       }
     : null;

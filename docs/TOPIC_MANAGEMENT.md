@@ -40,8 +40,29 @@ this is tested in `topics.db.test.ts`.
   so a cover is retired by publishing a release without it, never by deleting the file. Deleting the `ka_media` row in
   Directus only affects the next manifest.
 
-**Not built yet (NEW-TOPIC-02):** uploading a picture in Directus and having it cropped, compressed and written to R2.
-Today a `ka_media` row has to be filled in with a file that is already in the bucket. See "Next" below.
+### Uploading a cover (NEW-TOPIC-02)
+
+1. In Directus, create a `ka_media` row: 類型 = 主題封面, upload the original to `source` (JPG, PNG or WebP), write the alt
+   text and the rights record. The 16:9 crop of the original must be at least 640 px wide.
+2. The `ka-publish` hook asks Directus's own asset service (sharp, no extra dependency) for a WebP at 1280×720, or the
+   largest 16:9 size up to that, and a 480×270 thumbnail. It crops around the file's focal point and lowers the quality
+   (82 → 72 → 62) until each file is under 450 KB. Question images (類型 = 題目圖片) keep their ratio and are scaled down to
+   fit 1600 px.
+3. Each file goes to `POST /internal/media`, signed with the CMS publish secret. The API accepts only still WebP up to
+   1 MB and 4096 px, and only from active CONTENT, OPS or OWNER staff (`directus_users.ka_staff_id`). It stores the
+   file as `<sha256>.webp` and writes `media.upload` to `ops.audit_log`. Uploading the same file twice stores it once.
+4. The row gets the key, hash, size and a note (`process_note`, e.g. 「1280×720 WebP，94 KB」, or the reason it failed)
+   and goes back to `pending`. The thumbnail is a second row (類型 = 封面縮圖) linked from `thumb`. It copies the cover's
+   status, alt text and rights record, so approving the cover approves both.
+5. Moving the focal point or cropping in Directus's image editor changes the file. The hook renders every row that
+   uses it again, and those rows return to `pending`.
+6. Point the topic's `cover` at the row. A release takes the explicit `cover_thumb` if set, otherwise the cover's
+   thumbnail, and never a thumbnail without an approved cover.
+
+The hook and its pure parts are in `infra/directus/extensions/ka-publish/src/media.js` (tests in `media.test.js`); the
+API side is `services/api/src/services/media.ts` and `src/lib/webp.ts` (tests in `media.db.test.ts`, `unit.test.ts`).
+It was run end to end against Directus 12.7.0 in Docker and the local API on 2026-12-11: upload, re-render after a
+focal-point change, status mirroring and audit rows.
 
 ## Formats come from the real question pool
 
@@ -106,6 +127,5 @@ guests are not counted. Pass rate is not in the public DTO.
 
 ## Next
 
-1. NEW-TOPIC-02: Directus upload → crop to 16:9 around a focal point → WebP 1280×720 and 480×270 → signed
-   `/internal/media` upload → R2 under the content hash → `ka_media` rows in review.
+1. Owner: R2 bucket, binding and media secret ([OWNER_SETUP_REQUIRED.md](OWNER_SETUP_REQUIRED.md), 媒體).
 2. Analytics (NEW-ANALYTICS-\*): aggregates, admin API, Directus dashboard.

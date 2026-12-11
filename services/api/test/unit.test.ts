@@ -1,8 +1,11 @@
 /** Pure (no-DB) checks: nickname rules, room settings, webhook auth, production environment guards. */
 import { DEFAULT_CONFIG, ApiError } from '@ka/shared';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ConfigError, depsFromEnv } from '../src/env';
+import { webpInfo } from '../src/lib/webp';
 import { verifyWebhookAuth } from '../src/services/iap';
 import { validateRoomSettings } from '../src/services/matches';
 import { validateNickname } from '../src/services/profiles';
@@ -133,5 +136,23 @@ describe('ranked streaks (NEW-PROF-02)', () => {
     expect(streaks([])).toEqual({ current: 0, best: 0 });
     expect(streaks(['WIN', 'WIN', 'DRAW', 'WIN', 'WIN', 'WIN', 'LOSS'])).toEqual({ current: 2, best: 3 });
     expect(streaks(['LOSS', 'WIN'])).toEqual({ current: 0, best: 1 });
+  });
+});
+
+describe('WebP header check (NEW-TOPIC-02 media upload)', () => {
+  const fx = (n: string) => new Uint8Array(readFileSync(join(__dirname, 'fixtures/media', n)));
+  it('reads lossy, lossless and extended still images', () => {
+    expect(webpInfo(fx('cover-lossy.webp'))).toEqual({ width: 1280, height: 720, lossless: false });
+    expect(webpInfo(fx('thumb-lossless.webp'))).toEqual({ width: 480, height: 270, lossless: true });
+    expect(webpInfo(fx('alpha-vp8x.webp'))).toEqual({ width: 640, height: 360, lossless: false });
+  });
+  it('refuses animations, other formats and truncated or padded files', () => {
+    expect(webpInfo(fx('animated.webp'))).toBeNull();
+    expect(webpInfo(fx('not-webp.png'))).toBeNull();
+    const ok = fx('cover-lossy.webp');
+    expect(webpInfo(ok.slice(0, ok.length - 10))).toBeNull();
+    const padded = new Uint8Array(ok.length + 4);
+    padded.set(ok);
+    expect(webpInfo(padded)).toBeNull();
   });
 });

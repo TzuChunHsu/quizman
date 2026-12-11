@@ -1,7 +1,8 @@
-// Directus hook: release publishing, admin-action forwarding, official mail drafts and ops projection pull
-// (plan §06, §07.3, T08-*, NEW-MAIL-*).
+// Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline and the ops
+// projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { approvalProblem, buildManifest, canonicalJson, sha256, signRequest } from './manifest.js';
+import { processMedia, rowFields, sizeNote } from './media.js';
 
 const CFG_GROUPS = [
   'global',
@@ -126,12 +127,15 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
   async function staffIdOf(accountability) {
     const users = await svc('directus_users');
     const me = accountability?.user
-      ? await users.readOne(accountability.user, { fields: ['ka_staff_id'] }).catch(() => null)
+      ? await users.readOne(accountability.user, { fields: ['ka_staff_id'] }).catch((e) => {
+          logger.warn(`ka-publish staff lookup failed: ${e?.message ?? e}`);
+          return null;
+        })
       : null;
     return me?.ka_staff_id ?? null;
   }
 
-  action('ops_admin_requests.items.create', async ({ key, payload, accountability }) => {
+  action('ops_admin_requests.items.create', async ({ key, payload }, { accountability }) => {
     const requests = await svc('ops_admin_requests');
     const staffId = await staffIdOf(accountability);
     if (!staffId) {
@@ -162,7 +166,7 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
     if (String(payload.action).startsWith('mail_')) await syncMail(payload.target_id);
   });
 
-  action('ops_admin_decisions.items.create', async ({ key, payload, accountability }) => {
+  action('ops_admin_decisions.items.create', async ({ key, payload }, { accountability }) => {
     const decisions = await svc('ops_admin_decisions');
     const staffId = await staffIdOf(accountability);
     if (!staffId) {
@@ -237,8 +241,8 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
     );
   }
 
-  action('ka_mail_campaigns.items.create', ({ key, accountability }) => sendDraft(key, accountability));
-  action('ka_mail_campaigns.items.update', async ({ keys, accountability }) => {
+  action('ka_mail_campaigns.items.create', ({ key }, { accountability }) => sendDraft(key, accountability));
+  action('ka_mail_campaigns.items.update', async ({ keys }, { accountability }) => {
     for (const id of keys) await sendDraft(id, accountability);
   });
 
@@ -255,6 +259,82 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
   schedule('*/5 * * * *', async () => {
     const live = await readAll('ka_mail_campaigns', { api_status: { _eq: 'PUBLISHED' } }).catch(() => []);
     for (const m of live.slice(0, 50)) await syncMail(m.id).catch(() => null);
+  });
+
+  // ---------------------------------------------------------------- media pipeline (NEW-TOPIC-02, src/media.js)
+  async function renderWebp(fileId, transformationParams) {
+    const assets = new services.AssetsService({ schema: await getSchema() });
+    const { stream } = await assets.getAsset(fileId, { transformationParams });
+    const chunks = [];
+    for await (const c of stream) chunks.push(c);
+    return Buffer.concat(chunks);
+  }
+
+  async function processRow(id, accountability) {
+    const media = await svc('ka_media');
+    const row = await media.readOne(id);
+    if (!row?.source || row.kind === 'thumb') return;
+    const fail = (msg) => media.updateOne(id, { status: 'pending', process_note: msg }, { emitEvents: false });
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) return fail('這個 CMS 帳號沒有連結 staff id，不能上傳媒體。');
+    const files = new services.FilesService({ schema: await getSchema() });
+    const file = await files.readOne(row.source).catch(() => null);
+    const r = await processMedia({
+      kind: row.kind ?? 'image',
+      file,
+      render: renderWebp,
+      upload: (bytes) =>
+        signedFetch(env, 'POST', '/internal/media', {
+          editedBy: staffId,
+          dataBase64: Buffer.from(bytes).toString('base64'),
+        }),
+    }).catch((e) => ({ error: `處理失敗：${e?.message ?? e}` }));
+    if (r.error) return fail(r.error);
+    const main = r.results.cover ?? r.results.image;
+    await media.updateOne(id, rowFields(main, sizeNote(main)), { emitEvents: false });
+    const t = r.results.thumb;
+    if (!t) return;
+    const thumb = {
+      ...rowFields(t, `${sizeNote(t)}（由封面自動產生，核准狀態跟著封面）`),
+      kind: 'thumb',
+      alt: row.alt,
+      rights_ref: row.rights_ref,
+    };
+    if (row.thumb) await media.updateOne(row.thumb, thumb, { emitEvents: false });
+    else {
+      const thumbId = await media.createOne(thumb, { emitEvents: false });
+      await media.updateOne(id, { thumb: thumbId }, { emitEvents: false });
+    }
+  }
+
+  // a cover's thumbnail is derived from it, so it follows the cover's review status, alt text and rights record
+  async function mirrorThumb(id) {
+    const media = await svc('ka_media');
+    const row = await media.readOne(id);
+    if (row?.thumb)
+      await media.updateOne(
+        row.thumb,
+        { status: row.status, alt: row.alt, rights_ref: row.rights_ref },
+        { emitEvents: false },
+      );
+  }
+
+  const run = (what, p) => p.catch((e) => logger.warn(`ka-publish ${what}: ${e?.message ?? e}`));
+  action('ka_media.items.create', ({ key, payload }, { accountability }) =>
+    payload?.source ? run('media', processRow(key, accountability)) : undefined,
+  );
+  action('ka_media.items.update', async ({ keys, payload }, { accountability }) => {
+    const redo = ['source', 'kind'].some((f) => f in (payload ?? {}));
+    const mirror = ['status', 'alt', 'rights_ref'].some((f) => f in (payload ?? {}));
+    for (const id of keys) {
+      if (redo) await run('media', processRow(id, accountability));
+      if (mirror) await run('media', mirrorThumb(id));
+    }
+  });
+  // moving the focal point or cropping in Directus's image editor changes the file: render the rows that use it again
+  action('files.update', async ({ keys }, { accountability }) => {
+    const rows = await readAll('ka_media', { source: { _in: keys } }).catch(() => []);
+    for (const row of rows) await run('media', processRow(row.id, accountability));
   });
 
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)

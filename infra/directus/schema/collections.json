@@ -711,7 +711,7 @@
   {
     "collection": "ka_media",
     "meta": {
-      "note": "媒體（內容雜湊檔名；alt 不可洩漏答案；需授權紀錄）",
+      "note": "媒體：上傳原圖到 source，系統自動裁成 WebP 並存到媒體庫（內容雜湊檔名）。alt 不可洩漏答案；需授權紀錄；換圖後要重新核准。",
       "singleton": false,
       "icon": "image",
       "group": null
@@ -733,10 +733,75 @@
         }
       },
       {
+        "field": "source",
+        "type": "uuid",
+        "meta": {
+          "interface": "file-image",
+          "special": ["file"],
+          "required": false,
+          "note": "原圖（JPG、PNG 或 WebP）。在檔案的影像編輯器設定焦點或裁切後會自動重新產生。"
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        }
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "主題封面（16:9＋縮圖）",
+                "value": "cover"
+              },
+              {
+                "text": "題目圖片",
+                "value": "image"
+              },
+              {
+                "text": "封面縮圖（自動）",
+                "value": "thumb"
+              }
+            ]
+          },
+          "note": "封面會裁成 16:9 的 1280×720 與 480×270；題目圖片只縮到 1600px 以內。"
+        },
+        "schema": {
+          "default_value": "image"
+        }
+      },
+      {
+        "field": "thumb",
+        "type": "uuid",
+        "meta": {
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "readonly": true,
+          "note": "封面自動產生的縮圖"
+        },
+        "schema": {
+          "foreign_key_table": "ka_media"
+        }
+      },
+      {
+        "field": "process_note",
+        "type": "string",
+        "meta": {
+          "readonly": true,
+          "note": "處理結果或錯誤原因"
+        },
+        "schema": {}
+      },
+      {
         "field": "object_key",
         "type": "string",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },
@@ -744,7 +809,9 @@
         "field": "sha256",
         "type": "string",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },
@@ -752,7 +819,9 @@
         "field": "mime",
         "type": "string",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },
@@ -760,7 +829,9 @@
         "field": "width",
         "type": "integer",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },
@@ -768,7 +839,9 @@
         "field": "height",
         "type": "integer",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },
@@ -776,7 +849,9 @@
         "field": "bytes",
         "type": "integer",
         "meta": {
-          "required": true
+          "required": false,
+          "readonly": true,
+          "note": "由系統填入"
         },
         "schema": {}
       },

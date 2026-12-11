@@ -4,7 +4,7 @@
 
 這份清單只整理程式碼實際用到的服務。開發用 AI 沒有建立任何帳號、沒有付款、沒有部署，也沒有讀過任何正式 secret。
 「是否已有帳號」一欄只寫在 repo 裡看得到的證據；看不到的一律寫「未見證據」，請 Owner 自行確認。
-價格與免費額度：本次沒有逐一查證官方定價頁，所以**不寫任何金額**，狀態為 NOT VERIFIED。請 Owner 在各服務的官方網站確認後再決定方案。
+價格與免費額度：除了 R2（2026-12-11 查過官方定價頁，見下方「媒體」一節）以外，其餘服務本次沒有逐一查證，所以**不寫金額**，狀態為 NOT VERIFIED。請 Owner 在各服務的官方網站確認後再決定方案。
 
 Secret 一律用 `wrangler secret put`、EAS secrets 或各平台的 secret 管理放置，**不要**寫進 repo、聊天或 issue。
 
@@ -82,6 +82,42 @@ Secret 一律用 `wrangler secret put`、EAS secrets 或各平台的 secret 管�
 
 1. 取得網域，指向 `invite-web` Worker。
 2. 設定 `INVITE_BASE_URL`、`APP_STORE_URL`、`PLAY_STORE_URL`。
+
+### 媒體：主題封面與題目圖片（Cloudflare R2 + Directus 儲存）
+
+程式已完成並在本機用 Directus 12.7 實測：編輯在 Directus 上傳原圖 → Directus 依焦點裁成 16:9 WebP（1280×720 與
+480×270）→ 經簽章的 `/internal/media` 交給 API → API 檢查格式、尺寸與上傳者身分後，以內容雜湊檔名寫進 R2。
+Directus **不需要也不會拿到** R2 的金鑰；玩家只能透過短效簽章連結讀圖。細節見 [TOPIC_MANAGEMENT.md](TOPIC_MANAGEMENT.md)。
+
+需要 Owner 做的事：
+
+1. Cloudflare → R2 → 建立 bucket `quizman-media-staging`（之後正式環境另建 `quizman-media-production`），
+   Location 選 Asia-Pacific。**不要**開 public access，也不要綁 r2.dev 網域。
+2. 在 `services/api/wrangler.toml` 取消 `[[env.staging.r2_buckets]]` 那三行的註解（bucket 名稱照上面）。
+3. `wrangler secret put MEDIA_SIGNING_SECRET --env staging`（隨機 32 字元以上），並在 staging vars 加
+   `PUBLIC_API_URL`（API 的公開網址）。
+4. Directus 的**原圖**儲存（二擇一）：
+   - 自架：保留 `STORAGE_LOCATIONS: local`，把 `uploads` volume 納入備份即可，不需額外服務。
+   - 也想放雲端：另建 bucket `quizman-cms-originals`，建立**只限這個 bucket** 的 R2 API token（Object Read & Write），
+     依 Directus 文件設定 `STORAGE_LOCATIONS=r2`、`STORAGE_R2_DRIVER=s3`、`STORAGE_R2_KEY/SECRET/BUCKET/ENDPOINT`。
+     這個 token 不能有遊戲媒體 bucket 的權限。
+5. 每位會上傳圖片的 Directus 帳號，要在使用者資料填 `ka_staff_id`，對應 `ops.staff` 中啟用的 CONTENT、OPS 或
+   OWNER（其他角色會被 API 拒絕）。
+6. 已在用的 Directus 請重跑 `node infra/directus/scripts/bootstrap.mjs`：會新增 `ka_media.source/kind/thumb/process_note`，
+   並把檔案欄位改成系統填入。
+
+費用（Cloudflare 官方 R2 定價頁，2026-12-11 查詢；Standard 儲存）：
+
+| 項目                           | 每月免費額度 | 超過後              |
+| ------------------------------ | ------------ | ------------------- |
+| 儲存                           | 10 GB-month  | US$0.015 / GB-month |
+| Class A（寫入、列出）          | 100 萬次     | US$4.50 / 百萬次    |
+| Class B（讀取）                | 1,000 萬次   | US$0.36 / 百萬次    |
+| 流量（egress，經 Worker 讀取） | 不收費       | 不收費              |
+
+估算：封面＋縮圖約 0.1–0.3 MB／主題，題目圖約 0.1–0.2 MB／張；200 個主題加 5,000 張題目圖約 1 GB，寫入只在上傳時發生，
+讀取有 App 端快取。上線初期預期落在免費額度內，**US$0／月**；但 R2 需要在 Cloudflare 帳號開通付款方式才能啟用，
+媒體讀取也會計入 Workers 的請求數（Workers 定價另計，未查證）。Infrequent Access 儲存沒有免費額度，**不要選**。
 
 ## 其他 Owner 才能提供的東西
 

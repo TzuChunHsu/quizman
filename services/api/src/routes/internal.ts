@@ -22,13 +22,14 @@ import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from 
 import { approveAction, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
 import { campaignStats, upsertDraft } from '../services/mail';
+import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
-const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops', '/internal/mail'];
+const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops', '/internal/mail', '/internal/media'];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
 const RefIdZ = z.union([uuid, z.enum(['ranked:MULTIPLE_CHOICE', 'ranked:TEXT_ENTRY'])]);
@@ -140,6 +141,14 @@ export function internalRoutes() {
         rng: d.rng,
       }),
     );
+  });
+
+  // ------------------------------------------------------------ media upload (CMS, NEW-TOPIC-02)
+  // Directus sends the cropped WebP it made; the API checks it and stores it under its hash. Nothing is published.
+  r.post('/media', async (c) => {
+    const d = c.get('deps');
+    const input = await body(c, z.strictObject({ editedBy: uuid, dataBase64: z.string().min(1) }));
+    return ok(c, await storeMedia(d.sql, d.mediaStore, input));
   });
 
   // ------------------------------------------------------------ official mailbox drafts (CMS)

@@ -21,9 +21,10 @@ export interface RealtimeClient {
   leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
 }
 
-/** Read-only access to approved media objects (R2 in production, in-memory in tests). */
+/** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */
 export interface MediaStore {
   get(key: string): Promise<{ body: ReadableStream | ArrayBuffer | Uint8Array; contentType: string } | null>;
+  put?(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
 }
 
 export interface Secrets {

@@ -6,7 +6,7 @@ import { serve } from '@hono/node-server';
 import { createLocalAuth } from './dev/local-auth';
 import { createApp } from './app';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MediaStore } from './deps';
 import { depsFromEnv, signedRealtimeClient, type EnvBindings } from './env';
@@ -39,6 +39,10 @@ const devMediaStore: MediaStore | null = mediaDir
         if (!existsSync(file)) return null;
         const type = key.endsWith('.webp') ? 'image/webp' : key.endsWith('.png') ? 'image/png' : 'image/jpeg';
         return { body: new Uint8Array(await readFile(file)), contentType: type };
+      },
+      async put(key, bytes) {
+        if (!/^[a-f0-9]{64}\.webp$/.test(key)) throw new Error('bad media key');
+        await writeFile(join(mediaDir, key), bytes);
       },
     }
   : null;

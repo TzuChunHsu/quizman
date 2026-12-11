@@ -137,6 +137,7 @@ export function buildManifest(cms, release) {
     .filter((t) => t.status === 'approved')
     .map((t) => {
       const qIds = new Set(approvedQ.filter((q) => (q.topics ?? []).includes(t.id)).map((q) => q.id));
+      const cover = mediaRef(t.cover);
       const variantIds = cms.variants
         .filter((v) => qIds.has(v.question) && variantIdMap.has(v.id))
         .map((v) => variantIdMap.get(v.id));
@@ -154,8 +155,9 @@ export function buildManifest(cms, release) {
         visibleTo: iso(t.visible_to),
         variantIds,
         // covers are ordinary approved ka_media rows (content-hashed R2 keys, rights record), published with the topic
-        coverMediaVersionId: mediaRef(t.cover),
-        coverThumbMediaVersionId: mediaRef(t.cover_thumb),
+        coverMediaVersionId: cover,
+        // an explicit thumbnail wins; otherwise the one the media pipeline made from the cover (never without a cover)
+        coverThumbMediaVersionId: cover ? mediaRef(t.cover_thumb ?? mediaById.get(t.cover)?.thumb) : undefined,
         featuredRank: t.featured_rank || undefined,
         showPlayCount: t.show_play_count === false ? false : undefined,
         showPassRate: t.show_pass_rate === true ? true : undefined,

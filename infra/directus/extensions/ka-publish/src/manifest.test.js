@@ -184,3 +184,32 @@ test('topic covers are published as approved media; unapproved covers are left o
   assert.equal(t.showPlayCount, false);
   assert.ok(m.media.some((x) => x.mediaVersionId === t.coverMediaVersionId && x.alt === '夜市'));
 });
+
+test('a pipeline thumbnail follows its cover; no thumbnail is published without an approved cover', () => {
+  const row = (id, status, extra = {}) => ({
+    id,
+    object_key: id[0].repeat(64) + '.webp',
+    sha256: id[0].repeat(64),
+    mime: 'image/webp',
+    width: id === 'cov' ? 1280 : 480,
+    height: id === 'cov' ? 720 : 270,
+    bytes: 1000,
+    alt: '捷運',
+    rights_ref: 'own',
+    status,
+    ...extra,
+  });
+  const c = cms();
+  c.media.push(row('cov', 'approved', { kind: 'cover', thumb: 'thb' }), row('thb', 'approved', { kind: 'thumb' }));
+  c.topics[0].cover = 'cov';
+  let t = buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 }).topics[0];
+  assert.equal(t.coverThumbMediaVersionId, derivedUuid('mv', 'thb', 't'.repeat(64)));
+
+  // cover sent back for review → neither the cover nor its thumbnail is published
+  c.media[c.media.length - 2].status = 'pending';
+  const m = buildManifest(c, { release_id: 'r', seq: 2, approvals: [], now: 0 });
+  t = m.topics[0];
+  assert.equal(t.coverMediaVersionId, undefined);
+  assert.equal(t.coverThumbMediaVersionId, undefined);
+  assert.ok(!m.media.some((x) => x.width === 480));
+});
