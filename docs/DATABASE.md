@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 locally; hosted on Supabase (`quizman-staging`). Migrations: `supabase/migrations/0001`–`0022`, applied
+PostgreSQL 16 locally; hosted on Supabase (`quizman-staging`). Migrations: `supabase/migrations/0001`–`0023`, applied
 by `packages/db` (checksummed and forward-only; a modified applied migration aborts). Integration tests create a
 throwaway database per test file and connect as `quizman_api`, the login role that only inherits `ka_api`.
 
@@ -16,13 +16,13 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
 
 ## Roles
 
-| Role                    | Use                                      | Access                                                                                                                                        |
-| ----------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| owner / migrator        | migrations only (short-lived credential) | all                                                                                                                                           |
-| `ka_api`                | API runtime privileges (NOLOGIN group)   | DML on the tables it needs; no DDL; `ops.staff` SELECT only                                                                                   |
-| `quizman_api`           | API login through Hyperdrive (0022)      | member of `ka_api` only; no DDL; statement 15 s, lock 5 s, idle-in-transaction 20 s; password set by the Owner, never in the repo             |
-| `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                                                                                        |
-| `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`; RLS enabled and forced on every table (tested; 0018 fixed four tables added after 0006) |
+| Role                    | Use                                      | Access                                                                                                                                                     |
+| ----------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner / migrator        | migrations only (short-lived credential) | all                                                                                                                                                        |
+| `ka_api`                | API runtime privileges (NOLOGIN group)   | DML on the tables it needs; no DDL; `ops.staff` SELECT only                                                                                                |
+| `quizman_api`           | API login through Hyperdrive (0022)      | member of `ka_api` only; no DDL; statement 15 s, lock 5 s, idle-in-transaction 20 s; password set by the Owner, never in the repo                          |
+| `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                                                                                                     |
+| `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`, `analytics`; RLS enabled and forced on every table (tested; 0018 fixed four tables added after 0006) |
 
 ## Schemas and main tables
 
@@ -49,6 +49,10 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
 - **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
   `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
   `support_requests`, `rate_limits`, `staff`.
+- **analytics** (migration 0023, see [ANALYTICS_METRICS.md](ANALYTICS_METRICS.md)): `topic_runs` (one fact per ended
+  topic run, Asia/Taipei `day`), `topic_answers` (one per opened question), `topic_daily` (rollup without synthetic
+  and excluded runs), `exclusions` (test, cheating and voided accounts or runs; revoked, never deleted) and
+  `job_state` (cursor). Built from the game tables by the scheduled job; readable by the API role only.
 
 ## Integrity rules enforced in the database
 

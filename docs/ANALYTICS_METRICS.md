@@ -1,0 +1,167 @@
+# Topic analytics: metrics, sources and rules
+
+Owner addendum 2026-12-11 ([specification](specifications/OWNER_ADDENDUM_2026-12-11_TOPICS_ANALYTICS.md)), §5–8
+and §10. Code: `services/api/src/services/analytics.ts` (job and queries), migration `0023_topic_analytics.sql`,
+signed CMS routes in `services/api/src/routes/internal.ts`, and the Directus projection in
+`infra/directus/extensions/ka-publish/src/analytics.js`. Tests: `services/api/test/analytics.db.test.ts` (real
+PostgreSQL) and `infra/directus/extensions/ka-publish/src/analytics.test.js`.
+
+## Where the numbers come from
+
+Only server records that the game already keeps to settle a run are used: `game.solo_runs`,
+`game.solo_question_plan`, `game.solo_answers`, `economy.entry_spends`, `game.topic_rewards`, `game.topic_progress`
+and `game.reports`. The app sends no tracking events and there is no third-party analytics SDK, so there is nothing
+new to consent to. The analytics tables hold user ids only (no nickname, e-mail or address), live in their own
+`analytics` schema with RLS forced, and are readable only by the API role. Directus never reads them directly; it
+calls the HMAC-signed `/internal/analytics/*` routes with the publish secret, like every other CMS call
+(AGENTS.md invariant 5).
+
+### Facts
+
+A job copies every **ended** topic run (state `FINISHED` or `CANCELLED`) into `analytics.topic_runs`, one row per
+run, and every question the run **opened** into `analytics.topic_answers`, one row per question. A run that is still
+being played is not counted anywhere until it ends.
+
+| Fact column        | Meaning                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `day`              | Asia/Taipei calendar date of the run's **start** (timestamps stay in UTC)                  |
+| `outcome`          | `COMPLETED` (all questions done), `ABANDONED` (idle, session limit, quit), `CANCELLED`     |
+| `passed`           | Completed with at least 1 star: the same rule that pays the first-clear reward             |
+| `three_star`       | Completed with 3 stars                                                                     |
+| `attempt_no`       | 1 + the player's earlier non-cancelled runs of the same topic, answer mode and difficulty  |
+| `topic_attempt_no` | 1 + the player's earlier non-cancelled runs of the topic (first-time vs returning)         |
+| `credits_spent`    | Entry credits actually kept: 0 when the entry was refunded                                 |
+| `reward_coins`     | Coins paid by the topic reward for this run                                                |
+| `guest`            | The account was a guest when the fact was built                                            |
+| `synthetic`        | The run showed a question whose licence or reviewer is `synthetic`, `placeholder` or `tbd` |
+
+### The job
+
+`runAnalyticsJob` runs from the API's scheduled task every 5 minutes (`analyticsDue`) and does at most five batches
+of 2,000 runs, so a backlog never blocks the scheduler.
+
+1. **Catch-up**: runs ended after the stored cursor (`analytics.job_state`), oldest first.
+2. **Late pass**: runs that ended in the last 15 minutes but are missing from the facts. A run can be finished with
+   a time slightly in the past (answer deadline, idle sweep), which the cursor would otherwise skip.
+3. **Corrections**: runs whose entry was refunded after the fact was built get rebuilt, so credits spent drop to 0.
+
+Every step is `INSERT … ON CONFLICT DO UPDATE`, under an advisory lock, and rebuilds the daily rollup
+(`analytics.topic_daily`) only for the days and topics it touched. Running it twice changes nothing.
+
+- **Backfill**: `POST /internal/analytics/backfill` (OPS or OWNER, audited) resets the cursor to a day; the next
+  runs of the job rebuild everything after it.
+- **Reconciliation**: every day at 03:10 Asia/Taipei the job counts the ended topic runs of each of the last three
+  days in the game tables and in the facts, and rebuilds the facts and the rollup of any day where they differ.
+  `GET /internal/analytics/reconcile?from&to` shows the same check without repairing.
+
+## Who is counted
+
+| Case                                | Treatment                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| Synthetic or placeholder content    | Left out. Shown only with `includeSynthetic=true`, which the API refuses on staging and prod |
+| Test account                        | Left out after an approved `analytics_exclude` action with reason `TEST_ACCOUNT`             |
+| Cheating account or run             | Left out after an approved `analytics_exclude` action (`USER` or `RUN`, reason `CHEATING`)   |
+| Voided run                          | `analytics_exclude` with kind `RUN`, reason `VOIDED`                                         |
+| Taking an exclusion back            | `analytics_include`: the rows count again from the next query; nothing is deleted            |
+| Deleted account                     | Its past runs still count in totals (no personal data is kept in the facts)                  |
+| Guest                               | Counted, and can be filtered (guests may play formal Classic only, so few guest topic runs)  |
+| Guest who links an account          | Same user id before and after, so counted once                                               |
+| Cancelled run (before first reveal) | Not a start, not an attempt. Shown only in its own `cancelled` count                         |
+
+Exclusions are admin actions (request → approval by someone else → execute → audit, AGENTS.md invariant 7). They
+are stored in `analytics.exclusions` and applied at query time and in the rollup, so they are reversible.
+
+## Metrics
+
+All counts are over the filtered runs in the range, except cancelled runs, which are counted on their own. A rate
+is returned as `{ rate, num, den }`; `rate` is `null` when `den` is below the minimum sample, and the CMS shows
+「樣本不足」 instead of a percentage.
+
+| Metric                  | Formula                                                                                   | Minimum    |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ---------- |
+| Players                 | distinct user ids with a non-cancelled run (exact, never a sum of daily counts)           |            |
+| First-time players      | distinct players with a run whose `topic_attempt_no = 1` in the range                     |            |
+| Started                 | non-cancelled runs                                                                        |            |
+| Completed               | runs with outcome `COMPLETED`                                                             |            |
+| Passed / failed         | completed with ≥ 1 star / completed with 0 stars                                          |            |
+| Abandoned               | runs with outcome `ABANDONED` (idle timeout, session limit, quit)                         |            |
+| Completion rate         | completed ÷ started                                                                       | 20 runs    |
+| Pass rate               | passed ÷ completed                                                                        | 20 runs    |
+| Player pass rate        | distinct players with a pass ÷ players                                                    | 10 players |
+| First-attempt pass rate | passed with `attempt_no = 1` ÷ completed with `attempt_no = 1`                            | 20 runs    |
+| Three-star rate         | three-star runs ÷ completed                                                               | 20 runs    |
+| Abandon rate            | abandoned ÷ started                                                                       | 20 runs    |
+| Accuracy                | correct ÷ answered; a timeout or a text-entry pass counts as answered and not correct     | 30 answers |
+| Image accuracy          | the same, over questions whose prompt is an image                                         | 30 answers |
+| Timeout rate            | timeouts ÷ answered                                                                       | 30 answers |
+| Average answer time     | mean `elapsed_ms` of real answers (an option or a text); timeouts and passes are left out |            |
+| Average session time    | mean (finished − started) of non-cancelled runs                                           |            |
+| Attempts to first pass  | mean `attempt_no` of each player's first pass of a tier, for first passes in the range    |            |
+| Multiple choice share   | multiple-choice runs ÷ started (text entry share likewise)                                | 20 runs    |
+| Credits spent           | sum of kept entry credits (refunds subtracted)                                            |            |
+| Reward coins            | sum of topic reward coins paid                                                            |            |
+| Mastery players         | players who hold 3 stars on all three difficulties of an answer mode, now                 |            |
+| Question reports        | player reports on the topic's questions created in the range                              |            |
+
+Grouping: every query returns one row for all topics together (`topicId` null, players counted once across topics),
+one per topic, and one per topic and answer mode, topic and difficulty, and topic, mode and difficulty. Filters:
+range (up to 400 days per report), topic, answer mode, difficulty, prompt media type, guest or registered,
+first-time or returning, release.
+
+### Days, weeks and months
+
+Facts are dated by the Asia/Taipei date the run started. A run started at 23:58 and finished at 00:03 belongs to
+the first day. Weekly and monthly trends group by the Taipei week (Monday first) and month. Distinct players are
+always counted from the facts for the whole range, so a player who played on three days is one player for the
+week.
+
+### Questions
+
+`questionMetrics` (per answer variant, so text entry and multiple choice are separate) reports exposure (opened),
+answered, correct, wrong, timeouts, passes, accuracy, average answer time, the spread of options picked, reports and
+the last review time, with flags:
+
+| Flag                  | Rule (only once accuracy has 30 answers)                                         |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `LOW_ACCURACY`        | accuracy below 30 %                                                              |
+| `EASY_TOO_HARD`       | an EASY question with accuracy below 50 %                                        |
+| `HARD_TOO_EASY`       | a HARD question with accuracy above 95 %                                         |
+| `MANY_TIMEOUTS`       | more than 25 % of answers timed out                                              |
+| `STRONG_WRONG_OPTION` | one wrong option has over 40 % of 30+ picks and more picks than the right option |
+| `REPORTED`            | 3 or more reports in the range                                                   |
+
+Flags are a reading list for the content team. Nothing changes a question automatically: a fix goes through the
+normal draft → review → release flow. The response includes the correct option id, so it is served only on the
+signed admin routes and shown only to roles that already see answers in the CMS (see `roles.json`
+`analyticsRule`). Players never receive it before reveal (invariant 3).
+
+## In Directus
+
+The hook (`ka-publish`) keeps four read-only collections in step:
+
+- `ana_topic_stats`: every metric for the windows D7, D30, D90 and all time, per topic, answer mode and difficulty,
+  plus pool readiness (tiers with enough approved questions). Topics nobody played still get a row (cold topics).
+  Synced every 10 minutes.
+- `ana_topic_trend`: daily players, starts, completions, passes and credits for the last 90 days, overall and per
+  topic.
+- `ana_question_stats`: question rows for D30 and D90, synced hourly, linked to `ka_questions` for drill-down.
+- `ana_reports`: a staff member picks a range and filters and saves; the hook fetches the report and attaches
+  three CSV files (topics, trend, questions). CSV cells that start with `=`, `+`, `-` or `@` are quoted so a
+  spreadsheet does not run them as formulas.
+
+The Insights dashboard 「主題營運分析」 (`infra/directus/schema/dashboards.json`) shows the totals, the trend, the
+pass-rate and player rankings, high-abandon and cold topics, readiness and the flagged questions. From a topic row
+the editor opens the topic (`ka_topics`, which lists its analytics and question analytics) and from there each
+question. Links point only at topics and questions this CMS holds; the name and id columns always keep the value.
+
+## Public numbers
+
+Players see only the topic's player count, from `publicTopics` in `services/api/src/services/topics.ts`, when the
+topic's `showPlayCount` is on and at least 10 players have played it (excluded accounts left out). Pass rates stay
+admin-only; `showPassRate` exists in the manifest but the app does not show it until the Owner approves that policy.
+
+## Cost
+
+Everything runs inside the existing PostgreSQL and the existing scheduled task: no new service, queue or paid
+resource. A 90-day dashboard query over 60,000 runs takes about half a second in the test suite. The Directus sync
+makes one snapshot call every 10 minutes and one call per played topic per hour.

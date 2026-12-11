@@ -1,7 +1,7 @@
 # Topic management, covers and discovery
 
 Owner addendum 2026-12-11 ([specification](specifications/OWNER_ADDENDUM_2026-12-11_TOPICS_ANALYTICS.md)), §1–4, §9, §11.
-Analytics (§5–8, §10) is a separate slice; see the NEW-ANALYTICS rows in
+Analytics (§5–8, §10) is described in [ANALYTICS_METRICS.md](ANALYTICS_METRICS.md); status in the NEW-ANALYTICS rows of
 [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md).
 
 ## What a topic carries
