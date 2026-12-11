@@ -1,12 +1,19 @@
-/** 對戰 tab: ranked (per-mode schedule), friend rooms and leaderboards. Queueing itself happens on /ranked. */
+/**
+ * 對戰 tab (運動會): the player's ranked standing, one entry per ranked queue with its opening hours, friend rooms
+ * and leaderboards. Queueing itself happens on /ranked; rooms are created or joined on /room.
+ */
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Chalk, Chalkboard, SectionTitle } from '../../src/components/campus';
-import { Body, Button, Card, Screen } from '../../src/components/ui';
-import { scheduleText } from '../../src/lib/remote-config.logic';
+import { SectionTitle } from '../../src/components/campus';
+import { MenuGroup, MenuRow, Tag } from '../../src/components/game';
+import { Icon } from '../../src/components/icons';
+import { Banner, Button, Screen } from '../../src/components/ui';
+import { queueOpenNow, scheduleText } from '../../src/lib/remote-config.logic';
+import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { colors, font, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../../src/theme';
 
 const TIER: Record<string, string> = {
   BRONZE: '銅',
@@ -19,69 +26,164 @@ const TIER: Record<string, string> = {
   LEGEND: '傳奇',
 };
 
+const MODES: AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
+const BLURB: Record<AnswerMode, string> = {
+  MULTIPLE_CHOICE: '四選一，越快答對加分越多。',
+  TEXT_ENTRY: '自己打出答案，可以跳過；別名、注音轉換與繁簡寫法都算。',
+};
+
+/** re-render once a minute so the open/closed hint follows the clock */
+function useMinute() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
 export default function Battle() {
   const router = useRouter();
   const d = useDisplay((x) => x.display);
   const me = useSession((s) => s.me);
   const guest = !!me?.isGuest;
+  const now = useMinute();
+
   return (
     <Screen edges={[]}>
-      <Chalkboard title="對戰教室" subtitle="同時出題、伺服器計時；同分為和局，不以毫秒分勝負。">
-        {me?.ratings.length ? (
-          <View style={styles.ratingRow}>
-            {me.ratings.map((r) => (
-              <Chalk key={r.answerMode} yellow>
-                {d.ui.answerModeLabels[r.answerMode]} {r.rating}（{TIER[r.tier] ?? r.tier}）
-              </Chalk>
-            ))}
-          </View>
-        ) : (
-          <Chalk>{guest ? '綁定帳號後即可參加排位賽。' : '本季尚未參加排位。'}</Chalk>
-        )}
-      </Chalkboard>
+      <View style={styles.field}>
+        <View style={styles.fieldHead}>
+          <Icon name="flag" size={18} color={palette.chalk} />
+          <Text style={styles.fieldTitle}>本季排位</Text>
+        </View>
+        <View style={styles.ratings}>
+          {MODES.map((m) => {
+            const r = me?.ratings.find((x) => x.answerMode === m);
+            return (
+              <View key={m} style={[styles.rating, m === 'TEXT_ENTRY' && styles.ratingWhite]}>
+                <Text style={[styles.ratingMode, m === 'TEXT_ENTRY' && { color: palette.inkSoft }]}>
+                  {d.ui.answerModeLabels[m]}
+                </Text>
+                <Text style={[styles.ratingNum, m === 'TEXT_ENTRY' && { color: palette.navy }]}>
+                  {r ? r.rating : '—'}
+                </Text>
+                <Text style={[styles.ratingNote, m === 'TEXT_ENTRY' && { color: palette.inkSoft }]}>
+                  {r ? `${TIER[r.tier] ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+        <Text style={styles.fieldNote}>同時出題、伺服器計時；同分就是和局，不比毫秒。</Text>
+      </View>
+      {guest && (
+        <Banner
+          kind="info"
+          text="訪客可以開好友房和朋友玩；排位賽要先綁定帳號。"
+          action={{ label: '去綁定', onPress: () => router.push('/settings') }}
+        />
+      )}
 
       <SectionTitle>排位賽</SectionTitle>
-      {(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((m) => (
-        <Card key={m}>
-          <View style={styles.modeHead}>
-            <Text style={styles.modeTitle}>{d.ui.answerModeLabels[m]}排位</Text>
-            <Text style={styles.schedule}>🕘 {scheduleText(d.rankedSchedule[m])}</Text>
+      {MODES.map((m) => {
+        const open = queueOpenNow(d.rankedSchedule[m], now);
+        return (
+          <View key={m} style={styles.lane}>
+            <View
+              style={[styles.laneBand, { backgroundColor: m === 'MULTIPLE_CHOICE' ? palette.teamRed : palette.navy }]}
+            />
+            <View style={{ flex: 1, gap: space.xs }}>
+              <View style={styles.laneHead}>
+                <Text style={styles.laneTitle}>{d.ui.answerModeLabels[m]}排位</Text>
+                <Tag text={open ? '開放中' : '休息中'} tone={open ? 'green' : 'navy'} />
+              </View>
+              <Text style={styles.laneBody}>{BLURB[m]}兩種排位各自計分、各自排行。</Text>
+              <View style={styles.laneTime}>
+                <Icon name="clock" size={14} color={palette.inkSoft} />
+                <Text style={styles.laneTimeText}>{scheduleText(d.rankedSchedule[m])}</Text>
+              </View>
+              <Button
+                label={guest ? '綁定帳號後開放' : open ? '進入排位' : '查看開放時間'}
+                kind="secondary"
+                icon={open && !guest ? 'chevron' : undefined}
+                compact
+                disabled={guest}
+                onPress={() => router.push({ pathname: '/ranked', params: { mode: m } })}
+              />
+            </View>
           </View>
-          <Body muted>
-            {m === 'MULTIPLE_CHOICE' ? '四選一，越快答對加分越多。' : '輸入答案，可略過；別名與繁簡寫法皆可。'}
-            兩種排位各自計分、各自排行。
-          </Body>
-          <Button
-            label={guest ? '綁定帳號後開放' : '進入排位'}
-            disabled={guest}
-            onPress={() => router.push({ pathname: '/ranked', params: { mode: m } })}
-          />
-        </Card>
-      ))}
+        );
+      })}
 
       <SectionTitle>好友房</SectionTitle>
-      <Card>
-        <Body>開房邀請 2–12 位朋友，同一局固定一種作答方式；不計排位積分。</Body>
-        <Button label="開房／輸入房號" onPress={() => router.push('/room')} />
-      </Card>
+      <View style={styles.lane}>
+        <View style={[styles.laneBand, { backgroundColor: palette.corgiDeep }]} />
+        <View style={{ flex: 1, gap: space.xs }}>
+          <Text style={styles.laneTitle}>和朋友一起考</Text>
+          <Text style={styles.laneBody}>2–{d.room.maxPlayers} 人，同一局固定一種作答方式，不計排位積分。</Text>
+          <Button label="開房或輸入房號" kind="secondary" icon="users" compact onPress={() => router.push('/room')} />
+        </View>
+      </View>
 
-      <SectionTitle>排行榜</SectionTitle>
-      <Card onPress={() => router.push('/leaderboard')} label="排行榜">
-        <Body>排位、經典與主題排行（訪客不列入排行）</Body>
-      </Card>
+      <SectionTitle>榜單</SectionTitle>
+      <MenuGroup>
+        <MenuRow
+          first
+          icon="trophy"
+          label="排行榜"
+          value="排位、經典、主題"
+          onPress={() => router.push('/leaderboard')}
+        />
+      </MenuGroup>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  ratingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
-  modeHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+  field: {
+    backgroundColor: palette.navy,
+    borderRadius: radius.lg,
+    padding: space.md,
     gap: space.sm,
+    borderBottomWidth: lip.md,
+    borderBottomColor: palette.navyDeep,
   },
-  modeTitle: { fontSize: font.title - 2, fontWeight: '800', color: colors.ink },
-  schedule: { fontSize: font.small, color: colors.inkMuted },
+  fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  fieldTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  ratings: { flexDirection: 'row', gap: space.sm },
+  rating: {
+    flex: 1,
+    backgroundColor: palette.teamRed,
+    borderRadius: radius.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  ratingWhite: { backgroundColor: palette.teamWhite },
+  ratingMode: { color: palette.buzzerSoft, fontSize: font.small, fontWeight: '800' },
+  ratingNum: {
+    color: palette.white,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.display - 6,
+    fontVariant: ['tabular-nums'],
+  },
+  ratingNote: { color: palette.buzzerSoft, fontSize: font.caption, fontWeight: '700' },
+  fieldNote: { color: palette.navySoft, fontSize: font.small },
+  lane: {
+    flexDirection: 'row',
+    gap: space.md,
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    padding: space.md,
+    paddingLeft: space.md + 6,
+    overflow: 'hidden',
+  },
+  laneBand: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 8 },
+  laneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  laneTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+  laneBody: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+  laneTime: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  laneTimeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
 });

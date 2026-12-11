@@ -1,11 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Mascot } from '../src/components/campus';
+import { Segmented } from '../src/components/game';
+import { Icon } from '../src/components/icons';
+import { Banner, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText } from '../src/lib/api';
 import { apiErrorText } from '../src/lib/errors.logic';
 import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
 import { renewalIsFinal } from '../src/lib/ws.logic';
+import { queueOpenNow, scheduleText } from '../src/lib/remote-config.logic';
+import { DISPLAY_FONT, font, palette, radius, space } from '../src/theme';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 
@@ -17,6 +23,7 @@ interface Admission {
 
 export default function Ranked() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -130,31 +137,79 @@ export default function Ranked() {
     }
   };
 
+  const open = queueOpenNow(schedule[mode], Date.now());
   return (
-    <Screen>
-      <Title>排位賽</Title>
-      <Body muted>同分為和局；中途離開視為落敗。每題同時出題，以伺服器時間計分。</Body>
+    <Screen
+      footer={
+        searching ? (
+          <Button label="取消配對" kind="secondary" icon="close" onPress={cancel} busy={busy} />
+        ) : (
+          <Button label={open ? '開始配對' : '目前不開放'} icon="buzzer" onPress={join} busy={busy} disabled={!open} />
+        )
+      }
+    >
       {err && <Banner kind="error" text={err} />}
       {searching ? (
-        <Card>
-          <Body>{info}</Body>
-          <Button label="取消配對" kind="secondary" onPress={cancel} busy={busy} />
-        </Card>
+        <View style={styles.search} accessibilityLiveRegion="polite">
+          <Mascot size={88} mood="think" />
+          <Text style={styles.searchTitle}>正在找實力相近的對手</Text>
+          <Text style={styles.searchBody}>{info}</Text>
+          <Text style={styles.searchHint}>配對成功會自動進場；離開這頁前記得取消。</Text>
+        </View>
       ) : (
-        <Card>
-          <Button
-            label={`${labels.MULTIPLE_CHOICE}${mode === 'MULTIPLE_CHOICE' ? ' ✓' : ''}`}
-            kind={mode === 'MULTIPLE_CHOICE' ? 'primary' : 'secondary'}
-            onPress={() => setMode('MULTIPLE_CHOICE')}
+        <>
+          <View style={styles.rules}>
+            <Text style={styles.rulesTitle}>排位規則</Text>
+            {[
+              '一對一，同時出題、伺服器計時',
+              '同分為和局，不比毫秒',
+              '中途離開視為落敗',
+              '選擇題與打字快答各自計分、各自排行',
+            ].map((l) => (
+              <View key={l} style={styles.ruleRow}>
+                <Icon name="check" size={16} color={palette.chalk} strokeWidth={3} />
+                <Text style={styles.ruleText}>{l}</Text>
+              </View>
+            ))}
+          </View>
+          <Segmented
+            label="作答方式"
+            options={[
+              { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
+              { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+            ]}
+            value={mode}
+            onChange={setMode}
           />
-          <Button
-            label={`${labels.TEXT_ENTRY}${mode === 'TEXT_ENTRY' ? ' ✓' : ''}`}
-            kind={mode === 'TEXT_ENTRY' ? 'primary' : 'secondary'}
-            onPress={() => setMode('TEXT_ENTRY')}
-          />
-          <Button label="開始配對" onPress={join} busy={busy} />
-        </Card>
+          <View style={styles.time}>
+            <Icon name="clock" size={16} color={palette.inkSoft} />
+            <Text style={styles.timeText}>
+              {labels[mode]}排位：{scheduleText(schedule[mode])}
+              {open ? '' : '，現在休息中'}
+            </Text>
+          </View>
+        </>
       )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  rules: {
+    backgroundColor: palette.board,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: space.xs + 2,
+    borderWidth: 4,
+    borderColor: palette.boardDeep,
+  },
+  rulesTitle: { color: palette.boardText, fontFamily: DISPLAY_FONT, fontSize: font.lead, marginBottom: 2 },
+  ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  timeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700', flex: 1 },
+  search: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
+  searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.navy, textAlign: 'center' },
+  searchBody: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
+  searchHint: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+});

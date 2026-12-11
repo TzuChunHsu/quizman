@@ -46,25 +46,30 @@ async function settle(page) {
     console.log('shot', name);
   };
 
+  const login = async (pg, who) => {
+    await pg.goto(base + '/welcome');
+    await settle(pg);
+    const email = pg.getByPlaceholder('電子郵件');
+    if (await email.count()) {
+      await email.fill(who);
+      await pg.getByPlaceholder('密碼').fill(env.PLAYER_PASSWORD);
+      await pg.getByRole('button', { name: '登入' }).click();
+      await pg.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }).catch(() => undefined);
+    }
+    // dismiss a first-launch overlay if one is shown
+    for (const name of ['略過', '稍後再說', '知道了']) {
+      const b = pg.getByRole('button', { name });
+      if (await b.count())
+        await b
+          .first()
+          .click()
+          .catch(() => undefined);
+    }
+  };
   await page.goto(base + '/welcome');
   await settle(page);
   await shot('00-welcome');
-  const email = page.getByPlaceholder('電子郵件');
-  if (await email.count()) {
-    await email.fill('player1@local.test');
-    await page.getByPlaceholder('密碼').fill(env.PLAYER_PASSWORD);
-    await page.getByRole('button', { name: '登入' }).click();
-    await page.waitForURL((u) => !u.pathname.startsWith('/welcome'), { timeout: 15000 }).catch(() => undefined);
-  }
-  // dismiss a first-launch overlay if one is shown
-  for (const name of ['略過', '稍後再說', '知道了']) {
-    const b = page.getByRole('button', { name });
-    if (await b.count())
-      await b
-        .first()
-        .click()
-        .catch(() => undefined);
-  }
+  await login(page, 'player1@local.test');
   const tour = [
     ['01-home', '/'],
     ['02-topics', '/topics'],
@@ -99,6 +104,12 @@ async function settle(page) {
   try {
     await page.goto(base + '/classic');
     await settle(page);
+    const start = page.getByRole('button', { name: '用選擇題開考' }).first();
+    if (await start.isDisabled()) {
+      // out of play credits (they regenerate on the server's schedule); balances are never edited for screenshots
+      await shot('20-classic-no-credits');
+      throw new Error('no play credits left; skipped the classic run');
+    }
     await click('用選擇題開考');
     if (await has('回到那場考試')) {
       // a run from an earlier tour is still open: the refusal now offers the way back
@@ -137,6 +148,79 @@ async function settle(page) {
   } catch (e) {
     console.log('classic flow stopped:', String(e).split('\n')[0]);
     await shot('2x-classic-flow-stopped');
+  }
+
+  // a friend room with two players (needs the realtime service: scripts/dev-linux.sh up)
+  if (!process.argv.includes('--no-room')) {
+    const ctx2 = await browser.newContext({
+      ...device,
+      deviceScaleFactor: 2,
+      locale: 'zh-TW',
+      timezoneId: 'Asia/Taipei',
+    });
+    const p2 = await ctx2.newPage();
+    p2.on('pageerror', (e) => errors.push('p2: ' + String(e)));
+    const shot2 = async (name) => {
+      await settle(p2);
+      await p2.screenshot({ path: join(outDir, `${name}.png`) });
+      console.log('shot', name);
+    };
+    const btn = (pg, name) => pg.getByRole('button', { name, exact: false }).first();
+    const answerOn = async (pg, correct) => {
+      const re = correct ? /^選項 [A-D]：A\d+$/ : /^選項 [A-D]：[BCD]\d+$/;
+      const b = pg.getByRole('button', { name: re }).first();
+      if (await b.count()) await b.click().catch(() => undefined);
+    };
+    try {
+      await page.goto(base + '/room');
+      await settle(page);
+      await shot('30-room-setup');
+      await btn(page, '測試主題 1').click();
+      await btn(page, '開房').click();
+      const codeEl = page.getByLabel(/^房號 [A-Z0-9 ]+$/).first();
+      await codeEl.waitFor({ timeout: 15000 });
+      const code = (await codeEl.getAttribute('aria-label')).replace(/^房號 /, '').replace(/ /g, '');
+      await login(p2, 'player2@local.test');
+      await p2.goto(base + '/room');
+      await settle(p2);
+      await p2.getByLabel(/^房號，/).fill(code);
+      await btn(p2, '加入').click();
+      await btn(p2, '我準備好了').waitFor({ timeout: 15000 });
+      await shot2('31-room-lobby-guest');
+      await btn(p2, '我準備好了').click();
+      await page.waitForTimeout(800);
+      await shot('32-room-lobby-host');
+      await btn(page, '開始比賽').click();
+      await page
+        .getByRole('button', { name: /^選項 [A-D]：/ })
+        .first()
+        .waitFor({ timeout: 20000 });
+      await shot('33-match-question');
+      await answerOn(page, true);
+      await page.waitForTimeout(400);
+      await shot('34-match-locked');
+      await answerOn(p2, false);
+      await page
+        .getByText('解析')
+        .or(page.getByRole('button', { name: /送出表情/ }))
+        .first()
+        .waitFor({ timeout: 20000 });
+      await shot('35-match-reveal');
+      for (let i = 0; i < 60; i++) {
+        if (await page.getByText('成績公布').count()) break;
+        await answerOn(page, i % 3 !== 0);
+        await answerOn(p2, i % 2 === 0);
+        await page.waitForTimeout(1000);
+      }
+      await page.getByText('成績公布').first().waitFor({ timeout: 30000 });
+      await page.waitForTimeout(1500);
+      await shot('36-match-end');
+      await shot2('37-match-end-guest');
+    } catch (e) {
+      console.log('room flow stopped:', String(e).split('\n')[0]);
+      await shot('3x-room-flow-stopped');
+      await shot2('3x-room-flow-stopped-p2');
+    }
   }
   if (errors.length) console.log('page errors:\n' + errors.join('\n'));
   await browser.close();

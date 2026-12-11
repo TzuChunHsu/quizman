@@ -4,8 +4,10 @@
  */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Chip, EmptyView, ErrorView, LoadingView, SectionTitle } from '../src/components/campus';
-import { Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
+import { Segmented, Tag } from '../src/components/game';
+import { Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import {
   matchResult,
@@ -19,6 +21,7 @@ import {
   type RankedSeasonView,
 } from '../src/lib/history.logic';
 import { useDisplay } from '../src/state/display';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
 
 type Tab = 'SOLO' | 'MATCH';
 const PAGE = 20;
@@ -52,59 +55,74 @@ export default function History() {
 
   return (
     <Screen>
-      <Row>
-        <Chip label="單人" selected={tab === 'SOLO'} onPress={() => setTab('SOLO')} />
-        <Chip label="對戰" selected={tab === 'MATCH'} onPress={() => setTab('MATCH')} />
-      </Row>
+      <Segmented
+        label="紀錄類別"
+        options={[
+          { value: 'SOLO' as Tab, label: '單人' },
+          { value: 'MATCH' as Tab, label: '對戰' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'MATCH' && ranked.data && ranked.data.seasons.length > 0 && (
         <>
           <SectionTitle>排位賽季</SectionTitle>
           {orderSeasons(ranked.data.seasons).map((s) => (
-            <Card key={`${s.seasonId}:${s.answerMode}`}>
-              <Title>
-                {s.seasonName}・{labels[s.answerMode]}
-                {s.current ? '（本季）' : ''}
-              </Title>
-              <Body>
-                積分 {s.rating}・最高 {s.peakRating}・{s.games} 場
-              </Body>
-              <Body muted>{rankedLine(s)}</Body>
-            </Card>
+            <View key={`${s.seasonId}:${s.answerMode}`} style={styles.season}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.seasonName}>
+                  {s.seasonName}・{labels[s.answerMode]}
+                </Text>
+                <Text style={styles.seasonLine}>{rankedLine(s)}</Text>
+              </View>
+              {s.current ? <Tag text="本季" tone="corgi" /> : null}
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.seasonNum}>{s.rating}</Text>
+                <Text style={styles.seasonLine}>
+                  最高 {s.peakRating}・{s.games} 場
+                </Text>
+              </View>
+            </View>
           ))}
         </>
       )}
 
       <SectionTitle>{tab === 'SOLO' ? '單人紀錄' : '對戰紀錄'}</SectionTitle>
       {pages.isLoading ? (
-        <LoadingView />
+        <SkeletonRows rows={4} />
       ) : pages.error ? (
         <ErrorView text={errorText(pages.error)} onRetry={() => void pages.refetch()} />
       ) : empty ? (
         <EmptyView
-          text={tab === 'SOLO' ? '還沒有單人紀錄。玩一場經典闖關或主題考試吧。' : '還沒有對戰紀錄。'}
-          glyph="🗂️"
+          text={tab === 'SOLO' ? '還沒有單人紀錄。玩一場經典闖關或主題考試吧。' : '還沒有對戰紀錄。開個好友房試試？'}
         />
       ) : (
         <>
-          {tab === 'SOLO'
-            ? runs.map((r) => (
-                <Card key={r.run_id}>
-                  <Title>{runTitle(r, labels, topicName(r.topic_id))}</Title>
-                  <Body>{runResult(r)}</Body>
-                  <Body muted>{whenText(r.ended_at ?? r.started_at)}</Body>
-                </Card>
-              ))
-            : matches.map((m) => (
-                <Card key={m.match_id}>
-                  <Title>{matchTitle(m, labels)}</Title>
-                  <Body>{matchResult(m)}</Body>
-                  <Body muted>{whenText(m.ended_at)}</Body>
-                </Card>
-              ))}
+          <View style={styles.book}>
+            {tab === 'SOLO'
+              ? runs.map((r, i) => (
+                  <Entry
+                    key={r.run_id}
+                    first={i === 0}
+                    when={whenText(r.ended_at ?? r.started_at)}
+                    title={runTitle(r, labels, topicName(r.topic_id))}
+                    result={runResult(r)}
+                  />
+                ))
+              : matches.map((m, i) => (
+                  <Entry
+                    key={m.match_id}
+                    first={i === 0}
+                    when={whenText(m.ended_at)}
+                    title={matchTitle(m, labels)}
+                    result={matchResult(m)}
+                  />
+                ))}
+          </View>
           {pages.hasNextPage && (
             <Button
-              label="載入更多"
+              label="載入更早的紀錄"
               kind="secondary"
               busy={pages.isFetchingNextPage}
               onPress={() => void pages.fetchNextPage()}
@@ -115,3 +133,54 @@ export default function History() {
     </Screen>
   );
 }
+
+/** One line in the record book: when on the margin, what was played, how it ended. */
+function Entry({ when, title, result, first }: { when: string; title: string; result: string; first: boolean }) {
+  return (
+    <View style={[styles.entry, !first && styles.rule]} accessible accessibilityLabel={`${when}，${title}，${result}`}>
+      <Text style={styles.when}>{when}</Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.result}>{result}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  season: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    padding: space.md,
+  },
+  seasonName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+  seasonLine: { color: palette.inkSoft, fontSize: font.small },
+  seasonNum: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.title },
+  book: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    overflow: 'hidden',
+  },
+  entry: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2, paddingRight: space.md },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  when: {
+    width: 84,
+    paddingLeft: space.md,
+    color: palette.buzzerDeep,
+    fontSize: font.caption,
+    fontWeight: '700',
+    borderRightWidth: 1.5,
+    borderRightColor: palette.buzzerSoft,
+  },
+  title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+  result: { color: palette.inkSoft, fontSize: font.small },
+});

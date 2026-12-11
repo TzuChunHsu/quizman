@@ -4,12 +4,15 @@
  * correctness), fixed rules shown before the first question, final-question multiplier badge, emotes that the
  * player can mute per opponent.
  */
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chalk, Chalkboard, MultiplierBadge, PaperSheet, RedStamp } from '../../src/components/campus';
+import { ErrorView, LoadingView, MultiplierBadge, PaperSheet, SectionTitle } from '../../src/components/campus';
+import { VsBanner } from '../../src/components/game';
+import { RoomCode, ScoreStrip, SeatChart, Standings } from '../../src/components/match';
 import { QuestionView } from '../../src/components/QuestionView';
-import { Banner, Body, Button, Row, Screen, Title } from '../../src/components/ui';
+import { Certificate } from '../../src/components/results';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, multiplierLabel, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api } from '../../src/lib/api';
@@ -20,7 +23,7 @@ import { roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import { colors, font, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../../src/theme';
 import { shareInvite } from '../room';
 
 interface Lobby {
@@ -192,192 +195,269 @@ export default function MatchScreen() {
     return (lobby?.players ?? []).map((p) => ({ ...p, total: totals.get(p.userId) ?? p.total }));
   }, [reveal, lobby]);
 
-  if (!ticket) return <Screen>{<Banner kind="error" text="連線資訊已過期，請重新加入。" />}</Screen>;
+  if (!ticket)
+    return (
+      <Screen>
+        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.replace('/battle')} />
+      </Screen>
+    );
 
   const mult =
     rules && question
       ? multiplierLabel(climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex))
       : null;
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
+  const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
+  const ranked = lobby?.kind === 'RANKED';
+  const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
+  const myReady = !!lobby?.players.find((p) => p.userId === me?.userId)?.ready;
+
+  const connection =
+    status === 'closed' && !end ? (
+      <Banner kind="error" text="連線已結束，無法回到這一局。" action={{ label: '回首頁', onPress: leave }} />
+    ) : status !== 'open' && status !== 'closed' ? (
+      <Banner kind="warn" text={status === 'reconnecting' ? '重新連線中…作答不會遺失。' : '連線中…'} />
+    ) : null;
+
+  if (end)
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: ranked ? '排位結果' : '成績公布' }} />
+        <Certificate
+          heading={end.status === 'COMPLETED' ? '成績公布' : end.status === 'NO_CONTEST' ? '本場不計' : '比賽中止'}
+          stamp={
+            end.status !== 'COMPLETED' ? '不計' : allTied ? '和局' : myRank !== undefined ? `第 ${myRank} 名` : '完賽'
+          }
+          big={String(myTotal)}
+          unit="分"
+          outcome={
+            end.status !== 'COMPLETED'
+              ? 'neutral'
+              : allTied
+                ? 'draw'
+                : myRank === 1
+                  ? 'win'
+                  : ranked
+                    ? 'lose'
+                    : 'neutral'
+          }
+          stats={[
+            { label: '名次', value: myRank !== undefined ? `${myRank}` : '—' },
+            { label: '參賽', value: `${end.standings.length} 人` },
+          ]}
+          rewards={[]}
+          emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
+          note={allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
+        >
+          <Standings rows={end.standings} meId={me?.userId} />
+          <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
+          <Button label="回首頁" kind="secondary" icon="school" onPress={() => router.replace('/')} />
+        </Certificate>
+      </Screen>
+    );
+
+  if (question)
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
+        {connection}
+        {err && <Banner kind="error" text={err} />}
+        <ScoreStrip players={board} meId={me?.userId} answered={lockedIds} revealed={!!reveal} />
+        {(mult || (locked && !reveal)) && (
+          <View style={styles.statusRow}>
+            <MultiplierBadge label={mult} />
+            {locked && !reveal ? <Text style={styles.waiting}>已交卷，等其他人作答…</Text> : null}
+          </View>
+        )}
+        <QuestionView
+          question={question}
+          locked={locked}
+          reveal={
+            reveal
+              ? ({
+                  correctOptionId: reveal.correctOptionId,
+                  officialAnswer: reveal.officialAnswer,
+                  explanation: '',
+                  source: { text: '', url: null },
+                } satisfies Reveal)
+              : null
+          }
+          graded={reveal ? (reveal.results.find((r) => r.userId === me?.userId)?.correct ?? null) : null}
+          myOptionId={myOption}
+          onAnswerOption={(id) => {
+            setMyOption(id);
+            cue('lock');
+            sock.current?.send('ANSWER', {
+              questionIndex: question.questionIndex,
+              answerMode: 'MULTIPLE_CHOICE',
+              optionId: id,
+            });
+          }}
+          onAnswerText={(text, pass) => {
+            cue('lock');
+            sock.current?.send('ANSWER', {
+              questionIndex: question.questionIndex,
+              answerMode: 'TEXT_ENTRY',
+              action: pass ? 'PASS' : 'SUBMIT',
+              ...(pass ? {} : { answerText: text }),
+            });
+          }}
+        />
+        {reveal && (
+          <View style={styles.emotes} accessibilityLabel="送出表情">
+            {Object.entries(EMOTES).map(([id, e]) => (
+              <Pressable
+                key={id}
+                onPress={() => sock.current?.send('EMOTE', { emoteId: id })}
+                accessibilityRole="button"
+                accessibilityLabel={`送出表情 ${EMOTE_NAMES[id] ?? id}`}
+                style={({ pressed }) => [styles.emote, pressed && { transform: [{ scale: 0.92 }] }]}
+              >
+                <Text style={styles.emoteText}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {emote && (
+          <View style={styles.toast} accessibilityLiveRegion="polite">
+            <Text style={styles.toastText}>{emote}</Text>
+          </View>
+        )}
+      </Screen>
+    );
+
+  const footer = lobby ? (
+    <>
+      {lobby.kind === 'ROOM' && isHost && (
+        <Button
+          label="開始比賽"
+          icon="buzzer"
+          onPress={() => sock.current?.send('START', {})}
+          accessibilityHint="至少兩人，且其他人都已準備"
+        />
+      )}
+      {lobby.kind === 'ROOM' && !isHost && (
+        <Button
+          label={myReady ? '取消準備' : '我準備好了'}
+          kind={myReady ? 'secondary' : 'primary'}
+          icon={myReady ? 'close' : 'check'}
+          onPress={() => sock.current?.send('READY', { ready: !myReady })}
+        />
+      )}
+      <Button label={ranked ? '離開配對' : '離開房間'} kind="quiet" onPress={leave} />
+    </>
+  ) : undefined;
 
   return (
-    <Screen>
-      {status === 'closed' && !end ? (
-        <>
-          <Banner kind="error" text="連線已結束，無法回到這一局。" />
-          <Button label="回首頁" kind="secondary" onPress={leave} />
-        </>
-      ) : status !== 'open' && status !== 'closed' ? (
-        <Banner text={status === 'reconnecting' ? '重新連線中…' : '連線中…'} />
-      ) : null}
+    <Screen footer={footer}>
+      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
+      {connection}
       {err && <Banner kind="error" text={err} />}
-      {emote && <Banner text={emote} />}
-      {end ? (
+      {!lobby && status === 'open' && <LoadingView text="正在進入教室…" />}
+      {lobby?.kind === 'ROOM' && (
+        <View style={styles.door}>
+          <Text style={styles.doorLabel}>房號</Text>
+          <RoomCode code={lobby.code ?? ticket.code ?? '------'} />
+          {ticket.code && ticket.inviteUrl ? (
+            <Button
+              label="傳邀請給朋友"
+              kind="secondary"
+              icon="share"
+              compact
+              onPress={() => void shareInvite(ticket.code!, ticket.inviteUrl!)}
+            />
+          ) : (
+            <Text style={styles.doorNote}>把房號念給朋友，從「對戰 → 好友房」輸入就能加入。</Text>
+          )}
+        </View>
+      )}
+      {ranked && lobby && (
+        <VsBanner
+          left={<Text style={styles.vsName}>{lobby.players[0]?.nickname ?? '…'}</Text>}
+          right={
+            <Text style={[styles.vsName, { color: palette.ink }]}>{lobby.players[1]?.nickname ?? '等待對手'}</Text>
+          }
+          caption="雙方連線後自動開始"
+        />
+      )}
+      {rules && (
         <PaperSheet>
-          <View style={styles.endHead}>
-            <Title>
-              {end.status === 'COMPLETED' ? '成績公布' : end.status === 'NO_CONTEST' ? '本場不計' : '比賽中止'}
-            </Title>
-            {end.status === 'COMPLETED' && myRank !== undefined && (
-              <RedStamp text={`第 ${myRank} 名`} size={font.body + 2} />
-            )}
-          </View>
-          {end.standings.map((s) => (
-            <View key={s.userId} style={styles.standing}>
-              <Text style={[styles.rank, s.rank === 1 && { color: colors.red }]}>{s.rank}</Text>
-              <Text style={styles.standingName}>
-                {s.nickname}
-                {s.userId === me?.userId ? '（你）' : ''}
-              </Text>
-              <Text style={styles.standingScore}>{s.total}</Text>
-            </View>
+          <Text style={styles.rulesTitle}>本局規則</Text>
+          {matchRulesLines(rules).map((l) => (
+            <Body key={l}>・{l}</Body>
           ))}
-          {end.standings.length > 1 && end.standings.every((s) => s.rank === 1) && <Body muted>同分和局。</Body>}
-          <Button label="離開" onPress={() => router.replace('/')} />
         </PaperSheet>
-      ) : question ? (
+      )}
+      {lobby && (
         <>
-          <Chalkboard>
-            {board.map((p) => (
-              <View key={p.userId} style={styles.scoreRow}>
-                <Chalk yellow={p.userId === me?.userId}>
-                  {p.nickname}
-                  {p.userId === me?.userId ? '（你）' : ''}
-                  {p.connected ? '' : '・離線'}
-                </Chalk>
-                <View style={styles.scoreRight}>
-                  {!reveal && lockedIds.has(p.userId) && <Chalk size={font.small}>✓ 已作答</Chalk>}
-                  <Chalk yellow={p.userId === me?.userId} size={font.body + 2}>
-                    {p.total}
-                  </Chalk>
-                </View>
-              </View>
-            ))}
-          </Chalkboard>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <MultiplierBadge label={mult} />
-            {locked && !reveal && <Body muted>已鎖定，等待其他人…</Body>}
-          </Row>
-          <QuestionView
-            question={question}
-            locked={locked}
-            reveal={
-              reveal
-                ? ({
-                    correctOptionId: reveal.correctOptionId,
-                    officialAnswer: reveal.officialAnswer,
-                    explanation: '',
-                    source: { text: '', url: null },
-                  } satisfies Reveal)
-                : null
-            }
-            myOptionId={myOption}
-            onAnswerOption={(id) => {
-              setMyOption(id);
-              cue('lock');
-              sock.current?.send('ANSWER', {
-                questionIndex: question.questionIndex,
-                answerMode: 'MULTIPLE_CHOICE',
-                optionId: id,
-              });
-            }}
-            onAnswerText={(text, pass) => {
-              cue('lock');
-              sock.current?.send('ANSWER', {
-                questionIndex: question.questionIndex,
-                answerMode: 'TEXT_ENTRY',
-                action: pass ? 'PASS' : 'SUBMIT',
-                ...(pass ? {} : { answerText: text }),
-              });
-            }}
+          <SectionTitle right={<Text style={styles.count}>{lobby.players.length} 人</Text>}>座位表</SectionTitle>
+          <SeatChart
+            players={lobby.players}
+            hostId={lobby.hostId}
+            meId={me?.userId}
+            muted={muted}
+            onToggleMute={toggleMute}
+            showReady={lobby.kind === 'ROOM'}
           />
-          {reveal && (
-            <Row style={{ flexWrap: 'wrap' }}>
-              {Object.entries(EMOTES).map(([id, e]) => (
-                <Button
-                  key={id}
-                  kind="secondary"
-                  label={e}
-                  accessibilityHint="送出表情"
-                  onPress={() => sock.current?.send('EMOTE', { emoteId: id })}
-                />
-              ))}
-            </Row>
+          {lobby.kind === 'ROOM' && (
+            <Body muted small>
+              {isHost ? '其他人都按下準備後，就可以開始。' : '按下準備，等房主開始。'}
+              右邊的按鈕可以靜音某位玩家的表情，只影響你的畫面。
+            </Body>
           )}
-        </>
-      ) : (
-        <>
-          {rules && (
-            <PaperSheet>
-              <Title>本局規則</Title>
-              {matchRulesLines(rules).map((l) => (
-                <Body key={l}>・{l}</Body>
-              ))}
-            </PaperSheet>
-          )}
-          {lobby && (
-            <Chalkboard
-              title={lobby.kind === 'RANKED' ? '排位對戰準備中' : `房號 ${lobby.code ?? ''}`}
-              subtitle={lobby.kind === 'ROOM' ? '所有人按下準備後，房主即可開始。' : '雙方連線後自動開始。'}
-            >
-              {lobby.players.map((p) => (
-                <View key={p.userId} style={styles.scoreRow}>
-                  <Chalk yellow={p.userId === me?.userId}>
-                    {p.userId === lobby.hostId ? '👑 ' : ''}
-                    {p.nickname}
-                    {p.ready ? '　✓ 準備' : ''}
-                    {p.connected ? '' : '　(離線)'}
-                  </Chalk>
-                  {p.userId !== me?.userId && (
-                    <Pressable
-                      onPress={() => toggleMute(p.userId)}
-                      style={styles.muteBtn}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: muted.has(p.userId) }}
-                      accessibilityHint={`只影響你的畫面，不影響 ${p.nickname} 的比賽`}
-                    >
-                      <Text style={styles.mute}>{muted.has(p.userId) ? '🔇 已靜音' : '🔈 靜音表情'}</Text>
-                    </Pressable>
-                  )}
-                </View>
-              ))}
-            </Chalkboard>
-          )}
-          {lobby?.kind === 'ROOM' && ticket.code && ticket.inviteUrl && (
-            <Button label="邀請朋友" kind="secondary" onPress={() => shareInvite(ticket.code!, ticket.inviteUrl!)} />
-          )}
-          {lobby?.kind === 'ROOM' && !isHost && (
-            <Button label="準備" onPress={() => sock.current?.send('READY', { ready: true })} />
-          )}
-          {lobby?.kind === 'ROOM' && isHost && <Button label="開始" onPress={() => sock.current?.send('START', {})} />}
-          {lobby && <Button label="離開" kind="secondary" onPress={leave} />}
         </>
       )}
     </Screen>
   );
 }
 
+/** spoken names for the emote buttons (screen readers do not read every emoji well) */
+const EMOTE_NAMES: Record<string, string> = {
+  surprised: '驚訝',
+  sweat: '冒汗',
+  clap: '拍手',
+  respect: '敬禮',
+  cheer: '加油',
+  gg: '好比賽',
+};
+
 const styles = StyleSheet.create({
-  scoreRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  waiting: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+  emotes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
+  emote: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: palette.plaster,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
     alignItems: 'center',
-    gap: space.sm,
-    minHeight: 32,
+    justifyContent: 'center',
   },
-  scoreRight: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  muteBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: space.sm },
-  mute: { color: colors.chalkText, fontSize: font.small, textDecorationLine: 'underline' },
-  endHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  standing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+  emoteText: { fontSize: 26 },
+  toast: {
+    alignSelf: 'center',
+    backgroundColor: palette.navy,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
-  rank: { width: 28, fontSize: font.title, fontWeight: '900', color: colors.ink, textAlign: 'center' },
-  standingName: { flex: 1, fontSize: font.body, color: colors.ink },
-  standingScore: { fontSize: font.title - 2, fontWeight: '900', color: colors.ink },
+  toastText: { color: palette.white, fontSize: font.body, fontWeight: '700' },
+  door: {
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    backgroundColor: palette.plaster,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.md,
+  },
+  doorLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800', letterSpacing: 6 },
+  doorNote: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+  vsName: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
+  rulesTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+  count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
 });

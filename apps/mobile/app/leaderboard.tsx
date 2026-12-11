@@ -1,10 +1,20 @@
+/**
+ * Leaderboards (排行榜): ranked, classic and per-topic boards, each per answer mode. The top three stand on a
+ * sports-day podium; the rest are a ruled list. The player's own place comes from /v1/me/leaderboard-rank (the
+ * server applies the board's filters and tie order). Guests never appear on boards (server rule).
+ */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Body, Button, Card, Row, Screen } from '../src/components/ui';
-import { api } from '../src/lib/api';
-import { myRankPath, myRankText, type MyRankEntry } from '../src/lib/leaderboard.logic';
+import { StyleSheet, Text, View } from 'react-native';
+import { Chip, EmptyView, ErrorView, SkeletonRows, Stars } from '../src/components/campus';
+import { Segmented } from '../src/components/game';
+import { Icon } from '../src/components/icons';
+import { Screen } from '../src/components/ui';
+import { api, errorText } from '../src/lib/api';
+import { myRankPath, myRankText, type BoardKind, type MyRankEntry } from '../src/lib/leaderboard.logic';
 import type { AnswerMode, Difficulty } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
 
 const TIER: Record<string, string> = {
   BRONZE: '銅',
@@ -17,8 +27,8 @@ const TIER: Record<string, string> = {
   LEGEND: '傳奇',
 };
 const DIFF: Record<Difficulty, string> = { EASY: '簡單', NORMAL: '普通', HARD: '困難' };
+const PODIUM = [palette.gold, '#8C96A8', '#A86A3C'] as const;
 
-type Kind = 'ranked' | 'classic' | 'topic';
 interface Entry {
   rank: number;
   name: string;
@@ -31,7 +41,7 @@ interface Entry {
 
 export default function Leaderboard() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
-  const [kind, setKind] = useState<Kind>('ranked');
+  const [kind, setKind] = useState<BoardKind>('ranked');
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [topicId, setTopicId] = useState<string | null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty>('NORMAL');
@@ -58,64 +68,161 @@ export default function Leaderboard() {
     enabled: minePath !== null,
   });
   const value = (e: Entry) =>
-    kind === 'ranked'
-      ? `${e.rating} · ${TIER[e.tier ?? ''] ?? ''}`
-      : kind === 'topic'
-        ? `${e.correct} 題 · ${'★'.repeat(e.stars ?? 0)}`
-        : e.score;
+    kind === 'ranked' ? `${e.rating ?? '—'}` : kind === 'topic' ? `${e.correct ?? 0} 題` : `${e.score ?? 0}`;
+  const sub = (e: Entry) => (kind === 'ranked' ? (TIER[e.tier ?? ''] ?? '') : kind === 'classic' ? '分' : '');
+  const entries = q.data?.entries ?? [];
+  const top = entries.filter((e) => e.rank <= 3).slice(0, 3);
+  const rest = entries.filter((e) => !top.includes(e));
+
   return (
     <Screen>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Button label="排位" kind={kind === 'ranked' ? 'primary' : 'secondary'} onPress={() => setKind('ranked')} />
-        <Button label="經典" kind={kind === 'classic' ? 'primary' : 'secondary'} onPress={() => setKind('classic')} />
-        <Button label="主題" kind={kind === 'topic' ? 'primary' : 'secondary'} onPress={() => setKind('topic')} />
-        <Button
-          label={labels[mode]}
-          kind="secondary"
-          onPress={() => setMode(mode === 'MULTIPLE_CHOICE' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE')}
-        />
-      </Row>
+      <Segmented
+        label="榜單"
+        options={[
+          { value: 'ranked' as BoardKind, label: '排位' },
+          { value: 'classic' as BoardKind, label: '經典' },
+          { value: 'topic' as BoardKind, label: '主題' },
+        ]}
+        value={kind}
+        onChange={setKind}
+      />
+      <Segmented
+        label="作答方式"
+        options={[
+          { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
+          { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
       {kind === 'topic' && (
-        <Card>
-          <Row style={{ flexWrap: 'wrap' }}>
+        <>
+          <View style={styles.chips}>
             {topics.data?.topics.map((t) => (
-              <Button
+              <Chip
                 key={t.topicId}
                 label={t.name}
-                kind={topicId === t.topicId ? 'primary' : 'secondary'}
+                selected={topicId === t.topicId}
                 onPress={() => setTopicId(t.topicId)}
               />
             ))}
-          </Row>
-          <Row>
-            {(Object.keys(DIFF) as Difficulty[]).map((d) => (
-              <Button
-                key={d}
-                label={DIFF[d]}
-                kind={difficulty === d ? 'primary' : 'secondary'}
-                onPress={() => setDifficulty(d)}
-              />
-            ))}
-          </Row>
-          {!topicId && <Body muted>選一個主題查看排行</Body>}
-        </Card>
+          </View>
+          <Segmented
+            label="難度"
+            options={(Object.keys(DIFF) as Difficulty[]).map((d) => ({ value: d, label: DIFF[d] }))}
+            value={difficulty}
+            onChange={setDifficulty}
+          />
+        </>
       )}
+
       {mine.data && (
-        <Card>
-          <Body>{myRankText(kind, mine.data.entry)}</Body>
-        </Card>
+        <View style={styles.mine} accessible accessibilityLabel={myRankText(kind, mine.data.entry)}>
+          <Icon name="idcard" size={20} color={palette.chalk} />
+          <Text style={styles.mineText}>{myRankText(kind, mine.data.entry)}</Text>
+        </View>
       )}
-      {q.data?.entries.length === 0 && <Body muted>{kind === 'topic' ? '此主題尚無紀錄' : '本季尚無紀錄'}</Body>}
-      {q.data?.entries.map((e) => (
-        <Card key={e.rank}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Body>
-              #{e.rank} {e.name}
-            </Body>
-            <Body>{value(e)}</Body>
-          </Row>
-        </Card>
-      ))}
+
+      {kind === 'topic' && !topicId ? (
+        <EmptyView text="先選一個主題，就能看到這一科的排行。" />
+      ) : q.isLoading ? (
+        <SkeletonRows rows={5} />
+      ) : q.error ? (
+        <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
+      ) : entries.length === 0 ? (
+        <EmptyView
+          text={kind === 'topic' ? '這一科還沒有人上榜，第一名等你來拿。' : '本季還沒有人上榜，第一名等你來拿。'}
+        />
+      ) : (
+        <>
+          <View style={styles.podium} accessibilityLabel="前三名">
+            {[1, 0, 2].map((i) => {
+              const e = top[i];
+              if (!e) return <View key={i} style={{ flex: 1 }} />;
+              const h = i === 0 ? 96 : i === 1 ? 72 : 56;
+              return (
+                <View
+                  key={i}
+                  style={styles.step}
+                  accessible
+                  accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
+                >
+                  <Text style={styles.stepName} numberOfLines={1}>
+                    {e.name}
+                  </Text>
+                  <Text style={styles.stepValue}>{value(e)}</Text>
+                  {kind === 'topic' && e.stars ? <Stars count={e.stars} size={12} /> : null}
+                  <View style={[styles.block, { height: h, backgroundColor: PODIUM[i] }]}>
+                    <Text style={styles.blockRank}>{e.rank}</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+          {rest.length > 0 && (
+            <View style={styles.list}>
+              {rest.map((e, i) => (
+                <View
+                  key={`${e.rank}-${e.name}`}
+                  style={[styles.row, i > 0 && styles.rule]}
+                  accessible
+                  accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
+                >
+                  <Text style={styles.rank}>{e.rank}</Text>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {e.name}
+                  </Text>
+                  {kind === 'topic' && e.stars ? <Stars count={e.stars} size={12} /> : null}
+                  <Text style={styles.value}>{value(e)}</Text>
+                  {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </>
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  mine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: palette.navy,
+    borderRadius: radius.md,
+    padding: space.md,
+    borderBottomWidth: lip.sm,
+    borderBottomColor: palette.navyDeep,
+  },
+  mineText: { color: palette.white, fontSize: font.body, fontWeight: '800', flex: 1 },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
+  step: { flex: 1, alignItems: 'center', gap: 2 },
+  stepName: { color: palette.ink, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
+  stepValue: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  block: {
+    alignSelf: 'stretch',
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    alignItems: 'center',
+    paddingTop: space.xs,
+    marginTop: space.xs,
+  },
+  blockRank: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
+  list: {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
+    paddingHorizontal: space.md,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  rank: { width: 32, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+  name: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+  value: { color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
+  sub: { color: palette.inkSoft, fontSize: font.caption, minWidth: 24 },
+});

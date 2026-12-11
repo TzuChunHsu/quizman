@@ -17,6 +17,7 @@ PGDATA_DIR="${KA_PGDATA:-/var/tmp/kapg/data}"
 DB_PORT="${KA_DB_PORT:-54329}"
 API_PORT="${KA_API_PORT:-8797}"
 WEB_PORT="${KA_WEB_PORT:-8081}"
+RT_PORT="${KA_RT_PORT:-8798}"
 mkdir -p "$STATE"
 
 secret() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '='; }
@@ -77,12 +78,30 @@ api_up() {
       PUBLISH_SIGNING_SECRET="$(setting PUBLISH_SECRET)" SERVICE_SIGNING_SECRET="$(setting SERVICE_SECRET)" \
       TICKET_SECRET="$(setting TICKET_SECRET)" REVENUECAT_WEBHOOK_AUTH="$(setting WEBHOOK_SECRET)" \
       MEDIA_SIGNING_SECRET="$(setting MEDIA_SECRET)" PUBLIC_API_URL="http://127.0.0.1:$API_PORT" \
-      REALTIME_PUBLIC_URL="ws://127.0.0.1:8798" REALTIME_INTERNAL_URL="http://127.0.0.1:8798" \
+      REALTIME_PUBLIC_URL="ws://127.0.0.1:$RT_PORT" REALTIME_INTERNAL_URL="http://127.0.0.1:$RT_PORT" \
       DEV_WEB_ORIGIN="http://127.0.0.1:$WEB_PORT" nohup node --import tsx src/node-server.ts >"$STATE/api.log" 2>&1 &
     echo $! >"$STATE/api.pid"
   )
   for _ in $(seq 60); do curl -fsS "http://127.0.0.1:$API_PORT/v1/config" >/dev/null 2>&1 && return; sleep 1; done
   echo "API did not start; see $STATE/api.log" >&2
+  exit 1
+}
+
+realtime_up() { # rooms and ranked (Durable Objects) through wrangler's local runtime, like scripts/start-dev.ps1
+  if curl -fsS "http://127.0.0.1:$RT_PORT/health" >/dev/null 2>&1; then return; fi
+  umask 077
+  printf 'API_URL=%s\nPUBLIC_WS_URL=%s\nSERVICE_SIGNING_SECRET=%s\nTICKET_SECRET=%s\nWRANGLER_SEND_METRICS=false\n' \
+    "http://127.0.0.1:$API_PORT" "ws://127.0.0.1:$RT_PORT" "$(setting SERVICE_SECRET)" "$(setting TICKET_SECRET)" \
+    >"$STATE/realtime.env"
+  (
+    cd "$REPO/services/realtime"
+    nohup node node_modules/wrangler/bin/wrangler.js dev --local --config wrangler.local.toml \
+      --env-file "$STATE/realtime.env" --ip 127.0.0.1 --port "$RT_PORT" --persist-to "$STATE/durable-objects" \
+      >"$STATE/realtime.log" 2>&1 &
+    echo $! >"$STATE/realtime.pid"
+  )
+  for _ in $(seq 90); do curl -fsS "http://127.0.0.1:$RT_PORT/health" >/dev/null 2>&1 && return; sleep 1; done
+  echo "realtime did not start; see $STATE/realtime.log" >&2
   exit 1
 }
 
@@ -101,13 +120,13 @@ web_up() {
 }
 
 case "${1:-up}" in
-  up) db_up && seed && api_up && echo "API http://127.0.0.1:$API_PORT" ;;
-  web) db_up && seed && api_up && web_up ;;
+  up) db_up && seed && api_up && realtime_up && echo "API http://127.0.0.1:$API_PORT, realtime ws://127.0.0.1:$RT_PORT" ;;
+  web) db_up && seed && api_up && realtime_up && web_up ;;
   web-restart) # Metro's file watcher does not see edits in some containers; restart it to pick them up
     [ -f "$STATE/web.pid" ] && pkill -P "$(cat "$STATE/web.pid")" 2>/dev/null; pkill -f "expo start --web" 2>/dev/null || true
     rm -f "$STATE/web.pid"; sleep 1; web_up ;;
   down)
-    for p in api web; do [ -f "$STATE/$p.pid" ] && pkill -P "$(cat "$STATE/$p.pid")" 2>/dev/null; [ -f "$STATE/$p.pid" ] && kill "$(cat "$STATE/$p.pid")" 2>/dev/null || true; rm -f "$STATE/$p.pid"; done
+    for p in api realtime web; do [ -f "$STATE/$p.pid" ] && pkill -P "$(cat "$STATE/$p.pid")" 2>/dev/null; [ -f "$STATE/$p.pid" ] && kill "$(cat "$STATE/$p.pid")" 2>/dev/null || true; rm -f "$STATE/$p.pid"; done
     as_postgres "$PGBIN/pg_ctl -D $PGDATA_DIR stop" >/dev/null 2>&1 || true
     ;;
   *) echo "usage: $0 up|web|down" >&2; exit 2 ;;

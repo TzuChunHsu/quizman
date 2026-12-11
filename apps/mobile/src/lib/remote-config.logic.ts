@@ -18,6 +18,15 @@ export interface DisplayConfig {
   presentation: { audioDefault: boolean; hapticsDefault: boolean; feverTiers: [number, number] };
   /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
   rankedSchedule: Record<AnswerModeId, QueueSchedule>;
+  /** friend-room choices the server accepts (room.* in the published config); the server re-validates on create */
+  room: RoomOptions;
+}
+
+export interface RoomOptions {
+  maxPlayers: number;
+  allowedQuestionCounts: (10 | 15 | 20 | 30)[];
+  allowedTimesMs: Record<AnswerModeId, number[]>;
+  defaultTimeMs: Record<AnswerModeId, number>;
 }
 
 export interface QueueSchedule {
@@ -40,6 +49,12 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   rankedSchedule: {
     MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
     TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+  },
+  room: {
+    maxPlayers: 12,
+    allowedQuestionCounts: [10, 15, 20, 30],
+    allowedTimesMs: { MULTIPLE_CHOICE: [10_000, 15_000, 20_000, 30_000], TEXT_ENTRY: [20_000, 25_000, 30_000, 40_000] },
+    defaultTimeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 25_000 },
   },
 };
 
@@ -95,6 +110,32 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const ft = r.presentation?.feverTiers;
   if (Array.isArray(ft) && ft.length === 2 && ft.every((x) => typeof x === 'number'))
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
+  out.room = mergeRoom((raw as { room?: unknown }).room, out.room);
+  return out;
+}
+
+/** Room options: each field is taken only when it is well formed, so a bad publish cannot empty a picker. */
+function mergeRoom(raw: unknown, base: RoomOptions): RoomOptions {
+  const out = structuredClone(base);
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Record<string, unknown>;
+  const int = (v: unknown, lo: number, hi: number) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  if (int(r.maxPlayers, 2, 12)) out.maxPlayers = r.maxPlayers as number;
+  const counts = r.allowedQuestionCounts;
+  if (Array.isArray(counts) && counts.length > 0 && counts.every((n) => [10, 15, 20, 30].includes(n as number)))
+    out.allowedQuestionCounts = [...new Set(counts as RoomOptions['allowedQuestionCounts'])].sort((a, b) => a - b);
+  const times = r.allowedTimesMs as Record<string, unknown> | undefined;
+  const defaults = r.defaultTimeMs as Record<string, unknown> | undefined;
+  for (const m of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+    const t = times?.[m];
+    if (Array.isArray(t) && t.length > 0 && t.every((x) => int(x, 5_000, 60_000)))
+      out.allowedTimesMs[m] = [...new Set(t as number[])].sort((a, b) => a - b);
+    const d = defaults?.[m];
+    if (int(d, 5_000, 60_000)) out.defaultTimeMs[m] = d as number;
+    if (!out.allowedTimesMs[m].includes(out.defaultTimeMs[m]))
+      out.defaultTimeMs[m] = out.allowedTimesMs[m][0] as number;
+  }
   return out;
 }
 
@@ -187,4 +228,20 @@ export function scheduleText(q: QueueSchedule): string {
   if (q.alwaysOpen) return '全天開放';
   if (q.windows.length === 0) return '暫停開放';
   return `每日 ${q.windows.map((w) => `${w.start}–${w.end}`).join('、')}（台灣時間）`;
+}
+
+/**
+ * Whether a ranked queue is open at `nowMs`, by Taipei wall-clock time (UTC+8, no DST). A window whose end is
+ * before its start runs past midnight. Only a hint for the button: the server still refuses a closed queue.
+ */
+export function queueOpenNow(q: QueueSchedule, nowMs: number): boolean {
+  if (q.alwaysOpen) return true;
+  const t = new Date(nowMs + 8 * 3_600_000);
+  const min = t.getUTCHours() * 60 + t.getUTCMinutes();
+  const m = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  return q.windows.some((w) => {
+    const a = m(w.start);
+    const b = m(w.end);
+    return a <= b ? min >= a && min < b : min >= a || min < b;
+  });
 }

@@ -5,6 +5,7 @@ import {
   isFever,
   FALLBACK_DISPLAY,
   mergeDisplayConfig,
+  queueOpenNow,
   resourceErrorText,
   resourceLabel,
 } from './remote-config.logic';
@@ -76,5 +77,53 @@ describe('presentation config', () => {
     expect(cueChannels({}, d, 'correct')).toEqual({ sound: false, haptic: false });
     expect(cueChannels({ sfx: true, haptics: true }, d, 'correct')).toEqual({ sound: true, haptic: true });
     expect(cueChannels({ sfx: true, lockSfx: false }, d, 'lock').sound).toBe(false);
+  });
+});
+
+describe('friend-room options from the published config', () => {
+  it('falls back to the v1.5 defaults: 2–12 players, four counts, per-mode times', () => {
+    const r = mergeDisplayConfig({}).room;
+    expect(r.maxPlayers).toBe(12);
+    expect(r.allowedQuestionCounts).toEqual([10, 15, 20, 30]);
+    expect(r.defaultTimeMs).toEqual({ MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 25_000 });
+  });
+
+  it('takes well-formed values and ignores broken ones field by field', () => {
+    const r = mergeDisplayConfig({
+      room: {
+        maxPlayers: 6,
+        allowedQuestionCounts: [20, 10],
+        allowedTimesMs: { MULTIPLE_CHOICE: [20_000], TEXT_ENTRY: 'x' },
+        defaultTimeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 30_000 },
+      },
+    }).room;
+    expect(r.maxPlayers).toBe(6);
+    expect(r.allowedQuestionCounts).toEqual([10, 20]);
+    expect(r.allowedTimesMs.MULTIPLE_CHOICE).toEqual([20_000]);
+    // the default must be one of the allowed times, otherwise the server would refuse the room
+    expect(r.defaultTimeMs.MULTIPLE_CHOICE).toBe(20_000);
+    expect(r.allowedTimesMs.TEXT_ENTRY).toEqual([20_000, 25_000, 30_000, 40_000]);
+    expect(r.defaultTimeMs.TEXT_ENTRY).toBe(30_000);
+    expect(mergeDisplayConfig({ room: { maxPlayers: 40, allowedQuestionCounts: [] } }).room.maxPlayers).toBe(12);
+  });
+});
+
+describe('ranked opening hours hint', () => {
+  // 2026-12-11 is a Friday; Taipei = UTC+8
+  const at = (hhmm: string) => Date.parse(`2026-12-11T${hhmm}:00+08:00`);
+  it('reads the window in Taipei time, end exclusive', () => {
+    const q = { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] };
+    expect(queueOpenNow(q, at('19:59'))).toBe(false);
+    expect(queueOpenNow(q, at('20:00'))).toBe(true);
+    expect(queueOpenNow(q, at('22:59'))).toBe(true);
+    expect(queueOpenNow(q, at('23:00'))).toBe(false);
+  });
+  it('handles windows past midnight, always-open and paused queues', () => {
+    const late = { alwaysOpen: false, windows: [{ start: '22:00', end: '01:00' }] };
+    expect(queueOpenNow(late, at('23:30'))).toBe(true);
+    expect(queueOpenNow(late, at('00:30'))).toBe(true);
+    expect(queueOpenNow(late, at('01:30'))).toBe(false);
+    expect(queueOpenNow({ alwaysOpen: true, windows: [] }, at('04:00'))).toBe(true);
+    expect(queueOpenNow({ alwaysOpen: false, windows: [] }, at('12:00'))).toBe(false);
   });
 });
