@@ -10,3 +10,18 @@ reason = "minimatch 10.2.6 via expo@58.1.2 -> @expo/fingerprint@0.22.0 (latest).
 id = "GHSA-g3hv-75wg-m249"
 effectiveUntil = 2027-01-31T00:00:00Z
 reason = "Same path as GHSA-c859-jr93-m5j4 (expo build tooling). No upstream fix within Expo SDK 58 yet."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+effectiveUntil = 2027-03-31T00:00:00Z
+reason = "css-what 6.2.2 via react-native-svg@15.16.0 -> css-select@5.2.2. Only SvgCss/SvgXml parse CSS; the app uses SVG primitives from its own code and never parses SVG or CSS strings. Re-check when react-native-svg updates css-select."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+effectiveUntil = 2027-03-31T00:00:00Z
+reason = "Same path as GHSA-4x64-245j-54h4 (react-native-svg CSS parsing, not used)."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+effectiveUntil = 2027-03-31T00:00:00Z
+reason = "Same path as GHSA-4x64-245j-54h4 (react-native-svg CSS parsing, not used)."

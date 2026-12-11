@@ -47,6 +47,38 @@ const auth = createLocalAuth({
   secret: env.SUPABASE_JWT_SECRET,
 });
 const app = createApp(deps);
-serve({ fetch: (request) => auth(request) ?? app.fetch(request), port, hostname });
+
+// Web preview (ADR 0018) runs in a browser on another loopback port. Only this development server answers CORS,
+// only for one configured loopback origin; the Worker (staging, production) never does.
+const webOrigin = process.env.DEV_WEB_ORIGIN;
+if (webOrigin && !['127.0.0.1', 'localhost'].includes(new URL(webOrigin).hostname))
+  throw new Error('DEV_WEB_ORIGIN must be a loopback origin');
+const withCors = async (request: Request, response: Response | Promise<Response>) => {
+  const res = await response;
+  if (!webOrigin || request.headers.get('origin') !== webOrigin) return res;
+  const headers = new Headers(res.headers);
+  headers.set('Access-Control-Allow-Origin', webOrigin);
+  headers.set('Vary', 'Origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+};
+const preflight = (request: Request) =>
+  webOrigin && request.method === 'OPTIONS' && request.headers.get('origin') === webOrigin
+    ? new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': webOrigin,
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers':
+            request.headers.get('access-control-request-headers') ?? 'content-type, authorization',
+          'Access-Control-Max-Age': '600',
+          Vary: 'Origin',
+        },
+      })
+    : null;
+serve({
+  fetch: (request) => preflight(request) ?? withCors(request, auth(request) ?? app.fetch(request)),
+  port,
+  hostname,
+});
 setInterval(() => void runScheduled(deps.sql, deps.now(), deps.log), 60_000);
 deps.log('info', `api listening on http://127.0.0.1:${port}`);

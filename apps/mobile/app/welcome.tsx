@@ -1,11 +1,31 @@
+/**
+ * Welcome (first launch): the brand lockup and three ways in. Guests play right away (Owner decision 2026-12-11);
+ * linking Google, Facebook or Apple keeps progress across phones and is required before buying.
+ */
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput } from 'react-native';
-import { Chalk, Chalkboard, RedStamp } from '../src/components/campus';
-import { Banner, Body, Button, Screen, Title } from '../src/components/ui';
+import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Banner, Button, Display, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
-import { colors, font, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, palette, radius, space } from '../src/theme';
+
+const mascot = require('../assets/brand/mascot-256.png');
+
+function Lockup() {
+  return (
+    <View style={styles.lockup}>
+      <View style={styles.mascotWrap}>
+        <Image source={mascot} style={styles.mascot} accessibilityLabel="QuizMan 的柯基主持人" />
+      </View>
+      <Text style={styles.latin}>QuizMan</Text>
+      <Display size={font.mega + 8} color={palette.navy} header style={styles.brand}>
+        考考你
+      </Display>
+      <Text style={styles.tagline}>台灣校園知識搶答，一題一題比出高下</Text>
+    </View>
+  );
+}
 
 export default function Welcome() {
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,77 +46,125 @@ export default function Welcome() {
   if (APP_CONFIG.localLogin) {
     return (
       <Screen edges={['top', 'bottom']}>
-        <Title>知識競技場</Title>
-        <Body>本機開發帳號登入</Body>
-        {err && <Banner kind="error" text={err} />}
-        <TextInput
-          accessibilityLabel="電子郵件"
-          placeholder="電子郵件"
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          onChangeText={setEmail}
-          value={email}
-          style={styles.input}
-        />
-        <TextInput
-          accessibilityLabel="密碼"
-          placeholder="密碼"
-          autoComplete="current-password"
-          secureTextEntry
-          onChangeText={setPassword}
-          value={password}
-          style={styles.input}
-        />
-        <Button
-          label="登入"
-          disabled={!email.trim() || !password}
-          busy={busy === 'local'}
-          onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
-        />
+        <Lockup />
+        <View style={styles.devBox}>
+          <Text style={styles.devLabel}>本機開發帳號</Text>
+          {err && <Banner kind="error" text={err} />}
+          <TextInput
+            accessibilityLabel="電子郵件"
+            placeholder="電子郵件"
+            placeholderTextColor={palette.inkSoft}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            onChangeText={setEmail}
+            value={email}
+            style={styles.input}
+          />
+          <TextInput
+            accessibilityLabel="密碼"
+            placeholder="密碼"
+            placeholderTextColor={palette.inkSoft}
+            autoComplete="current-password"
+            secureTextEntry
+            onChangeText={setPassword}
+            value={password}
+            style={styles.input}
+          />
+          <Button
+            label="登入"
+            disabled={!email.trim() || !password}
+            busy={busy === 'local'}
+            onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
+          />
+        </View>
       </Screen>
     );
   }
   return (
-    <Screen edges={['top', 'bottom']}>
-      <Chalkboard title="知識競技場" subtitle="一張考卷、一支紅筆，和全台灣的對手比比看。">
-        <Chalk yellow>經典闖關・主題測驗・即時排位・好友房</Chalk>
-      </Chalkboard>
-      <RedStamp text="開考！" rotate={-6} />
-      {err && <Banner kind="error" text={err} />}
-      {Platform.OS === 'ios' && (
-        <Button
-          label="使用 Apple 登入"
-          onPress={run('apple', () => signInWithProvider('apple'))}
-          busy={busy === 'apple'}
-        />
-      )}
-      <Button
-        label="使用 Google 登入"
-        onPress={run('google', () => signInWithProvider('google'))}
-        busy={busy === 'google'}
-      />
-      <Button
-        label="使用 Facebook 登入"
-        onPress={run('facebook', () => signInWithProvider('facebook'))}
-        busy={busy === 'facebook'}
-      />
-      <Button label="先以訪客試玩" kind="secondary" onPress={run('guest', signInAsGuest)} busy={busy === 'guest'} />
-      <Body muted>
-        訪客可加入好友房試玩（不發獎勵）；正式闖關、獎勵、排位與購買需要綁定帳號，綁定後進度保留在同一帳號。
-      </Body>
+    <Screen
+      edges={['top', 'bottom']}
+      footer={
+        <>
+          {err && <Banner kind="error" text={err} />}
+          <Button label="馬上開玩" icon="play" onPress={run('guest', signInAsGuest)} busy={busy === 'guest'} />
+          <View style={styles.providers}>
+            {Platform.OS === 'ios' && (
+              <Button
+                kind="secondary"
+                compact
+                label="Apple"
+                onPress={run('apple', () => signInWithProvider('apple'))}
+                busy={busy === 'apple'}
+                style={{ flex: 1 }}
+              />
+            )}
+            <Button
+              kind="secondary"
+              compact
+              label="Google"
+              onPress={run('google', () => signInWithProvider('google'))}
+              busy={busy === 'google'}
+              style={{ flex: 1 }}
+            />
+            <Button
+              kind="secondary"
+              compact
+              label="Facebook"
+              onPress={run('facebook', () => signInWithProvider('facebook'))}
+              busy={busy === 'facebook'}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Text style={styles.fine}>
+            用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
+          </Text>
+        </>
+      }
+    >
+      <Lockup />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
+  mascotWrap: {
+    width: 152,
+    height: 152,
+    borderRadius: 76,
+    backgroundColor: palette.corgiSoft,
+    borderWidth: 4,
+    borderColor: palette.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.md,
+    overflow: 'hidden',
+  },
+  mascot: { width: 144, height: 144, borderRadius: 72 },
+  latin: { fontFamily: DISPLAY_FONT, color: palette.corgiDeep, fontSize: font.title, letterSpacing: 2 },
+  brand: { letterSpacing: 6 },
+  tagline: { color: palette.inkSoft, fontSize: font.body, marginTop: space.xs },
+  providers: { flexDirection: 'row', gap: space.sm },
+  fine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19, textAlign: 'center' },
+  devBox: {
+    marginTop: space.xl,
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.tile,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: palette.line,
+  },
+  devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
   input: {
-    borderColor: colors.rule,
-    backgroundColor: colors.white,
-    color: colors.ink,
-    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.white,
+    color: palette.ink,
+    borderWidth: 1.5,
     borderRadius: radius.md,
     padding: space.md,
     fontSize: font.body,
+    minHeight: 48,
   },
 });

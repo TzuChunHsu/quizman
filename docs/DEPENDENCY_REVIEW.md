@@ -86,6 +86,30 @@ The CI-pinned OSV-Scanner scanned both lockfiles and reported `No issues found` 
 `npm audit --omit=dev` in `apps/mobile` reports the same 3 moderate `minimatch` advisories through
 `@expo/fingerprint` before and after adding it (already accepted above); no new findings. OSV-Scanner runs in CI.
 
+## UI redesign toolkit (NEW-UI-20, 2026-12-11)
+
+| Package             | Version | Licence | Used by      | Purpose                                                                       |
+| ------------------- | ------- | ------- | ------------ | ----------------------------------------------------------------------------- |
+| react-native-svg    | 15.16.0 | MIT     | mobile       | Original icon set and resource marks (ADR 0018); Expo SDK 58's pinned version |
+| expo-font           | 58.0.12 | MIT     | mobile       | Loads the bundled display face QuizMan Round (already transitive via `expo`)  |
+| react-native-web    | 0.21.4  | MIT     | mobile (dev) | Web preview for screenshots only (ADR 0018); never shipped                    |
+| @expo/metro-runtime | 58.0.19 | MIT     | mobile (dev) | Metro web runtime for the same preview                                        |
+
+Font: QuizMan Round, a renamed subset of jf open huninn 2.1 (SIL OFL 1.1), see `docs/ASSET_RIGHTS.md` FONT-01.
+
+Scans on 2026-12-11 in the cloud container:
+
+- **OSV-Scanner 2.7.1 did not run to completion**: the container's network policy refuses `api.osv.dev`
+  (`Forbidden (agent proxy)`), so it reported 0 findings without querying anything. This is **not** a clean result.
+  CI (GitHub Actions) runs the real scan once Actions billing is restored.
+- `npm audit` in `apps/mobile` (registry.npmjs.org advisories): 6 moderate, 0 high, 0 critical.
+  - 3 × `minimatch` through `expo` → `@expo/fingerprint`: the existing accepted exception above.
+  - 3 × `css-what` 6.2.2 through `react-native-svg` → `css-select` 5.2.2: GHSA-4x64-245j-54h4 (selector
+    delimiters re-emitted), GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (deep nesting exhausts the stack). Reachable
+    only through `SvgCss` / `SvgXml` parsing of untrusted CSS. The app draws icons with SVG primitives from its own
+    code and never parses SVG or CSS strings, so the path is not reachable. Accepted until 2027-03-31
+    (`osv-scanner.toml`); re-check when react-native-svg moves to css-select 6.
+
 ## Infrastructure pins
 
 | Item           | Pin                                                                                                                                  |

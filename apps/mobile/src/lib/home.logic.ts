@@ -1,0 +1,53 @@
+/**
+ * Home screen presentation rules (docs/DESIGN_SYSTEM.md §Home). Formatting only; every number is server data.
+ */
+
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+/** Taiwan has no daylight saving time since 1979, so Asia/Taipei is a fixed UTC+8. */
+const TAIPEI_OFFSET_MS = 8 * 3600_000;
+
+/** Chalkboard date line in Taipei time, e.g. "12 月 11 日 星期五". */
+export function taipeiBoardDate(nowMs: number): string {
+  const d = new Date(nowMs + TAIPEI_OFFSET_MS);
+  return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 星期${WEEKDAYS[d.getUTCDay()]}`;
+}
+
+/** Greeting on the board by Taipei hour: 早自習 / 午休 / 放學後 / 晚自習. */
+export function boardGreeting(nowMs: number): string {
+  const h = new Date(nowMs + TAIPEI_OFFSET_MS).getUTCHours();
+  if (h >= 5 && h < 11) return '早自習時間，先來暖暖身';
+  if (h >= 11 && h < 14) return '午休前，考一題就好？';
+  if (h >= 14 && h < 18) return '放學後，來比一場';
+  return '晚自習，今天也辛苦了';
+}
+
+export interface ModeEntry {
+  key: 'topics' | 'room' | 'ranked';
+  title: string;
+  caption: string;
+  href: string;
+}
+
+/** The three door plates under the buzzer, in the order the published home config lists them. */
+export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
+  const all: Record<ModeEntry['key'], ModeEntry> = {
+    topics: { key: 'topics', title: '主題挑戰', caption: '10 題拿三星', href: '/topics' },
+    room: { key: 'room', title: '好友房', caption: '開房邀朋友', href: '/room' },
+    ranked: { key: 'ranked', title: '排位對戰', caption: '1 對 1 即時', href: '/battle' },
+  };
+  const order = (cards ?? ['topics', 'room', 'ranked']).filter((k): k is ModeEntry['key'] => k in all);
+  for (const k of ['topics', 'room', 'ranked'] as const) if (!order.includes(k)) order.push(k);
+  return order.map((k) => all[k]);
+}
+
+/** HUD play-credit text: "5/5", or "3/5 +2" when reserve credits are waiting. */
+export function creditText(c: { free: number; freeCap: number; reserve: number }): string {
+  return `${c.free}/${c.freeCap}${c.reserve ? ` +${c.reserve}` : ''}`;
+}
+
+/** Compact counter for the HUD: 12,345 → "1.2萬" so three counters fit on a small phone. */
+export function compactCount(n: number): string {
+  if (n >= 100_000_000) return `${Math.floor(n / 10_000_000) / 10}億`;
+  if (n >= 10_000) return `${Math.floor(n / 1_000) / 10}萬`;
+  return String(n);
+}

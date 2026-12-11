@@ -1,49 +1,150 @@
+/**
+ * Base primitives of the QuizMan design system (docs/DESIGN_SYSTEM.md). Screens compose these and the game kit in
+ * ./game.tsx; they never set colours or radii of their own beyond layout.
+ */
 import { type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  ImageBackground,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
-import { colors, font, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
+import { Icon, type IconName } from './icons';
+
+const terrazzo = require('../../assets/textures/terrazzo.png');
+
+/** The terrazzo floor every screen stands on. */
+export function Floor({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <ImageBackground
+      source={terrazzo}
+      resizeMode="repeat"
+      imageStyle={{ width: '100%', height: '100%' }}
+      style={[{ flex: 1, backgroundColor: palette.floor }, style]}
+    >
+      {children}
+    </ImageBackground>
+  );
+}
 
 /**
  * Page container. Safe-area edges default to the bottom only, because stack screens have a header. Tab screens pass
- * `edges={[]}` (header and tab bar own the insets); headerless screens such as welcome pass top and bottom.
+ * `edges={[]}` (header and tab bar own the insets); headerless screens pass top and bottom. `footer` stays pinned
+ * above the bottom inset (the primary action of a flow, as in the Code Studio games).
  */
 export function Screen({
   children,
   scroll = true,
   edges = ['bottom'],
+  footer,
+  padded = true,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
+  footer?: ReactNode;
+  padded?: boolean;
 }) {
+  const pad = padded ? styles.content : styles.contentFlush;
   return (
-    <SafeAreaView style={styles.screen} edges={edges}>
-      {scroll ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.content, { flex: 1 }]}>{children}</View>
-      )}
-    </SafeAreaView>
+    <Floor>
+      <SafeAreaView style={{ flex: 1 }} edges={edges}>
+        {scroll ? (
+          <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[pad, { flex: 1 }]}>{children}</View>
+        )}
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </SafeAreaView>
+    </Floor>
   );
 }
 
-export function Title({ children }: { children: ReactNode }) {
-  const f = useFont(font.title);
+/** Display-face text (brand, headings, big numbers). */
+export function Display({
+  children,
+  size = font.display,
+  color = palette.ink,
+  style,
+  header,
+  numberOfLines,
+}: {
+  children: ReactNode;
+  size?: number;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+  header?: boolean;
+  numberOfLines?: number;
+}) {
+  const f = useFont(size, Math.round(size * 1.22));
   return (
-    <Text style={[styles.title, f]} accessibilityRole="header">
+    <Text
+      style={[{ fontFamily: DISPLAY_FONT, color }, f, style]}
+      accessibilityRole={header ? 'header' : undefined}
+      numberOfLines={numberOfLines}
+    >
       {children}
     </Text>
   );
 }
 
-export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: object }) {
-  const f = useFont(font.body, 24);
-  return <Text style={[styles.body, f, muted && { color: colors.inkMuted }, style]}>{children}</Text>;
+export function Title({ children }: { children: ReactNode }) {
+  return (
+    <Display size={font.title} header>
+      {children}
+    </Display>
+  );
 }
 
+export function Body({
+  children,
+  muted,
+  style,
+  small,
+}: {
+  children: ReactNode;
+  muted?: boolean;
+  style?: StyleProp<TextStyle>;
+  small?: boolean;
+}) {
+  const f = useFont(small ? font.small : font.body, small ? 19 : 24);
+  return <Text style={[styles.body, f, muted && { color: palette.inkSoft }, style]}>{children}</Text>;
+}
+
+/** Tabular numbers for scores, timers and balances so digits do not jump while they change. */
+export function Num({
+  children,
+  size = font.body,
+  color = palette.ink,
+  style,
+}: {
+  children: ReactNode;
+  size?: number;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+}) {
+  const f = useFont(size);
+  return <Text style={[{ fontFamily: DISPLAY_FONT, color, fontVariant: ['tabular-nums'] }, f, style]}>{children}</Text>;
+}
+
+export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger';
+
+/**
+ * Buttons. `primary` is the 搶答鈴 (buzzer): red with a deep lip that collapses when pressed — the one bold element,
+ * used once per screen for the action the screen exists for. `secondary` is a navy-outlined plate, `quiet` a text
+ * button, `danger` a red outline for destructive choices (never the buzzer, so nobody deletes by reflex).
+ */
 export function Button({
   label,
   onPress,
@@ -51,109 +152,266 @@ export function Button({
   disabled,
   busy,
   accessibilityHint,
+  icon,
+  detail,
+  compact,
+  hero,
+  style,
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'danger';
+  kind?: ButtonKind;
   disabled?: boolean;
   busy?: boolean;
   accessibilityHint?: string;
+  icon?: IconName;
+  /** a short cost or status shown at the right edge (e.g. the resource the action spends) */
+  detail?: ReactNode;
+  compact?: boolean;
+  /** the lobby's big buzzer (one per app screen at most) */
+  hero?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
-  const bg = kind === 'primary' ? colors.ink : kind === 'danger' ? colors.red : 'transparent';
-  const fg = kind === 'secondary' ? colors.ink : colors.white;
-  const f = useFont(font.body);
+  const f = useFont(compact ? font.body : hero ? font.title : font.lead);
+  const fPlate = useFont(compact ? font.small + 1 : font.body);
+  const off = !!disabled || !!busy;
+  if (kind === 'primary') {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: off, busy: !!busy }}
+        accessibilityHint={accessibilityHint}
+        accessibilityLabel={label}
+        onPress={onPress}
+        disabled={off}
+        style={[
+          styles.buzzerBase,
+          compact && { minHeight: touch + lip.md },
+          hero && { minHeight: 76 + lip.lg, paddingBottom: lip.lg, borderRadius: radius.sheet },
+          off && { opacity: 0.45 },
+          style,
+        ]}
+      >
+        {({ pressed }) => (
+          <View
+            style={[
+              styles.buzzerFace,
+              compact && { minHeight: touch },
+              hero && { minHeight: 76, borderRadius: radius.sheet },
+              { transform: [{ translateY: pressed && !off ? (hero ? lip.lg : lip.md) : 0 }] },
+            ]}
+          >
+            {busy ? (
+              <ActivityIndicator color={palette.white} />
+            ) : (
+              <>
+                {icon ? <Icon name={icon} color={palette.white} size={hero ? 28 : 22} /> : null}
+                <Text style={[styles.buzzerText, f]} numberOfLines={1}>
+                  {label}
+                </Text>
+                {detail ? <View style={styles.detail}>{detail}</View> : null}
+              </>
+            )}
+          </View>
+        )}
+      </Pressable>
+    );
+  }
+  const fg = kind === 'danger' ? palette.wrong : palette.navy;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }}
+      accessibilityState={{ disabled: off, busy: !!busy }}
       accessibilityHint={accessibilityHint}
+      accessibilityLabel={label}
       onPress={onPress}
-      disabled={disabled || busy}
+      disabled={off}
       style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, borderColor: colors.ink, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        kind === 'quiet' ? styles.quiet : styles.plate,
+        kind === 'danger' && { borderColor: palette.wrong },
+        compact && { minHeight: 40 },
+        pressed && !off && (kind === 'quiet' ? { backgroundColor: palette.navySoft } : styles.platePressed),
+        off && { opacity: 0.45 },
+        style,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, f, { color: fg }]}>{label}</Text>}
+      {busy ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          {icon ? <Icon name={icon} color={fg} size={20} /> : null}
+          <Text style={[styles.plateText, fPlate, { color: fg }]}>{label}</Text>
+          {detail ? <View style={styles.detail}>{detail}</View> : null}
+        </>
+      )}
     </Pressable>
   );
 }
 
+export type CardTone = 'plaster' | 'wainscot' | 'navy' | 'board';
+
+/**
+ * A panel on the wall. Tones carry meaning: `plaster` for reading content, `wainscot` for secondary or grouped
+ * controls, `navy` for identity (the player's own things), `board` for game content. A solid lip replaces blurred
+ * shadows so panels read as printed objects.
+ */
 export function Card({
   children,
   style,
   onPress,
   label,
+  tone = 'plaster',
 }: {
   children: ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   label?: string;
+  tone?: CardTone;
 }) {
+  const toneStyle = tones[tone];
   if (onPress)
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
-        style={({ pressed }) => [styles.card, style, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.card, toneStyle, style, pressed && styles.cardPressed]}
       >
         {children}
       </Pressable>
     );
-  return <View style={[styles.card, style]}>{children}</View>;
+  return <View style={[styles.card, toneStyle, style]}>{children}</View>;
 }
 
-export function Banner({ text, kind = 'info' }: { text: string; kind?: 'info' | 'error' | 'success' }) {
-  const c = kind === 'error' ? colors.red : kind === 'success' ? colors.green : colors.blue;
+/**
+ * Inline notice. `error` explains what happened and what to do; it never shows a raw server message
+ * (errors are mapped to zh-TW in lib/errors.logic.ts).
+ */
+export function Banner({
+  text,
+  kind = 'info',
+  action,
+}: {
+  text: string;
+  kind?: 'info' | 'error' | 'success' | 'warn';
+  action?: { label: string; onPress: () => void };
+}) {
+  const map = {
+    info: { bg: palette.navySoft, fg: palette.navy, icon: 'bell' as IconName },
+    error: { bg: palette.wrongSoft, fg: palette.wrong, icon: 'cross' as IconName },
+    success: { bg: palette.correctSoft, fg: palette.correct, icon: 'check' as IconName },
+    warn: { bg: palette.goldSoft, fg: palette.chalkDeep, icon: 'pin' as IconName },
+  }[kind];
+  const f = useFont(font.body - 1, 21);
   return (
-    <View style={[styles.banner, { borderColor: c }]} accessibilityLiveRegion="polite">
-      <Text style={{ color: c, fontSize: font.body }}>{text}</Text>
+    <View style={[styles.banner, { backgroundColor: map.bg }]} accessibilityLiveRegion="polite">
+      <Icon name={map.icon} color={map.fg} size={20} />
+      <Text style={[{ color: map.fg, flex: 1, fontWeight: '600' }, f]}>{text}</Text>
+      {action ? (
+        <Text accessibilityRole="button" onPress={action.onPress} style={[styles.bannerAction, { color: map.fg }]}>
+          {action.label}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-export function Row({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space.sm }, style]}>{children}</View>;
 }
 
-/** Red-ink grading stamp; text always accompanies the colour. */
+/** Red-pen grading stamp; text always accompanies the colour. */
 export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
   return (
     <View
-      style={[styles.stamp, { borderColor: ok ? colors.green : colors.red }]}
+      style={[styles.stamp, { borderColor: ok ? palette.correct : palette.wrong }]}
       accessibilityLabel={label ?? (ok ? '答對' : '答錯')}
     >
-      <Text style={{ color: ok ? colors.green : colors.red, fontWeight: '800', fontSize: font.title }}>
-        {ok ? '◯ 正確' : '✕ 錯誤'}
-      </Text>
+      <Display size={font.title} color={ok ? palette.correct : palette.wrong}>
+        {ok ? '◯ 答對了' : '✕ 答錯了'}
+      </Display>
     </View>
   );
 }
 
+const tones: Record<CardTone, ViewStyle> = {
+  plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
+  wainscot: { backgroundColor: palette.wainscot, borderColor: '#B4CDB9' },
+  navy: { backgroundColor: palette.navy, borderColor: palette.navyDeep },
+  board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
+};
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.lg, gap: space.md },
-  title: { fontSize: font.title, fontWeight: '800', color: colors.ink },
-  body: { fontSize: font.body, color: colors.ink, lineHeight: 24 },
-  button: {
-    minHeight: 48,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+  content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
+  contentFlush: { gap: space.md, paddingBottom: space.xxl },
+  footer: {
     paddingHorizontal: space.lg,
-  },
-  buttonText: { fontSize: font.body, fontWeight: '700' },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.rule,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
     gap: space.sm,
   },
-  banner: { borderWidth: 2, borderRadius: radius.md, padding: space.md, backgroundColor: colors.white },
+  body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
+  buzzerBase: {
+    minHeight: 58 + lip.md,
+    borderRadius: radius.lg,
+    backgroundColor: palette.buzzerDeep,
+    paddingBottom: lip.md,
+  },
+  buzzerFace: {
+    minHeight: 58,
+    borderRadius: radius.lg,
+    backgroundColor: palette.buzzer,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    borderTopWidth: 2,
+    borderTopColor: '#E85A5A',
+  },
+  buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
+  plate: {
+    minHeight: touch,
+    borderRadius: radius.tile,
+    borderWidth: 2,
+    borderColor: palette.navy,
+    backgroundColor: palette.plaster,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    borderBottomWidth: 2 + lip.sm,
+  },
+  platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: lip.sm },
+  plateText: { fontWeight: '700' },
+  quiet: {
+    minHeight: 40,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+  },
+  card: {
+    borderRadius: radius.tile,
+    padding: space.lg,
+    borderWidth: 1,
+    borderBottomWidth: 1 + lip.sm,
+    gap: space.sm,
+  },
+  cardPressed: { borderBottomWidth: 1, marginTop: lip.sm },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
+  },
+  bannerAction: { fontWeight: '800', textDecorationLine: 'underline', padding: space.xs },
   stamp: {
     borderWidth: 3,
     borderRadius: radius.md,

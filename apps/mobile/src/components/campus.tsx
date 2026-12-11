@@ -1,28 +1,22 @@
 /**
- * Campus component kit (plan §05, §19.5; docs/UI_DESIGN.md): chalkboard header, exam sheet, red-pen stamp,
- * 開考 overlay, 榮譽集點卡, resource pills, lives/progress/Fever/multiplier badges and load/empty/error states.
+ * Campus kit (docs/DESIGN_SYSTEM.md): chalkboard, exam sheet, red-pen stamp, 開考 overlay, 榮譽集點卡, resource
+ * counters, lives / progress / Fever / multiplier badges and the load / empty / error states with the corgi host.
  * Presentation only: every number shown comes from the server.
  */
 import { useEffect, useRef, type ReactNode } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Animated,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { stickerCardSummary, stickerGrid } from '../lib/campus.logic';
 import { useSession } from '../state/session';
 import { useFont } from '../state/text-scale';
-import { colors, font, radius, space, touch } from '../theme';
-import { Button } from './ui';
+import { DISPLAY_FONT, font, lip, palette, radius, space } from '../theme';
+import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
+import { Button, Display } from './ui';
+
+const mascot = require('../../assets/brand/mascot-256.png');
 
 // ---------------------------------------------------------------- surfaces
 
-/** Green chalkboard with a wooden frame. Used for screen heroes and match scoreboards. */
+/** Classroom chalkboard: the surface for game content (questions, scoreboards). Navy frame, chalk tray. */
 export function Chalkboard({
   title,
   subtitle,
@@ -34,17 +28,16 @@ export function Chalkboard({
   right?: ReactNode;
   children?: ReactNode;
 }) {
-  const fTitle = useFont(font.title + 2);
-  const fSub = useFont(font.small + 1);
+  const fSub = useFont(font.small + 1, 20);
   return (
     <View style={s.boardFrame}>
       <View style={s.board}>
         {(title || right) && (
           <View style={s.boardHead}>
             {title ? (
-              <Text style={[s.boardTitle, fTitle]} accessibilityRole="header">
+              <Display size={font.title + 2} color={palette.boardText} header style={{ flex: 1 }}>
                 {title}
-              </Text>
+              </Display>
             ) : (
               <View />
             )}
@@ -53,7 +46,10 @@ export function Chalkboard({
         )}
         {subtitle ? <Text style={[s.boardSub, fSub]}>{subtitle}</Text> : null}
         {children}
-        <View style={s.chalkTray} />
+      </View>
+      <View style={s.chalkTray}>
+        <View style={[s.chalkStick, { backgroundColor: palette.boardText }]} />
+        <View style={[s.chalkStick, { backgroundColor: palette.chalk, width: 18 }]} />
       </View>
     </View>
   );
@@ -69,20 +65,15 @@ export function Chalk({
   size?: number;
   yellow?: boolean;
 }) {
-  const f = useFont(size);
-  return <Text style={[s.chalkText, f, yellow && { color: colors.chalkYellow }]}>{children}</Text>;
+  const f = useFont(size, Math.round(size * 1.45));
+  return <Text style={[s.chalkText, f, yellow && { color: palette.chalk }]}>{children}</Text>;
 }
 
-/** Exam sheet: cream paper, faint ruled lines and a red margin line. */
+/** Exam sheet: white answer paper with a faint ruled grid and the red margin. Holds reading content in a run. */
 export function PaperSheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return (
     <View style={[s.sheet, style]}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {Array.from({ length: 40 }, (_, i) => (
-          <View key={i} style={[s.ruled, { top: 36 + i * 28 }]} />
-        ))}
-        <View style={s.marginLine} />
-      </View>
+      <View pointerEvents="none" style={s.marginLine} />
       <View style={s.sheetBody}>{children}</View>
     </View>
   );
@@ -91,7 +82,7 @@ export function PaperSheet({ children, style }: { children: ReactNode; style?: V
 /** Rotated red-ink stamp with a double border. Text is always present (colour is not the only signal). */
 export function RedStamp({
   text,
-  color = colors.red,
+  color = palette.buzzer,
   size = font.title,
   rotate = -8,
 }: {
@@ -100,26 +91,29 @@ export function RedStamp({
   size?: number;
   rotate?: number;
 }) {
-  const f = useFont(size);
   return (
     <View
       style={[s.stampOuter, { borderColor: color, transform: [{ rotate: `${rotate}deg` }] }]}
       accessibilityLabel={text}
     >
       <View style={[s.stampInner, { borderColor: color }]}>
-        <Text style={[s.stampText, f, { color }]}>{text}</Text>
+        <Display size={size} color={color}>
+          {text}
+        </Display>
       </View>
     </View>
   );
 }
 
+/** Section heading: a short navy tab like the label strip on a classroom bulletin board. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
-  const f = useFont(font.body + 1);
   return (
     <View style={s.sectionRow}>
-      <Text style={[s.section, f]} accessibilityRole="header">
-        {children}
-      </Text>
+      <View style={s.sectionTab}>
+        <Display size={font.lead} color={palette.navy} header>
+          {children}
+        </Display>
+      </View>
       {right}
     </View>
   );
@@ -134,9 +128,7 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
 export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone: () => void }) {
   const scale = useRef(new Animated.Value(1.6)).current;
   const opacity = useRef(new Animated.Value(0)).current;
-  // in-app 減少動態效果 or the system setting: the stamp appears without motion (still tap-to-skip)
   const appReduce = useSession((x) => !!x.settings.reduceMotion);
-  // latest callback without restarting the animation; fire at most once per showing (tap and timer can race)
   const done = useRef(onDone);
   done.current = onDone;
   const fired = useRef(false);
@@ -182,8 +174,9 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
       accessibilityLabel="開考！點一下略過"
       accessibilityViewIsModal
     >
-      <Animated.View style={{ transform: [{ scale }], opacity }}>
-        <RedStamp text="開考！" size={font.hero + 10} rotate={-12} />
+      <Animated.View style={{ transform: [{ scale }], opacity, alignItems: 'center', gap: space.md }}>
+        <Image source={mascot} style={s.overlayMascot} />
+        <RedStamp text="開考！" size={font.mega} rotate={-10} color={palette.white} />
       </Animated.View>
       <Text style={s.overlayHint}>點一下略過</Text>
     </Pressable>
@@ -193,7 +186,7 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
 // ---------------------------------------------------------------- 榮譽集點卡
 
 /**
- * Honour sticker card: one cell per 10 好寶寶貼紙 earned from milestones today, `perRow` cells per row
+ * Honour sticker card (校園集點卡): one cell per 10 好寶寶貼紙 earned from milestones today, `perRow` cells per row
  * (config ui.stickerGridPerRow, default 10) up to the shared daily cap. Shows earned progress only.
  */
 export function StickerCard({
@@ -212,16 +205,21 @@ export function StickerCard({
   coinName: string;
 }) {
   const g = stickerGrid(stickers, capStickers, perRow);
-  const fSmall = useFont(font.small);
+  const fSmall = useFont(font.small, 18);
   return (
     <View
       style={s.stickerCard}
       accessible
-      accessibilityLabel={`榮譽集點卡：${stickerCardSummary(stickers, capStickers, milestones, capMilestones)}（${coinName}）`}
+      accessibilityLabel={`今日集點卡：${stickerCardSummary(stickers, capStickers, milestones, capMilestones)}（${coinName}）`}
     >
-      <View style={s.sectionRow}>
-        <Text style={[s.stickerTitle, fSmall]}>⭐ 榮譽集點卡（今日）</Text>
-        <Text style={[s.muted, fSmall]}>{stickerCardSummary(stickers, capStickers, milestones, capMilestones)}</Text>
+      <View style={s.stickerHead}>
+        <View style={s.punchHole} />
+        <Display size={font.body} color={palette.corgiDeep} style={{ flex: 1 }}>
+          今日集點卡
+        </Display>
+        <Text style={[s.stickerSummary, fSmall]}>
+          {stickerCardSummary(stickers, capStickers, milestones, capMilestones)}
+        </Text>
       </View>
       {Array.from({ length: g.rows }, (_, r) => (
         <View key={r} style={s.stickerRow}>
@@ -230,46 +228,44 @@ export function StickerCard({
             if (i >= g.total) return <View key={c} style={s.stickerCellEmpty} />;
             const on = i < g.filled;
             return (
-              <View
-                key={c}
-                style={[
-                  s.stickerCell,
-                  on
-                    ? { backgroundColor: colors.sticker[i % colors.sticker.length], borderColor: colors.gold }
-                    : { backgroundColor: colors.white, borderColor: colors.rule, borderStyle: 'dashed' },
-                ]}
-              >
-                {on ? <Text style={s.stickerGlyph}>★</Text> : null}
+              <View key={c} style={[s.stickerCell, on ? s.stickerOn : s.stickerOff]}>
+                {on ? <ResourceIcon kind="coins" size={18} /> : null}
               </View>
             );
           })}
         </View>
       ))}
-      <Text style={[s.muted, fSmall]}>每格代表 10 {coinName}；只顯示已入帳的固定獎勵，台灣時間午夜重置。</Text>
+      <Text style={[s.muted, fSmall]}>每格是 10 張{coinName}，只顯示已入帳的固定獎勵；台灣時間午夜換新卡。</Text>
     </View>
   );
 }
 
-// ---------------------------------------------------------------- pills & badges
+// ---------------------------------------------------------------- counters & badges
 
+/**
+ * Resource counter. Pass `resource` to draw the game item mark; `glyph` (published display config) is the fallback
+ * for any other counter.
+ */
 export function Pill({
   glyph,
   label,
   value,
   onPress,
   tone = 'paper',
+  resource,
 }: {
-  glyph: string;
+  glyph?: string;
   label: string;
   value: string;
   onPress?: () => void;
   tone?: 'paper' | 'chalk';
+  resource?: ResourceKind;
 }) {
-  const f = useFont(font.small + 1);
   const content = (
     <>
-      <Text style={[f, { color: tone === 'chalk' ? colors.chalkText : colors.ink }]}>
-        {glyph} <Text style={{ fontWeight: '800' }}>{value}</Text>
+      {resource ? <ResourceIcon kind={resource} size={20} /> : <Text style={{ fontSize: 16 }}>{glyph}</Text>}
+      <Text style={[s.pillValue, useFont(font.body), { color: tone === 'chalk' ? palette.boardText : palette.ink }]}>
+        {value}
       </Text>
     </>
   );
@@ -293,26 +289,27 @@ export function Pill({
 
 export function LivesBar({ lives, cap }: { lives: number; cap: number }) {
   return (
-    <Text accessibilityLabel={`生命 ${lives}/${cap}`} style={{ fontSize: font.body }}>
-      {'❤️'.repeat(Math.max(0, lives))}
-      {'🤍'.repeat(Math.max(0, cap - lives))}
-    </Text>
+    <View style={s.lives} accessible accessibilityLabel={`生命 ${lives}/${cap}`}>
+      {Array.from({ length: Math.max(0, cap) }, (_, i) => (
+        <Icon
+          key={i}
+          name="heart"
+          size={20}
+          color={i < lives ? palette.buzzerDeep : palette.line}
+          fill={i < lives ? palette.buzzer : 'none'}
+          strokeWidth={1.6}
+        />
+      ))}
+    </View>
   );
 }
 
-/** Question progress: ◉ answered, ◎ current, ○ upcoming (shape, not only colour). */
+/** Question progress: filled = answered, ringed = current, hollow = upcoming (shape, not only colour). */
 export function ProgressDots({ total, current }: { total: number; current: number }) {
   return (
     <View style={s.dots} accessible accessibilityLabel={`第 ${current + 1} 題，共 ${total} 題`}>
       {Array.from({ length: total }, (_, i) => (
-        <View
-          key={i}
-          style={[
-            s.dot,
-            i < current && { backgroundColor: colors.ink, borderColor: colors.ink },
-            i === current && { borderColor: colors.red, borderWidth: 3 },
-          ]}
-        />
+        <View key={i} style={[s.dot, i < current && s.dotDone, i === current && s.dotNow]} />
       ))}
     </View>
   );
@@ -322,10 +319,20 @@ export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number
   if (level === 0) return null;
   return (
     <View
-      style={[s.badge, { backgroundColor: level === 2 ? colors.red : colors.gold }]}
+      style={[s.badge, { backgroundColor: level === 2 ? palette.buzzer : palette.chalk }]}
       accessibilityLiveRegion="polite"
+      accessibilityLabel={`${level === 2 ? 'Fever 最高' : 'Fever'}，連續答對 ${streak} 題`}
     >
-      <Text style={s.badgeText}>{level === 2 ? `🔥 FEVER MAX · ${streak} 連對` : `🔥 FEVER · ${streak} 連對`}</Text>
+      <Icon
+        name="flame"
+        size={16}
+        color={level === 2 ? palette.white : palette.buzzerDeep}
+        fill={level === 2 ? palette.chalk : palette.corgi}
+        strokeWidth={1.5}
+      />
+      <Text style={[s.badgeText, { color: level === 2 ? palette.white : palette.ink }]}>
+        {level === 2 ? `FEVER MAX ${streak} 連對` : `FEVER ${streak} 連對`}
+      </Text>
     </View>
   );
 }
@@ -333,53 +340,137 @@ export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number
 export function MultiplierBadge({ label }: { label: string | null }) {
   if (!label) return null;
   return (
-    <View style={[s.badge, { backgroundColor: colors.chalk }]} accessibilityLabel={`本題分數 ${label}`}>
-      <Text style={[s.badgeText, { color: colors.chalkYellow }]}>決勝題 {label}</Text>
+    <View style={[s.badge, { backgroundColor: palette.navy }]} accessibilityLabel={`最終題，本題分數 ${label}`}>
+      <Text style={[s.badgeText, { color: palette.chalk }]}>最終題 {label}</Text>
     </View>
   );
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const f = useFont(font.small + 1);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={[s.chip, selected ? s.chipOn : s.chipOff]}
+      style={({ pressed }) => [s.chip, selected ? s.chipOn : s.chipOff, pressed && { opacity: 0.85 }]}
       hitSlop={6}
     >
-      <Text style={{ color: selected ? colors.white : colors.ink, fontWeight: '700' }}>
-        {selected ? '✓ ' : ''}
-        {label}
-      </Text>
+      {selected ? <Icon name="check" size={14} color={palette.white} strokeWidth={3} /> : null}
+      <Text style={[f, { color: selected ? palette.white : palette.navy, fontWeight: '700' }]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function ProgressBar({ fraction, label }: { fraction: number; label: string }) {
+/** Progress bar drawn as a ruler: navy track, orange fill. */
+export function ProgressBar({
+  fraction,
+  label,
+  tone = 'corgi',
+}: {
+  fraction: number;
+  label: string;
+  tone?: 'corgi' | 'chalk' | 'correct';
+}) {
+  const fill = tone === 'chalk' ? palette.chalk : tone === 'correct' ? palette.correct : palette.corgi;
   return (
-    <View style={s.barTrack} accessible accessibilityLabel={label}>
-      <View style={[s.barFill, { width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%` }]} />
+    <View
+      style={[s.barTrack, tone === 'chalk' && { backgroundColor: 'rgba(255,255,255,0.2)' }]}
+      accessible
+      accessibilityLabel={label}
+    >
+      <View
+        style={[
+          s.barFill,
+          { backgroundColor: fill, width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%` },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** Three-star row (topic tiers). */
+export function Stars({ count, max = 3, size = 18 }: { count: number; max?: number; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 1 }} accessible accessibilityLabel={`${count} 顆星，滿分 ${max}`}>
+      {Array.from({ length: max }, (_, i) => (
+        <StarMark key={i} on={i < count} size={size} />
+      ))}
     </View>
   );
 }
 
 // ---------------------------------------------------------------- states
 
-export function LoadingView({ text = '載入中…' }: { text?: string }) {
+/** The corgi host for loading, empty and error states. */
+export function Mascot({ size = 72, mood = 'happy' }: { size?: number; mood?: 'happy' | 'sad' | 'think' }) {
   return (
-    <View style={s.state} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={colors.ink} />
-      <Text style={s.muted}>{text}</Text>
+    <View
+      style={[
+        s.mascotRing,
+        { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2 },
+        mood === 'sad' && { borderColor: palette.line, opacity: 0.85 },
+      ]}
+    >
+      <Image source={mascot} style={{ width: size, height: size, borderRadius: size / 2 }} />
+      {mood === 'think' ? (
+        <View style={s.mascotBubble}>
+          <Text style={{ color: palette.navy, fontWeight: '900' }}>?</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-export function EmptyView({ text, glyph = '📄' }: { text: string; glyph?: string }) {
+export function LoadingView({ text = '準備中…' }: { text?: string }) {
+  const pulse = useRef(new Animated.Value(0.55)).current;
+  const reduce = useSession((x) => !!x.settings.reduceMotion);
+  useEffect(() => {
+    if (reduce) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 520, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.55, duration: 520, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduce]);
+  return (
+    <View style={s.state} accessibilityLiveRegion="polite" accessibilityLabel={text}>
+      <Animated.View style={{ opacity: pulse }}>
+        <Mascot size={64} mood="think" />
+      </Animated.View>
+      <Text style={s.stateText}>{text}</Text>
+    </View>
+  );
+}
+
+/** Skeleton rows while a list loads (no spinner wall). */
+export function SkeletonRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <View style={{ gap: space.sm }} accessibilityLabel="載入中" accessible>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={[s.skeleton, { width: `${92 - i * 14}%` }]} />
+      ))}
+    </View>
+  );
+}
+
+export function EmptyView({
+  text,
+  glyph,
+  action,
+}: {
+  text: string;
+  glyph?: string;
+  action?: { label: string; onPress: () => void };
+}) {
   return (
     <View style={s.state}>
-      <Text style={{ fontSize: 32 }}>{glyph}</Text>
-      <Text style={s.muted}>{text}</Text>
+      {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <Mascot size={56} mood="think" />}
+      <Text style={s.stateText}>{text}</Text>
+      {action ? <Button kind="secondary" compact label={action.label} onPress={action.onPress} /> : null}
     </View>
   );
 }
@@ -387,129 +478,187 @@ export function EmptyView({ text, glyph = '📄' }: { text: string; glyph?: stri
 export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
     <View style={[s.state, s.errorBox]} accessibilityLiveRegion="assertive">
-      <Text style={{ color: colors.red, fontWeight: '700', textAlign: 'center' }}>✕ {text}</Text>
-      {onRetry && <Button label="重試" kind="secondary" onPress={onRetry} />}
+      <Mascot size={56} mood="sad" />
+      <Text style={[s.stateText, { color: palette.wrong }]}>{text}</Text>
+      {onRetry && <Button label="再試一次" icon="refresh" kind="secondary" compact onPress={onRetry} />}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  boardFrame: { backgroundColor: colors.wood, borderRadius: radius.lg, padding: 6 },
+  boardFrame: {
+    backgroundColor: palette.navyDeep,
+    borderRadius: radius.lg,
+    padding: 5,
+    paddingBottom: 0,
+  },
   board: {
-    backgroundColor: colors.chalk,
-    borderRadius: radius.md,
+    backgroundColor: palette.board,
+    borderRadius: radius.tile,
     padding: space.lg,
     gap: space.sm,
     overflow: 'hidden',
   },
-  boardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
-  boardTitle: { color: colors.chalkText, fontWeight: '800', letterSpacing: 1 },
-  boardSub: { color: colors.chalkText, opacity: 0.85 },
-  chalkText: { color: colors.chalkText },
-  chalkTray: { height: 4, backgroundColor: colors.chalkDeep, borderRadius: 2, marginTop: space.xs, opacity: 0.6 },
+  boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  boardSub: { color: palette.boardText, opacity: 0.85 },
+  chalkTray: {
+    height: 12,
+    flexDirection: 'row',
+    gap: space.sm,
+    alignItems: 'center',
+    paddingHorizontal: space.xl,
+  },
+  chalkStick: { width: 28, height: 5, borderRadius: 3 },
+  chalkText: { color: palette.boardText },
   sheet: {
-    backgroundColor: colors.paper,
-    borderRadius: radius.md,
+    backgroundColor: palette.white,
+    borderRadius: radius.plate,
     borderWidth: 1,
-    borderColor: colors.rule,
+    borderColor: palette.line,
+    borderBottomWidth: 1 + lip.sm,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
-  ruled: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.line },
-  marginLine: { position: 'absolute', top: 0, bottom: 0, left: 28, width: 2, backgroundColor: colors.margin },
-  sheetBody: { paddingVertical: space.lg, paddingRight: space.lg, paddingLeft: 40, gap: space.sm },
-  stampOuter: { borderWidth: 3, borderRadius: radius.md, padding: 2, alignSelf: 'center' },
-  stampInner: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: 2 },
-  stampText: { fontWeight: '900', letterSpacing: 2 },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
-  section: {
-    fontWeight: '800',
-    color: colors.ink,
-    borderBottomWidth: 3,
-    borderBottomColor: colors.red,
-    paddingBottom: 2,
+  marginLine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 18,
+    width: 2,
+    backgroundColor: palette.buzzerSoft,
   },
+  sheetBody: { paddingVertical: space.lg, paddingRight: space.lg, paddingLeft: 32, gap: space.sm },
+  stampOuter: { borderWidth: 3, borderRadius: radius.md, padding: 3, alignSelf: 'center' },
+  stampInner: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: 2 },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space.sm,
+  },
+  sectionTab: { borderLeftWidth: 5, borderLeftColor: palette.corgi, paddingLeft: space.sm },
   overlay: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(251,248,241,0.92)',
+    backgroundColor: 'rgba(155,23,23,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.lg,
-    zIndex: 10,
   },
-  overlayHint: { color: colors.inkMuted, fontSize: font.small },
+  overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
+  overlayHint: { color: palette.white, opacity: 0.85, fontSize: font.small },
   stickerCard: {
-    backgroundColor: colors.goldSoft,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.gold,
+    backgroundColor: palette.corgiSoft,
+    borderRadius: radius.plate,
+    borderWidth: 1.5,
+    borderColor: '#EFC59A',
+    borderStyle: 'dashed',
     padding: space.md,
-    gap: 6,
+    gap: space.xs + 2,
   },
-  stickerTitle: { fontWeight: '800', color: colors.ink },
-  stickerRow: { flexDirection: 'row', gap: 4 },
-  stickerCell: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: 999,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stickerCellEmpty: { flex: 1, aspectRatio: 1 },
-  stickerGlyph: { color: colors.white, fontWeight: '900', fontSize: 12 },
-  muted: { color: colors.inkMuted, fontSize: font.small },
-  pill: {
-    minHeight: 36,
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  pillPaper: { backgroundColor: colors.white, borderColor: colors.rule },
-  pillChalk: { backgroundColor: colors.chalkDeep, borderColor: 'rgba(244,241,232,0.3)' },
-  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  dot: {
+  stickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
+  punchHole: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.inkMuted,
-    backgroundColor: colors.white,
+    backgroundColor: palette.floor,
+    borderWidth: 1,
+    borderColor: '#EFC59A',
   },
-  badge: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 4, alignSelf: 'flex-start' },
-  badgeText: { color: colors.white, fontWeight: '800', fontSize: font.small },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    justifyContent: 'center',
-    borderWidth: 2,
-  },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipOff: { backgroundColor: colors.white, borderColor: colors.rule },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(244,241,232,0.25)', overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: colors.chalkYellow },
-  state: {
+  stickerSummary: { color: palette.corgiDeep, fontWeight: '700' },
+  stickerRow: { flexDirection: 'row', gap: 3 },
+  stickerCell: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 99,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: space.xl,
-    minHeight: touch * 2,
   },
-  errorBox: {
+  stickerOn: { backgroundColor: palette.white, borderColor: palette.chalkDeep },
+  stickerOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: '#EFC59A', borderStyle: 'dashed' },
+  stickerCellEmpty: { flex: 1, aspectRatio: 1 },
+  muted: { color: palette.inkSoft },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: radius.pill,
+    paddingLeft: 6,
+    paddingRight: space.md,
+    paddingVertical: 4,
+    minHeight: 34,
+  },
+  pillPaper: { backgroundColor: palette.white, borderWidth: 1.5, borderColor: palette.line },
+  pillChalk: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)' },
+  pillValue: { fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+  lives: { flexDirection: 'row', gap: 2 },
+  dots: { flexDirection: 'row', gap: 5, flexWrap: 'wrap' },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     borderWidth: 2,
-    borderColor: colors.red,
-    borderRadius: radius.md,
-    backgroundColor: colors.redSoft,
-    padding: space.lg,
+    borderColor: palette.line,
+    backgroundColor: palette.white,
+  },
+  dotDone: { backgroundColor: palette.navy, borderColor: palette.navy },
+  dotNow: { borderColor: palette.buzzer, borderWidth: 3, transform: [{ scale: 1.25 }] },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    alignSelf: 'flex-start',
+  },
+  badgeText: { fontWeight: '900', fontSize: font.small },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.md,
+    minHeight: 38,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+  },
+  chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
+  chipOff: { backgroundColor: palette.plaster, borderColor: palette.line },
+  barTrack: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'rgba(19,34,69,0.14)',
+    overflow: 'hidden',
+  },
+  barFill: { height: '100%', borderRadius: 5 },
+  state: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
+  stateText: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 23 },
+  errorBox: {
+    borderRadius: radius.tile,
+    backgroundColor: palette.wrongSoft,
+  },
+  skeleton: { height: 18, borderRadius: 9, backgroundColor: 'rgba(19,34,69,0.08)' },
+  mascotRing: {
+    borderWidth: 3,
+    borderColor: palette.corgi,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.corgiSoft,
+  },
+  mascotBubble: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: palette.chalk,
+    borderWidth: 2,
+    borderColor: palette.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

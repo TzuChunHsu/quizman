@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
-import { Body, Button, Card, Title } from '../src/components/ui';
+import { Dialog } from '../src/components/game';
+import { Mascot } from '../src/components/campus';
+import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
@@ -18,7 +22,9 @@ import { useUpdateGate } from '../src/state/update-gate';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
-import { colors } from '../src/theme';
+import { DISPLAY_FONT, palette } from '../src/theme';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry: 1 } } });
 
@@ -35,6 +41,9 @@ function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
   const { signedIn, setSignedIn, setMe } = useSession();
+  // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
+  // (/r/CODE, /run/…) keeps its route instead of bouncing through /welcome to the home tab
+  const [authReady, setAuthReady] = useState(false);
   const setDisplay = useDisplay((d) => d.setFromServer);
 
   // display labels (resource names, answer-mode labels) come from the published config, not the bundle
@@ -50,7 +59,10 @@ function AuthGate() {
   }, [setDisplay]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSignedIn(!!data.session))
+      .finally(() => setAuthReady(true));
     const { data } = supabase.auth.onAuthStateChange((_e, session) => {
       setSignedIn(!!session);
       if (session)
@@ -63,10 +75,11 @@ function AuthGate() {
   }, [setSignedIn, setMe]);
 
   useEffect(() => {
+    if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
     if (!signedIn && !onWelcome) router.replace('/welcome');
     if (signedIn && onWelcome) router.replace('/');
-  }, [signedIn, segments, router]);
+  }, [authReady, signedIn, segments, router]);
 
   return null;
 }
@@ -77,22 +90,12 @@ function UpdateGateScreen() {
   if (!gate) return null;
   const t = gateText(gate);
   return (
-    <View
-      accessibilityViewIsModal
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: colors.paper,
-        justifyContent: 'center',
-        padding: 32,
-        gap: 12,
-      }}
-    >
-      <Title>{t.title}</Title>
-      <Body>{t.body}</Body>
+    <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <Floor style={{ justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}>
+        <Mascot size={88} mood="think" />
+        <Title>{t.title}</Title>
+        <Body style={{ textAlign: 'center' }}>{t.body}</Body>
+      </Floor>
     </View>
   );
 }
@@ -101,54 +104,45 @@ function UpdateGateScreen() {
 function LinkReminder() {
   const me = useSession((s) => s.me);
   const { dismissed, dismiss } = useLinkReminder();
-  if (!showLinkReminder(me, dismissed)) return null;
   return (
-    <View
-      accessibilityViewIsModal
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0,0,0,0.45)',
-        justifyContent: 'center',
-        padding: 24,
-      }}
-    >
-      <Card>
-        <Title>{LINK_REMINDER.title}</Title>
-        <Body>{LINK_REMINDER.body}</Body>
-        <LinkAccountButtons onLinked={dismiss} />
-        <Button label={LINK_REMINDER.later} kind="secondary" onPress={dismiss} />
-      </Card>
-    </View>
+    <Dialog visible={showLinkReminder(me, dismissed)} title={LINK_REMINDER.title} onClose={dismiss}>
+      <Body>{LINK_REMINDER.body}</Body>
+      <LinkAccountButtons onLinked={dismiss} />
+      <Button label={LINK_REMINDER.later} kind="quiet" onPress={dismiss} />
+    </Dialog>
   );
 }
 
 export default function RootLayout() {
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
+  const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [fontsLoaded, fontError]);
+  // a font that fails to load falls back to the system face; it never blocks the app
+  if (!fontsLoaded && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
+          <StatusBar style="auto" />
           <AuthGate />
           <QueryPolicy />
           <Stack
             screenOptions={{
-              headerTintColor: colors.ink,
-              headerStyle: { backgroundColor: colors.paper },
-              headerTitleStyle: { fontWeight: '800' },
+              headerTintColor: palette.navy,
+              headerStyle: { backgroundColor: palette.floor },
+              headerShadowVisible: false,
+              headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
               headerBackTitle: '返回',
-              contentStyle: { backgroundColor: colors.paper },
+              contentStyle: { backgroundColor: palette.floor },
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="welcome" options={{ headerShown: false }} />
             <Stack.Screen name="classic" options={{ title: '經典闖關' }} />
             <Stack.Screen name="run/[runId]" options={{ title: '作答中', gestureEnabled: false }} />
-            <Stack.Screen name="ranked" options={{ title: '排位賽' }} />
+            <Stack.Screen name="ranked" options={{ title: '排位對戰' }} />
             <Stack.Screen name="room" options={{ title: '好友房' }} />
             <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
             <Stack.Screen name="credits" options={{ title: playCreditName }} />

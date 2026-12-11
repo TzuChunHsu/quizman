@@ -4,16 +4,26 @@
  * on the SAME user id, so progress is preserved (plan §04.1).
  */
 import { createClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { APP_CONFIG } from './config';
 
-const secureStorage = {
-  getItem: (k: string) => SecureStore.getItemAsync(k),
-  setItem: (k: string, v: string) => SecureStore.setItemAsync(k, v),
-  removeItem: (k: string) => SecureStore.deleteItemAsync(k),
-};
+// The web build is the local screenshot preview only (ADR 0018), where SecureStore has no implementation; native
+// builds always keep the session in the Keychain / Keystore.
+const secureStorage =
+  Platform.OS === 'web'
+    ? {
+        getItem: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
+        setItem: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v),
+        removeItem: async (k: string) => globalThis.localStorage?.removeItem(k),
+      }
+    : {
+        getItem: (k: string) => SecureStore.getItemAsync(k),
+        setItem: (k: string, v: string) => SecureStore.setItemAsync(k, v),
+        removeItem: (k: string) => SecureStore.deleteItemAsync(k),
+      };
 
 export const supabase = createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey, {
   auth: {
