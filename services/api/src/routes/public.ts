@@ -10,6 +10,7 @@ import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
+import { classicPage, rankedPage, topicPage } from '../services/leaderboards';
 import { activeSeason } from '../services/settlement';
 
 const BoardQ = z.object({
@@ -65,14 +66,7 @@ export function publicRoutes() {
     const season = await activeSeason(d.sql, now);
     if (!season) return ok(c, { seasonId: null, entries: [] });
     const size = cfg.leaderboard.pageSize;
-    const rows = await d.sql<
-      { nickname: string; public_alias: string; alias: boolean; rating: number; games: number }[]
-    >`
-      SELECT p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, r.rating, r.games
-      FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
-      WHERE r.season_id = ${season.season_id} AND r.answer_mode = ${q.answerMode} AND r.games > 0 AND p.deleted_at IS NULL
-        AND (p.banned_until IS NULL OR p.banned_until < now())
-      ORDER BY r.rating DESC, r.user_id LIMIT ${size} OFFSET ${q.page * size}`;
+    const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
     const gm = cfg.tiers.thresholds[5];
     const entries = rows.map((row, i) => {
       const rank = q.page * size + i + 1;
@@ -100,13 +94,7 @@ export function publicRoutes() {
     const q = query(c, BoardQ.extend({ kind: z.enum(['ANY', 'PURE']).default('ANY') }));
     const ruleset = await rulesetId('classic', q.answerMode, cfg);
     const size = cfg.leaderboard.pageSize;
-    const rows = await d.sql<
-      { nickname: string; public_alias: string; alias: boolean; score: number; levels: number; revives: number }[]
-    >`
-      SELECT p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, b.score, b.levels, b.revives
-      FROM game.personal_bests b JOIN game.profiles p ON p.user_id = b.user_id
-      WHERE b.mode = 'CLASSIC' AND b.answer_mode = ${q.answerMode} AND b.ruleset = ${ruleset} AND b.kind = ${q.kind} AND p.deleted_at IS NULL
-      ORDER BY b.score DESC, b.achieved_at, b.user_id LIMIT ${size} OFFSET ${q.page * size}`;
+    const rows = await classicPage(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, size, q.page * size);
     return ok(
       c,
       {
@@ -132,13 +120,12 @@ export function publicRoutes() {
     const topicId = z.string().uuid().parse(c.req.param('topicId'));
     const ruleset = await rulesetId('topic', q.answerMode, cfg);
     const size = cfg.leaderboard.pageSize;
-    const rows = await d.sql<
-      { nickname: string; public_alias: string; alias: boolean; best_correct: number; best_stars: number }[]
-    >`
-      SELECT p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, t.best_correct, t.best_stars
-      FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
-      WHERE t.topic_id = ${topicId} AND t.answer_mode = ${q.answerMode} AND t.difficulty = ${q.difficulty} AND t.ruleset = ${ruleset} AND p.deleted_at IS NULL
-      ORDER BY t.best_correct DESC, t.updated_at, t.user_id LIMIT ${size} OFFSET ${q.page * size}`;
+    const rows = await topicPage(
+      d.sql,
+      { topicId, answerMode: q.answerMode, difficulty: q.difficulty, ruleset },
+      size,
+      q.page * size,
+    );
     return ok(
       c,
       {

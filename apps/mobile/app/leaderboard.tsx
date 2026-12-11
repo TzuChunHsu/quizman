@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Body, Button, Card, Row, Screen } from '../src/components/ui';
 import { api } from '../src/lib/api';
+import { myRankPath, myRankText, type MyRankEntry } from '../src/lib/leaderboard.logic';
 import type { AnswerMode, Difficulty } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 
@@ -50,6 +51,12 @@ export default function Leaderboard() {
     queryFn: () => api<{ entries: Entry[] }>(path!, { auth: false }),
     enabled: path !== null,
   });
+  const minePath = myRankPath(kind, mode, topicId, difficulty);
+  const mine = useQuery({
+    queryKey: ['board-mine', minePath],
+    queryFn: () => api<{ entry: MyRankEntry | null }>(minePath!),
+    enabled: minePath !== null,
+  });
   const value = (e: Entry) =>
     kind === 'ranked'
       ? `${e.rating} · ${TIER[e.tier ?? ''] ?? ''}`
@@ -91,6 +98,11 @@ export default function Leaderboard() {
             ))}
           </Row>
           {!topicId && <Body muted>選一個主題查看排行</Body>}
+        </Card>
+      )}
+      {mine.data && (
+        <Card>
+          <Body>{myRankText(kind, mine.data.entry)}</Body>
         </Card>
       )}
       {q.data?.entries.length === 0 && <Body muted>{kind === 'topic' ? '此主題尚無紀錄' : '本季尚無紀錄'}</Body>}

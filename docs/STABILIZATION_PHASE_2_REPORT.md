@@ -50,11 +50,11 @@
 | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `pnpm format:check` / `lint` / `typecheck` | 通過                                                                                       |
 | `pnpm test`                                | 175 通過（invite-web 3、game-engine 74、question-bank 14、shared 27、realtime 45、api 12） |
-| `pnpm test:db`                             | 10 個檔案、82 通過（基準 44）                                                              |
+| `pnpm test:db`                             | 11 個檔案、86 通過（基準 44）                                                              |
 | `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）           |
 | `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                 |
 | `node scripts/smoke-game.mjs`（本機整套）  | 通過：單人經典與主題、好友房重連、兩種排位都結算（`reports/smoke-2026-12-11-linux.md`）    |
-| mobile `tsc --noEmit` / `vitest run`       | 通過 / 46 通過（基準 32）                                                                  |
+| mobile `tsc --noEmit` / `vitest run`       | 通過 / 48 通過（基準 32）                                                                  |
 | Directus `ka-publish` node tests           | 7 通過（基準 4）                                                                           |
 
 沒有執行：任何實機或雲端測試、Directus 後台的發布端對端（`e2e-publish.mjs`，需要 Docker）。`pnpm simulate` 已重跑，結果與 `reports/simulation.md` 相同。
@@ -86,6 +86,7 @@
 | B15 公平模擬              | PARTIAL                        | 2026-12-11 重跑 `pnpm simulate`（固定種子），結果與 `reports/simulation.md` 完全相同；100–300 ms 全部過關，600 ms 時 MC 完整規則 5.39 pp、文字 ×1.5 5.20 pp 未過 5 pp 門檻（已知，ADR 0009）；計分未改                                                                                                                                                    | ADR 0009 待 Owner 決定                     |
 | B12                       | PARTIAL                        | 30 天清除與刪帳已測；天數待 Owner 確認                                                                                                                                                                                                                                                                                                                    | 待確認                                     |
 | NEW-UI-04 設定            | PARTIAL                        | 我的頁的小齒輪開獨立設定頁，編輯個人資料另開一頁。每個開關附一行實際作用，顯示值與程式實際行為一致（含後台預設），存檔失敗會復原。音量接到播放器，省流量模式停止每 30 秒的背景更新、資料 2 分鐘內不重抓。音效檔還沒有（需合法素材），分析同意目前只記錄選擇（App 不蒐集分析）。FAQ、規則、隱私、條款頁需要 Owner 提供內容或網址。實機未測（D-SET-01～05） |
+| NEW-UI-10 個人名次        | PARTIAL                        | `GET /me/leaderboard-rank`：排位、經典、主題榜都能看自己的名次，篩選與同分順序跟公開榜同一段查詢；排行榜畫面顯示。訪客與封鎖玩家是否上榜依 B13 提案（經典、主題榜目前沒排除封鎖玩家，跟公開榜一致）。另外更正 API_SPEC：同分不共享名次                                                                                                                    |
 | C（UI）                   | PARTIAL                        | 只做了圖示／啟動畫面、個人頁戰績區與設定頁；沒有截圖（無實機）                                                                                                                                                                                                                                                                                            |                                            |
 | D NEW-PROF-01             | PARTIAL                        | 場次、題數、答對、正確率、勝敗和、最高分／關數、遊玩時間、三星數、單人最高連對、收藏進度（目前商品、依類型）；沒有實機截圖                                                                                                                                                                                                                                |                                            |
 | D NEW-PROF-02             | PARTIAL                        | 歷史分頁與篩選、排位摘要（最高分、勝率、目前／最長連勝）；App「對局紀錄」畫面（單人／對戰、載入更多）；沒有實機截圖                                                                                                                                                                                                                                       |                                            |

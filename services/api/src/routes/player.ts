@@ -33,10 +33,13 @@ import { body, idempotencyKey, ok, query } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { rateLimit } from '../lib/ratelimit';
 import { loadActiveConfig } from '../services/config-provider';
+import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { history, rankedSummary } from '../services/history';
+import { classicRank, rankedRank, topicRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
+import { activeSeason } from '../services/settlement';
 import { awardsView, statsView } from '../services/stats';
 import {
   assertActive,
@@ -51,6 +54,8 @@ import { equip, listShop, purchase, quote } from '../services/shop';
 import * as solo from '../services/solo';
 
 type C = Context<AppEnv>;
+
+const AnswerModeQ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 
 const soloCtx = (c: C): solo.SoloCtx => {
   const d = c.get('deps');
@@ -173,6 +178,49 @@ export function playerRoutes() {
   });
 
   r.get('/me/ranked', async (c) => ok(c, await rankedSummary(c.get('deps').sql, c.get('user').userId)));
+
+  // NEW-UI-10 個人名次: the caller's own place on one board, same filters and tie order as the public page.
+  r.get('/me/leaderboard-rank', async (c) => {
+    const d = c.get('deps');
+    const userId = c.get('user').userId;
+    const q = query(
+      c,
+      z.discriminatedUnion('board', [
+        z.object({ board: z.literal('ranked'), answerMode: AnswerModeQ }),
+        z.object({
+          board: z.literal('classic'),
+          answerMode: AnswerModeQ,
+          kind: z.enum(['ANY', 'PURE']).default('ANY'),
+        }),
+        z.object({
+          board: z.literal('topic'),
+          answerMode: AnswerModeQ,
+          topicId: z.string().uuid(),
+          difficulty: z.enum(['EASY', 'NORMAL', 'HARD']),
+        }),
+      ]),
+    );
+    if (q.board === 'ranked') {
+      const season = await activeSeason(d.sql, d.now());
+      if (!season) return ok(c, { ...q, seasonId: null, entry: null });
+      return ok(c, {
+        ...q,
+        seasonId: season.season_id,
+        entry: await rankedRank(d.sql, season.season_id, q.answerMode, userId),
+      });
+    }
+    const { config: cfg } = await loadActiveConfig(d.sql, d.now());
+    if (q.board === 'classic') {
+      const ruleset = await rulesetId('classic', q.answerMode, cfg);
+      return ok(c, {
+        ...q,
+        ruleset,
+        entry: await classicRank(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, userId),
+      });
+    }
+    const ruleset = await rulesetId('topic', q.answerMode, cfg);
+    return ok(c, { ...q, ruleset, entry: await topicRank(d.sql, { ...q, ruleset }, userId) });
+  });
 
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
