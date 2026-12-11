@@ -18,22 +18,22 @@
 
 ## 進度總覽
 
-| 項目                                                                                     | 誰    | 狀態                                   |
-| ---------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                          | Owner | 已完成                                 |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256） | Owner | 已完成                                 |
-| 遷移 0001–0023（0023 是數據分析）、SQL 編輯器用的一次貼上包、20 項安全檢查               | 開發  | 已完成（本機 PostgreSQL 16 全部測過）  |
-| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                      | 開發  | 已完成                                 |
-| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔       | 開發  | 已完成                                 |
-| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定） | 開發  | 已完成，等 Owner 提供 B0 的值          |
-| CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                | 開發  | 已完成，部署（開始計費）前先告知 Owner |
-| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                      | 開發  | 開發中                                 |
-| 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）         | 開發  | 已完成，staging 上線後驗證畫面         |
-| 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                            | 開發  | 實作中                                 |
-| A. 套用遷移、設定 `quizman_api` 密碼                                                     | Owner | 待做                                   |
-| B. Hyperdrive、Worker、secrets、Workers Builds                                           | Owner | 待做                                   |
-| C. CMS 資料庫的選擇、部署、Access                                                        | Owner | 待決定                                 |
-| D. App staging 建置（expo.dev）                                                          | Owner | 待做                                   |
+| 項目                                                                                                  | 誰    | 狀態                                       |
+| ----------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------ |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                       | Owner | 已完成                                     |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）              | Owner | 已完成                                     |
+| 遷移 0001–0024（0023 是數據分析，0024 是訪客可領的信箱對象）、SQL 編輯器用的一次貼上包、20 項安全檢查 | 開發  | 已完成（本機 PostgreSQL 16 全部測過）      |
+| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                                   | 開發  | 已完成                                     |
+| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔                    | 開發  | 已完成                                     |
+| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，等 Owner 提供 B0 的值              |
+| CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                             | 開發  | 已完成，部署（開始計費）前先告知 Owner     |
+| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                                   | 開發  | 開發中                                     |
+| 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）                      | 開發  | 已完成，staging 上線後驗證畫面             |
+| 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                                         | 開發  | 伺服器已完成；App 與綁定既有帳號流程實作中 |
+| A. 套用遷移、設定 `quizman_api` 密碼                                                                  | Owner | 待做                                       |
+| B. Hyperdrive、Worker、secrets、Workers Builds                                                        | Owner | 待做                                       |
+| C. CMS 資料庫的選擇、部署、Access                                                                     | Owner | 待決定                                     |
+| D. App staging 建置（expo.dev）                                                                       | Owner | 待做                                       |
 
 ## 怎麼產生隨機密碼
 
@@ -46,10 +46,10 @@
 
 ### A1. 套用所有遷移（SQL Editor，一次貼上）
 
-1. 在 GitHub 的 `main` 開啟 `supabase/bundle/apply_migrations.sql`，按右上角 **Raw**，全選複製（約 88 KB）。
+1. 在 GitHub 的 `main` 開啟 `supabase/bundle/apply_migrations.sql`，按右上角 **Raw**，全選複製（約 90 KB）。
 2. Supabase Dashboard → 專案 **quizman-staging** → 左側 **SQL Editor** → **New query**（＋）。
 3. 貼上，按 **Run**。若跳出 destructive operation 提醒（檔案裡有 `REVOKE`），選 **Run this query**。
-4. 預期結果：訊息列出 23 行 `applied 0001_…` 到 `applied 0023_…`，最後顯示成功。
+4. 預期結果：訊息列出 24 行 `applied 0001_…` 到 `applied 0024_…`，最後顯示成功。
    - 整份在**一個交易**裡：中途任何錯誤都會全部還原，資料庫不會停在一半。
    - 重跑是安全的：已套用的會略過。若出現 `… was modified after being applied`，代表檔案和已套用的版本不同，
      **停下來**告訴開發用 AI，不要自行修改。

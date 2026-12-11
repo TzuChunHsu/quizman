@@ -29,8 +29,10 @@ convenient option.
 7. Admin actions follow request → approval (approver ≠ requester, role checked from `ops.staff`) → execute → audit.
 8. Custom redemption codes (P1) have no route, screen or entry point until the Owner approves the policy gate.
 9. Guests cannot buy, enter leaderboards or receive tradable rewards. Owner policy C (2026-12-11, `docs/GUEST_POLICY.md`): guests
-   may play formal Classic and keep account-bound, non-tradable free rewards (XP, 好寶寶貼紙, records); everything
-   else in this rule stays.
+   may play formal Classic and keep account-bound, non-tradable free rewards (XP, 好寶寶貼紙, records). Owner
+   decisions 2026-12-11 widen this to the full free game: Topic Challenge, coin exchanges, coin-priced shop items,
+   equipment and eligible free official mail. Gems (滿分考卷), top-ups, paid products, store offer codes, ranked play
+   and official leaderboards still need a linked account; linking never auto-merges into an existing account.
 
 ## Commands before every PR
 

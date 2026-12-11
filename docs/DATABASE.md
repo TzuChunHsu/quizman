@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 locally; hosted on Supabase (`quizman-staging`). Migrations: `supabase/migrations/0001`–`0023`, applied
+PostgreSQL 16 locally; hosted on Supabase (`quizman-staging`). Migrations: `supabase/migrations/0001`–`0024`, applied
 by `packages/db` (checksummed and forward-only; a modified applied migration aborts). Integration tests create a
 throwaway database per test file and connect as `quizman_api`, the login role that only inherits `ka_api`.
 
@@ -39,7 +39,7 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   `rating_history`, `matches`, `match_players`, `match_plans`, `activity_reservations` (one active activity per user),
   `rooms` (code unique, invite hash, invite link expiry `invite_expires_at` ≤ `expires_at`), `reports`, `blocks`; `player_stats`, `stat_events`, `player_awards`
   (server-side statistics, achievements and milestones, migration 0013, see [PLAYER_STATISTICS.md](PLAYER_STATISTICS.md));
-  `mail_campaigns`, `mail_recipients`, `mail_state` (official mailbox, migration 0020, see
+  `mail_campaigns`, `mail_recipients`, `mail_state` (official mailbox, migration 0020; the `ALL_PLAYERS` audience for guests who played is migration 0024; see
   [OFFICIAL_MAIL.md](OFFICIAL_MAIL.md); a published campaign can only be cancelled, enforced by a trigger).
 - **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
