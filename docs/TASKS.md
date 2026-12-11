@@ -112,7 +112,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T05-03 | Built   | Elo, K32, one transaction, season bound at start, soft reset                                                                                                                              |
 | T05-04 | Built   | Forfeit, no-show, void → no rating change, idempotent settlement                                                                                                                          |
 | T05-05 | Partial | Ranked screens; result breakdown polish                                                                                                                                                   |
-| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guest/banned filtering only on `proposal/v15-room-rules` (KI-RULE-01)                                                                     |
+| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guests off every board; banned filter for classic/topic on `proposal/boards-skip-banned` (KI-RULE-01)                                     |
 | T05-07 | Defect  | Simulation misses the 5 pp gate at 600 ms (KI-FAIR-01); needs ADR 0009 decision and real-network tests                                                                                    |
 | T05-08 | Built   | Rulesets per answer mode, tier thresholds, season rollover job                                                                                                                            |
 
@@ -190,4 +190,4 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
    timer, old run unchanged" (T01-12), pool shortage charges nothing (T03-V13-01), WS frame size (T04-10).
 8. Directus `origin` field and loader that creates drafts only (KI-QB-01); typed config forms (KI-CMS-01).
 9. Guest tutorial (KI-UX-01) and the remaining KI-CFG keys.
-10. After Owner sign-off only: merge `proposal/v15-room-rules` (KI-RULE-01) and decide ADR 0014.
+10. After Owner sign-off only: merge `proposal/v15-room-rules` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.

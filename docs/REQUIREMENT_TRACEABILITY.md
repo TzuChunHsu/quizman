@@ -23,7 +23,7 @@ Totals: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 | ID     | P   | Requirement (short)                                | Status          | Evidence → gap                                                                                                                        |
 | ------ | --- | -------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | T00-01 | P0  | One active product spec, change log, ADR status    | PARTIAL         | `PRODUCT_PLAN.md` pointer, ADRs 0001–0014 proposed → plan kept out (repo public), no change log/issue template                        |
-| T00-02 | P0  | Locale, region, age, modes, guest rights sign-off  | NOT IMPLEMENTED | Owner decision; zh-TW/TW are config defaults                                                                                          |
+| T00-02 | P0  | Locale, region, age, modes, guest rights sign-off  | PARTIAL         | Guest rights decided 2026-12-11 (`GUEST_POLICY.md`) → locale, region, age, modes sign-off                                             |
 | T00-03 | P0  | `GAME_RULES.md` + golden fixtures (118/2900/17200) | PASS            | `GAME_RULES.md`; `classic.test.ts`, `pvp.test.ts`                                                                                     |
 | T00-04 | P0  | Scoring simulation incl. RTT, late arrival         | PARTIAL         | `reports/simulation.md` (fixed seed) → late-arrival/correlation models missing; RTT gate missed (KI-FAIR-01)                          |
 | T00-05 | P0  | `ECONOMY.md`, caps, budget, inflation              | PARTIAL         | `ECONOMY.md`, archetype simulation → budget/inflation targets, sign-off                                                               |
@@ -63,7 +63,7 @@ Totals: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 | ID      | P   | Requirement (short)                           | Status  | Evidence → gap                                                                                                        |
 | ------- | --- | --------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
 | T02B-01 | P0  | Google/Facebook/Apple login, JWT checks, PKCE | PARTIAL | JWT issuer/aud/expiry checks tested → provider login (buttons + PKCE exist) never run against providers or on devices |
-| T02B-02 | P0  | Profiles, nicknames, guests, linking          | PARTIAL | Nickname/guest tests → multi-device test; boards still list guests (KI-RULE-01)                                       |
+| T02B-02 | P0  | Profiles, nicknames, guests, linking          | PARTIAL | Nickname/guest tests, existing-account link choice (`account-link.test.ts`) → multi-device and OAuth device test      |
 | T02B-03 | P0  | Wallet/ledger, 100 concurrent, reconciliation | PASS    | `economy.db` (100 concurrent exchanges, Σdelta = balance − debt)                                                      |
 | T02B-04 | P0  | Idempotency store, same key/different payload | PARTIAL | Store tested → header scope on other routes (KI-REV-04, ADR 0014)                                                     |
 | T02B-05 | P0  | Settlement contract, Taipei day counters      | PARTIAL | Day-key boundary unit test → no DB cross-midnight concurrency test                                                    |
@@ -105,7 +105,7 @@ Totals: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 | T05-03 | P0  | Elo 1000/K32, one transaction, season binding    | PASS    | `elo.test.ts`, `matches.db` settlement                                                                                                                                 |
 | T05-04 | P0  | Forfeit, no-show, void, idempotent settlement    | PASS    | `room-core.test.ts`, `matches.db`                                                                                                                                      |
 | T05-05 | P0  | Ranked UI, result breakdown                      | PARTIAL | Ranked screen, per-mode cards with schedule → breakdown polish, device run                                                                                             |
-| T05-06 | P0  | Leaderboards, ties, cache, EXPLAIN               | PARTIAL | Ties/cache → EXPLAIN on real volume; guest/banned filtering only on proposal branch (KI-RULE-01)                                                                       |
+| T05-06 | P0  | Leaderboards, ties, cache, EXPLAIN               | PARTIAL | Ties/cache, guests off every board → EXPLAIN on real volume; banned filter on `proposal/boards-skip-banned` (KI-RULE-01)                                               |
 | T05-07 | P0  | Fairness evaluation against the T00 gate         | FAIL    | Simulation 5.39/5.20 pp > 5.00 pp at 600 ms (KI-FAIR-01); gate not relaxed; ADR 0009 open                                                                              |
 
 ## §14.1 T06 — Shop & live ops

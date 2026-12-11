@@ -88,6 +88,10 @@ lists guests. These are ranking and permission rules, so AGENTS.md requires a se
 local branch `proposal/v15-room-rules` (`656be11`) with tests (8 realtime, 1 API unit, 2 leaderboard DB tests that
 fail against the old query). It is not merged or pushed. KI-RULE-01, KI-CFG-13.
 
+Update 2026-12-11: guests are now off every board on `main` (Owner guest policy). Leaving banned players off the
+classic and topic boards is on the pushed branch `proposal/boards-skip-banned`, waiting for the same sign-off; the room
+rules are still only on the local proposal branch.
+
 ## 4. Security invariants
 
 Details and evidence: [SECURITY_AUDIT.md §4](SECURITY_AUDIT.md#4-security-invariants).
