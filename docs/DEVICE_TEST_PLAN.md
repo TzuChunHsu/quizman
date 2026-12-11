@@ -4,7 +4,7 @@ For the tester who runs the app on phones before beta (T01-02, T03-03, T03-10, T
 T01-V14-01). Unit tests, the Android emulator and a web preview do **not** count as device verification. A case is
 PASS only when it was run on a physical phone and the evidence below was saved.
 
-## Current status (2026-12-10)
+## Current status (2026-12-10; cases added 2026-12-11 not run)
 
 | Evidence                                               | Status                                                                                                                                                                  |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,16 +95,26 @@ If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for T
 
 ### Rooms and ranked
 
-| ID       | Steps                                                              | Expected                                                                                                  |
-| -------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| D-ROM-01 | Create a room, share link to a second phone with the app installed | Link opens the same lobby                                                                                 |
-| D-ROM-02 | Same link on a phone without the app                               | Invite web page shows the room code to copy                                                               |
-| D-ROM-03 | Start a 2-player MC match                                          | 本局規則 sheet before Q1; ✓ 已作答 appears for the opponent without revealing the answer; final standings |
-| D-ROM-04 | Lock the screen for 20 s mid-match, unlock                         | Reconnects to the current question (the server-side part of KI-REV-03 may still fail this)                |
-| D-ROM-05 | Mute an opponent, receive emotes                                   | No emote shown from the muted player; game unaffected                                                     |
-| D-ROM-06 | 12 players (mix of devices/emulators)                              | Lobby full at 12; no lag spikes at reveal                                                                 |
-| D-RNK-01 | Ranked MC queue, then ranked TEXT outside 20:00–23:00 Taipei       | MC queues; TEXT card shows the schedule and the queue is closed                                           |
-| D-RNK-02 | Two phones queue ranked MC                                         | Match found; Elo change shown on both; draw on equal score                                                |
+| ID       | Steps                                                                                               | Expected                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| D-ROM-01 | Create a room, share link to a second phone with the app installed                                  | Link opens the same lobby                                                                                 |
+| D-ROM-02 | Same link on a phone without the app                                                                | Invite web page shows the room code to copy                                                               |
+| D-ROM-03 | Start a 2-player MC match                                                                           | 本局規則 sheet before Q1; ✓ 已作答 appears for the opponent without revealing the answer; final standings |
+| D-ROM-04 | Lock the screen for 20 s mid-match, unlock                                                          | Reconnects to the current question (the server-side part of KI-REV-03 may still fail this)                |
+| D-ROM-05 | Mute an opponent, receive emotes                                                                    | No emote shown from the muted player; game unaffected                                                     |
+| D-ROM-06 | 12 players (mix of devices/emulators)                                                               | Lobby full at 12; no lag spikes at reveal                                                                 |
+| D-ROM-07 | Open an invite link after the room's link lifetime (`room.inviteTtlMs`) but before the lobby closes | 「這個邀請連結已過期…」 banner; joining with the room code still works                                    |
+| D-RNK-01 | Ranked MC queue, then ranked TEXT outside 20:00–23:00 Taipei                                        | MC queues; TEXT card shows the schedule and the queue is closed                                           |
+| D-RNK-02 | Two phones queue ranked MC                                                                          | Match found; Elo change shown on both; draw on equal score                                                |
+
+### Profile record and history (handoff D, added 2026-12-11)
+
+| ID       | Steps                                                 | Expected                                                                                                 |
+| -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| D-REC-01 | New player opens 我的                                 | 我的戰績 shows the empty card; 成就 shows 0/15 with locked and hidden (❔) entries; 里程碑 at 0          |
+| D-REC-02 | Finish one classic run, return to 我的                | Games, questions, accuracy and 單局最高連對 match the report card; achievements unlocked once            |
+| D-REC-03 | 我的 → 查看對局紀錄 → 單人 / 對戰, scroll to 載入更多 | Newest first, Taipei times, no duplicate rows across pages; ranked seasons listed with rating and record |
+| D-REC-04 | Same account on a second phone                        | Same numbers on both phones (server values only)                                                         |
 
 ### Shop and payments (sandbox only)
 

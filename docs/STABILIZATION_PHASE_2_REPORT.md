@@ -56,7 +56,7 @@
 | A01 分支與 PR 盤點        | PASS                           | 一直線、無分岔；見 `PR_TRIAGE.md`                                                                                   | 合併決定                     |
 | A02 完整規格與 exports    | NOT IMPLEMENTED                | 開發用 AI 無法讀取 Owner 電腦；v1.5 全文、25 項 Phase 2、提案分支都不在 GitHub                                      | OWNER ACTION REQUIRED        |
 | A03 文件狀態校正          | PASS                           | T04-03、T05-01、T05-V15-01 → PARTIAL；票證 30 秒；KI-REV-03 更新；private 說法修正                                  | 30 秒待核准                  |
-| A04 文件更新              | PARTIAL                        | 受影響文件已更新；TEST_PLAN、DEVICE_TEST_PLAN、README 尚未逐項檢查                                                  |                              |
+| A04 文件更新              | PASS                           | 受影響文件已更新；TEST_PLAN（數字與 DB 測試說明）、DEVICE_TEST_PLAN（戰績、紀錄、邀請到期）、README 已檢查          |                              |
 | A05 ADR 決策表            | PASS                           | `OWNER_DECISIONS.md`                                                                                                | 全部待決定                   |
 | A06 提案規則比較          | NOT IMPLEMENTED                | 提案分支不在遠端                                                                                                    | OWNER ACTION REQUIRED        |
 | A07 CI、分支保護          | PARTIAL                        | 本機全套通過；GitHub 分支保護 API 403                                                                               | GitHub 方案                  |

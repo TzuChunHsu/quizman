@@ -1,10 +1,12 @@
 # Knowledge Arena (quizman)
 
-A real-time quiz battle game for iOS/Android (zh-TW first), built from the _Knowledge Arena v1.5 Complete Development
-Plan_. This repository holds the game engine, server, realtime rooms, mobile app, CMS integration and tooling.
+A real-time quiz battle game for iOS/Android (zh-TW first), shown to players as **QuizMan 考考你** (ADR 0016), built
+from the _Knowledge Arena v1.5 Complete Development Plan_. This repository holds the game engine, server, realtime rooms, mobile app, CMS integration and tooling.
 
 **Status:** pre-alpha engineering baseline. Nothing is deployed, and no store, payment or production account is set
-up. What is done and what still needs the Owner is listed task by task in [docs/TASKS.md](docs/TASKS.md).
+up. What is done and what still needs the Owner is listed task by task in [docs/TASKS.md](docs/TASKS.md). Moving
+development to a local machine: [docs/LOCAL_HANDOFF.md](docs/LOCAL_HANDOFF.md). Latest stabilization status and open
+Owner actions: [docs/STABILIZATION_PHASE_2_REPORT.md](docs/STABILIZATION_PHASE_2_REPORT.md).
 
 ## Layout
 
