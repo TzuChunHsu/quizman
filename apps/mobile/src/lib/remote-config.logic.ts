@@ -165,6 +165,8 @@ export interface CueSettings {
   sfx?: boolean;
   feverSfx?: boolean;
   lockSfx?: boolean;
+  /** 0–100; 0 silences every cue. */
+  volume?: number;
   haptics?: boolean;
 }
 
@@ -175,7 +177,8 @@ export function cueChannels(
   cue: 'correct' | 'wrong' | 'lock' | 'fever' | 'stamp',
 ): { sound: boolean; haptic: boolean } {
   const sfx = s.sfx ?? c.presentation.audioDefault;
-  const sound = sfx && !(cue === 'fever' && s.feverSfx === false) && !(cue === 'lock' && s.lockSfx === false);
+  const sound =
+    sfx && s.volume !== 0 && !(cue === 'fever' && s.feverSfx === false) && !(cue === 'lock' && s.lockSfx === false);
   return { sound, haptic: s.haptics ?? c.presentation.hapticsDefault };
 }
 

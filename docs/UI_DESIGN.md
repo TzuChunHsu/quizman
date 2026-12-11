@@ -64,7 +64,7 @@ leaderboards and invite links are stack screens above the tabs with a 返回 bac
 | Report card | Red stamp, big score, stars, unfinished-level progress marked as not counted, reward list; 再來一局 shows the real cost and balance and never charges by itself                                                                                                          |
 | Match       | Lobby board with per-player mute; 本局規則 sheet before Q1 (fixed rules: time, base score, speed bonus, final multipliers, ties are draws); scoreboard; standings sheet with rank stamp; 離開 leaves the room; if the connection cannot be restored, a banner and 回首頁 |
 | 商城        | Wallet strip, type and rarity labels, ✓ 已擁有, note that nothing is a random draw                                                                                                                                                                                       |
-| 我的        | Board with level/XP and ratings (W/L/D); settings (sound, haptics, reduce motion, text size, privacy); account                                                                                                                                                           |
+| 我的        | Board with level/XP and ratings (W/L/D) and the player record; a gear in the header opens 設定 (sound, haptics, reduce motion, text size, privacy, low data, account) and a button opens 編輯個人資料                                                                    |
 
 ## Motion and sound
 

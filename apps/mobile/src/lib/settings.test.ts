@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { cueChannels, FALLBACK_DISPLAY, mergeDisplayConfig } from './remote-config.logic';
+import {
+  pollInterval,
+  queryPolicy,
+  SETTING_GROUPS,
+  toggleDisabled,
+  toggleValue,
+  volumeFraction,
+  type ToggleKey,
+} from './settings.logic';
+
+const quiet = mergeDisplayConfig({ presentation: { audioDefault: false, hapticsDefault: false } });
+const all = SETTING_GROUPS.flatMap((g) => g.toggles);
+
+describe('settings page (NEW-UI-04)', () => {
+  it('lists every switch the spec names once, each with a saved key and an effect line', () => {
+    const keys = all.map((t) => t.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.sort()).toEqual(
+      [
+        'analyticsConsent',
+        'feverSfx',
+        'haptics',
+        'hideOthersEffects',
+        'leaderboardAlias',
+        'lockSfx',
+        'lowDataMode',
+        'muteEmotes',
+        'reduceMotion',
+        'sfx',
+      ].sort(),
+    );
+    // keys are typed as keyof Settings (mirror of the server's SettingsPatchZ), so tsc rejects an unsaved key
+    for (const t of all) expect(t.effect.length).toBeGreaterThan(4);
+  });
+
+  it('shows the value the feedback code will use, published defaults included', () => {
+    for (const k of ['sfx', 'haptics'] as ToggleKey[]) {
+      expect(toggleValue({}, FALLBACK_DISPLAY, k)).toBe(true);
+      expect(toggleValue({}, quiet, k)).toBe(false);
+      expect(toggleValue({ [k]: true }, quiet, k)).toBe(true);
+    }
+    // the switch matches cueChannels for every combination of the sound settings
+    for (const d of [FALLBACK_DISPLAY, quiet])
+      for (const sfx of [undefined, true, false])
+        for (const feverSfx of [undefined, true, false]) {
+          const s = { sfx, feverSfx };
+          expect(cueChannels(s, d, 'fever').sound).toBe(toggleValue(s, d, 'sfx') && toggleValue(s, d, 'feverSfx'));
+          expect(cueChannels(s, d, 'correct').haptic).toBe(toggleValue(s, d, 'haptics'));
+        }
+    expect(toggleValue({}, FALLBACK_DISPLAY, 'reduceMotion')).toBe(false);
+    expect(toggleValue({ lowDataMode: true }, FALLBACK_DISPLAY, 'lowDataMode')).toBe(true);
+  });
+
+  it('greys out Fever and lock sounds while sound is off', () => {
+    const fever = all.find((t) => t.key === 'feverSfx')!;
+    expect(toggleDisabled({}, quiet, fever)).toBe(true);
+    expect(toggleDisabled({ sfx: true }, quiet, fever)).toBe(false);
+    expect(toggleDisabled({}, quiet, all.find((t) => t.key === 'haptics')!)).toBe(false);
+  });
+
+  it('applies the volume to the player and silences cues at 0', () => {
+    expect(volumeFraction({})).toBe(1);
+    expect(volumeFraction({ volume: 50 })).toBe(0.5);
+    expect(volumeFraction({ volume: 300 })).toBe(1);
+    expect(cueChannels({ sfx: true, volume: 0 }, FALLBACK_DISPLAY, 'correct').sound).toBe(false);
+    expect(cueChannels({ sfx: true, volume: 25 }, FALLBACK_DISPLAY, 'correct').sound).toBe(true);
+  });
+
+  it('stops background refetching in low-data mode', () => {
+    expect(queryPolicy(false)).toEqual({ staleTime: 15_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
+    expect(queryPolicy(true)).toEqual({ staleTime: 120_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
+    expect(pollInterval(false, 30_000)).toBe(30_000);
+    expect(pollInterval(true, 30_000)).toBe(false);
+  });
+});

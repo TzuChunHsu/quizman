@@ -5,13 +5,20 @@ import { api, errorText, newKey, serverClock } from '../src/lib/api';
 import { formatDuration } from '../src/lib/clock.logic';
 import { amount, type ResourceId } from '../src/lib/remote-config.logic';
 import type { Credits } from '../src/lib/types';
+import { pollInterval } from '../src/lib/settings.logic';
 import { useDisplay } from '../src/state/display';
+import { useSession } from '../src/state/session';
 
 export default function CreditsScreen() {
   const qc = useQueryClient();
   const d = useDisplay((x) => x.display);
   const pc = d.resources.displayNames.play_credit;
-  const q = useQuery({ queryKey: ['credits'], queryFn: () => api<Credits>('/v1/credits'), refetchInterval: 30_000 });
+  const lowData = useSession((x) => !!x.settings.lowDataMode);
+  const q = useQuery({
+    queryKey: ['credits'],
+    queryFn: () => api<Credits>('/v1/credits'),
+    refetchInterval: pollInterval(lowData, 30_000),
+  });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [confirm, setConfirm] = useState<{
     quoteId: string;

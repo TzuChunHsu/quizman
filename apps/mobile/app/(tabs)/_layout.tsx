@@ -2,8 +2,8 @@
  * Bottom tabs (plan §05 UI/UX: 首頁／主題／對戰／商城／我的). Answering screens (run, match) live outside this group
  * in the root stack, so the tab bar is hidden while a question is open.
  */
-import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Tabs, useRouter } from 'expo-router';
+import { Pressable, Text } from 'react-native';
 import { useTextScale } from '../../src/state/text-scale';
 import { colors } from '../../src/theme';
 
@@ -14,6 +14,24 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
     <Text style={{ fontSize: focused ? 24 : 21, opacity: focused ? 1 : 0.65 }} accessible={false}>
       {ICONS[name] ?? '•'}
     </Text>
+  );
+}
+
+/** 小齒輪 on 我的: opens the separate settings page (NEW-UI-03/04). */
+function SettingsGear() {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push('/settings')}
+      accessibilityRole="button"
+      accessibilityLabel="設定"
+      hitSlop={12}
+      style={{ paddingHorizontal: 16 }}
+    >
+      <Text style={{ fontSize: 22, color: colors.ink }} accessible={false}>
+        ⚙︎
+      </Text>
+    </Pressable>
   );
 }
 
@@ -37,7 +55,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="topics" options={{ title: '主題', headerTitle: '主題測驗' }} />
       <Tabs.Screen name="battle" options={{ title: '對戰' }} />
       <Tabs.Screen name="shop" options={{ title: '商城', headerTitle: '福利社' }} />
-      <Tabs.Screen name="profile" options={{ title: '我的' }} />
+      <Tabs.Screen name="profile" options={{ title: '我的', headerRight: () => <SettingsGear /> }} />
     </Tabs>
   );
 }

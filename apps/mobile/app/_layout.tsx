@@ -5,13 +5,23 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api } from '../src/lib/api';
+import { queryPolicy } from '../src/lib/settings.logic';
 import { supabase } from '../src/lib/supabase';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } });
+const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry: 1 } } });
+
+/** 省流量模式 (NEW-UI-04): no refetch on focus/reconnect and longer freshness while the setting is on. */
+function QueryPolicy() {
+  const lowData = useSession((x) => !!x.settings.lowDataMode);
+  useEffect(() => {
+    queryClient.setDefaultOptions({ queries: { ...queryPolicy(lowData), retry: 1 } });
+  }, [lowData]);
+  return null;
+}
 
 function AuthGate() {
   const router = useRouter();
@@ -56,6 +66,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <StatusBar style="dark" />
           <AuthGate />
+          <QueryPolicy />
           <Stack
             screenOptions={{
               headerTintColor: colors.ink,
@@ -76,6 +87,8 @@ export default function RootLayout() {
             <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
             <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
+            <Stack.Screen name="settings" options={{ title: '設定' }} />
+            <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
           </Stack>
         </QueryClientProvider>
       </SafeAreaProvider>

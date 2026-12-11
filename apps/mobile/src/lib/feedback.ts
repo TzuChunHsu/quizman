@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { cueChannels } from './remote-config.logic';
+import { volumeFraction } from './settings.logic';
 
 type Cue = 'correct' | 'wrong' | 'lock' | 'fever' | 'stamp';
 const players = new Map<Cue, AudioPlayer>();
@@ -22,11 +23,13 @@ export async function preloadAudio(sources: Partial<Record<Cue, number>>) {
 }
 
 export function cue(c: Cue) {
-  const ch = cueChannels(useSession.getState().settings, useDisplay.getState().display, c);
+  const settings = useSession.getState().settings;
+  const ch = cueChannels(settings, useDisplay.getState().display, c);
   try {
     if (ch.sound) {
       const p = players.get(c);
       if (p) {
+        p.volume = volumeFraction(settings);
         p.seekTo(0);
         p.play();
       }
