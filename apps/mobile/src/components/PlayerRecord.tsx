@@ -17,9 +17,13 @@ import {
   type AwardsView,
   type StatsView,
 } from '../lib/record.logic';
+import { showcaseItems } from '../lib/achievements.logic';
 import { useDisplay } from '../state/display';
 import { EmptyView, ErrorView, LoadingView, ProgressBar, SectionTitle } from './campus';
 import { Body, Button, Card, Row, Title } from './ui';
+
+/** The profile shows the first few (unlocked newest first, then closest to done); the rest are on /achievements. */
+const PREVIEW_COUNT = 4;
 
 export function PlayerRecord() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
@@ -85,16 +89,35 @@ export function PlayerRecord() {
         <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
       ) : awards.data ? (
         <>
-          <Card>
-            {sortAchievements(awards.data.achievements).map((a) => (
-              <Row key={a.id} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Body style={{ flex: 1 }}>
-                  {a.state === 'UNLOCKED' ? '🏅' : a.hidden ? '❔' : '🔒'} {a.title}（{RARITY_LABEL[a.rarity]}）{'\n'}
-                  {a.description}
-                  {a.progress && a.state !== 'UNLOCKED' ? `　${a.progress.value}/${a.progress.target}` : ''}
-                </Body>
+          {showcaseItems(awards.data.achievements, awards.data.showcase).length > 0 && (
+            <Card>
+              <Body muted>展示中</Body>
+              <Row style={{ flexWrap: 'wrap' }}>
+                {showcaseItems(awards.data.achievements, awards.data.showcase).map((a) => (
+                  <Body key={a.id}>
+                    🏅 {a.title}（{RARITY_LABEL[a.rarity]}）{'  '}
+                  </Body>
+                ))}
               </Row>
-            ))}
+            </Card>
+          )}
+          <Card>
+            {sortAchievements(awards.data.achievements)
+              .slice(0, PREVIEW_COUNT)
+              .map((a) => (
+                <Row key={a.id} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <Body style={{ flex: 1 }}>
+                    {a.state === 'UNLOCKED' ? '🏅' : a.hidden ? '❔' : '🔒'} {a.title}（{RARITY_LABEL[a.rarity]}）{'\n'}
+                    {a.description}
+                    {a.progress && a.state !== 'UNLOCKED' ? `　${a.progress.value}/${a.progress.target}` : ''}
+                  </Body>
+                </Row>
+              ))}
+            <Button
+              label={`查看全部成就與展示（${awards.data.total}）`}
+              kind="secondary"
+              onPress={() => router.push('/achievements')}
+            />
           </Card>
           <SectionTitle>里程碑</SectionTitle>
           <Card>

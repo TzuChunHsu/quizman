@@ -89,6 +89,7 @@ export default function RootLayout() {
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
+            <Stack.Screen name="achievements" options={{ title: '成就' }} />
           </Stack>
         </QueryClientProvider>
       </SafeAreaProvider>

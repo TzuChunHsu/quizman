@@ -12,6 +12,8 @@
 import type { AnySql, TxSql } from '@ka/db';
 import {
   ACHIEVEMENTS,
+  ApiError,
+  SHOWCASE_SLOTS,
   MILESTONES,
   milestoneAwardId,
   type AchievementDef,
@@ -205,6 +207,7 @@ export async function awardsView(sql: AnySql, userId: string) {
   const rows = await sql<{ award_id: string; unlocked_at: Date }[]>`
     SELECT award_id, unlocked_at FROM game.player_awards WHERE user_id = ${userId}`;
   const at = new Map(rows.map((r) => [r.award_id, r.unlocked_at]));
+  const [profile] = await sql<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${userId}`;
   const achievements = ACHIEVEMENTS.map((a) =>
     achievementDto(a, read(a.condition.metric, a.condition.scope), at.get(a.id)),
   );
@@ -223,8 +226,36 @@ export async function awardsView(sql: AnySql, userId: string) {
   });
   return {
     achievements,
+    showcase: showcaseIds(profile?.showcase ?? [], at),
+    showcaseSlots: SHOWCASE_SLOTS,
     unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
     total: achievements.length,
     milestones,
   };
+}
+
+const isAchievement = (id: string) => ACHIEVEMENTS.some((a) => a.id === id);
+
+/** Stored ids the player can still show: defined achievements they have unlocked, in their order, no repeats. */
+function showcaseIds(stored: string[], unlocked: Map<string, Date>): string[] {
+  return [...new Set(stored)].filter((id) => isAchievement(id) && unlocked.has(id)).slice(0, SHOWCASE_SLOTS);
+}
+
+/**
+ * NEW-PROF-06: replace the profile showcase. Only the player's own unlocked achievements can be picked; milestone
+ * awards, locked or unknown ids are refused with the offending ids in details.invalid.
+ */
+export async function setShowcase(tx: TxSql, userId: string, awardIds: string[]): Promise<string[]> {
+  if (new Set(awardIds).size !== awardIds.length)
+    throw new ApiError('VALIDATION_FAILED', 'each achievement can be shown once');
+  if (awardIds.length > SHOWCASE_SLOTS)
+    throw new ApiError('VALIDATION_FAILED', `at most ${SHOWCASE_SLOTS} achievements`, { max: SHOWCASE_SLOTS });
+  const owned = await tx<{ award_id: string }[]>`
+    SELECT award_id FROM game.player_awards
+    WHERE user_id = ${userId} AND kind = 'ACHIEVEMENT' AND award_id = ANY(${awardIds})`;
+  const have = new Set(owned.map((r) => r.award_id));
+  const invalid = awardIds.filter((id) => !isAchievement(id) || !have.has(id));
+  if (invalid.length) throw new ApiError('VALIDATION_FAILED', 'only unlocked achievements can be shown', { invalid });
+  await tx`UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId}`;
+  return awardIds;
 }

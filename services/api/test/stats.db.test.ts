@@ -252,3 +252,65 @@ describe('collection progress (NEW-PROF-01)', () => {
     });
   });
 });
+
+describe('achievement showcase (NEW-PROF-06)', () => {
+  it('shows up to three of my unlocked achievements in my order and refuses anything else', async () => {
+    const user = uid();
+    const other = uid();
+    const tok = await token(h, user);
+    const otherTok = await token(h, other);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await call(h, 'GET', '/v1/me', { token: otherTok });
+    const unlock = (u: string, id: string, kind = 'ACHIEVEMENT') =>
+      h.admin`INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at)
+              VALUES (${u}, ${id}, ${kind}, 1, now())`;
+    for (const id of ['first_exam', 'first_ten_right', 'right_100', 'classic_level_5']) await unlock(user, id);
+    await unlock(user, 'ms:games:0', 'MILESTONE');
+    await unlock(other, 'room_first');
+    const put = (t: string, awardIds: unknown) => call(h, 'PUT', '/v1/me/showcase', { token: t, body: { awardIds } });
+
+    expect((await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data).toMatchObject({
+      showcase: [],
+      showcaseSlots: 3,
+    });
+    const ok = await put(tok, ['right_100', 'first_exam', 'classic_level_5']);
+    expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
+    expect(ok.body.data.showcase).toEqual(['right_100', 'first_exam', 'classic_level_5']);
+    expect((await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data.showcase).toEqual([
+      'right_100',
+      'first_exam',
+      'classic_level_5',
+    ]);
+
+    // refused: a fourth slot, repeats, locked, someone else's, a milestone, an unknown id
+    expect(
+      (await put(tok, ['first_exam', 'first_ten_right', 'right_100', 'classic_level_5'])).body.error,
+    ).toMatchObject({ code: 'VALIDATION_FAILED', details: { max: 3 } });
+    expect((await put(tok, ['first_exam', 'first_exam'])).body.error?.code).toBe('VALIDATION_FAILED');
+    for (const bad of ['right_1000', 'room_first', 'ms:games:0', 'no_such_award'])
+      expect((await put(tok, ['first_exam', bad])).body.error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { invalid: [bad] },
+      });
+    expect((await put(tok, { first: 'first_exam' })).status).toBe(400);
+    // nothing changed after the refusals, and the other player's showcase is untouched
+    expect((await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data.showcase).toEqual([
+      'right_100',
+      'first_exam',
+      'classic_level_5',
+    ]);
+    expect((await call(h, 'GET', '/v1/me/achievements', { token: otherTok })).body.data.showcase).toEqual([]);
+
+    // an award that is no longer unlocked drops out on read; clearing works
+    await h.admin`DELETE FROM game.player_awards WHERE user_id = ${user} AND award_id = 'first_exam'`;
+    expect((await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data.showcase).toEqual([
+      'right_100',
+      'classic_level_5',
+    ]);
+    expect((await put(tok, [])).body.data.showcase).toEqual([]);
+    // the database refuses more than three even if the API check were bypassed
+    await expect(
+      h.admin`UPDATE game.profiles SET showcase = ARRAY['a','b','c','d'] WHERE user_id = ${user}`,
+    ).rejects.toThrow(/check/i);
+  });
+});

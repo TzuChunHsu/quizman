@@ -47,6 +47,9 @@ export interface MilestoneView {
 }
 export interface AwardsView {
   achievements: AchievementView[];
+  /** NEW-PROF-06; absent from older servers */
+  showcase?: string[];
+  showcaseSlots?: number;
   unlockedCount: number;
   total: number;
   milestones: MilestoneView[];

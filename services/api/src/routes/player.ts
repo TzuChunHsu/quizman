@@ -40,7 +40,7 @@ import { classicRank, rankedRank, topicRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { activeSeason } from '../services/settlement';
-import { awardsView, statsView } from '../services/stats';
+import { awardsView, setShowcase, statsView } from '../services/stats';
 import {
   assertActive,
   assertRegistered,
@@ -162,6 +162,13 @@ export function playerRoutes() {
   r.get('/me/achievements', async (c) => {
     const d = c.get('deps');
     return ok(c, await awardsView(d.sql, c.get('user').userId));
+  });
+
+  r.put('/me/showcase', async (c) => {
+    const { awardIds } = await body(c, z.strictObject({ awardIds: z.array(z.string().min(1).max(64)).max(10) }));
+    const d = c.get('deps');
+    const showcase = await d.sql.begin((tx) => setShowcase(tx, c.get('user').userId, awardIds));
+    return ok(c, { showcase });
   });
 
   r.get('/me/history', async (c) => {

@@ -404,8 +404,12 @@ describe('typed answer retention (KI-SEC-04)', () => {
     const goneTok = await token(h, goneUser);
     const r2 = await start(goneTok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' });
     await answer(goneTok, r2, false);
+    await h.admin`UPDATE game.profiles SET showcase = ARRAY['first_exam'] WHERE user_id = ${goneUser}`;
     await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${goneUser}, 'PENDING')`;
     await processDeletions(h.api, now);
     expect((await typed(goneUser))[0]!.private_text).toBeNull();
+    // the achievement showcase (NEW-PROF-06) goes with the rest of the profile
+    const [p] = await h.admin<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${goneUser}`;
+    expect(p!.showcase).toEqual([]);
   });
 });

@@ -33,6 +33,9 @@ export const ACHIEVEMENT_CATEGORIES = [
   'GROWTH',
 ] as const;
 export type AchievementCategory = (typeof ACHIEVEMENT_CATEGORIES)[number];
+
+/** Profile showcase size (NEW-PROF-06). Must match the CHECK in migration 0019. */
+export const SHOWCASE_SLOTS = 3;
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface Condition {

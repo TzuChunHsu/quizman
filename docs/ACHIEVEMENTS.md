@@ -14,6 +14,16 @@ Definitions: `packages/shared/src/achievements.ts` (`ACHIEVEMENTS`, `ACHIEVEMENT
 - Hidden achievements show `???` and no progress until unlocked.
 - `definitionProblems()` (unit-tested) rejects duplicate ids, unknown metrics, non-positive targets and any reward.
 
+## Showcase (NEW-PROF-06)
+
+- The player picks up to `SHOWCASE_SLOTS` (3) of their own unlocked achievements on 我的 → 查看全部成就與展示; the
+  profile shows them in that order under 展示中. Milestone tiers cannot be shown.
+- `PUT /v1/me/showcase` checks every id against the definitions and the player's `player_awards` rows; `GET
+/v1/me/achievements` returns `showcase` and drops any id that is no longer defined or unlocked. Stored in
+  `game.profiles.showcase` (migration 0019, CHECK at most 3); account deletion clears it.
+- The 成就 screen lists every achievement by category with unlocked/total per category, its state (已解鎖 / 進行中 /
+  未開始), progress and unlock date. Hidden achievements stay `???` with no progress until unlocked.
+
 ## Rewards: OWNER ACTION REQUIRED
 
 Every definition has `reward: null`. Unlocking records the achievement and grants nothing. Adding coin, ticket or
@@ -46,6 +56,10 @@ Titles and thresholds are proposals for Owner review. Badge art is not drawn yet
 
 - Directus management of definitions (NEW-PROF-09): definitions are code for now; moving them to CMS needs a
   collection with the same whitelist validation.
-- Showcase (NEW-PROF-06), 9-star mastery badge (NEW-PROF-07) and cosmetics (NEW-PROF-08): NOT IMPLEMENTED. The
-  9-star badge depends on the v1.5 plan's exact rule, which is OWNER ACTION REQUIRED.
+- 9-star mastery badge (NEW-PROF-07) and cosmetics (NEW-PROF-08): NOT IMPLEMENTED. The 9-star badge depends on the
+  v1.5 plan's exact rule, which is OWNER ACTION REQUIRED.
+- The showcase is visible only to the player. There is no public player card yet (rooms and leaderboards show a
+  nickname or alias only). When one is added, it should carry only each shown achievement's id, title, category,
+  rarity and badge, never progress, unlock times or locked achievements, and it should follow the anonymous
+  leaderboard setting. Whether other players may see a showcase at all is a privacy decision for the Owner.
 - Existing players' achievements are evaluated on their next counted game, not by the migration.

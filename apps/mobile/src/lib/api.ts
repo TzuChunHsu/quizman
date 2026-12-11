@@ -27,7 +27,7 @@ export const serverClock = new ServerClock();
 export const newKey = () => Crypto.randomUUID();
 
 interface Opts {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   idempotencyKey?: string;
   auth?: boolean;

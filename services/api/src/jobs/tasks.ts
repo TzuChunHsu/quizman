@@ -75,7 +75,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
   >`SELECT user_id FROM ops.account_deletion_jobs WHERE status = 'PENDING' ORDER BY requested_at LIMIT ${limit}`;
   for (const j of jobs) {
     await sql.begin(async (tx) => {
-      await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb WHERE user_id = ${j.user_id}`;
+      await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;
