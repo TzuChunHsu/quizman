@@ -84,9 +84,15 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     expect((await rank(b, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry.rank).toBe(2);
     expect((await rank(a, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry.rank).toBe(3);
     expect((await rank(a, 'board=classic&answerMode=MULTIPLE_CHOICE&kind=PURE')).entry).toBeNull();
+
+    // a banned player drops off the classic board the same way as on ranked (KI-RULE-01)
+    await h.admin`UPDATE game.profiles SET banned_until = now() + interval '1 day' WHERE user_id = ${c}`;
+    expect((await rank(b, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry.rank).toBe(1);
+    expect((await rank(c, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry).toBeNull();
+    await h.admin`UPDATE game.profiles SET banned_until = NULL WHERE user_id = ${c}`;
   });
 
-  it('topic: best correct, then the earlier update; a deleted player no longer counts', async () => {
+  it('topic: best correct, then the earlier update; banned and deleted players no longer count', async () => {
     const { a, b, d } = users;
     const ruleset = (await call(h, 'GET', `/v1/leaderboards/topics/${topicId}?answerMode=TEXT_ENTRY&difficulty=EASY`))
       .body.data.ruleset;
@@ -102,6 +108,11 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     expect((await rank(b, qs)).entry.rank).toBe(2);
     expect((await rank(a, qs)).entry.rank).toBe(3);
     expect((await rank(a, qs.replace('EASY', 'HARD'))).entry).toBeNull();
+    await h.admin`UPDATE game.profiles SET banned_until = now() + interval '1 day' WHERE user_id = ${b}`;
+    expect((await rank(d, qs)).entry.rank).toBe(1);
+    expect((await rank(a, qs)).entry.rank).toBe(2);
+    expect((await rank(b, qs)).entry).toBeNull();
+    await h.admin`UPDATE game.profiles SET banned_until = NULL WHERE user_id = ${b}`;
     await h.admin`UPDATE game.profiles SET deleted_at = now() WHERE user_id = ${d}`;
     expect((await rank(a, qs)).entry.rank).toBe(2);
   });
