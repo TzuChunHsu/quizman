@@ -109,15 +109,15 @@ Totals: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 
 ## §14.1 T06 — Shop & live ops
 
-| ID     | P   | Requirement (short)                          | Status  | Evidence → gap                                              |
-| ------ | --- | -------------------------------------------- | ------- | ----------------------------------------------------------- |
-| T06-01 | P0  | Items, price versions, quotes, inventory     | PASS    | `economy.db`                                                |
-| T06-02 | P0  | Atomic purchase, 100 concurrent → one charge | PARTIAL | Test uses **20** concurrent purchases → raise to 100        |
-| T06-03 | P0  | Shop/revive UX, prices with balance, replay  | PARTIAL | Shop, revive sheet, 再來一局 with real cost → device review |
-| T06-04 | P0  | Cosmetics and effects, server sends ids only | PARTIAL | Ids only, effects switchable → art (KI-UX-05)               |
-| T06-05 | P0  | Shop/config publish, projections             | PARTIAL | Local publish + projections → staging                       |
-| T06-06 | P0  | Ban/compensation request → approve → execute | PASS    | `ops.db` admin tests (API side)                             |
-| T06-07 | P0  | Feature flags, rollback, in-flight behaviour | PASS    | `ops.db` kill-switch tests                                  |
+| ID     | P   | Requirement (short)                          | Status  | Evidence → gap                                                                                                                         |
+| ------ | --- | -------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| T06-01 | P0  | Items, price versions, quotes, inventory     | PASS    | `economy.db`                                                                                                                           |
+| T06-02 | P0  | Atomic purchase, 100 concurrent → one charge | PASS    | `economy.db.test.ts`: 100 concurrent purchases → one order, one charge, ledger invariant; key replay consistent (local DB, 2026-12-11) |
+| T06-03 | P0  | Shop/revive UX, prices with balance, replay  | PARTIAL | Shop, revive sheet, 再來一局 with real cost → device review                                                                            |
+| T06-04 | P0  | Cosmetics and effects, server sends ids only | PARTIAL | Ids only, effects switchable → art (KI-UX-05)                                                                                          |
+| T06-05 | P0  | Shop/config publish, projections             | PARTIAL | Local publish + projections → staging                                                                                                  |
+| T06-06 | P0  | Ban/compensation request → approve → execute | PASS    | `ops.db` admin tests (API side)                                                                                                        |
+| T06-07 | P0  | Feature flags, rollback, in-flight behaviour | PASS    | `ops.db` kill-switch tests                                                                                                             |
 
 ## §14.1 T07 — IAP, account, compliance
 

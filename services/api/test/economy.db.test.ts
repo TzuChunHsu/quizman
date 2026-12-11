@@ -181,13 +181,13 @@ describe('concurrency', () => {
     await ledgerInvariant();
   });
 
-  it('20 concurrent purchases of one item → exactly one order', async () => {
+  it('100 concurrent purchases of one item → exactly one order and one charge (T06-02, B14)', async () => {
     const userId = uid();
     const tok = await token(h, userId);
     await call(h, 'GET', '/v1/me', { token: tok });
     await grantCoins(userId, 10_000);
     const quotes = await Promise.all(
-      Array.from({ length: 20 }, () =>
+      Array.from({ length: 100 }, () =>
         call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'frame_chalk' } }),
       ),
     );
@@ -202,6 +202,19 @@ describe('concurrency', () => {
       ),
     );
     expect(results.filter((r) => r.status === 200).length).toBe(1);
+    // a used quote replayed 20 times under one new Idempotency-Key gets one consistent answer and no second order
+    const ok200 = results.findIndex((r) => r.status === 200);
+    const key = idemKey('replay');
+    const replays = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        call(h, 'POST', '/v1/shop/purchases', {
+          token: tok,
+          body: { quoteId: valid[ok200]!.body.data.quoteId },
+          idem: key,
+        }),
+      ),
+    );
+    expect(new Set(replays.map((r) => `${r.status}:${r.body.error?.code ?? ''}`)).size).toBe(1);
     const [{ n } = { n: -1 }] = await h.admin<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM economy.shop_orders WHERE user_id = ${userId}`;
