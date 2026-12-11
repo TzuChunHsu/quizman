@@ -34,6 +34,11 @@
 | cb09b27 | 邀請連結依 `room.inviteTtlMs` 到期，房號照常可加入（0016）                         | 附錄 B / KI-CFG-04       |
 | 214e6b4 | 主題沒填作答模式時用 `topic.enabledAnswerModesDefault`                             | 附錄 B / KI-CFG-01       |
 | 8efefaa | 題目超過審核時效（`pool.verificationDays`）不出題、發布時提醒（0017）              | B05 / KI-CFG-06          |
+| 0ea021f | App「對局紀錄」畫面：單人／對戰分頁、載入更多、排位賽季摘要                        | NEW-PROF-02              |
+| 7d09540 | TEST_PLAN、DEVICE_TEST_PLAN、README 更新                                           | A04                      |
+| 260d869 | 即時連線入口測試（他房、過期、偽造、網址帶票）；台北跨日與 IDOR 測試               | B10、B14                 |
+| d7f6803 | `/v1` 16 KB、webhook 64 KB 請求大小上限                                            | B11                      |
+| f5312ff | 資源政策切換以發布啟用時間為準，跨切換回復寫入帳本                                 | B06 / KI-REV-08          |
 
 ## 實際執行的測試（2026-12-11，最後一輪）
 
