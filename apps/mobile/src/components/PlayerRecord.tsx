@@ -3,6 +3,7 @@
  * Presentation only: every number comes from GET /v1/me/stats and GET /v1/me/achievements.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { api, errorText } from '../lib/api';
 import {
@@ -22,6 +23,7 @@ import { Body, Button, Card, Row, Title } from './ui';
 export function PlayerRecord() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [showAll, setShowAll] = useState(false);
+  const router = useRouter();
   const stats = useQuery({ queryKey: ['me', 'stats'], queryFn: () => api<StatsView>('/v1/me/stats') });
   const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
 
@@ -65,6 +67,7 @@ export function PlayerRecord() {
               kind="secondary"
               onPress={() => setShowAll((v) => !v)}
             />
+            <Button label="查看對局紀錄" kind="secondary" onPress={() => router.push('/history')} />
           </Card>
         </>
       )}

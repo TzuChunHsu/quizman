@@ -74,6 +74,7 @@ export default function RootLayout() {
             <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
             <Stack.Screen name="credits" options={{ title: playCreditName }} />
             <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
+            <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
           </Stack>
         </QueryClientProvider>
