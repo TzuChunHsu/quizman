@@ -30,6 +30,13 @@ Scopes: `ALL`, a mode (`CLASSIC`, `TOPIC`, `RANKED`, `ROOM`), or mode × answer 
 - Void / cheat handling: a match an admin later voids is not yet subtracted. When the void flow lands (handoff E),
   it must write a negative delta keyed `void:<matchId>:<userId>`. Recorded as an open item in `KNOWN_ISSUES.md`.
 
+## Best streak
+
+`best_streak` is the longest run of consecutive correct answers in one solo game (timeouts, passes and wrong
+answers break it), computed from `game.solo_answers` at settlement and backfilled by migration `0015_best_streak.sql`.
+Matches store per-player totals only, so PvP rows keep it `NULL` (shown as no record). Ranked win streaks are in
+`GET /v1/me/ranked`.
+
 ## Backfill
 
 Migration `0013_player_stats_awards.sql` rebuilds the table from finished solo runs and completed matches with the

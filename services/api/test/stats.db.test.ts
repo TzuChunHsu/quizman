@@ -75,7 +75,14 @@ describe('player stats and awards', () => {
 
     const stats = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
     const all = stats.scopes.find((s: { scope: string }) => s.scope === 'ALL');
-    expect(all).toMatchObject({ games: 1, questions: 10, correct: 10, accuracyPct: 100, bestScore: null });
+    expect(all).toMatchObject({
+      games: 1,
+      questions: 10,
+      correct: 10,
+      accuracyPct: 100,
+      bestScore: null,
+      bestStreak: 10,
+    });
     expect(stats.scopes.map((s: { scope: string }) => s.scope).sort()).toEqual([
       'ALL',
       'TOPIC',
@@ -126,6 +133,7 @@ describe('player stats and awards', () => {
       questions: 10,
       correct: 4,
       accuracyPct: 40,
+      bestStreak: 4,
     });
   });
 
@@ -192,7 +200,7 @@ describe('player stats and awards', () => {
 
   it('the migration backfill reproduces the live projection', async () => {
     const live =
-      await h.admin`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels
+      await h.admin`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak
                                FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
     const sqlText = readFileSync(join(__dirname, '../../../supabase/migrations/0013_player_stats_awards.sql'), 'utf8');
     const backfill = sqlText.slice(sqlText.indexOf('WITH runs AS'));
@@ -201,8 +209,10 @@ describe('player stats and awards', () => {
         await tx`DELETE FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs)`;
         await tx`DELETE FROM game.stat_events`;
         await tx.unsafe(backfill.replace(/INSERT INTO game\.stat_events[\s\S]*$/, ''));
+        const streakSql = readFileSync(join(__dirname, '../../../supabase/migrations/0015_best_streak.sql'), 'utf8');
+        await tx.unsafe(streakSql.slice(streakSql.indexOf('WITH marked AS')));
         const rebuilt =
-          await tx`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels
+          await tx`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak
                                FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
         expect(rebuilt).toEqual(live);
         throw new Error('rollback');

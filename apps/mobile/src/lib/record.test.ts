@@ -18,6 +18,7 @@ const s = (scope: string) => ({
   playMinutes: 0,
   bestScore: null,
   bestLevels: null,
+  bestStreak: null,
 });
 const ach = (
   id: string,

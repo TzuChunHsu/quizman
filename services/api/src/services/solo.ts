@@ -268,6 +268,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
         questions: (run.engine_state as TopicEngineState).answered,
         correct: (run.engine_state as TopicEngineState).correct,
       };
+  const [streakRow] = await tx<{ best: number | null }[]>`
+    SELECT max(n)::int AS best FROM (
+      SELECT count(*) AS n FROM (
+        SELECT is_correct, question_index - row_number() OVER (PARTITION BY is_correct ORDER BY question_index) AS grp
+        FROM game.solo_answers WHERE run_id = ${run.run_id}
+      ) a WHERE is_correct GROUP BY grp
+    ) islands`;
   const unlocked = await recordStats(
     tx,
     {
@@ -278,6 +285,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       ...answered,
       score: isClassic(run) ? run.engine_state.score : null,
       levels: isClassic(run) ? run.engine_state.levelsCleared : null,
+      bestStreak: streakRow?.best ?? 0,
       playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
     },
     now,

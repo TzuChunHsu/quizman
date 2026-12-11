@@ -9,6 +9,7 @@ export interface StatScopeView {
   playMinutes: number;
   bestScore: number | null;
   bestLevels: number | null;
+  bestStreak: number | null;
   wins?: number;
   losses?: number;
   draws?: number;

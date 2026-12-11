@@ -30,6 +30,8 @@ export interface StatDelta {
   outcome?: 'WIN' | 'LOSS' | 'DRAW' | null;
   score?: number | null;
   levels?: number | null;
+  /** longest run of consecutive correct answers in this game; solo only (null for matches) */
+  bestStreak?: number | null;
   playMs?: number;
 }
 
@@ -43,6 +45,7 @@ interface StatRow {
   draws: number;
   best_score: string | number | null;
   best_levels: number | null;
+  best_streak: number | null;
   play_ms: string | number;
 }
 
@@ -60,8 +63,8 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
   const playMs = Math.max(0, Math.round(d.playMs ?? 0));
   for (const scope of ['ALL', d.mode, `${d.mode}:${d.answerMode}`]) {
     await tx`
-      INSERT INTO game.player_stats AS s (user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, play_ms, updated_at)
-      VALUES (${d.userId}, ${scope}, 1, ${questions}, ${correct}, ${w}, ${l}, ${dr}, ${d.score ?? null}, ${d.levels ?? null}, ${playMs}, ${new Date(now)})
+      INSERT INTO game.player_stats AS s (user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak, play_ms, updated_at)
+      VALUES (${d.userId}, ${scope}, 1, ${questions}, ${correct}, ${w}, ${l}, ${dr}, ${d.score ?? null}, ${d.levels ?? null}, ${d.bestStreak ?? null}, ${playMs}, ${new Date(now)})
       ON CONFLICT (user_id, scope) DO UPDATE SET
         games = s.games + 1,
         questions = s.questions + EXCLUDED.questions,
@@ -71,6 +74,7 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
         draws = s.draws + EXCLUDED.draws,
         best_score = greatest(s.best_score, EXCLUDED.best_score),
         best_levels = greatest(s.best_levels, EXCLUDED.best_levels),
+        best_streak = greatest(s.best_streak, EXCLUDED.best_streak),
         play_ms = s.play_ms + EXCLUDED.play_ms,
         updated_at = EXCLUDED.updated_at`;
   }
@@ -148,6 +152,7 @@ export async function statsView(sql: AnySql, userId: string) {
         playMinutes: Math.floor(Number(r.play_ms) / 60_000),
         bestScore: r.best_score === null ? null : Number(r.best_score),
         bestLevels: r.best_levels,
+        bestStreak: r.best_streak,
         ...(pvp ? { wins: r.wins, losses: r.losses, draws: r.draws, winRatePct: ratio(r.wins, decided) } : {}),
       };
     }),

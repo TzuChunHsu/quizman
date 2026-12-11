@@ -44,6 +44,7 @@ export function PlayerRecord() {
                 <Body>
                   {s.games} 場・作答 {s.questions} 題・答對 {s.correct} 題・正確率 {pctText(s.accuracyPct)}
                 </Body>
+                {s.bestStreak !== null && s.bestStreak > 0 && <Body muted>單局最高連對 {s.bestStreak} 題</Body>}
                 {s.wins !== undefined && (
                   <Body>
                     {s.wins} 勝 {s.losses} 敗 {s.draws} 和・勝率 {pctText(s.winRatePct)}
