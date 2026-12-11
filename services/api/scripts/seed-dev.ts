@@ -10,7 +10,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { canonicalJson, sha256 } from '@ka/shared';
-import { connect, migrate } from '@ka/db';
+import { connect } from '@ka/db';
+import { migrate } from '@ka/db/tooling';
 import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { publish, type Manifest } from '../src/services/releases';
 

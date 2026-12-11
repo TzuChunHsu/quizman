@@ -12,7 +12,8 @@
     "dev:node": "tsx src/node-server.ts",
     "seed:dev": "tsx scripts/seed-dev.ts",
     "deploy:main": "node ../../tools/deploy/deploy.mjs main",
-    "deploy:test": "node ../../tools/deploy/deploy.mjs test"
+    "deploy:test": "node ../../tools/deploy/deploy.mjs test",
+    "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main"
   },
   "dependencies": {
     "@ka/db": "workspace:*",

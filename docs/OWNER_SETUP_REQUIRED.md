@@ -23,24 +23,24 @@
 
 ## 進度總覽
 
-| 項目                                                                                               | 誰    | 狀態                                   |
-| -------------------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                 |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                 |
-| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                   |
-| A7. 遷移 0025（單人營運模式；只有 CMS 的管理動作用到，遊戲與排程不需要）                           | Owner | **CMS 部署前**貼上（A1、A2）           |
-| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                   |
-| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                 |
-| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）          |
-| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                 |
-| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費） |
-| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；兩項額外設計待你核准           |
-| B2–B4. 三個 Worker、secrets、Workers Builds（獨立 token `quizman-worker-deploy`）                  | Owner | 已完成（2026-12-11）                   |
-| 第一次建置（2865c93）：`quizman-realtime`、`quizman-invite` 成功；`quizman-api` 失敗               | 開發  | **等建置紀錄的錯誤訊息**（B4 最後）    |
-| Worker 實際連到資料庫（B4 最後的驗證）                                                             | Owner | 待驗證                                 |
-| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                   |
-| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                   |
-| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費）                                            | Owner | 待你核准後做                           |
+| 項目                                                                                               | 誰    | 狀態                                    |
+| -------------------------------------------------------------------------------------------------- | ----- | --------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                    | Owner | 已完成                                  |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）           | Owner | 已完成                                  |
+| A. 遷移 0001–0024、19/19 安全檢查、83 個遊戲資料表強制 RLS、`quizman_api` 密碼                     | Owner | 已完成（2026-12-11）                    |
+| A7. 遷移 0025（單人營運模式；只有 CMS 的管理動作用到，遊戲與排程不需要）                           | Owner | **CMS 部署前**貼上（A1、A2）            |
+| B1 Hyperdrive `quizman-hyperdrive-staging`（快取關閉）、B5 R2 `quizman-media-staging`              | Owner | 已完成（2026-12-11）                    |
+| 四個 Worker 改為單一主要環境（`[env.main]`）、部署守門、上線後測試環境骨架（`[env.test]`）         | 開發  | 已完成                                  |
+| CMS 角色、政策、權限、書籤全自動建立（六個角色、版本化、可重複執行、權限檢查報告）                 | 開發  | 已完成（實際容器未測，見 C5）           |
+| CMS 擴充由 Worker 自動放進 R2（不用再手動上傳檔案）                                                | 開發  | 已完成                                  |
+| 每日加密備份與還原工具（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)，本機實際還原測試通過）       | 開發  | 已完成；部署要你核准（E 節，開始計費）  |
+| 單人營運模式 SINGLE_OWNER（預設）與多人審批 MULTI_APPROVER（[說明](SINGLE_OPERATOR_APPROVALS.md)） | 開發  | 已完成；兩項額外設計待你核准            |
+| B2–B4. 三個 Worker、secrets、Workers Builds（獨立 token `quizman-worker-deploy`）                  | Owner | 已完成（2026-12-11）                    |
+| 第一次建置（2865c93）：`quizman-realtime`、`quizman-invite` 成功；`quizman-api` 失敗               | 開發  | 已找到原因並修好（B4 最後），重新建置中 |
+| Worker 實際連到資料庫（B4 最後的驗證）                                                             | Owner | 待驗證                                  |
+| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                    |
+| D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                    |
+| E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費）                                            | Owner | 待你核准後做                            |
 
 ## 怎麼產生隨機密碼
 
@@ -166,9 +166,11 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 - Cloudflare 會為 Workers Builds 自動建立一個只在 Cloudflare 內部使用的部署 token，不要拿去別處用。
 - 第一次部署 realtime 時，Durable Object 遷移 `v1`（`RoomDO`、`MatchmakerDO`）會自動套用。
 - 建置失敗時，把建置紀錄的錯誤訊息（不含 secret）告訴開發用 AI。
-- 用自己建立的部署 token（例如 `quizman-worker-deploy`）時，`quizman-api` 比另外兩個多用到 **Hyperdrive** 與
-  **R2**，token 需要這兩項的權限（Account → Hyperdrive、Workers R2 Storage），而且只限這個帳號。只有 API 建置失敗、
-  另外兩個成功時，最常見的原因就是這個（開發用 AI 看不到建置紀錄，這是推測，以錯誤訊息為準）。
+- 第一次 `quizman-api` 建置失敗（Cloudflare 錯誤 10021）**不是 token 權限問題**。原因是 `@ka/db` 的入口同時匯出
+  Node.js 的遷移與檢查工具，`migrate.ts` 在載入時用了 Workers 沒有的 `import.meta.dirname`，Worker 一啟動就出錯。
+  已改成 Worker 只載入 `@ka/db`，Node 工具移到 `@ka/db/tooling`；`tools/deploy/runtime-boundary.mjs` 會擋下 Worker
+  再載入 Node 專用的程式，`pnpm runtime:smoke` 會在 workerd 裡實際啟動部署用的 bundle（CI 每次都跑）。
+- 部署 token `quizman-worker-deploy` 的權限不必再加。
 
 部署成功後用瀏覽器檢查：
 

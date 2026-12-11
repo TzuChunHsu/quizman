@@ -4,7 +4,8 @@
  * through Hyperdrive, which only inherits the least-privilege runtime role `ka_api`
  * (so grants, RLS and append-only triggers are exercised for real).
  */
-import { connect, migrate, type Sql } from '@ka/db';
+import { connect, type Sql } from '@ka/db';
+import { migrate } from '@ka/db/tooling';
 import { seededRng, type Rng } from '@ka/game-engine';
 import { signRequest } from '@ka/shared';
 import { SignJWT } from 'jose';

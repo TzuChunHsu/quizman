@@ -52,6 +52,13 @@ jobs:
         run: pnpm --filter @ka/db run bundle:check
       - name: Deploy guard tests and Wrangler dry runs for the main and test environments (no upload)
         run: pnpm deploy:check
+      - name: Run the deploy bundles in workerd (api, realtime, invite) against a migrated database
+        env:
+          SMOKE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/ka_smoke
+        run: |
+          psql postgres://postgres:postgres@127.0.0.1:54329/postgres -c 'create database ka_smoke'
+          MIGRATOR_DATABASE_URL="$SMOKE_DATABASE_URL" pnpm db:migrate
+          pnpm runtime:smoke
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json
       - name: Directus publish hook tests

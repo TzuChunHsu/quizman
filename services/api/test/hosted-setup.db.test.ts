@@ -3,7 +3,8 @@
  * queries and the login role the API uses through Hyperdrive. Runs against throwaway local databases.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildBundle, connect, listMigrations, migrate, verifyDatabase, type Sql } from '@ka/db';
+import { connect, type Sql } from '@ka/db';
+import { buildBundle, listMigrations, migrate, verifyDatabase } from '@ka/db/tooling';
 import { ADMIN_URL } from './helpers';
 
 function withDb(url: string, db: string, user?: { name: string; password: string }) {

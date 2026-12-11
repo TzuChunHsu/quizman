@@ -9,7 +9,8 @@
     "dev": "wrangler dev --port 8788",
     "deploy:check": "node ../../tools/deploy/deploy.mjs main --dry-run && node ../../tools/deploy/deploy.mjs test --dry-run",
     "deploy:main": "node ../../tools/deploy/deploy.mjs main",
-    "deploy:test": "node ../../tools/deploy/deploy.mjs test"
+    "deploy:test": "node ../../tools/deploy/deploy.mjs test",
+    "runtime:smoke": "node ../../tools/deploy/runtime-smoke.mjs main"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

@@ -38,6 +38,5 @@ export function connect(opts: ConnectOptions): Sql {
   });
 }
 
-export { migrate, listMigrations } from './migrate';
-export { buildBundle, readSecurityChecks, BUNDLE_PATH } from './bundle';
-export { verifyDatabase, type CheckRow } from './verify';
+// Runtime code only: this module is bundled into Workers. Migrations, the bundle and the security checks read files
+// from the repository with Node.js APIs and live in '@ka/db/tooling' (src/tooling.ts).

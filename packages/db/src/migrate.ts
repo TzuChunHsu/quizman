@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type postgres from 'postgres';
 
+/** Repository path of the migrations; Node.js only (import.meta.dirname does not exist in Workers). */
 export const MIGRATIONS_DIR = resolve(import.meta.dirname, '../../../supabase/migrations');
 
 export function listMigrations(dir = MIGRATIONS_DIR): { name: string; sql: string; checksum: string }[] {
