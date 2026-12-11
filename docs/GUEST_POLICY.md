@@ -20,23 +20,23 @@ AGENTS.md 不變式 9 的解讀：訪客**可以**拿、花免費、綁在帳號
 訪客 = Supabase 匿名登入（`is_guest = true`）。綁定 Google、Facebook 或 Apple 後是同一個 user id，進度、錢包、愛的小手、
 紀錄、成就全部保留，初始的 5 個愛的小手不會再發一次（以 user id 為唯一鍵，`INITIAL_GRANT`）。
 
-| 功能                           | 訪客                                                                        | 出處                                                         | 狀態               |
-| ------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------ |
-| 新手教學                       | 可以；題目在 App 內，不呼叫 API，不發獎勵                                   | `apps/mobile/app/tutorial.tsx`                               | 維持               |
-| **經典闖關（選擇題、打字題）** | **可以**；每局扣 1 個愛的小手，經驗值、統計、成就、里程碑貼紙照正常規則結算 | `player.ts` `/solo/*`；`profiles.ts` `assertSoloModeAllowed` | **方案 C，已實作** |
-| 錢包、愛的小手（查看）         | 可以；第一次使用時建立，舊訪客在第一次呼叫時補建，只建一次                  | `profiles.ts` `ensureProfile`、`ensureGuestEconomy`          | 方案 C，已實作     |
-| 主題挑戰                       | **可以**；照常扣愛的小手，星級、經驗值、成就、免費獎勵照規則結算            | `profiles.ts` `GUEST_SOLO_MODES`                             | 第 1 點，已實作    |
-| 用貼紙／考卷兌換愛的小手       | 貼紙可以；考卷不行（`GET /v1/credits` 對訪客只列貼紙選項）                  | `credits.ts` `exchangeQuote`；`player.ts` `/credits/*`       | 第 2、6 點，已實作 |
-| 用貼紙買商城商品               | 可以；只限標價為好寶寶貼紙的商品                                            | `shop.ts` `quote`；`player.ts` `/shop/*`                     | 第 2 點，已實作    |
-| 考卷商品、寶石儲值、商店優惠碼 | 不行；訪客看不到儲值包與官方優惠，商店 webhook 不發寶石給訪客               | `shop.ts`、`player.ts` `/shop`；`iap.ts`                     | 第 6 點，維持      |
-| 換裝                           | 可以                                                                        | `player.ts` `POST /me/equipment`                             | 第 2 點，已實作    |
-| 好友房（開房、加入）           | 可以；開房、加入有頻率限制；結算時訪客不拿金幣、經驗，也不算有效對手        | `player.ts` `/rooms*`；`settlement.ts`（`NOT is_guest`）     | 維持               |
-| 排位配對                       | 不行                                                                        | `player.ts` `POST /matchmaking/tickets`                      | 維持（不變式 9）   |
-| 官方排行榜（排位、經典、主題） | 不列入，也查不到自己的名次；綁定後同一筆紀錄才會出現                        | `leaderboards.ts`（每個查詢 `NOT p.is_guest`）               | 維持（不變式 9）   |
-| 官方信箱                       | 通知都收得到；`ALL_PLAYERS` 與指定名單的免費獎勵、補償可以領（見防濫用）    | `mail.ts`、`0024_guest_mail_audience.sql`                    | 第 5 點，已實作    |
-| 綁定到已存在的帳號             | 不自動合併；App 讓玩家選擇留在訪客或切換到既有帳號，確認後才切換            | `apps/mobile`                                                | 第 4 點，實作中    |
-| 檢舉、封鎖、客服               | 可以                                                                        | `player.ts`                                                  | 維持               |
-| 自訂兌換碼（P1）               | 沒有路由、畫面或入口（不變式 8）                                            | —                                                            | 維持               |
+| 功能                           | 訪客                                                                                                                 | 出處                                                              | 狀態                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------- |
+| 新手教學                       | 可以；題目在 App 內，不呼叫 API，不發獎勵                                                                            | `apps/mobile/app/tutorial.tsx`                                    | 維持                        |
+| **經典闖關（選擇題、打字題）** | **可以**；每局扣 1 個愛的小手，經驗值、統計、成就、里程碑貼紙照正常規則結算                                          | `player.ts` `/solo/*`；`profiles.ts` `assertSoloModeAllowed`      | **方案 C，已實作**          |
+| 錢包、愛的小手（查看）         | 可以；第一次使用時建立，舊訪客在第一次呼叫時補建，只建一次                                                           | `profiles.ts` `ensureProfile`、`ensureGuestEconomy`               | 方案 C，已實作              |
+| 主題挑戰                       | **可以**；照常扣愛的小手，星級、經驗值、成就、免費獎勵照規則結算                                                     | `profiles.ts` `GUEST_SOLO_MODES`                                  | 第 1 點，已實作             |
+| 用貼紙／考卷兌換愛的小手       | 貼紙可以；考卷不行（`GET /v1/credits` 對訪客只列貼紙選項）                                                           | `credits.ts` `exchangeQuote`；`player.ts` `/credits/*`            | 第 2、6 點，已實作          |
+| 用貼紙買商城商品               | 可以；只限標價為好寶寶貼紙的商品                                                                                     | `shop.ts` `quote`；`player.ts` `/shop/*`                          | 第 2 點，已實作             |
+| 考卷商品、寶石儲值、商店優惠碼 | 不行；訪客看不到儲值包與官方優惠，商店 webhook 不發寶石給訪客                                                        | `shop.ts`、`player.ts` `/shop`；`iap.ts`                          | 第 6 點，維持               |
+| 換裝                           | 可以                                                                                                                 | `player.ts` `POST /me/equipment`                                  | 第 2 點，已實作             |
+| 好友房（開房、加入）           | 可以；開房、加入有頻率限制；結算時訪客不拿金幣、經驗，也不算有效對手                                                 | `player.ts` `/rooms*`；`settlement.ts`（`NOT is_guest`）          | 維持                        |
+| 排位配對                       | 不行                                                                                                                 | `player.ts` `POST /matchmaking/tickets`                           | 維持（不變式 9）            |
+| 官方排行榜（排位、經典、主題） | 不列入，也查不到自己的名次；綁定後同一筆紀錄才會出現                                                                 | `leaderboards.ts`（每個查詢 `NOT p.is_guest`）                    | 維持（不變式 9）            |
+| 官方信箱                       | 通知都收得到；`ALL_PLAYERS` 與指定名單的免費獎勵、補償可以領（見防濫用）                                             | `mail.ts`、`0024_guest_mail_audience.sql`                         | 第 5 點，已實作             |
+| 綁定到已存在的帳號             | 不自動合併、不刪資料；App 讓玩家選擇留在訪客或切換到既有帳號，再確認一次才切換；訪客進度保存在這台裝置，可從設定切回 | `account-link.logic.ts`、`LinkAccountButtons.tsx`、`settings.tsx` | 第 4 點，已實作（實機未測） |
+| 檢舉、封鎖、客服               | 可以                                                                                                                 | `player.ts`                                                       | 維持                        |
+| 自訂兌換碼（P1）               | 沒有路由、畫面或入口（不變式 8）                                                                                     | —                                                                 | 維持                        |
 
 ## 防濫用
 
@@ -54,7 +54,8 @@ AGENTS.md 不變式 9 的解讀：訪客**可以**拿、花免費、綁在帳號
 重送結算不重發、IDOR、主題挑戰可開局、貼紙兌換愛的小手、用貼紙買裝扮並換裝、考卷商品／考卷兌換／排位被擋、
 排行榜不列訪客與綁定後出現、舊訪客補建只發一次、網路位址限流只限訪客。`mail.db.test.ts`：指定名單的訪客可領一次、
 `ALL_PLAYERS` 只到發送前玩過的訪客、訪客領取的位址限流。
-iOS／Android 實機的 OAuth 綁定還沒測（`DEVICE_TEST_PLAN.md`）。
+`apps/mobile/src/lib/account-link.test.ts`：讀出 Supabase 的 `identity_already_exists`、變成選擇而不是錯誤、只接受完整的保存紀錄、文案說明不合併不刪除。
+iOS／Android 實機的 OAuth 綁定與切換帳號還沒測（`DEVICE_TEST_PLAN.md`）。
 
 ## 還要 Owner 決定
 

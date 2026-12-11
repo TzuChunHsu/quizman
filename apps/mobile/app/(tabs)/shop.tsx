@@ -117,6 +117,8 @@ export default function ShopScreen() {
   };
 
   const quote = async (i: Shop['items'][number]) => {
+    // guests buy with 好寶寶貼紙 only; 滿分考卷 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
+    if (me?.isGuest && i.currency === 'gems') return setNeedLink(true);
     setBusy(i.itemId);
     try {
       const q = await api<{ quoteId: string; price: number; currency: 'coins' | 'gems' }>('/v1/shop/quotes', {
@@ -257,7 +259,9 @@ export default function ShopScreen() {
           <Body muted small>
             {names.gems}只用於外觀與復活；遊戲獎勵的規則和有沒有付費無關。
           </Body>
-          {packs.length === 0 ? (
+          {me?.isGuest ? (
+            <Button label="綁定帳號後才能儲值" kind="secondary" onPress={() => setNeedLink(true)} />
+          ) : packs.length === 0 ? (
             <EmptyView text={`${names.gems}組合還沒上架。`} />
           ) : (
             <View style={styles.packs}>

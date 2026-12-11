@@ -12,6 +12,7 @@ PASS only when it was run on a physical phone and the evidence below was saved.
 | Physical Android phone                                 | NOT RUN                                                                                                                                                                 |
 | Physical iPhone                                        | NOT RUN (needs macOS/EAS and an Apple developer account)                                                                                                                |
 | OAuth (Google, Apple, Facebook) on device              | NOT RUN (needs provider apps and redirect allowlists)                                                                                                                   |
+| Guest link to an account that already exists           | NOT RUN: link a guest to a provider account that already has QuizMan progress; expect the choice, a second confirmation, no merge, and 切回訪客進度 in settings working |
 | IAP sandbox                                            | NOT RUN (needs store products and RevenueCat project)                                                                                                                   |
 
 ### Emulator results (2026-12-10, not device evidence)

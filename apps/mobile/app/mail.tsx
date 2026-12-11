@@ -163,7 +163,7 @@ export default function MailScreen() {
       {me.data?.isGuest && (
         <Banner
           kind="info"
-          text="訪客只會收到官方通知；綁定帳號後，活動獎勵和補償才會寄給你。"
+          text="訪客可以收官方通知，也能領開放給所有玩家的免費獎勵和補償；有些活動只給綁定帳號的玩家。"
           action={{ label: '綁定', onPress: () => router.push('/settings') }}
         />
       )}

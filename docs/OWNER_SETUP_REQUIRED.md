@@ -18,22 +18,22 @@
 
 ## 進度總覽
 
-| 項目                                                                                                  | 誰    | 狀態                                       |
-| ----------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------ |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                       | Owner | 已完成                                     |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）              | Owner | 已完成                                     |
-| 遷移 0001–0024（0023 是數據分析，0024 是訪客可領的信箱對象）、SQL 編輯器用的一次貼上包、20 項安全檢查 | 開發  | 已完成（本機 PostgreSQL 16 全部測過）      |
-| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                                   | 開發  | 已完成                                     |
-| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔                    | 開發  | 已完成                                     |
-| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，等 Owner 提供 B0 的值              |
-| CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                             | 開發  | 已完成，部署（開始計費）前先告知 Owner     |
-| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                                   | 開發  | 開發中                                     |
-| 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）                      | 開發  | 已完成，staging 上線後驗證畫面             |
-| 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                                         | 開發  | 伺服器已完成；App 與綁定既有帳號流程實作中 |
-| A. 套用遷移、設定 `quizman_api` 密碼                                                                  | Owner | 待做                                       |
-| B. Hyperdrive、Worker、secrets、Workers Builds                                                        | Owner | 待做                                       |
-| C. CMS 資料庫的選擇、部署、Access                                                                     | Owner | 待決定                                     |
-| D. App staging 建置（expo.dev）                                                                       | Owner | 待做                                       |
+| 項目                                                                                                  | 誰    | 狀態                                              |
+| ----------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                                       | Owner | 已完成                                            |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256）              | Owner | 已完成                                            |
+| 遷移 0001–0024（0023 是數據分析，0024 是訪客可領的信箱對象）、SQL 編輯器用的一次貼上包、20 項安全檢查 | 開發  | 已完成（本機 PostgreSQL 16 全部測過）             |
+| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                                   | 開發  | 已完成                                            |
+| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔                    | 開發  | 已完成                                            |
+| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定）              | 開發  | 已完成，等 Owner 提供 B0 的值                     |
+| CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                             | 開發  | 已完成，部署（開始計費）前先告知 Owner            |
+| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                                   | 開發  | 開發中                                            |
+| 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）                      | 開發  | 已完成，staging 上線後驗證畫面                    |
+| 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                                         | 開發  | 伺服器與 App 已完成；綁定既有帳號的流程待實機測試 |
+| A. 套用遷移、設定 `quizman_api` 密碼                                                                  | Owner | 待做                                              |
+| B. Hyperdrive、Worker、secrets、Workers Builds                                                        | Owner | 待做                                              |
+| C. CMS 資料庫的選擇、部署、Access                                                                     | Owner | 待決定                                            |
+| D. App staging 建置（expo.dev）                                                                       | Owner | 待做                                              |
 
 ## 怎麼產生隨機密碼
 

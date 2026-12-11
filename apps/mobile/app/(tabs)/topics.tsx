@@ -11,7 +11,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { Chip, EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
 import { Icon } from '../../src/components/icons';
 import { TopicCard } from '../../src/components/topic';
-import { Banner, Screen } from '../../src/components/ui';
+import { Screen } from '../../src/components/ui';
 import { api, errorText } from '../../src/lib/api';
 import { CATEGORY_LABELS } from '../../src/lib/campus.logic';
 import {
@@ -27,7 +27,6 @@ import { useSession } from '../../src/state/session';
 import { font, palette, radius, space } from '../../src/theme';
 
 export default function Topics() {
-  const guest = useSession((s) => !!s.me?.isGuest);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
@@ -57,7 +56,6 @@ export default function Topics() {
 
   return (
     <Screen edges={[]}>
-      {guest && <Banner text="主題挑戰要先綁定帳號；訪客可以先玩經典闖關。" kind="info" />}
       <View style={styles.search}>
         <Icon name="search" size={20} color={palette.inkSoft} />
         <TextInput

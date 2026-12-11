@@ -35,7 +35,6 @@ export default function TopicScreen() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>();
   const router = useRouter();
   const disp = useDisplay((x) => x.display);
-  const guest = useSession((s) => !!s.me?.isGuest);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const q = useQuery({ queryKey: ['topics'], queryFn: () => api<TopicCatalog>('/v1/topics') });
   const topic = q.data?.topics.find((t) => t.topicId === topicId) ?? null;
@@ -130,7 +129,7 @@ export default function TopicScreen() {
           icon="buzzer"
           label="讓我考考你！"
           accessibilityHint={tier ? `${label}，共 ${count} 題，先確認${names.play_credit}消耗` : undefined}
-          disabled={guest || !tier?.available}
+          disabled={!tier?.available}
           busy={busy === 'quote'}
           onPress={() => void quote()}
         />
@@ -161,13 +160,6 @@ export default function TopicScreen() {
           </View>
         )}
 
-        {guest && (
-          <Banner
-            kind="info"
-            text="主題挑戰要先綁定帳號；訪客可以先玩經典闖關。"
-            action={{ label: '綁定', onPress: () => router.push('/settings') }}
-          />
-        )}
         {!isAvailable(topic) && <Banner kind="warn" text="這個主題的題庫還在準備中，題目夠了就會開放。" />}
         {err && (
           <Banner
