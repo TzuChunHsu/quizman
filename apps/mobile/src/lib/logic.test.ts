@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDuration, ServerClock } from './clock.logic';
-import { backoffMs, requestId, SeqTracker } from './ws.logic';
+import { backoffMs, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
 
 describe('ServerClock', () => {
   it('estimates offset from the lowest-RTT sample and computes remaining time', () => {
@@ -33,6 +33,35 @@ describe('ws helpers', () => {
     expect(t.accept(2)).toBe('apply');
     expect(t.accept(5)).toBe('gap');
     expect(t.accept(4)).toBe('duplicate');
+  });
+  it('lets control replies through and re-bases on a snapshot', () => {
+    const t = new SeqTracker();
+    expect(t.classify('LOBBY', 3)).toBe('apply');
+    // an ERROR carries the current seq (3) without consuming it: it must still reach the screen
+    expect(t.classify('ERROR', 3)).toBe('apply');
+    expect(t.classify('PONG', 0)).toBe('apply');
+    expect(t.classify('QUEUE_STATUS', 1)).toBe('apply');
+    expect(t.lastSeq).toBe(3);
+    expect(t.classify('LOBBY', 4)).toBe('apply');
+    expect(t.classify('LOBBY', 4)).toBe('duplicate');
+    // a snapshot is authoritative: the next broadcast after it applies even if the server's counter was lower
+    expect(t.classify('SNAPSHOT', 2)).toBe('apply');
+    expect(t.classify('LOBBY', 3)).toBe('apply');
+  });
+  it('shows room errors in Chinese, never the raw server text', () => {
+    expect(roomErrorText('INVALID_STATE', 'need at least 2 players')).toBe('至少需要 2 位玩家才能開始。');
+    expect(roomErrorText('INVALID_STATE', 'everyone must be ready')).toBe('還有人沒按「準備」。');
+    expect(roomErrorText('POOL_UNAVAILABLE', 'pool too small for 10 questions')).toBe('題庫暫時不足，這一局無法開始。');
+    expect(roomErrorText('RATE_LIMITED', 'emote cooldown')).toBe('表情送太快了，稍等一下。');
+    expect(roomErrorText('FORBIDDEN', 'not in room')).toBe('你不在這個房間裡。');
+    expect(roomErrorText('SOMETHING_NEW', 'internal detail')).toBe('操作無法完成，請再試一次。');
+  });
+  it('stops reconnecting only when the ticket renewal is refused, not on transient trouble', () => {
+    expect(renewalIsFinal('FORBIDDEN')).toBe(true); // no longer a member / room closed
+    expect(renewalIsFinal('BANNED')).toBe(true);
+    expect(renewalIsFinal('NETWORK')).toBe(false);
+    expect(renewalIsFinal('TEMPORARY_UNAVAILABLE')).toBe(false);
+    expect(renewalIsFinal('RATE_LIMITED')).toBe(false);
   });
   it('sanitises request ids', () => {
     expect(requestId('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')).toBe('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');

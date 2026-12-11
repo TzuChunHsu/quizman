@@ -30,7 +30,10 @@ export interface RunDto {
   runId: string;
   mode: 'CLASSIC' | 'TOPIC';
   answerMode: AnswerMode;
-  state: 'NEXT_READY' | 'QUESTION_OPEN' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
+  topicId: string | null;
+  difficulty: Difficulty | null;
+  /** REVEAL = the last question has been judged (answer or timeout); /next opens the following one. */
+  state: 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
   revision: number;
   questionIndex: number;
   score: number;
@@ -45,6 +48,8 @@ export interface RunDto {
     streak: number;
     levelsCleared: number;
     revivesUsed: number;
+    /** correct answers in the current (unfinished) level; shown separately, never part of the formal score */
+    levelProgressCorrect?: number;
   };
   topic: null | { answered: number; correct: number; questionCount: number; stars: number | null };
   revive: null | {
@@ -85,6 +90,11 @@ export interface Me {
   settings: Record<string, unknown>;
   wallet: null | { coins: number; gems: number; coinsDebt: number; gemsDebt: number };
   credits: Credits | null;
+  /** today's deterministic milestone rewards (Taipei day) and the shared daily caps */
+  milestones: null | {
+    today: { count: number; stickers: number };
+    caps: { count: number; stickers: number };
+  };
   ratings: {
     answerMode: AnswerMode;
     rating: number;

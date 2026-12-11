@@ -318,10 +318,20 @@ async function playMatch(tokens, config, tickets, profiles, { kind, answerMode, 
       }
       if (passIndex === 1) {
         await submit(1);
+        const roomId = new URL(tickets[1].url).pathname.split('/')[2];
+        assert(roomId, 'Missing room ID for reconnect');
+        clients[1].close();
+        const renewed = await api(tokens[1], `/rooms/${roomId}/ticket`, {});
+        assert.notEqual(renewed.ws.ticket, tickets[1].ticket, 'Reconnect reused the original ticket');
+        clients[1] = socket(renewed.ws, 'ROOM player 2 reconnected');
+        await clients[1].wait('SNAPSHOT', ({ payload }) => payload.phase === 'QUESTION');
         const resumeId = clients[1].send('RESUME', { lastSeq: questions[1].seq });
         const snapshot = await clients[1].wait('SNAPSHOT', (message) => message.requestId === resumeId);
         assert.equal(snapshot.payload.phase, 'QUESTION');
         assert.equal(snapshot.payload.myAnswer.locked, true);
+        console.log(
+          'Friend-room socket reconnected with a renewed ticket and recovered its locked answer before reveal',
+        );
         await submit(0);
       } else {
         await Promise.all(clients.map((_, index) => submit(index)));

@@ -135,6 +135,8 @@ export interface ClassicState {
   lives: number;
   streak: number;
   levelMultTenths: number[];
+  /** correct answers in the current (unfinished) level; display only, never scored. Optional for stored states. */
+  levelCorrect?: number;
   score: number;
   levelsCleared: number;
   questionsAnswered: number;
@@ -172,6 +174,7 @@ export function initClassicState(rules: ClassicRules, answerMode: AnswerMode): C
     lives: rules.initialLives,
     streak: 0,
     levelMultTenths: [],
+    levelCorrect: 0,
     score: 0,
     levelsCleared: 0,
     questionsAnswered: 0,
@@ -232,6 +235,7 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
   s.level += 1;
   s.indexInLevel = 0;
   s.levelMultTenths = [];
+  s.levelCorrect = 0;
   s.pendingLevelClear = false;
   if (s.level > rules.maxLevel || s.questionsAnswered >= rules.maxQuestions) {
     finish(s, 'SAFETY_CAP', events);
@@ -266,6 +270,7 @@ export function applyClassicAnswer(
   if (ans.correct) {
     s.streak += 1;
     s.correctAnswers += 1;
+    s.levelCorrect = (s.levelCorrect ?? 0) + 1;
     s.segment.streak += 1;
     s.segment.maxStreak = Math.max(s.segment.maxStreak, s.segment.streak);
     const scored = s.answerMode === 'MULTIPLE_CHOICE' || rules.textComboScores;

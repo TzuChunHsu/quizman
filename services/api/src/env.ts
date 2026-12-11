@@ -41,27 +41,52 @@ function required(env: EnvBindings, k: keyof EnvBindings): string {
   return v;
 }
 
-export function realtimeClient(env: EnvBindings, secret: string, now: () => number): RealtimeClient {
+/** HMAC-signed calls to the realtime Worker's /internal routes. `send` is the service binding or, in local dev, fetch. */
+export function signedRealtimeClient(
+  send: (path: string, init: RequestInit) => Promise<Response>,
+  secret: string,
+  now: () => number,
+): RealtimeClient {
+  const post = async (path: string, payload: unknown) => {
+    const body = JSON.stringify(payload);
+    const ts = now();
+    return send(path, {
+      method: 'POST',
+      body,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-KA-Timestamp': String(ts),
+        'X-KA-Signature': await signRequest(secret, 'POST', path, body, ts),
+      },
+    });
+  };
   return {
     async createRoom(input) {
-      if (!env.REALTIME) throw new Error('REALTIME binding missing');
-      const body = JSON.stringify(input);
-      const path = `/internal/rooms/${input.roomId}/init`;
-      const ts = now();
-      const res = await env.REALTIME.fetch(
-        new Request(`https://realtime${path}`, {
-          method: 'POST',
-          body,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-KA-Timestamp': String(ts),
-            'X-KA-Signature': await signRequest(secret, 'POST', path, body, ts),
-          },
-        }),
-      );
+      const res = await post(`/internal/rooms/${input.roomId}/init`, input);
       if (!res.ok) throw new Error(`realtime init failed: ${res.status}`);
     },
+    async memberStatus({ roomId, userId }) {
+      const res = await post(`/internal/rooms/${roomId}/member`, { userId });
+      if (!res.ok) throw new Error(`realtime member check failed: ${res.status}`);
+      return (await res.json()) as Awaited<ReturnType<RealtimeClient['memberStatus']>>;
+    },
+    async leaveRoom({ roomId, userId, lockId }) {
+      const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
+      if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);
+      return (await res.json()) as Awaited<ReturnType<RealtimeClient['leaveRoom']>>;
+    },
   };
+}
+
+export function realtimeClient(env: EnvBindings, secret: string, now: () => number): RealtimeClient {
+  return signedRealtimeClient(
+    (path, init) => {
+      if (!env.REALTIME) throw new Error('REALTIME binding missing');
+      return env.REALTIME.fetch(new Request(`https://realtime${path}`, init));
+    },
+    secret,
+    now,
+  );
 }
 
 export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): Deps {

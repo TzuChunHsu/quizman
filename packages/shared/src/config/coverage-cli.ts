@@ -1,12 +1,33 @@
 /**
- * Configuration coverage gate (T06-11, T08-12): every leaf key → Directus collection → consumer → test.
- * Exits non-zero on any gap. Writes docs/CONFIG_REGISTRY.md.
+ * Configuration coverage gate (T06-11, T08-12).
+ *
+ * Group level: every leaf key belongs to a registry group → Directus `ka_config#<group>` row → consumer files that
+ * read `.<group>` → existing test files.
+ * Key level: every leaf key's property is statically read by runtime code (key-usage.ts), or is listed in
+ * known-gaps.ts with an issue id. A static read proves wiring exists, NOT that every value behaves correctly;
+ * behaviour is covered by the registry tests and the config-effect tests.
+ *
+ * Exits non-zero on any gap. Writes docs/CONFIG_REGISTRY.md and docs/CONFIGURATION_MATRIX.md.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DEFAULT_CONFIG } from './schema';
+import { z } from 'zod';
+import { DEFAULT_CONFIG, GameConfigSchema } from './schema';
 import { flattenKeys } from './resolve';
 import { CONFIG_REGISTRY, groupFor } from './registry';
+import { scanKeyUsage } from './key-usage';
+import { knownGapFor, KNOWN_UNREAD_KEYS } from './known-gaps';
+
+/** Source roots that count as runtime consumers (tests, simulations and the config definition are excluded). */
+export const CONSUMER_ROOTS = [
+  'packages/shared/src',
+  'packages/game-engine/src',
+  'services/api/src',
+  'services/realtime/src',
+  'apps/mobile/app',
+  'apps/mobile/src',
+  'apps/invite-web/src',
+];
 
 const root = resolve(import.meta.dirname, '../../../..');
 const problems: string[] = [];
@@ -75,9 +96,123 @@ for (const k of keys) {
 }
 writeFileSync(resolve(root, 'docs/CONFIG_REGISTRY.md'), lines.join('\n') + '\n', 'utf8');
 
+// ---------------------------------------------------------------- key level
+const usage = scanKeyUsage(root, CONSUMER_ROOTS, keys);
+const unread = usage.filter((u) => u.files.length === 0);
+for (const u of unread)
+  if (!knownGapFor(u.key))
+    problems.push(`key ${u.key}: no runtime code reads .${u.property} and it is not listed in known-gaps.ts`);
+for (const g of KNOWN_UNREAD_KEYS) {
+  const covered = usage.filter((u) => (g.key.endsWith('.') ? u.key.startsWith(g.key) : u.key === g.key));
+  if (covered.length === 0) problems.push(`known gap ${g.key} matches no config key (remove it)`);
+  else if (covered.every((u) => u.files.length > 0))
+    problems.push(`known gap ${g.key} is now read by runtime code — remove it from known-gaps.ts (${g.issue})`);
+}
+
+// ---------------------------------------------------------------- matrix
+type JsonNode = {
+  type?: string | string[];
+  properties?: Record<string, JsonNode>;
+  additionalProperties?: JsonNode | boolean;
+  items?: JsonNode;
+  prefixItems?: JsonNode[];
+  enum?: unknown[];
+  const?: unknown;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  anyOf?: JsonNode[];
+};
+const json = z.toJSONSchema(GameConfigSchema, { unrepresentable: 'any', io: 'input' }) as JsonNode;
+function nodeFor(key: string): JsonNode | undefined {
+  let n: JsonNode | undefined = json;
+  for (const part of key.split('.')) {
+    if (!n) return undefined;
+    if (n.anyOf) n = n.anyOf.find((x) => x.properties || x.additionalProperties) ?? n.anyOf[0];
+    if (n?.properties?.[part]) n = n.properties[part];
+    else if (n && typeof n.additionalProperties === 'object') n = n.additionalProperties;
+    else return undefined;
+  }
+  return n;
+}
+function describeRange(n: JsonNode | undefined): string {
+  if (!n) return '?';
+  const parts: string[] = [];
+  const t = Array.isArray(n.type) ? n.type.join('|') : n.type;
+  if (n.enum) parts.push(n.enum.map((e) => String(e)).join(' / '));
+  else if (t) parts.push(t);
+  if (n.minimum !== undefined || n.maximum !== undefined) parts.push(`${n.minimum ?? '−∞'}…${n.maximum ?? '∞'}`);
+  if (n.minItems !== undefined || n.maxItems !== undefined) parts.push(`len ${n.minItems ?? 0}…${n.maxItems ?? '∞'}`);
+  if (n.minLength !== undefined || n.maxLength !== undefined)
+    parts.push(`chars ${n.minLength ?? 0}…${n.maxLength ?? '∞'}`);
+  if (n.prefixItems) parts.push(`tuple(${n.prefixItems.map((p) => describeRange(p)).join(', ')})`);
+  else if (n.items && t === 'array') parts.push(`of ${describeRange(n.items)}`);
+  if (n.pattern) parts.push(`/${n.pattern}/`);
+  return parts.join(' ');
+}
+const esc = (v: string) => v.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const APPLIES: Record<string, string> = {
+  NEW_RUN: 'new solo runs (running runs keep their release)',
+  NEW_RULESET: 'new ruleset/board version',
+  NEXT_SEASON: 'next ranked season',
+  IMMEDIATE: 'next request after activation',
+  DISPLAY: 'next /v1/config fetch (app start)',
+  NEW_ROOM: 'rooms created after activation',
+  NEW_QUEUE: 'queue tickets after activation',
+};
+const isClientRead = (files: string[]) => files.some((f) => f.startsWith('apps/'));
+const isServerRead = (files: string[]) => files.some((f) => !f.startsWith('apps/'));
+const matrix = [
+  '# Configuration matrix (generated)',
+  '',
+  'Generated by `pnpm config:coverage` from `packages/shared/src/config/{schema,registry,known-gaps}.ts` and a static',
+  'scan of runtime sources. Do not edit by hand.',
+  '',
+  '**How to read it.** _Range_ comes from the zod schema; the API refuses a release whose config violates it.',
+  '_Directus_ is the `ka_config` row (group) that holds the key as a JSON override. _Read by_ lists runtime files that',
+  'reference the key property; it proves wiring, not correct behaviour for every value. _Status_ `READ` means wired;',
+  '`NOT READ` means editing the key in Directus has no effect today (see the issue id in docs/KNOWN_ISSUES.md).',
+  'No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is',
+  'server-side. _Applies to_ follows the registry effect.',
+  '',
+  `Summary: ${keys.length} keys in ${CONFIG_REGISTRY.length} groups; ${keys.length - unread.length} statically read; ${unread.length} not read (known gaps).`,
+  '',
+  '| Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |',
+  '|---|---|---|---|---|---|---|---|',
+];
+for (const u of usage) {
+  const g = groupFor(u.key)!;
+  const v = u.key.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)?.[p], DEFAULT_CONFIG);
+  const gap = knownGapFor(u.key);
+  const where = [isServerRead(u.files) ? 'server' : null, isClientRead(u.files) ? 'app' : null]
+    .filter(Boolean)
+    .join('+');
+  matrix.push(
+    `| \`${u.key}\` | \`${esc(JSON.stringify(v)).slice(0, 60)}\` | ${esc(describeRange(nodeFor(u.key)))} | ${g.directusCollection} | ${g.approvers.join('/')}${g.highRisk ? ' (2-person)' : ''} | ${APPLIES[g.effect] ?? g.effect} | ${
+      u.files.length
+        ? `${where}: ${u.files
+            .map((f) => f.split('/').slice(-1)[0])
+            .slice(0, 4)
+            .join(', ')}${u.files.length > 4 ? ` +${u.files.length - 4}` : ''}`
+        : '—'
+    } | ${gap ? `NOT READ (${gap.issue})` : 'READ'} |`,
+  );
+}
+writeFileSync(resolve(root, 'docs/CONFIGURATION_MATRIX.md'), matrix.join('\n') + '\n', 'utf8');
+
 console.log(`${keys.length} keys, ${CONFIG_REGISTRY.length} groups`);
+console.log(`group level: registry, Directus rows, consumer files and test files checked`);
+console.log(
+  `key level: ${keys.length - unread.length} statically read, ${unread.length} not read (listed in known-gaps.ts)`,
+);
 if (problems.length) {
   console.error(problems.map((p) => `✗ ${p}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ configuration coverage 100%');
+console.log(
+  '✓ coverage gate passed (static wiring only; behaviour is covered by tests, see docs/CONFIGURATION_MATRIX.md)',
+);

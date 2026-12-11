@@ -3,12 +3,19 @@
  * - WebSocket Hibernation API: sockets survive DO eviction; state lives in DO storage.
  * - All game rules live in room-core.ts (pure); this class persists state, fans out messages, runs effects
  *   (signed API calls) and keeps a single alarm at nextAlarm().
+ * - Order of every transition (KI-REV-03): compute → assign sequence numbers → save state, pending effects and the
+ *   next alarm in one transaction → send to sockets → run effects. A crash after the save preserves the state
+ *   players saw, and a crash before it means nobody saw the change.
+ * - Lock changes (activity-lock state machine on the API) are kept in a durable outbox and flushed in order; the
+ *   settlement is sent only after the outbox is empty, so it can complete the locks it ends.
  * - Settlement is retried from the alarm until the API acknowledges it (idempotent by match_id + summary hash).
+ * - Connection tickets are single-use (TicketGuard) and refused after the player left or was removed.
  */
 import {
   canonicalJson,
   ClientMessageZ,
   sha256,
+  ticketTag,
   WS_MAX_INBOUND_BYTES,
   WS_PROTOCOL_VERSION,
   type GameConfig,
@@ -16,30 +23,59 @@ import {
 } from '@ka/shared';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
+import { doTicketStore, TicketGuard } from './ticket-guard';
 
 interface Persisted {
   state: core.RoomState;
   pendingSettlement: boolean;
+  lockOutbox?: (core.LockChange & { eventId?: string })[];
+  pendingPlan?: Extract<core.Effect, { kind: 'REQUEST_PLAN' }>;
+  pendingRoomStatus?: Extract<core.Effect, { kind: 'ROOM_STATUS' }>['status'];
+  retryAt?: number;
 }
+
+interface Attachment {
+  userId: string;
+  connectionId?: string;
+}
+
+interface Frame {
+  to: string;
+  text: string;
+}
+
+const RETRY_MS = 5_000;
+const LOCK_BATCH_SIZE = 50;
 
 export class RoomDO implements DurableObject {
   private data: Persisted | null = null;
+  private readonly guard: TicketGuard;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly ctx: DurableObjectState,
     private readonly env: RealtimeEnv,
-  ) {}
+  ) {
+    this.guard = new TicketGuard(doTicketStore(ctx.storage));
+  }
 
   private async load(): Promise<Persisted | null> {
     if (!this.data) this.data = (await this.ctx.storage.get<Persisted>('room')) ?? null;
     return this.data;
   }
 
-  private async cfg(): Promise<GameConfig> {
-    return releaseConfig(this.env, this.data!.state.releaseId);
+  /** A network await can interleave Durable Object events. Keep state and effect acknowledgments in order. */
+  private serial<T>(action: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(action);
+    this.queue = next.catch(() => undefined);
+    return next;
   }
 
-  async fetch(req: Request): Promise<Response> {
+  fetch(req: Request): Promise<Response> {
+    return this.serial(() => this.handleRequest(req));
+  }
+
+  private async handleRequest(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (await this.load()) return Response.json({ ok: true, existing: true });
@@ -53,37 +89,117 @@ export class RoomDO implements DurableObject {
         configHash: string;
         seasonId?: string | null;
         expected?: string[];
+        expectedLocks?: Record<string, string>;
         matchId?: string | null;
       };
       const cfg = await releaseConfig(this.env, input.releaseId);
       const state = core.createRoomState({ ...input, hostId: input.hostUserId, now: Date.now(), cfg });
-      this.data = { state, pendingSettlement: false };
-      await this.save(cfg);
+      await this.save(cfg, { state, pendingSettlement: false, lockOutbox: [] });
       return Response.json({ ok: true });
     }
-    if (url.pathname === '/ws') {
-      if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    if (url.pathname === '/member' && req.method === 'POST') {
+      const { userId } = (await req.json()) as { userId: string };
       const data = await this.load();
-      if (!data) return new Response('room not found', { status: 404 });
-      const userId = req.headers.get('X-KA-User')!;
-      const nickname = req.headers.get('X-KA-Nickname') ?? 'player';
-      const pair = new WebSocketPair();
-      const [client, server] = [pair[0], pair[1]];
-      // one live socket per user: close older ones (reconnect replaces)
-      for (const old of this.ctx.getWebSockets(userId)) old.close(4000, 'replaced by a new connection');
-      this.ctx.acceptWebSocket(server, [userId]);
-      server.serializeAttachment({ userId, nickname });
-      await this.apply((cfg, s) => core.join(cfg, s, { userId, nickname }, Date.now()), userId);
-      const proto = (req.headers.get('Sec-WebSocket-Protocol') ?? '').includes('ka.v1')
-        ? { 'Sec-WebSocket-Protocol': 'ka.v1' }
-        : undefined;
-      return new Response(null, { status: 101, webSocket: client, headers: proto });
+      const member = !!data && core.canRenewTicket(data.state, userId);
+      return Response.json({ member, answerMode: member ? data!.state.settings.answerMode : null });
     }
+    if (url.pathname === '/leave' && req.method === 'POST') {
+      // REST leave (app without an open socket): same transition as a LEAVE message
+      const { userId, lockId } = (await req.json()) as { userId: string; lockId?: string };
+      const data = await this.load();
+      if (!data) return Response.json({ phase: null, member: false });
+      const p = data.state.players[userId];
+      const wasMember = !!p && !p.left && (!p.lockId || !lockId || p.lockId === lockId);
+      await this.apply((cfg, s) => core.leave(cfg, s, userId, Date.now(), lockId));
+      if (wasMember) for (const ws of this.ctx.getWebSockets(userId)) ws.close(1000, 'left');
+      return Response.json({ phase: this.data!.state.phase, member: wasMember });
+    }
+    if (url.pathname === '/abort' && req.method === 'POST') {
+      const data = await this.load();
+      if (data) await this.apply((_cfg, s) => core.abortUnstarted(s, Date.now()));
+      return Response.json({ phase: this.data?.state.phase ?? null });
+    }
+    if (url.pathname === '/ws') return this.upgrade(req);
     return new Response('not found', { status: 404 });
   }
 
-  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const { userId } = ws.deserializeAttachment() as { userId: string };
+  private async upgrade(req: Request): Promise<Response> {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    const now = Date.now();
+    const userId = req.headers.get('X-KA-User');
+    const encodedNickname = req.headers.get('X-KA-Nickname');
+    const nickname = encodedNickname ? (JSON.parse(decodeURIComponent(encodedNickname)) as string) : 'player';
+    const jti = req.headers.get('X-KA-Jti');
+    const iat = Number(req.headers.get('X-KA-Iat'));
+    const exp = Number(req.headers.get('X-KA-Exp'));
+    const sessionId = req.headers.get('X-KA-Sid');
+    const lockId = req.headers.get('X-KA-Lid');
+    if (!userId || !jti || !sessionId || !lockId || !Number.isFinite(iat) || !Number.isFinite(exp))
+      return new Response('invalid ticket', { status: 401 });
+    if (!this.guard.allowAttempt(userId, now)) return new Response('too many connection attempts', { status: 429 });
+    const data = await this.load();
+    if (!data) return new Response('room not found', { status: 404 });
+    if (core.ticketRevoked(data.state, userId, iat, lockId)) return new Response('ticket revoked', { status: 403 });
+    if (!(await this.guard.consume(jti, exp, Date.now()))) {
+      console.warn(JSON.stringify({ level: 'warn', msg: 'ticket replay refused', ticket: ticketTag(jti) }));
+      return new Response('ticket already used', { status: 401 });
+    }
+    try {
+      await apiCall(this.env, 'POST', '/internal/activity-locks/validate', {
+        userId,
+        lockId,
+        sessionId,
+        refId: data.state.roomId,
+        answerMode: data.state.settings.answerMode,
+      });
+    } catch (e) {
+      if (e instanceof ApiCallError && (e.status === 401 || e.status === 403 || e.status === 409))
+        return new Response('ticket revoked', { status: 403 });
+      return new Response('ticket validation unavailable', { status: 503 });
+    }
+    if (exp < Date.now()) return new Response('expired ticket', { status: 401 });
+
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    try {
+      await this.apply(
+        (cfg, s) => core.join(cfg, s, { userId, nickname, lockId, sessionId, connectionId: jti }, Date.now()),
+        () => {
+          for (const old of this.ctx.getWebSockets(userId)) old.close(4000, 'replaced by a new connection');
+          this.ctx.acceptWebSocket(server, [userId]);
+          server.serializeAttachment({ userId, connectionId: jti } satisfies Attachment);
+        },
+      );
+    } catch (e) {
+      if (!(e instanceof core.RoomError)) throw e;
+      // refused (room closed or full, match started, not a participant): say why, then close for good (4003)
+      this.ctx.acceptWebSocket(server);
+      this.sendError(server, e.code, e.message);
+      server.close(4003, 'join refused');
+    }
+    const proto = (req.headers.get('Sec-WebSocket-Protocol') ?? '').includes('ka.v1')
+      ? { 'Sec-WebSocket-Protocol': 'ka.v1' }
+      : undefined;
+    return new Response(null, { status: 101, webSocket: client, headers: proto });
+  }
+
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const receivedAt = Date.now();
+    return this.serial(() => this.handleMessage(ws, message, receivedAt));
+  }
+
+  private async currentUser(ws: WebSocket): Promise<string | null> {
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (!attachment) return null;
+    const data = await this.load();
+    const p = data?.state.players[attachment.userId];
+    if (!p?.connected || p.left || p.abandoned || p.connectionId !== attachment.connectionId) return null;
+    return p.userId;
+  }
+
+  private async handleMessage(ws: WebSocket, message: string | ArrayBuffer, now: number): Promise<void> {
+    const userId = await this.currentUser(ws);
+    if (!userId) return;
     const size = typeof message === 'string' ? new TextEncoder().encode(message).length : message.byteLength;
     if (size > WS_MAX_INBOUND_BYTES) return this.sendError(ws, 'VALIDATION_FAILED', 'message too large');
     let parsed;
@@ -96,7 +212,6 @@ export class RoomDO implements DurableObject {
     }
     if (!parsed.success) return this.sendError(ws, 'VALIDATION_FAILED', 'invalid message');
     const msg = parsed.data;
-    const now = Date.now();
     try {
       switch (msg.type) {
         case 'PING':
@@ -110,15 +225,15 @@ export class RoomDO implements DurableObject {
           return;
         }
         case 'READY':
-          return await this.apply((_cfg, s) => core.setReady(s, userId, msg.payload.ready), userId);
+          return await this.apply((_cfg, s) => core.setReady(s, userId, msg.payload.ready));
         case 'START':
-          return await this.apply((cfg, s) => core.start(cfg, s, userId, crypto.randomUUID()), userId);
+          return await this.apply((cfg, s) => core.start(cfg, s, userId, crypto.randomUUID(), now));
         case 'ANSWER':
-          return await this.apply((cfg, s) => core.answer(cfg, s, userId, msg, now), userId);
+          return await this.apply((cfg, s) => core.answer(cfg, s, userId, msg, now));
         case 'EMOTE':
-          return await this.apply((cfg, s) => core.emote(cfg, s, userId, msg.payload.emoteId, now), userId);
+          return await this.apply((cfg, s) => core.emote(cfg, s, userId, msg.payload.emoteId, now));
         case 'LEAVE':
-          await this.apply((cfg, s) => core.leave(cfg, s, userId, now), userId);
+          await this.apply((cfg, s) => core.leave(cfg, s, userId, now));
           ws.close(1000, 'left');
           return;
       }
@@ -128,33 +243,40 @@ export class RoomDO implements DurableObject {
     }
   }
 
-  async webSocketClose(ws: WebSocket): Promise<void> {
-    const { userId } = ws.deserializeAttachment() as { userId: string };
-    if (this.ctx.getWebSockets(userId).some((s) => s !== ws && s.readyState === WebSocket.OPEN)) return; // replaced
-    await this.apply((_cfg, s) => core.disconnect(s, userId, Date.now()), null);
+  webSocketClose(ws: WebSocket): Promise<void> {
+    const now = Date.now();
+    return this.serial(async () => {
+      const userId = await this.currentUser(ws);
+      if (!userId) return;
+      await this.apply((_cfg, s) => core.disconnect(s, userId, now));
+    });
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
     await this.webSocketClose(ws);
   }
 
-  async alarm(): Promise<void> {
-    const data = await this.load();
-    if (!data) return;
-    if (data.pendingSettlement) await this.settle();
-    await this.apply((cfg, s) => core.tick(cfg, s, Date.now()), null);
+  alarm(): Promise<void> {
+    return this.serial(async () => {
+      await this.apply((cfg, s) => core.tick(cfg, s, Date.now()), undefined, true);
+      const phase = this.data?.state.phase;
+      if (phase === 'FINISHED' || phase === 'ABORTED') await this.guard.prune(Date.now());
+    });
   }
 
   // ------------------------------------------------------------------ internals
 
-  private envelope(type: ServerEnvelope['type'], payload: unknown, requestId?: string): ServerEnvelope {
-    const s = this.data!.state;
-    s.seq++;
+  private envelope(
+    type: ServerEnvelope['type'],
+    payload: unknown,
+    requestId?: string,
+    s = this.data?.state ?? null,
+  ): ServerEnvelope {
     return {
       v: WS_PROTOCOL_VERSION as 1,
       type,
-      matchId: s.matchId ?? s.roomId,
-      seq: s.seq,
+      matchId: s ? (s.matchId ?? s.roomId) : '',
+      seq: core.envelopeSeq(s, type),
       requestId,
       serverTime: Date.now(),
       payload,
@@ -165,25 +287,60 @@ export class RoomDO implements DurableObject {
     ws.send(JSON.stringify(this.envelope('ERROR', { code, message }, requestId)));
   }
 
-  private async apply(fn: (cfg: GameConfig, s: core.RoomState) => core.Step, actor: string | null): Promise<void> {
+  private async apply(
+    fn: (cfg: GameConfig, s: core.RoomState) => core.Step,
+    onCommit?: () => void,
+    fromAlarm = false,
+  ): Promise<void> {
     const data = await this.load();
     if (!data) return;
-    const cfg = await this.cfg();
+    const cfg = await releaseConfig(this.env, data.state.releaseId);
     const r = fn(cfg, data.state);
-    data.state = r.state;
-    this.deliver(r.out);
-    await this.save(cfg);
-    await this.runEffects(cfg, r.effects);
-    void actor;
+    if (!fromAlarm && r.state === data.state && r.out.length === 0 && r.effects.length === 0) return;
+    const next: Persisted = { ...data, state: { ...r.state } };
+    const lockChanges = r.effects
+      .flatMap((e) => (e.kind === 'LOCKS' ? e.changes : []))
+      .map((change) => ({ ...change, eventId: crypto.randomUUID() }));
+    if (lockChanges.length) next.lockOutbox = [...(next.lockOutbox ?? []), ...lockChanges];
+    if (r.effects.some((e) => e.kind === 'SETTLE')) next.pendingSettlement = true;
+    next.pendingPlan =
+      next.state.phase === 'WAITING'
+        ? (r.effects.find((e) => e.kind === 'REQUEST_PLAN') ?? next.pendingPlan)
+        : undefined;
+    const status = r.effects.find((e) => e.kind === 'ROOM_STATUS');
+    if (status && next.state.kind === 'ROOM') next.pendingRoomStatus = status.status;
+    if (fromAlarm) next.retryAt = undefined;
+    const frames = r.out.map((o) => ({
+      to: o.to,
+      text: JSON.stringify(this.envelope(o.type, o.payload, o.requestId, next.state)),
+    }));
+    await this.save(cfg, next);
+    onCommit?.();
+    this.send(frames);
+    for (const e of r.effects)
+      if (e.kind === 'CLOSE_SOCKET') for (const ws of this.ctx.getWebSockets(e.userId)) ws.close(4001, e.reason);
+    if (
+      fromAlarm ||
+      status ||
+      lockChanges.length ||
+      r.effects.some((e) => e.kind === 'SETTLE' || e.kind === 'REQUEST_PLAN')
+    ) {
+      await this.flushLocks(cfg);
+      if (this.data!.pendingRoomStatus) await this.syncRoomStatus(cfg);
+      if (this.data!.pendingSettlement) await this.settle(cfg);
+      if (this.data!.pendingPlan) await this.requestPlan(this.data!.pendingPlan);
+    }
   }
 
-  private deliver(out: core.Outbound[]) {
-    for (const o of out) {
-      const env = JSON.stringify(this.envelope(o.type, o.payload, o.requestId));
-      const targets = o.to === 'all' ? this.ctx.getWebSockets() : this.ctx.getWebSockets(o.to);
+  private send(frames: Frame[]) {
+    for (const f of frames) {
+      const targets = f.to === 'all' ? this.ctx.getWebSockets() : this.ctx.getWebSockets(f.to);
       for (const ws of targets) {
         try {
-          ws.send(env);
+          const attachment = ws.deserializeAttachment() as Attachment | null;
+          const p = attachment && this.data?.state.players[attachment.userId];
+          if (!p || p.connectionId !== attachment.connectionId) continue;
+          ws.send(f.text);
         } catch {
           /* socket closing; client will RESUME */
         }
@@ -191,103 +348,103 @@ export class RoomDO implements DurableObject {
     }
   }
 
-  private async save(cfg: GameConfig) {
-    await this.ctx.storage.put('room', this.data!);
-    const at = core.nextAlarm(cfg, this.data!.state);
-    const retry = this.data!.pendingSettlement ? Date.now() + 5_000 : null;
-    const next = [at, retry].filter((x): x is number => x !== null);
-    if (next.length) await this.ctx.storage.setAlarm(Math.min(...next));
-    else await this.ctx.storage.deleteAlarm();
+  private async save(cfg: GameConfig, data: Persisted) {
+    const retries = data.pendingPlan || data.pendingRoomStatus || data.pendingSettlement || data.lockOutbox?.length;
+    const retryAt = retries ? (data.retryAt ?? Date.now() + RETRY_MS) : undefined;
+    const next = { ...data, retryAt };
+    const time = core.nextAlarm(cfg, next.state);
+    const alarm = Math.min(time ?? Infinity, retryAt ?? Infinity);
+    await this.ctx.storage.transaction(async (tx) => {
+      await tx.put('room', next);
+      if (Number.isFinite(alarm)) await tx.setAlarm(alarm);
+      else await tx.deleteAlarm();
+    });
+    this.data = next;
   }
 
-  private async runEffects(cfg: GameConfig, effects: core.Effect[]) {
-    const s = () => this.data!.state;
-    for (const e of effects) {
-      try {
-        switch (e.kind) {
-          case 'REQUEST_PLAN': {
-            try {
-              const plan = await apiCall<core.MatchPlan>(this.env, 'POST', '/internal/match-plans', {
-                matchId: e.matchId,
-                kind: s().kind,
-                answerMode: s().settings.answerMode,
-                userIds: e.userIds,
-                releaseId: s().releaseId,
-                ...(s().kind === 'ROOM'
-                  ? {
-                      questionCount: s().settings.questionCount,
-                      topicIds: s().settings.topicIds,
-                      difficulty: s().settings.difficulty,
-                      timeLimitMs: s().settings.timeLimitMs,
-                    }
-                  : {}),
-              });
-              await this.apply((c, st) => core.planLoaded(c, st, plan, Date.now()), null);
-            } catch (err) {
-              await this.apply(
-                (_c, st) =>
-                  core.planFailed(st, err instanceof ApiCallError ? err.message : 'plan unavailable', Date.now()),
-                null,
-              );
-            }
-            break;
-          }
-          case 'SETTLE':
-            this.data!.pendingSettlement = true;
-            await this.save(cfg);
-            await this.settle();
-            break;
-          case 'ROOM_STATUS':
-            if (s().kind === 'ROOM')
-              await apiCall(this.env, 'POST', `/internal/rooms/${s().roomId}/status`, { status: e.status });
-            break;
-          case 'RELEASE_RESERVATION':
-            await apiCall(this.env, 'POST', '/internal/reservations/release', { userId: e.userId });
-            break;
-          case 'RESERVE_MATCH':
-            await apiCall(this.env, 'POST', '/internal/reservations/match', {
-              userIds: e.userIds,
-              matchId: e.matchId,
-              answerMode: s().settings.answerMode,
-              ttlMs: 3_600_000,
-            });
-            break;
-          case 'CLOSE_SOCKET':
-            for (const ws of this.ctx.getWebSockets(e.userId)) ws.close(4001, e.reason);
-            break;
-        }
-      } catch (err) {
-        // reservation/status calls are best-effort; reservations also expire on their own
-        console.error(
-          JSON.stringify({
-            level: 'error',
-            msg: 'room effect failed',
-            effect: e.kind,
-            message: (err as Error).message,
-          }),
-        );
-      }
+  private async syncRoomStatus(cfg: GameConfig) {
+    const d = this.data!;
+    try {
+      await apiCall(this.env, 'POST', `/internal/rooms/${d.state.roomId}/status`, { status: d.pendingRoomStatus });
+    } catch (err) {
+      console.error(
+        JSON.stringify({ level: 'error', msg: 'room status sync failed', message: (err as Error).message }),
+      );
+      return;
     }
+    await this.save(cfg, { ...d, pendingRoomStatus: undefined });
   }
 
-  private async settle() {
+  private async requestPlan(request: NonNullable<Persisted['pendingPlan']>) {
+    const s = this.data!.state;
+    let plan: core.MatchPlan;
+    try {
+      plan = await apiCall<core.MatchPlan>(this.env, 'POST', '/internal/match-plans', {
+        matchId: request.matchId,
+        kind: s.kind,
+        answerMode: s.settings.answerMode,
+        userIds: request.userIds,
+        releaseId: s.releaseId,
+        ...(s.kind === 'ROOM'
+          ? {
+              questionCount: s.settings.questionCount,
+              topicIds: s.settings.topicIds,
+              difficulty: s.settings.difficulty,
+              timeLimitMs: s.settings.timeLimitMs,
+            }
+          : {}),
+      });
+    } catch (err) {
+      if (err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429)
+        await this.apply((_cfg, st) => core.planFailed(st, err.message, Date.now()));
+      else console.error(JSON.stringify({ level: 'error', msg: 'plan request failed', matchId: request.matchId }));
+      return;
+    }
+    await this.apply((cfg, st) => core.planLoaded(cfg, st, plan, Date.now()));
+  }
+
+  /** Send pending lock changes in order; keep them for the alarm retry if the API is unreachable. */
+  private async flushLocks(cfg: GameConfig) {
+    let d = this.data!;
+    const outbox = d.lockOutbox ?? [];
+    if (outbox.length === 0) return;
+    if (outbox.some((e) => !e.eventId)) {
+      d = { ...d, lockOutbox: outbox.map((e) => ({ ...e, eventId: e.eventId ?? crypto.randomUUID() })) };
+      await this.save(cfg, d);
+    }
+    const batch = d.lockOutbox!.slice(0, LOCK_BATCH_SIZE);
+    try {
+      await apiCall(this.env, 'POST', '/internal/activity-locks/transitions', { changes: batch });
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          msg: 'lock flush failed',
+          pending: batch.length,
+          message: (err as Error).message,
+        }),
+      );
+      return;
+    }
+    await this.save(cfg, { ...d, lockOutbox: d.lockOutbox!.slice(batch.length) });
+  }
+
+  private async settle(cfg: GameConfig) {
     const data = this.data!;
     const st = data.state;
     if (!st.plan || !st.rules) {
-      data.pendingSettlement = false;
+      await this.save(cfg, { ...data, pendingSettlement: false });
       return;
     }
+    if ((data.lockOutbox?.length ?? 0) > 0) return; // the alarm retries once the lock changes are through
     const body = { ...core.settlementPayload(st), rulesetHash: await sha256(canonicalJson(st.rules)) };
     const summaryHash = await sha256(canonicalJson(body));
     try {
       await apiCall(this.env, 'POST', '/internal/settlements', { ...body, summaryHash });
-      data.pendingSettlement = false;
-      await this.ctx.storage.put('room', data);
     } catch (err) {
       // retried by the alarm; a CONFLICT means a different summary was already accepted → stop retrying
       if (err instanceof ApiCallError && (err.code === 'CONFLICT' || err.code === 'VALIDATION_FAILED')) {
-        data.pendingSettlement = false;
-        await this.ctx.storage.put('room', data);
+        await this.save(cfg, { ...data, pendingSettlement: false });
       }
       console.error(
         JSON.stringify({
@@ -297,6 +454,8 @@ export class RoomDO implements DurableObject {
           message: (err as Error).message,
         }),
       );
+      return;
     }
+    await this.save(cfg, { ...data, pendingSettlement: false });
   }
 }

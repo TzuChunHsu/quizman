@@ -2,12 +2,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Switch, TextInput } from 'react-native';
-import { Banner, Body, Button, Card, Row, Screen, Title } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { signInWithProvider, supabase } from '../src/lib/supabase';
-import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
-import { useSession, type Settings } from '../src/state/session';
-import { colors } from '../src/theme';
+import { Chalk, Chalkboard, ProgressBar, SectionTitle } from '../../src/components/campus';
+import { Banner, Body, Button, Card, Row, Screen, Title } from '../../src/components/ui';
+import { xpFraction } from '../../src/lib/campus.logic';
+import { useDisplay } from '../../src/state/display';
+import { api, errorText } from '../../src/lib/api';
+import { signInWithProvider, supabase } from '../../src/lib/supabase';
+import { TEXT_SCALE_STEPS } from '../../src/lib/text-scale.logic';
+import { useSession, type Settings } from '../../src/state/session';
+import { colors } from '../../src/theme';
 
 const TOGGLES: [keyof Settings, string][] = [
   ['sfx', '音效'],
@@ -25,6 +28,7 @@ const TOGGLES: [keyof Settings, string][] = [
 export default function Profile() {
   const qc = useQueryClient();
   const { me, settings, setSettings } = useSession();
+  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [nick, setNick] = useState(me?.nickname ?? '');
   const [support, setSupport] = useState('');
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -40,22 +44,23 @@ export default function Profile() {
   };
 
   return (
-    <Screen>
+    <Screen edges={[]}>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {me && (
-        <Card>
-          <Title>{me.nickname}</Title>
-          <Body muted>
-            Lv.{me.xp.level}（{me.xp.intoLevel}/{me.xp.toNext ?? 'MAX'} XP）
-          </Body>
+        <Chalkboard title={me.nickname} subtitle={me.isGuest ? '訪客帳號' : `代號 ${me.publicAlias}`}>
+          <Chalk yellow>
+            Lv.{me.xp.level}（{me.xp.toNext === null ? 'MAX' : `${me.xp.intoLevel}/${me.xp.toNext} XP`}）
+          </Chalk>
+          <ProgressBar fraction={xpFraction(me.xp.intoLevel, me.xp.toNext)} label={`經驗值 Lv.${me.xp.level}`} />
+          {me.ratings.length === 0 && <Chalk>本季尚無排位紀錄</Chalk>}
           {me.ratings.map((r) => (
-            <Body key={r.answerMode}>
-              {r.answerMode === 'MULTIPLE_CHOICE' ? '選擇排位' : '填空排位'}：{r.rating}（{r.wins} 勝 {r.losses} 敗{' '}
-              {r.draws} 和）
-            </Body>
+            <Chalk key={r.answerMode}>
+              {labels[r.answerMode]}排位 {r.rating}・{r.wins} 勝 {r.losses} 敗 {r.draws} 和
+            </Chalk>
           ))}
-        </Card>
+        </Chalkboard>
       )}
+      <SectionTitle>帳號與設定</SectionTitle>
       <Card>
         <Body>暱稱{me?.nicknameFreeChange ? '（首次免費修改）' : ''}</Body>
         <TextInput

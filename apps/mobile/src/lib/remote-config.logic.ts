@@ -12,9 +12,17 @@ export interface DisplayConfig {
   ui: {
     examStamp: boolean;
     reportCard: boolean;
+    stickerGridPerRow: number;
     answerModeLabels: Record<AnswerModeId, string>;
   };
   presentation: { audioDefault: boolean; hapticsDefault: boolean; feverTiers: [number, number] };
+  /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
+  rankedSchedule: Record<AnswerModeId, QueueSchedule>;
+}
+
+export interface QueueSchedule {
+  alwaysOpen: boolean;
+  windows: { start: string; end: string }[];
 }
 
 export const FALLBACK_DISPLAY: DisplayConfig = {
@@ -25,9 +33,14 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   ui: {
     examStamp: true,
     reportCard: true,
+    stickerGridPerRow: 10,
     answerModeLabels: { MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' },
   },
   presentation: { audioDefault: true, hapticsDefault: true, feverTiers: [3, 5] },
+  rankedSchedule: {
+    MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
+    TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+  },
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -56,6 +69,26 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   }
   if (typeof r.ui?.examStamp === 'boolean') out.ui.examStamp = r.ui.examStamp;
   if (typeof r.ui?.reportCard === 'boolean') out.ui.reportCard = r.ui.reportCard;
+  const per = r.ui?.stickerGridPerRow;
+  if (typeof per === 'number' && Number.isInteger(per) && per >= 5 && per <= 20) out.ui.stickerGridPerRow = per;
+  const sched = ((raw as { ranked?: { schedule?: Record<string, unknown> } }).ranked?.schedule ?? {}) as Record<
+    string,
+    unknown
+  >;
+  for (const m of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+    const q = sched[m] as Partial<QueueSchedule> | undefined;
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (
+      q &&
+      typeof q.alwaysOpen === 'boolean' &&
+      Array.isArray(q.windows) &&
+      q.windows.every((w) => w && hhmm.test(String(w.start)) && hhmm.test(String(w.end)))
+    )
+      out.rankedSchedule[m] = {
+        alwaysOpen: q.alwaysOpen,
+        windows: q.windows.map((w) => ({ start: w.start, end: w.end })),
+      };
+  }
   if (typeof r.presentation?.audioDefault === 'boolean') out.presentation.audioDefault = r.presentation.audioDefault;
   if (typeof r.presentation?.hapticsDefault === 'boolean')
     out.presentation.hapticsDefault = r.presentation.hapticsDefault;
@@ -144,4 +177,11 @@ export function cueChannels(
   const sfx = s.sfx ?? c.presentation.audioDefault;
   const sound = sfx && !(cue === 'fever' && s.feverSfx === false) && !(cue === 'lock' && s.lockSfx === false);
   return { sound, haptic: s.haptics ?? c.presentation.hapticsDefault };
+}
+
+/** "全天開放" / "每日 20:00–23:00（台灣時間）" / "暫停開放". */
+export function scheduleText(q: QueueSchedule): string {
+  if (q.alwaysOpen) return '全天開放';
+  if (q.windows.length === 0) return '暫停開放';
+  return `每日 ${q.windows.map((w) => `${w.start}–${w.end}`).join('、')}（台灣時間）`;
 }

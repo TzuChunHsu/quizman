@@ -6,3 +6,4 @@ export * from './contracts/api';
 export * from './contracts/ws';
 export * from './time';
 export * from './crypto';
+export * from './tickets';

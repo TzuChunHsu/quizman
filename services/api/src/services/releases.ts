@@ -191,6 +191,23 @@ export async function manifestHash(m: unknown): Promise<string> {
 }
 
 /** Pure validation (dry-run). Pool gates: enforce → error; warn (non-production only) → warning. */
+const PLACEHOLDER_LICENCE = /^\s*(synthetic|placeholder|tbd)\b/i;
+const PLACEHOLDER_REVIEWER = /^\s*(synthetic|placeholder)\b/i;
+
+/** Markers used by the synthetic generator and the CSV placeholder rows; see QUESTION_IMPORT_SPEC.md. */
+export function isPlaceholderContent(q: {
+  license: string;
+  reviewer: string;
+  explanation: string;
+  prompts: { text?: string | null }[];
+}): boolean {
+  return (
+    PLACEHOLDER_LICENCE.test(q.license) ||
+    PLACEHOLDER_REVIEWER.test(q.reviewer) ||
+    [q.explanation, ...q.prompts.map((p) => p.text ?? '')].some((t) => t.includes('PLACEHOLDER'))
+  );
+}
+
 export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'): Promise<ValidationReport> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -212,6 +229,13 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
         errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} media missing`);
       if (p.type !== 'IMAGE' && !p.text)
         errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} text missing`);
+    }
+    // Placeholder/synthetic content is for local development only (QUESTION_IMPORT_SPEC.md § Publication gate).
+    // The pool gate is always 'enforce' in staging and production, so such a release can never go live there.
+    if (isPlaceholderContent(q)) {
+      const msg = `question ${q.questionId}: placeholder or synthetic content (licence/reviewer/text marker)`;
+      if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
+      else warnings.push(`${msg}; development only`);
     }
     const modes = new Set<string>();
     for (const v of q.variants) {

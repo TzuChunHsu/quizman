@@ -39,8 +39,13 @@ describe('development password authentication', () => {
       await request('/token?grant_type=password', 'POST', { email: account.email, password }),
     );
     const verify = hs256Verifier({ issuer, secret, audience: 'authenticated' });
-    expect(await verify.verify(signedIn.access_token)).toEqual({ userId: account.id, isGuest: false });
     const claims = decodeJwt(signedIn.access_token);
+    expect(claims.session_id).toMatch(/^[a-f0-9-]{36}$/);
+    expect(await verify.verify(signedIn.access_token)).toEqual({
+      userId: account.id,
+      isGuest: false,
+      sessionId: claims.session_id,
+    });
     expect(claims.exp! - claims.iat!).toBeLessThanOrEqual(900);
     expect(signedIn.user.id).toBe(account.id);
     const user = await request('/user', 'GET', undefined, signedIn.access_token);

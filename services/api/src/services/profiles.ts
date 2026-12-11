@@ -7,8 +7,9 @@
  */
 import type { Sql, TxSql } from '@ka/db';
 import { levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
-import { ApiError, type GameConfig } from '@ka/shared';
+import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import type { AuthUser } from '../lib/auth';
+import { forceEndLock } from './activity-lock';
 import { creditProjection, ensureCreditState, policyFrom } from './credits';
 import { activeSeason } from './settlement';
 import { balances, ensureWallets } from './wallet';
@@ -130,10 +131,15 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
     settings: p.settings,
     bannedUntil: p.banned_until?.toISOString() ?? null,
   };
-  if (p.is_guest) return { ...base, wallet: null, credits: null, ratings: [] };
+  if (p.is_guest) return { ...base, wallet: null, credits: null, milestones: null, ratings: [] };
   const w = await balances(sql, p.user_id);
   const credits = await creditProjection(sql, p.user_id, policyFrom(cfg), now, cfg.credits.entryCost.CLASSIC);
   const season = await activeSeason(sql, now);
+  // read-only view of today's milestone counters (Taipei day) for the sticker card; awarding uses rewards.ts
+  const counters = await sql<{ counter: string; value: number }[]>`
+    SELECT counter, value FROM economy.daily_counters
+    WHERE user_id = ${p.user_id} AND day_key = ${dayKey(now, cfg.global.rewardTimezone)} AND counter IN ('chests', 'chest_coins')`;
+  const counter = (k: string) => counters.find((c) => c.counter === k)?.value ?? 0;
   const ratings = season
     ? await sql<{ answer_mode: string; rating: number; wins: number; losses: number; draws: number; games: number }[]>`
         SELECT answer_mode, rating, wins, losses, draws, games FROM game.ratings WHERE season_id = ${season.season_id} AND user_id = ${p.user_id}`
@@ -142,6 +148,10 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
     ...base,
     wallet: { coins: w.coins.balance, gems: w.gems.balance, coinsDebt: w.coins.debt, gemsDebt: w.gems.debt },
     credits,
+    milestones: {
+      today: { count: counter('chests'), stickers: counter('chest_coins') },
+      caps: { count: cfg.rewards.dailyChests, stickers: cfg.rewards.dailyChestCoins },
+    },
     ratings: ratings.map((r) => ({
       answerMode: r.answer_mode,
       rating: r.rating,
@@ -158,7 +168,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
 export async function requestDeletion(tx: TxSql, userId: string, now: number) {
   await tx`UPDATE game.profiles SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', settings = '{}'::jsonb WHERE user_id = ${userId} AND deleted_at IS NULL`;
   await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
-  await tx`DELETE FROM game.activity_reservations WHERE user_id = ${userId}`;
+  await forceEndLock(tx, userId, 'account deleted', 'player', now);
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;
   return { status: 'PENDING' as const };
 }

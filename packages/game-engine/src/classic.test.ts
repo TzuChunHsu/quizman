@@ -108,6 +108,19 @@ describe('lives, death and revive', () => {
     expect(s.levelsCleared).toBe(1);
   });
 
+  it('counts unfinished-level correct answers for display, including plain ×1.0 answers (never scored)', () => {
+    // level 1 = bad + 4 ok (cleared, counter resets); level 2 so far = ok, bad, ok
+    const mc = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, ok(), ok(), ok(), ok(), ok(), bad, ok()]);
+    expect(mc.s.level).toBe(2);
+    expect(mc.s.levelCorrect).toBe(2);
+    const scoreBefore = mc.s.score;
+    expect(applyClassicAnswer(R, mc.s, ok()).state.score).toBe(scoreBefore);
+    // TEXT_ENTRY without combo scoring records ×1.0 for every answer; the counter must still see correct ones
+    const text = play(initClassicState(R, 'TEXT_ENTRY'), [ok(), bad, ok()]);
+    expect(text.s.levelMultTenths).toEqual([10, 10, 10]);
+    expect(text.s.levelCorrect).toBe(2);
+  });
+
   it('safety cap ends normally at max questions', () => {
     const rules = { ...R, maxQuestions: 10 };
     let s = initClassicState(rules, 'TEXT_ENTRY');

@@ -6,58 +6,34 @@
  *   scoped WS ticket. The ticket carries the server-side rating; the client never sends rating/score/role.
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
-import type { Sql } from '@ka/db';
+import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
-import { ApiError, isQueueOpen, randomHex, sha256, signToken, type GameConfig } from '@ka/shared';
+import { ApiError, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateRoomReqZ } from '@ka/shared';
+import type { RealtimeClient } from '../deps';
 import { assertModeEnabled } from '../lib/guards';
 import { newId } from '../lib/ids';
-import type { ActiveConfig } from './config-provider';
+import {
+  acquireLock,
+  currentLock,
+  isBlocking,
+  lockRows,
+  MATCH_LOCK_TTL_MS,
+  ownsActivity,
+  roomTicketLock,
+  transitionLock,
+} from './activity-lock';
+import { loadActiveConfig, type ActiveConfig } from './config-provider';
 import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { planMatch } from './plans';
 import { activeSeason, ensureRating } from './settlement';
 
-export interface TicketClaims {
-  sub: string;
-  kind: 'ROOM' | 'QUEUE';
-  ref: string; // roomId or 'ranked:<answerMode>'
-  answerMode: AnswerMode;
-  rating?: number;
-  seasonId?: string | null;
+interface TicketUser {
+  userId: string;
+  sessionId: string;
   nickname: string;
-  host?: boolean;
-  exp: number;
-}
-
-const TICKET_TTL_MS = 60_000;
-
-async function reserve(
-  sql: Sql,
-  userId: string,
-  kind: 'QUEUE' | 'ROOM',
-  refId: string,
-  answerMode: AnswerMode,
-  ttlMs: number,
-  now: number,
-) {
-  const [active] =
-    await sql`SELECT 1 FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
-  if (active) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your solo run first');
-  // replace an expired lock, or refresh our own lock for the same activity; otherwise conflict
-  const rows = await sql`
-    INSERT INTO game.activity_reservations (user_id, kind, ref_id, answer_mode, expires_at)
-    VALUES (${userId}, ${kind}, ${refId}, ${answerMode}, ${new Date(now + ttlMs)})
-    ON CONFLICT (user_id) DO UPDATE SET kind = EXCLUDED.kind, ref_id = EXCLUDED.ref_id, answer_mode = EXCLUDED.answer_mode, expires_at = EXCLUDED.expires_at, created_at = now()
-      WHERE game.activity_reservations.expires_at <= ${new Date(now)} OR (game.activity_reservations.kind = ${kind} AND game.activity_reservations.ref_id = ${refId})
-    RETURNING user_id`;
-  if (rows.length === 0) throw new ApiError('CONFLICT', 'you are already in another room, queue or match');
-}
-
-export async function releaseReservation(sql: Sql, userId: string, refId?: string) {
-  if (refId) await sql`DELETE FROM game.activity_reservations WHERE user_id = ${userId} AND ref_id = ${refId}`;
-  else await sql`DELETE FROM game.activity_reservations WHERE user_id = ${userId}`;
 }
 
 export function validateRoomSettings(cfg: GameConfig, s: z.infer<typeof CreateRoomReqZ>) {
@@ -102,7 +78,7 @@ export async function createRoom(
     realtimePublicUrl: string;
   },
   active: ActiveConfig,
-  user: { userId: string; nickname: string },
+  user: TicketUser,
   input: z.infer<typeof CreateRoomReqZ>,
 ) {
   const cfg = active.config;
@@ -115,22 +91,28 @@ export async function createRoom(
     throw new ApiError('VALIDATION_FAILED', 'one or more topics are unavailable for this answer mode');
   }
   const roomId = newId();
-  await reserve(sql, user.userId, 'ROOM', roomId, settings.answerMode, cfg.room.lobbyTtlMs, deps.now);
   const inviteToken = randomHex(16);
-  let code = '';
-  for (let attempt = 0; attempt < 8 && !code; attempt++) {
-    const candidate = randomCode(deps.rng, 6);
-    const ins = await sql`
+  const inviteHash = await sha256(inviteToken);
+  const { lock, code } = await sql.begin(async (tx) => {
+    const lock = await acquireLock(tx, {
+      ...user,
+      kind: 'ROOM',
+      refId: roomId,
+      answerMode: settings.answerMode,
+      ttlMs: cfg.room.lobbyTtlMs,
+      now: deps.now,
+    });
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const code = randomCode(deps.rng, 6);
+      const ins = await tx`
       INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, invite_hash, release_id, config_hash, status, expires_at)
-      VALUES (${roomId}, ${candidate}, ${user.userId}, ${settings.answerMode}, ${sql.json(settings)}, ${await sha256(inviteToken)}, ${active.releaseId}, ${active.configHash},
+      VALUES (${roomId}, ${code}, ${user.userId}, ${settings.answerMode}, ${tx.json(settings)}, ${inviteHash}, ${active.releaseId}, ${active.configHash},
               'OPEN', ${new Date(deps.now + cfg.room.lobbyTtlMs)})
       ON CONFLICT DO NOTHING RETURNING room_id`;
-    if (ins.length) code = candidate;
-  }
-  if (!code) {
-    await releaseReservation(sql, user.userId, roomId);
+      if (ins.length) return { lock, code };
+    }
     throw new ApiError('TEMPORARY_UNAVAILABLE', 'could not allocate a room code; retry');
-  }
+  });
   try {
     await deps.realtime.createRoom({
       roomId,
@@ -140,22 +122,38 @@ export async function createRoom(
       configHash: active.configHash,
       releaseId: active.releaseId,
     });
-  } catch (e) {
-    await sql`UPDATE game.rooms SET status = 'CLOSED' WHERE room_id = ${roomId}`;
-    await releaseReservation(sql, user.userId, roomId);
-    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable', {
-      cause: String((e as Error).message),
+  } catch {
+    await sql.begin(async (tx) => {
+      await transitionLock(
+        tx,
+        {
+          userId: user.userId,
+          lockId: lock.lock_id,
+          refId: roomId,
+          to: 'CANCELLED',
+          reason: 'room initialization failed',
+          actor: 'system',
+        },
+        deps.now,
+      );
+      await tx`UPDATE game.rooms SET status = 'CLOSED' WHERE room_id = ${roomId}`;
     });
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable');
   }
-  const ticket = await signToken(deps.ticketSecret, {
-    sub: user.userId,
-    kind: 'ROOM',
-    ref: roomId,
-    answerMode: settings.answerMode,
-    nickname: user.nickname,
-    host: true,
-    exp: deps.now + TICKET_TTL_MS,
-  } satisfies TicketClaims);
+  const { ticket } = await issueWsTicket(
+    deps.ticketSecret,
+    {
+      sub: user.userId,
+      sid: user.sessionId,
+      lid: lock.lock_id,
+      kind: 'ROOM',
+      ref: roomId,
+      answerMode: settings.answerMode,
+      nickname: user.nickname,
+      host: true,
+    },
+    deps.now,
+  );
   return {
     roomId,
     code,
@@ -166,11 +164,51 @@ export async function createRoom(
   };
 }
 
+/**
+ * Fresh connection ticket for a current member whose verified session owns the room or match lock.
+ */
+export async function renewRoomTicket(
+  sql: Sql,
+  deps: {
+    now: number;
+    ticketSecret: string;
+    realtimePublicUrl: string;
+    realtime: Pick<RealtimeClient, 'memberStatus'>;
+  },
+  user: TicketUser,
+  roomId: string,
+  waitingForRankedRoom = false,
+) {
+  const m = await deps.realtime.memberStatus({ roomId, userId: user.userId }).catch(() => {
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable');
+  });
+  if (!m.member || !m.answerMode) {
+    if (waitingForRankedRoom) throw new ApiError('TEMPORARY_UNAVAILABLE', 'ranked match is not ready yet');
+    throw new ApiError('FORBIDDEN', 'not a member of this room');
+  }
+  const lock = await sql.begin((tx) => roomTicketLock(tx, user.userId, user.sessionId, roomId, deps.now));
+  if (lock.answer_mode !== m.answerMode) throw new ApiError('FORBIDDEN', 'room and activity answer modes differ');
+  const { ticket } = await issueWsTicket(
+    deps.ticketSecret,
+    {
+      sub: user.userId,
+      sid: user.sessionId,
+      lid: lock.lock_id,
+      kind: 'ROOM',
+      ref: roomId,
+      answerMode: m.answerMode,
+      nickname: user.nickname,
+    },
+    deps.now,
+  );
+  return { roomId, ws: { url: `${deps.realtimePublicUrl}/rooms/${roomId}/ws`, ticket } };
+}
+
 export async function joinRoom(
   sql: Sql,
   deps: { now: number; ticketSecret: string; realtimePublicUrl: string },
   active: ActiveConfig,
-  user: { userId: string; nickname: string },
+  user: TicketUser,
   code: string,
   inviteToken?: string,
 ) {
@@ -194,16 +232,30 @@ export async function joinRoom(
   const [blocked] =
     await sql`SELECT 1 FROM game.blocks WHERE (user_id = ${room.host_user_id} AND blocked_user_id = ${user.userId}) OR (user_id = ${user.userId} AND blocked_user_id = ${room.host_user_id})`;
   if (blocked) throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired'); // do not reveal blocks
-  await reserve(sql, user.userId, 'ROOM', room.room_id, room.answer_mode, active.config.room.lobbyTtlMs, deps.now);
-  const ticket = await signToken(deps.ticketSecret, {
-    sub: user.userId,
-    kind: 'ROOM',
-    ref: room.room_id,
-    answerMode: room.answer_mode,
-    nickname: user.nickname,
-    host: room.host_user_id === user.userId,
-    exp: deps.now + TICKET_TTL_MS,
-  } satisfies TicketClaims);
+  const lock = await sql.begin((tx) =>
+    acquireLock(tx, {
+      ...user,
+      kind: 'ROOM',
+      refId: room.room_id,
+      answerMode: room.answer_mode,
+      ttlMs: room.expires_at.getTime() - deps.now,
+      now: deps.now,
+    }),
+  );
+  const { ticket } = await issueWsTicket(
+    deps.ticketSecret,
+    {
+      sub: user.userId,
+      sid: user.sessionId,
+      lid: lock.lock_id,
+      kind: 'ROOM',
+      ref: room.room_id,
+      answerMode: room.answer_mode,
+      nickname: user.nickname,
+      host: room.host_user_id === user.userId,
+    },
+    deps.now,
+  );
   return {
     roomId: room.room_id,
     ws: {
@@ -214,42 +266,243 @@ export async function joinRoom(
   };
 }
 
-export async function queueTicket(
-  sql: Sql,
-  deps: { now: number; ticketSecret: string; realtimePublicUrl: string },
-  active: ActiveConfig,
-  user: { userId: string; nickname: string },
-  answerMode: AnswerMode,
-) {
+export async function rankedState(sql: Sql | TxSql, active: ActiveConfig, answerMode: AnswerMode, now: number) {
   const cfg = active.config;
   assertModeEnabled(cfg, 'RANKED', answerMode);
-  if (!isQueueOpen(deps.now, cfg.ranked.schedule[answerMode], cfg.ranked.timezone))
+  if (!isQueueOpen(now, cfg.ranked.schedule[answerMode], cfg.ranked.timezone))
     throw new ApiError('QUEUE_CLOSED', 'ranked queue is closed now', { schedule: cfg.ranked.schedule[answerMode] });
   const [rel] = await sql<
     { summary: { rankedReady?: Record<string, { ok: boolean }> } }[]
   >`SELECT summary FROM content.releases WHERE release_id = ${active.releaseId}`;
   if (!rel?.summary.rankedReady?.[answerMode]?.ok)
     throw new ApiError('QUEUE_CLOSED', 'ranked pool for this answer mode is not ready');
-  const season = await activeSeason(sql, deps.now);
-  if (!season) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active season');
-  const ref = `ranked:${answerMode}`;
-  await reserve(sql, user.userId, 'QUEUE', ref, answerMode, 10 * 60_000, deps.now);
-  const rating = await sql.begin((tx) => ensureRating(tx, cfg, season.season_id, answerMode, user.userId));
-  const ticket = await signToken(deps.ticketSecret, {
-    sub: user.userId,
-    kind: 'QUEUE',
-    ref,
-    answerMode,
-    rating,
-    seasonId: season.season_id,
-    nickname: user.nickname,
-    exp: deps.now + TICKET_TTL_MS,
-  } satisfies TicketClaims);
+  const season = await activeSeason(sql, now);
+  if (!season || season.ends_at.getTime() <= now)
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active season', { reason: 'NO_ACTIVE_SEASON' });
+  return { seasonId: season.season_id, releaseId: active.releaseId, configHash: active.configHash };
+}
+
+export async function queueTicket(
+  sql: Sql,
+  deps: {
+    now: number;
+    ticketSecret: string;
+    realtimePublicUrl: string;
+    realtime: Pick<RealtimeClient, 'memberStatus'>;
+  },
+  active: ActiveConfig,
+  user: TicketUser,
+  answerMode: AnswerMode,
+) {
+  const existing = await recoverRankedMatch(sql, deps, active, user, answerMode);
+  if (existing) return existing;
+  try {
+    return await issueQueueTicket(sql, deps, active, user, answerMode);
+  } catch (err) {
+    // Pairing can commit while this request waits behind the queue row lock.
+    if (!(err instanceof ApiError)) throw err;
+    const paired = await recoverRankedMatch(sql, deps, active, user, answerMode);
+    if (paired) return paired;
+    throw err;
+  }
+}
+
+async function recoverRankedMatch(
+  sql: Sql,
+  deps: {
+    now: number;
+    ticketSecret: string;
+    realtimePublicUrl: string;
+    realtime: Pick<RealtimeClient, 'memberStatus'>;
+  },
+  active: ActiveConfig,
+  user: TicketUser,
+  answerMode: AnswerMode,
+) {
+  const lock = await currentLock(sql, user.userId);
+  if (
+    !lock ||
+    lock.kind !== 'MATCH' ||
+    lock.ref_id !== `ranked:${answerMode}` ||
+    lock.session_id !== user.sessionId ||
+    lock.answer_mode !== answerMode ||
+    !lock.match_id ||
+    !lock.season_id ||
+    !isBlocking(lock, deps.now) ||
+    (lock.state !== 'IN_MATCH' && lock.state !== 'DISCONNECTED')
+  )
+    return null;
+  const [rating] = await sql<{ rating: number }[]>`
+    SELECT rating FROM game.ratings WHERE season_id = ${lock.season_id} AND answer_mode = ${answerMode} AND user_id = ${user.userId}`;
+  if (!rating) throw new ApiError('TEMPORARY_UNAVAILABLE', 'ranked rating unavailable');
+  const { ws } = await renewRoomTicket(sql, deps, user, lock.match_id, true);
   return {
-    ws: { url: `${deps.realtimePublicUrl}/matchmaking/${answerMode}/ws`, ticket, protocol: cfg.global.minProtocol },
-    rating,
-    seasonId: season.season_id,
+    matchId: lock.match_id,
+    ws: { ...ws, protocol: active.config.global.minProtocol },
+    rating: rating.rating,
+    seasonId: lock.season_id,
   };
+}
+
+async function issueQueueTicket(
+  sql: Sql,
+  deps: { now: number; ticketSecret: string; realtimePublicUrl: string },
+  active: ActiveConfig,
+  user: TicketUser,
+  answerMode: AnswerMode,
+) {
+  const { seasonId, releaseId } = await rankedState(sql, active, answerMode, deps.now);
+  const ref = `ranked:${answerMode}`;
+  const { lock, rating } = await sql.begin(async (tx) => {
+    const lock = await acquireLock(tx, {
+      ...user,
+      kind: 'QUEUE',
+      refId: ref,
+      answerMode,
+      ttlMs: 10 * 60_000,
+      now: deps.now,
+      seasonId,
+      releaseId,
+    });
+    const rating = await ensureRating(tx, active.config, seasonId, answerMode, user.userId);
+    return { lock, rating };
+  });
+  const { ticket } = await issueWsTicket(
+    deps.ticketSecret,
+    {
+      sub: user.userId,
+      sid: user.sessionId,
+      lid: lock.lock_id,
+      kind: 'QUEUE',
+      ref,
+      answerMode,
+      rating,
+      seasonId,
+      releaseId,
+      nickname: user.nickname,
+    },
+    deps.now,
+  );
+  return {
+    ws: {
+      url: `${deps.realtimePublicUrl}/matchmaking/${answerMode}/ws`,
+      ticket,
+      protocol: active.config.global.minProtocol,
+    },
+    rating,
+    seasonId,
+  };
+}
+
+interface RankedHandoff {
+  players: { userId: string; lockId: string; sessionId: string }[];
+  matchId: string;
+  answerMode: AnswerMode;
+  seasonId: string;
+  releaseId: string;
+}
+
+export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => number) {
+  await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${p.matchId}, 0))`;
+    const rows = await lockRows(
+      tx,
+      p.players.map((player) => player.userId),
+    );
+    const members = p.players.map((player) => ({ player, row: rows.find((r) => r.user_id === player.userId) }));
+    const pinned = ({ player, row }: (typeof members)[number]) =>
+      row &&
+      row.lock_id === player.lockId &&
+      row.session_id === player.sessionId &&
+      row.answer_mode === p.answerMode &&
+      row.release_id === p.releaseId &&
+      row.season_id === p.seasonId;
+    if (members.every((m) => pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH')) return;
+    const [used] =
+      await tx`SELECT 1 FROM game.activity_reservations WHERE match_id = ${p.matchId} UNION ALL SELECT 1 FROM game.matches WHERE match_id = ${p.matchId} LIMIT 1`;
+    if (used) throw new ApiError('CONFLICT', 'match id already assigned');
+
+    await tx`SELECT 1 FROM content.active_release WHERE id = 1 FOR SHARE`;
+    await tx`SELECT 1 FROM game.seasons WHERE status = 'ACTIVE' FOR SHARE`;
+    const at = now();
+    const active = await loadActiveConfig(tx, at, { fresh: true });
+    const current = await rankedState(tx, active, p.answerMode, at);
+    if (current.releaseId !== p.releaseId || current.seasonId !== p.seasonId)
+      throw new ApiError('CONFLICT', 'ranked release or season changed');
+    const staleUserIds = members
+      .filter((m) => !pinned(m) || m.row!.state !== 'MATCHMAKING' || m.row!.kind !== 'QUEUE' || !isBlocking(m.row!, at))
+      .map((m) => m.player.userId);
+    if (staleUserIds.length) throw new ApiError('CONFLICT', 'queue entry is no longer current', { staleUserIds });
+    for (const { userId, lockId } of p.players) {
+      const r = await transitionLock(
+        tx,
+        {
+          userId,
+          lockId,
+          to: 'IN_MATCH',
+          matchId: p.matchId,
+          reason: 'ranked pairing committed',
+          actor: 'realtime',
+          ttlMs: MATCH_LOCK_TTL_MS,
+        },
+        at,
+      );
+      if (!r.applied) throw new ApiError('CONFLICT', 'queue entry is no longer current', { staleUserIds: [userId] });
+    }
+  });
+}
+
+export async function leaveRoom(
+  sql: Sql,
+  realtime: Pick<RealtimeClient, 'leaveRoom'>,
+  user: Omit<TicketUser, 'nickname'>,
+  roomId: string,
+  now: number,
+) {
+  const lock = await currentLock(sql, user.userId);
+  if (
+    !lock ||
+    !ownsActivity(lock, roomId) ||
+    (lock.session_id !== null && lock.session_id !== user.sessionId) ||
+    !isBlocking(lock, now)
+  )
+    return;
+  const left = await realtime.leaveRoom({ roomId, userId: user.userId, lockId: lock.lock_id }).catch(() => {
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable');
+  });
+  // Once play starts, the DO's ordered effects own the forfeit and must follow any pending match activation.
+  if (left.phase !== 'LOBBY' && left.phase !== null) return;
+  await sql.begin(async (tx) => {
+    const [current] = await lockRows(tx, [user.userId]);
+    if (!current || current.lock_id !== lock.lock_id || current.state !== 'LOBBY') return;
+    await transitionLock(
+      tx,
+      {
+        userId: user.userId,
+        lockId: lock.lock_id,
+        refId: roomId,
+        to: 'CANCELLED',
+        reason: 'left room',
+        actor: 'player',
+      },
+      now,
+    );
+  });
+}
+
+export async function leaveQueue(sql: Sql, user: Omit<TicketUser, 'nickname'>, now: number) {
+  await sql.begin(async (tx) => {
+    const [lock] = await lockRows(tx, [user.userId]);
+    if (!lock || (lock.session_id !== null && lock.session_id !== user.sessionId) || !isBlocking(lock, now)) return;
+    if (lock.kind === 'MATCH' && lock.ref_id.startsWith('ranked:') && lock.session_id === user.sessionId)
+      throw new ApiError('CONFLICT', 'ranked match already paired', { reason: 'MATCH_ALREADY_PAIRED' });
+    if (lock.state !== 'MATCHMAKING') return;
+    await transitionLock(
+      tx,
+      { userId: user.userId, lockId: lock.lock_id, to: 'CANCELLED', reason: 'left queue', actor: 'player' },
+      now,
+    );
+  });
 }
 
 /**

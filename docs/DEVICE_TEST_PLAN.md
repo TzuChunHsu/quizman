@@ -1,0 +1,137 @@
+# Device test plan
+
+For the tester who runs the app on phones before beta (T01-02, T03-03, T03-10, T04-06, T08-01, T08-05,
+T01-V14-01). Unit tests, the Android emulator and a web preview do **not** count as device verification. A case is
+PASS only when it was run on a physical phone and the evidence below was saved.
+
+## Current status (2026-12-10)
+
+| Evidence                                               | Status                                                                                                                                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android emulator (`QuizMan_Pixel_8`, x86_64 debug APK) | Built, installed, signed in with a dev player (Codex, `reports/windows-local-verification.md`). Campus UI walked through on 2026-12-10: see the emulator results below. |
+| Physical Android phone                                 | NOT RUN                                                                                                                                                                 |
+| Physical iPhone                                        | NOT RUN (needs macOS/EAS and an Apple developer account)                                                                                                                |
+| OAuth (Google, Apple, Facebook) on device              | NOT RUN (needs provider apps and redirect allowlists)                                                                                                                   |
+| IAP sandbox                                            | NOT RUN (needs store products and RevenueCat project)                                                                                                                   |
+
+### Emulator results (2026-12-10, not device evidence)
+
+Run on `emulator-5554` (1080 × 2400) against the local stack, signed in as a development player. These results show
+the flows work end to end; they do not make any case PASS.
+
+| Case     | Emulator result                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| D-SOL-01 | Cost shown, exam stamp, credits 5 → 4                                                                                              |
+| D-SOL-02 | Judging, explanation after judging, level clear and score 0 → 100 seen; Fever and checkpoint not reached                           |
+| D-SOL-03 | Two lives lost to timeouts ("時間到" banner); revive offer showed the server price; report card correct after 交卷結算             |
+| D-SOL-08 | Rematch label showed the cost and the credits held before the charge; the 0-credit path was not run                                |
+| D-ROM-03 | One player only: lobby and chalkboard rendered; starting alone showed "至少需要 2 位玩家才能開始。" A two-player match was not run |
+| D-ROM-04 | Simulated by stopping realtime for about 8 s: the app renewed its ticket and the lobby came back. Screen lock was not tested       |
+
+Defects the walkthrough found are KI-EMU-01…04 in [KNOWN_ISSUES.md](KNOWN_ISSUES.md); 01–03 are fixed. Not run on
+the emulator: account linking, OAuth, topic runs, IME, ranked, shop, accessibility settings.
+
+## Devices
+
+Minimum matrix. Record the exact model, OS version, keyboard app and build id for every run.
+
+| ID  | Device class                                  | Why                                              |
+| --- | --------------------------------------------- | ------------------------------------------------ |
+| A1  | Low-end Android (≤ 3 GB RAM, Android 11–12)   | Performance, image loading, keyboard covering UI |
+| A2  | Current Android (Pixel or Samsung, latest OS) | Baseline, TalkBack, App Links                    |
+| I1  | Older iPhone (SE 2nd/3rd gen, iOS 17+)        | Small screen, Touch ID era layout                |
+| I2  | Current iPhone (latest iOS)                   | VoiceOver, Universal Links, Apple sign-in        |
+
+Keyboards: Gboard 注音 and 拼音 (Android), Samsung Keyboard 注音 (A1 if Samsung), iOS 注音 and 拼音, plus one
+handwriting input.
+
+## Setup
+
+1. Start the local stack (`scripts/start-dev.ps1 -Mobile -LanAddress <PC IPv4>`, see
+   [LOCAL_SETUP_WINDOWS.md](LOCAL_SETUP_WINDOWS.md)) or use staging when it exists.
+2. Install a development build (ADR 0011): `npx expo run:android` for Android; EAS `development` profile for iOS.
+3. Use test accounts only. Never test purchases with a real card.
+
+## Evidence to save per case
+
+Build id, device, OS, keyboard, date, tester, result (PASS / FAIL / BLOCKED), a screen recording or screenshots,
+and for FAIL the steps and any API `requestId` from the error banner.
+
+## Cases
+
+### Start and account
+
+| ID       | Steps                                              | Expected                                                                                           |
+| -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| D-ACC-01 | Fresh install → welcome                            | Chalkboard welcome with 開考！ stamp; guest copy says guests can play friend rooms without rewards |
+| D-ACC-02 | Play as guest → try classic, shop purchase, ranked | Each is refused with a clear sign-in prompt; nothing is charged                                    |
+| D-ACC-03 | Sign in with Google / Apple (iOS) / Facebook       | Returns to home with the same player; token refresh after 1 h works; sign-out returns to welcome   |
+| D-ACC-04 | Guest → link an account                            | Progress kept; no wallet merge with another existing account                                       |
+| D-ACC-05 | Delete account in profile                          | Confirmation, then signed out; signing in again does not restore the deleted player                |
+
+### Solo
+
+| ID       | Steps                                                 | Expected                                                                                                        |
+| -------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| D-SOL-01 | Classic MC: start with 5 credits                      | Cost shown before start; exam stamp shows before the first question and can be tapped away; balance 4           |
+| D-SOL-02 | Answer 15 questions                                   | Lives, progress dots, score from the server; Fever badge at 3 and 5 in a row; checkpoint stickers auto-credited |
+| D-SOL-03 | Lose 3 lives                                          | Revive sheet shows price and balance; declining finishes; report card stamp shows levels cleared                |
+| D-SOL-04 | Finish mid-level                                      | Report card notes the unfinished level's correct answers as not counted                                         |
+| D-SOL-05 | Topic TEXT mode, 10 questions                         | Stars on the report card match the server result; first-clear stickers once                                     |
+| D-SOL-06 | Kill the app mid-question, reopen within the deadline | Same question and deadline; no second charge                                                                    |
+| D-SOL-07 | Airplane mode during an answer, then back             | Error banner; retry succeeds once; no duplicate answer                                                          |
+| D-SOL-08 | Play again from the report card with 0 credits        | Button shows the real cost and balance; leads to 補充 instead of charging                                       |
+
+### Typed answers and IME (T01-V14-01)
+
+| ID       | Steps                                                             | Expected                                                                                        |
+| -------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| D-IME-01 | 注音: type a 4-character answer; press return to pick a candidate | The first return commits the candidate and does **not** submit; a second return or 交卷 submits |
+| D-IME-02 | 拼音: same as D-IME-01                                            | Same                                                                                            |
+| D-IME-03 | Handwriting input                                                 | Text appears; submit works; no lost characters                                                  |
+| D-IME-04 | Small screen (I1/A1) with keyboard open                           | Prompt, timer and 交卷/跳過 stay visible or scroll into view                                    |
+
+If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for TEXT (record which keyboard).
+
+### Rooms and ranked
+
+| ID       | Steps                                                              | Expected                                                                                                  |
+| -------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| D-ROM-01 | Create a room, share link to a second phone with the app installed | Link opens the same lobby                                                                                 |
+| D-ROM-02 | Same link on a phone without the app                               | Invite web page shows the room code to copy                                                               |
+| D-ROM-03 | Start a 2-player MC match                                          | 本局規則 sheet before Q1; ✓ 已作答 appears for the opponent without revealing the answer; final standings |
+| D-ROM-04 | Lock the screen for 20 s mid-match, unlock                         | Reconnects to the current question (the server-side part of KI-REV-03 may still fail this)                |
+| D-ROM-05 | Mute an opponent, receive emotes                                   | No emote shown from the muted player; game unaffected                                                     |
+| D-ROM-06 | 12 players (mix of devices/emulators)                              | Lobby full at 12; no lag spikes at reveal                                                                 |
+| D-RNK-01 | Ranked MC queue, then ranked TEXT outside 20:00–23:00 Taipei       | MC queues; TEXT card shows the schedule and the queue is closed                                           |
+| D-RNK-02 | Two phones queue ranked MC                                         | Match found; Elo change shown on both; draw on equal score                                                |
+
+### Shop and payments (sandbox only)
+
+| ID       | Steps                          | Expected                                                                 |
+| -------- | ------------------------------ | ------------------------------------------------------------------------ |
+| D-SHP-01 | Buy an item with stickers      | Quote shows price and balance; confirm charges once; ✓ 已擁有 afterwards |
+| D-SHP-02 | Buy a 滿分考卷 pack in sandbox | Balance updates after the webhook; cancelling the sheet charges nothing  |
+| D-SHP-03 | Refund in sandbox              | Debt shown; paid spending blocked until settled                          |
+
+### Accessibility and settings (T03-10)
+
+| ID       | Steps                                                                | Expected                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-A11-01 | TalkBack / VoiceOver through home, a classic run and the report card | Every control has a label; options read as "選項 A：…" and, after reveal, "…，正確答案"; the timer (progressbar "剩餘 N 秒") must not be announced every second |
+| D-A11-02 | System font size at maximum + in-app text size largest               | No clipped buttons; tab labels readable; answer cards wrap                                                                                                      |
+| D-A11-03 | Reduce motion on (system and in-app)                                 | Exam stamp skipped; no animations block answering                                                                                                               |
+| D-A11-04 | Sound and haptics off                                                | No sound or vibration; scoring and timing unchanged                                                                                                             |
+| D-A11-05 | Touch targets                                                        | All tappable controls ≥ 44 pt (iOS) / 48 dp (Android)                                                                                                           |
+
+### Performance
+
+| ID       | Steps                            | Expected                                                                                        |
+| -------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| D-PRF-01 | Cold start on A1                 | Home usable within 4 s on Wi-Fi; record the time                                                |
+| D-PRF-02 | Image questions on 3G throttling | Image loads before the question opens or the question is not shown; no deadline lost to loading |
+| D-PRF-03 | 30-minute session                | No crash; memory stable (Android profiler / Xcode)                                              |
+
+## Automating later
+
+Maestro flows for D-ACC-01/02, D-SOL-01..05, D-ROM-01/03 and D-SHP-01 once builds are stable (T08-01).

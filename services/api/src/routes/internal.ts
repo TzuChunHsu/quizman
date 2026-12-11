@@ -10,15 +10,30 @@ import { AdminActionReqZ, AdminApproveReqZ, ApiError, SettlementReqZ, uuid, veri
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
+import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
 import { releaseConfig } from '../services/content';
-import { createMatchPlan, releaseReservation } from '../services/matches';
+import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
 const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops'];
+const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
+const SessionIdZ = z.string().min(1).max(128);
+const RefIdZ = z.union([uuid, z.enum(['ranked:MULTIPLE_CHOICE', 'ranked:TEXT_ENTRY'])]);
+const PlayerLockZ = z.strictObject({ userId: uuid, lockId: uuid, sessionId: SessionIdZ });
+const LockChangeZ = z.strictObject({
+  userId: uuid,
+  lockId: uuid.nullable(),
+  refId: RefIdZ,
+  to: z.enum(['IN_MATCH', 'DISCONNECTED', 'FORFEITED', 'SETTLEMENT_PENDING', 'CANCELLED']),
+  reason: z.string().min(1).max(80),
+  matchId: uuid.optional(),
+  eventId: uuid.optional(),
+  sessionId: SessionIdZ.optional(),
+});
 
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
@@ -194,35 +209,66 @@ export function internalRoutes() {
     >`SELECT release_id FROM game.match_plans WHERE match_id = ${req.matchId}`;
     if (!plan) throw new ApiError('NOT_FOUND', 'unknown match');
     const res = await settleMatch(d.sql, req, plan.release_id, d.now());
-    for (const p of req.players)
-      await d.sql`DELETE FROM game.activity_reservations WHERE user_id = ${p.userId} AND kind IN ('MATCH', 'ROOM', 'QUEUE')`;
     return ok(c, res);
   });
 
-  r.post('/reservations/release', async (c) => {
+  r.post('/activity-locks/ranked-state', async (c) => {
     const d = c.get('deps');
-    const req = await body(c, z.strictObject({ userId: uuid, refId: z.string().max(80).optional() }));
-    await releaseReservation(d.sql, req.userId, req.refId);
-    return ok(c, { released: true });
+    const { answerMode } = await body(c, z.strictObject({ answerMode: AnswerModeZ }));
+    const now = d.now();
+    return ok(c, await rankedState(d.sql, await loadActiveConfig(d.sql, now, { fresh: true }), answerMode, now));
   });
 
-  r.post('/reservations/match', async (c) => {
+  r.post('/activity-locks/match', async (c) => {
     const d = c.get('deps');
     const req = await body(
       c,
       z.strictObject({
-        userIds: z.array(uuid).min(1).max(12),
+        players: z
+          .tuple([PlayerLockZ, PlayerLockZ])
+          .refine(([a, b]) => a.userId !== b.userId, 'players must be distinct'),
         matchId: uuid,
-        answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
-        ttlMs: z.number().int().min(60_000).max(3_600_000),
+        answerMode: AnswerModeZ,
+        seasonId: uuid,
+        releaseId: z.string().min(1).max(64),
       }),
     );
-    const exp = new Date(d.now() + req.ttlMs);
-    for (const u of req.userIds) {
-      await d.sql`INSERT INTO game.activity_reservations (user_id, kind, ref_id, answer_mode, expires_at) VALUES (${u}, 'MATCH', ${req.matchId}, ${req.answerMode}, ${exp})
-                  ON CONFLICT (user_id) DO UPDATE SET kind = 'MATCH', ref_id = EXCLUDED.ref_id, answer_mode = EXCLUDED.answer_mode, expires_at = EXCLUDED.expires_at`;
-    }
-    return ok(c, { reserved: req.userIds.length });
+    await matchRankedLocks(d.sql, req, d.now);
+    return ok(c, { ok: true });
+  });
+
+  r.post('/activity-locks/validate', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, PlayerLockZ.extend({ refId: RefIdZ, answerMode: AnswerModeZ }));
+    await validateTicketLock(d.sql, req, d.now());
+    return ok(c, { ok: true });
+  });
+
+  r.post('/activity-locks/transitions', async (c) => {
+    const d = c.get('deps');
+    const { changes } = await body(c, z.strictObject({ changes: z.array(LockChangeZ).min(1).max(50) }));
+    await d.sql.begin(async (tx) => {
+      await lockRows(
+        tx,
+        changes.map((change) => change.userId),
+      );
+      const now = d.now();
+      for (const { lockId, eventId, ...change } of changes) {
+        if (!lockId || (change.refId.startsWith('ranked:') && change.to !== 'CANCELLED')) continue;
+        await transitionLock(
+          tx,
+          {
+            ...change,
+            lockId,
+            sourceEventId: eventId,
+            actor: 'realtime',
+            ttlMs: change.to === 'IN_MATCH' && change.matchId ? MATCH_LOCK_TTL_MS : undefined,
+          },
+          now,
+        );
+      }
+    });
+    return ok(c, { ok: true });
   });
 
   r.post('/rooms/:roomId/status', async (c) => {

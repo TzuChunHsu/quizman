@@ -76,7 +76,7 @@ export default function Room() {
             borderRadius: 8,
             padding: 12,
             fontSize: 22,
-            letterSpacing: 6,
+            letterSpacing: code ? 6 : 0, // wide spacing for the code only, not the placeholder
           }}
         />
         <Button label="加入" onPress={join} disabled={code.length !== 6} />
