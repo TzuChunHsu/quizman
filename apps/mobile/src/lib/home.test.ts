@@ -12,6 +12,7 @@ describe('home presentation', () => {
     expect(boardGreeting(Date.UTC(2026, 11, 11, 4))).toContain('午休'); // 12:00
     expect(boardGreeting(Date.UTC(2026, 11, 11, 8))).toContain('放學後'); // 16:00
     expect(boardGreeting(Date.UTC(2026, 11, 11, 13))).toContain('晚自習'); // 21:00
+    for (const h of [0, 4, 8, 13]) expect(boardGreeting(Date.UTC(2026, 11, 11, h)).split('\n')).toHaveLength(2);
   });
   it('keeps the published order and always shows the three modes once', () => {
     expect(modeEntries(['ranked', 'classic', 'shop', 'room']).map((m) => m.key)).toEqual(['ranked', 'room', 'topics']);

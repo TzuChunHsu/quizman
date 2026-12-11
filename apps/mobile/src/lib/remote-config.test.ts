@@ -127,3 +127,11 @@ describe('ranked opening hours hint', () => {
     expect(queueOpenNow({ alwaysOpen: false, windows: [] }, at('12:00'))).toBe(false);
   });
 });
+
+describe('entry cost per mode (credits.entryCost)', () => {
+  it('defaults to classic/topic 1 and room/ranked 0, and follows a valid publish', () => {
+    expect(mergeDisplayConfig({}).entryCost).toEqual({ CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 });
+    const c = mergeDisplayConfig({ credits: { entryCost: { ROOM: 1, RANKED: -1, CLASSIC: 2.5 } } }).entryCost;
+    expect(c).toEqual({ CLASSIC: 1, TOPIC: 1, ROOM: 1, RANKED: 0 });
+  });
+});

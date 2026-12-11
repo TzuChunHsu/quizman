@@ -119,6 +119,13 @@
 | `Chip` / `ProgressBar`                                                   | campus.tsx          | 篩選、尺規式進度條（深色底用 `tone="chalk"`）                                                           |
 | `LoadingView` / `SkeletonRows` / `EmptyView` / `ErrorView` / `Mascot`    | campus.tsx          | 柯基主持人的狀態畫面；空畫面一定給下一步，錯誤一定給重試                                                |
 | `TopicCover`                                                             | topic.tsx           | 作業簿封面                                                                                              |
+| `StudentId`                                                              | game.tsx            | 「我的」學生證：制服藍校名帶、大頭照位、暱稱、繡學號（公開代號）、經驗尺、鉛筆編輯                      |
+| `StatTile` / `MenuGroup` / `MenuRow`                                     | game.tsx            | 成績單大數字；查詢與帳號的導覽列（圖示、名稱、值、箭頭；`danger` 給刪除帳號）                           |
+| `SwitchRow` / `Segmented`                                                | game.tsx            | 設定列（名稱、一行「會改變什麼」、開關）；分段選擇（文字大小、作答方式、題數、秒數、人數）              |
+| `Badge`                                                                  | PlayerRecord.tsx    | 成就徽章：稀有度決定外框色，未解鎖是虛線空框，隱藏成就達成前不揭曉                                      |
+| `RoomCode` / `SeatChart`                                                 | match.tsx           | 房號字卡（一格一字）；座位表（房主、已準備、離線、單一玩家表情靜音）                                    |
+| `ScoreStrip` / `Standings`                                               | match.tsx           | 對戰計分：兩人用紅白對抗條、多人用名牌列（不在題中重排）；結算名次                                      |
+| `Certificate`                                                            | results.tsx         | 獎狀：單人結算、對戰成績、教學結業；印章只動一次、可點掉、尊重減少動態                                  |
 | `Icon` / `ResourceIcon` / `StarMark` / `GradeMark` / `PawMark`           | icons.tsx           | 自繪 SVG 圖示                                                                                           |
 
 ## 7. 圖示
@@ -150,14 +157,16 @@
 
 ## 9. 狀態畫面
 
-| 狀態     | 呈現                                                                               |
-| -------- | ---------------------------------------------------------------------------------- |
-| 載入     | 柯基頭像＋問號泡泡、一句在地化文字（「柯基老師正在點名…」）；清單用 `SkeletonRows` |
-| 空       | 柯基思考＋一句說明＋一個下一步按鈕                                                 |
-| 錯誤     | 淡紅底、難過的柯基、中文原因、「再試一次」；不顯示英文伺服器訊息                   |
-| 維護中   | 黃色 warn banner；已開始的對局不受影響                                             |
-| 需要更新 | 全螢幕、柯基＋說明（`UpdateGateScreen`）                                           |
-| 網路中斷 | `NETWORK` 錯誤碼對應「網路連線不穩，請稍後再試」；對戰中有重連狀態                 |
+| 狀態         | 呈現                                                                                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 載入         | 柯基頭像＋問號泡泡、一句在地化文字（「柯基老師正在點名…」）；清單用 `SkeletonRows`                                                                       |
+| 空           | 柯基思考＋一句說明＋一個下一步按鈕                                                                                                                       |
+| 錯誤         | 淡紅底、難過的柯基、中文原因、「再試一次」；不顯示英文伺服器訊息                                                                                         |
+| 維護中       | 全螢幕「停課公告」（`MaintenanceScreen`）：發布設定 `maintenance` 或任何 `MAINTENANCE` 回應觸發，「重新查看」重抓設定；伺服器仍自行擋（`lib/guards.ts`） |
+| 需要更新     | 全螢幕、柯基＋說明（`UpdateGateScreen`）                                                                                                                 |
+| 網路中斷     | 頂端一條「網路不穩，連上後會自動重試」（`OfflineStrip`），任何回應回來就收起；畫面本身再給錯誤＋重試；對戰中有重連狀態                                   |
+| 沒有額度     | 開考鈕停用，旁邊直接給「看看怎麼補充」；不是錯誤畫面                                                                                                     |
+| 未完成的考試 | 伺服器回 `ACTIVE_RUN_EXISTS` 時，錯誤列帶「回到那場考試」                                                                                                |
 
 ## 10. 無障礙與顯示設定
 
@@ -171,9 +180,20 @@
 在沒有模擬器的環境（雲端容器）用 web 預覽截圖檢查版面（ADR 0018）：
 
 ```sh
-scripts/dev-linux.sh web          # PostgreSQL + 合成題庫 + 本機 API + Metro web
-node scripts/screens.mjs reports/screens/after
+scripts/dev-linux.sh web          # PostgreSQL + 合成題庫 + 本機 API + realtime（wrangler local）+ Metro web
+node scripts/screens.mjs reports/screens/after --as=player2
 ```
+
+截圖腳本會：走過每個分頁與子頁、玩一場新手教學、玩一場經典闖關到復活與成績單、兩個帳號開一場好友房從
+座位表打到成績公布，並且只在瀏覽器端攔截 `/v1/config`／中斷 API 來拍維護、需要更新、離線三種狀態（不改伺服器
+與設定）。測試帳號沒有愛的小手時會拍「沒有額度」狀態並跳過經典闖關，不會去改餘額。`--tall` 用 2400 px 高的
+視窗拍整頁，`--small` 用 iPhone SE 尺寸。
+
+### 只顯示真的有作用的設定
+
+`SETTING_CAPABILITIES`（`lib/settings.logic.ts`）記錄 App 目前做得到的事：沒有授權音檔（KI-UX-04）所以音效
+開關與音量隱藏，App 不蒐集分析資料所以同意開關隱藏。儲存的設定鍵與伺服器 schema 都不動，能力存在時改成
+`true` 就會出現。
 
 Web 預覽只用來檢查版面與狀態，不代表原生行為（輸入法、觸覺、商店付款、瀏海安全區）；那些仍需實機
 （`docs/DEVICE_TEST_PLAN.md`）。

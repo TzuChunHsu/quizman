@@ -178,12 +178,12 @@ Summary: 234 keys in 23 groups; 218 statically read; 16 not read (known gaps). S
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
 | `credits.regenIntervalMs` | `3600000` | integer 600000…36000000 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
 | `credits.reserveCap` | `20` | integer 1…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx | READ |
-| `credits.entryCost.CLASSIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
-| `credits.entryCost.TOPIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
-| `credits.entryCost.DAILY` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
-| `credits.entryCost.ROOM` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
-| `credits.entryCost.RANKED` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
-| `credits.entryCost.TUTORIAL` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server: player.ts, profiles.ts, solo.ts | READ |
+| `credits.entryCost.CLASSIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
+| `credits.entryCost.TOPIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
+| `credits.entryCost.DAILY` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
+| `credits.entryCost.ROOM` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
+| `credits.entryCost.RANKED` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
+| `credits.entryCost.TUTORIAL` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, index.tsx +1 | READ |
 | `credits.exchangeOffers` | `[{"id":"credit-coins-100","currency":"coins","price":100,"cr` | array len 0…10 of object | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, credits.ts, credits.tsx | READ |
 | `pool.recentGlobal` | `50` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
 | `pool.recentPerTopic` | `30` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |

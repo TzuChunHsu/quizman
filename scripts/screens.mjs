@@ -2,7 +2,7 @@
 // Evidence for UI review only: it renders the same React Native screens through react-native-web, so native-only
 // behaviour (IME, haptics, store sheets, safe-area notches) still needs devices (docs/DEVICE_TEST_PLAN.md).
 //
-//   node scripts/screens.mjs <outDir> [--small] [--large-text] [--tall]
+//   node scripts/screens.mjs <outDir> [--small] [--tall] [--as=player2] [--no-room] [--no-states]
 //
 // --tall uses a 2400 px high viewport so a whole scrolling screen fits in one picture (review only).
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -16,6 +16,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const [outDir = 'reports/screens'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const small = process.argv.includes('--small');
+// --as=player2 tours as the second local account (the room flow then uses the other one)
+const asArg = process.argv.find((a) => a.startsWith('--as='));
+const mainPlayer = `${asArg ? asArg.slice(5) : 'player1'}@local.test`;
+const otherPlayer = mainPlayer.startsWith('player1') ? 'player2@local.test' : 'player1@local.test';
 const base = process.env.KA_WEB_URL ?? 'http://127.0.0.1:8081';
 const env = Object.fromEntries(
   readFileSync(join(__dirname, '../.local-dev/linux.env'), 'utf8')
@@ -69,7 +73,7 @@ async function settle(page) {
   await page.goto(base + '/welcome');
   await settle(page);
   await shot('00-welcome');
-  await login(page, 'player1@local.test');
+  await login(page, mainPlayer);
   const tour = [
     ['01-home', '/'],
     ['02-topics', '/topics'],
@@ -210,7 +214,7 @@ async function settle(page) {
       const codeEl = page.getByLabel(/^房號 [A-Z0-9 ]+$/).first();
       await codeEl.waitFor({ timeout: 15000 });
       const code = (await codeEl.getAttribute('aria-label')).replace(/^房號 /, '').replace(/ /g, '');
-      await login(p2, 'player2@local.test');
+      await login(p2, otherPlayer);
       await p2.goto(base + '/room');
       await settle(p2);
       await p2.getByLabel(/^房號，/).fill(code);
@@ -263,7 +267,7 @@ async function settle(page) {
         timezoneId: 'Asia/Taipei',
       });
       const pg = await c.newPage();
-      await login(pg, 'player1@local.test');
+      await login(pg, mainPlayer);
       await pg.route('**/v1/config', async (route) => {
         const res = await route.fetch();
         const body = await res.json();

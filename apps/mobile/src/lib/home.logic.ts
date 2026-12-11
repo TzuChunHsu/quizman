@@ -12,13 +12,14 @@ export function taipeiBoardDate(nowMs: number): string {
   return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 星期${WEEKDAYS[d.getUTCDay()]}`;
 }
 
-/** Greeting on the board by Taipei hour: 早自習 / 午休 / 放學後 / 晚自習. */
+/** Greeting on the board by Taipei hour: 早自習 / 午休 / 放學後 / 晚自習. Two short lines, broken at the comma, so a
+ * narrow phone never leaves one character alone on the second line. */
 export function boardGreeting(nowMs: number): string {
   const h = new Date(nowMs + TAIPEI_OFFSET_MS).getUTCHours();
-  if (h >= 5 && h < 11) return '早自習時間，先來暖暖身';
-  if (h >= 11 && h < 14) return '午休前，考一題就好？';
-  if (h >= 14 && h < 18) return '放學後，來比一場';
-  return '晚自習，今天也辛苦了';
+  if (h >= 5 && h < 11) return '早自習時間，\n先來暖暖身';
+  if (h >= 11 && h < 14) return '午休前，\n考一題就好？';
+  if (h >= 14 && h < 18) return '放學後，\n來比一場';
+  return '晚自習，\n今天也辛苦了';
 }
 
 export interface ModeEntry {

@@ -89,7 +89,7 @@ export default function HomeScreen() {
   const covers = [...(topics.data?.topics ?? [])]
     .sort((a, b) => b.tiers.reduce((n, t) => n + t.plays, 0) - a.tiers.reduce((n, t) => n + t.plays, 0))
     .slice(0, 6);
-  const noCredits = !!c && c.free + c.reserve < 1;
+  const noCredits = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
 
   return (
     <Floor>
@@ -145,12 +145,12 @@ export default function HomeScreen() {
                 hero
                 icon="buzzer"
                 label="開考　經典闖關"
-                accessibilityHint={`消耗 1 個${names.play_credit}，進入下一步確認`}
+                accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
                 disabled={noCredits}
                 onPress={() => router.push('/classic')}
                 detail={
                   <View style={styles.costChip}>
-                    <Text style={styles.costChipText}>×1</Text>
+                    <Text style={styles.costChipText}>×{d.entryCost.CLASSIC}</Text>
                   </View>
                 }
               />
@@ -163,7 +163,12 @@ export default function HomeScreen() {
                     </Text>
                   </Text>
                 ) : (
-                  <CostLine kind="play_credit" label={names.play_credit} cost={1} left={c.free + c.reserve - 1} />
+                  <CostLine
+                    kind="play_credit"
+                    label={names.play_credit}
+                    cost={d.entryCost.CLASSIC}
+                    left={c.free + c.reserve - d.entryCost.CLASSIC}
+                  />
                 )
               ) : null}
             </View>
@@ -177,7 +182,9 @@ export default function HomeScreen() {
                 caption={e.caption}
                 icon={ICONS[e.key]}
                 band={BANDS[e.key]}
-                badge={e.key === 'topics' ? undefined : '免費'}
+                badge={
+                  e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : undefined
+                }
                 onPress={() => router.push(e.href as never)}
               />
             ))}

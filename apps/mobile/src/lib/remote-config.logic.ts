@@ -20,6 +20,8 @@ export interface DisplayConfig {
   rankedSchedule: Record<AnswerModeId, QueueSchedule>;
   /** friend-room choices the server accepts (room.* in the published config); the server re-validates on create */
   room: RoomOptions;
+  /** play credits each mode costs to enter (credits.entryCost); the server charges from its own copy */
+  entryCost: Record<'CLASSIC' | 'TOPIC' | 'ROOM' | 'RANKED', number>;
 }
 
 export interface RoomOptions {
@@ -56,6 +58,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
     allowedTimesMs: { MULTIPLE_CHOICE: [10_000, 15_000, 20_000, 30_000], TEXT_ENTRY: [20_000, 25_000, 30_000, 40_000] },
     defaultTimeMs: { MULTIPLE_CHOICE: 15_000, TEXT_ENTRY: 25_000 },
   },
+  entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -111,6 +114,11 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   if (Array.isArray(ft) && ft.length === 2 && ft.every((x) => typeof x === 'number'))
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
   out.room = mergeRoom((raw as { room?: unknown }).room, out.room);
+  const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
+  for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
+    const v = cost?.[m];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 5) out.entryCost[m] = v;
+  }
   return out;
 }
 
