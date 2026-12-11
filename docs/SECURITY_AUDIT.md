@@ -67,14 +67,14 @@ the local image; Directus needs a patched, pinned release and a fresh scan.
 
 ## 5. Exposure by component
 
-| Component    | Exposure                        | Main controls                                                                                      | Unverified                                                  |
-| ------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Mobile app   | Public binary; untrusted client | No secrets; server-derived values; SecureStore sessions; PKCE                                      | Device builds, deep-link association, store review          |
-| API Worker   | Public HTTPS                    | JWT (issuer/aud/exp), zod, rate limits, RLS, idempotency, HMAC internal routes                     | Hosted deployment, Hyperdrive, WAF/budget alerts            |
-| Realtime DOs | Public WSS                      | 30 s membership tickets (renewal checks DO membership), 8 KiB frames, strict schemas, emote limits | Frame-size test, real hibernation/eviction (T04-03, T08-03) |
-| Directus CMS | Must not be public              | Separate DB, signed publish, two-person approval for high-risk groups                              | Access/Tunnel, MFA, staff policies, licence, patched image  |
-| CI/CD        | GitHub Actions                  | Actions pinned by SHA, read-only token, gitleaks, OSV; no deploy job                               | Branch protection, required reviews, environment approvals  |
-| Repository   | **Public** on GitHub            | No secrets in history (§1); full v1.5 plan kept out of the repo                                    | Plan requires a private repo (T01-01, KI-SEC-03)            |
+| Component    | Exposure                        | Main controls                                                                                        | Unverified                                                  |
+| ------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Mobile app   | Public binary; untrusted client | No secrets; server-derived values; SecureStore sessions; PKCE                                        | Device builds, deep-link association, store review          |
+| API Worker   | Public HTTPS                    | JWT (issuer/aud/exp), zod, rate limits, RLS, idempotency, HMAC internal routes                       | Hosted deployment, Hyperdrive, WAF/budget alerts            |
+| Realtime DOs | Public WSS                      | 30 s membership tickets (renewal checks DO membership), 8 KiB frames, strict schemas, emote limits   | Frame-size test, real hibernation/eviction (T04-03, T08-03) |
+| Directus CMS | Must not be public              | Separate DB, signed publish, two-person approval for high-risk groups                                | Access/Tunnel, MFA, staff policies, licence, patched image  |
+| CI/CD        | GitHub Actions                  | Actions pinned by SHA, read-only token, gitleaks, OSV; no deploy job                                 | Branch protection, required reviews, environment approvals  |
+| Repository   | **Public** on GitHub            | No secrets in history (§1); the full v1.5 plan, the handoff and staging resource IDs are in the repo | Plan requires a private repo (T01-01, KI-SEC-03)            |
 
 ### 5.1 Reconnect tickets (added in this audit, Owner review needed)
 
