@@ -40,3 +40,14 @@ same rules and fills `stat_events`, so settlements that happen after the migrati
 
 `GET /v1/me/stats` → `{ scopes: [{ scope, games, questions, correct, accuracyPct, wins, losses, draws, winRatePct,
 bestScore, bestLevels, playMinutes }], threeStarTiers }`. An account with no finished games gets `scopes: []`.
+
+## History and ranked summary (NEW-PROF-02)
+
+- `GET /v1/me/history`: the caller's solo runs and matches, newest first, keyset-paginated. Filters: `type`
+  (`SOLO`/`MATCH`), `mode`, `answerMode`, `seasonId` (matches only); `limit` 1–50 (default 30). Each page returns
+  `nextRunsCursor` / `nextMatchesCursor` (opaque; `null` on the last page). A forged cursor is `VALIDATION_FAILED`.
+  Match rows carry the player's own total, correct, rank, outcome, rating change and the player count, never the
+  other players' ids. Indexes: migration `0014_history_indexes.sql`.
+- `GET /v1/me/ranked`: one row per season × answer mode the player has played: rating, peak rating (highest held in
+  that season, including the starting rating), W/L/D, win rate (`null` with no decided games), current and best win
+  streak (draws and losses break a streak).

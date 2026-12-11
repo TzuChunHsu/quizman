@@ -167,6 +167,29 @@ describe('player stats and awards', () => {
     expect(awards.filter((a) => a.award_id === 'ms:answered:1')).toHaveLength(1);
   });
 
+  it('history pages newest first with a cursor and rejects a forged cursor', async () => {
+    const tok = await token(h, uid());
+    for (let i = 0; i < 3; i++) {
+      await topicRun(tok, 'MULTIPLE_CHOICE', 5);
+      h.clock.advance(1000);
+    }
+    const p1 = (await call(h, 'GET', '/v1/me/history?type=SOLO&limit=2', { token: tok })).body.data;
+    expect(p1.runs).toHaveLength(2);
+    expect(p1.matches).toEqual([]);
+    expect(p1.nextRunsCursor).toEqual(expect.any(String));
+    const p2 = (
+      await call(h, 'GET', `/v1/me/history?type=SOLO&limit=2&runsBefore=${p1.nextRunsCursor}`, { token: tok })
+    ).body.data;
+    expect(p2.runs).toHaveLength(1);
+    expect(p2.nextRunsCursor).toBeNull();
+    const ids = [...p1.runs, ...p2.runs].map((r: { run_id: string }) => r.run_id);
+    expect(new Set(ids).size).toBe(3);
+    const bad = await call(h, 'GET', '/v1/me/history?runsBefore=bm90LWEtY3Vyc29y', { token: tok });
+    expect(bad.body.error?.code).toBe('VALIDATION_FAILED');
+    const ranked = (await call(h, 'GET', '/v1/me/ranked', { token: tok })).body.data;
+    expect(ranked).toEqual({ seasons: [] });
+  });
+
   it('the migration backfill reproduces the live projection', async () => {
     const live =
       await h.admin`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels

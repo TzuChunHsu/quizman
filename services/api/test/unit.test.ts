@@ -126,3 +126,12 @@ describe('placeholder content gate (QUESTION_IMPORT_SPEC.md)', () => {
     expect(dev.warnings.some((w) => w.includes('development only'))).toBe(true);
   });
 });
+
+describe('ranked streaks (NEW-PROF-02)', () => {
+  it('counts the current and the best run of wins; draws and losses break it', async () => {
+    const { streaks } = await import('../src/services/history');
+    expect(streaks([])).toEqual({ current: 0, best: 0 });
+    expect(streaks(['WIN', 'WIN', 'DRAW', 'WIN', 'WIN', 'WIN', 'LOSS'])).toEqual({ current: 2, best: 3 });
+    expect(streaks(['LOSS', 'WIN'])).toEqual({ current: 0, best: 1 });
+  });
+});

@@ -264,6 +264,42 @@ describe('ranked', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM game.question_exposures WHERE context_id = ${matchId}`;
     expect(n).toBe(20);
+
+    // NEW-PROF-02: own history and ranked summary, server-derived
+    const mine = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, a) });
+    expect(mine.body.data.seasons).toEqual([
+      expect.objectContaining({
+        seasonId: season,
+        current: true,
+        answerMode: 'MULTIPLE_CHOICE',
+        rating: 1016,
+        peakRating: 1016,
+        wins: 1,
+        losses: 0,
+        winRatePct: 100,
+        currentWinStreak: 1,
+        bestWinStreak: 1,
+      }),
+    ]);
+    const theirs = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, b) });
+    expect(theirs.body.data.seasons[0]).toMatchObject({
+      rating: 984,
+      peakRating: 1000,
+      winRatePct: 0,
+      currentWinStreak: 0,
+    });
+    const hist = await call(h, 'GET', '/v1/me/history?type=MATCH&mode=RANKED', { token: await token(h, a) });
+    expect(hist.body.data.runs).toEqual([]);
+    expect(hist.body.data.matches).toEqual([
+      expect.objectContaining({ match_id: matchId, rating_delta: 16, rating_after: 1016, outcome: 'WIN', players: 2 }),
+    ]);
+    expect(JSON.stringify(hist.body.data)).not.toContain(b);
+    const stats = await call(h, 'GET', '/v1/me/stats', { token: await token(h, b) });
+    expect(stats.body.data.scopes.find((x: { scope: string }) => x.scope === 'RANKED')).toMatchObject({
+      games: 1,
+      losses: 1,
+      winRatePct: 0,
+    });
   });
 
   it('queue closes outside the schedule window', async () => {

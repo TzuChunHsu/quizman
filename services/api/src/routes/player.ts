@@ -29,11 +29,12 @@ import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
-import { body, idempotencyKey, ok } from '../lib/http';
+import { body, idempotencyKey, ok, query } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { rateLimit } from '../lib/ratelimit';
 import { loadActiveConfig } from '../services/config-provider';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
+import { history, rankedSummary } from '../services/history';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { awardsView, statsView } from '../services/stats';
@@ -155,18 +156,22 @@ export function playerRoutes() {
   });
 
   r.get('/me/history', async (c) => {
-    const d = c.get('deps');
-    const uid = c.get('user').userId;
-    const runs = await d.sql`
-      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, finish_reason AS end_reason, started_at, finished_at AS ended_at, score
-      FROM game.solo_runs WHERE user_id = ${uid} ORDER BY started_at DESC LIMIT 30`;
-    const matches = await d.sql`
-      SELECT m.match_id, m.kind, m.answer_mode, m.status, m.ended_at, mp.total, mp.correct, mp.rank, mp.outcome, mp.coins_awarded, rh.delta AS rating_delta
-      FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
-      LEFT JOIN game.rating_history rh ON rh.match_id = mp.match_id AND rh.user_id = mp.user_id
-      WHERE mp.user_id = ${uid} ORDER BY m.ended_at DESC LIMIT 30`;
-    return ok(c, { runs, matches });
+    const q = query(
+      c,
+      z.object({
+        type: z.enum(['SOLO', 'MATCH']).optional(),
+        mode: z.enum(['CLASSIC', 'TOPIC', 'RANKED', 'ROOM']).optional(),
+        answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']).optional(),
+        seasonId: z.uuid().optional(),
+        limit: z.coerce.number().int().min(1).max(50).default(30),
+        runsBefore: z.string().max(200).optional(),
+        matchesBefore: z.string().max(200).optional(),
+      }),
+    );
+    return ok(c, await history(c.get('deps').sql, c.get('user').userId, q));
   });
+
+  r.get('/me/ranked', async (c) => ok(c, await rankedSummary(c.get('deps').sql, c.get('user').userId)));
 
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
