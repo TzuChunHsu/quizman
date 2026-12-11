@@ -20,6 +20,7 @@
     "db:down": "docker compose -f infra/dev/docker-compose.yml down",
     "db:migrate": "pnpm --filter @ka/db run migrate",
     "qb:validate": "pnpm --filter @ka/question-bank run validate",
+    "qb:import-csv": "pnpm --filter @ka/question-bank run import-csv",
     "config:coverage": "pnpm --filter @ka/shared run coverage"
   },
   "devDependencies": {

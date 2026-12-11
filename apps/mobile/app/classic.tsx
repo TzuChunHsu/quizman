@@ -2,10 +2,13 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui';
 import { errorText, newKey } from '../src/lib/api';
+import { resourceLabel } from '../src/lib/remote-config.logic';
+import { useDisplay } from '../src/state/display';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode } from '../src/lib/types';
 
 export default function Classic() {
+  const d = useDisplay((x) => x.display);
   const router = useRouter();
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [quote, setQuote] = useState<EntryQuote | null>(null);
@@ -41,16 +44,16 @@ export default function Classic() {
   return (
     <Screen>
       <Title>經典闖關</Title>
-      <Body muted>每關 5 題、3 條命；每 3 關一個寶箱。答越快、連對越多，分數越高。</Body>
+      <Body muted>每關 5 題、3 條命；每 3 關依固定條件發放里程碑獎勵（不是隨機）。答越快、連對越多，分數越高。</Body>
       <Card>
         <Body>作答方式</Body>
         <Button
-          label={`選擇題${mode === 'MULTIPLE_CHOICE' ? ' ✓' : ''}`}
+          label={`${d.ui.answerModeLabels.MULTIPLE_CHOICE}${mode === 'MULTIPLE_CHOICE' ? ' ✓' : ''}`}
           kind={mode === 'MULTIPLE_CHOICE' ? 'primary' : 'secondary'}
           onPress={() => setMode('MULTIPLE_CHOICE')}
         />
         <Button
-          label={`填空題${mode === 'TEXT_ENTRY' ? ' ✓' : ''}`}
+          label={`${d.ui.answerModeLabels.TEXT_ENTRY}${mode === 'TEXT_ENTRY' ? ' ✓' : ''}`}
           kind={mode === 'TEXT_ENTRY' ? 'primary' : 'secondary'}
           onPress={() => setMode('TEXT_ENTRY')}
         />
@@ -61,9 +64,10 @@ export default function Classic() {
       ) : (
         <Card>
           <Body>
-            本次消耗 🎫 {quote.cost} 張（免費 {quote.payment.fromFree}、備用 {quote.payment.fromReserve}）
+            本次消耗 {resourceLabel(d, 'play_credit')} ×{quote.cost}（免費 {quote.payment.fromFree}、備用{' '}
+            {quote.payment.fromReserve}）
           </Body>
-          <Body muted>不論用哪種入場券，獎勵規則都相同。</Body>
+          <Body muted>不論用免費或備用的{d.resources.displayNames.play_credit}，獎勵規則都相同。</Body>
           <Button label="確認開始" onPress={go} busy={busy} />
           <Button label="取消" kind="secondary" onPress={() => setQuote(null)} />
         </Card>

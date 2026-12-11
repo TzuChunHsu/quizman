@@ -4,7 +4,9 @@
  */
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
+import { cueChannels } from './remote-config.logic';
 
 type Cue = 'correct' | 'wrong' | 'lock' | 'fever' | 'stamp';
 const players = new Map<Cue, AudioPlayer>();
@@ -20,9 +22,9 @@ export async function preloadAudio(sources: Partial<Record<Cue, number>>) {
 }
 
 export function cue(c: Cue) {
-  const s = useSession.getState().settings;
+  const ch = cueChannels(useSession.getState().settings, useDisplay.getState().display, c);
   try {
-    if (s.sfx !== false && !(c === 'fever' && s.feverSfx === false) && !(c === 'lock' && s.lockSfx === false)) {
+    if (ch.sound) {
       const p = players.get(c);
       if (p) {
         p.seekTo(0);
@@ -32,7 +34,7 @@ export function cue(c: Cue) {
   } catch {
     /* ignore */
   }
-  if (s.haptics !== false) {
+  if (ch.haptic) {
     const h =
       c === 'correct' || c === 'fever'
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)

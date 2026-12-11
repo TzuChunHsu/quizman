@@ -4,10 +4,11 @@
  * Text entry: IME composition is respected (submit only on explicit action), empty input is not a submission.
  */
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import type { PublicQuestion, Reveal } from '../lib/types';
+import { useFont } from '../state/text-scale';
 import { colors, font, radius, space } from '../theme';
 import { Button } from './ui';
 
@@ -18,7 +19,6 @@ export interface QuestionViewProps {
   myOptionId?: string | null;
   onAnswerOption(optionId: string): void;
   onAnswerText(text: string, pass: boolean): void;
-  reduceMotion?: boolean;
 }
 
 export function useRemaining(deadline: string | number, active: boolean) {
@@ -60,14 +60,18 @@ export function QuestionView({
 }: QuestionViewProps) {
   const remaining = useRemaining(q.deadlineAt, !locked && !reveal);
   const [text, setText] = useState('');
-  const composing = useRef(false);
   const disabled = locked || !!reveal || remaining <= 0;
+  const fPrompt = useFont(font.title - 2, 30);
+  const fBody = useFont(font.body, 24);
 
   return (
     <View style={{ gap: space.md }}>
       {!reveal && <TimerBar remainingMs={remaining} limitMs={q.limitMs} />}
       <View style={styles.paper}>
-        <Text style={styles.qnum}>第 {q.questionIndex + 1} 題</Text>
+        <View pointerEvents="none" style={styles.margin} />
+        <Text style={styles.qnum}>
+          第 {q.questionIndex + 1} 題{q.categoryLabel ? `・${q.categoryLabel}` : ''}
+        </Text>
         {q.media && (
           <Image
             source={{ uri: q.media.url }}
@@ -76,10 +80,9 @@ export function QuestionView({
             contentFit="contain"
           />
         )}
-        {q.promptText ? <Text style={styles.prompt}>{q.promptText}</Text> : null}
+        {q.promptText ? <Text style={[styles.prompt, fPrompt]}>{q.promptText}</Text> : null}
         {q.answerMode === 'TEXT_ENTRY' && (q.categoryLabel || q.lengthHint) ? (
           <Text style={styles.hint}>
-            {q.categoryLabel ? `類型：${q.categoryLabel}　` : ''}
             {q.lengthHint
               ? `字數：${q.lengthHint.kind === 'exact' ? q.lengthHint.min : `${q.lengthHint.min ?? '?'}–${q.lengthHint.max ?? '?'}`}`
               : ''}
@@ -108,14 +111,24 @@ export function QuestionView({
               accessibilityLabel={`選項 ${'ABCD'[i]}：${o.text}${reveal && isCorrect ? '，正確答案' : ''}`}
               disabled={disabled}
               onPress={() => onAnswerOption(o.id)}
-              style={[styles.option, { borderColor: border }]}
+              style={({ pressed }) => [
+                styles.option,
+                { borderColor: border },
+                reveal && isCorrect && { backgroundColor: colors.greenSoft },
+                reveal && isMine && !isCorrect && { backgroundColor: colors.redSoft },
+                pressed && !disabled && { transform: [{ scale: 0.98 }] },
+              ]}
             >
-              <Text style={styles.optionKey}>{'ABCD'[i]}</Text>
-              <Text style={styles.optionText}>{o.text}</Text>
+              <View style={[styles.bubble, isMine && styles.bubbleOn]}>
+                <Text style={[styles.optionKey, isMine && { color: colors.white }]}>{'ABCD'[i]}</Text>
+              </View>
+              <Text style={[styles.optionText, fBody]}>{o.text}</Text>
               {reveal && isCorrect ? (
-                <Text style={{ color: colors.green, fontWeight: '800' }}>◯</Text>
+                <Text style={styles.markOk}>◯ 正解</Text>
               ) : reveal && isMine ? (
-                <Text style={{ color: colors.red, fontWeight: '800' }}>✕</Text>
+                <Text style={styles.markNo}>✕ 你的答案</Text>
+              ) : isMine ? (
+                <Text style={styles.markMine}>已作答</Text>
               ) : null}
             </Pressable>
           );
@@ -133,8 +146,10 @@ export function QuestionView({
             autoCapitalize="none"
             returnKeyType="done"
             accessibilityLabel="答案輸入框"
+            // React Native exposes no IME composition events. iOS and Android commit marked (注音/拼音) text on the
+            // first return press instead of firing submit; that is checked on devices (DEVICE_TEST_PLAN D-IME-01..04).
             onSubmitEditing={() => {
-              if (!composing.current && text.trim()) onAnswerText(text, false);
+              if (text.trim()) onAnswerText(text, false);
             }}
             style={styles.input}
           />
@@ -153,8 +168,9 @@ export function QuestionView({
 
       {reveal && (
         <View style={styles.reveal}>
-          {reveal.officialAnswer ? <Text style={styles.prompt}>正解：{reveal.officialAnswer}</Text> : null}
-          {reveal.explanation ? <Text style={styles.body}>{reveal.explanation}</Text> : null}
+          <Text style={styles.revealTitle}>📝 解析</Text>
+          {reveal.officialAnswer ? <Text style={[styles.prompt, fPrompt]}>正解：{reveal.officialAnswer}</Text> : null}
+          {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
           {reveal.source.text ? <Text style={styles.hint}>出處：{reveal.source.text}</Text> : null}
         </View>
       )}
@@ -166,11 +182,15 @@ const styles = StyleSheet.create({
   paper: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,
-    padding: space.lg,
+    paddingVertical: space.lg,
+    paddingRight: space.lg,
+    paddingLeft: space.xl + space.sm,
     gap: space.sm,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.red,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    overflow: 'hidden',
   },
+  margin: { position: 'absolute', left: space.lg, top: 0, bottom: 0, width: 2, backgroundColor: colors.margin },
   qnum: { color: colors.red, fontWeight: '800', fontSize: font.small },
   prompt: { fontSize: font.title - 2, color: colors.ink, fontWeight: '700', lineHeight: 30 },
   hint: { fontSize: font.small, color: colors.inkMuted },
@@ -185,7 +205,20 @@ const styles = StyleSheet.create({
     padding: space.md,
     minHeight: 56,
   },
-  optionKey: { fontWeight: '800', color: colors.inkMuted, width: 20 },
+  bubble: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: colors.inkMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bubbleOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  optionKey: { fontWeight: '800', color: colors.inkMuted },
+  markOk: { color: colors.green, fontWeight: '900' },
+  markNo: { color: colors.red, fontWeight: '900' },
+  markMine: { color: colors.inkMuted, fontWeight: '700', fontSize: font.small },
   optionText: { flex: 1, fontSize: font.body, color: colors.ink },
   input: {
     backgroundColor: colors.white,
@@ -196,7 +229,15 @@ const styles = StyleSheet.create({
     fontSize: font.title - 2,
     minHeight: 56,
   },
-  reveal: { backgroundColor: '#FFF8E1', borderRadius: radius.md, padding: space.md, gap: space.xs },
+  reveal: {
+    backgroundColor: colors.goldSoft,
+    borderRadius: radius.md,
+    padding: space.md,
+    gap: space.xs,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.red,
+  },
+  revealTitle: { color: colors.red, fontWeight: '900' },
   timerTrack: { height: 8, backgroundColor: colors.rule, borderRadius: 4, overflow: 'hidden' },
   timerFill: { height: 8 },
   timerText: { alignSelf: 'flex-end', fontSize: font.small, color: colors.inkMuted, marginTop: 2 },

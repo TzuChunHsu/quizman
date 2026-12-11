@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { apiErrorText } from './errors.logic';
+
+describe('API error text', () => {
+  it('never shows the server message; maps codes and the activity-lock conflict', () => {
+    expect(apiErrorText('CONFLICT', { reason: 'ACTIVITY_LOCKED' })).toBe(
+      '你已經在其他房間、排位佇列或對戰中，請先離開再試。',
+    );
+    expect(apiErrorText('CONFLICT', { revision: 3 })).toBe('資料已更新，請重新整理後再試。');
+    expect(apiErrorText('ROOM_FULL')).toBe('房間已滿。');
+    expect(apiErrorText('SOMETHING_NEW')).toBe('操作無法完成，請稍後再試（SOMETHING_NEW）。');
+  });
+});

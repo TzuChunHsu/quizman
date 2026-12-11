@@ -4,12 +4,32 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Purchases from 'react-native-purchases';
-import { Banner, Body, Button, Card, Screen, Title } from '../src/components/ui';
-import { api, errorText, newKey } from '../src/lib/api';
-import { APP_CONFIG } from '../src/lib/config';
-import { useSession } from '../src/state/session';
+import { Chip, EmptyView, ErrorView, LoadingView, Pill, SectionTitle } from '../../src/components/campus';
+import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
+import { api, errorText, newKey } from '../../src/lib/api';
+import { APP_CONFIG } from '../../src/lib/config';
+import { amount, glyph, type ResourceId } from '../../src/lib/remote-config.logic';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { colors, font, space } from '../../src/theme';
+
+/** Cosmetic slots (DB item_type) → zh-TW label and a preview glyph until licensed art ships (T06-04). */
+const TYPES: Record<string, { label: string; glyph: string }> = {
+  avatar: { label: '頭像', glyph: '🙂' },
+  frame: { label: '頭像框', glyph: '🖼️' },
+  nameplate: { label: '名牌', glyph: '🏷️' },
+  profile_background: { label: '個人背景', glyph: '🌄' },
+  battle_background: { label: '對戰背景', glyph: '🏟️' },
+  vs_banner: { label: 'VS 橫幅', glyph: '🎌' },
+  answer_effect: { label: '答題演出', glyph: '✨' },
+  victory_animation: { label: '勝利動畫', glyph: '🎉' },
+  emote_pack: { label: '表情包', glyph: '😄' },
+  title: { label: '稱號', glyph: '🎖️' },
+  bundle: { label: '組合', glyph: '🎁' },
+};
+const RARITY: Record<string, string> = { common: '一般', rare: '稀有', epic: '史詩', legendary: '傳說' };
 
 interface Shop {
   purchasesEnabled: boolean;
@@ -36,6 +56,7 @@ async function ensureRevenueCat(userId: string) {
 }
 
 export default function ShopScreen() {
+  const disp = useDisplay((x) => x.display);
   const qc = useQueryClient();
   const me = useSession((s) => s.me);
   const shop = useQuery({ queryKey: ['shop'], queryFn: () => api<Shop>('/v1/shop') });
@@ -48,6 +69,9 @@ export default function ShopScreen() {
     key: string;
   } | null>(null);
   const platform = Platform.OS === 'ios' ? 'app_store' : 'play_store';
+  const [type, setType] = useState<string | null>(null);
+  const types = [...new Set(shop.data?.items.map((i) => i.type) ?? [])];
+  const items = (shop.data?.items ?? []).filter((i) => !type || i.type === type);
 
   const buyGems = async (productId: string) => {
     if (!me || me.isGuest) return setMsg({ kind: 'error', text: '請先綁定帳號才能購買。' });
@@ -68,13 +92,28 @@ export default function ShopScreen() {
     }
   };
 
+  if (shop.isLoading) return <Screen edges={[]}>{<LoadingView />}</Screen>;
+  if (shop.error)
+    return <Screen edges={[]}>{<ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />}</Screen>;
+
   return (
-    <Screen>
+    <Screen edges={[]}>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
+      {me?.wallet && (
+        <View style={styles.wallet}>
+          <Pill
+            glyph={glyph(disp, 'coins')}
+            label={disp.resources.displayNames.coins}
+            value={String(me.wallet.coins)}
+          />
+          <Pill glyph={glyph(disp, 'gems')} label={disp.resources.displayNames.gems} value={String(me.wallet.gems)} />
+        </View>
+      )}
+      <Body muted>福利社只賣外觀：不影響分數、速度或配對，也沒有隨機抽獎。</Body>
       {confirm && (
         <Card>
           <Body>
-            確認以 {confirm.currency === 'coins' ? '🪙' : '💎'} {confirm.price} 購買「{confirm.name}」？
+            確認以 {amount(disp, confirm.currency as ResourceId, confirm.price)} 購買「{confirm.name}」？
           </Body>
           <Button
             label="確認購買"
@@ -96,13 +135,33 @@ export default function ShopScreen() {
           <Button label="取消" kind="secondary" onPress={() => setConfirm(null)} />
         </Card>
       )}
-      <Title>造型</Title>
-      {shop.data?.items.map((i) => (
+      <SectionTitle>造型</SectionTitle>
+      <View style={styles.chips}>
+        <Chip label="全部" selected={type === null} onPress={() => setType(null)} />
+        {types.map((t) => (
+          <Chip
+            key={t}
+            label={TYPES[t]?.label ?? t}
+            selected={type === t}
+            onPress={() => setType(type === t ? null : t)}
+          />
+        ))}
+      </View>
+      {items.length === 0 && <EmptyView text="這個分類還沒有商品" glyph="🛍️" />}
+      {items.map((i) => (
         <Card key={i.itemId}>
-          <Body style={{ fontWeight: '700' }}>{i.name}</Body>
-          <Body muted>
-            {i.type} · {i.rarity}
-          </Body>
+          <View style={styles.item}>
+            <View style={styles.preview} accessibilityLabel={`${TYPES[i.type]?.label ?? i.type}預覽`}>
+              <Text style={{ fontSize: 30 }}>{TYPES[i.type]?.glyph ?? '🎁'}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Body style={{ fontWeight: '800' }}>{i.name}</Body>
+              <Text style={styles.meta}>
+                {TYPES[i.type]?.label ?? i.type} · {RARITY[i.rarity] ?? i.rarity}
+                {i.owned ? '　✓ 已擁有' : ''}
+              </Text>
+            </View>
+          </View>
           {i.owned ? (
             <Button
               label="裝備"
@@ -119,7 +178,7 @@ export default function ShopScreen() {
           ) : (
             i.price && (
               <Button
-                label={`${i.currency === 'coins' ? '🪙' : '💎'} ${i.price}`}
+                label={amount(disp, i.currency as ResourceId, i.price)}
                 disabled={!shop.data?.purchasesEnabled}
                 onPress={async () => {
                   try {
@@ -137,14 +196,14 @@ export default function ShopScreen() {
           )}
         </Card>
       ))}
-      <Title>鑽石</Title>
-      <Body muted>鑽石只用於外觀與復活；所有遊戲獎勵規則與付費無關。</Body>
+      <SectionTitle>{disp.resources.displayNames.gems}</SectionTitle>
+      <Body muted>{disp.resources.displayNames.gems}只用於外觀與復活；所有遊戲獎勵規則與付費無關。</Body>
       {shop.data?.gemPacks
         .filter((g) => g.platform === platform)
         .map((g) => (
           <Button
             key={g.product_id}
-            label={`💎 ${g.gems}`}
+            label={amount(disp, 'gems', g.gems)}
             onPress={() => buyGems(g.product_id)}
             disabled={!shop.data?.purchasesEnabled}
           />
@@ -152,3 +211,20 @@ export default function ShopScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  wallet: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  preview: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: colors.paperDeep,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meta: { color: colors.inkMuted, fontSize: font.small },
+});

@@ -8,6 +8,7 @@ import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
 import { ApiError, type AdminActionReq } from '@ka/shared';
 import { newId } from '../lib/ids';
+import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { grantCredits, policyFrom, refundEntry } from './credits';
 import { credit, ensureWallets } from './wallet';
@@ -169,7 +170,7 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       await needUser();
       const until = new Date(now + num(p, 'days', 1, 3650) * 86_400_000);
       await tx`UPDATE game.profiles SET banned_until = ${until}, ban_reason = ${r.reason} WHERE user_id = ${t}::uuid`;
-      await tx`DELETE FROM game.activity_reservations WHERE user_id = ${t}::uuid`;
+      await forceEndLock(tx, t, 'account banned', 'admin', now);
       result = { bannedUntil: until.toISOString() };
       break;
     }

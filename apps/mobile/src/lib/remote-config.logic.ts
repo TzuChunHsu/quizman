@@ -1,0 +1,187 @@
+/**
+ * Display-only slice of the published config (`GET /v1/config`). Resource ids stay `play_credit / coins / gems`
+ * everywhere; only the labels shown to players come from Directus (`resources.displayNames`, `ui.*`,
+ * `presentation.*`). The bundled fallback equals the v1.5 defaults so the app never shows the retired names
+ * (入場券 / 金幣 / 鑽石) even before the first config fetch.
+ */
+export type ResourceId = 'play_credit' | 'coins' | 'gems';
+export type AnswerModeId = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
+
+export interface DisplayConfig {
+  resources: { displayNames: Record<ResourceId, string>; iconIds: Record<ResourceId, string> };
+  ui: {
+    examStamp: boolean;
+    reportCard: boolean;
+    stickerGridPerRow: number;
+    answerModeLabels: Record<AnswerModeId, string>;
+  };
+  presentation: { audioDefault: boolean; hapticsDefault: boolean; feverTiers: [number, number] };
+  /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
+  rankedSchedule: Record<AnswerModeId, QueueSchedule>;
+}
+
+export interface QueueSchedule {
+  alwaysOpen: boolean;
+  windows: { start: string; end: string }[];
+}
+
+export const FALLBACK_DISPLAY: DisplayConfig = {
+  resources: {
+    displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
+    iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+  },
+  ui: {
+    examStamp: true,
+    reportCard: true,
+    stickerGridPerRow: 10,
+    answerModeLabels: { MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' },
+  },
+  presentation: { audioDefault: true, hapticsDefault: true, feverTiers: [3, 5] },
+  rankedSchedule: {
+    MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
+    TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+  },
+};
+
+/** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
+const GLYPHS: Record<string, string> = {
+  'hand-high-five': '🙌',
+  'sticker-star': '⭐',
+  'exam-100': '💯',
+};
+const DEFAULT_GLYPH: Record<ResourceId, string> = { play_credit: '🙌', coins: '⭐', gems: '💯' };
+
+/** Merge a server payload over the fallback, keeping only well-formed values. */
+export function mergeDisplayConfig(raw: unknown): DisplayConfig {
+  const out = structuredClone(FALLBACK_DISPLAY);
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Partial<Record<keyof DisplayConfig, Record<string, unknown>>>;
+  const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 20 ? v : null);
+  for (const id of ['play_credit', 'coins', 'gems'] as const) {
+    const n = str((r.resources?.displayNames as Record<string, unknown> | undefined)?.[id]);
+    if (n) out.resources.displayNames[id] = n;
+    const i = str((r.resources?.iconIds as Record<string, unknown> | undefined)?.[id]);
+    if (i) out.resources.iconIds[id] = i;
+  }
+  for (const m of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+    const l = str((r.ui?.answerModeLabels as Record<string, unknown> | undefined)?.[m]);
+    if (l) out.ui.answerModeLabels[m] = l;
+  }
+  if (typeof r.ui?.examStamp === 'boolean') out.ui.examStamp = r.ui.examStamp;
+  if (typeof r.ui?.reportCard === 'boolean') out.ui.reportCard = r.ui.reportCard;
+  const per = r.ui?.stickerGridPerRow;
+  if (typeof per === 'number' && Number.isInteger(per) && per >= 5 && per <= 20) out.ui.stickerGridPerRow = per;
+  const sched = ((raw as { ranked?: { schedule?: Record<string, unknown> } }).ranked?.schedule ?? {}) as Record<
+    string,
+    unknown
+  >;
+  for (const m of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+    const q = sched[m] as Partial<QueueSchedule> | undefined;
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (
+      q &&
+      typeof q.alwaysOpen === 'boolean' &&
+      Array.isArray(q.windows) &&
+      q.windows.every((w) => w && hhmm.test(String(w.start)) && hhmm.test(String(w.end)))
+    )
+      out.rankedSchedule[m] = {
+        alwaysOpen: q.alwaysOpen,
+        windows: q.windows.map((w) => ({ start: w.start, end: w.end })),
+      };
+  }
+  if (typeof r.presentation?.audioDefault === 'boolean') out.presentation.audioDefault = r.presentation.audioDefault;
+  if (typeof r.presentation?.hapticsDefault === 'boolean')
+    out.presentation.hapticsDefault = r.presentation.hapticsDefault;
+  const ft = r.presentation?.feverTiers;
+  if (Array.isArray(ft) && ft.length === 2 && ft.every((x) => typeof x === 'number'))
+    out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
+  return out;
+}
+
+export function glyph(c: DisplayConfig, id: ResourceId): string {
+  return GLYPHS[c.resources.iconIds[id]] ?? DEFAULT_GLYPH[id];
+}
+
+/** "🙌 愛的小手" style label. */
+export function resourceLabel(c: DisplayConfig, id: ResourceId): string {
+  return `${glyph(c, id)} ${c.resources.displayNames[id]}`;
+}
+
+/** "⭐ 120" style amount. */
+export function amount(c: DisplayConfig, id: ResourceId, n: number | string): string {
+  return `${glyph(c, id)} ${String(n)}`;
+}
+
+/** Error texts that name a resource are built from config, not hard-coded. */
+export function resourceErrorText(c: DisplayConfig, code: string): string | null {
+  const n = c.resources.displayNames;
+  switch (code) {
+    case 'INSUFFICIENT_PLAY_CREDIT':
+      return `${n.play_credit}不足，稍等回復或到補給站兌換。`;
+    case 'RESERVE_CAP':
+      return `備用${n.play_credit}已滿。`;
+    case 'INSUFFICIENT_COINS':
+      return `${n.coins}不足。`;
+    case 'INSUFFICIENT_GEMS':
+      return `${n.gems}不足。`;
+    default:
+      return null;
+  }
+}
+
+/** Banner text for a solo answer event. CHECKPOINT shows the deterministic breakdown and the capped amount. */
+export function eventText(c: DisplayConfig, e: { type: string; [k: string]: unknown }): string | null {
+  const coins = c.resources.displayNames.coins;
+  switch (e.type) {
+    case 'CHECKPOINT': {
+      const b = (e.breakdown ?? {}) as Partial<Record<'base' | 'noDamage' | 'combo' | 'fast' | 'raw', number>>;
+      const awarded = typeof e.awarded === 'number' ? e.awarded : 0;
+      const parts = [
+        `基本 ${b.base ?? 0}`,
+        b.noDamage ? `無失誤 +${b.noDamage}` : null,
+        b.combo ? `連對 +${b.combo}` : null,
+        b.fast ? `全快答 +${b.fast}` : null,
+      ].filter(Boolean);
+      const capped = typeof b.raw === 'number' && awarded < b.raw ? `（今日上限，實得 ${awarded}）` : '';
+      return `里程碑達成！${parts.join('、')} → ${amount(c, 'coins', awarded)} ${coins}${capped}`;
+    }
+    case 'LEVEL_CLEARED':
+      return '過關！';
+    case 'LIFE_LOST':
+    case 'REVIVE_OFFER':
+    case 'FINISHED':
+      return null; // shown elsewhere on the screen
+    default:
+      return null;
+  }
+}
+
+/** Fever starts at the first configured tier (presentation.feverTiers[0]); presentation only, never scoring. */
+export function isFever(c: DisplayConfig, streak: number): boolean {
+  return streak >= c.presentation.feverTiers[0];
+}
+
+export interface CueSettings {
+  sfx?: boolean;
+  feverSfx?: boolean;
+  lockSfx?: boolean;
+  haptics?: boolean;
+}
+
+/** Player choice wins; an unset choice falls back to presentation.audioDefault / hapticsDefault. */
+export function cueChannels(
+  s: CueSettings,
+  c: DisplayConfig,
+  cue: 'correct' | 'wrong' | 'lock' | 'fever' | 'stamp',
+): { sound: boolean; haptic: boolean } {
+  const sfx = s.sfx ?? c.presentation.audioDefault;
+  const sound = sfx && !(cue === 'fever' && s.feverSfx === false) && !(cue === 'lock' && s.lockSfx === false);
+  return { sound, haptic: s.haptics ?? c.presentation.hapticsDefault };
+}
+
+/** "全天開放" / "每日 20:00–23:00（台灣時間）" / "暫停開放". */
+export function scheduleText(q: QueueSchedule): string {
+  if (q.alwaysOpen) return '全天開放';
+  if (q.windows.length === 0) return '暫停開放';
+  return `每日 ${q.windows.map((w) => `${w.start}–${w.end}`).join('、')}（台灣時間）`;
+}

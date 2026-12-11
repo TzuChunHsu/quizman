@@ -4,7 +4,9 @@ import {
   answer,
   createRoomState,
   disconnect,
+  canRenewTicket,
   emote,
+  envelopeSeq,
   join,
   leave,
   nextAlarm,
@@ -14,6 +16,7 @@ import {
   settlementPayload,
   standings,
   start,
+  ticketRevoked,
   tick,
   type MatchPlan,
   type RoomState,
@@ -122,6 +125,7 @@ describe('ranked match flow', () => {
   it('duplicate answers keep the first; late answers are rejected; timeouts score 0', () => {
     let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
     const t0 = s.qOpenedAt;
+    expect(() => answer(cfg, s, A, ans(0, 'a'), t0 - 1)).toThrow(RoomError);
     s = answer(cfg, s, A, ans(0, 'b'), t0 + 500).state;
     const dup = answer(cfg, s, A, ans(0, 'a'), t0 + 600);
     expect(dup.state.players[A]!.answers[0]!.optionId).toBe('b');
@@ -186,6 +190,25 @@ describe('ranked match flow', () => {
     expect(r.state.endStatus).toBe('NO_CONTEST');
     expect(r.effects.some((e) => e.kind === 'SETTLE')).toBe(false); // no plan was drawn → nothing to settle
   });
+
+  it('binds ranked tickets to the lock used in the handoff', () => {
+    const s = ranked();
+    s.expectedLocks = { [A]: 'match-lock-a', [B]: 'match-lock-b' };
+    s.players[A]!.lockId = 'match-lock-a';
+    expect(() => join(cfg, s, { userId: A, nickname: 'A', lockId: 'other-lock' }, 1)).toThrow(RoomError);
+    expect(join(cfg, s, { userId: A, nickname: 'A', lockId: 'match-lock-a' }, 1).state.players[A]!.connected).toBe(
+      true,
+    );
+  });
+
+  it('keeps the original reconnect cutoff when a close and error both arrive', () => {
+    const s = ranked();
+    const lost = disconnect(s, B, 1).state;
+    const repeated = disconnect(lost, B, 2);
+    expect(repeated.state.players[B]!.disconnectedAt).toBe(1);
+    expect(repeated.effects).toEqual([]);
+    expect(() => join(cfg, lost, { userId: B, nickname: 'B' }, 1 + cfg.room.reconnectGraceMs)).toThrow(RoomError);
+  });
 });
 
 describe('friend room', () => {
@@ -225,8 +248,20 @@ describe('friend room', () => {
     expect(() => emote(cfg, s, A, cfg.emotes.defaultIds[0]!, 1500)).toThrow(/cooldown/);
     s = setReady(s, C, true).state;
     const r = start(cfg, s, A, MATCH);
-    expect(r.effects.map((e) => e.kind)).toEqual(['ROOM_STATUS', 'RESERVE_MATCH', 'REQUEST_PLAN']);
-    const p = planLoaded(cfg, r.state, plan(), 0).state;
+    expect(r.effects.map((e) => e.kind)).toEqual(['ROOM_STATUS', 'REQUEST_PLAN']);
+    const loaded = planLoaded(cfg, r.state, plan(), 0);
+    expect(loaded.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [A, B, C].map((userId) => ({
+        userId,
+        lockId: null,
+        refId: 'r',
+        to: 'IN_MATCH',
+        reason: 'match started',
+        matchId: MATCH,
+      })),
+    });
+    const p = loaded.state;
     expect(p.rules!.climaxTenths).toEqual([]); // combo/climax disabled by host
     expect(() => emote(cfg, tick(cfg, p, cfg.room.countdownMs).state, A, cfg.emotes.defaultIds[0]!, 99_999)).toThrow(
       /not allowed/,
@@ -246,6 +281,43 @@ describe('friend room', () => {
   it('lobby expires after lobbyTtlMs', () => {
     const s = join(cfg, room(), { userId: A, nickname: 'A' }, 0).state;
     expect(tick(cfg, s, cfg.room.lobbyTtlMs).state.phase).toBe('FINISHED');
+  });
+
+  it('keeps a disconnected friend in the lobby reservation until the plan activates', () => {
+    let s = join(cfg, room(), { userId: A, nickname: 'A', lockId: 'host-lock' }, 0).state;
+    s = join(cfg, s, { userId: B, nickname: 'B', lockId: 'guest-lock' }, 0).state;
+    s = start(cfg, setReady(s, B, true).state, A, MATCH, 1).state;
+    const lost = disconnect(s, B, 2);
+    expect(lost.effects).toEqual([]);
+    expect(join(cfg, lost.state, { userId: B, nickname: 'B', lockId: 'guest-lock' }, 3).effects).toEqual([]);
+    const loaded = planLoaded(cfg, lost.state, plan(), 3);
+    const changes = loaded.effects.flatMap((e) => (e.kind === 'LOCKS' ? e.changes : []));
+    expect(changes.filter((effect) => effect.userId === B).map((effect) => effect.to)).toEqual([
+      'IN_MATCH',
+      'DISCONNECTED',
+    ]);
+    const cancelled = leave(cfg, s, B, 2);
+    expect(cancelled.effects.flatMap((e) => (e.kind === 'LOCKS' ? e.changes.map((effect) => effect.to) : []))).toEqual([
+      'CANCELLED',
+      'CANCELLED',
+    ]);
+  });
+
+  it('cancels and revokes a reservation that leaves before connecting', () => {
+    const r = leave(cfg, room(), B, 10, 'pre-connection-lock');
+    expect(ticketRevoked(r.state, B, 9, 'pre-connection-lock')).toBe(true);
+    expect(r.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [
+        {
+          userId: B,
+          lockId: 'pre-connection-lock',
+          refId: 'r',
+          to: 'CANCELLED',
+          reason: 'left before connecting',
+        },
+      ],
+    });
   });
 
   it('text answers: empty input is not a submission', () => {
@@ -277,5 +349,54 @@ describe('friend room', () => {
     expect(() => answer(cfg, s, A, msg('   '), s.qOpenedAt + 10)).toThrow(/empty/);
     s = answer(cfg, s, A, msg(' 臺北 '), s.qOpenedAt + 2000).state;
     expect(s.players[A]!.answers[0]!.correct).toBe(true);
+  });
+
+  it('revokes the lock that left and allows a new reservation to rejoin immediately', () => {
+    let s = join(cfg, room(), { userId: A, nickname: 'A' }, 0).state;
+    s = join(cfg, s, { userId: B, nickname: 'B', lockId: 'old-lock' }, 0).state;
+    s = leave(cfg, s, B, 1).state;
+    expect(ticketRevoked(s, B, 2, 'old-lock')).toBe(true);
+    expect(ticketRevoked(s, B, 2, 'new-lock')).toBe(false);
+    s = join(cfg, s, { userId: B, nickname: 'B', lockId: 'new-lock' }, 2).state;
+    expect(leave(cfg, s, B, 3, 'old-lock').state.players[B]!.connected).toBe(true);
+    expect(ticketRevoked(s, B, 4, 'old-lock')).toBe(true);
+  });
+});
+
+describe('envelope sequence numbers', () => {
+  it('ordered broadcasts consume a seq; PONG, ERROR and SNAPSHOT replies carry the current one', () => {
+    const s = { seq: 4 };
+    expect(envelopeSeq(s, 'LOBBY')).toBe(5);
+    expect(envelopeSeq(s, 'PONG')).toBe(5);
+    expect(envelopeSeq(s, 'ERROR')).toBe(5);
+    expect(envelopeSeq(s, 'SNAPSHOT')).toBe(5);
+    expect(s.seq).toBe(5); // replies are never saved, so they must not move the persisted counter
+    expect(envelopeSeq(s, 'QUESTION')).toBe(6);
+    expect(envelopeSeq(null, 'PONG')).toBe(0); // no state loaded (room gone): no crash
+  });
+});
+
+describe('reconnect tickets', () => {
+  it('renew only for current players or expected ranked participants, never after the room closes', () => {
+    const s0 = createRoomState({
+      roomId: 'r',
+      code: null,
+      kind: 'RANKED',
+      hostId: null,
+      settings: ranked().settings,
+      releaseId: 'r1',
+      configHash: 'h',
+      seasonId: 's1',
+      expected: [A, B],
+      matchId: MATCH,
+      now: 0,
+      cfg,
+    });
+    expect(canRenewTicket(s0, B)).toBe(true); // expected but not yet connected
+    expect(canRenewTicket(s0, C)).toBe(false);
+    const s1 = join(cfg, s0, { userId: A, nickname: 'A' }, 0).state;
+    expect(canRenewTicket(s1, A)).toBe(true);
+    const closed = tick(cfg, s1, cfg.matchmaking.acceptWindowMs).state; // no-show → NO_CONTEST, room finished
+    expect(canRenewTicket(closed, A)).toBe(false);
   });
 });

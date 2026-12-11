@@ -38,6 +38,20 @@ export const AuthoringQuestionZ = z.strictObject({
     })
     .optional(),
   rankedEligible: z.boolean().default(false),
+  /** v1.5 §02: TEXT | IMAGE | IMAGE_TEXT prompt formats. IMAGE formats need an approved, licensed image. */
+  promptType: z.enum(['TEXT', 'IMAGE', 'IMAGE_TEXT']).default('TEXT'),
+  media: z
+    .strictObject({
+      file: z.string().regex(/^[\w./-]+\.(webp|png|jpe?g)$/i, 'webp/png/jpeg file path'),
+      alt: z.string().min(1).max(200),
+      license: z.string().min(1).max(100),
+      holder: z.string().min(1).max(120),
+      sourceUrl: z.string().url().startsWith('https://').optional(),
+    })
+    .optional(),
+  locale: z.string().default('zh-TW'),
+  /** Where the draft came from. AI drafts and placeholders are never ranked-eligible and never auto-approved. */
+  origin: z.enum(['HUMAN', 'AI_DRAFT', 'PLACEHOLDER']).default('HUMAN'),
 });
 export type AuthoringQuestion = z.infer<typeof AuthoringQuestionZ>;
 
@@ -81,6 +95,21 @@ export function validateBank(
     }
     const q = p.data;
     if (!q.mc && !q.text) issues.push({ key: q.key, level: 'error', message: 'needs an MC and/or TEXT variant' });
+    if (q.promptType !== 'TEXT' && !q.media)
+      issues.push({
+        key: q.key,
+        level: 'error',
+        message: `${q.promptType} prompt needs media (file, alt, license, holder)`,
+      });
+    if (q.promptType === 'TEXT' && q.media)
+      issues.push({ key: q.key, level: 'error', message: 'TEXT prompt must not carry media; use IMAGE_TEXT' });
+    const verified = !!q.verifiedAt && !!q.reviewer;
+    if (q.rankedEligible && !verified)
+      issues.push({ key: q.key, level: 'error', message: 'rankedEligible requires verifiedAt and reviewer' });
+    if (q.origin !== 'HUMAN' && q.rankedEligible)
+      issues.push({ key: q.key, level: 'error', message: `${q.origin} questions can never be ranked-eligible` });
+    if (q.origin === 'PLACEHOLDER' && verified)
+      issues.push({ key: q.key, level: 'error', message: 'PLACEHOLDER questions cannot be marked verified' });
     if (q.mc) {
       const texts = q.mc.options.map((o) => norm(o));
       if (new Set(texts).size !== 4)
@@ -96,6 +125,8 @@ export function validateBank(
         issues.push({ key: q.key, level: 'error', message: `text key: ${it.code} (${it.value})` });
       if (norm(q.prompt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
         issues.push({ key: q.key, level: 'error', message: 'prompt contains the answer' });
+      if (q.media && norm(q.media.alt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
+        issues.push({ key: q.key, level: 'error', message: 'image alt text contains the answer' });
     }
     if (
       q.mc &&

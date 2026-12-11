@@ -1,0 +1,6 @@
+# Keep Directus on the Windows host. Phones need only the Game API and WebSocket ports.
+services:
+  directus:
+    ports: !override ['127.0.0.1:${KA_CMS_PORT:-8065}:8055']
+    environment:
+      PUBLIC_URL: http://127.0.0.1:${KA_CMS_PORT:-8065}

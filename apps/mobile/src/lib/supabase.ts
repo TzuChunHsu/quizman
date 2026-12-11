@@ -1,6 +1,6 @@
 /**
  * Supabase Auth only (no table access from the app — game data goes through the API).
- * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google
+ * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google/Facebook
  * on the SAME user id, so progress is preserved (plan §04.1).
  */
 import { createClient } from '@supabase/supabase-js';
@@ -30,8 +30,14 @@ export async function signInAsGuest() {
   if (error) throw error;
 }
 
+export async function signInToLocalDevelopment(email: string, password: string) {
+  if (!APP_CONFIG.localLogin) throw new Error('Local login is unavailable');
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
 /** OAuth via the system browser (PKCE). Native Sign in with Apple can replace this after the device POC (T01-V14). */
-export async function signInWithProvider(provider: 'apple' | 'google') {
+export async function signInWithProvider(provider: 'apple' | 'google' | 'facebook') {
   const redirectTo = Linking.createURL('auth-callback');
   const { data: session } = await supabase.auth.getSession();
   const linking = session.session?.user.is_anonymous === true;

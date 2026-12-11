@@ -7,6 +7,7 @@
 import type { Sql, TxSql } from '@ka/db';
 import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
 import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
+import { completeMatchLocks } from './activity-lock';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
 import { awardMatchCoins, grantXp } from './rewards';
@@ -34,11 +35,12 @@ export async function ensureRating(
   return r!.rating;
 }
 
-export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: string, _now: number) {
+export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: string, now: number) {
   const { summaryHash: _ignored, ...rest } = req;
   const payloadHash = await sha256(canonicalJson(rest));
   if (payloadHash !== req.summaryHash) throw new ApiError('VALIDATION_FAILED', 'summary hash mismatch');
   return sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${req.matchId}, 0))`;
     const [prior] = await tx<
       { payload_hash: string; result: unknown }[]
     >`SELECT payload_hash, result FROM ops.settlement_inbox WHERE match_id = ${req.matchId} FOR UPDATE`;
@@ -52,6 +54,8 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
     await tx`
       INSERT INTO game.matches (match_id, kind, answer_mode, season_id, ruleset_hash, status, question_count, ended_at, summary_hash)
       VALUES (${req.matchId}, ${req.kind}, ${req.answerMode}, ${req.seasonId}, ${req.rulesetHash}, ${req.status}, ${req.questionCount}, ${new Date(endedAt)}, ${req.summaryHash})`;
+    // Ticket issuance takes the activity lock before the rating row. Use the same order during settlement.
+    await completeMatchLocks(tx, req.matchId, now);
     const ranked = rankScores(req.players);
     const results: Record<string, unknown>[] = [];
 
@@ -176,7 +180,6 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         results.push({ userId: p.userId, rank, coins, xp: xpGranted, validForReward: isValid });
       }
     }
-    await tx`DELETE FROM game.activity_reservations WHERE user_id = ANY(${req.players.map((p) => p.userId)}::uuid[]) AND ref_id = ${req.matchId}`;
     await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('match', ${req.matchId}, 'UPSERT', ${tx.json({ kind: req.kind, answerMode: req.answerMode, status: req.status, players: req.players.length } as never)})`;
     const result = { matchId: req.matchId, status: req.status, players: results };
     await tx`INSERT INTO ops.settlement_inbox (match_id, payload_hash, status, result) VALUES (${req.matchId}, ${payloadHash}, 'PROCESSED', ${tx.json(result as never)})`;

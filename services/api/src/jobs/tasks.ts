@@ -5,16 +5,17 @@
 import type { Sql } from '@ka/db';
 import { softReset } from '@ka/game-engine';
 import { newId } from '../lib/ids';
+import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { sweepRuns } from '../services/solo';
 
 const DAY = 86_400_000;
 
 export async function expireReservationsAndRooms(sql: Sql, now: number) {
-  const r = await sql`DELETE FROM game.activity_reservations WHERE expires_at <= ${new Date(now)}`;
+  const reservations = await reapExpiredLocks(sql, now);
   const rooms =
     await sql`UPDATE game.rooms SET status = 'CLOSED' WHERE status <> 'CLOSED' AND expires_at <= ${new Date(now)}`;
-  return { reservations: r.count, rooms: rooms.count };
+  return { reservations, rooms: rooms.count };
 }
 
 export async function pruneEphemeral(sql: Sql, now: number) {

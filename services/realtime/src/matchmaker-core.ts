@@ -11,6 +11,9 @@ export interface QueueTicket {
   nickname: string;
   rating: number;
   seasonId: string;
+  releaseId: string;
+  lockId: string;
+  sessionId: string;
   joinedAt: number;
   prompted: boolean;
 }
@@ -33,7 +36,9 @@ export function emptyQueue(answerMode: QueueState['answerMode']): QueueState {
 
 export function enqueue(s: QueueState, t: Omit<QueueTicket, 'prompted'>): QueueState {
   const others = s.tickets.filter((x) => x.userId !== t.userId);
-  const prior = s.tickets.find((x) => x.userId === t.userId);
+  const prior = s.tickets.find(
+    (x) => x.userId === t.userId && x.seasonId === t.seasonId && x.lockId === t.lockId && x.sessionId === t.sessionId,
+  );
   // re-joining (reconnect) keeps the original position and widening window
   return {
     ...s,
@@ -61,7 +66,8 @@ export function matchTick(
     let best: QueueTicket | null = null;
     let bestScore = Infinity;
     for (const b of pool) {
-      if (b.userId === a.userId || used.has(b.userId)) continue;
+      if (b.userId === a.userId || used.has(b.userId) || b.seasonId !== a.seasonId || b.releaseId !== a.releaseId)
+        continue;
       if (
         !compatible(
           rules,

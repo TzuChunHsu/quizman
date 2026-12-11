@@ -27,13 +27,14 @@ import {
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
+import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
 import { body, idempotencyKey, ok } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { rateLimit } from '../lib/ratelimit';
 import { loadActiveConfig } from '../services/config-provider';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
-import { createRoom, joinRoom, queueTicket, releaseReservation } from '../services/matches';
+import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import {
   assertActive,
@@ -69,6 +70,15 @@ async function idem<T>(c: C, operation: string, payload: unknown, fn: Parameters
 const runIdParam = (c: C) => {
   const r = uuid.safeParse(c.req.param('runId'));
   if (!r.success) throw new ApiError('VALIDATION_FAILED', 'invalid run id');
+  return r.data;
+};
+
+const activityUser = (c: C) => ({ userId: c.get('user').userId, sessionId: requireSession(c.get('user')) });
+
+/** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
+const idParam = (c: C, name: 'roomId' | 'userId') => {
+  const r = uuid.safeParse(c.req.param(name));
+  if (!r.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
   return r.data;
 };
 
@@ -136,7 +146,7 @@ export function playerRoutes() {
     const d = c.get('deps');
     const uid = c.get('user').userId;
     const runs = await d.sql`
-      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, end_reason, started_at, ended_at, (engine_state->>'score')::bigint AS score
+      SELECT run_id, mode, answer_mode, topic_id, difficulty, state, finish_reason AS end_reason, started_at, finished_at AS ended_at, score
       FROM game.solo_runs WHERE user_id = ${uid} ORDER BY started_at DESC LIMIT 30`;
     const matches = await d.sql`
       SELECT m.match_id, m.kind, m.answer_mode, m.status, m.ended_at, mp.total, mp.correct, mp.rank, mp.outcome, mp.coins_awarded, rh.delta AS rating_delta
@@ -274,7 +284,7 @@ export function playerRoutes() {
     assertFlag(active.config, 'revive');
     const runId = runIdParam(c);
     return idem(c, `solo.revive:${runId}`, req, async (tx) => ({
-      body: await solo.revive(tx, ctx, active.config, c.get('user').userId, runId, req.expectedRevision, req.price),
+      body: await solo.revive(tx, ctx, active.config, c.get('user').userId, runId, req.expectedRevision),
     }));
   });
 
@@ -408,7 +418,7 @@ export function playerRoutes() {
           realtimePublicUrl: d.realtimePublicUrl,
         },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req,
       ),
       201,
@@ -428,16 +438,32 @@ export function playerRoutes() {
         d.sql,
         { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req.code,
         req.inviteToken,
       ),
     );
   });
 
+  r.post('/rooms/:roomId/ticket', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    await rateLimit(d.sql, c.get('user').userId, 'room.ticket', 30, 60_000, now);
+    const p = c.get('profile');
+    return ok(
+      c,
+      await renewRoomTicket(
+        d.sql,
+        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl, realtime: d.realtime },
+        { ...activityUser(c), nickname: p.nickname },
+        idParam(c, 'roomId'),
+      ),
+    );
+  });
+
   r.post('/rooms/:roomId/leave', async (c) => {
     const d = c.get('deps');
-    await releaseReservation(d.sql, c.get('user').userId, uuid.parse(c.req.param('roomId')));
+    await leaveRoom(d.sql, d.realtime, activityUser(c), idParam(c, 'roomId'), d.now());
     return ok(c, { left: true });
   });
 
@@ -453,9 +479,9 @@ export function playerRoutes() {
       c,
       await queueTicket(
         d.sql,
-        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl },
+        { now, ticketSecret: d.secrets.ticket, realtimePublicUrl: d.realtimePublicUrl, realtime: d.realtime },
         active,
-        { userId: p.user_id, nickname: p.nickname },
+        { ...activityUser(c), nickname: p.nickname },
         req.answerMode,
       ),
       201,
@@ -464,7 +490,7 @@ export function playerRoutes() {
 
   r.delete('/matchmaking', async (c) => {
     const d = c.get('deps');
-    await d.sql`DELETE FROM game.activity_reservations WHERE user_id = ${c.get('user').userId} AND kind = 'QUEUE'`;
+    await leaveQueue(d.sql, activityUser(c), d.now());
     return ok(c, { left: true });
   });
 
@@ -490,7 +516,7 @@ export function playerRoutes() {
 
   r.delete('/blocks/:userId', async (c) => {
     const d = c.get('deps');
-    await d.sql`DELETE FROM game.blocks WHERE user_id = ${c.get('user').userId} AND blocked_user_id = ${uuid.parse(c.req.param('userId'))}`;
+    await d.sql`DELETE FROM game.blocks WHERE user_id = ${c.get('user').userId} AND blocked_user_id = ${idParam(c, 'userId')}`;
     return ok(c, { blocked: false });
   });
 

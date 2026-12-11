@@ -16,6 +16,7 @@ export class ApiCallError extends Error {
     public readonly status: number,
     public readonly code: string | null,
     message: string,
+    public readonly details?: Record<string, unknown> | null,
   ) {
     super(message);
   }
@@ -35,10 +36,15 @@ export async function apiCall<T>(env: RealtimeEnv, method: 'GET' | 'POST', path:
     : await fetch(`${env.API_URL}${path}`, init);
   const json = (await res.json().catch(() => null)) as {
     data: T;
-    error: { code: string; message: string } | null;
+    error: { code: string; message: string; details?: Record<string, unknown> | null } | null;
   } | null;
   if (!res.ok || !json || json.error)
-    throw new ApiCallError(res.status, json?.error?.code ?? null, json?.error?.message ?? `api ${res.status}`);
+    throw new ApiCallError(
+      res.status,
+      json?.error?.code ?? null,
+      json?.error?.message ?? `api ${res.status}`,
+      json?.error?.details,
+    );
   return json.data;
 }
 

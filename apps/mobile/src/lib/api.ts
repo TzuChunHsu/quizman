@@ -5,8 +5,11 @@
 import * as Crypto from 'expo-crypto';
 import { APP_CONFIG } from './config';
 import { ServerClock } from './clock.logic';
+import { apiErrorText } from './errors.logic';
 import { accessToken } from './supabase';
 import type { ApiEnvelope } from './types';
+import { resourceErrorText } from './remote-config.logic';
+import { useDisplay } from '../state/display';
 
 export class ApiError extends Error {
   constructor(
@@ -29,6 +32,11 @@ interface Opts {
   idempotencyKey?: string;
   auth?: boolean;
   retries?: number;
+  /**
+   * The body carries its own replay key (solo answers: `requestId`; `/next`: `expectedRevision`), so the server
+   * returns the original result on a repeat and a network retry is safe without an Idempotency-Key header.
+   */
+  replaySafe?: boolean;
 }
 
 export async function api<T>(path: string, o: Opts = {}): Promise<T> {
@@ -43,7 +51,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
     if (t) headers.Authorization = `Bearer ${t}`;
   }
   if (o.idempotencyKey) headers['Idempotency-Key'] = o.idempotencyKey;
-  const attempts = o.idempotencyKey || !o.method || o.method === 'GET' ? (o.retries ?? 2) + 1 : 1;
+  const attempts = o.idempotencyKey || o.replaySafe || !o.method || o.method === 'GET' ? (o.retries ?? 2) + 1 : 1;
   let lastErr: unknown = null;
   for (let i = 0; i < attempts; i++) {
     const sent = Date.now();
@@ -75,27 +83,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
 
 /** Human-readable zh-TW messages for stable error codes. */
 export function errorText(e: unknown): string {
-  const code = e instanceof ApiError ? e.code : 'UNKNOWN';
-  const map: Record<string, string> = {
-    INSUFFICIENT_PLAY_CREDIT: '入場券不足，稍等回復或到補給站兌換。',
-    INSUFFICIENT_FUNDS: '餘額不足。',
-    POOL_UNAVAILABLE: '題庫暫時不足，這個難度先休息一下。',
-    ACTIVE_RUN_EXISTS: '你還有一場未完成的考試。',
-    QUEUE_CLOSED: '排位目前未開放，請看開放時段。',
-    MODE_DISABLED: '此功能暫時關閉。',
-    MAINTENANCE: '系統維護中。',
-    CLIENT_TOO_OLD: '請更新 App 後再繼續。',
-    GUEST_NOT_ALLOWED: '請先綁定帳號才能使用此功能。',
-    DAILY_LIMIT: '今日次數已達上限。',
-    RESERVE_CAP: '備用入場券已滿。',
-    PRICE_CHANGED: '價格已更新，請重新確認。',
-    QUOTE_EXPIRED: '報價已過期，請重新確認。',
-    ALREADY_OWNED: '你已擁有此物品。',
-    ROOM_NOT_FOUND: '找不到房間或已過期。',
-    ROOM_FULL: '房間已滿。',
-    BANNED: '帳號暫停使用中。',
-    RATE_LIMITED: '操作太頻繁，請稍後。',
-    NETWORK: '網路連線不穩，請稍後再試。',
-  };
-  return map[code] ?? (e instanceof Error ? e.message : '發生錯誤');
+  if (e instanceof ApiError)
+    return resourceErrorText(useDisplay.getState().display, e.code) ?? apiErrorText(e.code, e.details);
+  return e instanceof Error ? e.message : '發生錯誤';
 }

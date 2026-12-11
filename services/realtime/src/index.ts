@@ -1,33 +1,27 @@
 /**
- * Realtime Worker entry (plan §06). Public: WebSocket upgrades authenticated by short-lived scoped tickets issued by
- * the API (never the Supabase JWT, never anything the client claims about itself). Internal: room init, signed by the API.
+ * Realtime Worker entry (plan §06). Public: WebSocket upgrades authenticated by short-lived, single-use, scoped
+ * tickets issued by the API or the matchmaker (never the Supabase JWT, never anything the client claims about itself).
+ * Internal (HMAC-signed by the API): room init, membership check, leave.
+ *
+ * Tickets are read only from Sec-WebSocket-Protocol ("ka.v1, t.<ticket>"): a URL query would end up in access
+ * logs. Nothing here logs a ticket; the target DO consumes its jti exactly once.
  */
-import { verifySignedRequest, verifyToken } from '@ka/shared';
+import { checkTicketClaims, verifySignedRequest, verifyToken, type TicketTarget } from '@ka/shared';
 import type { RealtimeEnv } from './api-client';
 
 export { RoomDO } from './room-do';
 export { MatchmakerDO } from './matchmaker-do';
 
-interface Ticket {
-  sub: string;
-  kind: 'ROOM' | 'QUEUE';
-  ref: string;
-  answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
-  rating?: number;
-  seasonId?: string | null;
-  nickname: string;
-  exp: number;
-}
-
-const ticketFrom = (req: Request, url: URL) => {
-  // preferred: Sec-WebSocket-Protocol "ka.v1, t.<ticket>" (keeps it out of URLs/logs); fallback ?ticket=
+const ticketFrom = (req: Request): string | null => {
   const proto = req.headers.get('Sec-WebSocket-Protocol') ?? '';
   const t = proto
     .split(',')
     .map((p) => p.trim())
     .find((p) => p.startsWith('t.'));
-  return t ? t.slice(2) : url.searchParams.get('ticket');
+  return t ? t.slice(2) : null;
 };
+
+const INTERNAL = /^\/internal\/rooms\/([0-9a-f-]{36})\/(init|member|leave)$/;
 
 export default {
   async fetch(req: Request, env: RealtimeEnv): Promise<Response> {
@@ -38,29 +32,45 @@ export default {
     const queueWs = /^\/matchmaking\/(MULTIPLE_CHOICE|TEXT_ENTRY)\/ws$/.exec(url.pathname);
     if (roomWs || queueWs) {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
-      const raw = ticketFrom(req, url);
-      const t = raw ? await verifyToken<Ticket>(env.TICKET_SECRET, raw, Date.now()) : null;
-      if (!t) return new Response('invalid ticket', { status: 401 });
-      const headers = new Headers(req.headers);
+      const raw = ticketFrom(req);
+      const now = Date.now();
+      const signed = raw ? await verifyToken<{ exp: number }>(env.TICKET_SECRET, raw, now).catch(() => null) : null;
+      if (!signed) return new Response('invalid ticket', { status: 401 });
+      const target: TicketTarget = roomWs
+        ? { kind: 'ROOM', roomId: roomWs[1]! }
+        : { kind: 'QUEUE', answerMode: queueWs![1] as 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' };
+      const check = checkTicketClaims(signed, target, now);
+      if (!check.ok)
+        return new Response(`ticket rejected: ${check.reason}`, {
+          status: check.reason === 'WRONG_TARGET' ? 403 : 401,
+        });
+      const t = check.claims;
+      // only the claims travel on; the raw ticket (and the client's protocol header) stop here
+      const headers = new Headers();
+      headers.set('Upgrade', 'websocket');
+      if ((req.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').some((value) => value.trim() === 'ka.v1'))
+        headers.set('Sec-WebSocket-Protocol', 'ka.v1');
       headers.set('X-KA-User', t.sub);
-      headers.set('X-KA-Nickname', t.nickname);
+      headers.set('X-KA-Nickname', encodeURIComponent(JSON.stringify(t.nickname)));
+      headers.set('X-KA-Jti', t.jti);
+      headers.set('X-KA-Iat', String(t.iat));
+      headers.set('X-KA-Exp', String(t.exp));
+      headers.set('X-KA-Sid', t.sid);
+      headers.set('X-KA-Lid', t.lid);
       if (roomWs) {
-        if (t.kind !== 'ROOM' || t.ref !== roomWs[1])
-          return new Response('ticket not valid for this room', { status: 403 });
         const stub = env.ROOMS.get(env.ROOMS.idFromName(roomWs[1]!));
         return stub.fetch(new Request('https://room/ws', { headers }));
       }
-      if (t.kind !== 'QUEUE' || t.answerMode !== queueWs![1] || typeof t.rating !== 'number' || !t.seasonId)
-        return new Response('ticket not valid for this queue', { status: 403 });
       headers.set('X-KA-Mode', t.answerMode);
       headers.set('X-KA-Rating', String(t.rating));
-      headers.set('X-KA-Season', t.seasonId);
+      headers.set('X-KA-Season', String(t.seasonId));
+      headers.set('X-KA-Release', String(t.releaseId));
       const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName(t.answerMode));
       return stub.fetch(new Request('https://mm/ws', { headers }));
     }
 
-    const init = /^\/internal\/rooms\/([0-9a-f-]{36})\/init$/.exec(url.pathname);
-    if (init && req.method === 'POST') {
+    const internal = INTERNAL.exec(url.pathname);
+    if (internal && req.method === 'POST') {
       const body = await req.text();
       const ok = await verifySignedRequest(
         env.SERVICE_SIGNING_SECRET,
@@ -72,10 +82,17 @@ export default {
         Date.now(),
       );
       if (!ok) return new Response('invalid signature', { status: 401 });
-      const input = JSON.parse(body) as Record<string, unknown>;
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(init[1]!));
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(internal[1]!));
+      const action = internal[2]!;
+      if (action === 'init') {
+        const input = JSON.parse(body) as Record<string, unknown>;
+        return stub.fetch(
+          new Request('https://room/init', { method: 'POST', body: JSON.stringify({ ...input, kind: 'ROOM' }) }),
+        );
+      }
+      const { userId, lockId } = JSON.parse(body) as { userId: string; lockId?: string };
       return stub.fetch(
-        new Request('https://room/init', { method: 'POST', body: JSON.stringify({ ...input, kind: 'ROOM' }) }),
+        new Request(`https://room/${action}`, { method: 'POST', body: JSON.stringify({ userId, lockId }) }),
       );
     }
     return new Response('not found', { status: 404 });
