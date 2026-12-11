@@ -63,7 +63,8 @@ export function buildManifest(cms, release) {
                 canonical: v.canonical,
                 aliases: v.aliases ?? [],
                 negatives: v.negatives ?? [],
-                profile: v.profile ?? 'default-v1',
+                // no profile → the ruleset default (text.defaultProfile override, else the schema default)
+                profile: v.profile ?? cms.cfg?.text?.defaultProfile ?? 'default-v1',
                 categoryLabel: v.category_label || undefined,
                 lengthHint: v.length_hint || undefined,
               }),

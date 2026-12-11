@@ -22,7 +22,8 @@ const TextKeyZ = z.strictObject({
   canonical: z.string().min(1).max(64),
   aliases: z.array(z.string().min(1).max(64)).max(30),
   negatives: z.array(z.string().min(1).max(64)).max(50),
-  profile: z.string(),
+  /** Omitted → the release ruleset's text.defaultProfile (KI-CFG-09). Stored resolved, so judging never guesses. */
+  profile: z.string().optional(),
   categoryLabel: z.string().max(20).optional(),
   lengthHint: z
     .strictObject({
@@ -264,14 +265,16 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
       } else {
         if (!v.text) errors.push(`variant ${v.variantId}: TEXT_ENTRY needs a reviewed answer key`);
         else {
-          if (config && !config.text.allowedProfiles.includes(v.text.profile))
-            errors.push(`variant ${v.variantId}: profile ${v.text.profile} not allowed`);
+          const profile = effectiveProfile(v.text, config);
+          if (!profile) errors.push(`variant ${v.variantId}: no profile and no valid ruleset default`);
+          else if (config && !config.text.allowedProfiles.includes(profile))
+            errors.push(`variant ${v.variantId}: profile ${profile} not allowed`);
           else {
             for (const issue of validateAnswerKey({
               canonical: v.text.canonical,
               aliases: v.text.aliases,
               negatives: v.text.negatives,
-              profileId: v.text.profile,
+              profileId: profile,
             })) {
               errors.push(`variant ${v.variantId}: ${issue.code} (${issue.value})`);
             }
@@ -355,9 +358,28 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
  * Hash of everything that defines a question version's content. Review dates, reviewer and validity windows are
  * excluded: they are per-release facts (release_variants) so a re-review does not need a new version.
  */
-export async function questionContentHash(q: Manifest['questions'][number]): Promise<string> {
+export async function questionContentHash(
+  q: Manifest['questions'][number],
+  config?: Pick<GameConfig, 'text'> | null,
+): Promise<string> {
   const { verifiedAt: _v, reviewer: _r, validFrom: _f, validTo: _t, ...content } = q;
-  return sha256(canonicalJson(content));
+  // hash the profile that will actually judge answers, so "omitted" and "explicit default" are the same content and a
+  // ruleset that changes text.defaultProfile cannot silently re-judge an already published version
+  const resolved = {
+    ...content,
+    variants: content.variants.map((v) =>
+      v.text ? { ...v, text: { ...v.text, profile: effectiveProfile(v.text, config ?? null) } } : v,
+    ),
+  };
+  return sha256(canonicalJson(resolved));
+}
+
+/** The normalization profile a text variant is judged with: its own, else the ruleset's text.defaultProfile. */
+export function effectiveProfile(
+  text: { profile?: string | undefined },
+  config: Pick<GameConfig, 'text'> | null,
+): string | undefined {
+  return text.profile ?? config?.text.defaultProfile;
 }
 
 async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, poolGate: 'enforce' | 'warn') {
@@ -374,7 +396,7 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
   for (const q of m.questions) {
     // Immutable versions are shared across releases. The id must stand for exactly one content: a known id with
     // different content (an edit that kept its id) is refused, and a new id may not reuse another version's children.
-    const contentHash = await questionContentHash(q);
+    const contentHash = await questionContentHash(q, config);
     const [existing] = await tx<
       { question_id: string; version: number; fact_family_id: string; content_hash: string | null }[]
     >`
@@ -427,7 +449,7 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
       for (const v of q.variants) {
         await tx`INSERT INTO content.answer_variants (variant_id, question_version_id, prompt_version_id, answer_mode, difficulty, ranked_eligible, canonical_answer, normalization_profile, category_label, length_hint_kind, length_min, length_max)
                  VALUES (${v.variantId}, ${q.questionVersionId}, ${v.promptVersionId}, ${v.answerMode}, ${v.difficulty}, ${v.rankedEligible},
-                         ${v.text?.canonical ?? null}, ${v.text?.profile ?? null}, ${v.text?.categoryLabel ?? null}, ${v.text?.lengthHint?.kind ?? null},
+                         ${v.text?.canonical ?? null}, ${v.text ? effectiveProfile(v.text, config)! : null}, ${v.text?.categoryLabel ?? null}, ${v.text?.lengthHint?.kind ?? null},
                          ${v.text?.lengthHint?.min ?? null}, ${v.text?.lengthHint?.max ?? null})`;
         for (const o of v.options ?? [])
           await tx`INSERT INTO content.variant_options (variant_id, option_id, text, is_correct) VALUES (${v.variantId}, ${o.id}, ${o.text}, ${o.correct})`;

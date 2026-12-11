@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256 } from '@ka/shared';
-import { syntheticPublishBody } from '../src/dev/synthetic';
+import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
 import { SECRETS, setup, signedCall, type Harness } from './helpers';
 
@@ -191,5 +191,61 @@ describe('question version identity', () => {
     await expect(
       h.api`UPDATE content.question_versions SET explanation = 'x' WHERE question_version_id = ${oldQv}`,
     ).rejects.toThrow(/immutable/);
+  });
+});
+
+describe('text.defaultProfile (KI-CFG-09)', () => {
+  const PSEED = 'profile-seed';
+  const withProfile = async (releaseId: string, seq: number, expectedActive: string, profile: string | undefined) => {
+    const b = await syntheticPublishBody(
+      { releaseId, seq, seed: PSEED, config: { ...TEST_CONFIG_LAYER, text: { defaultProfile: 'strict-v1' } } },
+      { expectedActive },
+    );
+    for (const q of b.manifest.questions)
+      for (const v of q.variants) {
+        const t = (v as { text?: { profile?: string } }).text;
+        if (!t) continue;
+        if (profile === undefined) delete t.profile;
+        else t.profile = profile;
+      }
+    return rehash(b);
+  };
+  let txVariant: string;
+
+  it('a text variant without a profile is stored with the ruleset default', async () => {
+    const b = await withProfile('r-prof-1', 20, await active(), undefined);
+    txVariant = b.manifest.questions[0]!.variants.find((v) => v.answerMode === 'TEXT_ENTRY')!.variantId;
+    const r = await publish(b);
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    const [row] = await h.admin<{ normalization_profile: string }[]>`
+      SELECT normalization_profile FROM content.answer_variants WHERE variant_id = ${txVariant}`;
+    expect(row!.normalization_profile).toBe('strict-v1');
+  });
+
+  it('the same content with the default written out is the same version', async () => {
+    const r = await publish(await withProfile('r-prof-2', 21, 'r-prof-1', 'strict-v1'));
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+  });
+
+  it('the same ids judged with another profile are refused as different content', async () => {
+    const r = await publish(await withProfile('r-prof-3', 22, 'r-prof-2', 'default-v1'));
+    expect(r.body.error?.code).toBe('CONFLICT');
+    expect(await active()).toBe('r-prof-2');
+  });
+
+  it('a ruleset whose default profile is not allowed is rejected', async () => {
+    const b = await syntheticPublishBody(
+      {
+        releaseId: 'r-prof-4',
+        seq: 23,
+        seed: PSEED,
+        config: { ...TEST_CONFIG_LAYER, text: { defaultProfile: 'strict-v1', allowedProfiles: ['default-v1'] } },
+      },
+      { expectedActive: 'r-prof-2' },
+    );
+    const r = await publish(b);
+    expect(r.body.error?.code).toBe('VALIDATION_FAILED');
+    expect(JSON.stringify(r.body.error?.details)).toMatch(/defaultProfile must be one of allowedProfiles/);
+    clearConfigCache();
   });
 });

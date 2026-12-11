@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 234 keys in 23 groups; 213 statically read; 21 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -205,7 +205,7 @@ Summary: 234 keys in 23 groups; 212 statically read; 22 not read (known gaps). S
 | `pool.mediaWeights.TEXT_ENTRY.IMAGE_TEXT` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `text.maxScalars` | `64` | integer 1…64 | ka_config#text | Content | new ruleset/board version | server: matcher.ts, judge.ts, matches.ts | READ |
 | `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server: matcher.ts, judge.ts, matches.ts | READ |
-| `text.defaultProfile` | `"default-v1"` | string | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-09) |
+| `text.defaultProfile` | `"default-v1"` | string | ka_config#text | Content | new ruleset/board version | server: releases.ts | READ |
 | `text.allowedProfiles` | `["default-v1","strict-v1","nfc-loose-v1"]` | array len 1…∞ of string | ka_config#text | Content | new ruleset/board version | server: judge.ts, matches.ts, releases.ts | READ |
 | `text.hints.categoryLabel` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx | READ |
 | `text.hints.lengthHint` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx | READ |

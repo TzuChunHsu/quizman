@@ -92,6 +92,28 @@ test('every playable field changes the version id; review metadata does not', ()
   assert.equal(q.verifiedAt, '2026-12-01T00:00:00.000Z');
 });
 
+test('a text variant without a profile takes the ruleset default (KI-CFG-09)', () => {
+  const c = cms();
+  c.variants.push({
+    id: 'v2',
+    question: Q,
+    prompt: 'p1',
+    answer_mode: 'TEXT_ENTRY',
+    difficulty: 'EASY',
+    ranked_eligible: false,
+    canonical: '玉山',
+  });
+  const text = (cms_) =>
+    buildManifest(cms_, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions[0].variants.find(
+      (v) => v.answerMode === 'TEXT_ENTRY',
+    ).text;
+  assert.equal(text(c).profile, 'default-v1');
+  c.cfg = { text: { defaultProfile: 'strict-v1' } };
+  assert.equal(text(c).profile, 'strict-v1');
+  c.variants[1].profile = 'nfc-loose-v1';
+  assert.equal(text(c).profile, 'nfc-loose-v1');
+});
+
 test('draft questions are excluded', () => {
   const c = cms();
   c.questions[0].status = 'draft';

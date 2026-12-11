@@ -41,7 +41,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   },
   { key: 'pool.minStatsN', issue: 'KI-CFG-07', reason: 'No answer-rate statistics are shown to players yet.' },
   { key: 'pool.mediaWeights.', issue: 'KI-CFG-08', reason: 'Selection does not weight TEXT/IMAGE/IMAGE_TEXT prompts.' },
-  { key: 'text.defaultProfile', issue: 'KI-CFG-09', reason: "Variants without a profile fall back to 'default-v1'." },
   {
     key: 'text.hints.firstCharInPractice',
     issue: 'KI-CFG-10',

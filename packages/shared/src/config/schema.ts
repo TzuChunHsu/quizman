@@ -321,18 +321,23 @@ export const PoolSchema = z
     }
   });
 
-export const TextSchema = z.strictObject({
-  maxScalars: int(1, 64),
-  maxBytes: int(4, 256),
-  defaultProfile: z.string().refine((p) => p in PROFILES, 'unknown profile'),
-  allowedProfiles: z.array(z.string().refine((p) => p in PROFILES, 'unknown profile')).min(1),
-  hints: z.strictObject({
-    categoryLabel: z.boolean(),
-    lengthHint: z.boolean(),
-    firstCharInPractice: z.boolean(),
-    firstCharInRanked: z.literal(false),
-  }),
-});
+export const TextSchema = z
+  .strictObject({
+    maxScalars: int(1, 64),
+    maxBytes: int(4, 256),
+    defaultProfile: z.string().refine((p) => p in PROFILES, 'unknown profile'),
+    allowedProfiles: z.array(z.string().refine((p) => p in PROFILES, 'unknown profile')).min(1),
+    hints: z.strictObject({
+      categoryLabel: z.boolean(),
+      lengthHint: z.boolean(),
+      firstCharInPractice: z.boolean(),
+      firstCharInRanked: z.literal(false),
+    }),
+  })
+  .refine((t) => t.allowedProfiles.includes(t.defaultProfile), {
+    message: 'defaultProfile must be one of allowedProfiles',
+    path: ['defaultProfile'],
+  });
 
 export const ShopSchema = z.strictObject({ quoteTtlMs: ms(15, 120) });
 
