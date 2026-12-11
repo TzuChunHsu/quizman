@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG } from '@ka/shared';
+import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchmakerDO } from './matchmaker-do';
 import { emptyQueue, enqueue, type QueueTicket } from './matchmaker-core';
@@ -146,6 +146,21 @@ describe('ranked handoff', () => {
       ),
     );
     for (const socket of sockets) expect(socket.close).toHaveBeenCalledWith(4003, 'queue closed');
+  });
+
+  it('closes a queue socket with 1009 on a frame over the inbound limit or a binary frame (T04-10)', async () => {
+    const { create, sockets, tx } = fixture('release-frame-size');
+    const mm = create();
+    const ping = JSON.stringify({ v: 1, type: 'PING', requestId: 'queue-ping-xx', payload: { clientTime: 1 } });
+    const padded = (n: number) => `${' '.repeat(n - ping.length)}${ping}`;
+    await mm.webSocketMessage(sockets[0] as unknown as WebSocket, padded(WS_MAX_INBOUND_BYTES));
+    expect(sockets[0]!.close).not.toHaveBeenCalled();
+    await mm.webSocketMessage(sockets[0] as unknown as WebSocket, padded(WS_MAX_INBOUND_BYTES + 1));
+    expect(sockets[0]!.close).toHaveBeenCalledWith(1009, 'invalid frame');
+    await mm.webSocketMessage(sockets[1] as unknown as WebSocket, new ArrayBuffer(16));
+    expect(sockets[1]!.close).toHaveBeenCalledWith(1009, 'invalid frame');
+    // a refused frame changes nothing in the queue
+    expect(tx.setAlarm).not.toHaveBeenCalled();
   });
 
   it('delivers to the remaining player when the other socket closes during handoff', async () => {

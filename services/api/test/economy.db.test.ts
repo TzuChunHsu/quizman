@@ -438,6 +438,55 @@ describe('daily caps and the Taipei day (B14 cross-midnight)', () => {
       h.clock.t = saved;
     }
   });
+
+  it('concurrent exchanges on both sides of Taipei midnight give exactly one cap per day (T02B-05)', async () => {
+    const saved = h.clock.t;
+    try {
+      const userId = uid();
+      h.clock.t = Date.parse('2026-12-20T15:59:58.000Z'); // 23:59:58 on 12/20 in Taipei
+      let tok = await token(h, userId, { expInS: 86_400 });
+      await call(h, 'GET', '/v1/me', { token: tok });
+      await grantCoins(userId, 10_000);
+      const quotes = async (n: number) =>
+        Promise.all(
+          Array.from({ length: n }, () =>
+            call(h, 'POST', '/v1/credits/exchange-quotes', { token: tok, body: { offerId: 'credit-coins-100' } }),
+          ),
+        );
+      const useAll = (qs: Awaited<ReturnType<typeof quotes>>) =>
+        Promise.all(
+          qs.map((q) =>
+            call(h, 'POST', '/v1/credits/exchanges', {
+              token: tok,
+              body: { quoteId: q.body.data.quoteId },
+              idem: idemKey('mn'),
+            }),
+          ),
+        );
+      const before = await quotes(20);
+      const late = await quotes(20); // asked for on 12/20, used after midnight
+      expect((await useAll(before)).filter((r) => r.status === 200)).toHaveLength(5);
+      h.clock.t = Date.parse('2026-12-20T16:00:01.000Z'); // 00:00:01 on 12/21 in Taipei
+      tok = await token(h, userId, { expInS: 86_400 });
+      const after = await useAll(late);
+      expect(after.filter((r) => r.status === 200)).toHaveLength(5);
+      expect(
+        after.filter((r) => r.status !== 200).every((r) => ['DAILY_LIMIT', 'CONFLICT'].includes(r.body.error!.code)),
+      ).toBe(true);
+      const days = await h.admin<{ day_key: string; n: number }[]>`
+        SELECT day_key, count(*)::int AS n FROM economy.credit_exchanges WHERE user_id = ${userId}
+        GROUP BY day_key ORDER BY day_key`;
+      expect(days).toEqual([
+        { day_key: '2026-12-20', n: 5 },
+        { day_key: '2026-12-21', n: 5 },
+      ]);
+      const me = await call(h, 'GET', '/v1/me', { token: tok });
+      expect(me.body.data.wallet.coins).toBe(10_000 - 1_000);
+      await ledgerInvariant();
+    } finally {
+      h.clock.t = saved;
+    }
+  });
 });
 
 describe('IDOR on value-moving endpoints (B14)', () => {

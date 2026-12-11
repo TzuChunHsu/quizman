@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG } from '@ka/shared';
+import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { RealtimeEnv } from './api-client';
 import { createRoomState, join, type RoomState } from './room-core';
@@ -172,6 +172,39 @@ describe('durable room transitions', () => {
     expect(c.frames).toEqual([]);
     expect(c.state().players[B]).toMatchObject({ connected: true, ready: false });
     await room.webSocketMessage(c.current, ready);
+    expect(c.state().players[B]!.ready).toBe(true);
+  });
+
+  it('refuses a frame one byte over the inbound limit, counting bytes rather than characters (T04-10)', async () => {
+    const c = roomHarness();
+    const room = c.object();
+    const sent: { type: string; payload: { code?: string; message?: string } }[] = [];
+    const ws = {
+      deserializeAttachment: () => ({ userId: B, connectionId: 'current' }),
+      send: (raw: string) => sent.push(JSON.parse(raw)),
+      close: () => undefined,
+    } as unknown as WebSocket;
+    const before = structuredClone(c.state());
+    // A READY frame padded with spaces to exactly the limit is read; one more byte is refused unread.
+    const pad = (n: number) => ready.replace('{"v"', `${' '.repeat(n - ready.length)}{"v"`);
+    await room.webSocketMessage(ws, pad(WS_MAX_INBOUND_BYTES + 1));
+    // 2,731 three-byte characters are under the limit in characters but over it in bytes
+    const cjk = JSON.stringify({
+      v: 1,
+      type: 'PING',
+      requestId: 'big-ping-xx',
+      payload: { clientTime: 1, x: '題'.repeat(2_731) },
+    });
+    expect(cjk.length).toBeLessThan(WS_MAX_INBOUND_BYTES);
+    await room.webSocketMessage(ws, cjk);
+    await room.webSocketMessage(ws, new Uint8Array(WS_MAX_INBOUND_BYTES + 1).buffer);
+    expect(sent.map((m) => [m.type, m.payload.code, m.payload.message])).toEqual(
+      Array(3).fill(['ERROR', 'VALIDATION_FAILED', 'message too large']),
+    );
+    expect(c.state()).toEqual(before);
+    expect(c.frames).toEqual([]);
+
+    await room.webSocketMessage(ws, pad(WS_MAX_INBOUND_BYTES));
     expect(c.state().players[B]!.ready).toBe(true);
   });
 

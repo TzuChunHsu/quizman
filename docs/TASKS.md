@@ -31,20 +31,20 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T01 — Foundation
 
-| ID     | Status         | Notes                                                                                                                                                                                                                                |
-| ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T01-01 | Partial        | pnpm workspace, TS strict, ESLint/Prettier, lockfiles, `AGENTS.md`. Repository is private (verified 2026-12-10, KI-SEC-03)                                                                                                           |
-| T01-02 | Partial        | Android emulator dev build ran (Codex); no physical device or iOS build                                                                                                                                                              |
-| T01-03 | Partial        | Hono + zod contracts, request id, error envelope, health, validation 4xx; staging smoke needs an account                                                                                                                             |
-| T01-04 | Partial        | Migrations, private schemas, RLS/GRANT, runtime vs migrator roles, rebuild from empty (`seed:dev`); staging Supabase needs an account                                                                                                |
-| T01-05 | Owner/External | Hyperdrive + Taiwan latency POC needs Cloudflare + hosted Postgres                                                                                                                                                                   |
-| T01-06 | Partial        | Directus compose with its own Postgres, digest-pinned; CMS has no game DB credential. Access/Tunnel, MFA, backup/restore drill not done                                                                                              |
-| T01-07 | Partial        | One-question release E2E: approval → signed publish → validate → CAS activate → replay (`reports/e2e-publish.txt`); API tests cover wrong hash, out-of-order, rollback. Staging run outstanding                                      |
-| T01-08 | Partial        | CI (lint, typecheck, tests, DB tests, coverage, gitleaks, OSV), Dependabot. Branch protection, staging manual deploy and prod approval need repo/account settings                                                                    |
-| T01-09 | Partial        | Signed media URLs implemented and tested at API level; R2 buckets, upload signing and MIME/size checks need an account                                                                                                               |
-| T01-10 | Owner/External | Native OAuth/IAP SDK spike on devices, associated domains, sandbox accounts                                                                                                                                                          |
-| T01-11 | Partial        | Admin actions: trusted actor from `ops.staff`, approvals, scope, audit (tests); CMS → API forwarding in hook. Break-glass drill outstanding                                                                                          |
-| T01-12 | Partial        | Config schema/registry/defaults, public DTO, dry-run validate, unknown/out-of-range rejected (tests). Runs store the release + config hash they started with; a dedicated "change a timer, old run unchanged" test is still to write |
+| ID     | Status         | Notes                                                                                                                                                                                                                            |
+| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T01-01 | Partial        | pnpm workspace, TS strict, ESLint/Prettier, lockfiles, `AGENTS.md`. Repository is private (verified 2026-12-10, KI-SEC-03)                                                                                                       |
+| T01-02 | Partial        | Android emulator dev build ran (Codex); no physical device or iOS build                                                                                                                                                          |
+| T01-03 | Partial        | Hono + zod contracts, request id, error envelope, health, validation 4xx; staging smoke needs an account                                                                                                                         |
+| T01-04 | Partial        | Migrations, private schemas, RLS/GRANT, runtime vs migrator roles, rebuild from empty (`seed:dev`); staging Supabase needs an account                                                                                            |
+| T01-05 | Owner/External | Hyperdrive + Taiwan latency POC needs Cloudflare + hosted Postgres                                                                                                                                                               |
+| T01-06 | Partial        | Directus compose with its own Postgres, digest-pinned; CMS has no game DB credential. Access/Tunnel, MFA, backup/restore drill not done                                                                                          |
+| T01-07 | Partial        | One-question release E2E: approval → signed publish → validate → CAS activate → replay (`reports/e2e-publish.txt`); API tests cover wrong hash, out-of-order, rollback. Staging run outstanding                                  |
+| T01-08 | Partial        | CI (lint, typecheck, tests, DB tests, coverage, gitleaks, OSV), Dependabot. Branch protection, staging manual deploy and prod approval need repo/account settings                                                                |
+| T01-09 | Partial        | Signed media URLs implemented and tested at API level; R2 buckets, upload signing and MIME/size checks need an account                                                                                                           |
+| T01-10 | Owner/External | Native OAuth/IAP SDK spike on devices, associated domains, sandbox accounts                                                                                                                                                      |
+| T01-11 | Partial        | Admin actions: trusted actor from `ops.staff`, approvals, scope, audit (tests); CMS → API forwarding in hook. Break-glass drill outstanding                                                                                      |
+| T01-12 | Done (local)   | Config schema/registry/defaults, public DTO, dry-run validate, unknown/out-of-range rejected. `config-change.db`: a new release with a shorter timer leaves a started run on its own timer and timeout; new runs use the new one |
 
 ## T02-A — Content / Directus
 
@@ -54,7 +54,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                                                    |
 | T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)                                        |
 | T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                                                |
-| T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age ignored (KI-REV-07)                                                            |
+| T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age enforced; quotas only at planning (KI-REV-07)                                  |
 | T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                                                      |
 | T02A-07 | Not started    | P1                                                                                                                                                                                |
 | T02A-08 | Partial        | Config rows per group (JSON override), server-side validation, key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01)                          |
@@ -62,46 +62,46 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T02-B — Identity, economy & ops
 
-| ID      | Status      | Notes                                                                                                                            |
-| ------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| T02B-01 | Partial     | JWT via JWKS tested; Google/Apple/Facebook buttons with PKCE exist but were never run against providers or on devices            |
-| T02B-02 | Partial     | Profiles, nickname rules, guest limits, upgrade without wallet merge                                                             |
-| T02B-03 | Built       | Wallets/ledger/entitlements, integer amounts, unique sources; concurrency tests                                                  |
-| T02B-04 | Partial     | Idempotency store tested; header only on value-changing routes (KI-REV-04, ADR 0014)                                             |
-| T02B-05 | Partial     | Settlement contract, Taipei day keys (boundary unit test), audit/outbox; no DB cross-midnight concurrency test                   |
-| T02B-06 | Partial     | Projection outbox + CMS pull with cursor and tombstones; ban via approved admin action                                           |
-| T02B-07 | Not started | P1 by design (no route)                                                                                                          |
-| T02B-08 | Partial     | Free vs reserve credits, refund debt, daily reservations, day keys done; "source lots" for coins/gems not separated by paid/free |
+| ID      | Status       | Notes                                                                                                                              |
+| ------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| T02B-01 | Partial      | JWT via JWKS tested; Google/Apple/Facebook buttons with PKCE exist but were never run against providers or on devices              |
+| T02B-02 | Partial      | Profiles, nickname rules, guest limits, upgrade without wallet merge                                                               |
+| T02B-03 | Built        | Wallets/ledger/entitlements, integer amounts, unique sources; concurrency tests                                                    |
+| T02B-04 | Partial      | Idempotency store tested; header only on value-changing routes (KI-REV-04, ADR 0014)                                               |
+| T02B-05 | Done (local) | Settlement contract, Taipei day keys, audit/outbox; `economy.db` concurrent exchanges either side of midnight give one cap per day |
+| T02B-06 | Partial      | Projection outbox + CMS pull with cursor and tombstones; ban via approved admin action                                             |
+| T02B-07 | Not started  | P1 by design (no route)                                                                                                            |
+| T02B-08 | Partial      | Free vs reserve credits, refund debt, daily reservations, day keys done; "source lots" for coins/gems not separated by paid/free   |
 
 ## T03 — Single player
 
-| ID     | Status  | Notes                                                                                                                  |
-| ------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| T03-01 | Built   | Engine + golden tests                                                                                                  |
-| T03-02 | Partial | REST run lifecycle, revision, deadlines, nonce/ids, row locks, IDOR test                                               |
-| T03-03 | Partial | Campus-theme screens; current UI not run on a device                                                                   |
-| T03-04 | Partial | First clear / 3-star, XP, PB, single settlement; finished-run reload lacks reward breakdown (KI-REV-06)                |
-| T03-05 | Built   | Revive 30/60 gems, 120 s window, atomic, race-tested                                                                   |
-| T03-06 | Partial | Checkpoints every 3 levels, 3/day / 300 cap, auto-credit; cross-day DB test missing                                    |
-| T03-07 | Built   | Timeouts, idle sweep, one active run, pool exhaustion                                                                  |
-| T03-08 | Partial | Fever badge, haptics, loading/error states; no audio assets (KI-UX-04)                                                 |
-| T03-09 | Built   | XP curve, milestones, 60-level / 4 h caps, topic versioned results                                                     |
-| T03-10 | Partial | Settings incl. text size; reduce motion applied to the exam stamp; no tutorial (KI-UX-01); no device accessibility run |
+| ID     | Status       | Notes                                                                                                                  |
+| ------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| T03-01 | Built        | Engine + golden tests                                                                                                  |
+| T03-02 | Partial      | REST run lifecycle, revision, deadlines, nonce/ids, row locks, IDOR test                                               |
+| T03-03 | Partial      | Campus-theme screens; current UI not run on a device                                                                   |
+| T03-04 | Partial      | First clear / 3-star, XP, PB, single settlement; reload shows the stored breakdown (KI-REV-06 fixed)                   |
+| T03-05 | Built        | Revive 30/60 gems, 120 s window, atomic, race-tested                                                                   |
+| T03-06 | Done (local) | Checkpoints every 3 levels, 3/day / 300 cap, auto-credit; `solo.db` cross-day and replay test                          |
+| T03-07 | Built        | Timeouts, idle sweep, one active run, pool exhaustion                                                                  |
+| T03-08 | Partial      | Fever badge, haptics, loading/error states; no audio assets (KI-UX-04)                                                 |
+| T03-09 | Built        | XP curve, milestones, 60-level / 4 h caps, topic versioned results                                                     |
+| T03-10 | Partial      | Settings incl. text size; reduce motion applied to the exam stamp; no tutorial (KI-UX-01); no device accessibility run |
 
 ## T04 — Rooms & realtime
 
-| ID     | Status  | Notes                                                                                                                                                                           |
-| ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T04-01 | Built   | WS schemas, 30 s tickets (`WS_TICKET_TTL_MS`; plan said 60 s, Owner to confirm), 6-char codes, hashed invite secret, rate limits                                                |
-| T04-02 | Built   | RoomDO state machine, 2–12, ready/start, settings lock, host transfer, TTL                                                                                                      |
-| T04-03 | Defect  | Hibernation, checkpoints, alarms; state reloaded after wake (KI-EMU-02); update forwarded before durable save (KI-REV-03)                                                       |
-| T04-04 | Built   | Shared start, QUESTION/ACK/LOCKED/REVEAL, first valid answer, no early key                                                                                                      |
-| T04-05 | Partial | Settlement inbox, unique match id, retry with canonical hash; dead-letter alerting needs monitoring                                                                             |
-| T04-06 | Partial | Lobby UI, share link, `/r/:code` page + AASA/assetlinks; real Universal/App Links need domain + builds                                                                          |
-| T04-07 | Partial | Session-bound room and queue ticket renewal, room snapshots, and durable reconnect state implemented in the Phase 2 proposal. Device and staged eviction evidence remains open. |
-| T04-08 | Built   | Friend reward rules, valid-match ratio, 50/day cap, rematch limit                                                                                                               |
-| T04-09 | Built   | 6 emotes, cooldown, cap, block/report, per-player mute in the lobby                                                                                                             |
-| T04-10 | Partial | High-entropy invite token, TTL, socket replacement on reconnect, payload limits                                                                                                 |
+| ID     | Status  | Notes                                                                                                                                                                                                                      |
+| ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T04-01 | Built   | WS schemas, 30 s tickets (`WS_TICKET_TTL_MS`; plan said 60 s, Owner to confirm), 6-char codes, hashed invite secret, rate limits                                                                                           |
+| T04-02 | Built   | RoomDO state machine, 2–12, ready/start, settings lock, host transfer, TTL                                                                                                                                                 |
+| T04-03 | Defect  | Hibernation, checkpoints, alarms; state reloaded after wake (KI-EMU-02); update forwarded before durable save (KI-REV-03)                                                                                                  |
+| T04-04 | Built   | Shared start, QUESTION/ACK/LOCKED/REVEAL, first valid answer, no early key                                                                                                                                                 |
+| T04-05 | Partial | Settlement inbox, unique match id, retry with canonical hash; dead-letter alerting needs monitoring                                                                                                                        |
+| T04-06 | Partial | Lobby UI, share link, `/r/:code` page + AASA/assetlinks; real Universal/App Links need domain + builds                                                                                                                     |
+| T04-07 | Partial | Session-bound room and queue ticket renewal, room snapshots, and durable reconnect state implemented in the Phase 2 proposal. Device and staged eviction evidence remains open.                                            |
+| T04-08 | Built   | Friend reward rules, valid-match ratio, 50/day cap, rematch limit                                                                                                                                                          |
+| T04-09 | Built   | 6 emotes, cooldown, cap, block/report, per-player mute in the lobby                                                                                                                                                        |
+| T04-10 | Partial | Invite token, TTL, socket replacement, 8 KiB inbound limit (tested in room and queue); 12-player downstream cost measured in `downstream.test` (≤ 65 KB per player per match). Lock notices are not batched; staging check |
 
 ## T05 — Ranked
 
@@ -118,15 +118,15 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 ## T06 — Shop & live ops
 
-| ID     | Status  | Notes                                                                                                      |
-| ------ | ------- | ---------------------------------------------------------------------------------------------------------- |
-| T06-01 | Built   | Items, price versions, quotes, inventory, equipment                                                        |
-| T06-02 | Partial | Atomic purchase; test uses 20 concurrent purchases, the plan asks for 100                                  |
-| T06-03 | Partial | Shop, revive sheet, 再來一局 with real cost and balance; device review outstanding                         |
-| T06-04 | Partial | Cosmetic art assets; server only sends resource ids                                                        |
-| T06-05 | Partial | Shop/config publish via CMS; projections with stale cursor and tombstones                                  |
-| T06-06 | Built   | Request → approve → execute, limits, audit, idempotency                                                    |
-| T06-07 | Built   | Flags (purchases, ranked, revive, emotes, rooms, maintenance…); in-flight behaviour tested for kill switch |
+| ID     | Status       | Notes                                                                                                      |
+| ------ | ------------ | ---------------------------------------------------------------------------------------------------------- |
+| T06-01 | Built        | Items, price versions, quotes, inventory, equipment                                                        |
+| T06-02 | Done (local) | Atomic purchase; `economy.db` 100 concurrent purchases → one order, one charge                             |
+| T06-03 | Partial      | Shop, revive sheet, 再來一局 with real cost and balance; device review outstanding                         |
+| T06-04 | Partial      | Cosmetic art assets; server only sends resource ids                                                        |
+| T06-05 | Partial      | Shop/config publish via CMS; projections with stale cursor and tombstones                                  |
+| T06-06 | Built        | Request → approve → execute, limits, audit, idempotency                                                    |
+| T06-07 | Built        | Flags (purchases, ranked, revive, emotes, rooms, maintenance…); in-flight behaviour tested for kill switch |
 
 ## T07 — IAP, account & compliance
 
@@ -183,11 +183,12 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 2. KI-REV-03 server side: persist room state before forwarding updates, and the terminal state with settlement.
    Verify reconnect and staged hibernation with real devices.
 3. ~~KI-REV-01 publication version identity, with a two-release regression test.~~ Done (ADR 0017).
-4. KI-REV-05 refund-before-purchase ordering; official offer-code entry in the app.
-5. KI-REV-07 / KI-CFG-06 readiness and candidate filters (quotas, validity window, verification age).
-6. KI-REV-06 reward breakdown on finished-run reload; KI-REV-08 credit policy effective time and pending grants.
-7. Tests the plan asks for: 100 concurrent purchases (T06-02), cross-midnight counters (T02B-05, T03-06), "change a
-   timer, old run unchanged" (T01-12), pool shortage charges nothing (T03-V13-01), WS frame size (T04-10).
+4. ~~KI-REV-05 refund-before-purchase ordering~~ Done (0011); official offer-code entry in the app.
+5. KI-REV-07 readiness quotas (validity window and verification age done, 0009 and 0017).
+6. ~~KI-REV-06 reward breakdown on reload~~ Done (0010); KI-REV-08 pending grants (effective time done).
+7. ~~Tests the plan asks for: 100 concurrent purchases (T06-02), cross-midnight counters (T02B-05, T03-06), "change a
+   timer, old run unchanged" (T01-12), pool shortage charges nothing (T03-V13-01), WS frame size (T04-10).~~ Done
+   2026-12-11; T04-10 still needs a staging run.
 8. Directus `origin` field and loader that creates drafts only (KI-QB-01); typed config forms (KI-CMS-01).
 9. Guest tutorial (KI-UX-01) and the remaining KI-CFG keys.
 10. After Owner sign-off only: merge `proposal/v15-room-rules` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.

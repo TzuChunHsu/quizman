@@ -5,6 +5,7 @@
 import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDeletions, pruneEphemeral, TYPED_ANSWER_RETENTION_DAYS } from '../src/jobs/tasks';
+import { awardCheckpoint } from '../src/services/rewards';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -202,6 +203,78 @@ describe('solo classic', () => {
     expect(c.status, JSON.stringify(c.body.error)).toBe(200);
     const after = await call(h, 'GET', '/v1/credits', { token: tok });
     expect(after.body.data.free).toBe(before.body.data.free + 1);
+  });
+
+  it('a pool shortage between quote and start charges nothing and leaves no run (T03-V13-01)', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    const body = { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty: 'EASY' };
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', { token: tok, body });
+    expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+    const before = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+    // every question of the topic is revoked after the quote was given
+    const revoked = await h.admin<{ question_id: string }[]>`
+      INSERT INTO content.revoked_questions (question_id, reason, revoked_by)
+      SELECT DISTINCT rv.question_id, 'test shortage', 'test'
+      FROM content.release_topic_variants tv
+      JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
+      WHERE tv.topic_id = ${topicId}
+      ON CONFLICT DO NOTHING
+      RETURNING question_id`;
+    expect(revoked.length).toBeGreaterThan(0);
+    try {
+      const r = await call(h, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: idemKey('short'),
+      });
+      expect(r.body.error?.code).toBe('POOL_UNAVAILABLE');
+      const after = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+      expect([after.free, after.reserve]).toEqual([before.free, before.reserve]);
+      const [row] = await h.admin<{ runs: number; spends: number; used: number }[]>`
+        SELECT (SELECT count(*)::int FROM game.solo_runs WHERE user_id = ${user}) AS runs,
+               (SELECT count(*)::int FROM economy.entry_spends WHERE user_id = ${user}) AS spends,
+               (SELECT count(*)::int FROM economy.entry_quotes WHERE user_id = ${user} AND used_at IS NOT NULL) AS used`;
+      expect(row).toEqual({ runs: 0, spends: 0, used: 0 });
+    } finally {
+      await h.admin`DELETE FROM content.revoked_questions WHERE question_id = ANY(${revoked.map((x) => x.question_id)}::uuid[])`;
+    }
+  });
+
+  it('a checkpoint counts on the Taipei day it is reached: capped at 23:59, paid again after midnight (T03-06)', async () => {
+    const user = uid();
+    await call(h, 'GET', '/v1/me', { token: await token(h, user) });
+    const cfg = DEFAULT_CONFIG;
+    const runId = uid();
+    const breakdown = { base: 20, noDamage: 10, combo: 0, fast: 0, raw: 30 };
+    const award = (index: number, iso: string) =>
+      h.admin.begin((tx) => awardCheckpoint(tx as never, cfg, user, runId, index, breakdown, Date.parse(iso)));
+    const before = '2026-12-20T15:59:00.000Z'; // 23:59 on 12/20 in Taipei
+    const after = '2026-12-20T16:00:30.000Z'; // 00:00:30 on 12/21
+    const day1 = dayKey(Date.parse(before), cfg.global.rewardTimezone);
+    expect(day1).toBe('2026-12-20');
+    // the run started on 12/20 and the player already used today's milestone chests
+    await h.admin`INSERT INTO economy.daily_counters (user_id, day_key, counter, value)
+      VALUES (${user}, ${day1}, 'chests', ${cfg.rewards.dailyChests})`;
+    const capped = await award(1, before);
+    expect(capped.awarded).toBe(0);
+    const next = await award(2, after);
+    expect(next).toMatchObject({ awarded: 30, replayed: false });
+    // replaying a checkpoint on the new day never pays twice or moves it to another day
+    expect(await award(2, '2026-12-21T03:00:00.000Z')).toEqual({ awarded: 30, replayed: true });
+    const rows = await h.admin<{ checkpoint_index: number; awarded: number; day_key: string }[]>`
+      SELECT checkpoint_index, awarded, day_key FROM economy.chest_awards WHERE run_id = ${runId} ORDER BY checkpoint_index`;
+    expect(rows).toEqual([
+      { checkpoint_index: 1, awarded: 0, day_key: '2026-12-20' },
+      { checkpoint_index: 2, awarded: 30, day_key: '2026-12-21' },
+    ]);
+    const counters = await h.admin<{ day_key: string; counter: string; value: number }[]>`
+      SELECT day_key, counter, value::int AS value FROM economy.daily_counters WHERE user_id = ${user} ORDER BY day_key, counter`;
+    expect(counters.filter((c) => c.value > 0)).toEqual([
+      { day_key: '2026-12-20', counter: 'chests', value: cfg.rewards.dailyChests + 1 },
+      { day_key: '2026-12-21', counter: 'chest_coins', value: 30 },
+      { day_key: '2026-12-21', counter: 'chests', value: 1 },
+    ]);
   });
 
   // guests and formal Classic (Owner policy C, 2026-12-11): test/guest-policy.db.test.ts
