@@ -157,3 +157,73 @@ it('records expiration once and refuses tickets that still name the abandoned lo
     { from_state: 'MATCHMAKING', to_state: 'ABANDONED' },
   ]);
 });
+
+// B09: concurrent entry from several devices and activities never leaves two activities or a stuck lock.
+it('lets exactly one of many concurrent room / queue / solo entries win, from any device', async () => {
+  const userId = uid();
+  const [{ topic_id: topicId } = { topic_id: '' }] = await h.admin<{ topic_id: string }[]>`
+    SELECT topic_id FROM content.release_topics LIMIT 1`;
+  const sessions = Array.from({ length: 4 }, () => uid());
+  const bearers = await Promise.all(sessions.map((s) => token(h, userId, { sessionId: s })));
+  await call(h, 'GET', '/v1/me', { token: bearers[0]! });
+  const quote = await call(h, 'POST', '/v1/solo/entry-quotes', {
+    token: bearers[0]!,
+    body: { mode: 'CLASSIC', answerMode },
+  });
+  expect(quote.status, JSON.stringify(quote.body.error)).toBe(201);
+  const attempts = bearers.flatMap((bearer, i) => [
+    call(h, 'POST', '/v1/matchmaking/tickets', { token: bearer, body: { answerMode } }),
+    call(h, 'POST', '/v1/rooms', {
+      token: bearer,
+      body: {
+        answerMode,
+        topicIds: [topicId],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 4,
+      },
+    }),
+    ...(i === 0
+      ? [
+          call(h, 'POST', '/v1/solo/runs', {
+            token: bearer,
+            body: { quoteId: quote.body.data.quoteId },
+            idem: `race-${userId}`,
+          }),
+        ]
+      : []),
+  ]);
+  const results = await Promise.all(attempts);
+  const won = results.filter((r) => r.status === 201);
+  expect(won).toHaveLength(1);
+  for (const r of results.filter((x) => x.status !== 201))
+    expect(['CONFLICT', 'ACTIVE_RUN_EXISTS', 'ACTIVITY_LOCKED']).toContain(r.body.error?.code);
+  const locks = await h.admin<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.activity_reservations
+    WHERE user_id = ${userId} AND state IN ('LOBBY', 'MATCHMAKING', 'IN_MATCH', 'DISCONNECTED')`;
+  const runs = await h.admin<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.solo_runs WHERE user_id = ${userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
+  expect(locks[0]!.n + runs[0]!.n).toBe(1);
+});
+
+it('hands a queue over to another device after the first one leaves, and an expired lock never sticks', async () => {
+  const userId = uid();
+  const a = await queue(userId, uid());
+  const otherSession = uid();
+  const blocked = await call(h, 'POST', '/v1/matchmaking/tickets', {
+    token: await token(h, userId, { sessionId: otherSession }),
+    body: { answerMode },
+  });
+  expect(blocked.body.error?.code).toBe('CONFLICT');
+  expect((await call(h, 'DELETE', '/v1/matchmaking', { token: a.bearer })).status).toBe(200);
+  const b = await queue(userId, otherSession);
+  expect(b.claims.lid).not.toBe(a.claims.lid);
+  expect(b.claims.sid).toBe(otherSession);
+
+  // the device disappears without leaving: once the lease passes, the reaper frees the player
+  h.clock.advance(10 * 60_000);
+  await expireReservationsAndRooms(h.api, h.clock.now());
+  const c = await queue(userId, uid());
+  expect(c.claims.lid).not.toBe(b.claims.lid);
+});
