@@ -10,6 +10,8 @@ import { accessToken } from './supabase';
 import type { ApiEnvelope } from './types';
 import { resourceErrorText } from './remote-config.logic';
 import { useDisplay } from '../state/display';
+import { useUpdateGate } from '../state/update-gate';
+import { gateFromError } from './service-gate.logic';
 
 export class ApiError extends Error {
   constructor(
@@ -69,6 +71,13 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
           await new Promise((r) => setTimeout(r, 400 * (i + 1)));
           continue;
         }
+        if (json.error.code === 'CLIENT_TOO_OLD')
+          useUpdateGate.getState().set(
+            gateFromError(json.error.code, json.error.details, {
+              version: APP_CONFIG.appVersion,
+              protocol: APP_CONFIG.protocol,
+            }),
+          );
         throw new ApiError(json.error.code, json.error.message, res.status, json.error.details);
       }
       return json.data as T;

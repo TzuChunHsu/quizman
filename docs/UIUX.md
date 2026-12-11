@@ -8,6 +8,15 @@ tokens, components) is in [UI_DESIGN.md](UI_DESIGN.md).
 [IMPLEMENTATION_AUDIT.md §7.1](IMPLEMENTATION_AUDIT.md#71-android-emulator-walkthrough-2026-12-10). No
 physical-device run, no Owner-approved wireframes or clickable prototype (T00-06), no accessibility audit yet. Device cases are in [DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
 
+## Update gate (NEW-UI-13)
+
+When the published config's `minClientVersion` or `minProtocol` is above the build, or any request answers
+`CLIENT_TOO_OLD`, the app covers every screen with 請更新 App, naming the current and required versions and pointing to
+App Store or Google Play. It has no store link yet, because store listings do not exist (OWNER_SETUP_REQUIRED). Only a
+new build clears it. Maintenance stays a banner on 首頁 plus the `MAINTENANCE` error text with retry, because during
+maintenance the server refuses starting games and feature actions with `MAINTENANCE` while reads keep working. FAQ, support tickets, reports, terms and privacy pages wait for Owner
+text (KNOWN_ISSUES).
+
 ## Screen map
 
 | Route                  | Screen                                                                                                                                                          | States handled                             |

@@ -4,12 +4,17 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { Body, Title } from '../src/components/ui';
 import { api } from '../src/lib/api';
+import { APP_CONFIG } from '../src/lib/config';
+import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
 import { supabase } from '../src/lib/supabase';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
+import { useUpdateGate } from '../src/state/update-gate';
 import { colors } from '../src/theme';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry: 1 } } });
@@ -32,7 +37,12 @@ function AuthGate() {
   // display labels (resource names, answer-mode labels) come from the published config, not the bundle
   useEffect(() => {
     api<{ config: unknown }>('/v1/config', { auth: false })
-      .then((r) => setDisplay(r.config))
+      .then((r) => {
+        setDisplay(r.config);
+        useUpdateGate
+          .getState()
+          .set(gateFromConfig(r.config, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
+      })
       .catch(() => undefined); // keep the bundled v1.5 defaults
   }, [setDisplay]);
 
@@ -56,6 +66,32 @@ function AuthGate() {
   }, [signedIn, segments, router]);
 
   return null;
+}
+
+/** NEW-UI-13: a too-old app gets one clear screen instead of failing request by request. */
+function UpdateGateScreen() {
+  const gate = useUpdateGate((x) => x.gate);
+  if (!gate) return null;
+  const t = gateText(gate);
+  return (
+    <View
+      accessibilityViewIsModal
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: colors.paper,
+        justifyContent: 'center',
+        padding: 32,
+        gap: 12,
+      }}
+    >
+      <Title>{t.title}</Title>
+      <Body>{t.body}</Body>
+    </View>
+  );
 }
 
 export default function RootLayout() {
@@ -91,6 +127,7 @@ export default function RootLayout() {
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
           </Stack>
+          <UpdateGateScreen />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
