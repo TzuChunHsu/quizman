@@ -49,10 +49,11 @@
 | `pnpm test:db`                             | 10 個檔案、81 通過（基準 44）                                                             |
 | `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）          |
 | `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                |
+| `node scripts/smoke-game.mjs`（本機整套）  | 通過：單人經典與主題、好友房重連、兩種排位都結算（`reports/smoke-2026-12-11-linux.md`）   |
 | mobile `tsc --noEmit` / `vitest run`       | 通過 / 40 通過（基準 32）                                                                 |
 | Directus `ka-publish` node tests           | 7 通過（基準 4）                                                                          |
 
-沒有執行：`pnpm simulate`、`scripts/smoke-game.mjs`（需要 Docker 版完整環境）、任何實機或雲端測試。
+沒有執行：任何實機或雲端測試、Directus 後台的發布端對端（`e2e-publish.mjs`，需要 Docker）。`pnpm simulate` 已重跑，結果與 `reports/simulation.md` 相同。
 
 ## 工作包狀態
 
