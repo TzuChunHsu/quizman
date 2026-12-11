@@ -62,11 +62,13 @@ export function assertActive(p: ProfileRow, now: number) {
 }
 
 /**
- * Guest policy C (Owner 2026-12-11, docs/GUEST_POLICY.md): guests may start formal Classic runs, both answer modes.
- * Topic Challenge for guests is an open Owner decision, so it stays registered-only.
+ * Guest policy (Owner 2026-12-11, docs/GUEST_POLICY.md): guests may start formal Classic and Topic Challenge runs, both
+ * answer modes, paying play credits and keeping stars, XP, achievements and free rewards like any player. Ranked
+ * play is a separate route that stays registered-only.
  */
+const GUEST_SOLO_MODES = new Set(['CLASSIC', 'TOPIC']);
 export function assertSoloModeAllowed(p: ProfileRow, mode: string) {
-  if (p.is_guest && mode !== 'CLASSIC')
+  if (p.is_guest && !GUEST_SOLO_MODES.has(mode))
     throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to play this mode');
 }
 

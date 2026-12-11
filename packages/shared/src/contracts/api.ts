@@ -210,7 +210,8 @@ export type AdminActionReq = z.infer<typeof AdminActionReqZ>;
 
 // ---------------------------------------------------------------- official mailbox (NEW-MAIL-*)
 export const MAIL_KINDS = ['NOTICE', 'EVENT_REWARD', 'MAINTENANCE_COMPENSATION'] as const;
-export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'USER_LIST', 'NOTICE_ALL'] as const;
+/** ALL_PLAYERS includes eligible guests (guest policy rule 5, 2026-12-11); ALL_REGISTERED stays registered-only. */
+export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'ALL_PLAYERS', 'USER_LIST', 'NOTICE_ALL'] as const;
 /** Hard per-player limits on one campaign's attachments; ADMIN_POLICIES.mail_publish sets the approvals below them. */
 export const MAIL_LIMITS = { coins: 5000, credits: 20, recipients: 5000 } as const;
 

@@ -1,12 +1,14 @@
 /**
  * Guest policy C (Owner addendum 2026-12-11 §1, docs/GUEST_POLICY.md) against real PostgreSQL:
  * guests play the real Classic mode with the normal entry charge, XP, stats and rewards, keep progress under the
- * same id when they link an account, and stay locked out of purchases, ranked, Topic Challenge (open decision),
- * credit exchange (open decision) and every official leaderboard.
+ * same id when they link an account, play Topic Challenge, exchange and spend 好寶寶貼紙 and change outfits (Owner
+ * decisions 2026-12-11), and stay locked out of 滿分考卷, top-ups, store offers, ranked and every official leaderboard.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { networkKey } from '../src/lib/ratelimit';
 import { GUEST_RUNS_PER_ADDRESS_PER_HOUR } from '../src/routes/player';
+import { newId } from '../src/lib/ids';
+import { credit } from '../src/services/wallet';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -123,29 +125,69 @@ describe('guest policy C: real Classic', () => {
     expect(next.status).toBe(404);
   });
 
-  it('keeps purchases, ranked, Topic Challenge and credit exchange locked', async () => {
-    const tok = await token(h, uid(), { guest: true });
-    const refused = async (method: string, path: string, body: unknown, idem?: string) =>
-      (await call(h, method, path, { token: tok, body, ...(idem ? { idem } : {}) })).body.error?.code;
-    expect(
-      await refused('POST', '/v1/solo/entry-quotes', {
-        mode: 'TOPIC',
-        answerMode: 'MULTIPLE_CHOICE',
-        topicId,
-        difficulty: 'EASY',
+  it('opens Topic Challenge, 好寶寶貼紙 exchange, the coin shop and outfits to guests (Owner, 2026-12-11)', async () => {
+    const user = uid();
+    const tok = await token(h, user, { guest: true });
+    const topic = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', topicId, difficulty: 'EASY' },
+    });
+    expect(topic.status, JSON.stringify(topic.body.error)).toBe(201);
+    expect(topic.body.data.cost).toBe(1);
+
+    const credits = await call(h, 'GET', '/v1/credits', { token: tok });
+    expect(credits.body.data.exchangeOffers.map((o: { id: string }) => o.id)).toEqual(['credit-coins-100']);
+
+    await h.admin.begin((tx) =>
+      credit(tx as never, user, 'coins', 1_000, {
+        sourceType: 'TEST_GRANT',
+        sourceId: newId(),
+        transactionGroup: newId(),
       }),
-    ).toBe('GUEST_NOT_ALLOWED');
+    );
+    const xq = await call(h, 'POST', '/v1/credits/exchange-quotes', {
+      token: tok,
+      body: { offerId: 'credit-coins-100' },
+    });
+    expect(xq.status, JSON.stringify(xq.body.error)).toBe(201);
+    const xe = await call(h, 'POST', '/v1/credits/exchanges', {
+      token: tok,
+      body: { quoteId: xq.body.data.quoteId },
+      idem: idemKey('xchg'),
+    });
+    expect(xe.status, JSON.stringify(xe.body.error)).toBe(200);
+
+    const shop = await call(h, 'GET', '/v1/shop', { token: tok });
+    expect(shop.body.data.gemPacks).toEqual([]);
+    expect(shop.body.data.officialOffers).toEqual([]);
+    const sq = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'frame_chalk' } });
+    expect(sq.status, JSON.stringify(sq.body.error)).toBe(201);
+    const buy = await call(h, 'POST', '/v1/shop/purchases', {
+      token: tok,
+      body: { quoteId: sq.body.data.quoteId },
+      idem: idemKey('buy'),
+    });
+    expect(buy.status, JSON.stringify(buy.body.error)).toBe(200);
+    const eq = await call(h, 'POST', '/v1/me/equipment', {
+      token: tok,
+      body: { slot: 'frame', itemId: 'frame_chalk' },
+    });
+    expect(eq.status, JSON.stringify(eq.body.error)).toBe(200);
+    const me = (await call(h, 'GET', '/v1/me', { token: tok })).body.data;
+    expect(me.wallet.coins).toBe(1_000 - 100 - 300);
+  });
+
+  it('keeps ranked, 滿分考卷, top-ups and store offers behind a linked account', async () => {
+    const tok = await token(h, uid(), { guest: true });
+    const refused = async (method: string, path: string, body: unknown) =>
+      (await call(h, method, path, { token: tok, body })).body.error?.code;
     expect(await refused('POST', '/v1/shop/quotes', { itemId: 'title_scholar' })).toBe('GUEST_NOT_ALLOWED');
-    expect(await refused('POST', '/v1/credits/exchange-quotes', { offerId: 'credit-coins-100' })).toBe(
+    expect(await refused('POST', '/v1/credits/exchange-quotes', { offerId: 'credit-gems-10' })).toBe(
       'GUEST_NOT_ALLOWED',
     );
     expect(await refused('POST', '/v1/matchmaking/tickets', { answerMode: 'MULTIPLE_CHOICE' })).toBe(
       'GUEST_NOT_ALLOWED',
     );
-    const credits = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(credits.status).toBe(200);
-    expect(credits.body.data.free).toBe(5);
-    expect(credits.body.data.exchangeOffers).toEqual([]); // open decision: no offers shown to guests
   });
 
   it('a guest best never appears on the official board; the same id appears once linked, without a second grant', async () => {

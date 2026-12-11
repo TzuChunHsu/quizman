@@ -64,6 +64,11 @@ export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
  * (hashed, never stored raw; no device fingerprint). One office or school network stays well under it.
  */
 export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
+/**
+ * Guest policy rule 5 (2026-12-11): guests may claim eligible official rewards, so their claims are also limited per
+ * network address. Eligibility itself (account and a finished run before the cutoff) is checked in services/mail.ts.
+ */
+export const GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR = 30;
 
 type C = Context<AppEnv>;
 
@@ -186,9 +191,17 @@ export function playerRoutes() {
     return ok(c, await d.sql.begin((tx) => mail.markAllRead(tx, c.get('profile'), d.now())));
   });
 
+  const guestClaimLimit = async (c: C) => {
+    if (!c.get('profile').is_guest) return;
+    const net = await networkKey(c.req.header('CF-Connecting-IP'));
+    const d = c.get('deps');
+    if (net) await rateLimit(d.sql, net, 'guest.mail', GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR, 3_600_000, d.now());
+  };
+
   r.post('/me/mail/claim-all', async (c) => {
     const config = await mailConfig(c);
     assertFlag(config, 'officialMail');
+    await guestClaimLimit(c);
     return idem(c, 'mail.claim-all', {}, async (tx) => ({
       body: await mail.claimAll(tx, config, c.get('profile'), c.get('deps').now()),
     }));
@@ -211,6 +224,7 @@ export function playerRoutes() {
     const config = await mailConfig(c);
     assertFlag(config, 'officialMail');
     const id = idParam(c, 'mailId');
+    await guestClaimLimit(c);
     return idem(c, 'mail.claim', { mailId: id }, async (tx) => ({
       body: await mail.claimMail(tx, config, c.get('profile'), id, c.get('deps').now()),
     }));
@@ -305,7 +319,6 @@ export function playerRoutes() {
 
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const { releaseId } = await loadActiveConfig(d.sql, d.now());
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
@@ -412,28 +425,37 @@ export function playerRoutes() {
     await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
     return ok(c, {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
-      // spending free currency on credits is an open guest-policy question, so guests see no offers yet
-      exchangeOffers: config.flags.creditExchange && !guest ? config.credits.exchangeOffers : [],
+      // guests see the 好寶寶貼紙 offers only (guest policy rule 2, 2026-12-11)
+      exchangeOffers: config.flags.creditExchange
+        ? config.credits.exchangeOffers.filter((o) => !guest || o.currency === 'coins')
+        : [],
     });
   });
 
   r.post('/credits/exchange-quotes', async (c) => {
     const req = await body(c, CreditQuoteReqZ);
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
     assertFlag(active.config, 'creditExchange');
+    await ensureGuestEconomy(d.sql, active.config, c.get('profile'), now);
     return ok(
       c,
-      await exchangeQuote(d.sql, active.config, active.configHash, c.get('user').userId, req.offerId, now),
+      await exchangeQuote(
+        d.sql,
+        active.config,
+        active.configHash,
+        c.get('user').userId,
+        req.offerId,
+        now,
+        c.get('profile').is_guest,
+      ),
       201,
     );
   });
 
   r.post('/credits/exchanges', async (c) => {
     const req = await body(c, CreditExchangeReqZ);
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
@@ -456,25 +478,37 @@ export function playerRoutes() {
       : [];
     return ok(c, {
       purchasesEnabled: active.config.flags.purchases,
-      items: await listShop(d.sql, active.releaseId, c.get('profile').is_guest ? null : c.get('user').userId, now),
-      gemPacks: active.config.flags.purchases ? skus : [],
-      officialOffers: offers,
+      items: await listShop(d.sql, active.releaseId, c.get('user').userId, now),
+      // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 好寶寶貼紙
+      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? skus : [],
+      officialOffers: c.get('profile').is_guest ? [] : offers,
     });
   });
 
   r.post('/shop/quotes', async (c) => {
     const req = await body(c, ShopQuoteReqZ);
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
     assertFlag(active.config, 'purchases');
-    return ok(c, await quote(d.sql, active.config, active.releaseId, c.get('user').userId, req.itemId, now), 201);
+    await ensureGuestEconomy(d.sql, active.config, c.get('profile'), now);
+    return ok(
+      c,
+      await quote(
+        d.sql,
+        active.config,
+        active.releaseId,
+        c.get('user').userId,
+        req.itemId,
+        now,
+        c.get('profile').is_guest,
+      ),
+      201,
+    );
   });
 
   r.post('/shop/purchases', async (c) => {
     const req = await body(c, ShopPurchaseReqZ);
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });

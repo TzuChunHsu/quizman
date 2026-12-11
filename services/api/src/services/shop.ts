@@ -57,12 +57,23 @@ export async function listShop(sql: Sql, releaseId: string, userId: string | nul
     }));
 }
 
-export async function quote(sql: Sql, cfg: GameConfig, releaseId: string, userId: string, itemId: string, now: number) {
+export async function quote(
+  sql: Sql,
+  cfg: GameConfig,
+  releaseId: string,
+  userId: string,
+  itemId: string,
+  now: number,
+  guest = false,
+) {
   const [i] = await sql<
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${releaseId} AND item_id = ${itemId}`;
   if (!i || i.is_default || !available(i, now) || !i.price || !i.currency)
     throw new ApiError('NOT_FOUND', 'item not for sale');
+  // guests buy with 好寶寶貼紙 only (guest policy rule 2); the quote binds the currency, so the purchase cannot switch
+  if (guest && i.currency !== 'coins')
+    throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to use 滿分考卷');
   const [own] = await sql`SELECT 1 FROM economy.inventory WHERE user_id = ${userId} AND item_id = ${itemId}`;
   if (own) throw new ApiError('ALREADY_OWNED', 'you already own this item');
   const quoteId = newId();
