@@ -58,6 +58,15 @@ describe('config contract (T01-12)', () => {
     expect(() => validateStoredConfig(noCredits)).toThrow(/credits/);
   });
 
+  it('a flag added later stays off for releases stored before it, and is on by default for new ones', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as unknown as { flags: Record<string, unknown> };
+    delete old.flags.officialMail;
+    expect(() => validateConfig(old)).toThrow(/officialMail/);
+    expect(validateStoredConfig(old).flags.officialMail).toBe(false);
+    expect(resolveConfig(undefined).flags.officialMail).toBe(true);
+    expect(resolveConfig({ flags: { officialMail: false } }).flags.officialMail).toBe(false);
+  });
+
   it('retired §19.7 keys are refused, not ignored', () => {
     expect(() => validateConfig({ ...DEFAULT_CONFIG, arcade_animation: true })).toThrow(/retired/);
   });

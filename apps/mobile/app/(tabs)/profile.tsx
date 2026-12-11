@@ -58,7 +58,8 @@ export default function Profile() {
       <SectionTitle>查詢</SectionTitle>
       <View>
         <MenuGroup>
-          <MenuRow first icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
+          <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
+          <MenuRow icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
           <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
           <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
           <MenuRow icon="store" label="收藏與造型" onPress={() => router.push('/shop')} />

@@ -70,6 +70,7 @@ export function PlayerHud({
   resources,
   onPressPlayer,
   note,
+  trailing,
 }: {
   nickname: string;
   level: number;
@@ -78,28 +79,33 @@ export function PlayerHud({
   resources: HudResource[];
   onPressPlayer?: () => void;
   note?: ReactNode;
+  /** a small control at the right of the player row (the mailbox envelope) */
+  trailing?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.hud, { paddingTop: insets.top + space.sm }]}>
-      <Pressable
-        onPress={onPressPlayer}
-        disabled={!onPressPlayer}
-        accessibilityRole="button"
-        accessibilityLabel={`${nickname}，等級 ${level}，${xpLabel}，查看個人頁`}
-        style={styles.hudPlayer}
-      >
-        <AvatarRing level={level} size={52} />
-        <View style={{ flex: 1, gap: 5 }}>
-          <Display size={font.lead} color={palette.white} numberOfLines={1}>
-            {nickname}
-          </Display>
-          <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
-          <Text style={styles.hudXp} numberOfLines={1}>
-            {xpLabel}
-          </Text>
-        </View>
-      </Pressable>
+      <View style={styles.hudTop}>
+        <Pressable
+          onPress={onPressPlayer}
+          disabled={!onPressPlayer}
+          accessibilityRole="button"
+          accessibilityLabel={`${nickname}，等級 ${level}，${xpLabel}，查看個人頁`}
+          style={[styles.hudPlayer, { flex: 1 }]}
+        >
+          <AvatarRing level={level} size={52} />
+          <View style={{ flex: 1, gap: 5 }}>
+            <Display size={font.lead} color={palette.white} numberOfLines={1}>
+              {nickname}
+            </Display>
+            <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
+            <Text style={styles.hudXp} numberOfLines={1}>
+              {xpLabel}
+            </Text>
+          </View>
+        </Pressable>
+        {trailing}
+      </View>
       {resources.length > 0 ? (
         <View style={styles.hudRow}>
           {resources.map((r) => (
@@ -109,6 +115,36 @@ export function PlayerHud({
       ) : null}
       {note}
     </View>
+  );
+}
+
+/** A round icon button on the navy HUD with an optional red count badge (the mailbox envelope). */
+export function HudIconButton({
+  icon,
+  label,
+  badge,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  badge: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `${label}，${badge} 則新訊息` : label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.hudIconButton, pressed && { opacity: 0.7 }]}
+    >
+      <Icon name={icon} size={26} color={palette.white} />
+      {badge ? (
+        <View style={styles.hudBadge}>
+          <Text style={styles.hudBadgeText}>{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -580,7 +616,31 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.sheet,
     borderBottomRightRadius: radius.sheet,
   },
+  hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   hudPlayer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hudIconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  hudBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 0,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: palette.buzzer,
+    borderWidth: 2,
+    borderColor: palette.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hudBadgeText: { color: palette.white, fontSize: 11, fontWeight: '900' },
   hudXp: { color: palette.navySoft, fontSize: font.caption },
   hudRow: { flexDirection: 'row', gap: space.sm },
   hudCounter: {

@@ -26,7 +26,9 @@ runtime role `ka_api`.
   `question_exposures`, `topic_progress`, `topic_rewards`, `personal_bests`, `level_claims`, `seasons`, `ratings`,
   `rating_history`, `matches`, `match_players`, `match_plans`, `activity_reservations` (one active activity per user),
   `rooms` (code unique, invite hash, invite link expiry `invite_expires_at` ≤ `expires_at`), `reports`, `blocks`; `player_stats`, `stat_events`, `player_awards`
-  (server-side statistics, achievements and milestones, migration 0013, see [PLAYER_STATISTICS.md](PLAYER_STATISTICS.md)).
+  (server-side statistics, achievements and milestones, migration 0013, see [PLAYER_STATISTICS.md](PLAYER_STATISTICS.md));
+  `mail_campaigns`, `mail_recipients`, `mail_state` (official mailbox, migration 0020, see
+  [OFFICIAL_MAIL.md](OFFICIAL_MAIL.md); a published campaign can only be cancelled, enforced by a trigger).
 - **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
   `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,

@@ -1,0 +1,345 @@
+/**
+ * Official mailbox (NEW-MAIL-01..06, migration 0020). Campaigns are written as drafts by the CMS, published only
+ * through the admin action mail_publish (request → approval → execute → audit), and shown to players lazily.
+ *
+ * Money rules:
+ * - Attachments are 好寶寶貼紙 (coins) through wallet.credit and 愛的小手 (play credits) through grantCredits. Never gems.
+ * - One claim per player per campaign: the mail_state row is locked, and both ledgers dedupe on
+ *   (MAIL_REWARD, per-player source id), so even a lost response or a second device cannot pay twice.
+ * - Credits over the caps wait in economy.pending_entitlements (the same rule as every other credit grant).
+ * - Guests can read NOTICE_ALL mail but never receive attachments (guest policy C keeps admin-sent value for
+ *   registered players until the Owner decides otherwise, docs/GUEST_POLICY.md).
+ */
+import type { Sql, TxSql } from '@ka/db';
+import { ApiError, MAIL_LIMITS, type GameConfig, type MailDraft, type MailItemDto } from '@ka/shared';
+import { newId } from '../lib/ids';
+import { grantCredits, policyFrom } from './credits';
+import type { ProfileRow } from './profiles';
+import { credit, ensureWallets } from './wallet';
+
+export const MAIL_SOURCE = 'MAIL_REWARD';
+export const MAIL_PAGE = 100;
+
+type Kind = MailItemDto['kind'];
+interface Row {
+  campaign_id: string;
+  kind: Kind;
+  title: string;
+  body: string;
+  coins: number;
+  credits: number;
+  starts_at: Date | null;
+  published_at: Date;
+  expires_at: Date | null;
+  read_at: Date | null;
+  claimed_at: Date | null;
+  claim_result: unknown;
+}
+
+/** Per-player source id: economy.pending_entitlements is unique on (source_type, source_id) across all players. */
+const sourceId = (campaignId: string, userId: string) => `${campaignId}:${userId}`;
+
+// ---------------------------------------------------------------- CMS drafts
+
+export async function upsertDraft(sql: Sql, d: MailDraft) {
+  const [staff] = await sql`SELECT 1 FROM ops.staff WHERE user_id = ${d.editedBy}::uuid AND active`;
+  if (!staff) throw new ApiError('FORBIDDEN', 'not an active staff member');
+  return sql.begin(async (tx) => {
+    const [cur] = await tx<{ status: string; revision: number }[]>`
+      SELECT status, revision FROM game.mail_campaigns WHERE campaign_id = ${d.campaignId} FOR UPDATE`;
+    if (cur && cur.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${cur.status}; make a new one`);
+    const ts = (v: string | null) => (v ? new Date(v) : null);
+    if (cur) {
+      await tx`
+        UPDATE game.mail_campaigns SET kind = ${d.kind}, title = ${d.title}, body = ${d.body}, coins = ${d.coins},
+          credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
+          starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
+        WHERE campaign_id = ${d.campaignId}`;
+      await tx`DELETE FROM game.mail_recipients WHERE campaign_id = ${d.campaignId}`;
+    } else {
+      await tx`
+        INSERT INTO game.mail_campaigns (campaign_id, kind, title, body, coins, credits, audience, audience_cutoff, starts_at, expires_at, created_by)
+        VALUES (${d.campaignId}, ${d.kind}, ${d.title}, ${d.body}, ${d.coins}, ${d.credits}, ${d.audience},
+                ${ts(d.audienceCutoff)}, ${ts(d.startsAt)}, ${ts(d.expiresAt)}, ${d.editedBy})`;
+    }
+    const ids = [...new Set(d.recipients)];
+    if (ids.length) {
+      const found = await tx<{ user_id: string; is_guest: boolean }[]>`
+        SELECT user_id, is_guest FROM game.profiles WHERE user_id = ANY(${ids}::uuid[]) AND deleted_at IS NULL`;
+      if (found.length !== ids.length) throw new ApiError('VALIDATION_FAILED', 'some recipients are not players');
+      if (found.some((f) => f.is_guest) && (d.coins > 0 || d.credits > 0))
+        throw new ApiError('GUEST_NOT_ALLOWED', 'guests cannot receive mail attachments (GUEST_POLICY.md)');
+      await tx`INSERT INTO game.mail_recipients (campaign_id, user_id) SELECT ${d.campaignId}::uuid, unnest(${ids}::uuid[])`;
+    }
+    const [row] = await tx<{ revision: number }[]>`
+      SELECT revision FROM game.mail_campaigns WHERE campaign_id = ${d.campaignId}`;
+    return { campaignId: d.campaignId, status: 'DRAFT', revision: row!.revision, recipients: ids.length };
+  });
+}
+
+// ---------------------------------------------------------------- admin actions (called from admin.ts)
+
+export interface MailPublishParams extends Record<string, string | number | boolean> {
+  revision: number;
+  coins: number;
+  credits: number;
+  audience: string;
+  recipients: number;
+}
+
+/** The facts approvers sign off on, read from the draft by the server — never taken from the request form. */
+export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promise<MailPublishParams> {
+  const [c] = await sql<{ status: string; revision: number; coins: number; credits: number; audience: string }[]>`
+    SELECT status, revision, coins, credits, audience FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+  if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
+  if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
+  const [{ n } = { n: 0 }] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.mail_recipients WHERE campaign_id = ${campaignId}::uuid`;
+  return { revision: c.revision, coins: c.coins, credits: c.credits, audience: c.audience, recipients: n };
+}
+
+/**
+ * Approvals for mail_publish, from the server-read facts. Any mail goes out to real players, so even a notice needs a
+ * second person; small targeted compensation needs one approver, anything sent to every player with value needs two.
+ */
+export function mailApprovals(p: Record<string, unknown>): number {
+  const coins = Number(p.coins ?? 0);
+  const credits = Number(p.credits ?? 0);
+  if (coins > MAIL_LIMITS.coins || credits > MAIL_LIMITS.credits)
+    throw new ApiError('VALIDATION_FAILED', 'attachment over the hard limit');
+  const reward = coins > 0 || credits > 0;
+  if (!reward) return 1;
+  if (p.audience === 'USER_LIST' && Number(p.recipients ?? 0) <= 50 && coins <= 500 && credits <= 3) return 1;
+  return 2;
+}
+
+export async function executePublish(
+  tx: TxSql,
+  campaignId: string,
+  approved: Record<string, unknown>,
+  requestId: string,
+  now: number,
+) {
+  const [c] = await tx<{ status: string; revision: number; expires_at: Date | null }[]>`
+    SELECT status, revision, expires_at FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
+  if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
+  if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
+  // an edit between request and approval would send something nobody approved
+  if (c.revision !== Number(approved.revision))
+    throw new ApiError('CONFLICT', 'draft changed after the publish request; request again');
+  if (c.expires_at && c.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'campaign has already expired');
+  await tx`UPDATE game.mail_campaigns SET status = 'PUBLISHED', publish_request = ${requestId}, published_at = ${new Date(now)},
+             audience_cutoff = coalesce(audience_cutoff, ${new Date(now)})
+           WHERE campaign_id = ${campaignId}::uuid`;
+  return { campaignId, status: 'PUBLISHED', revision: c.revision };
+}
+
+/** Cancelling hides the mail and stops new claims; rewards already claimed stay (they are in the ledgers). */
+export async function executeCancel(tx: TxSql, campaignId: string, now: number) {
+  const [c] = await tx<{ status: string }[]>`
+    SELECT status FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
+  if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
+  if (c.status === 'CANCELLED') return { campaignId, status: 'CANCELLED', claimed: await claimedCount(tx, campaignId) };
+  if (c.status === 'DRAFT') {
+    // a draft never reached anyone; it still needs publish_request to leave DRAFT, so record the cancel there
+    throw new ApiError('INVALID_STATE', 'campaign is still a draft; delete it in the CMS instead');
+  }
+  await tx`UPDATE game.mail_campaigns SET status = 'CANCELLED', cancelled_at = ${new Date(now)} WHERE campaign_id = ${campaignId}::uuid`;
+  return { campaignId, status: 'CANCELLED', claimed: await claimedCount(tx, campaignId) };
+}
+
+async function claimedCount(tx: TxSql, campaignId: string) {
+  const [{ n } = { n: 0 }] = await tx<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM game.mail_state WHERE campaign_id = ${campaignId}::uuid AND claimed_at IS NOT NULL`;
+  return n;
+}
+
+/** CMS status view of one campaign (counts only, no player ids). */
+export async function campaignStats(sql: Sql, campaignId: string) {
+  const [c] = await sql<{ status: string; revision: number; published_at: Date | null }[]>`
+    SELECT status, revision, published_at FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+  if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
+  const [s] = await sql<{ read: number; claimed: number; archived: number }[]>`
+    SELECT count(read_at)::int AS read, count(claimed_at)::int AS claimed, count(archived_at)::int AS archived
+    FROM game.mail_state WHERE campaign_id = ${campaignId}::uuid`;
+  return {
+    campaignId,
+    status: c.status,
+    revision: c.revision,
+    publishedAt: c.published_at?.toISOString() ?? null,
+    ...s!,
+  };
+}
+
+// ---------------------------------------------------------------- player side
+
+/**
+ * The mail one player can see now. Audience rules live here only, so list, detail, read and claim agree:
+ * a mail the player cannot see does not exist for them (NOT_FOUND, never FORBIDDEN, so ids cannot be probed).
+ */
+async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
+  const at = new Date(now);
+  return sql<Row[]>`
+    SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
+           s.read_at, s.claimed_at, s.claim_result
+    FROM game.mail_campaigns c
+    JOIN game.profiles p ON p.user_id = ${userId}::uuid AND p.deleted_at IS NULL
+    LEFT JOIN game.mail_state s ON s.campaign_id = c.campaign_id AND s.user_id = p.user_id
+    WHERE c.status = 'PUBLISHED'
+      AND (c.starts_at IS NULL OR c.starts_at <= ${at})
+      AND (c.expires_at IS NULL OR c.expires_at > ${at} OR s.claimed_at IS NOT NULL)
+      AND s.archived_at IS NULL
+      AND (c.audience = 'NOTICE_ALL'
+           OR (c.audience = 'ALL_REGISTERED' AND NOT p.is_guest AND p.created_at <= c.audience_cutoff)
+           OR (c.audience = 'USER_LIST' AND EXISTS (
+                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id)))
+      ${campaignId ? sql`AND c.campaign_id = ${campaignId}::uuid` : sql``}
+    ORDER BY coalesce(c.starts_at, c.published_at) DESC, c.campaign_id
+    LIMIT ${MAIL_PAGE}`;
+}
+
+const hasReward = (r: Pick<Row, 'coins' | 'credits'>) => r.coins > 0 || r.credits > 0;
+
+function dto(r: Row, guest: boolean): MailItemDto {
+  return {
+    mailId: r.campaign_id,
+    kind: r.kind,
+    title: r.title,
+    body: r.body,
+    attachments: { coins: r.coins, credits: r.credits },
+    sentAt: (r.starts_at ?? r.published_at).toISOString(),
+    expiresAt: r.expires_at?.toISOString() ?? null,
+    read: r.read_at !== null,
+    claimed: r.claimed_at !== null,
+    claimable: hasReward(r) && !guest && r.claimed_at === null,
+  };
+}
+
+export async function listMail(sql: Sql, p: ProfileRow, now: number) {
+  const rows = await visible(sql, p.user_id, now);
+  const items = rows.map((r) => dto(r, p.is_guest));
+  return { items, unread: items.filter((i) => !i.read).length, claimable: items.filter((i) => i.claimable).length };
+}
+
+export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
+  const { unread, claimable } = await listMail(sql, p, now);
+  return { unread, claimable };
+}
+
+export async function getMail(sql: Sql, p: ProfileRow, campaignId: string, now: number) {
+  const [r] = await visible(sql, p.user_id, now, campaignId);
+  if (!r) throw new ApiError('NOT_FOUND', 'mail not found');
+  return dto(r, p.is_guest);
+}
+
+/** Lock (creating if needed) the caller's state row for a mail they can see. */
+async function lockState(tx: TxSql, p: ProfileRow, campaignId: string, now: number): Promise<Row> {
+  // FOR SHARE on the campaign: a concurrent cancel waits for this claim to commit, or this claim sees CANCELLED
+  const [live] = await tx`SELECT 1 FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid FOR SHARE`;
+  const [r] = live ? await visible(tx, p.user_id, now, campaignId) : [];
+  if (!r) throw new ApiError('NOT_FOUND', 'mail not found');
+  await tx`INSERT INTO game.mail_state (campaign_id, user_id) VALUES (${campaignId}::uuid, ${p.user_id}::uuid) ON CONFLICT DO NOTHING`;
+  const [s] = await tx<{ read_at: Date | null; claimed_at: Date | null; claim_result: unknown }[]>`
+    SELECT read_at, claimed_at, claim_result FROM game.mail_state
+    WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid FOR UPDATE`;
+  return { ...r, ...s! };
+}
+
+export async function markRead(tx: TxSql, p: ProfileRow, campaignId: string, now: number) {
+  const r = await lockState(tx, p, campaignId, now);
+  if (!r.read_at)
+    await tx`UPDATE game.mail_state SET read_at = ${new Date(now)} WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
+  return { mailId: campaignId, read: true };
+}
+
+export async function markAllRead(tx: TxSql, p: ProfileRow, now: number) {
+  const rows = (await visible(tx, p.user_id, now)).filter((r) => !r.read_at);
+  for (const r of rows) await markRead(tx, p, r.campaign_id, now);
+  return { marked: rows.length };
+}
+
+export interface ClaimResult {
+  mailId: string;
+  coins: number;
+  credits: { toFree: number; toReserve: number; pending: number };
+}
+
+export async function claimMail(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: ProfileRow,
+  campaignId: string,
+  now: number,
+): Promise<ClaimResult & { alreadyClaimed: boolean }> {
+  const r = await lockState(tx, p, campaignId, now);
+  if (!hasReward(r)) throw new ApiError('INVALID_STATE', 'this mail has nothing to claim');
+  if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
+  if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link your account to claim mail rewards');
+  if (r.expires_at && r.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'this mail has expired');
+  const src = sourceId(campaignId, p.user_id);
+  let coins = 0;
+  if (r.coins > 0) {
+    await ensureWallets(tx, p.user_id);
+    await credit(tx, p.user_id, 'coins', r.coins, {
+      sourceType: MAIL_SOURCE,
+      sourceId: src,
+      transactionGroup: newId(),
+    });
+    coins = r.coins;
+  }
+  const credits =
+    r.credits > 0
+      ? await grantCredits(
+          tx,
+          p.user_id,
+          policyFrom(cfg),
+          r.credits,
+          {
+            sourceType: MAIL_SOURCE,
+            sourceId: src,
+            lotSource: r.kind === 'MAINTENANCE_COMPENSATION' ? 'COMPENSATION' : 'FREE_GRANT',
+          },
+          now,
+        )
+      : { toFree: 0, toReserve: 0, pending: 0 };
+  const result: ClaimResult = { mailId: campaignId, coins, credits };
+  await tx`UPDATE game.mail_state SET claimed_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)}),
+             claim_result = ${tx.json(result as never)}
+           WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
+  return { ...result, alreadyClaimed: false };
+}
+
+/** Claim every claimable mail. One failing mail (e.g. it just expired) does not stop the rest. */
+export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: number) {
+  if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link your account to claim mail rewards');
+  const rows = (await visible(tx, p.user_id, now)).filter((r) => hasReward(r) && !r.claimed_at);
+  const claimed: ClaimResult[] = [];
+  const failed: { mailId: string; code: string }[] = [];
+  for (const r of rows) {
+    try {
+      const res = await tx.savepoint((sp) => claimMail(sp as unknown as TxSql, cfg, p, r.campaign_id, now));
+      if (!res.alreadyClaimed) claimed.push({ mailId: res.mailId, coins: res.coins, credits: res.credits });
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      failed.push({ mailId: r.campaign_id, code: e.code });
+    }
+  }
+  return {
+    claimed,
+    failed,
+    totals: {
+      coins: claimed.reduce((a, c) => a + c.coins, 0),
+      credits: claimed.reduce((a, c) => a + c.credits.toFree + c.credits.toReserve + c.credits.pending, 0),
+    },
+  };
+}
+
+/** Hide a mail. A reward that can still be claimed cannot be archived, so nobody throws away compensation by mistake. */
+export async function archiveMail(tx: TxSql, p: ProfileRow, campaignId: string, now: number) {
+  const r = await lockState(tx, p, campaignId, now);
+  const open = hasReward(r) && !r.claimed_at && !p.is_guest && !(r.expires_at && r.expires_at.getTime() <= now);
+  if (open) throw new ApiError('INVALID_STATE', 'claim the reward before archiving this mail');
+  await tx`UPDATE game.mail_state SET archived_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)})
+           WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
+  return { mailId: campaignId, archived: true };
+}

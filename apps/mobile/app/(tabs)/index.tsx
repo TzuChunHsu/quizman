@@ -8,13 +8,14 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
-import { CostLine, DoorPlate, PlayerHud, type HudResource } from '../../src/components/game';
+import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { TopicCover } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { badgeText } from '../../src/lib/mail.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -41,6 +42,11 @@ export default function HomeScreen() {
   const setMe = useSession((s) => s.setMe);
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<Home>('/v1/home') });
+  const mailCount = useQuery({
+    queryKey: ['mail-count'],
+    queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
+    refetchInterval: 5 * 60_000,
+  });
   const topics = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: TopicSummary[] }>('/v1/topics'),
@@ -100,6 +106,14 @@ export default function HomeScreen() {
           xpLabel={xpLabel}
           resources={resources}
           onPressPlayer={() => router.push('/profile')}
+          trailing={
+            <HudIconButton
+              icon="mail"
+              label="官方信箱"
+              badge={badgeText(mailCount.data)}
+              onPress={() => router.push('/mail')}
+            />
+          }
           note={
             c?.nextCreditAt ? (
               <Text style={styles.hudNote}>

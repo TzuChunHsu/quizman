@@ -1,0 +1,97 @@
+/**
+ * Official mailbox view logic (NEW-MAIL-05). The server decides what each player can see and claim; this file only
+ * words it. Dates are Taipei time like the rest of the game.
+ */
+export type MailKind = 'NOTICE' | 'EVENT_REWARD' | 'MAINTENANCE_COMPENSATION';
+
+export interface MailItem {
+  mailId: string;
+  kind: MailKind;
+  title: string;
+  body: string;
+  attachments: { coins: number; credits: number };
+  sentAt: string;
+  expiresAt: string | null;
+  read: boolean;
+  claimed: boolean;
+  claimable: boolean;
+}
+
+export interface MailList {
+  items: MailItem[];
+  unread: number;
+  claimable: number;
+}
+
+export interface ClaimAllResult {
+  claimed: unknown[];
+  failed: { mailId: string; code: string }[];
+  totals: { coins: number; credits: number };
+}
+
+export const KIND_LABEL: Record<MailKind, string> = {
+  NOTICE: '官方通知',
+  EVENT_REWARD: '活動獎勵',
+  MAINTENANCE_COMPENSATION: '維護補償',
+};
+
+const DAY = 86_400_000;
+
+/** "12/11" in Taipei, or "今天" / "昨天" for the last two Taipei days. */
+export function sentText(iso: string, nowMs: number): string {
+  const day = (ms: number) => Math.floor((ms + 8 * 3_600_000) / DAY);
+  const diff = day(nowMs) - day(Date.parse(iso));
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  const d = new Date(Date.parse(iso) + 8 * 3_600_000);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
+/** Only for rewards still waiting to be claimed: how long is left, or null when there is no deadline worth showing. */
+export function expiryText(m: Pick<MailItem, 'expiresAt' | 'claimable'>, nowMs: number): string | null {
+  if (!m.expiresAt || !m.claimable) return null;
+  const left = Date.parse(m.expiresAt) - nowMs;
+  if (left <= 0) return '已過期';
+  if (left < 3_600_000) return '1 小時內到期';
+  if (left < DAY) return `${Math.ceil(left / 3_600_000)} 小時後到期`;
+  if (left <= 7 * DAY) return `${Math.ceil(left / DAY)} 天後到期`;
+  return null;
+}
+
+/** Attachment chips, in resource names from config. */
+export function attachmentParts(
+  a: MailItem['attachments'],
+  names: { coins: string; play_credit: string },
+): { kind: 'coins' | 'play_credit'; text: string }[] {
+  const out: { kind: 'coins' | 'play_credit'; text: string }[] = [];
+  if (a.coins > 0) out.push({ kind: 'coins', text: `${names.coins} ×${a.coins.toLocaleString('zh-TW')}` });
+  if (a.credits > 0) out.push({ kind: 'play_credit', text: `${names.play_credit} ×${a.credits}` });
+  return out;
+}
+
+/** Unclaimed rewards first, then unread, then newest. The server already sorts by date; this keeps that order. */
+export function sortMail(items: MailItem[]): MailItem[] {
+  const rank = (m: MailItem) => (m.claimable ? 0 : !m.read ? 1 : 2);
+  return items
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i)
+    .map((x) => x.m);
+}
+
+/** The result line after "全部領取". */
+export function claimAllText(r: ClaimAllResult, names: { coins: string; play_credit: string }): string {
+  const got = [
+    r.totals.coins > 0 ? `${names.coins} ${r.totals.coins.toLocaleString('zh-TW')}` : null,
+    r.totals.credits > 0 ? `${names.play_credit} ${r.totals.credits}` : null,
+  ].filter(Boolean);
+  const head = got.length ? `領到 ${got.join('、')}。` : '沒有可以領的附件。';
+  return r.failed.length ? `${head}有 ${r.failed.length} 封沒領成功，稍後再試。` : head;
+}
+
+/** The badge on the envelope: rewards waiting count first; otherwise unread; nothing when both are zero. */
+export function badgeText(c: { unread: number; claimable: number } | undefined): string | null {
+  if (!c) return null;
+  const n = c.claimable || c.unread;
+  if (n <= 0) return null;
+  return n > 99 ? '99+' : String(n);
+}

@@ -54,6 +54,7 @@ import {
   requestDeletion,
 } from '../services/profiles';
 import { equip, listShop, purchase, quote } from '../services/shop';
+import * as mail from '../services/mail';
 import * as solo from '../services/solo';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -94,7 +95,7 @@ const runIdParam = (c: C) => {
 const activityUser = (c: C) => ({ userId: c.get('user').userId, sessionId: requireSession(c.get('user')) });
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
-const idParam = (c: C, name: 'roomId' | 'userId') => {
+const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId') => {
   const r = uuid.safeParse(c.req.param(name));
   if (!r.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
   return r.data;
@@ -161,6 +162,65 @@ export function playerRoutes() {
     const d = c.get('deps');
     await body(c, z.strictObject({ confirm: z.literal('DELETE') }));
     return ok(c, await d.sql.begin((tx) => requestDeletion(tx, c.get('user').userId, d.now())));
+  });
+
+  // ---------------------------------------------------------------- official mailbox (NEW-MAIL-*)
+  // Own mail only: a mail outside the caller's audience is NOT_FOUND. Claims change value, so they are idempotent.
+  const mailConfig = async (c: C) => (await loadActiveConfig(c.get('deps').sql, c.get('deps').now())).config;
+
+  r.get('/me/mail', async (c) => {
+    const d = c.get('deps');
+    if (!(await mailConfig(c)).flags.officialMail) return ok(c, { items: [], unread: 0, claimable: 0 });
+    return ok(c, await mail.listMail(d.sql, c.get('profile'), d.now()));
+  });
+
+  r.get('/me/mail/unread-count', async (c) => {
+    const d = c.get('deps');
+    if (!(await mailConfig(c)).flags.officialMail) return ok(c, { unread: 0, claimable: 0 });
+    return ok(c, await mail.mailCounts(d.sql, c.get('profile'), d.now()));
+  });
+
+  r.post('/me/mail/read-all', async (c) => {
+    const d = c.get('deps');
+    assertFlag(await mailConfig(c), 'officialMail');
+    return ok(c, await d.sql.begin((tx) => mail.markAllRead(tx, c.get('profile'), d.now())));
+  });
+
+  r.post('/me/mail/claim-all', async (c) => {
+    const config = await mailConfig(c);
+    assertFlag(config, 'officialMail');
+    return idem(c, 'mail.claim-all', {}, async (tx) => ({
+      body: await mail.claimAll(tx, config, c.get('profile'), c.get('deps').now()),
+    }));
+  });
+
+  r.get('/me/mail/:mailId', async (c) => {
+    const d = c.get('deps');
+    assertFlag(await mailConfig(c), 'officialMail');
+    return ok(c, await mail.getMail(d.sql, c.get('profile'), idParam(c, 'mailId'), d.now()));
+  });
+
+  r.post('/me/mail/:mailId/read', async (c) => {
+    const d = c.get('deps');
+    assertFlag(await mailConfig(c), 'officialMail');
+    const id = idParam(c, 'mailId');
+    return ok(c, await d.sql.begin((tx) => mail.markRead(tx, c.get('profile'), id, d.now())));
+  });
+
+  r.post('/me/mail/:mailId/claim', async (c) => {
+    const config = await mailConfig(c);
+    assertFlag(config, 'officialMail');
+    const id = idParam(c, 'mailId');
+    return idem(c, 'mail.claim', { mailId: id }, async (tx) => ({
+      body: await mail.claimMail(tx, config, c.get('profile'), id, c.get('deps').now()),
+    }));
+  });
+
+  r.post('/me/mail/:mailId/archive', async (c) => {
+    const d = c.get('deps');
+    assertFlag(await mailConfig(c), 'officialMail');
+    const id = idParam(c, 'mailId');
+    return ok(c, await d.sql.begin((tx) => mail.archiveMail(tx, c.get('profile'), id, d.now())));
   });
 
   // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.

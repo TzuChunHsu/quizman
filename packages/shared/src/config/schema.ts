@@ -364,6 +364,8 @@ export const FlagsSchema = z.strictObject({
   emotes: z.boolean(),
   officialOffers: z.boolean(),
   creditExchange: z.boolean(),
+  /** Official mailbox (NEW-MAIL-*). Releases stored before it existed read it as false. */
+  officialMail: z.boolean(),
   /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
   customRedeem: z.literal(false),
 });
@@ -577,6 +579,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     emotes: true,
     officialOffers: true,
     creditExchange: true,
+    officialMail: true,
     customRedeem: false,
   },
   resources: {

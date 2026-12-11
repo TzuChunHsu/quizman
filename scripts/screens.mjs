@@ -90,6 +90,7 @@ async function settle(page) {
     ['13-room', '/room'],
     ['14-tutorial', '/tutorial'],
     ['15-profile-edit', '/profile-edit'],
+    ['15b-mail', '/mail'],
   ];
   for (const [name, path] of tour) {
     await page.goto(base + path);

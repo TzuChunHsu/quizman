@@ -248,3 +248,17 @@ Totals: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 | T08-V15-01  | P0  | Content, wait times, IME, fairness, load            | NOT IMPLEMENTED | Staging/devices                                                                                                                                         |
 | T09-V15-01  | P0  | Launch notices, per-mode switches, monitoring       | NOT IMPLEMENTED | Release time                                                                                                                                            |
 | T10-V15-01  | P1  | Custom codes after approval, more content           | NOT IMPLEMENTED | P1                                                                                                                                                      |
+
+## Owner addenda 2026-12-11
+
+Brand brief ("QuizMan — Brand Positioning & Mature UI Refinement") and guest policy C. Status follows the rules
+above: PARTIAL until Owner approval and device checks.
+
+| ID          | P   | Requirement (short)                                         | Status  | Evidence → gap                                                                                                |
+| ----------- | --- | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| NEW-MAIL-01 | P0  | Mail tables, audiences, lazy delivery, frozen once sent     | PARTIAL | Migration 0020, `mail.ts`, `mail.db.test.ts` → staging migration run                                          |
+| NEW-MAIL-02 | P0  | Claim once through wallet/credits ledgers, no gems          | PARTIAL | `MAIL_REWARD` sources, concurrency + pending tests → Owner sign-off (money rule)                              |
+| NEW-MAIL-03 | P0  | Publish/cancel as admin actions with approvals and audit    | PARTIAL | `mail_publish` (server-read facts, 1–2 approvals), `mail_cancel`; DB tests → Owner sign-off on the thresholds |
+| NEW-MAIL-04 | P0  | Directus drafts, decisions and status sync                  | PARTIAL | `ka_mail_campaigns`, `ops_admin_decisions`, ka-publish hook → not run against a live Directus yet             |
+| NEW-MAIL-05 | P0  | App mailbox: envelope badge, list, claim, claim-all, remove | PARTIAL | `app/mail.tsx`, `mail.test.ts`, web-preview screenshots → native devices                                      |
+| NEW-MAIL-06 | P0  | Guests: notices only; kill switch `flags.officialMail`      | PARTIAL | Guest and kill-switch DB tests; old releases read the flag as off → guest attachments open (GUEST_POLICY.md)  |

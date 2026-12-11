@@ -6,11 +6,12 @@
  */
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
-import { ApiError, type AdminActionReq } from '@ka/shared';
+import { ApiError, uuid, type AdminActionReq } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { grantCredits, policyFrom, refundEntry } from './credits';
+import { executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { credit, ensureWallets } from './wallet';
 
 export type StaffRole = 'OWNER' | 'OPS' | 'SUPPORT' | 'CONTENT';
@@ -19,7 +20,14 @@ const RANK: Record<StaffRole, number> = { CONTENT: 1, SUPPORT: 1, OPS: 2, OWNER:
 interface Policy {
   roles: StaffRole[];
   approvals: (params: AdminActionReq['params']) => number; // throws if over the hard limit
+  /** When set, the request's params are replaced by facts the server reads itself (what approvers approve). */
+  facts?: (sql: Sql | TxSql, targetId: string) => Promise<AdminActionReq['params']>;
 }
+
+const mailTarget = (t: string) => {
+  if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a mail campaign id');
+  return t;
+};
 
 const num = (p: AdminActionReq['params'], k: string, min: number, max: number): number => {
   const v = p[k];
@@ -40,6 +48,13 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   unban: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
   disable_topic_tier: { roles: ['CONTENT', 'OPS', 'OWNER'], approvals: () => 0 }, // closing is always safe
   set_flag: { roles: ['OPS', 'OWNER'], approvals: (p) => (num(p, 'ttlMinutes', 1, 1440), p.enabled === true ? 1 : 0) }, // disabling is a safe kill switch
+  // official mailbox: amounts, audience and draft revision come from the stored draft, never from the CMS form
+  mail_publish: {
+    roles: ['SUPPORT', 'OPS', 'OWNER'],
+    approvals: mailApprovals,
+    facts: (sql, t) => publishFacts(sql, mailTarget(t)),
+  },
+  mail_cancel: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 }, // withdrawing mail is a safe kill switch
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -66,7 +81,6 @@ export async function requestAction(sql: Sql, req: AdminActionReq, ctx: { now: n
   const role = await staffRole(sql, req.requestedBy);
   const policy = ADMIN_POLICIES[req.action];
   if (!policy.roles.includes(role)) throw new ApiError('FORBIDDEN', `${role} cannot request ${req.action}`);
-  const required = policy.approvals(req.params);
   return sql.begin(async (tx) => {
     const [prior] = await tx<
       { request_id: string; action: string; target_id: string; status: string; result: unknown }[]
@@ -77,17 +91,20 @@ export async function requestAction(sql: Sql, req: AdminActionReq, ctx: { now: n
         throw new ApiError('IDEMPOTENCY_CONFLICT', 'idempotency key reused for a different action');
       return { requestId: prior.request_id, status: prior.status, result: prior.result, replayed: true };
     }
+    // after the replay check: a replayed publish must not fail because its campaign is no longer a draft
+    const params = policy.facts ? await policy.facts(tx, req.targetId) : req.params;
+    const required = policy.approvals(params);
     const requestId = newId();
     await tx`
       INSERT INTO ops.admin_action_requests (request_id, action, target_id, params, reason, requested_by, requested_role, idempotency_key, required_approvals, status)
-      VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(req.params)}, ${req.reason}, ${req.requestedBy}, ${role}, ${req.idempotencyKey}, ${required}, 'PENDING')`;
+      VALUES (${requestId}, ${req.action}, ${req.targetId}, ${tx.json(params)}, ${req.reason}, ${req.requestedBy}, ${role}, ${req.idempotencyKey}, ${required}, 'PENDING')`;
     await audit(
       tx,
       req.requestedBy,
       role,
       `request:${req.action}`,
       req.targetId,
-      { reason: req.reason, params: req.params, required },
+      { reason: req.reason, params, required },
       requestId,
     );
     if (required === 0) {
@@ -243,6 +260,12 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       result = { flag: t, enabled, expiresAt: expires.toISOString() };
       break;
     }
+    case 'mail_publish':
+      result = await executePublish(tx, mailTarget(t), p, requestId, now);
+      break;
+    case 'mail_cancel':
+      result = await executeCancel(tx, mailTarget(t), now);
+      break;
   }
   await tx`UPDATE ops.admin_action_requests SET status = 'EXECUTED', result = ${tx.json(result as never)}, executed_at = ${new Date(now)} WHERE request_id = ${requestId}`;
   await audit(tx, r.requested_by, r.requested_role, `execute:${r.action}`, t, result, requestId);

@@ -1192,6 +1192,192 @@
     ]
   },
   {
+    "collection": "ka_mail_campaigns",
+    "meta": {
+      "note": "官方信箱（草稿存這裡；發送與收回要在 ops_admin_requests 申請 mail_publish / mail_cancel 並經審核）",
+      "singleton": false,
+      "icon": "mail",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_mail_campaigns"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "官方通知（無附件）",
+                "value": "NOTICE"
+              },
+              {
+                "text": "活動獎勵",
+                "value": "EVENT_REWARD"
+              },
+              {
+                "text": "維護補償",
+                "value": "MAINTENANCE_COMPENSATION"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "1–40 字"
+        },
+        "schema": {}
+      },
+      {
+        "field": "body",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "note": "1–2000 字，純文字"
+        },
+        "schema": {}
+      },
+      {
+        "field": "coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "好寶寶貼紙，每人 0–5000"
+        },
+        "schema": {}
+      },
+      {
+        "field": "credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "愛的小手，每人 0–20；超過上限會進待領取"
+        },
+        "schema": {}
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "所有已綁定玩家（發送當下已註冊者）",
+                "value": "ALL_REGISTERED"
+              },
+              {
+                "text": "指定玩家",
+                "value": "USER_LIST"
+              },
+              {
+                "text": "所有人含訪客（僅通知）",
+                "value": "NOTICE_ALL"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "recipients",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "USER_LIST 時填玩家 id 陣列；訪客不能收附件"
+        },
+        "schema": {}
+      },
+      {
+        "field": "audience_cutoff",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝發送時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "expires_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_revision",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "送審時 API 讀這個版本；送審後再改草稿會讓發送失敗（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_stats",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "已讀／已領／封存人數（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ka_releases",
     "meta": {
       "note": "發布單：草稿→審核→核准（簽章送 API）→已發布/失敗",
@@ -1835,6 +2021,14 @@
               {
                 "text": "set_flag",
                 "value": "set_flag"
+              },
+              {
+                "text": "mail_publish",
+                "value": "mail_publish"
+              },
+              {
+                "text": "mail_cancel",
+                "value": "mail_cancel"
               }
             ]
           },
@@ -1887,6 +2081,90 @@
         "type": "json",
         "meta": {
           "required": false
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_admin_decisions",
+    "meta": {
+      "note": "後台操作審核（approver 由 Directus 登入者帶入，不能審自己的申請）",
+      "singleton": false,
+      "icon": "fact_check",
+      "group": null
+    },
+    "schema": {
+      "name": "ops_admin_decisions"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "api_request_id",
+        "type": "uuid",
+        "meta": {
+          "required": true,
+          "note": "ops_admin_requests 的 api_request_id"
+        },
+        "schema": {}
+      },
+      {
+        "field": "decision",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "核准",
+                "value": "APPROVE"
+              },
+              {
+                "text": "駁回",
+                "value": "REJECT"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
         },
         "schema": {}
       }

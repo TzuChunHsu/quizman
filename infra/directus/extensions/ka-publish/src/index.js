@@ -1,4 +1,5 @@
-// Directus hook: release publishing, admin-action forwarding and ops projection pull (plan §06, §07.3, T08-*).
+// Directus hook: release publishing, admin-action forwarding, official mail drafts and ops projection pull
+// (plan §06, §07.3, T08-*, NEW-MAIL-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { approvalProblem, buildManifest, canonicalJson, sha256, signRequest } from './manifest.js';
 
@@ -25,6 +26,7 @@ const CFG_GROUPS = [
   'resources',
   'ui',
   'presentation',
+  'copy',
   'ops',
 ];
 
@@ -120,13 +122,19 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
   });
 
   // ---------------------------------------------------------------- admin actions
-  action('ops_admin_requests.items.create', async ({ key, payload, accountability }) => {
+  // The requester and approver ids come from the logged-in Directus user's linked staff id, never from a form field.
+  async function staffIdOf(accountability) {
     const users = await svc('directus_users');
     const me = accountability?.user
       ? await users.readOne(accountability.user, { fields: ['ka_staff_id'] }).catch(() => null)
       : null;
+    return me?.ka_staff_id ?? null;
+  }
+
+  action('ops_admin_requests.items.create', async ({ key, payload, accountability }) => {
     const requests = await svc('ops_admin_requests');
-    if (!me?.ka_staff_id) {
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) {
       await requests.updateOne(
         key,
         { api_status: 'REJECTED', api_result: { error: 'CMS user is not linked to a staff id' } },
@@ -139,7 +147,7 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
       targetId: payload.target_id,
       reason: payload.reason,
       params: payload.params ?? {},
-      requestedBy: me.ka_staff_id,
+      requestedBy: staffId,
       idempotencyKey: `cms-${key}`.slice(0, 64),
     });
     await requests.updateOne(
@@ -151,6 +159,102 @@ export default ({ action, schedule }, { services, getSchema, env, logger }) => {
       },
       { emitEvents: false },
     );
+    if (String(payload.action).startsWith('mail_')) await syncMail(payload.target_id);
+  });
+
+  action('ops_admin_decisions.items.create', async ({ key, payload, accountability }) => {
+    const decisions = await svc('ops_admin_decisions');
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) {
+      await decisions.updateOne(
+        key,
+        { api_status: 'REJECTED', api_result: { error: 'CMS user is not linked to a staff id' } },
+        { emitEvents: false },
+      );
+      return;
+    }
+    const r = await signedFetch(env, 'POST', `/internal/admin/actions/${payload.api_request_id}/decisions`, {
+      approver: staffId,
+      decision: payload.decision,
+      ...(payload.note ? { note: String(payload.note).slice(0, 500) } : {}),
+    });
+    await decisions.updateOne(
+      key,
+      { api_status: r.ok ? r.data.status : 'ERROR', api_result: r.ok ? (r.data.result ?? r.data) : r.error },
+      { emitEvents: false },
+    );
+    // mirror the request's new status onto its ops_admin_requests row
+    const requests = await svc('ops_admin_requests');
+    const [req] = await requests.readByQuery({ filter: { api_request_id: { _eq: payload.api_request_id } }, limit: 1 });
+    if (req && r.ok) {
+      await requests.updateOne(
+        req.id,
+        { api_status: r.data.status, api_result: r.data.result ?? req.api_result },
+        { emitEvents: false },
+      );
+      if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
+    }
+  });
+
+  // ---------------------------------------------------------------- official mail drafts
+  // Saving a campaign sends it to the API as a DRAFT. Publishing is only the admin action mail_publish.
+  async function sendDraft(id, accountability) {
+    const campaigns = await svc('ka_mail_campaigns');
+    const staffId = await staffIdOf(accountability);
+    const m = await campaigns.readOne(id);
+    if (!staffId) {
+      await campaigns.updateOne(
+        id,
+        { api_status: 'ERROR', api_result: { error: 'CMS user is not linked to a staff id' } },
+        { emitEvents: false },
+      );
+      return;
+    }
+    const iso = (v) => (v ? new Date(v).toISOString() : null);
+    const r = await signedFetch(env, 'POST', '/internal/mail/drafts', {
+      campaignId: m.id,
+      kind: m.kind,
+      title: m.title,
+      body: m.body,
+      coins: Number(m.coins ?? 0),
+      credits: Number(m.credits ?? 0),
+      audience: m.audience,
+      recipients: Array.isArray(m.recipients) ? m.recipients : [],
+      audienceCutoff: iso(m.audience_cutoff),
+      startsAt: iso(m.starts_at),
+      expiresAt: iso(m.expires_at),
+      editedBy: staffId,
+    });
+    await campaigns.updateOne(
+      id,
+      {
+        // a refused edit (e.g. the campaign is already published) keeps the last known status
+        api_status: r.ok ? r.data.status : (m.api_status ?? 'ERROR'),
+        api_revision: r.ok ? r.data.revision : m.api_revision,
+        api_result: r.ok ? r.data : r.error,
+      },
+      { emitEvents: false },
+    );
+  }
+
+  action('ka_mail_campaigns.items.create', ({ key, accountability }) => sendDraft(key, accountability));
+  action('ka_mail_campaigns.items.update', async ({ keys, accountability }) => {
+    for (const id of keys) await sendDraft(id, accountability);
+  });
+
+  async function syncMail(id) {
+    const r = await signedFetch(env, 'GET', `/internal/mail/campaigns/${id}`);
+    if (!r.ok) return;
+    const campaigns = await svc('ka_mail_campaigns');
+    const { status, revision, ...stats } = r.data;
+    await campaigns
+      .updateOne(id, { api_status: status, api_revision: revision, api_stats: stats }, { emitEvents: false })
+      .catch(() => null);
+  }
+
+  schedule('*/5 * * * *', async () => {
+    const live = await readAll('ka_mail_campaigns', { api_status: { _eq: 'PUBLISHED' } }).catch(() => []);
+    for (const m of live.slice(0, 50)) await syncMail(m.id).catch(() => null);
   });
 
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)

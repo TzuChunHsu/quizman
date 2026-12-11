@@ -71,11 +71,20 @@ export function validateConfig(candidate: unknown): GameConfig {
  */
 export const ADDITIVE_DISPLAY_GROUPS = ['copy'] as const satisfies readonly (keyof GameConfig)[];
 
+/** Flags added after releases were already stored; a stored release without one reads it as false. */
+export const FLAGS_ADDED_OFF = ['officialMail'] as const satisfies readonly (keyof GameConfig['flags'])[];
+
 /** Validate a config snapshot read back from a stored release (see {@link ADDITIVE_DISPLAY_GROUPS}). */
 export function validateStoredConfig(candidate: unknown): GameConfig {
   if (!isPlainObject(candidate)) return validateConfig(candidate);
   const filled: Record<string, unknown> = { ...candidate };
   for (const g of ADDITIVE_DISPLAY_GROUPS) if (filled[g] === undefined) filled[g] = structuredClone(DEFAULT_CONFIG[g]);
+  // feature flags added after a release was stored stay OFF for that release (never switched on by an upgrade)
+  if (isPlainObject(filled.flags)) {
+    const flags: Record<string, unknown> = { ...filled.flags };
+    for (const f of FLAGS_ADDED_OFF) if (flags[f] === undefined) flags[f] = false;
+    filled.flags = flags;
+  }
   return validateConfig(filled);
 }
 

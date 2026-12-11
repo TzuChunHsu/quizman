@@ -234,6 +234,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
+            <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
             <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
           </Stack>
           <LinkReminder />

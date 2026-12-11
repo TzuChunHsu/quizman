@@ -195,6 +195,8 @@ export const AdminActionReqZ = z.strictObject({
     'entry_refund',
     'disable_topic_tier',
     'set_flag',
+    'mail_publish',
+    'mail_cancel',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),
@@ -203,6 +205,58 @@ export const AdminActionReqZ = z.strictObject({
   idempotencyKey: z.string().min(8).max(64),
 });
 export type AdminActionReq = z.infer<typeof AdminActionReqZ>;
+
+// ---------------------------------------------------------------- official mailbox (NEW-MAIL-*)
+export const MAIL_KINDS = ['NOTICE', 'EVENT_REWARD', 'MAINTENANCE_COMPENSATION'] as const;
+export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'USER_LIST', 'NOTICE_ALL'] as const;
+/** Hard per-player limits on one campaign's attachments; ADMIN_POLICIES.mail_publish sets the approvals below them. */
+export const MAIL_LIMITS = { coins: 5000, credits: 20, recipients: 5000 } as const;
+
+/** A CMS draft, written through the signed /internal/mail/drafts route. Gems can never be attached. */
+export const MailDraftZ = z
+  .strictObject({
+    campaignId: uuid,
+    kind: z.enum(MAIL_KINDS),
+    title: z.string().trim().min(1).max(40),
+    body: z.string().trim().min(1).max(2000),
+    coins: z.number().int().min(0).max(MAIL_LIMITS.coins).default(0),
+    credits: z.number().int().min(0).max(MAIL_LIMITS.credits).default(0),
+    audience: z.enum(MAIL_AUDIENCES),
+    recipients: z.array(uuid).max(MAIL_LIMITS.recipients).default([]),
+    audienceCutoff: z.iso.datetime().nullable().default(null),
+    startsAt: z.iso.datetime().nullable().default(null),
+    expiresAt: z.iso.datetime().nullable().default(null),
+    /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
+    editedBy: uuid,
+  })
+  .superRefine((d, ctx) => {
+    const reward = d.coins > 0 || d.credits > 0;
+    if (reward && (d.kind === 'NOTICE' || d.audience === 'NOTICE_ALL'))
+      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'notices and NOTICE_ALL mail carry no attachments' });
+    if (d.kind !== 'NOTICE' && !reward)
+      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'reward and compensation mail need an attachment' });
+    if (d.audience === 'USER_LIST' && d.recipients.length === 0)
+      ctx.addIssue({ code: 'custom', path: ['recipients'], message: 'USER_LIST needs at least one recipient' });
+    if (d.audience !== 'USER_LIST' && d.recipients.length > 0)
+      ctx.addIssue({ code: 'custom', path: ['recipients'], message: 'recipients are only for USER_LIST' });
+    if (d.startsAt && d.expiresAt && Date.parse(d.expiresAt) <= Date.parse(d.startsAt))
+      ctx.addIssue({ code: 'custom', path: ['expiresAt'], message: 'expiresAt must be after startsAt' });
+  });
+export type MailDraft = z.infer<typeof MailDraftZ>;
+
+export interface MailItemDto {
+  mailId: string;
+  kind: (typeof MAIL_KINDS)[number];
+  title: string;
+  body: string;
+  attachments: { coins: number; credits: number };
+  sentAt: string;
+  expiresAt: string | null;
+  read: boolean;
+  claimed: boolean;
+  /** true when the attachment can be claimed now (registered player, not claimed, not expired). */
+  claimable: boolean;
+}
 export const AdminApproveReqZ = z.strictObject({
   approver: uuid,
   decision: z.enum(['APPROVE', 'REJECT']),

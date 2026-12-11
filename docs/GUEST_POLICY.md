@@ -22,7 +22,7 @@ AGENTS.md 不變式 9 的解讀（窄化，只限方案 C 範圍）：訪客**�
 | 好友房（開房、加入）           | 可以；開房、加入有頻率限制；結算時訪客不拿金幣、經驗，也不算有效對手        | `player.ts` `/rooms*`；`settlement.ts`（`NOT is_guest`）     | 維持               |
 | 排位配對                       | 不行                                                                        | `player.ts` `POST /matchmaking/tickets`                      | 維持（不變式 9）   |
 | 官方排行榜（排位、經典、主題） | 不列入，也查不到自己的名次；綁定後同一筆紀錄才會出現                        | `leaderboards.ts`（每個查詢 `NOT p.is_guest`）               | 維持（不變式 9）   |
-| 官方信箱的補償與付費獎勵       | 不行（後台補償對訪客回 `GUEST_NOT_ALLOWED`）                                | `admin.ts`                                                   | 待 Owner 決定      |
+| 官方信箱                       | 只收「給所有人」的官方通知；活動獎勵與補償不寄給訪客（草稿含訪客會被拒）    | `mail.ts`、`mail.db.test.ts`                                 | 附件待 Owner 決定  |
 | 檢舉、封鎖、客服               | 可以                                                                        | `player.ts`                                                  | 維持               |
 | 自訂兌換碼（P1）               | 沒有路由、畫面或入口（不變式 8）                                            | —                                                            | 維持               |
 

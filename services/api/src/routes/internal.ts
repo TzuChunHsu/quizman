@@ -6,20 +6,29 @@
  * The CMS never receives game DB credentials; this is its only write path.
  */
 import { Hono } from 'hono';
-import { AdminActionReqZ, AdminApproveReqZ, ApiError, SettlementReqZ, uuid, verifySignedRequest } from '@ka/shared';
+import {
+  AdminActionReqZ,
+  AdminApproveReqZ,
+  ApiError,
+  MailDraftZ,
+  SettlementReqZ,
+  uuid,
+  verifySignedRequest,
+} from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, requestAction } from '../services/admin';
 import { loadActiveConfig } from '../services/config-provider';
+import { campaignStats, upsertDraft } from '../services/mail';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
-const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops'];
+const CMS_PREFIXES = ['/internal/releases', '/internal/admin', '/internal/ops', '/internal/mail'];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
 const RefIdZ = z.union([uuid, z.enum(['ranked:MULTIPLE_CHOICE', 'ranked:TEXT_ENTRY'])]);
@@ -131,6 +140,20 @@ export function internalRoutes() {
         rng: d.rng,
       }),
     );
+  });
+
+  // ------------------------------------------------------------ official mailbox drafts (CMS)
+  // Drafts only: publishing and cancelling are admin actions (mail_publish / mail_cancel) with approvals.
+  r.post('/mail/drafts', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await upsertDraft(d.sql, await body(c, MailDraftZ)));
+  });
+
+  r.get('/mail/campaigns/:campaignId', async (c) => {
+    const d = c.get('deps');
+    const id = uuid.safeParse(c.req.param('campaignId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
+    return ok(c, await campaignStats(d.sql, id.data));
   });
 
   // ------------------------------------------------------------ ops projection (CMS reads, minimal PII)
