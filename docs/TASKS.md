@@ -112,7 +112,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T05-03 | Built   | Elo, K32, one transaction, season bound at start, soft reset                                                                                                                              |
 | T05-04 | Built   | Forfeit, no-show, void → no rating change, idempotent settlement                                                                                                                          |
 | T05-05 | Partial | Ranked screens; result breakdown polish                                                                                                                                                   |
-| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guests off every board; banned filter for classic/topic on `proposal/boards-skip-banned` (KI-RULE-01)                                     |
+| T05-06 | Partial | Ties, cache, page size; EXPLAIN on real volume; guests and banned players off every board (KI-RULE-01)                                                                                    |
 | T05-07 | Defect  | Simulation misses the 5 pp gate at 600 ms (KI-FAIR-01); needs ADR 0009 decision and real-network tests                                                                                    |
 | T05-08 | Built   | Rulesets per answer mode, tier thresholds, season rollover job                                                                                                                            |
 
@@ -192,4 +192,4 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 8. ~~Directus `origin` field and a loader that creates CMS drafts only (KI-QB-01)~~ Done 2026-12-11; typed config
    forms (KI-CMS-01).
 9. ~~Guest tutorial (KI-UX-01)~~ Done 2026-12-11 (five questions on the phone); the remaining KI-CFG keys.
-10. After Owner sign-off only: merge `proposal/v15-room-rules-2` and `proposal/boards-skip-banned` (KI-RULE-01) and decide ADR 0014.
+10. ~~Merge the friend-room rules and the board ban filter (KI-RULE-01)~~ Signed off and merged 2026-12-11; decide ADR 0014.

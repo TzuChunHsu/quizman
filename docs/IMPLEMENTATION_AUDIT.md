@@ -16,19 +16,19 @@ REQUIREMENT_TRACEABILITY.md).
 
 ## 1. Summary
 
-| Area                     | Status          | Main reason                                                                                             |
-| ------------------------ | --------------- | ------------------------------------------------------------------------------------------------------- |
-| Automated checks         | PASS            | All repo commands exit 0 (§10)                                                                          |
-| Game rules (engine)      | PASS            | Golden fixtures and v1.5 defaults match the plan (§3)                                                   |
-| Friend-room v1.5 rules   | FAIL on main    | Room rules fixed on this branch; banned players on boards fixed on `proposal/boards-skip-banned` (§3.3) |
-| Economy                  | PARTIAL         | Values match; credit-policy timing and refund ordering open (KI-REV-05, KI-REV-08)                      |
-| Security invariants      | PARTIAL         | 1–5, 7, 8 pass; 6 scope undecided (ADR 0014); 9 boards (§4)                                             |
-| Directus / configuration | PARTIAL         | 234 keys: 212 read, 22 documented as no-effect; one JSON override per group, no typed forms (§5)        |
-| Ranked fairness          | FAIL            | Simulation misses the 5 pp gate at 600 ms; gate not relaxed (§6)                                        |
-| Realtime robustness      | FAIL            | Matchmaker defect open (KI-REV-02); reconnect fixed on the client, server ordering open (KI-REV-03)     |
-| Mobile UI                | PARTIAL         | Campus redesign built, unit-tested and walked through on the Android emulator; no physical device (§7)  |
-| Content                  | NOT IMPLEMENTED | No reviewed question bank; synthetic content only (KI-QB-02)                                            |
-| Devices, staging, stores | NOT IMPLEMENTED | Need accounts, hardware and Owner decisions                                                             |
+| Area                     | Status          | Main reason                                                                                            |
+| ------------------------ | --------------- | ------------------------------------------------------------------------------------------------------ |
+| Automated checks         | PASS            | All repo commands exit 0 (§10)                                                                         |
+| Game rules (engine)      | PASS            | Golden fixtures and v1.5 defaults match the plan (§3)                                                  |
+| Friend-room v1.5 rules   | PASS            | Room scoring, pressure trial and ban filter on `main` after Owner sign-off (§3.3)                      |
+| Economy                  | PARTIAL         | Values match; credit-policy timing and refund ordering open (KI-REV-05, KI-REV-08)                     |
+| Security invariants      | PARTIAL         | 1–5, 7, 8 pass; 6 scope undecided (ADR 0014); 9 boards (§4)                                            |
+| Directus / configuration | PARTIAL         | 234 keys: 212 read, 22 documented as no-effect; one JSON override per group, no typed forms (§5)       |
+| Ranked fairness          | FAIL            | Simulation misses the 5 pp gate at 600 ms; gate not relaxed (§6)                                       |
+| Realtime robustness      | FAIL            | Matchmaker defect open (KI-REV-02); reconnect fixed on the client, server ordering open (KI-REV-03)    |
+| Mobile UI                | PARTIAL         | Campus redesign built, unit-tested and walked through on the Android emulator; no physical device (§7) |
+| Content                  | NOT IMPLEMENTED | No reviewed question bank; synthetic content only (KI-QB-02)                                           |
+| Devices, staging, stores | NOT IMPLEMENTED | Need accounts, hardware and Owner decisions                                                            |
 
 Traceability totals for the 157 plan IDs: PASS 25 · PARTIAL 84 · FAIL 6 · NOT IMPLEMENTED 41 · NOT VERIFIED 1.
 
@@ -79,19 +79,15 @@ Integer amounts, unique source ids, append-only ledgers and the ledger identity 
 pending grants (KI-REV-08), paid/free coin lots (T02B-08), and the plan's 100-concurrent purchase test (the current
 test uses 20).
 
-### 3.3 Friend-room rules (Owner sign-off required)
+### 3.3 Friend-room rules (Owner signed off 2026-12-11)
 
-On `main`, TEXT friend rooms scale speed thresholds against the 20 s ranked limit (40 %/80 %) instead of v1.5's
-25 s reference (32 %/64 %). The pressure trial (off by default) can apply to any room, counts PASS and does not use
-v1.5's deadline formula. The classic and topic boards still list banned players; guests are already off every board
-(guest policy). These are ranking and permission rules, so AGENTS.md requires a separate Owner sign-off. The fixes are
-on two pushed branches with tests: `proposal/v15-room-rules-2` (room scoring and pressure trial, rebuilt from the plan
-because the original `proposal/v15-room-rules` stayed on the Owner's computer) and
-`proposal/boards-skip-banned` (ban filter on the classic and topic boards). Neither is merged. KI-RULE-01.
-
-Update 2026-12-11: guests are now off every board on `main` (Owner guest policy). Leaving banned players off the
-classic and topic boards is on the pushed branch `proposal/boards-skip-banned`, waiting for the same sign-off; the room
-rules are still only on the local proposal branch.
+TEXT friend rooms used to scale speed thresholds against the 20 s ranked limit (40 %/80 %) instead of v1.5's 25 s
+reference (32 %/64 %), the pressure trial could apply to any room, counted PASS and ignored v1.5's deadline formula,
+and the classic and topic boards listed banned players. The Owner signed off both fixes on 2026-12-11 and they are on
+`main`: TEXT rooms use `room.textSpeedReferenceMs`; the pressure trial is 1v1 only, ignores PASS, fires once per
+question and moves the deadline to `min(original, max(start + 12 s, received + 8 s))`; banned players are off every
+board. Guests were already off every board (guest policy). Tests: `room-core.test.ts` (v1.5 friend-room rules),
+`leaderboards.db.test.ts`. KI-RULE-01.
 
 ## 4. Security invariants
 
@@ -107,7 +103,7 @@ Details and evidence: [SECURITY_AUDIT.md §4](SECURITY_AUDIT.md#4-security-invar
 | 6   | `Idempotency-Key` on mutating endpoints          | PARTIAL: six value-changing routes; scope decision in [ADR 0014](adr/0014-idempotency-scope.md) |
 | 7   | Request → approval → execute → audit             | PASS (API); Directus policies not created                                                       |
 | 8   | No custom redemption entry point                 | PASS                                                                                            |
-| 9   | Guests cannot buy, rank or earn tradable rewards | PASS on server paths; board filtering pending (§3.3)                                            |
+| 9   | Guests cannot buy, rank or earn tradable rewards | PASS (server paths and boards)                                                                  |
 
 The project has known vulnerabilities (container images, two accepted build-tool advisories) and open High
 defects; it is not vulnerability-free.
@@ -234,7 +230,7 @@ rescans.
 
 ## 12. Owner decisions needed
 
-1. Sign off or reject `proposal/v15-room-rules-2` (friend-room scoring, pressure trial) and `proposal/boards-skip-banned` (banned players off the classic/topic boards).
+1. ~~Friend-room rules and board eligibility~~ Signed off and merged 2026-12-11.
 2. ADR 0014: scope of the `Idempotency-Key` rule.
 3. ADR 0009: fairness gate miss at 600 ms.
 4. ADRs 0011–0013 (dev client, Windows dev auth, v1.5 gates).
