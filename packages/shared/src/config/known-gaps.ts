@@ -17,13 +17,6 @@ export interface KnownGap {
 
 export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   { key: 'pvp.tiePolicy', issue: 'KI-CFG-02', reason: 'Ties are always draws in room-core/settlement (hard-coded).' },
-  {
-    key: 'room.textSpeedReferenceMs',
-    issue: 'KI-CFG-13',
-    reason:
-      'TEXT friend rooms scale against the 20 s ranked limit (40%/80%), not this 25 s reference (v1.5: 32%/64%). ' +
-      'Fix awaits Owner sign-off on branch proposal/v15-room-rules.',
-  },
   { key: 'room.visibilityDefault', issue: 'KI-CFG-03', reason: 'Rooms are always private (join by code/link).' },
   { key: 'pool.familyDedup', issue: 'KI-CFG-05', reason: 'Fact-family de-duplication is always on in plans.ts.' },
   { key: 'pool.selectionAlgorithm', issue: 'KI-CFG-05', reason: 'Only one selection algorithm exists.' },
