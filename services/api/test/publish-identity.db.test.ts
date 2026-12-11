@@ -249,3 +249,44 @@ describe('text.defaultProfile (KI-CFG-09)', () => {
     clearConfigCache();
   });
 });
+
+describe('topic.enabledAnswerModesDefault (KI-CFG-01)', () => {
+  const MSEED = 'modes-seed';
+  const build = async (releaseId: string, seq: number, expectedActive: string, text: boolean | undefined) => {
+    const b = await syntheticPublishBody(
+      {
+        releaseId,
+        seq,
+        seed: MSEED,
+        config:
+          text === undefined
+            ? TEST_CONFIG_LAYER
+            : {
+                ...TEST_CONFIG_LAYER,
+                topic: { enabledAnswerModesDefault: { MULTIPLE_CHOICE: !text, TEXT_ENTRY: text } },
+              },
+      },
+      { expectedActive },
+    );
+    for (const t of b.manifest.topics) delete (t as { answerModes?: string[] }).answerModes;
+    return rehash(b);
+  };
+  const modesOf = async (releaseId: string) =>
+    (
+      await h.admin<{ answer_modes: string[] }[]>`
+        SELECT answer_modes FROM content.release_topics WHERE release_id = ${releaseId} ORDER BY sort, topic_id LIMIT 1`
+    )[0]!.answer_modes;
+
+  it('a topic without answer modes opens the ruleset defaults (multiple choice only out of the box)', async () => {
+    const r = await publish(await build('r-modes-1', 30, await active(), undefined));
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    expect(await modesOf('r-modes-1')).toEqual(['MULTIPLE_CHOICE']);
+  });
+
+  it('a ruleset that enables text entry by default opens it for such topics', async () => {
+    const r = await publish(await build('r-modes-2', 31, 'r-modes-1', true));
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    expect(await modesOf('r-modes-2')).toEqual(['TEXT_ENTRY']);
+    clearConfigCache();
+  });
+});

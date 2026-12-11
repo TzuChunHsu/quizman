@@ -16,11 +16,6 @@ export interface KnownGap {
 }
 
 export const KNOWN_UNREAD_KEYS: KnownGap[] = [
-  {
-    key: 'topic.enabledAnswerModesDefault.',
-    issue: 'KI-CFG-01',
-    reason: 'Topic answer modes come from each topic row; the default is not applied when a topic omits them.',
-  },
   { key: 'pvp.tiePolicy', issue: 'KI-CFG-02', reason: 'Ties are always draws in room-core/settlement (hard-coded).' },
   {
     key: 'room.textSpeedReferenceMs',

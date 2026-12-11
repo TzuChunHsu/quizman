@@ -88,7 +88,11 @@ const TopicZ = z.strictObject({
   description: z.string().max(200).default(''),
   category: z.string(),
   sort: z.number().int().default(0),
-  answerModes: z.array(z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY'])).min(1),
+  /** Omitted → the modes the release ruleset enables in topic.enabledAnswerModesDefault (KI-CFG-01). */
+  answerModes: z
+    .array(z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']))
+    .min(1)
+    .optional(),
   tags: z.array(z.string()).default([]),
   visibleFrom: z.string().optional(),
   visibleTo: z.string().optional(),
@@ -310,7 +314,9 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
     : 60;
   for (const t of m.topics) {
     for (const vId of t.variantIds) if (!variantInfo.has(vId)) errors.push(`topic ${t.slug}: unknown variant ${vId}`);
-    for (const mode of t.answerModes) {
+    const modes = topicAnswerModes(t, config);
+    if (modes.length === 0) errors.push(`topic ${t.slug}: no answer modes and the ruleset default enables none`);
+    for (const mode of modes) {
       for (const d of ['EASY', 'NORMAL', 'HARD'] as const) {
         const fams = new Set(
           t.variantIds
@@ -372,6 +378,16 @@ export async function questionContentHash(
     ),
   };
   return sha256(canonicalJson(resolved));
+}
+
+/** A topic's answer modes: its own list, else the modes the ruleset enables by default. */
+export function topicAnswerModes(
+  t: { answerModes?: AnswerMode[] | undefined },
+  config: Pick<GameConfig, 'topic'> | null,
+): AnswerMode[] {
+  if (t.answerModes) return t.answerModes;
+  if (!config) return [];
+  return (['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).filter((m) => config.topic.enabledAnswerModesDefault[m]);
 }
 
 /** The normalization profile a text variant is judged with: its own, else the ruleset's text.defaultProfile. */
@@ -470,7 +486,7 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
     report.pool.filter((p) => p.topicId === topicId && p.answerMode === mode).every((p) => p.ok);
   for (const t of m.topics) {
     // only answer modes whose three tiers meet the gate are published (warn mode keeps them for dev)
-    const modes = t.answerModes.filter((mode) => poolGate === 'warn' || poolOk(t.topicId, mode));
+    const modes = topicAnswerModes(t, config).filter((mode) => poolGate === 'warn' || poolOk(t.topicId, mode));
     if (modes.length === 0) continue;
     await tx`INSERT INTO content.release_topics (release_id, topic_id, slug, name, description, category, sort, visible_from, visible_to, answer_modes, tags)
              VALUES (${m.releaseId}, ${t.topicId}, ${t.slug}, ${t.name}, ${t.description}, ${t.category}, ${t.sort}, ${t.visibleFrom ?? null}, ${t.visibleTo ?? null}, ${modes}, ${t.tags})`;

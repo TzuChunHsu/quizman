@@ -138,7 +138,8 @@ export function buildManifest(cms, release) {
         description: t.description ?? '',
         category: t.category,
         sort: t.sort ?? 0,
-        answerModes: t.answer_modes,
+        // empty → omitted: the API applies the release ruleset's topic.enabledAnswerModesDefault (KI-CFG-01)
+        answerModes: t.answer_modes?.length ? t.answer_modes : undefined,
         tags: t.tags ?? [],
         visibleFrom: iso(t.visible_from),
         visibleTo: iso(t.visible_to),

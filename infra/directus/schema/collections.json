@@ -69,8 +69,8 @@
         "field": "answer_modes",
         "type": "json",
         "meta": {
-          "required": true,
-          "note": "MULTIPLE_CHOICE / TEXT_ENTRY"
+          "required": false,
+          "note": "MULTIPLE_CHOICE / TEXT_ENTRY. Leave empty to use the ruleset default (topic.enabledAnswerModesDefault)."
         },
         "schema": {}
       },

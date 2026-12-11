@@ -37,7 +37,7 @@ not listed, or listed but read. Editing these keys in Directus changes nothing u
 
 | ID        | Keys                                          | Behaviour today                                                                                                                                                       |
 | --------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`           | Topic answer modes come from each topic row; the default is not applied.                                                                                              |
+| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`           | **Closed 2026-12-11.** A topic published without answer modes opens the modes the release ruleset enables by default (the CMS field may now be left empty).           |
 | KI-CFG-02 | `pvp.tiePolicy`                               | Ties are always draws (hard-coded; matches v1.5).                                                                                                                     |
 | KI-CFG-03 | `room.visibilityDefault`                      | Rooms are always private (join by code or link).                                                                                                                      |
 | KI-CFG-04 | `room.inviteTtlMs`                            | **Closed 2026-12-11.** The invite link's token stops working at `min(inviteTtlMs, lobbyTtlMs)` (migration 0016); joining by room code still follows the lobby expiry. |

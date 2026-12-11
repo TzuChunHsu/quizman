@@ -114,6 +114,15 @@ test('a text variant without a profile takes the ruleset default (KI-CFG-09)', (
   assert.equal(text(c).profile, 'nfc-loose-v1');
 });
 
+test('a topic without answer modes leaves them to the ruleset default (KI-CFG-01)', () => {
+  const c = cms();
+  c.topics[0].answer_modes = [];
+  const t = buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 }).topics[0];
+  assert.equal('answerModes' in t, false);
+  c.topics[0].answer_modes = null;
+  assert.equal('answerModes' in buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 }).topics[0], false);
+});
+
 test('draft questions are excluded', () => {
   const c = cms();
   c.questions[0].status = 'draft';
