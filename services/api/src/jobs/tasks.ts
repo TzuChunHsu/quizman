@@ -19,6 +19,7 @@ const DAY = 86_400_000;
  */
 export const TYPED_ANSWER_RETENTION_DAYS = 30;
 const PURGE_BATCH = 5000;
+const SEASON_INSERT_CHUNK = 5000;
 
 export async function expireReservationsAndRooms(sql: Sql, now: number) {
   const reservations = await reapExpiredLocks(sql, now);
@@ -27,18 +28,59 @@ export async function expireReservationsAndRooms(sql: Sql, now: number) {
   return { reservations, rooms: rooms.count };
 }
 
+/** Rows removed per statement, and statements per table per tick. Each statement is its own short transaction. */
+export const PRUNE_BATCH = 5000;
+export const PRUNE_MAX_BATCHES = 10;
+/** Exposure history kept for question selection (recentGlobal and recentPerTopic read far less than this). */
+export const EXPOSURE_RETENTION_DAYS = 90;
+
+/**
+ * Delete in bounded batches so a backlog never becomes one long transaction holding locks and bloating the table.
+ * `batch` deletes at most `limit` rows and returns how many it removed. A backlog drains over several ticks.
+ */
+async function inBatches(batch: (limit: number) => Promise<number>, maxBatches = PRUNE_MAX_BATCHES) {
+  let total = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const n = await batch(PRUNE_BATCH);
+    total += n;
+    if (n < PRUNE_BATCH) break;
+  }
+  return total;
+}
+
 export async function pruneEphemeral(sql: Sql, now: number) {
-  const idem = await sql`DELETE FROM ops.idempotency_keys WHERE expires_at <= ${new Date(now)}`;
-  const rl = await sql`DELETE FROM ops.rate_limits WHERE window_start < ${new Date(now - DAY)}`;
-  // exposure history only needs the recent window used by selection; 90 days is far beyond recentGlobal
-  const exp = await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${new Date(now - 90 * DAY)}`;
+  const at = new Date(now);
+  const dayAgo = new Date(now - DAY);
+  const exposureCutoff = new Date(now - EXPOSURE_RETENTION_DAYS * DAY);
+  // ctid batches: the outer WHERE repeats the condition, so a row changed since the inner select is left alone
+  const idempotency = await inBatches(
+    async (n) =>
+      (
+        await sql`DELETE FROM ops.idempotency_keys WHERE expires_at <= ${at} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM ops.idempotency_keys WHERE expires_at <= ${at} LIMIT ${n}))`
+      ).count,
+  );
+  const rateLimits = await inBatches(
+    async (n) =>
+      (
+        await sql`DELETE FROM ops.rate_limits WHERE window_start < ${dayAgo} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM ops.rate_limits WHERE window_start < ${dayAgo} LIMIT ${n}))`
+      ).count,
+  );
+  const exposures = await inBatches(
+    async (n) =>
+      (
+        await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
+      ).count,
+  );
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
       SELECT run_id, question_index FROM game.solo_answers
       WHERE private_text IS NOT NULL AND received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
       LIMIT ${PURGE_BATCH})`;
-  return { idempotency: idem.count, rateLimits: rl.count, exposures: exp.count, typedAnswers: typed.count };
+  return { idempotency, rateLimits, exposures, typedAnswers: typed.count };
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
@@ -61,9 +103,17 @@ export async function rolloverSeason(sql: Sql, now: number) {
     if (cur) {
       const rows = await tx<{ answer_mode: string; user_id: string; rating: number }[]>`
         SELECT answer_mode, user_id, rating FROM game.ratings WHERE season_id = ${cur.season_id} AND games > 0`;
-      for (const r of rows) {
-        await tx`INSERT INTO game.ratings (season_id, answer_mode, user_id, rating) VALUES (${seasonId}, ${r.answer_mode}, ${r.user_id}, ${softReset(config.rating, r.rating)}) ON CONFLICT DO NOTHING`;
-        carried++;
+      // The soft reset stays in game-engine (one formula for every caller); the rows go in as a few set-based
+      // inserts inside the same transaction, instead of one statement per player.
+      for (let i = 0; i < rows.length; i += SEASON_INSERT_CHUNK) {
+        const chunk = rows.slice(i, i + SEASON_INSERT_CHUNK);
+        const res = await tx`
+          INSERT INTO game.ratings (season_id, answer_mode, user_id, rating)
+          SELECT ${seasonId}, m, u, r
+          FROM unnest(${chunk.map((r) => r.answer_mode)}::text[], ${chunk.map((r) => r.user_id)}::uuid[],
+                      ${chunk.map((r) => softReset(config.rating, r.rating))}::int[]) AS t(m, u, r)
+          ON CONFLICT DO NOTHING`;
+        carried += res.count;
       }
     }
     return { action: cur ? ('rolled' as const) : ('created' as const), seasonId, carried };
@@ -97,18 +147,87 @@ export const reconcileDue = (now: number) => {
   return d.getUTCHours() === 19 && d.getUTCMinutes() === 10;
 };
 
+/** A tick holds the scheduler lease at most this long; a crashed tick frees it when it runs out. */
+export const SCHEDULER_LEASE_MS = 5 * 60_000;
+/** Wall-clock budget per tick. Steps not started by then are recorded as SKIPPED and run on the next tick. */
+export const SCHEDULER_BUDGET_MS = 40_000;
+
+type StepRecord = { status: 'OK' | 'ERROR' | 'SKIPPED'; ms: number; result?: unknown; error?: string };
+type LeaseState = 'acquired' | 'busy' | 'unavailable';
+
+const jsonSafe = (_k: string, v: unknown) => (typeof v === 'bigint' ? Number(v) : v);
+
+function isMissingTable(e: unknown) {
+  return (e as { code?: string })?.code === '42P01';
+}
+
+/** Take the scheduler lease. 'unavailable' means migration 0027 is not applied yet: run without a lease, as before. */
+async function acquireLease(sql: Sql, holder: string, now: number): Promise<LeaseState> {
+  try {
+    const rows = await sql`
+      INSERT INTO ops.job_runs (name, lease_until, lease_holder, last_started_at)
+      VALUES ('scheduler', ${new Date(now + SCHEDULER_LEASE_MS)}, ${holder}, ${new Date(now)})
+      ON CONFLICT (name) DO UPDATE SET lease_until = EXCLUDED.lease_until, lease_holder = EXCLUDED.lease_holder,
+        last_started_at = EXCLUDED.last_started_at
+      WHERE ops.job_runs.lease_until IS NULL OR ops.job_runs.lease_until <= EXCLUDED.last_started_at
+      RETURNING name`;
+    return rows.length ? 'acquired' : 'busy';
+  } catch (e) {
+    if (isMissingTable(e)) return 'unavailable';
+    throw e;
+  }
+}
+
+/** Record every step's outcome and free the lease, in one statement. Returns steps that keep failing. */
+async function recordTick(sql: Sql, holder: string, now: number, steps: Record<string, StepRecord>, tickMs: number) {
+  const names = ['scheduler', ...Object.keys(steps)];
+  const recs: StepRecord[] = [
+    { status: Object.values(steps).some((r) => r.status === 'ERROR') ? 'ERROR' : 'OK', ms: tickMs },
+    ...Object.values(steps),
+  ];
+  const finished = new Date(now + tickMs);
+  const rows = await sql<{ name: string; consecutive_failures: number }[]>`
+    INSERT INTO ops.job_runs AS j (name, last_finished_at, last_status, last_duration_ms, last_result, last_error,
+                                   consecutive_failures)
+    SELECT n, ${finished}, s, d, r, e, CASE WHEN s = 'ERROR' THEN 1 ELSE 0 END
+    FROM unnest(${names}::text[], ${recs.map((r) => r.status)}::text[], ${recs.map((r) => Math.round(r.ms))}::int[],
+                ${recs.map((r) => (r.result === undefined ? null : JSON.stringify(r.result, jsonSafe)))}::jsonb[],
+                ${recs.map((r) => r.error ?? null)}::text[]) AS t(n, s, d, r, e)
+    ON CONFLICT (name) DO UPDATE SET last_finished_at = EXCLUDED.last_finished_at, last_status = EXCLUDED.last_status,
+      last_duration_ms = EXCLUDED.last_duration_ms, last_result = EXCLUDED.last_result, last_error = EXCLUDED.last_error,
+      consecutive_failures = CASE WHEN EXCLUDED.last_status = 'ERROR' THEN j.consecutive_failures + 1
+                                  WHEN EXCLUDED.last_status = 'SKIPPED' THEN j.consecutive_failures ELSE 0 END,
+      lease_until = CASE WHEN j.name = 'scheduler' AND j.lease_holder = ${holder} THEN NULL ELSE j.lease_until END
+    RETURNING name, consecutive_failures`;
+  return rows.filter((r) => r.consecutive_failures >= 3);
+}
+
 export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
+  opts: { budgetMs?: number; clock?: () => number } = {},
 ) {
+  const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
+  const clock = opts.clock ?? Date.now;
+  const holder = newId();
+  const lease = await acquireLease(sql, holder, now);
+  if (lease === 'busy') {
+    // the previous tick is still running: never stack ticks (each holds DB connections)
+    log('warn', 'scheduled tick skipped: previous tick still holds the lease');
+    return { skipped: 'lease_busy' as const };
+  }
+  if (lease === 'unavailable') log('warn', 'scheduled tick without lease: apply migration 0027 (ops.job_runs)');
+
   const results: Record<string, unknown> = {};
+  const records: Record<string, StepRecord> = {};
+  // most important first, so a slow tick only ever postpones the cleanup and the analytics
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
     ['expire', () => expireReservationsAndRooms(sql, now)],
-    ['prune', () => pruneEphemeral(sql, now)],
     ['season', () => rolloverSeason(sql, now)],
     ['deletions', () => processDeletions(sql, now)],
+    ['prune', () => pruneEphemeral(sql, now)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
       ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])
@@ -120,13 +239,37 @@ export async function runScheduled(
         ][])
       : []),
   ];
+  const t0 = clock();
   for (const [name, fn] of steps) {
+    const started = clock();
+    if (started - t0 > budget) {
+      records[name] = { status: 'SKIPPED', ms: 0 };
+      results[name] = { skipped: 'budget' };
+      continue;
+    }
     try {
       results[name] = await fn();
+      records[name] = { status: 'OK', ms: clock() - started, result: results[name] };
     } catch (e) {
       // one failing task never blocks the others; next tick retries
-      log('error', `scheduled task ${name} failed`, { message: (e as Error).message });
+      const message = (e as Error).message;
+      log('error', `scheduled task ${name} failed`, { message });
       results[name] = { error: true };
+      records[name] = { status: 'ERROR', ms: clock() - started, error: message.slice(0, 500) };
+    }
+  }
+  const skipped = Object.keys(records).filter((k) => records[k]!.status === 'SKIPPED');
+  if (skipped.length) log('warn', 'scheduled tick over budget', { skipped, budgetMs: budget });
+  if (lease === 'acquired') {
+    try {
+      const failing = await recordTick(sql, holder, now, records, clock() - t0);
+      for (const f of failing)
+        log('error', `scheduled task ${f.name} keeps failing`, { consecutiveFailures: f.consecutive_failures });
+    } catch (e) {
+      log('error', 'scheduled tick record failed', { message: (e as Error).message });
+      await sql`UPDATE ops.job_runs SET lease_until = NULL WHERE name = 'scheduler' AND lease_holder = ${holder}`.catch(
+        () => undefined,
+      );
     }
   }
   return results;

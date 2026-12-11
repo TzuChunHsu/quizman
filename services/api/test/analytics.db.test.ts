@@ -226,6 +226,25 @@ describe('topic analytics', () => {
     expect((await ingestTopicRuns(h.api, h.clock.now())).refunded).toBe(0); // corrected once
   });
 
+  it('moves its cursor by (finished_at, run_id), so runs that end at the same instant are never skipped', async () => {
+    const tie = new Date(h.clock.now() - 60 * 60_000);
+    await h.admin`UPDATE game.solo_runs SET finished_at = ${tie} WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')`;
+    const n = (
+      await h.admin<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM game.solo_runs WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')`
+    )[0]!.n;
+    expect(n).toBeGreaterThan(2);
+    await h.admin`UPDATE analytics.job_state SET cursor_at = ${new Date(tie.getTime() - 1)}, last_result = '{}'`;
+    let fresh = 0;
+    for (let i = 0; i < n; i++) {
+      const step = await ingestTopicRuns(h.api, h.clock.now(), 2);
+      fresh += step.fresh;
+      if (step.caughtUp) break;
+    }
+    // every tied run comes through the cursor itself, not only through the late pass
+    expect(fresh).toBe(n);
+  });
+
   it('leaves synthetic runs out unless asked (development only)', async () => {
     expect(await topicMetrics(h.api, { from: all.from, to: all.to })).toEqual([]);
     const path = `/internal/analytics/topics?from=${all.from}&to=${all.to}&includeSynthetic=true&format=csv`;

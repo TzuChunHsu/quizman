@@ -145,13 +145,22 @@ async function touchedKeys(tx: AnySql, runIds: string[]) {
 export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS) {
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('analytics.topic_runs'))`;
-    const [st] = await tx<{ cursor_at: Date }[]>`
-      SELECT cursor_at FROM analytics.job_state WHERE name = 'topic_runs' FOR UPDATE`;
+    const [st] = await tx<{ cursor_at: Date; cursor_run_id: string | null }[]>`
+      SELECT cursor_at, last_result->>'cursorRunId' AS cursor_run_id
+      FROM analytics.job_state WHERE name = 'topic_runs' FOR UPDATE`;
     const cursor = st?.cursor_at ?? new Date(0);
+    // The cursor is (finished_at, run_id): runs that share the last finish time of a full batch are picked up by the
+    // next step instead of waiting for the late pass. The run id rides in last_result (no schema change needed).
+    const afterRun = st?.cursor_run_id ?? null;
     const until = new Date(now);
     const fresh = await tx<{ run_id: string; finished_at: Date }[]>`
       SELECT run_id, finished_at FROM game.solo_runs
-      WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED') AND finished_at > ${cursor} AND finished_at <= ${until}
+      WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED') AND finished_at <= ${until}
+        AND ${
+          afterRun
+            ? tx`(finished_at > ${cursor} OR (finished_at = ${cursor} AND run_id > ${afterRun}::uuid))`
+            : tx`finished_at > ${cursor}`
+        }
       ORDER BY finished_at, run_id LIMIT ${limit}`;
     const from = new Date(cursor.getTime() - LOOKBACK_MS);
     const late = await tx<{ run_id: string }[]>`
@@ -167,13 +176,22 @@ export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS)
     await buildFacts(tx, ids);
     await refreshDaily(tx, await touchedKeys(tx, ids));
     const full = fresh.length === limit;
-    const next = full ? fresh[fresh.length - 1]!.finished_at : until;
-    const result = { fresh: fresh.length, late: late.length, refunded: refunded.length, caughtUp: !full };
+    const last = fresh[fresh.length - 1];
+    const next = full ? last!.finished_at : until;
+    const result = {
+      fresh: fresh.length,
+      late: late.length,
+      refunded: refunded.length,
+      caughtUp: !full,
+      ...(full ? { cursorRunId: last!.run_id } : {}),
+    };
     await tx`
       INSERT INTO analytics.job_state (name, cursor_at, updated_at, last_result)
       VALUES ('topic_runs', ${next}, ${until}, ${tx.json(result as never)})
       ON CONFLICT (name) DO UPDATE SET cursor_at = GREATEST(analytics.job_state.cursor_at, EXCLUDED.cursor_at),
-        updated_at = EXCLUDED.updated_at, last_result = EXCLUDED.last_result`;
+        updated_at = EXCLUDED.updated_at,
+        last_result = CASE WHEN EXCLUDED.cursor_at >= analytics.job_state.cursor_at THEN EXCLUDED.last_result
+                           ELSE EXCLUDED.last_result || jsonb_build_object('cursorRunId', analytics.job_state.last_result->'cursorRunId') END`;
     return result;
   });
 }
@@ -195,7 +213,8 @@ export async function startBackfill(sql: AnySql, fromDay: string) {
   const at = new Date(`${fromDay}T00:00:00+08:00`);
   await sql`
     INSERT INTO analytics.job_state (name, cursor_at) VALUES ('topic_runs', ${at})
-    ON CONFLICT (name) DO UPDATE SET cursor_at = ${at}, updated_at = now()`;
+    ON CONFLICT (name) DO UPDATE SET cursor_at = ${at}, updated_at = now(),
+      last_result = analytics.job_state.last_result - 'cursorRunId'`;
   return { cursorAt: at.toISOString() };
 }
 
