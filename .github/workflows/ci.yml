@@ -48,6 +48,8 @@ jobs:
         run: pnpm config:coverage
       - name: Generated config docs are up to date
         run: git diff --exit-code -- docs/CONFIG_REGISTRY.md docs/CONFIGURATION_MATRIX.md
+      - name: SQL-editor migration bundle is up to date
+        run: pnpm --filter @ka/db run bundle:check
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json
       - name: Directus publish hook tests

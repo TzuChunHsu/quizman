@@ -19,6 +19,8 @@
     "db:up": "docker compose -f infra/dev/docker-compose.yml up -d",
     "db:down": "docker compose -f infra/dev/docker-compose.yml down",
     "db:migrate": "pnpm --filter @ka/db run migrate",
+    "db:bundle": "pnpm --filter @ka/db run bundle",
+    "db:verify": "pnpm --filter @ka/db run verify",
     "qb:validate": "pnpm --filter @ka/question-bank run validate",
     "qb:import-csv": "pnpm --filter @ka/question-bank run import-csv",
     "qb:export-csv": "pnpm --filter @ka/question-bank run export-csv",

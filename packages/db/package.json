@@ -11,7 +11,10 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "echo \"db: covered by services/api db tests\"",
-    "migrate": "tsx src/migrate-cli.ts"
+    "migrate": "tsx src/migrate-cli.ts",
+    "bundle": "tsx src/bundle-cli.ts",
+    "bundle:check": "tsx src/bundle-cli.ts --check",
+    "verify": "tsx src/verify-cli.ts"
   },
   "dependencies": {
     "postgres": "3.4.11"

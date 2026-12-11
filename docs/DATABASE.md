@@ -1,15 +1,26 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0019`, applied by `packages/db` (checksummed and forward-only;
-a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
-runtime role `ka_api`.
+PostgreSQL 16 locally; hosted on Supabase (`quizman-staging`). Migrations: `supabase/migrations/0001`–`0022`, applied
+by `packages/db` (checksummed and forward-only; a modified applied migration aborts). Integration tests create a
+throwaway database per test file and connect as `quizman_api`, the login role that only inherits `ka_api`.
+
+Two ways to apply migrations to a hosted database, both writing the same `public.schema_migrations` ledger:
+
+- **Supabase SQL editor (no local tools):** paste `supabase/bundle/apply_migrations.sql`. It runs in one transaction,
+  skips migrations already recorded, and stops everything if an applied migration was modified. Regenerate it with
+  `pnpm db:bundle` after adding a migration; CI fails if the committed bundle is stale.
+- **CLI:** `MIGRATOR_DATABASE_URL=… pnpm db:migrate`.
+
+Then run `supabase/checks/security_validation.sql` in the SQL editor (every row must say `passed = true`), or
+`MIGRATOR_DATABASE_URL=… pnpm db:verify`, which also compares the ledger with the repository.
 
 ## Roles
 
 | Role                    | Use                                      | Access                                                                                                                                        |
 | ----------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | owner / migrator        | migrations only (short-lived credential) | all                                                                                                                                           |
-| `ka_api`                | API runtime                              | DML on the tables it needs; no DDL; `ops.staff` SELECT only                                                                                   |
+| `ka_api`                | API runtime privileges (NOLOGIN group)   | DML on the tables it needs; no DDL; `ops.staff` SELECT only                                                                                   |
+| `quizman_api`           | API login through Hyperdrive (0022)      | member of `ka_api` only; no DDL; statement 15 s, lock 5 s, idle-in-transaction 20 s; password set by the Owner, never in the repo             |
 | `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                                                                                        |
 | `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`; RLS enabled and forced on every table (tested; 0018 fixed four tables added after 0006) |
 

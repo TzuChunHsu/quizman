@@ -39,3 +39,5 @@ export function connect(opts: ConnectOptions): Sql {
 }
 
 export { migrate, listMigrations } from './migrate';
+export { buildBundle, readSecurityChecks, BUNDLE_PATH } from './bundle';
+export { verifyDatabase, type CheckRow } from './verify';
