@@ -188,7 +188,8 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
     }
     case 'credit_compensation': {
       const u = await needUser();
-      if (u.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'guests have no credit wallet');
+      if (u.is_guest)
+        throw new ApiError('GUEST_NOT_ALLOWED', 'guest compensation needs an Owner policy (GUEST_POLICY.md)');
       const cfg = (await loadActiveConfig(tx, now, { fresh: true })).config;
       result = await grantCredits(
         tx,
@@ -202,7 +203,8 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
     }
     case 'coin_compensation': {
       const u = await needUser();
-      if (u.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'guests have no wallet');
+      if (u.is_guest)
+        throw new ApiError('GUEST_NOT_ALLOWED', 'guest compensation needs an Owner policy (GUEST_POLICY.md)');
       await ensureWallets(tx, t);
       const e = await credit(tx, t, 'coins', num(p, 'amount', 1, 5000), {
         sourceType: 'COMPENSATION',

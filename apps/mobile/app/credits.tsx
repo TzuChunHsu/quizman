@@ -154,7 +154,7 @@ export default function CreditsScreen() {
 
       <SectionTitle>兌換</SectionTitle>
       {!c.exchangeOffers || c.exchangeOffers.length === 0 ? (
-        <EmptyView text="目前沒有開放兌換。" />
+        <EmptyView text={me?.isGuest ? '綁定 Google、Facebook 或 Apple 後才能兌換。' : '目前沒有開放兌換。'} />
       ) : (
         <View style={styles.offers}>
           {c.exchangeOffers.map((o) => (

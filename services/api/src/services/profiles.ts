@@ -45,10 +45,11 @@ export async function ensureProfile(
       INSERT INTO game.profiles (user_id, is_guest, nickname, public_alias)
       VALUES (${user.userId}, ${user.isGuest}, ${'玩家' + suffix}, ${'Player-' + suffix})
       ON CONFLICT (user_id) DO UPDATE SET is_guest = game.profiles.is_guest AND EXCLUDED.is_guest`;
-    if (!user.isGuest) {
-      await ensureWallets(tx, user.userId);
-      await ensureCreditState(tx, user.userId, policyFrom(cfg), now);
-    }
+    // guest policy C (Owner 2026-12-11): guests get the same account-bound wallet and play credits. Both inserts are
+    // idempotent and the initial grant is keyed by user id, so linking Google/Facebook/Apple to the same identity
+    // (or a retry) never grants twice.
+    await ensureWallets(tx, user.userId);
+    await ensureCreditState(tx, user.userId, policyFrom(cfg), now);
     const [row] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
     return row!;
   });
@@ -58,6 +59,27 @@ export function assertActive(p: ProfileRow, now: number) {
   if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   if (p.banned_until && p.banned_until.getTime() > now)
     throw new ApiError('BANNED', 'account suspended', { until: p.banned_until.toISOString() });
+}
+
+/**
+ * Guest policy C (Owner 2026-12-11, docs/GUEST_POLICY.md): guests may start formal Classic runs, both answer modes.
+ * Topic Challenge for guests is an open Owner decision, so it stays registered-only.
+ */
+export function assertSoloModeAllowed(p: ProfileRow, mode: string) {
+  if (p.is_guest && mode !== 'CLASSIC')
+    throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to play this mode');
+}
+
+/**
+ * Guests created before policy C have no wallet or credit rows yet. Idempotent; the initial credit grant is keyed by
+ * user id, so calling it again (retry, reinstall with the same session, account link) never re-grants.
+ */
+export async function ensureGuestEconomy(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number): Promise<void> {
+  if (!p.is_guest) return;
+  await sql.begin(async (tx) => {
+    await ensureWallets(tx, p.user_id);
+    await ensureCreditState(tx, p.user_id, policyFrom(cfg), now);
+  });
 }
 
 export function assertRegistered(p: ProfileRow) {
@@ -131,7 +153,6 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
     settings: p.settings,
     bannedUntil: p.banned_until?.toISOString() ?? null,
   };
-  if (p.is_guest) return { ...base, wallet: null, credits: null, milestones: null, ratings: [] };
   const w = await balances(sql, p.user_id);
   const credits = await creditProjection(sql, p.user_id, policyFrom(cfg), now, cfg.credits.entryCost.CLASSIC);
   const season = await activeSeason(sql, now);

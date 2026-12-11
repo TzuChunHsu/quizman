@@ -45,7 +45,9 @@ import { awardsView, setShowcase, statsView } from '../services/stats';
 import {
   assertActive,
   assertRegistered,
+  assertSoloModeAllowed,
   changeNickname,
+  ensureGuestEconomy,
   ensureProfile,
   meDto,
   patchSettings,
@@ -56,6 +58,11 @@ import * as solo from '../services/solo';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
 export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
+/**
+ * Guest policy C: anonymous accounts are free to make, so guest Classic runs are also limited per network address
+ * (hashed, never stored raw; no device fingerprint). One office or school network stays well under it.
+ */
+export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
 
 type C = Context<AppEnv>;
 
@@ -129,8 +136,8 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
-    if (!c.get('profile').is_guest)
-      await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policyFrom(config), now));
+    await ensureGuestEconomy(d.sql, config, c.get('profile'), now);
+    await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policyFrom(config), now));
     return ok(c, await meDto(d.sql, config, c.get('profile'), now));
   });
 
@@ -311,17 +318,21 @@ export function playerRoutes() {
   // ---------------------------------------------------------------- solo
   r.post('/solo/entry-quotes', async (c) => {
     const req = await body(c, EntryQuoteReqZ);
-    assertRegistered(c.get('profile'));
+    assertSoloModeAllowed(c.get('profile'), req.mode);
     const d = c.get('deps');
     const ctx = soloCtx(c);
     const active = await loadActiveConfig(d.sql, ctx.now, { fresh: true });
+    await ensureGuestEconomy(d.sql, active.config, c.get('profile'), ctx.now);
     return ok(c, await solo.entryQuote(ctx, active, c.get('user').userId, req), 201);
   });
 
   r.post('/solo/runs', async (c) => {
     const req = await body(c, CreateRunReqZ);
-    assertRegistered(c.get('profile'));
     const ctx = soloCtx(c);
+    if (c.get('profile').is_guest) {
+      const net = await networkKey(c.req.header('CF-Connecting-IP'));
+      if (net) await rateLimit(ctx.sql, net, 'guest.run', GUEST_RUNS_PER_ADDRESS_PER_HOUR, 3_600_000, ctx.now);
+    }
     const active = await loadActiveConfig(ctx.sql, ctx.now, { fresh: true });
     return idem(c, 'solo.create', req, async (tx) => ({
       status: 201,
@@ -387,15 +398,17 @@ export function playerRoutes() {
 
   // ---------------------------------------------------------------- play credits
   r.get('/credits', async (c) => {
-    assertRegistered(c.get('profile'));
     const d = c.get('deps');
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
+    await ensureGuestEconomy(d.sql, config, c.get('profile'), now);
+    const guest = c.get('profile').is_guest;
     const policy = policyFrom(config);
     await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
     return ok(c, {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
-      exchangeOffers: config.flags.creditExchange ? config.credits.exchangeOffers : [],
+      // spending free currency on credits is an open guest-policy question, so guests see no offers yet
+      exchangeOffers: config.flags.creditExchange && !guest ? config.credits.exchangeOffers : [],
     });
   });
 

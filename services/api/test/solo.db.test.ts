@@ -204,16 +204,7 @@ describe('solo classic', () => {
     expect(after.body.data.free).toBe(before.body.data.free + 1);
   });
 
-  it('guests cannot start formal runs', async () => {
-    const tok = await token(h, uid(), { guest: true });
-    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
-      token: tok,
-      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
-    });
-    expect(q.body.error?.code).toBe('GUEST_NOT_ALLOWED');
-    const me = await call(h, 'GET', '/v1/me', { token: tok });
-    expect(me.body.data.milestones).toBeNull();
-  });
+  // guests and formal Classic (Owner policy C, 2026-12-11): test/guest-policy.db.test.ts
 
   it("/v1/me shows today's milestone counters (Taipei day) and the shared daily caps, read-only", async () => {
     const user = uid();

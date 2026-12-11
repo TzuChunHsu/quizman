@@ -156,14 +156,10 @@ export default function Tutorial() {
           rewards={[]}
           emptyRewards="練習不發獎勵，也不記成績。"
         >
+          <Button label="去玩經典闖關" icon="buzzer" onPress={() => router.replace('/classic')} />
           {guest ? (
-            <>
-              <Button label="綁定帳號，開始正式考試" icon="idcard" onPress={() => router.replace('/settings')} />
-              <Button label="先找朋友開房" kind="secondary" icon="users" onPress={() => router.replace('/room')} />
-            </>
-          ) : (
-            <Button label="去考經典闖關" icon="buzzer" onPress={() => router.replace('/classic')} />
-          )}
+            <Button label="找朋友開房" kind="secondary" icon="users" onPress={() => router.replace('/room')} />
+          ) : null}
           <Button label="再練一次" kind="quiet" onPress={() => (setScore(0), open(0))} />
         </Certificate>
       )}

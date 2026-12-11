@@ -114,7 +114,7 @@ export default function Topics() {
 
   return (
     <Screen edges={[]}>
-      {guest && <Banner text="訪客可以先翻翻主題；開始挑戰前請先綁定帳號，進度才會保存。" kind="info" />}
+      {guest && <Banner text="主題挑戰要先綁定帳號；訪客可以先玩經典闖關。" kind="info" />}
       <View style={styles.search}>
         <Icon name="search" size={20} color={palette.inkSoft} />
         <TextInput

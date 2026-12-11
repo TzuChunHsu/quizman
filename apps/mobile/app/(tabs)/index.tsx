@@ -127,49 +127,45 @@ export default function HomeScreen() {
             <Mascot size={64} />
           </View>
 
-          {m.isGuest ? (
-            <>
-              <Button label="新手教學・免費試玩" icon="play" onPress={() => router.push('/tutorial')} />
-              <Banner
-                kind="info"
-                text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple 後，換手機也不會遺失，也才能儲值。"
-                action={{ label: '綁定', onPress: () => router.push('/settings') }}
-              />
-            </>
-          ) : (
-            <View style={{ gap: space.xs }}>
-              <Button
-                hero
-                icon="buzzer"
-                label="開始　經典闖關"
-                accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
-                disabled={noCredits}
-                onPress={() => router.push('/classic')}
-                detail={
-                  <View style={styles.costChip}>
-                    <Text style={styles.costChipText}>×{d.entryCost.CLASSIC}</Text>
-                  </View>
-                }
-              />
-              {c ? (
-                noCredits ? (
-                  <Text style={styles.costHint}>
-                    {names.play_credit}用完了，
-                    <Text style={styles.link} onPress={() => router.push('/credits')}>
-                      看看怎麼補充
-                    </Text>
-                  </Text>
-                ) : (
-                  <CostLine
-                    kind="play_credit"
-                    label={names.play_credit}
-                    cost={d.entryCost.CLASSIC}
-                    left={c.free + c.reserve - d.entryCost.CLASSIC}
-                  />
-                )
-              ) : null}
-            </View>
+          {m.isGuest && (
+            <Banner
+              kind="info"
+              text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple，換手機也不會遺失；儲值與排位也要先綁定。"
+              action={{ label: '綁定', onPress: () => router.push('/settings') }}
+            />
           )}
+          <View style={{ gap: space.xs }}>
+            <Button
+              hero
+              icon="buzzer"
+              label="開始　經典闖關"
+              accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
+              disabled={noCredits}
+              onPress={() => router.push('/classic')}
+              detail={
+                <View style={styles.costChip}>
+                  <Text style={styles.costChipText}>×{d.entryCost.CLASSIC}</Text>
+                </View>
+              }
+            />
+            {c ? (
+              noCredits ? (
+                <Text style={styles.costHint}>
+                  {names.play_credit}用完了，
+                  <Text style={styles.link} onPress={() => router.push('/credits')}>
+                    看看怎麼補充
+                  </Text>
+                </Text>
+              ) : (
+                <CostLine
+                  kind="play_credit"
+                  label={names.play_credit}
+                  cost={d.entryCost.CLASSIC}
+                  left={c.free + c.reserve - d.entryCost.CLASSIC}
+                />
+              )
+            ) : null}
+          </View>
 
           <View style={styles.corridor}>
             {modeEntries(home.data?.cards).map((e) => (
