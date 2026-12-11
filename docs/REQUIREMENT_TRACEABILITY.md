@@ -16,7 +16,7 @@ abbreviated. Work status for planning is in [TASKS.md](TASKS.md); defects are in
 | NOT IMPLEMENTED | No code or artefact, or only documentation/placeholders; includes Owner/external work                                |
 | NOT VERIFIED    | Code exists but nothing has exercised it against the acceptance criteria                                             |
 
-Totals (recounted 2026-12-11): PASS 31 · PARTIAL 84 · FAIL 2 · NOT IMPLEMENTED 39 · NOT VERIFIED 1.
+Totals (recounted 2026-12-11): PASS 32 · PARTIAL 83 · FAIL 2 · NOT IMPLEMENTED 39 · NOT VERIFIED 1.
 
 ## §14.1 T00 — Product freeze & design
 
@@ -48,15 +48,15 @@ Totals (recounted 2026-12-11): PASS 31 · PARTIAL 84 · FAIL 2 · NOT IMPLEMENTE
 
 ## §14.1 T02-A — Content / Directus
 
-| ID      | P   | Requirement (short)                                   | Status          | Evidence → gap                                                                                                                                       |
-| ------- | --- | ----------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T02A-01 | P0  | CMS collections rebuildable                           | PASS            | `bootstrap.mjs`, 18 collections verified on 12.7.0 (Codex)                                                                                           |
-| T02A-02 | P0  | Staff roles + MFA, negative tests                     | NOT IMPLEMENTED | `schema/roles.json` describes them; policies not created or tested (KI-CMS-02)                                                                       |
-| T02A-03 | P0  | CSV/JSON import, AI-draft schema, duplicates, sources | PARTIAL         | `qb:import-csv`, validator, `origin` field, tests → no CMS loader, origin lost in CMS (KI-QB-01)                                                     |
-| T02A-04 | P0  | Review, batch publish, immutable manifest, rollback   | PASS (local DB) | CAS/rollback/replay tested; edit identity fixed (KI-REV-01, ADR 0017, `publish-identity.db.test.ts`)                                                 |
-| T02A-05 | P0  | Release query, selection, exposure, retirement        | PARTIAL         | `selection.test.ts`, `POOL_UNAVAILABLE`, validity window and verification age (`pool-validity.db`, 0009, 0017) → quotas only at planning (KI-REV-07) |
-| T02A-06 | P0  | 100 verified questions, 5 topics                      | NOT IMPLEMENTED | 10 unverified samples + synthetic content only (KI-QB-02)                                                                                            |
-| T02A-07 | P1  | Content stats and report queue                        | NOT IMPLEMENTED | P1                                                                                                                                                   |
+| ID      | P   | Requirement (short)                                   | Status          | Evidence → gap                                                                                                                                                                  |
+| ------- | --- | ----------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T02A-01 | P0  | CMS collections rebuildable                           | PASS            | `bootstrap.mjs`, 18 collections verified on 12.7.0 (Codex)                                                                                                                      |
+| T02A-02 | P0  | Staff roles + MFA, negative tests                     | NOT IMPLEMENTED | `schema/roles.json` describes them; policies not created or tested (KI-CMS-02)                                                                                                  |
+| T02A-03 | P0  | CSV/JSON import, AI-draft schema, duplicates, sources | PARTIAL         | `qb:import-csv`, validator, `origin` field, tests → no CMS loader, origin lost in CMS (KI-QB-01)                                                                                |
+| T02A-04 | P0  | Review, batch publish, immutable manifest, rollback   | PASS (local DB) | CAS/rollback/replay tested; edit identity fixed (KI-REV-01, ADR 0017, `publish-identity.db.test.ts`)                                                                            |
+| T02A-05 | P0  | Release query, selection, exposure, retirement        | PASS            | `selection.test.ts`, `POOL_UNAVAILABLE`, validity window and verification age (`pool-validity.db`, 0009, 0017), ranked readiness quotas (`ranked-readiness.test.ts`, KI-REV-07) |
+| T02A-06 | P0  | 100 verified questions, 5 topics                      | NOT IMPLEMENTED | 10 unverified samples + synthetic content only (KI-QB-02)                                                                                                                       |
+| T02A-07 | P1  | Content stats and report queue                        | NOT IMPLEMENTED | P1                                                                                                                                                                              |
 
 ## §14.1 T02-B — Identity, economy, ops
 

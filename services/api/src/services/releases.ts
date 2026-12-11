@@ -187,6 +187,66 @@ export const ManifestZ = z.strictObject({
 });
 export type Manifest = z.infer<typeof ManifestZ>;
 
+type RankedCandidate = { familyId: string; questionId: string; difficulty: Difficulty; category: string };
+
+/** Most questions one ranked match can ask of a weight: largest remainder gives floor or floor + 1. */
+const perMatchMax = (count: number, weight: number, total: number) => Math.ceil((count * weight) / total);
+
+/**
+ * Categories and difficulties with fewer distinct fact families than one ranked match may ask of them. The planner
+ * picks one question per family and fills these quotas exactly, so any entry here makes ranked planning fail.
+ */
+export function rankedQuotaShortfalls(eligible: RankedCandidate[], config: GameConfig, mode: AnswerMode): string[] {
+  const count = (mode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text).questionCount;
+  const out: string[] = [];
+  const families = (keep: (v: RankedCandidate) => boolean) =>
+    new Set(eligible.filter(keep).map((v) => v.familyId)).size;
+  const cw = config.ranked.categoryWeights;
+  const cTotal = Object.values(cw).reduce((a, b) => a + b, 0);
+  for (const [c, w] of Object.entries(cw)) {
+    if (w <= 0) continue;
+    const need = perMatchMax(count, w, cTotal);
+    const have = families((v) => v.category === c);
+    if (have < need) out.push(`category ${c}: ${have} fact families < ${need} one match may need`);
+  }
+  const dw = config.ranked.difficultyWeights;
+  const dTotal = dw.EASY + dw.NORMAL + dw.HARD;
+  for (const d of ['EASY', 'NORMAL', 'HARD'] as const) {
+    if (dw[d] <= 0) continue;
+    const need = perMatchMax(count, dw[d], dTotal);
+    const have = families((v) => v.difficulty === d);
+    if (have < need) out.push(`difficulty ${d}: ${have} fact families < ${need} one match may need`);
+  }
+  return out;
+}
+
+/**
+ * Categories and difficulties with fewer questions than their weighted share of `minUniquePerMode`. Matches can still
+ * be planned, but players in that slice see repeats sooner. Reported as warnings only; the queue rule is unchanged.
+ */
+export function rankedMixWarnings(eligible: RankedCandidate[], config: GameConfig, needR: number): string[] {
+  const out: string[] = [];
+  const questions = (keep: (v: RankedCandidate) => boolean) =>
+    new Set(eligible.filter(keep).map((v) => v.questionId)).size;
+  const cw = config.ranked.categoryWeights;
+  const cTotal = Object.values(cw).reduce((a, b) => a + b, 0);
+  for (const [c, w] of Object.entries(cw)) {
+    if (w <= 0) continue;
+    const share = Math.ceil((needR * w) / cTotal);
+    const have = questions((v) => v.category === c);
+    if (have < share) out.push(`category ${c}: ${have} eligible < ${share} weighted share (repeats sooner)`);
+  }
+  const dw = config.ranked.difficultyWeights;
+  const dTotal = dw.EASY + dw.NORMAL + dw.HARD;
+  for (const d of ['EASY', 'NORMAL', 'HARD'] as const) {
+    if (dw[d] <= 0) continue;
+    const share = Math.ceil((needR * dw[d]) / dTotal);
+    const have = questions((v) => v.difficulty === d);
+    if (have < share) out.push(`difficulty ${d}: ${have} eligible < ${share} weighted share (repeats sooner)`);
+  }
+  return out;
+}
+
 export interface ValidationReport {
   ok: boolean;
   errors: string[];
@@ -201,7 +261,7 @@ export interface ValidationReport {
     need: number;
     ok: boolean;
   }[];
-  rankedReady: Record<AnswerMode, { unique: number; need: number; ok: boolean }>;
+  rankedReady: Record<AnswerMode, { unique: number; need: number; ok: boolean; short?: string[] }>;
   config: GameConfig | null;
 }
 
@@ -264,7 +324,14 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
   const mediaIds = new Set(m.media.map((x) => x.mediaVersionId));
   const variantInfo = new Map<
     string,
-    { familyId: string; questionId: string; mode: AnswerMode; difficulty: Difficulty; ranked: boolean }
+    {
+      familyId: string;
+      questionId: string;
+      mode: AnswerMode;
+      difficulty: Difficulty;
+      ranked: boolean;
+      category: string;
+    }
   >();
   const seenQuestions = new Set<string>();
   const seenChildren = new Set<string>();
@@ -352,6 +419,7 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
         mode: v.answerMode,
         difficulty: v.difficulty,
         ranked: v.rankedEligible,
+        category: q.category,
       });
     }
   }
@@ -385,11 +453,17 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
   }
   const rankedReady = {} as ValidationReport['rankedReady'];
   for (const mode of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
-    const uniq = new Set([...variantInfo.values()].filter((v) => v.mode === mode && v.ranked).map((v) => v.questionId));
+    const eligible = [...variantInfo.values()].filter((v) => v.mode === mode && v.ranked);
+    const uniq = new Set(eligible.map((v) => v.questionId));
     const needR = config?.ranked.minUniquePerMode ?? 600;
-    rankedReady[mode] = { unique: uniq.size, need: needR, ok: uniq.size >= needR };
-    if (!rankedReady[mode].ok)
+    // The ranked planner fills each category and difficulty to its exact quota (KI-REV-07), so a release that is short
+    // of one can open the queue and then fail every match. `short` lists what one match could need and not get.
+    const short = config ? rankedQuotaShortfalls(eligible, config, mode) : [];
+    rankedReady[mode] = { unique: uniq.size, need: needR, ok: uniq.size >= needR && short.length === 0, short };
+    if (uniq.size < needR)
       warnings.push(`ranked ${mode}: ${uniq.size} eligible < ${needR} — queue stays closed for this mode`);
+    for (const x of short) warnings.push(`ranked ${mode}: ${x} — queue stays closed for this mode`);
+    if (config) for (const x of rankedMixWarnings(eligible, config, needR)) warnings.push(`ranked ${mode}: ${x}`);
   }
   for (const s of m.shopItems) {
     if (!s.isDefault && (!s.price || !s.currency)) errors.push(`shop ${s.itemId}: price/currency required`);

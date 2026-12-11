@@ -54,7 +54,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02A-02 | Not started    | Role matrix only documented (`schema/roles.json`); policies not created, no negative tests, no MFA (KI-CMS-02)                                                                    |
 | T02A-03 | Partial        | `qb:import-csv` + validator (origin HUMAN/AI_DRAFT/PLACEHOLDER) and placeholder publish gate; no CMS loader; origin lost in CMS (KI-QB-01)                                        |
 | T02A-04 | Done (local)   | Approval, CAS, rollback, replay work; edit identity fixed by ADR 0017 / migration 0009 (KI-REV-01)                                                                                |
-| T02A-05 | Partial        | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age enforced; quotas only at planning (KI-REV-07)                                  |
+| T02A-05 | Done (local)   | Selection by quota/category/difficulty, exposure, revocation; validity window and verification age enforced; ranked readiness checks category and difficulty quotas (KI-REV-07)   |
 | T02A-06 | Owner/External | **100 human-verified questions / 5 topics not written.** Only 10 UNVERIFIED samples + synthetic test content                                                                      |
 | T02A-07 | Not started    | P1                                                                                                                                                                                |
 | T02A-08 | Partial        | Config rows per group (JSON override), server-side validation, key-level coverage gate and `CONFIGURATION_MATRIX.md`; no typed per-key forms (KI-CMS-01)                          |
@@ -184,7 +184,7 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
    Verify reconnect and staged hibernation with real devices.
 3. ~~KI-REV-01 publication version identity, with a two-release regression test.~~ Done (ADR 0017).
 4. ~~KI-REV-05 refund-before-purchase ordering~~ Done (0011); official offer-code entry in the app.
-5. KI-REV-07 readiness quotas (validity window and verification age done, 0009 and 0017).
+5. ~~KI-REV-07 readiness quotas~~ Done (validity window 0009, verification age 0017, quotas 2026-12-11).
 6. ~~KI-REV-06 reward breakdown on reload~~ Done (0010); KI-REV-08 pending grants (effective time done).
 7. ~~Tests the plan asks for: 100 concurrent purchases (T06-02), cross-midnight counters (T02B-05, T03-06), "change a
    timer, old run unchanged" (T01-12), pool shortage charges nothing (T03-V13-01), WS frame size (T04-10).~~ Done

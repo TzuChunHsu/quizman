@@ -63,7 +63,8 @@ Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
 ## Ranked
 
 - Queue opens per schedule (MC always; TEXT 20:00–23:00 Asia/Taipei by default) and only when the active release has
-  enough unique ranked-eligible questions (`rankedReady`).
+  enough unique ranked-eligible questions (`rankedReady`), and every weighted category and difficulty has as many
+  fact families as one match may ask of it (the planner fills those quotas exactly). Thinner slices only warn.
 - Matchmaking: ±100 rating, widened by 100 every 10 s up to ±400; avoids an immediate rematch; after 60 s the player
   is asked to keep waiting or cancel. No bots.
 - Elo: initial 1000, K 32, floor 0, symmetric integer delta (ADR 0006). 1000 vs 1000 win → 1016 / 984.
