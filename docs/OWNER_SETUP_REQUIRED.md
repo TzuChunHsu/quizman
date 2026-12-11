@@ -40,7 +40,9 @@
 | Worker 經 Hyperdrive 連到資料庫（`/v1/config` 回 `no active content release`）                     | Owner | 已驗證（2026-12-11）                   |
 | 其餘雲端驗證（見「雲端驗證報告」）                                                                 | 兩邊  | 進行中，多數要等 CMS 發佈內容          |
 | 大額官方獎勵（時間鎖）與錯誤獎勵回收（[說明](SINGLE_OPERATOR_APPROVALS.md)）                       | 開發  | 已完成；需要遷移 0026（A7）            |
-| C. CMS：資料庫、bucket、Access、部署（開始計費）                                                   | Owner | 待做                                   |
+| C2.1 CMS 資料庫 `quizman-cms`（東京、Free、Session pooler、Data API 關、自動 RLS）                 | Owner | 已完成（2026-12-11）                   |
+| CMS 資料庫 Host、User 寫進 `services/cms/wrangler.toml`                                            | 開發  | 已完成；密碼由你直接設在 Secret        |
+| C. CMS：bucket、Access（Team domain、AUD）、部署（開始計費）                                       | Owner | 待做；部署要等你說要開始               |
 | D. App 封閉測試建置（expo.dev）                                                                    | Owner | 待做                                   |
 | E. 每日備份：bucket、Worker、金鑰、連線字串（開始計費，[成本估算](BACKUP_COST.md)）                | Owner | 原則同意；CMS 完成後依實際用量再決定   |
 
@@ -246,6 +248,9 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
    - 建立前看畫面上的方案說明：如果多一個專案會收費，**先停下來**告訴開發用 AI（Supabase 免費方案每個組織最多 2 個
      啟用中的專案，目前會是 `quizman-staging` 與 `quizman-cms`）。
    - 建好後：專案 → **Connect** → **Session pooler**，記下 **Host** 與 **User**（不是秘密，第 6 步告訴開發用 AI）。
+   - **已完成（2026-12-11）**：專案 ref `adbsldcemqeivnwmidmg`，東京，Free，Session pooler（port 5432）。Host
+     `aws-0-ap-northeast-1.pooler.supabase.com` 與 User `postgres.adbsldcemqeivnwmidmg` 已寫進 `services/cms/wrangler.toml`。
+     資料庫密碼只設在第 4 步的 `CMS_DB_PASSWORD`，不貼到聊天。
 2. R2 → **Create bucket** → 名稱 `quizman-cms-media`、Location Asia-Pacific、Standard。**不要**開 public access。
    **不需要**上傳任何檔案。
 3. R2 → **Manage API tokens → Create API token**（Directus 存放上傳檔用）：
@@ -271,6 +276,7 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 5. Cloudflare Access（C3）先做好，記下 Team domain 與 AUD。
 6. 告訴開發用 AI（都不是秘密）：第 1 步的 Host 與 User、C3 的 Team domain 與 AUD。它寫進 `services/cms/wrangler.toml`
    推上 `main`。這些值填好之前部署守門會拒絕部署，CMS Worker 也會拒絕所有請求。
+   - 目前（2026-12-11）：Host、User 已填，**只差 Team domain 與 AUD**，所以部署守門仍會拒絕部署 CMS。
 7. **（開始計費）** 先在聊天告訴開發用 AI 你要部署了，確認設定都齊了再做：`quizman-cms` → **Settings → Builds →
    Connect**，欄位與 B4 相同，但 Root directory `services/cms`、watch paths `services/cms/*`、`infra/directus/*`、
    `pnpm-lock.yaml`。第一次建置就會部署容器。費用估算見 [BACKUP_COST.md](BACKUP_COST.md) 的「和 CMS 容器共用內含量」。
@@ -409,8 +415,8 @@ R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、
 | #   | 服務                                        | 為什麼需要                                                    | 狀態                                    | 會卡住的工作       |
 | --- | ------------------------------------------- | ------------------------------------------------------------- | --------------------------------------- | ------------------ |
 | 1   | GitHub 方案與帳單                           | Actions 目前因帳單問題不執行；私有 repo 的分支保護 API 回 403 | 待 Owner 處理                           | 自動 CI、分支保護  |
-| 2   | Supabase                                    | 登入、遊戲資料庫                                              | `quizman-staging` 已完成；CMS 待建立    | —                  |
-| 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                              | Hyperdrive、R2 已完成；B2–B4、C 待做    | —                  |
+| 2   | Supabase                                    | 登入、遊戲資料庫                                              | `quizman-staging`、`quizman-cms` 已建立 | —                  |
+| 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                              | B1–B5 已完成；C 待做                    | —                  |
 | 4   | Directus 授權                               | 正式上線後營收或帳號數超過免費條件時需要                      | 待決定（T00-08）                        | 正式內容發布       |
 | 5   | RevenueCat                                  | App 內購與退款 webhook                                        | 未見證據                                | IAP sandbox 測試   |
 | 6   | Apple Developer Program + App Store Connect | iOS 建置、內購、Sign in with Apple、Universal Links           | 未見證據                                | iOS 實機、上架     |

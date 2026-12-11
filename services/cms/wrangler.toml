@@ -66,7 +66,8 @@ CMS_BUCKET = "quizman-cms-media"
 KA_API_URL = "https://quizman-api.xuzijun0201.workers.dev"
 # Promotion raises this to 2 (two people approve every release) when there are two content staff.
 KA_PUBLISH_REQUIRED_APPROVALS = "1"
-CMS_DB_HOST = "REPLACE_CMS_DB_HOST"
+# Supabase project "quizman-cms" (ref adbsldcemqeivnwmidmg, Tokyo, Free plan): session pooler, port 5432.
+CMS_DB_HOST = "aws-0-ap-northeast-1.pooler.supabase.com"
 CMS_DB_PORT = "5432"
 CMS_DB_NAME = "postgres"
-CMS_DB_USER = "REPLACE_CMS_DB_USER"
+CMS_DB_USER = "postgres.adbsldcemqeivnwmidmg"
