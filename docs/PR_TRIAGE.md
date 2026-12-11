@@ -37,8 +37,8 @@ Owner 到 GitHub 的 Billing 處理；在那之前所有 PR 都不會有 CI 結�
 
 1. #9（audit → dev）：把 phase 1 穩定化併進 dev。
 2. #8（dev → main）：Windows 開發環境與穩定化一起進 main。合併前請先讓 CI 跑一次（移除 `[skip ci]` 或手動觸發）。
-3. 從 `work/v15-phase2-handoff` 開 PR 到 `main`（Owner 要求時才開）。內容含 5 個資料庫遷移（0009–0013），
-   套用前請先在 staging 驗證。
+3. **已完成** 2026-12-11：Owner 指示不開 PR，`work/v15-phase2-handoff` 在本機跑完全套測試後直接快轉推上 `main`
+   （`3b37b6e`，沒有改寫歷史）。內含資料庫遷移 0009–0019，套用到 staging 或正式資料庫前請先在 staging 驗證。
 4. 請 dependabot rebase（在 PR 留言 `@dependabot rebase`），再依上表處理：#5+#6 一起，#7、#3 各自，#1/#2/#4 暫緩。
 
 ## 需要 Owner 做的事
