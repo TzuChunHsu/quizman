@@ -48,13 +48,19 @@ interface Shop {
   gemPacks: { platform: string; product_id: string; gems: number }[];
 }
 
-let rcConfigured = false;
+let rcUser: string | null = null;
 async function ensureRevenueCat(userId: string) {
-  if (rcConfigured) return;
+  if (rcUser === userId) return;
+  if (rcUser) {
+    // another account signed in since the SDK was set up: purchases must go to the account that is signed in now
+    await Purchases.logIn(userId);
+    rcUser = userId;
+    return;
+  }
   const apiKey = Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey;
   if (!apiKey) throw new Error('購買尚未開放');
   Purchases.configure({ apiKey, appUserID: userId }); // fixed app_user_id = our user id
-  rcConfigured = true;
+  rcUser = userId;
 }
 
 export default function ShopScreen() {
