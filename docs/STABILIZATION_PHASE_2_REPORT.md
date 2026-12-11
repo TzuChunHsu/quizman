@@ -39,19 +39,21 @@
 | 260d869 | 即時連線入口測試（他房、過期、偽造、網址帶票）；台北跨日與 IDOR 測試               | B10、B14                 |
 | d7f6803 | `/v1` 16 KB、webhook 64 KB 請求大小上限                                            | B11                      |
 | f5312ff | 資源政策切換以發布啟用時間為準，跨切換回復寫入帳本                                 | B06 / KI-REV-08          |
+| 068859b | 本機整套 smoke（Linux）紀錄                                                        | A07                      |
+| 88cbcec | 收藏進度（擁有／總數，依類型）放進戰績與個人頁                                     | NEW-PROF-01              |
 
 ## 實際執行的測試（2026-12-11，最後一輪）
 
-| 指令                                       | 結果                                                                                      |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `pnpm format:check` / `lint` / `typecheck` | 通過                                                                                      |
-| `pnpm test`                                | 170 通過（invite-web 3、game-engine 74、question-bank 9、shared 27、realtime 45、api 12） |
-| `pnpm test:db`                             | 10 個檔案、82 通過（基準 44）                                                             |
-| `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）          |
-| `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                |
-| `node scripts/smoke-game.mjs`（本機整套）  | 通過：單人經典與主題、好友房重連、兩種排位都結算（`reports/smoke-2026-12-11-linux.md`）   |
-| mobile `tsc --noEmit` / `vitest run`       | 通過 / 41 通過（基準 32）                                                                 |
-| Directus `ka-publish` node tests           | 7 通過（基準 4）                                                                          |
+| 指令                                       | 結果                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `pnpm format:check` / `lint` / `typecheck` | 通過                                                                                       |
+| `pnpm test`                                | 175 通過（invite-web 3、game-engine 74、question-bank 14、shared 27、realtime 45、api 12） |
+| `pnpm test:db`                             | 10 個檔案、82 通過（基準 44）                                                              |
+| `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）           |
+| `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                 |
+| `node scripts/smoke-game.mjs`（本機整套）  | 通過：單人經典與主題、好友房重連、兩種排位都結算（`reports/smoke-2026-12-11-linux.md`）    |
+| mobile `tsc --noEmit` / `vitest run`       | 通過 / 41 通過（基準 32）                                                                  |
+| Directus `ka-publish` node tests           | 7 通過（基準 4）                                                                           |
 
 沒有執行：任何實機或雲端測試、Directus 後台的發布端對端（`e2e-publish.mjs`，需要 Docker）。`pnpm simulate` 已重跑，結果與 `reports/simulation.md` 相同。
 
@@ -87,7 +89,8 @@
 | D NEW-PROF-03/04          | PARTIAL                        | 定義、白名單條件、隱藏、進度、一次性授予、里程碑；獎勵為 null                                                                                                                                          | 獎勵與門檻                                 |
 | D NEW-PROF-05             | PARTIAL                        | 同交易、唯一授予鍵、backfill；作廢扣回未做                                                                                                                                                             | 作廢政策                                   |
 | D NEW-PROF-06–09          | NOT IMPLEMENTED                | 展示櫃、9 星徽章、裝扮、Directus 管理                                                                                                                                                                  | 9 星規則在 v1.5 全文                       |
-| E、F、G、H、I             | NOT VERIFIED / NOT IMPLEMENTED | 本次未動；G 需要真人審題，I 需要帳號與預算                                                                                                                                                             | 見 `OWNER_SETUP_REQUIRED.md`               |
+| G01 題庫 CSV 工具         | PARTIAL                        | 新增安全匯出（BOM、CRLF、引號、換行、公式注入防護）與往返測試；匯入全有或全無、可空跑、每個問題標出列號。尚無把草稿寫進 Directus 的載入器                                                              |
+| E、F、G、H、I             | NOT VERIFIED / NOT IMPLEMENTED | 本次未動；G 其餘需要真人審題，I 需要帳號與預算                                                                                                                                                         | 見 `OWNER_SETUP_REQUIRED.md`               |
 
 ## 剩餘 blocker（OWNER ACTION REQUIRED）
 

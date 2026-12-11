@@ -8,15 +8,26 @@ question becomes publishable only after a named reviewer approves it in Directus
 
 1. Write rows in a UTF-8 CSV (one row per fact) using the columns below. Excel "CSV UTF-8" and Google Sheets
    export both work.
-2. Run `pnpm qb:import-csv <questions.csv> <drafts.json>`. The command prints one line per problem and writes the
-   JSON only when there are no errors. Example:
-   `pnpm qb:import-csv tools/question-bank/samples/sample-questions.csv .local-dev/imported-drafts.json`.
+2. Run `pnpm qb:import-csv <questions.csv> <drafts.json>`. The command prints one line per problem, each with the
+   CSV row it comes from (the header is row 1; blank rows are skipped), and writes the JSON only when no row has an
+   error, so a file is imported whole or not at all. Leave out `<drafts.json>` for a dry run that only reports.
+   Example: `pnpm qb:import-csv tools/question-bank/samples/sample-questions.csv .local-dev/imported-drafts.json`.
 3. Run `pnpm qb:validate <drafts.json>` again in CI or after hand edits.
 4. Load the drafts into Directus as **draft** rows. There is no loader script yet: rows are entered or pasted by
    an editor (a loader that only creates drafts is a follow-up for T02A-03). A reviewer fact-checks each row, fills
    in `verified_at` and `reviewer`, and approves it. High-risk changes need a second person.
 5. The CMS hook builds a signed manifest from **approved** rows only; the API validates it again before it can
    become the active release.
+
+## Export
+
+`pnpm qb:export-csv <drafts.json> [out.csv]` writes authoring JSON back to a sheet in the column order below, so an
+editor can fix rows in Excel or Google Sheets and import them again. Without `out.csv` it prints to stdout. The file
+is UTF-8 with a BOM and CRLF line ends (Excel opens Chinese text correctly); cells with commas, quotes or line breaks
+are quoted. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so a
+spreadsheet shows it as text and never runs it as a formula (CSV injection). The importer removes that `'` again, but
+only in front of one of those characters, so a value that really starts with `'` is kept. A list value that itself
+contains `|` cannot be written and stops the export. Tests: `tools/question-bank/src/csv.test.ts`.
 
 ## Columns
 
@@ -50,7 +61,8 @@ the canonical answer or one of its aliases (warning otherwise).
 
 ## Checks the validator runs
 
-- Structure and lengths as above; RFC 4180 CSV (quoted fields, doubled quotes, CRLF/LF, BOM).
+- Structure and lengths as above; RFC 4180 CSV (quoted fields, doubled quotes, line breaks inside quotes, CRLF/LF,
+  BOM).
 - Typed-answer collision gate with the same matcher the server uses: an alias that normalises to a negative, or a
   negative equal to the canonical answer, is an error.
 - The answer must not appear in the prompt or the image alt text.
