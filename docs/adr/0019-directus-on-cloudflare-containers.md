@@ -1,6 +1,6 @@
 # ADR 0019 — Host the staging CMS (Directus) in a Cloudflare Container behind Cloudflare Access
 
-Status: proposed · Date: 2026-12-11 · Tasks: T00-08 (CMS hosting), Owner request 2026-12-11 (cloud-only deploys)
+Status: accepted for the staging trial (Owner, 2026-12-11) · Date: 2026-12-11 · Tasks: T00-08 (CMS hosting), Owner request 2026-12-11 (cloud-only deploys)
 
 ## Context
 
@@ -13,8 +13,10 @@ the signed `/internal` API.
 ## Decision
 
 1. **Cloudflare Containers** run Directus for staging (`services/cms`, Worker `quizman-cms-staging`). One Durable
-   Object instance owns one `standard-1` container (½ vCPU, 4 GiB), started on the first request and stopped after
-   30 minutes without traffic.
+   Object instance owns one `basic` container (¼ vCPU, 1 GiB), started on the first request and stopped after
+   5 minutes without traffic (`CMS_IDLE_MINUTES`). No instance is kept running. Owner decision 2026-12-11: start
+   with the cheapest size and propose `standard-1` only if staging shows 1 GiB is not enough. Directus's Node heap
+   is capped at 768 MB so a memory problem shows in the logs instead of the container being killed.
 2. **Image:** the official `docker.io/directus/directus:12.7.0`, pulled by Cloudflare, so a deploy needs no Docker.
    The `ka-publish` hook is loaded from the private R2 bucket `quizman-cms-staging` (`EXTENSIONS_LOCATION`), which
    also holds uploaded files, because the container's disk does not survive a restart.
@@ -33,9 +35,12 @@ the signed `/internal` API.
 ## Consequences
 
 - Cost: Containers are billed by use on Workers Paid, beyond the included amount. Nothing is deployed until the Owner
-  approves it; the 30-minute sleep keeps an idle CMS from running all day.
+  approves it; the 5-minute sleep keeps an idle CMS from running. Each start and stop is logged
+  (`cms_container_started`, `cms_container_stopped` with `idleSeconds`), so staging measures the real stop delay.
+- The game never calls the CMS. Players are not affected while it sleeps or if it fails, and all game background
+  work (sweeps, deletions, analytics facts) runs in the API Worker's cron. The CMS's own syncs (mail stats, ops
+  projection, analytics dashboards) catch up when an admin next opens it: they resume from their cursors.
 - The first request after a sleep waits for Directus to start (about a minute on first boot); the Worker shows a
   page that refreshes itself meanwhile.
-- The analytics sync in the Directus hook runs only while the container is awake. A scheduled wake-up is a follow-up.
 - The Directus licence limits found locally (3 seats, collection cap) still apply; T00-08 stays open.
 - Production hosting is not decided by this ADR.

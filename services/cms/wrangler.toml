@@ -31,10 +31,12 @@ enabled = true
 # Official image from Docker Hub, so no Docker is needed to deploy (Workers Builds has none). The ka-publish
 # extension is loaded from the R2 bucket (EXTENSIONS_LOCATION). infra/directus/Dockerfile bakes it in instead, for
 # when an image registry pipeline exists. Same version as local: directus/directus:12.7.0 (docs/DEPENDENCY_REVIEW.md).
+# Owner decision 2026-12-11: the cheapest size that fits Directus for the staging trial, one instance, no instance kept
+# running. "basic" is 1/4 vCPU, 1 GiB memory. Propose standard-1 only if staging logs show it running out of memory.
 [[env.staging.containers]]
 class_name = "DirectusContainer"
 image = "docker.io/directus/directus:12.7.0"
-instance_type = "standard-1"
+instance_type = "basic"
 max_instances = 1
 
 [[env.staging.durable_objects.bindings]]
@@ -42,6 +44,8 @@ name = "CMS"
 class_name = "DirectusContainer"
 
 [env.staging.vars]
+# minutes without traffic before the container stops (1–60); see services/cms/src/lifecycle.ts
+CMS_IDLE_MINUTES = "5"
 PUBLIC_URL = "https://quizman-cms-staging.REPLACE_WORKERS_SUBDOMAIN.workers.dev"
 ACCESS_TEAM_DOMAIN = "https://REPLACE_ACCESS_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_ACCESS_AUD"

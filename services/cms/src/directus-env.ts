@@ -1,3 +1,5 @@
+import { NODE_HEAP_MB } from './lifecycle';
+
 /**
  * Environment for the Directus container, built from the Worker's vars and secrets. Only the names listed here reach
  * the container, so a secret added to the Worker for another purpose is never exposed to Directus.
@@ -24,7 +26,6 @@ export interface CmsEnv {
   CMS_R2_SECRET_ACCESS_KEY?: string;
   KA_PUBLISH_SIGNING_SECRET?: string;
 }
-
 const REQUIRED = [
   'PUBLIC_URL',
   'R2_ACCOUNT_ID',
@@ -55,6 +56,8 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
   const out: Record<string, string> = {
     HOST: '0.0.0.0',
     PORT: '8055',
+    // stay under the Basic instance's 1 GiB (lifecycle.ts), so a memory problem shows as a Node error in the logs
+    NODE_OPTIONS: `--max-old-space-size=${NODE_HEAP_MB}`,
     PUBLIC_URL: e.PUBLIC_URL,
     KEY: e.DIRECTUS_KEY,
     SECRET: e.DIRECTUS_SECRET,
