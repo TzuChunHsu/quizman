@@ -1,6 +1,6 @@
 # Owner 設定指南：QuizMan staging（OWNER ACTION REQUIRED）
 
-更新：2026-12-11，分支 `infra/quizman-staging-setup`。
+更新：2026-12-11，以 GitHub 上最新的 `main` 為準。每一步要開的檔案都在 `main`。
 
 這份指南讓 Owner 只用瀏覽器（Supabase、Cloudflare、GitHub、expo.dev 的網頁後台）把 QuizMan 的 staging 環境建起來，
 不需要本機 Windows。開發用 AI 沒有任何 Supabase 或 Cloudflare 權限、沒有付款、沒有部署，也沒有讀過任何 secret。
@@ -18,19 +18,22 @@
 
 ## 進度總覽
 
-| 項目                                                                                     | 誰    | 狀態                                  |
-| ---------------------------------------------------------------------------------------- | ----- | ------------------------------------- |
-| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                          | Owner | 已完成                                |
-| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256） | Owner | 已完成                                |
-| 遷移 0001–0023、SQL 編輯器用的一次貼上包、20 項安全檢查                                  | 開發  | 已完成（本機 PostgreSQL 16 全部測過） |
-| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                      | 開發  | 已完成                                |
-| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔       | 開發  | 已完成                                |
-| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定） | 開發  | 已完成，等 Owner 提供 B0 的值         |
-| CMS（Directus）容器 Worker、Cloudflare Access 驗證、Dockerfile                           | 開發  | 已完成，部署前需要 Owner 同意費用     |
-| A. 套用遷移、設定 `quizman_api` 密碼                                                     | Owner | 待做                                  |
-| B. Hyperdrive、Worker、secrets、Workers Builds                                           | Owner | 待做                                  |
-| C. CMS 資料庫的選擇、部署、Access                                                        | Owner | 待決定                                |
-| D. App staging 建置（expo.dev）                                                          | Owner | 待做                                  |
+| 項目                                                                                     | 誰    | 狀態                                   |
+| ---------------------------------------------------------------------------------------- | ----- | -------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                          | Owner | 已完成                                 |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256） | Owner | 已完成                                 |
+| 遷移 0001–0023（0023 是數據分析）、SQL 編輯器用的一次貼上包、20 項安全檢查               | 開發  | 已完成（本機 PostgreSQL 16 全部測過）  |
+| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                      | 開發  | 已完成                                 |
+| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔       | 開發  | 已完成                                 |
+| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定） | 開發  | 已完成，等 Owner 提供 B0 的值          |
+| CMS（Directus）容器 Worker：Basic、單一實例、閒置 5 分鐘休眠、Access 驗證                | 開發  | 已完成，部署（開始計費）前先告知 Owner |
+| CMS 第一次啟動時自動建立資料表與儀表板（取代本機的 bootstrap 腳本）                      | 開發  | 開發中                                 |
+| 主題數據分析：排程統計、後台儀表板、CSV、指標定義（`docs/ANALYTICS_METRICS.md`）         | 開發  | 已完成，staging 上線後驗證畫面         |
+| 訪客政策（2026-12-11 Owner 決定六點，`docs/GUEST_POLICY.md`）                            | 開發  | 實作中                                 |
+| A. 套用遷移、設定 `quizman_api` 密碼                                                     | Owner | 待做                                   |
+| B. Hyperdrive、Worker、secrets、Workers Builds                                           | Owner | 待做                                   |
+| C. CMS 資料庫的選擇、部署、Access                                                        | Owner | 待決定                                 |
+| D. App staging 建置（expo.dev）                                                          | Owner | 待做                                   |
 
 ## 怎麼產生隨機密碼
 
@@ -43,7 +46,7 @@
 
 ### A1. 套用所有遷移（SQL Editor，一次貼上）
 
-1. 在 GitHub 開啟 `supabase/bundle/apply_migrations.sql`，按右上角 **Raw**，全選複製（約 81 KB）。
+1. 在 GitHub 的 `main` 開啟 `supabase/bundle/apply_migrations.sql`，按右上角 **Raw**，全選複製（約 88 KB）。
 2. Supabase Dashboard → 專案 **quizman-staging** → 左側 **SQL Editor** → **New query**（＋）。
 3. 貼上，按 **Run**。若跳出 destructive operation 提醒（檔案裡有 `REVOKE`），選 **Run this query**。
 4. 預期結果：訊息列出 23 行 `applied 0001_…` 到 `applied 0023_…`，最後顯示成功。
@@ -54,7 +57,7 @@
 ### A2. 安全檢查
 
 1. 同樣用 **Raw** 複製 `supabase/checks/security_validation.sql`，在 SQL Editor 開新查詢貼上，按 **Run**。
-2. 結果是一張表，**每一列的 `passed` 都要是 `true`**（失敗的排在最上面）。共 20 項，包括：四個遊戲 schema 都強制
+2. 結果是一張表，**每一列的 `passed` 都要是 `true`**（失敗的排在最上面）。共 20 項，包括：五個遊戲 schema（含數據分析的 `analytics`）都強制
    RLS、`anon` 與 `authenticated` 沒有任何權限、`quizman_api` 不能改結構、帳本與稽核表不能改寫、Data API 沒有開放
    遊戲 schema。
 3. 有任何 `false`：把那一列的 `check_id` 和 `detail` 告訴開發用 AI（這兩欄不含密碼）。
@@ -185,51 +188,61 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 
 ---
 
-## C. CMS（Directus）：需要 Owner 先決定
+## C. CMS（Directus）：staging 試用
 
 設計見 [ADR 0019](adr/0019-directus-on-cloudflare-containers.md)：Directus 12.7.0 跑在 Cloudflare Container 裡，閒置
-30 分鐘自動休眠，檔案與發布擴充放在私有 R2 bucket，只能經 Cloudflare Access 進入，**沒有**遊戲資料庫的權限。
+5 分鐘自動休眠，資料放在雲端 PostgreSQL，檔案與發布擴充放在私有 R2 bucket，只能經 Cloudflare Access 進入，**沒有**
+遊戲資料庫的權限。遊戲從不呼叫 CMS：CMS 休眠、故障或本機電腦壞掉都不影響玩家；所有正式背景工作都在 API Worker 的排程裡。
 
-### C1. 需要 Owner 決定的事
+### C1. Owner 已決定（2026-12-11）
 
-1. **費用**：Containers 依使用量計費（Workers Paid 含部分額度，超出才收費）。開發用 AI 沒有查證目前價格；請 Owner
-   在 Cloudflare 的 Containers 定價頁確認後，明確同意才部署。
-2. **CMS 資料庫放哪裡**（建議第一個）：
-   - **另建一個 Supabase 專案 `quizman-cms-staging`**：和遊戲資料完全分開。請先確認 Supabase 方案是否還能免費多一個
-     專案；會收費就先不要建。
-   - 放在 `quizman-staging` 同一個專案：在 SQL Editor 執行 `supabase/optional/directus_same_project.sql`，建立只擁有
-     `directus` schema、碰不到遊戲資料的 `quizman_directus` 角色，再用 A3 的方式設密碼。
-3. **Directus 授權**：本機測試時免費版限制 3 個帳號（見 `docs/DEPENDENCY_REVIEW.md`）。staging 夠用，正式環境要另外決定。
+- **Basic** 容器（¼ vCPU、1 GiB），**單一實例**，不常駐；實測記憶體不夠時，開發用 AI 才提出升級到 standard-1。
+- 閒置 **5 分鐘**休眠（Worker 變數 `CMS_IDLE_MINUTES`，可在後台改成 1–60），並實測實際停止時間（C4）。
+- CMS 資料庫優先用**另一個 Supabase 專案 `quizman-cms-staging`**，檔案用 R2。
+- 後台用 Cloudflare Access 保護（C3）。
+- 可以準備部署與費用測試；**C2 第 6 步（部署）會開始產生 Containers 用量費用**，做之前在聊天說一聲，開發用 AI
+  會先確認設定都齊了。價格請以 Cloudflare 的 Containers 定價頁為準（開發用 AI 沒有查證目前價格）。
+- 還沒決定：Directus 授權。本機測試時免費版限制 3 個帳號（見 `docs/DEPENDENCY_REVIEW.md`），staging 夠用，
+  正式環境要另外決定。
 
-### C2. 同意後的步驟
+### C2. 建立資源與部署
 
-1. R2 → **Create bucket** → 名稱 `quizman-cms-staging`、Location Asia-Pacific、Standard。**不要**開 public access。
-2. 上傳發布擴充：bucket → **Objects** → 建立資料夾 `extensions`，裡面建立 `ka-publish`，上傳 repo 的
+1. **CMS 資料庫**：Supabase → **New project**
+   - Name：`quizman-cms-staging`；Region：**Northeast Asia (Tokyo)**；Database password：用密碼管理器產生並保存
+     （第 5 步要用）。
+   - 建立前看一下畫面上的方案說明：如果多一個專案會收費，**先停下來**告訴開發用 AI，改用下面的備案。
+   - 建好後：專案 → **Connect** → **Session pooler**，記下 **Host** 與 **User**（不是秘密，第 7 步告訴開發用 AI）。
+   - 備案（不另建專案）：在 `quizman-staging` 的 SQL Editor 執行 `supabase/optional/directus_same_project.sql`，
+     建立只擁有 `directus` schema、碰不到遊戲資料的 `quizman_directus` 角色，再用 A3 的方式設密碼。
+2. R2 → **Create bucket** → 名稱 `quizman-cms-staging`、Location Asia-Pacific、Standard。**不要**開 public access。
+3. 上傳發布擴充：bucket → **Objects** → 建立資料夾 `extensions`，裡面建立 `ka-publish`，上傳 repo 的
    `infra/directus/extensions/ka-publish/package.json`；再建立 `ka-publish/src`，上傳 `src/index.js`、`src/manifest.js`、
-   `src/media.js`（`*.test.js` 不用）。
-3. R2 → **Manage API tokens → Create API token**：
+   `src/media.js`、`src/analytics.js`（`*.test.js` 不用）。
+4. R2 → **Manage API tokens → Create API token**：
    - Name：`quizman-cms-staging-r2`
    - Permissions：**Object Read & Write**
    - Specify bucket(s)：**Apply to specific buckets only**，只選 `quizman-cms-staging`
    - 畫面上的 **Access Key ID** 與 **Secret Access Key** 只顯示一次，直接貼到第 5 步的 secret（也可存進密碼管理器）。
-4. Workers & Pages → **Create** → Hello World → 名稱 `quizman-cms-staging` → Deploy；再依 B4 連接 Workers Builds：
-   Root directory `services/cms`，watch paths `services/cms/*`、`pnpm-lock.yaml`，其餘欄位與 API 相同。
-5. `quizman-cms-staging` 的 secrets（Type: Secret）：
+5. Workers & Pages → **Create** → Hello World → 名稱 `quizman-cms-staging` → Deploy（這個佔位 Worker 不含容器，
+   不會產生容器費用）。然後 **Settings → Variables and Secrets**，加入（Type: Secret）：
 
    | 名稱                        | 值                                                              |
    | --------------------------- | --------------------------------------------------------------- |
    | `DIRECTUS_KEY`              | 新的隨機值                                                      |
    | `DIRECTUS_SECRET`           | 新的隨機值                                                      |
    | `KA_PUBLISH_SIGNING_SECRET` | 與 API 的 `PUBLISH_SIGNING_SECRET` 相同                         |
-   | `CMS_DB_PASSWORD`           | C1 選定資料庫的密碼                                             |
-   | `CMS_R2_ACCESS_KEY_ID`      | 第 3 步的 Access Key ID                                         |
-   | `CMS_R2_SECRET_ACCESS_KEY`  | 第 3 步的 Secret Access Key                                     |
+   | `CMS_DB_PASSWORD`           | 第 1 步的資料庫密碼                                             |
+   | `CMS_R2_ACCESS_KEY_ID`      | 第 4 步的 Access Key ID                                         |
+   | `CMS_R2_SECRET_ACCESS_KEY`  | 第 4 步的 Secret Access Key                                     |
    | `DIRECTUS_ADMIN_EMAIL`      | 第一次啟動用的管理員 email（登入成功後刪除這個 secret）         |
    | `DIRECTUS_ADMIN_PASSWORD`   | 第一次啟動用的管理員密碼（登入成功後刪除這個 secret）           |
    | `CMS_DB_SSL_CA`（建議）     | Supabase → Project Settings → Database → SSL 下載的 CA 憑證全文 |
 
-6. 告訴開發用 AI（都不是秘密）：CMS 資料庫的 Host 與 User（Supabase **Connect → Session pooler** 顯示的值）。
-7. 部署後做 C3。第一次開啟 CMS 會顯示「CMS 正在啟動」並自動重新整理，約 1–2 分鐘。
+6. **（開始計費）** 先在聊天告訴開發用 AI 你要部署了。確認後依 B4 連接 Workers Builds：Root directory
+   `services/cms`，watch paths `services/cms/*`、`pnpm-lock.yaml`，其餘欄位與 API 相同。第一次建置就會部署容器。
+7. 告訴開發用 AI（都不是秘密）：第 1 步的 Host 與 User，以及 C3 的 Team domain 與 AUD。它寫進
+   `services/cms/wrangler.toml` 推上 `main`，Workers Builds 會自動重新部署。這些值填好之前，CMS 會拒絕所有請求。
+8. 第一次開啟 CMS 會顯示「CMS 正在啟動」並自動重新整理，約 1–2 分鐘。
 
 ### C3. Cloudflare Access
 
@@ -241,6 +254,15 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
    - **Team domain**：Zero Trust → **Settings** → Team domain（`<團隊>.cloudflareaccess.com`）
    - **AUD**：Zero Trust → **Access → Applications** → 這個應用 → **Overview** → Application Audience (AUD) Tag
 4. CMS Worker 也會自己驗證 Access 簽章：這兩個值填好之前，它拒絕所有請求。
+
+### C4. 費用與休眠實測（部署後一週內）
+
+1. 開啟 CMS 用幾分鐘，然後關掉分頁，**不要**再開。
+2. Workers & Pages → `quizman-cms-staging` → **Logs**：找 `cms_container_stopped` 那一行。`idleSeconds` 是最後一次
+   使用到容器真正停止的秒數，應該接近 300（5 分鐘）。把這一行（不含秘密）貼給開發用 AI。
+3. 若出現 `JavaScript heap out of memory` 或容器反覆重啟，代表 1 GiB 不夠，開發用 AI 會提出升級建議與價格差。
+4. 一週後到 Cloudflare 的帳單用量頁看 Containers 的用量，確認在預期範圍內。開發用 AI 沒有核對這些後台頁面的最新
+   位置，找不到時跟它說。
 
 ---
 
@@ -304,9 +326,11 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次�
 
 ## 其他 Owner 才能提供的東西
 
-| 項目                                             | 狀態                       | 影響                                                   |
-| ------------------------------------------------ | -------------------------- | ------------------------------------------------------ |
-| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案 | 無法比對先前 Claude 對話中的決策                       |
-| 完整 Knowledge_Arena_v1.5 企劃（含 25 項細節）   | 不在 repo                  | 依規格「不得推測」，相關項目維持 NOT IMPLEMENTED       |
-| `proposal/v15-room-rules`（656be11）             | 遠端不存在                 | 排行資格、壓力測驗資格、好友房計分提案無法審閱         |
-| 訪客政策待決問題 1–4（`docs/GUEST_POLICY.md`）   | 待 Owner 回答              | 訪客能否參加主題挑戰、換貼紙與裝備、綁既有帳號、領補償 |
+| 項目                                             | 狀態                                                                                         | 影響                                                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案                                                                   | 無法比對先前 Claude 對話中的決策                                                                    |
+| Knowledge_Arena_v1.5 完整企劃與 AI 交接文件      | 已在 repo（`docs/specifications/`）                                                          | 已可依原文逐項核對；不再是缺件                                                                      |
+| Phase 2 額外 25 項的逐項清單                     | 交接文件只有數量（7 完成、9 部分、9 未開始），清單在匯出檔 `06_phase2_request_checklist.csv` | 依規格「不得推測」，這 25 項維持待確認                                                              |
+| `proposal/v15-room-rules`（656be11）             | 遠端不存在                                                                                   | 排行資格、壓力測驗資格、好友房計分提案無法審閱                                                      |
+| 訪客政策待決問題 1–4（`docs/GUEST_POLICY.md`）   | Owner 已於 2026-12-11 決定                                                                   | 實作中                                                                                              |
+| GitHub repo 目前是**公開**的                     | 2026-12-11 查到 `visibility: public`                                                         | 企劃（T01-01、KI-SEC-03）要求私有 repo，而完整企劃與交接文件已在 repo 裡；是否改成私有由 Owner 決定 |

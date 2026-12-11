@@ -1,8 +1,9 @@
 # Requirement traceability (v1.5 plan §14, §17, §18, §19.8)
 
 All 157 checklist IDs of the v1.5 candidate plan (83 in §14.1, 25 in §14.2, 22 in §17, 14 in §18, 13 in §19.8),
-with the audit status on 2026-12-10, the evidence, and what is missing. The full plan stays outside this public
-repository; requirement text is abbreviated. Work status for planning is in [TASKS.md](TASKS.md); defects are in
+with the audit status on 2026-12-10, the evidence, and what is missing. Since 2026-12-11 the full plan is in
+[specifications/](specifications/Knowledge_Arena_v1.5_Complete_Development_Plan.md); requirement text here is
+abbreviated. Work status for planning is in [TASKS.md](TASKS.md); defects are in
 [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 **No ID is Owner-approved.** A status describes the implementation and its evidence only.
