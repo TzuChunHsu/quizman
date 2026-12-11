@@ -31,7 +31,8 @@ import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
-import { rateLimit } from '../lib/ratelimit';
+import { networkKey, rateLimit } from '../lib/ratelimit';
+
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
@@ -52,6 +53,9 @@ import {
 } from '../services/profiles';
 import { equip, listShop, purchase, quote } from '../services/shop';
 import * as solo from '../services/solo';
+
+/** B11: room joins per network address per minute, on top of 20 per user. */
+export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
 
 type C = Context<AppEnv>;
 
@@ -506,6 +510,10 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     await rateLimit(d.sql, c.get('user').userId, 'room.join', 20, 60_000, now); // slows code enumeration
+    // guest accounts are free to make, so codes are also limited per network address (a class on one school
+    // network joining one room stays well under it)
+    const net = await networkKey(c.req.header('CF-Connecting-IP'));
+    if (net) await rateLimit(d.sql, net, 'room.join', ROOM_JOIN_PER_ADDRESS_PER_MIN, 60_000, now);
     const active = await loadActiveConfig(d.sql, now);
     const p = c.get('profile');
     return ok(

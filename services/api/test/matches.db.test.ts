@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { ROOM_JOIN_PER_ADDRESS_PER_MIN } from '../src/routes/player';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
@@ -374,5 +375,32 @@ describe('room invite links (room.inviteTtlMs, KI-CFG-04)', () => {
     const [row] = await h.admin<{ ok: boolean }[]>`
       SELECT bool_and(invite_expires_at <= expires_at) AS ok FROM game.rooms`;
     expect(row!.ok).toBe(true);
+  });
+});
+
+describe('room code guessing from one network (B11)', () => {
+  it('limits joins per network address across many fresh accounts, and other addresses are unaffected', async () => {
+    const t = h.clock.now();
+    h.clock.t = Math.floor(t / 60_000) * 60_000 + 60_000; // start of a fresh minute window
+    const guess = async (ip: string) =>
+      call(h, 'POST', '/v1/rooms/join', {
+        token: await token(h, uid()),
+        body: { code: 'ZZZZZZ' },
+        headers: { 'CF-Connecting-IP': ip },
+      });
+    const codes: (string | undefined)[] = [];
+    for (let i = 0; i < ROOM_JOIN_PER_ADDRESS_PER_MIN; i++) codes.push((await guess('203.0.113.7')).body.error?.code);
+    expect(codes.every((c) => c !== 'RATE_LIMITED')).toBe(true);
+    const over = await guess('203.0.113.7');
+    expect(over.body.error?.code).toBe('RATE_LIMITED');
+    expect((over.body.error?.details as { retryAfterMs: number }).retryAfterMs).toBeGreaterThan(0);
+    expect((await guess('198.51.100.9')).body.error?.code).not.toBe('RATE_LIMITED');
+    // the raw address is never stored
+    const rows = await h.admin<{ actor: string }[]>`SELECT actor FROM ops.rate_limits WHERE bucket = 'room.join'`;
+    expect(rows.some((r) => r.actor.includes('203.0.113.7'))).toBe(false);
+    expect(rows.some((r) => /^ip:[0-9a-f]{32}$/.test(r.actor))).toBe(true);
+    // the next minute starts over
+    h.clock.t += 60_000;
+    expect((await guess('203.0.113.7')).body.error?.code).not.toBe('RATE_LIMITED');
   });
 });

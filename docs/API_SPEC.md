@@ -14,6 +14,8 @@ Implementation: `services/api/src/routes/*.ts`. Request/response schemas: `packa
   `details.minClientVersion`); `X-Protocol` below `global.minProtocol` → `CLIENT_TOO_OLD`; an `X-Protocol` that is not a
   whole number → `VALIDATION_FAILED`. A missing header is not checked. Runs keep the rules of the release they started
   under; a quote from an earlier release → `QUOTE_EXPIRED`.
+- `POST /rooms/join`: 20 per user per minute and 60 per network address per minute (`CF-Connecting-IP`, stored only
+  as a hash) → `RATE_LIMITED` with `details.retryAfterMs`.
 - Banned users can only use GET routes, `/me/delete` and `/support`.
 - Body size: `/v1/*` bodies over 16 KB and `/webhooks/*` bodies over 64 KB → `VALIDATION_FAILED` with
   `details.maxBytes`, before the body is parsed. Internal routes are HMAC-signed and use the platform limit.
