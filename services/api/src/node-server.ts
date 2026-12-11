@@ -5,6 +5,10 @@
 import { serve } from '@hono/node-server';
 import { createLocalAuth } from './dev/local-auth';
 import { createApp } from './app';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { MediaStore } from './deps';
 import { depsFromEnv, signedRealtimeClient, type EnvBindings } from './env';
 import { runScheduled } from './jobs/tasks';
 
@@ -25,9 +29,23 @@ if (process.env.DEV_LOCAL_ACCOUNTS) {
     throw new Error('DEV_LOCAL_ACCOUNTS requires a loopback database, a loopback issuer and sandbox settings');
   }
 }
+// Local covers and image prompts: a folder of content-hashed files stands in for the R2 bucket (development only).
+const mediaDir = process.env.DEV_MEDIA_DIR;
+const devMediaStore: MediaStore | null = mediaDir
+  ? {
+      async get(key) {
+        if (!/^[a-f0-9]{64}\.(webp|png|jpg)$/.test(key)) return null;
+        const file = join(mediaDir, key);
+        if (!existsSync(file)) return null;
+        const type = key.endsWith('.webp') ? 'image/webp' : key.endsWith('.png') ? 'image/png' : 'image/jpeg';
+        return { body: new Uint8Array(await readFile(file)), contentType: type };
+      },
+    }
+  : null;
 const deps = depsFromEnv(
   { ...env, ENVIRONMENT: environment },
   {
+    ...(devMediaStore ? { mediaStore: devMediaStore } : {}),
     realtime: signedRealtimeClient(
       (path, init) => {
         const url = process.env.REALTIME_INTERNAL_URL;

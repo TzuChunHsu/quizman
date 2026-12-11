@@ -9,13 +9,14 @@ import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
 import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
-import { TopicCover } from '../../src/components/topic';
+import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { badgeText } from '../../src/lib/mail.logic';
+import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -26,12 +27,6 @@ interface Home {
   announcements: { announcement_id: string; title: string; body: string }[];
   maintenance: boolean;
 }
-interface TopicSummary {
-  topicId: string;
-  name: string;
-  category: string;
-  tiers: { stars: number; plays: number }[];
-}
 
 const BANDS = { topics: lines.green, room: lines.orange, ranked: lines.blue } as const;
 const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
@@ -40,6 +35,7 @@ export default function HomeScreen() {
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
+  const lowData = useSession((s) => !!s.settings.lowDataMode);
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<Home>('/v1/home') });
   const mailCount = useQuery({
@@ -49,7 +45,7 @@ export default function HomeScreen() {
   });
   const topics = useQuery({
     queryKey: ['topics'],
-    queryFn: () => api<{ topics: TopicSummary[] }>('/v1/topics'),
+    queryFn: () => api<TopicCatalog>('/v1/topics'),
     enabled: !!me.data,
   });
   useEffect(() => {
@@ -229,15 +225,12 @@ export default function HomeScreen() {
             accessibilityLabel="熱門主題"
           >
             {covers.map((t) => (
-              <TopicCover
+              <TopicCard
                 key={t.topicId}
-                width={132}
-                name={t.name}
-                category={t.category}
-                categoryLabel={CATEGORY_LABELS[t.category] ?? t.category}
-                stars={t.tiers.reduce((n, x) => n + x.stars, 0)}
-                maxStars={t.tiers.length * 3}
-                onPress={() => router.push({ pathname: '/topics', params: { focus: t.topicId } })}
+                topic={t}
+                width={184}
+                lowData={lowData}
+                onPress={() => router.push(`/topic/${t.topicId}`)}
               />
             ))}
           </ScrollView>

@@ -39,7 +39,7 @@ import { claimPending, creditProjection, exchangeQuote, executeExchange, policyF
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank, topicRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
-import { poolHealth } from '../services/plans';
+import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
 import { awardsView, setShowcase, statsView } from '../services/stats';
 import {
@@ -312,67 +312,12 @@ export function playerRoutes() {
   });
 
   // ---------------------------------------------------------------- topics (catalog + player progress)
+  // Topic catalogue (NEW-TOPIC-02..05): public part cached per release, personal part per player.
   r.get('/topics', async (c) => {
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
-    const topics = await d.sql<
-      {
-        topic_id: string;
-        slug: string;
-        name: string;
-        description: string;
-        category: string;
-        answer_modes: string[];
-        tags: string[];
-      }[]
-    >`
-      SELECT topic_id, slug, name, description, category, answer_modes, tags FROM content.release_topics
-      WHERE release_id = ${active.releaseId} AND (visible_from IS NULL OR visible_from <= ${new Date(now)}) AND (visible_to IS NULL OR visible_to > ${new Date(now)})
-      ORDER BY sort, name`;
-    const progress = await d.sql<
-      {
-        topic_id: string;
-        answer_mode: string;
-        difficulty: string;
-        best_stars: number;
-        best_correct: number;
-        plays: number;
-      }[]
-    >`
-      SELECT topic_id, answer_mode, difficulty, best_stars, best_correct, plays FROM game.topic_progress WHERE user_id = ${c.get('user').userId}`;
-    const disabled = await d.sql<
-      { topic_id: string; answer_mode: string; difficulty: string }[]
-    >`SELECT topic_id, answer_mode, difficulty FROM content.disabled_topic_tiers`;
-    const out = [];
-    for (const t of topics) {
-      const health = await poolHealth(d.sql, active.config, active.releaseId, t.topic_id, d.now());
-      const tiers = t.answer_modes.flatMap((am) =>
-        (['EASY', 'NORMAL', 'HARD'] as const).map((df) => {
-          const fam = health.rows.find((h) => h.answer_mode === am && h.difficulty === df)?.families ?? 0;
-          const closed = disabled.some((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df);
-          const p = progress.find((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df);
-          return {
-            answerMode: am,
-            difficulty: df,
-            available: !closed && fam >= active.config.topic.questionCount,
-            stars: p?.best_stars ?? 0,
-            bestCorrect: p?.best_correct ?? 0,
-            plays: p?.plays ?? 0,
-          };
-        }),
-      );
-      out.push({
-        topicId: t.topic_id,
-        slug: t.slug,
-        name: t.name,
-        description: t.description,
-        category: t.category,
-        tags: t.tags,
-        tiers,
-      });
-    }
-    return ok(c, { questionCount: active.config.topic.questionCount, topics: out });
+    return ok(c, await topicCatalog(d.sql, active.config, active.releaseId, d.media, c.get('user').userId, now));
   });
 
   // ---------------------------------------------------------------- solo

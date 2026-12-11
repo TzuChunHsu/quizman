@@ -6,10 +6,20 @@
  *
  * Synthetic content is for exercising flows only; it is never valid for staging or production.
  */
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { canonicalJson, sha256 } from '@ka/shared';
 import { connect, migrate } from '@ka/db';
 import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
-import { publish } from '../src/services/releases';
+import { publish, type Manifest } from '../src/services/releases';
+
+/** Stable uuid-shaped id per media file, so re-seeding reuses the same media version. */
+const mediaId = (sha: string) =>
+  createHash('sha256')
+    .update(`dev-media:${sha}`)
+    .digest('hex')
+    .replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*/, '$1-$2-4$3-8$4-$5');
 
 const env = process.env.ENVIRONMENT ?? 'development';
 if (env !== 'development') {
@@ -42,6 +52,26 @@ try {
     { expectedActive },
     'seed-dev',
   );
+  // original dev covers (tools/brand/dev_covers.py), when the dev media folder has them
+  const dir = process.env.DEV_MEDIA_DIR;
+  if (dir && existsSync(join(dir, 'covers.json'))) {
+    const covers = JSON.parse(readFileSync(join(dir, 'covers.json'), 'utf8')) as {
+      cover: Omit<Manifest['media'][number], 'mediaVersionId'>;
+      thumb: Omit<Manifest['media'][number], 'mediaVersionId'>;
+    }[];
+    const m = body.manifest as Manifest;
+    m.topics.forEach((t, i) => {
+      const c = covers[i % covers.length]!;
+      const cover = { mediaVersionId: mediaId(c.cover.sha256), ...c.cover };
+      const thumb = { mediaVersionId: mediaId(c.thumb.sha256), ...c.thumb };
+      for (const md of [cover, thumb])
+        if (!m.media.some((x) => x.mediaVersionId === md.mediaVersionId)) m.media.push(md);
+      t.coverMediaVersionId = cover.mediaVersionId;
+      t.coverThumbMediaVersionId = thumb.mediaVersionId;
+      if (i === 0) t.featuredRank = 1;
+    });
+    body.manifestHash = await sha256(canonicalJson(m));
+  }
   const r = await publish(sql, body, { poolGate: 'warn', activate: { expectedActive }, actor: 'seed-dev' });
   console.log(`published + activated ${releaseId}`, JSON.stringify(r).slice(0, 300));
 } finally {

@@ -12,6 +12,7 @@ import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { grantCredits, policyFrom, refundEntry } from './credits';
 import { executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
+import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 
 export type StaffRole = 'OWNER' | 'OPS' | 'SUPPORT' | 'CONTENT';
@@ -248,6 +249,7 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
         throw new ApiError('VALIDATION_FAILED', 'answerMode/difficulty required');
       await tx`INSERT INTO content.disabled_topic_tiers (topic_id, answer_mode, difficulty, reason, disabled_by)
                VALUES (${t}::uuid, ${am}, ${d}, ${r.reason}, ${r.requested_by}) ON CONFLICT DO NOTHING`;
+      clearTopicCache(); // the closed tier disappears from /v1/topics at once, not after the catalogue cache
       result = { disabled: { topicId: t, answerMode: am, difficulty: d } };
       break;
     }

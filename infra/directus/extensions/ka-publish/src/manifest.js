@@ -126,6 +126,13 @@ export function buildManifest(cms, release) {
       }),
     );
   }
+  // a topic cover that is not an approved media row is left out (the topic falls back to its drawn cover)
+  const mediaRef = (id) => {
+    const media = id ? mediaById.get(id) : undefined;
+    if (!media) return undefined;
+    usedMedia.set(media.id, media);
+    return derivedUuid('mv', media.id, media.sha256);
+  };
   const topics = cms.topics
     .filter((t) => t.status === 'approved')
     .map((t) => {
@@ -146,6 +153,12 @@ export function buildManifest(cms, release) {
         visibleFrom: iso(t.visible_from),
         visibleTo: iso(t.visible_to),
         variantIds,
+        // covers are ordinary approved ka_media rows (content-hashed R2 keys, rights record), published with the topic
+        coverMediaVersionId: mediaRef(t.cover),
+        coverThumbMediaVersionId: mediaRef(t.cover_thumb),
+        featuredRank: t.featured_rank || undefined,
+        showPlayCount: t.show_play_count === false ? false : undefined,
+        showPassRate: t.show_pass_rate === true ? true : undefined,
       });
     });
   const config = {};

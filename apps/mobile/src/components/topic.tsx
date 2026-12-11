@@ -1,107 +1,224 @@
 /**
- * Topic card: a white card with its category's line colour (stripe and roundel), the same language as the home mode
- * tiles. Each category has its own colour and mark so topics are recognisable before their names are read.
- * (The 2026-12-11 refinement retired the exercise-book cover.)
+ * Topic cards and covers (NEW-TOPIC-03). A topic shows its own picture, managed in Directus (ka_topics.cover →
+ * ka_media, published with the release). Without one — no picture yet, a failed load, or 省流量模式 — the card draws
+ * a station sign in one of the line colours with a stable code (「G07」), so pictureless topics still differ.
  */
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { CATEGORY_LABELS } from '../lib/campus.logic';
+import {
+  masteredModes,
+  modeFormats,
+  playersText,
+  signFor,
+  starsOf,
+  isAvailable,
+  hasImages,
+  type Topic,
+  MODE_SHORT,
+} from '../lib/topics.logic';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lines, lip, palette, radius, space } from '../theme';
-import { Stars } from './campus';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 
-export const CATEGORY_COVERS: Record<string, { cover: string; ink: string; icon: IconName }> = {
-  life: { cover: lines.orange, ink: palette.ink, icon: 'store' },
-  geography: { cover: lines.green, ink: palette.ink, icon: 'flag' },
-  science: { cover: lines.blue, ink: palette.ink, icon: 'sparkle' },
-  history_culture: { cover: lines.brown, ink: palette.ink, icon: 'book' },
-  entertainment: { cover: lines.purple, ink: palette.ink, icon: 'play' },
-  sports: { cover: lines.red, ink: palette.ink, icon: 'trophy' },
-  technology: { cover: '#3F4A63', ink: palette.ink, icon: 'keyboard' },
-};
+const LINE_COLOURS = [lines.red, lines.blue, lines.green, lines.orange, lines.brown, lines.purple];
 
-const fallback = { cover: palette.navy, ink: palette.navyDeep, icon: 'book' as IconName };
-
-export function coverFor(category: string) {
-  return CATEGORY_COVERS[category] ?? fallback;
+/** 16:9 cover: the topic's picture, or the drawn station sign. */
+export function CoverArt({
+  topic,
+  size,
+  lowData,
+  style,
+}: {
+  topic: Pick<Topic, 'topicId' | 'category' | 'name' | 'coverImage' | 'thumbnail'>;
+  size: 'thumb' | 'cover';
+  lowData?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [failed, setFailed] = useState(false);
+  // 省流量模式: lists skip pictures entirely; the detail page still shows the small thumbnail
+  const img =
+    size === 'cover'
+      ? lowData
+        ? topic.thumbnail
+        : (topic.coverImage ?? topic.thumbnail)
+      : lowData
+        ? null
+        : topic.thumbnail;
+  const sign = signFor(topic.topicId, topic.category);
+  const colour = LINE_COLOURS[sign.line]!;
+  if (img && !failed)
+    return (
+      <View style={[styles.frame, style]}>
+        <Image
+          source={{ uri: img.url }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessible={!!img.alt}
+          accessibilityLabel={img.alt || undefined}
+          onError={() => setFailed(true)}
+        />
+      </View>
+    );
+  return (
+    <View style={[styles.frame, { backgroundColor: colour }, style]} accessible={false}>
+      <View style={styles.signRail} />
+      <View style={[styles.signCode, size === 'cover' && styles.signCodeBig]}>
+        <Text style={[styles.signCodeText, { color: colour }, size === 'cover' && { fontSize: font.title }]}>
+          {sign.code}
+        </Text>
+      </View>
+      {size === 'cover' ? (
+        <Text style={styles.signName} numberOfLines={1}>
+          {topic.name}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
-export function TopicCover({
-  name,
-  category,
-  categoryLabel,
-  stars,
-  maxStars,
+/** Small tags that say how a topic is played: picture/text glyphs and 選擇 / 打字. */
+export function FormatTags({ topic }: { topic: Topic }) {
+  const modes = modeFormats(topic);
+  return (
+    <View style={styles.formats}>
+      {hasImages(topic) ? <Icon name="image" size={16} color={palette.inkSoft} /> : null}
+      {(topic.supportedMediaTypes ?? ['TEXT']).some((m) => m !== 'IMAGE') ? (
+        <Icon name="textLines" size={16} color={palette.inkSoft} />
+      ) : null}
+      {modes.map((m) => (
+        <View key={m.answerMode} style={styles.modeTag}>
+          <Text style={styles.modeTagText}>{MODE_SHORT[m.answerMode]}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function TopicCard({
+  topic,
   onPress,
+  lowData,
   width,
   style,
-  status,
 }: {
-  name: string;
-  category: string;
-  categoryLabel: string;
-  stars?: number;
-  maxStars?: number;
-  onPress?: () => void;
+  topic: Topic;
+  onPress: () => void;
+  lowData?: boolean;
   width?: number;
   style?: StyleProp<ViewStyle>;
-  /** e.g. 題庫準備中 */
-  status?: string;
 }) {
-  const c = coverFor(category);
   const fName = useFont(font.body, 21);
+  const { stars, max } = starsOf(topic);
+  const mastered = masteredModes(topic);
+  const ready = isAvailable(topic);
+  const players = playersText(topic);
+  const category = CATEGORY_LABELS[topic.category] ?? topic.category;
+  const how = modeFormats(topic)
+    .map((m) => m.label)
+    .join('、');
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${name}，${categoryLabel}${stars !== undefined ? `，${stars} 顆星` : ''}${status ? `，${status}` : ''}`}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed, style]}
+      accessibilityLabel={[
+        topic.name,
+        category,
+        how || null,
+        `${stars} / ${max} 顆星`,
+        mastered.length ? `精通 ${mastered.map((m) => MODE_SHORT[m]).join('、')}` : null,
+        ready ? null : '題庫準備中',
+        players,
+      ]
+        .filter(Boolean)
+        .join('，')}
+      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed, !ready && styles.off, style]}
     >
-      <View style={[styles.stripe, { backgroundColor: c.cover }]} />
-      <View style={styles.top}>
-        <View style={[styles.roundel, { backgroundColor: c.cover }]}>
-          <Icon name={c.icon} size={16} color={palette.white} />
-        </View>
-        <Text style={[styles.category, { color: c.cover }]}>{categoryLabel}</Text>
-      </View>
-      <Text style={[styles.name, fName, { color: c.ink }]} numberOfLines={2}>
-        {name}
-      </Text>
-      <View style={{ flexGrow: 1 }} />
-      {stars !== undefined ? (
-        <View style={styles.starsRow}>
-          <Stars count={Math.min(3, Math.round((stars / Math.max(1, maxStars ?? 9)) * 3))} size={14} />
-          <Text style={styles.starText}>
-            {stars}
-            {maxStars ? `/${maxStars}` : ''}
-          </Text>
+      <CoverArt topic={topic} size="thumb" lowData={lowData} />
+      {mastered.length ? (
+        <View style={styles.mastery}>
+          <Icon name="medal" size={14} color={palette.navyDeep} />
+          <Text style={styles.masteryText}>精通</Text>
         </View>
       ) : null}
-      {status ? <Text style={styles.status}>{status}</Text> : null}
+      <View style={styles.body}>
+        <Text style={[styles.name, fName]} numberOfLines={2}>
+          {topic.name}
+        </Text>
+        <FormatTags topic={topic} />
+        <View style={styles.meta}>
+          <Text style={styles.stars}>{`★ ${stars}/${max}`}</Text>
+          {!ready ? (
+            <Text style={styles.preparing}>題庫準備中</Text>
+          ) : players ? (
+            <Text style={styles.players} numberOfLines={1}>
+              {players}
+            </Text>
+          ) : null}
+        </View>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  frame: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: palette.wainscot, justifyContent: 'center' },
+  signRail: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: '22%',
+    height: 6,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+  },
+  signCode: {
+    alignSelf: 'center',
+    backgroundColor: palette.white,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  signCodeBig: { paddingHorizontal: 16, paddingVertical: 8 },
+  signCodeText: { fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 1 },
+  signName: {
+    position: 'absolute',
+    left: space.lg,
+    bottom: space.md,
+    right: space.lg,
+    color: palette.white,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.lead,
+  },
   card: {
-    minHeight: 132,
     backgroundColor: palette.white,
     borderRadius: radius.tile,
     borderWidth: 1,
     borderColor: palette.line,
     borderBottomWidth: 1 + lip.md,
-    padding: space.md,
-    paddingTop: space.md + 4,
-    gap: space.sm,
     overflow: 'hidden',
   },
   pressed: { borderBottomWidth: 1, marginTop: lip.md },
-  stripe: { position: 'absolute', left: 0, right: 0, top: 0, height: 5 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  roundel: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  category: { fontSize: font.caption, fontWeight: '800' },
-  name: { fontFamily: DISPLAY_FONT },
-  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  starText: { fontFamily: DISPLAY_FONT, fontSize: font.caption, color: palette.inkSoft },
-  status: { fontSize: font.caption, color: palette.corgiDeep, fontWeight: '800' },
+  off: { opacity: 0.6 },
+  mastery: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: palette.chalk,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  masteryText: { color: palette.navyDeep, fontSize: font.caption, fontWeight: '900' },
+  body: { padding: space.sm + 2, gap: 6, flexGrow: 1 },
+  name: { fontFamily: DISPLAY_FONT, color: palette.ink },
+  formats: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  modeTag: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.sm, paddingHorizontal: 5 },
+  modeTagText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  stars: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.corgiDeep },
+  players: { fontSize: font.caption, color: palette.inkSoft, flexShrink: 1 },
+  preparing: { fontSize: font.caption, color: palette.corgiDeep, fontWeight: '800' },
 });

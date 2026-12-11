@@ -1,0 +1,111 @@
+# Topic management, covers and discovery
+
+Owner addendum 2026-12-11 ([specification](specifications/OWNER_ADDENDUM_2026-12-11_TOPICS_ANALYTICS.md)), §1–4, §9, §11.
+Analytics (§5–8, §10) is a separate slice; see the NEW-ANALYTICS rows in
+[REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md).
+
+## What a topic carries
+
+A topic is edited in Directus (`ka_topics`) and reaches players only through a signed release manifest. The fields
+added on 2026-12-11 are optional in the manifest, so releases published before then keep their hashes and still
+validate:
+
+| Manifest field             | Directus field    | Rule                                                                                  |
+| -------------------------- | ----------------- | ------------------------------------------------------------------------------------- |
+| `coverMediaVersionId`      | `cover`           | 16:9 (ratio 1.70–1.85), 640–2048 px wide, an approved `ka_media` row in this manifest |
+| `coverThumbMediaVersionId` | `cover_thumb`     | 240–800 px wide, same ratio; only with a cover. Without it the app uses the cover     |
+| `featuredRank`             | `featured_rank`   | 1–20; lower is shown first under 推薦                                                 |
+| `showPlayCount`            | `show_play_count` | Default on. Off hides the public player count                                         |
+| `showPassRate`             | `show_pass_rate`  | Default off. Pass rate stays admin-only until analytics ships and the Owner opts in   |
+
+`coverProblems()` in `services/api/src/services/releases.ts` rejects a release whose cover breaks these rules, so a
+bad image never reaches players. The Directus manifest builder only takes `ka_media` rows with status `approved`, and
+an unapproved cover is left out (the app then draws its default cover) instead of failing the whole release.
+
+Migration `0021_topic_presentation.sql` stores the fields per release in `content.release_topics` (with a foreign key
+to `content.media_versions`). Rolling back to an earlier release therefore also rolls back covers and featured slots:
+this is tested in `topics.db.test.ts`.
+
+### Cover images
+
+- Files are content-addressed (`<sha256>.webp`) and immutable, so changing a cover means a new media row and a new
+  release, and a cached old file can never show the wrong picture.
+- Players get short-lived signed links (`/v1/media/:key?exp&sig`). The expiry is bucketed to 6 hours so the same link is
+  reused and the image cache stays warm.
+- The app falls back to a drawn station-sign cover when a topic has no cover or the image fails to load. With 省流量模式
+  lists show no pictures and the detail page loads the small thumbnail instead of the full cover.
+- Alt text comes from `ka_media.alt` and must not give away an answer. Rights are recorded in `ka_media.rights_ref`
+  ([ASSET_RIGHTS.md](ASSET_RIGHTS.md)).
+- Deleting: published media versions are immutable (`content.forbid_content_mutation`) and referenced by release rows,
+  so a cover is retired by publishing a release without it, never by deleting the file. Deleting the `ka_media` row in
+  Directus only affects the next manifest.
+
+**Not built yet (NEW-TOPIC-02):** uploading a picture in Directus and having it cropped, compressed and written to R2.
+Today a `ka_media` row has to be filled in with a file that is already in the bucket. See "Next" below.
+
+## Formats come from the real question pool
+
+The app never trusts a topic's declared answer modes. `publicTopics()` in `services/api/src/services/topics.ts` counts
+the published, verified, in-date, unrevoked questions per topic × answer mode × difficulty × prompt type, with the same
+filters a run uses to draw questions:
+
+- **Prompt type** TEXT, IMAGE or IMAGE_TEXT × **answer mode** MULTIPLE_CHOICE or TEXT_ENTRY gives six formats. The app
+  names them 文字選擇, 看圖選擇, 圖文選擇, 文字問答, 看圖問答 and 圖文問答; a mode with more than one prompt type is shown
+  as 混合選擇 / 混合問答.
+- A difficulty is `available` only when it is not disabled (`disabled_topic_tiers`) and has at least
+  `questionCount` question families. A topic with no available tier is `PREPARING` (題庫準備中) and sorts last.
+- The result is cached per release for 60 seconds; `disable_topic_tier` clears the cache at once.
+
+Stars stay per answer mode and difficulty (3 tiers × 3 stars, 9 per mode); nothing about the economy changed.
+
+## `GET /v1/topics`
+
+Additive: every field older clients read (`topicId`, `name`, `category`, `tiers`, `questionCount`) is still there.
+
+```jsonc
+{
+  "questionCount": 10,
+  "entryCost": 1, // 愛的小手 per topic run, from config credits.entryCost.TOPIC
+  "topics": [
+    {
+      "topicId": "…", "slug": "…", "name": "…", "description": "…", "category": "life", "tags": [], "sort": 0,
+      "coverImage": { "url": "…signed…", "alt": "…", "width": 1280, "height": 720 } /* or null */,
+      "thumbnail": { … } /* falls back to the cover */,
+      "featuredRank": 1, "firstPublishedAt": "…", "isNew": true /* first published < 14 days ago */,
+      "supportedAnswerModes": ["MULTIPLE_CHOICE"],
+      "supportedMediaTypes": ["TEXT", "IMAGE_TEXT"],
+      "availableGameFormats": [{ "answerMode": "MULTIPLE_CHOICE", "mediaType": "TEXT", "families": 40 }],
+      "availableDifficulties": [{ "answerMode": "MULTIPLE_CHOICE", "difficulty": "EASY", "available": true }],
+      "availability": "AVAILABLE", // or PREPARING
+      "publicPopularityStats": { "players": 128 }, // null players below 10; whole field null when hidden
+      "tiers": [{ "answerMode": "…", "difficulty": "…", "available": true, "families": 40,
+                  "stars": 2, "bestCorrect": 8, "plays": 3,
+                  "rewards": { "firstClearCoins": 30, "firstClearClaimed": true,
+                               "firstThreeStarCoins": 60, "firstThreeStarClaimed": false } }],
+      "playerProgress": { "stars": 2, "maxStars": 18, "plays": 3, "completed": false, "started": true },
+      "masteryStatus": { "MULTIPLE_CHOICE": false } // all three tiers of that mode at 3 stars
+    }
+  ]
+}
+```
+
+`publicPopularityStats.players` is the number of distinct registered, non-deleted players with at least one finished
+run of the topic (`game.topic_progress.plays > 0`). Below 10 it is `null` so a small topic does not show a tiny number;
+guests are not counted. Pass rate is not in the public DTO.
+
+## App screens
+
+- **主題** (`app/(tabs)/topics.tsx`): search (name, description, tags), sort tabs 推薦 / 熱門 / 最新, category chips,
+  filter chips 看圖題 / 文字題 / 選擇題 / 打字題 / 未完成 / 已完成 (OR inside a group, AND across groups), a two-column
+  grid of `TopicCard`s. The filtering and sorting rules are in `src/lib/topics.logic.ts` and its tests.
+- **Topic detail** (`app/topic/[topicId].tsx`): cover, category, description, stars, players, questions per run,
+  format tags, an answer-mode switch and the difficulties with stars and first-clear rewards. The footer button
+  「讓我考考你！」 asks the server for an entry quote and shows the cost confirmation sheet; nothing is charged before
+  確認開始.
+- **首頁** shelf 熱門主題 uses the same card and opens the detail page.
+
+## Next
+
+1. NEW-TOPIC-02: Directus upload → crop to 16:9 around a focal point → WebP 1280×720 and 480×270 → signed
+   `/internal/media` upload → R2 under the content hash → `ka_media` rows in review.
+2. Analytics (NEW-ANALYTICS-\*): aggregates, admin API, Directus dashboard.

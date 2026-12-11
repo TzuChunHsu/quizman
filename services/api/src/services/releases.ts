@@ -99,6 +99,18 @@ const TopicZ = z.strictObject({
   visibleFrom: z.string().optional(),
   visibleTo: z.string().optional(),
   variantIds: z.array(uuid),
+  /** 16:9 cover (topic detail) and a small list thumbnail; both must be media of this manifest. */
+  coverMediaVersionId: uuid.optional(),
+  coverThumbMediaVersionId: uuid.optional(),
+  /** 1 = first in the 推薦 row; omitted = not featured. */
+  featuredRank: z.number().int().min(1).max(20).optional(),
+  /**
+   * Play counts are public unless false; pass rates stay in the back office unless true. Optional without a schema
+   * default on purpose: the manifest hash is taken over the parsed manifest, so a default would change the hash of
+   * every manifest that omits the field (all of them before 2026-12-11).
+   */
+  showPlayCount: z.boolean().optional(),
+  showPassRate: z.boolean().optional(),
 });
 const ShopItemZ = z.strictObject({
   itemId: z.string().regex(/^[a-z0-9_-]{1,64}$/),
@@ -215,6 +227,31 @@ export function isPlaceholderContent(q: {
   );
 }
 
+/**
+ * Topic cover rules (NEW-TOPIC-01): the cover is a 16:9 picture between 640 and 2048 px wide; the thumbnail is the
+ * same picture made small (16:9, 240–800 px wide) so a phone list stays light. Both must be media of the manifest,
+ * which already requires an approved rights record. A thumbnail without a cover is refused (the app would have
+ * nothing to show on the detail page).
+ */
+export function coverProblems(
+  t: Pick<Manifest['topics'][number], 'coverMediaVersionId' | 'coverThumbMediaVersionId'>,
+  media: Manifest['media'],
+): string[] {
+  const out: string[] = [];
+  const check = (id: string | undefined, label: string, minW: number, maxW: number) => {
+    if (!id) return;
+    const md = media.find((x) => x.mediaVersionId === id);
+    if (!md) return void out.push(`${label} ${id} is not in this release's media`);
+    const ratio = md.width / md.height;
+    if (ratio < 1.7 || ratio > 1.85) out.push(`${label} must be 16:9 (got ${md.width}×${md.height})`);
+    if (md.width < minW || md.width > maxW) out.push(`${label} must be ${minW}–${maxW} px wide (got ${md.width})`);
+  };
+  check(t.coverMediaVersionId, 'cover', 640, 2048);
+  check(t.coverThumbMediaVersionId, 'cover thumbnail', 240, 800);
+  if (t.coverThumbMediaVersionId && !t.coverMediaVersionId) out.push('cover thumbnail without a cover');
+  return out;
+}
+
 export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'): Promise<ValidationReport> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -325,6 +362,7 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
     : 60;
   for (const t of m.topics) {
     for (const vId of t.variantIds) if (!variantInfo.has(vId)) errors.push(`topic ${t.slug}: unknown variant ${vId}`);
+    for (const e of coverProblems(t, m.media)) errors.push(`topic ${t.slug}: ${e}`);
     const modes = topicAnswerModes(t, config);
     if (modes.length === 0) errors.push(`topic ${t.slug}: no answer modes and the ruleset default enables none`);
     for (const mode of modes) {
@@ -499,8 +537,10 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
     // only answer modes whose three tiers meet the gate are published (warn mode keeps them for dev)
     const modes = topicAnswerModes(t, config).filter((mode) => poolGate === 'warn' || poolOk(t.topicId, mode));
     if (modes.length === 0) continue;
-    await tx`INSERT INTO content.release_topics (release_id, topic_id, slug, name, description, category, sort, visible_from, visible_to, answer_modes, tags)
-             VALUES (${m.releaseId}, ${t.topicId}, ${t.slug}, ${t.name}, ${t.description}, ${t.category}, ${t.sort}, ${t.visibleFrom ?? null}, ${t.visibleTo ?? null}, ${modes}, ${t.tags})`;
+    await tx`INSERT INTO content.release_topics (release_id, topic_id, slug, name, description, category, sort, visible_from, visible_to, answer_modes, tags,
+                                                 cover_media_id, cover_thumb_media_id, featured_rank, show_play_count, show_pass_rate)
+             VALUES (${m.releaseId}, ${t.topicId}, ${t.slug}, ${t.name}, ${t.description}, ${t.category}, ${t.sort}, ${t.visibleFrom ?? null}, ${t.visibleTo ?? null}, ${modes}, ${t.tags},
+                     ${t.coverMediaVersionId ?? null}, ${t.coverThumbMediaVersionId ?? null}, ${t.featuredRank ?? null}, ${t.showPlayCount ?? true}, ${t.showPassRate ?? false})`;
     for (const v of new Set(t.variantIds))
       await tx`INSERT INTO content.release_topic_variants (release_id, topic_id, variant_id) VALUES (${m.releaseId}, ${t.topicId}, ${v})`;
   }

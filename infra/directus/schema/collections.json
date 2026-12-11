@@ -124,6 +124,71 @@
         "schema": {
           "default_value": "draft"
         }
+      },
+      {
+        "field": "cover",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "主題封面（16:9，640–2048px 寬）。選一筆已核准的 ka_media；未核准不會發布，App 會顯示預設封面。",
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
+        },
+        "schema": {
+          "foreign_key_table": "ka_media",
+          "foreign_key_column": "id"
+        }
+      },
+      {
+        "field": "cover_thumb",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "列表縮圖（同一張圖縮小，16:9，240–800px 寬）。留空則用封面。",
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
+        },
+        "schema": {
+          "foreign_key_table": "ka_media",
+          "foreign_key_column": "id"
+        }
+      },
+      {
+        "field": "featured_rank",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "推薦位置 1–20（1 排最前）；留空＝不推薦"
+        },
+        "schema": {}
+      },
+      {
+        "field": "show_play_count",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "對玩家公開遊玩人數（預設公開；少於 10 人時 App 顯示「新主題」）"
+        },
+        "schema": {
+          "default_value": true
+        }
+      },
+      {
+        "field": "show_pass_rate",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "對玩家公開通過率（預設只在後台顯示）"
+        },
+        "schema": {
+          "default_value": false
+        }
       }
     ]
   },

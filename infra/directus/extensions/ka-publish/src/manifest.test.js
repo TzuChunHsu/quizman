@@ -143,3 +143,44 @@ test('signature matches the API scheme', () => {
   const sig = signRequest('s', 'post', '/internal/releases/publish', '{}', 1);
   assert.match(sig, /^[0-9a-f]{64}$/);
 });
+
+test('topic covers are published as approved media; unapproved covers are left out', () => {
+  const c = cms();
+  c.media.push(
+    {
+      id: 'cov',
+      object_key: 'c'.repeat(64) + '.webp',
+      sha256: 'd'.repeat(64),
+      mime: 'image/webp',
+      width: 1280,
+      height: 720,
+      bytes: 90000,
+      alt: '夜市',
+      rights_ref: 'own-2026-001',
+      status: 'approved',
+    },
+    {
+      id: 'draft',
+      object_key: 'e'.repeat(64) + '.webp',
+      sha256: 'f'.repeat(64),
+      mime: 'image/webp',
+      width: 480,
+      height: 270,
+      bytes: 9000,
+      alt: '',
+      rights_ref: 'own',
+      status: 'draft',
+    },
+  );
+  c.topics[0].cover = 'cov';
+  c.topics[0].cover_thumb = 'draft';
+  c.topics[0].featured_rank = 2;
+  c.topics[0].show_play_count = false;
+  const m = buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 });
+  const t = m.topics[0];
+  assert.ok(t.coverMediaVersionId);
+  assert.equal(t.coverThumbMediaVersionId, undefined);
+  assert.equal(t.featuredRank, 2);
+  assert.equal(t.showPlayCount, false);
+  assert.ok(m.media.some((x) => x.mediaVersionId === t.coverMediaVersionId && x.alt === '夜市'));
+});

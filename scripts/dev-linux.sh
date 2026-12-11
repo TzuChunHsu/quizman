@@ -47,7 +47,9 @@ db_up() {
 seed() {
   local url="postgres://postgres@127.0.0.1:$DB_PORT/knowledge_arena"
   if psql "$url" -Atc "SELECT 1 FROM content.active_release" 2>/dev/null | grep -q 1; then return; fi
-  (cd "$REPO" && DATABASE_URL="$url" ENVIRONMENT=development pnpm --silent --filter @ka/api seed:dev)
+  # original dev cover art (needs Python with Pillow; without it topics use the drawn fallback cover)
+  python3 "$REPO/tools/brand/dev_covers.py" "$STATE/media" >/dev/null 2>&1 || true
+  (cd "$REPO" && DATABASE_URL="$url" ENVIRONMENT=development DEV_MEDIA_DIR="$STATE/media" pnpm --silent --filter @ka/api seed:dev)
   local pw
   pw="$(setting API_DB_PASSWORD)"
   psql "$url" -v ON_ERROR_STOP=1 -qc "ALTER ROLE ka_api LOGIN PASSWORD '$pw'"
@@ -77,7 +79,7 @@ api_up() {
       JWT_ISSUER="http://127.0.0.1:$API_PORT/auth/v1" SUPABASE_JWT_SECRET="$(setting JWT_SECRET)" \
       PUBLISH_SIGNING_SECRET="$(setting PUBLISH_SECRET)" SERVICE_SIGNING_SECRET="$(setting SERVICE_SECRET)" \
       TICKET_SECRET="$(setting TICKET_SECRET)" REVENUECAT_WEBHOOK_AUTH="$(setting WEBHOOK_SECRET)" \
-      MEDIA_SIGNING_SECRET="$(setting MEDIA_SECRET)" PUBLIC_API_URL="http://127.0.0.1:$API_PORT" \
+      MEDIA_SIGNING_SECRET="$(setting MEDIA_SECRET)" PUBLIC_API_URL="http://127.0.0.1:$API_PORT" DEV_MEDIA_DIR="$STATE/media" \
       REALTIME_PUBLIC_URL="ws://127.0.0.1:$RT_PORT" REALTIME_INTERNAL_URL="http://127.0.0.1:$RT_PORT" \
       DEV_WEB_ORIGIN="http://127.0.0.1:$WEB_PORT" nohup node --import tsx src/node-server.ts >"$STATE/api.log" 2>&1 &
     echo $! >"$STATE/api.pid"

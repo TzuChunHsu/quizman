@@ -51,11 +51,15 @@ export type IconName =
   | 'info'
   | 'home'
   | 'mail'
-  | 'gift';
+  | 'gift'
+  | 'image'
+  | 'textLines';
 
 const strokes: Record<IconName, string> = {
   home: 'M3.5 11.5 12 4.5l8.5 7M6 10v10h12V10M10 20v-5.5h4V20',
   mail: 'M3.5 6h17v12.5h-17zM3.8 6.5 12 13l8.2-6.5',
+  image: 'M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.5a1.5 1.5 0 1 0 0 .01',
+  textLines: 'M4 6h16M4 10h16M4 14h11M4 18h8',
   gift: 'M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C10.5 4.5 7 4.2 7 6.2s3.2 1.3 5 1.3c1.8 0 5 .7 5-1.3s-3.5-1.7-5 1.3',
   school: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5M12 5V2.5h3',
   book: 'M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0v-14ZM12 5.5c2.5-1.5 5.5-1.5 8 0v14c-2.5-1.5-5.5-1.5-8 0',

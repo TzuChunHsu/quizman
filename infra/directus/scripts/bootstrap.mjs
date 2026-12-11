@@ -44,6 +44,15 @@ for (const c of collections) {
   await directus('/collections', 'POST', c);
   console.log(`+ ${c.collection}`);
 }
+// many-to-one links (e.g. ka_topics.cover → ka_media) need a Directus relation besides the field
+const relations = await directus('/relations');
+for (const c of collections)
+  for (const f of c.fields ?? []) {
+    const target = f.schema?.foreign_key_table;
+    if (!target || relations.some((r) => r.collection === c.collection && r.field === f.field)) continue;
+    await directus('/relations', 'POST', { collection: c.collection, field: f.field, related_collection: target });
+    console.log(`+ relation ${c.collection}.${f.field} → ${target}`);
+  }
 const userFields = await directus('/fields/directus_users');
 if (!userFields.some((field) => field.field === 'ka_staff_id')) {
   await directus('/fields/directus_users', 'POST', {
