@@ -4,6 +4,8 @@
  * - Every event is first written to an inbox (idempotent on provider+event_id), then processed.
  * - Gems come from the append-only SKU history (old purchases keep their mapping even if a release changes prices).
  * - A refund reverses the grant; if gems were already spent, the shortfall becomes wallet debt (never negative balance).
+ * - Webhooks are not ordered: a refund that arrives first is kept (economy.early_refunds) and the late purchase is
+ *   recorded as REFUNDED without a grant (KI-REV-05). Both paths take the same per-transaction advisory lock.
  * - Sandbox events are accepted only where the deployment's storeEnvironment is SANDBOX.
  */
 import type { Sql } from '@ka/db';
@@ -97,8 +99,12 @@ async function process(
   const txId = e.transaction_id;
   const productId = e.product_id;
 
+  // One lock per store transaction, so a purchase and its refund processed at the same time cannot both miss each other.
+  const lockKey = `iap:${platform}:${e.environment}:${txId}`;
+
   if (e.type === 'NON_RENEWING_PURCHASE' || e.type === 'INITIAL_PURCHASE') {
     return sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       const [sku] = await tx<
         { gems: number }[]
       >`SELECT gems FROM content.store_sku_history WHERE platform = ${platform} AND product_id = ${productId}`;
@@ -107,6 +113,21 @@ async function process(
         { is_guest: boolean; deleted_at: Date | null }[]
       >`SELECT is_guest, deleted_at FROM game.profiles WHERE user_id = ${userId}`;
       if (!p || p.deleted_at) return { status: 'IGNORED' as const, detail: 'unknown or deleted player' };
+      const [early] = await tx<{ user_id: string }[]>`
+        SELECT user_id FROM economy.early_refunds
+        WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment} FOR UPDATE`;
+      if (early) {
+        const rec = await tx`
+          INSERT INTO economy.store_transactions (platform, store_transaction_id, environment, user_id, product_id, gems, status, event_id, purchased_at)
+          VALUES (${platform}, ${txId}, ${e.environment}, ${userId}, ${productId}, ${sku.gems}, 'REFUNDED', ${e.id}, ${e.purchased_at_ms ? new Date(e.purchased_at_ms) : null})
+          ON CONFLICT DO NOTHING RETURNING store_transaction_id`;
+        if (rec.length === 0) return { status: 'IGNORED' as const, detail: 'transaction already recorded' };
+        await tx`UPDATE economy.early_refunds SET matched_at = ${new Date(opts.now)}
+                 WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment}`;
+        await tx`INSERT INTO economy.refund_adjustments (platform, store_transaction_id, environment, user_id, gems_reversed, debt_added)
+                 VALUES (${platform}, ${txId}, ${e.environment}, ${userId}, 0, 0) ON CONFLICT DO NOTHING`;
+        return { status: 'PROCESSED' as const, detail: 'purchase was refunded before it arrived; nothing granted' };
+      }
       const ins = await tx`
         INSERT INTO economy.store_transactions (platform, store_transaction_id, environment, user_id, product_id, gems, status, event_id, purchased_at)
         VALUES (${platform}, ${txId}, ${e.environment}, ${userId}, ${productId}, ${sku.gems}, 'GRANTED', ${e.id}, ${e.purchased_at_ms ? new Date(e.purchased_at_ms) : null})
@@ -127,10 +148,19 @@ async function process(
     if (e.type === 'CANCELLATION' && e.cancel_reason !== 'CUSTOMER_SUPPORT' && e.cancel_reason !== 'REFUND')
       return { status: 'IGNORED', detail: 'non-refund cancellation' };
     return sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       const [t] = await tx<{ user_id: string; gems: number; status: string }[]>`
         SELECT user_id, gems, status FROM economy.store_transactions
         WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment} FOR UPDATE`;
-      if (!t) return { status: 'IGNORED' as const, detail: 'refund for unknown transaction' };
+      if (!t) {
+        const kept = await tx`
+          INSERT INTO economy.early_refunds (platform, store_transaction_id, environment, user_id, product_id, event_id)
+          VALUES (${platform}, ${txId}, ${e.environment}, ${userId}, ${productId}, ${e.id})
+          ON CONFLICT DO NOTHING RETURNING store_transaction_id`;
+        return kept.length
+          ? { status: 'PROCESSED' as const, detail: 'refund kept until its purchase arrives' }
+          : { status: 'IGNORED' as const, detail: 'already refunded' };
+      }
       if (t.status === 'REFUNDED') return { status: 'IGNORED' as const, detail: 'already refunded' };
       const r = await reverseWithDebt(tx, t.user_id, 'gems', t.gems, {
         sourceType: 'IAP_REFUND',

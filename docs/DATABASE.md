@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0010`, applied by `packages/db` (checksummed and forward-only;
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0011`, applied by `packages/db` (checksummed and forward-only;
 a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
 runtime role `ka_api`.
 
@@ -29,7 +29,8 @@ runtime role `ka_api`.
 - **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
   `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,
-  `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`.
+  `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`, `early_refunds` (refunds that
+  arrived before their purchase, migration 0011).
 - **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
   `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
   `support_requests`, `rate_limits`, `staff`.

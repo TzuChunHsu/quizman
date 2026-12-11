@@ -96,6 +96,60 @@ describe('IAP webhook', () => {
   });
 });
 
+describe('IAP webhook order (KI-REV-05)', () => {
+  const event = (userId: string, txId: string, type: 'NON_RENEWING_PURCHASE' | 'REFUND', id: string) => ({
+    id,
+    type,
+    app_user_id: userId,
+    product_id: 'gems_60',
+    transaction_id: txId,
+    environment: 'SANDBOX',
+    store: 'PLAY_STORE',
+    purchased_at_ms: h.clock.now(),
+  });
+  const gems = async (tok: string) => (await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet;
+
+  it('a refund that arrives first means the late purchase grants nothing', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    const refund = await rc(event(userId, 'tx-early', 'REFUND', 'ev-early-r'));
+    expect(refund.body.data).toMatchObject({ status: 'PROCESSED', detail: 'refund kept until its purchase arrives' });
+    expect((await rc(event(userId, 'tx-early', 'REFUND', 'ev-early-r2'))).body.data.status).toBe('IGNORED');
+    const purchase = await rc(event(userId, 'tx-early', 'NON_RENEWING_PURCHASE', 'ev-early-p'));
+    expect(purchase.body.data.status).toBe('PROCESSED');
+    expect(await gems(tok)).toMatchObject({ gems: 0, gemsDebt: 0 });
+    const [t] = await h.admin<{ status: string }[]>`
+      SELECT status FROM economy.store_transactions WHERE store_transaction_id = 'tx-early'`;
+    expect(t!.status).toBe('REFUNDED');
+    // a duplicate purchase event with a new id still grants nothing
+    expect((await rc(event(userId, 'tx-early', 'NON_RENEWING_PURCHASE', 'ev-early-p2'))).body.data.status).toBe(
+      'IGNORED',
+    );
+    expect(await gems(tok)).toMatchObject({ gems: 0, gemsDebt: 0 });
+    await ledgerInvariant();
+  });
+
+  it('purchase and refund processed at the same moment end refunded in either order', async () => {
+    for (let i = 0; i < 10; i++) {
+      const userId = uid();
+      const tok = await token(h, userId);
+      await call(h, 'GET', '/v1/me', { token: tok });
+      const tx = `tx-race-${i}`;
+      const pair = [
+        rc(event(userId, tx, 'NON_RENEWING_PURCHASE', `ev-race-p-${i}`)),
+        rc(event(userId, tx, 'REFUND', `ev-race-r-${i}`)),
+      ];
+      await Promise.all(i % 2 ? pair.reverse() : pair);
+      expect(await gems(tok)).toMatchObject({ gems: 0, gemsDebt: 0 });
+      const [t] = await h.admin<{ status: string }[]>`
+        SELECT status FROM economy.store_transactions WHERE store_transaction_id = ${tx}`;
+      expect(t!.status).toBe('REFUNDED');
+    }
+    await ledgerInvariant();
+  });
+});
+
 describe('concurrency', () => {
   it('100 concurrent exchanges respect the daily cap (5) and never overdraw', async () => {
     const userId = uid();
