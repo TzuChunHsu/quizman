@@ -1,112 +1,296 @@
-# Owner 需要準備的外部服務（OWNER ACTION REQUIRED）
+# Owner 設定指南：QuizMan staging（OWNER ACTION REQUIRED）
 
-更新：2026-12-11，分支 `work/v15-phase2-handoff`。
+更新：2026-12-11，分支 `infra/quizman-staging-setup`。
 
-這份清單只整理程式碼實際用到的服務。開發用 AI 沒有建立任何帳號、沒有付款、沒有部署，也沒有讀過任何正式 secret。
-「是否已有帳號」一欄只寫在 repo 裡看得到的證據；看不到的一律寫「未見證據」，請 Owner 自行確認。
-價格與免費額度：除了 R2（2026-12-11 查過官方定價頁，見下方「媒體」一節）以外，其餘服務本次沒有逐一查證，所以**不寫金額**，狀態為 NOT VERIFIED。請 Owner 在各服務的官方網站確認後再決定方案。
+這份指南讓 Owner 只用瀏覽器（Supabase、Cloudflare、GitHub、expo.dev 的網頁後台）把 QuizMan 的 staging 環境建起來，
+不需要本機 Windows。開發用 AI 沒有任何 Supabase 或 Cloudflare 權限、沒有付款、沒有部署，也沒有讀過任何 secret。
 
-Secret 一律用 `wrangler secret put`、EAS secrets 或各平台的 secret 管理放置，**不要**寫進 repo、聊天或 issue。
+## 先看這裡：規則
 
-| #   | 服務                                                   | 為什麼需要                                                                                     | 是否已有帳號（證據）                                                                                                | 官方網址                                                              | 會卡住的工作                                  |
-| --- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| 1   | GitHub 方案升級或改公開                                | 私有 repo 的 branch protection API 回 403；Actions 額度不足時作者改用 `[skip ci]`              | repo 存在且為 private（2026-12-10 驗證）                                                                            | https://github.com/pricing                                            | 分支保護、PR 自動 CI（A 項）                  |
-| 2   | Supabase（Auth + Postgres）                            | 正式登入（Google/Facebook/Apple）、JWT/JWKS、遊戲資料庫                                        | 未見證據（`wrangler.toml` 只有本機 issuer）                                                                         | https://supabase.com/dashboard                                        | staging/正式環境、所有線上測試                |
-| 3   | Cloudflare（Workers、Durable Objects、Hyperdrive、R2） | API（`ka-api`）、即時對戰（`ka-realtime`）、邀請頁（`invite-web`）、題目媒體（`MEDIA_BUCKET`） | 交接規格寫在 Owner「現有帳號下」建立；repo 中沒有 QuizMan 的資源 ID（`HYPERDRIVE` 仍是佔位）；不要共用猜歌的 secret | https://dash.cloudflare.com/                                          | 部署、真實 DO 休眠/驅逐測試（T04-03、T08-03） |
-| 4   | Directus 主機                                          | 題庫與設定的 CMS、雙人簽核發布                                                                 | 本機 Docker 可用；正式主機與授權資格未見證據                                                                        | https://directus.io/                                                  | 正式內容發布流程                              |
-| 5   | RevenueCat                                             | App 內購買與退款 webhook（`REVENUECAT_WEBHOOK_AUTH`）                                          | 未見證據（App 讀 `EXPO_PUBLIC_RC_*`，值為空）                                                                       | https://app.revenuecat.com/                                           | IAP sandbox 測試、offer code（KI-REV-05）     |
-| 6   | Apple Developer Program + App Store Connect            | iOS 建置、內購商品、Sign in with Apple、Universal Links（`APPLE_APP_IDS`）                     | 未見證據                                                                                                            | https://developer.apple.com/programs/                                 | iOS 實機、上架                                |
-| 7   | Google Play Console                                    | Android 上架、內購、App Links（`ANDROID_SHA256_FINGERPRINTS`）                                 | 未見證據                                                                                                            | https://play.google.com/console/                                      | Android 上架、IAP sandbox                     |
-| 8   | Expo EAS                                               | development client 與商店建置（ADR 0011）                                                      | 未見證據                                                                                                            | https://expo.dev/                                                     | 實機測試建置                                  |
-| 9   | 網域                                                   | 邀請連結（`INVITE_BASE_URL`）、`.well-known` 檔案                                              | 未見證據                                                                                                            | 依 Owner 選擇的註冊商                                                 | 好友房邀請連結                                |
-| 10  | Google Cloud / Meta Developers                         | Google、Facebook 登入的 OAuth client 與 redirect                                               | 未見證據                                                                                                            | https://console.cloud.google.com/ 、 https://developers.facebook.com/ | 真實登入（E05）                               |
-| 11  | AdMob                                                  | 僅自願 rewarded ads，預設關閉                                                                  | 未見證據；程式中沒有廣告 SDK                                                                                        | https://admob.google.com/                                             | 廣告（H03，需 Owner 先核准用途）              |
-| 12  | 監控與客服信箱、網站                                   | 錯誤追蹤、客服 email、刪帳／條款／隱私頁                                                       | 未見證據；程式中沒有監控 SDK                                                                                        | 由 Owner 選擇                                                         | Beta 前（I08）                                |
-| 13  | 人力與素材                                             | 實體 iPhone/Android、測試者、題庫審核人、合法美術與音效                                        | 未見證據                                                                                                            | —                                                                     | 實機測試、正式題庫（G03）                     |
+- **所有資源一律用 `quizman-*` 命名。** 不要動到同一個 Cloudflare 帳號裡其他專案的 Worker、bucket、Hyperdrive、
+  Access 應用或 token。每一步都只選本指南寫的那一個資源。
+- **金鑰、密碼、token 不要貼到聊天、issue 或 repo。** 只貼進各平台的 secret 欄位。指南裡標明「不是秘密」的值，
+  可以直接告訴開發用 AI，由它寫進設定檔。
+- **production 不會被自動部署。** 每個 Worker 的部署指令遇到 production 會拒絕，除非 Owner 為那一次部署明確設定
+  `QUIZMAN_PRODUCTION_DEPLOY_APPROVED=yes`。Workers Builds 只部署 staging。
+- 設定檔裡還沒填的值寫成 `REPLACE_…`。只要還有一個沒填，部署指令就會停下並列出缺哪些，不會半套上線。
+- GitHub Actions 目前因為帳號的帳單問題無法執行。本指南的每一步都**不依賴** GitHub Actions。
 
-## 每個服務的步驟
+## 進度總覽
 
-### 1. GitHub
+| 項目                                                                                     | 誰    | 狀態                                  |
+| ---------------------------------------------------------------------------------------- | ----- | ------------------------------------- |
+| Workers Paid、R2 訂閱、bucket `quizman-media-staging`（不公開）                          | Owner | 已完成                                |
+| Supabase `quizman-staging`（東京、Data API 關、自動 RLS、匿名登入、手動綁定、ECC P-256） | Owner | 已完成                                |
+| 遷移 0001–0022、SQL 編輯器用的一次貼上包、20 項安全檢查                                  | 開發  | 已完成（本機 PostgreSQL 16 全部測過） |
+| 低權限登入角色 `quizman_api`（只繼承 `ka_api`，有逾時，不能改結構）                      | 開發  | 已完成                                |
+| API 以 ES256 JWKS 驗證 Supabase 登入、App 改用 publishable key、EAS staging 設定檔       | 開發  | 已完成                                |
+| 三個 Worker 的 staging/production 設定（Hyperdrive、R2、Durable Object、Cron、服務綁定） | 開發  | 已完成，等 Owner 提供 B0 的值         |
+| CMS（Directus）容器 Worker、Cloudflare Access 驗證、Dockerfile                           | 開發  | 已完成，部署前需要 Owner 同意費用     |
+| A. 套用遷移、設定 `quizman_api` 密碼                                                     | Owner | 待做                                  |
+| B. Hyperdrive、Worker、secrets、Workers Builds                                           | Owner | 待做                                  |
+| C. CMS 資料庫的選擇、部署、Access                                                        | Owner | 待決定                                |
+| D. App staging 建置（expo.dev）                                                          | Owner | 待做                                  |
 
-1. 決定升級 GitHub Pro / Team，或接受無分支保護。
-2. 升級後在 Settings → Branches 對 `main` 開保護：需 PR、需 `CI` 通過、禁止 force push。
-3. 若 Actions 額度不足，Settings → Billing 設定上限；之後移除 PR 上的 `[skip ci]` 習慣。
+## 怎麼產生隨機密碼
 
-- 需要的 ID：無。環境變數：無。
+需要「隨機值」的地方，用密碼管理器（1Password、Bitwarden 或瀏覽器內建）產生 **48 字元、只含英文與數字**的密碼，
+存進密碼管理器，再貼到指定欄位。同一個值要貼在兩個地方時，指南會寫「與 … 相同」。
 
-### 2. Supabase
+---
 
-1. 建立 staging 專案（之後再建 production），區域建議選近台灣的區域。
-2. Authentication → Providers 啟用 Google、Facebook、Apple（各自需要 #6、Google Cloud、Meta 開發者帳號的 client id）。
-3. 以 `supabase/migrations/` 依序套用遷移（目前到 `0013`），建立 `ka_api` 角色（見 `docs/DATABASE.md`）。
-4. 記下：Project URL、anon key（公開）、JWKS URL、資料庫連線字串（secret）。
+## A. Supabase：quizman-staging
 
-- 環境變數：API `SUPABASE_JWKS_URL`、`JWT_ISSUER`、`JWT_AUDIENCE`；App `EXPO_PUBLIC_SUPABASE_URL`、`EXPO_PUBLIC_SUPABASE_ANON_KEY`。
-- Secret：資料庫連線字串放進 Cloudflare Hyperdrive 設定，不進 repo。
+### A1. 套用所有遷移（SQL Editor，一次貼上）
 
-### 3. Cloudflare
+1. 在 GitHub 開啟 `supabase/bundle/apply_migrations.sql`，按右上角 **Raw**，全選複製（約 81 KB）。
+2. Supabase Dashboard → 專案 **quizman-staging** → 左側 **SQL Editor** → **New query**（＋）。
+3. 貼上，按 **Run**。若跳出 destructive operation 提醒（檔案裡有 `REVOKE`），選 **Run this query**。
+4. 預期結果：訊息列出 22 行 `applied 0001_…` 到 `applied 0022_…`，最後顯示成功。
+   - 整份在**一個交易**裡：中途任何錯誤都會全部還原，資料庫不會停在一半。
+   - 重跑是安全的：已套用的會略過。若出現 `… was modified after being applied`，代表檔案和已套用的版本不同，
+     **停下來**告訴開發用 AI，不要自行修改。
 
-1. 建立帳號並確認 Durable Objects 可用的方案（以官方頁面為準）。
-2. 建立 Hyperdrive（指向 #2 的資料庫，交易路徑關閉快取，見 `wrangler.toml` 註解）、R2 bucket（媒體）。
-3. `wrangler secret put`：`SERVICE_SIGNING_SECRET`、`TICKET_SECRET`、`PUBLISH_SIGNING_SECRET`、`REVENUECAT_WEBHOOK_AUTH`、`ANSWER_ENCRYPTION_KEY`、`MEDIA_SIGNING_SECRET`。
-4. 先部署 `--env staging`；正式部署需要 Owner 明確核准。
+### A2. 安全檢查
 
-- 需要的 ID：Hyperdrive id、R2 bucket 名稱、account id。
+1. 同樣用 **Raw** 複製 `supabase/checks/security_validation.sql`，在 SQL Editor 開新查詢貼上，按 **Run**。
+2. 結果是一張表，**每一列的 `passed` 都要是 `true`**（失敗的排在最上面）。共 20 項，包括：四個遊戲 schema 都強制
+   RLS、`anon` 與 `authenticated` 沒有任何權限、`quizman_api` 不能改結構、帳本與稽核表不能改寫、Data API 沒有開放
+   遊戲 schema。
+3. 有任何 `false`：把那一列的 `check_id` 和 `detail` 告訴開發用 AI（這兩欄不含密碼）。
 
-### 4. Directus
+### A3. 設定 `quizman_api` 的密碼
 
-1. 選擇自架（Docker，`infra/directus/`）或託管。
-2. 匯入 `infra/directus/schema/collections.json` 與 `roles.json`（角色矩陣待 Owner 核准）。
-3. 設定 `KA_API_URL` 與發布簽署金鑰（與 API 的 `PUBLISH_SIGNING_SECRET` 相同）。
+`quizman_api` 是 API 透過 Hyperdrive 連線用的帳號，權限只有遊戲執行需要的部分。遷移裡**沒有**密碼，由 Owner 設定：
 
-### 5. RevenueCat
+1. 用密碼管理器產生 48 字元英數密碼，存成「QuizMan staging quizman_api」。
+2. SQL Editor → New query，貼上下面這行，把 `<密碼>` 換成剛才的值，按 **Run**：
 
-1. 建立專案，連接 App Store Connect 與 Google Play。
-2. 依 `docs/ECONOMY.md` 建立商品（價格需 Owner 核准）。
-3. Webhook 指向 `/webhooks/revenuecat`，Authorization 值放進 `REVENUECAT_WEBHOOK_AUTH`。
+   ```sql
+   ALTER ROLE quizman_api WITH PASSWORD '<密碼>';
+   ```
 
-- App 環境變數：`EXPO_PUBLIC_RC_APPLE_KEY`、`EXPO_PUBLIC_RC_GOOGLE_KEY`（公開 SDK key）。
+3. 成功後刪除這個查詢（SQL Editor 左側清單 → 該查詢 → **Delete**），避免密碼留在紀錄裡。
+4. 這個密碼下一步貼進 Hyperdrive（B1）。
 
-### 6–7. Apple、Google
+### A4. Auth 設定確認
 
-1. 註冊開發者帳號（需要個人或公司身分驗證，只有 Owner 能做）。
-2. 建立 App（bundle id / package 見 `apps/mobile/app.json`）、內購商品、sandbox 測試帳號。
-3. 把 Team ID + bundle id 填進 `APPLE_APP_IDS`，Play 簽章 SHA-256 填進 `ANDROID_SHA256_FINGERPRINTS`。
+- **Authentication → Sign In / Providers**：Anonymous sign-ins 保持開啟（訪客玩法需要）。Google、Apple、Facebook
+  等 Owner 取得各平台的 OAuth client 後再開（見第二部分）。
+- **Authentication → URL Configuration → Redirect URLs**：新增 `knowledgearena://auth-callback`（App 綁定帳號後回到
+  App 的位址，來自 `apps/mobile/app.json` 的 scheme；改 App 名稱時要一起改）。
+- **JWT Keys**：保持 ECC (P-256) 為目前使用的金鑰。API 只接受 ES256 與 RS256，會拒絕 HS256、`service_role` 與 `anon`。
 
-### 8. Expo EAS
+### A5. 記下這些值（都不是秘密）
 
-1. 建立 Expo 帳號與專案，`eas init` 後把 project id 寫入 `app.json`（這一步會改 repo，請在本機做並提交）。
-2. 用 `eas build --profile development` 產生 development client。
+| 值              | 在哪裡                                                              | 用途                                                           |
+| --------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Project ref     | Project Settings → General → Project ID（20 個小寫字母）            | 告訴開發用 AI，填進 API 的 `JWT_ISSUER` 與 `SUPABASE_JWKS_URL` |
+| Project URL     | `https://<project ref>.supabase.co`                                 | App 的 `EXPO_PUBLIC_SUPABASE_URL`                              |
+| Publishable key | Project Settings → API Keys → Publishable key（`sb_publishable_…`） | App 的 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                  |
 
-### 9. 網域
+**Secret key（`sb_secret_…`）不要放到任何地方。** App 若拿到 secret key 或 `service_role` key 會拒絕啟動。
 
-1. 取得網域，指向 `invite-web` Worker。
-2. 設定 `INVITE_BASE_URL`、`APP_STORE_URL`、`PLAY_STORE_URL`。
+### A6. 之後的新遷移
 
-### 媒體：主題封面與題目圖片（Cloudflare R2 + Directus 儲存）
+開發端新增遷移時會重新產生 `apply_migrations.sql`，Owner 依 A1 再貼一次即可，只會套用新的。之後若 GitHub Actions
+恢復，可以再討論改用手動觸發的工作流程；目前**不需要**在 GitHub 建立任何資料庫 secret。
 
-程式已完成並在本機用 Directus 12.7 實測：編輯在 Directus 上傳原圖 → Directus 依焦點裁成 16:9 WebP（1280×720 與
-480×270）→ 經簽章的 `/internal/media` 交給 API → API 檢查格式、尺寸與上傳者身分後，以內容雜湊檔名寫進 R2。
-Directus **不需要也不會拿到** R2 的金鑰；玩家只能透過短效簽章連結讀圖。細節見 [TOPIC_MANAGEMENT.md](TOPIC_MANAGEMENT.md)。
+---
 
-需要 Owner 做的事：
+## B. Cloudflare
 
-1. Cloudflare → R2 → 建立 bucket `quizman-media-staging`（之後正式環境另建 `quizman-media-production`），
-   Location 選 Asia-Pacific。**不要**開 public access，也不要綁 r2.dev 網域。
-2. 在 `services/api/wrangler.toml` 取消 `[[env.staging.r2_buckets]]` 那三行的註解（bucket 名稱照上面）。
-3. `wrangler secret put MEDIA_SIGNING_SECRET --env staging`（隨機 32 字元以上），並在 staging vars 加
-   `PUBLIC_API_URL`（API 的公開網址）。
-4. Directus 的**原圖**儲存（二擇一）：
-   - 自架：保留 `STORAGE_LOCATIONS: local`，把 `uploads` volume 納入備份即可，不需額外服務。
-   - 也想放雲端：另建 bucket `quizman-cms-originals`，建立**只限這個 bucket** 的 R2 API token（Object Read & Write），
-     依 Directus 文件設定 `STORAGE_LOCATIONS=r2`、`STORAGE_R2_DRIVER=s3`、`STORAGE_R2_KEY/SECRET/BUCKET/ENDPOINT`。
-     這個 token 不能有遊戲媒體 bucket 的權限。
-5. 每位會上傳圖片的 Directus 帳號，要在使用者資料填 `ka_staff_id`，對應 `ops.staff` 中啟用的 CONTENT、OPS 或
-   OWNER（其他角色會被 API 拒絕）。
-6. 已在用的 Directus 請重跑 `node infra/directus/scripts/bootstrap.mjs`：會新增 `ka_media.source/kind/thumb/process_note`，
-   並把檔案欄位改成系統填入。
+### B0. 先告訴開發用 AI 這些值（都不是秘密）
 
-費用（Cloudflare 官方 R2 定價頁，2026-12-11 查詢；Standard 儲存）：
+開發用 AI 會把它們寫進 `wrangler.toml`，部署指令才不會因為 `REPLACE_…` 停下。
+
+| 值                   | 在哪裡                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| workers.dev 子網域   | Workers & Pages → 右側 **Account details** → **Subdomain**（`<子網域>.workers.dev`） |
+| Account ID           | 同一處的 **Account ID**（CMS 連 R2 用）                                              |
+| Supabase project ref | A5                                                                                   |
+| Hyperdrive ID        | B1 建好後的 **ID**                                                                   |
+
+### B1. Hyperdrive：`quizman-hyperdrive-staging`
+
+1. Supabase → 專案 quizman-staging → 上方 **Connect** → **Direct connection**，記下 Host（`db.<ref>.supabase.co`）。
+2. Cloudflare Dashboard → **Storage & Databases → Hyperdrive → Create configuration**，填寫：
+   - Name：`quizman-hyperdrive-staging`
+   - Host：`db.<ref>.supabase.co`　Port：`5432`　Database：`postgres`
+   - User：`quizman_api`　Password：A3 的密碼
+3. **Caching：關閉**。遊戲的每一條路徑都是交易，不能讀到快取的舊資料。
+4. 建立後點進去，複製 **ID**（32 位十六進位）告訴開發用 AI。
+5. 若建立時連不上：改用 Supabase **Connect → Session pooler** 的 Host（`aws-…pooler.supabase.com`），Port `5432`，
+   User 改成 `quizman_api.<ref>`，其餘相同。
+
+### B2. 先建立三個空的 Worker
+
+API 和即時對戰互相綁定，Cloudflare 規定被綁定的 Worker 要先存在，所以先建空殼，之後由 Workers Builds 覆蓋成真正
+的程式。
+
+Workers & Pages → **Create** → **Start with Hello World** → Worker name 依序填下面三個名字 → **Deploy**：
+
+- `quizman-api-staging`
+- `quizman-realtime-staging`
+- `quizman-invite-staging`
+
+### B3. Secrets
+
+每個 Worker → **Settings → Variables and Secrets → Add** → Type 選 **Secret** → 填名稱與值 → **Deploy**。
+部署新版本不會清掉 secret。
+
+`quizman-api-staging`：
+
+| 名稱                      | 值                                                              |
+| ------------------------- | --------------------------------------------------------------- |
+| `PUBLISH_SIGNING_SECRET`  | 新的隨機值（CMS 的 `KA_PUBLISH_SIGNING_SECRET` 要與它相同）     |
+| `SERVICE_SIGNING_SECRET`  | 新的隨機值（realtime 要與它相同）                               |
+| `TICKET_SECRET`           | 新的隨機值（realtime 要與它相同）                               |
+| `REVENUECAT_WEBHOOK_AUTH` | 新的隨機值（之後 RevenueCat webhook 的 Authorization 填同一個） |
+| `MEDIA_SIGNING_SECRET`    | 新的隨機值（開啟短效簽章的圖片連結）                            |
+
+`quizman-realtime-staging`：`SERVICE_SIGNING_SECRET`、`TICKET_SECRET`，**與 API 的相同**。
+
+`quizman-invite-staging`：不需要 secret。
+
+Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Cron（每分鐘一次）都已寫在 `wrangler.toml`，**不用**在後台加。
+
+### B4. Workers Builds（雲端建置與部署）
+
+三個 Worker 各做一次：Worker → **Settings → Builds → Connect** → GitHub → 帳號 `TzuChunHsu`、repository `quizman`。
+
+| 欄位                               | API                              | Realtime                            | Invite              |
+| ---------------------------------- | -------------------------------- | ----------------------------------- | ------------------- |
+| Git branch                         | `main`                           | `main`                              | `main`              |
+| Build command                      | `pnpm install --frozen-lockfile` | 同左                                | 同左                |
+| Deploy command                     | `pnpm run deploy:staging`        | 同左                                | 同左                |
+| Root directory                     | `services/api`                   | `services/realtime`                 | `apps/invite-web`   |
+| Builds for non-production branches | 關閉                             | 關閉                                | 關閉                |
+| Build watch paths（Include）       | `services/api/*`、`packages/*`   | `services/realtime/*`、`packages/*` | `apps/invite-web/*` |
+
+- 每個 Worker 的 watch paths 都再加上 `pnpm-lock.yaml`。
+- `deploy:staging` 會先檢查 `wrangler.toml` 的 staging 區段沒有 `REPLACE_…`，再執行 `wrangler deploy --env staging`。
+  缺值時建置會失敗並列出缺什麼，這是預期行為。
+- Cloudflare 會為 Workers Builds 自動建立一個 API token，只在 Cloudflare 內部用來部署。不要把它拿去別處用。
+- 第一次部署 realtime 時，Durable Object 遷移 `v1`（`RoomDO`、`MatchmakerDO`）會自動套用。
+- 建置版本：Node 22、pnpm 10.34.9（根目錄 `package.json` 的 `packageManager`）、wrangler 4.172.1。
+- 第一次建置成功前若出現套件安裝錯誤，把建置紀錄裡的錯誤訊息告訴開發用 AI。
+
+部署成功後，開啟 `https://quizman-api-staging.<子網域>.workers.dev/health`，應回 `"status":"ok"`。
+
+### B5. R2
+
+- `quizman-media-staging`（已建立）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
+- CMS 用的 `quizman-cms-staging`：見 C2。
+
+---
+
+## C. CMS（Directus）：需要 Owner 先決定
+
+設計見 [ADR 0019](adr/0019-directus-on-cloudflare-containers.md)：Directus 12.7.0 跑在 Cloudflare Container 裡，閒置
+30 分鐘自動休眠，檔案與發布擴充放在私有 R2 bucket，只能經 Cloudflare Access 進入，**沒有**遊戲資料庫的權限。
+
+### C1. 需要 Owner 決定的事
+
+1. **費用**：Containers 依使用量計費（Workers Paid 含部分額度，超出才收費）。開發用 AI 沒有查證目前價格；請 Owner
+   在 Cloudflare 的 Containers 定價頁確認後，明確同意才部署。
+2. **CMS 資料庫放哪裡**（建議第一個）：
+   - **另建一個 Supabase 專案 `quizman-cms-staging`**：和遊戲資料完全分開。請先確認 Supabase 方案是否還能免費多一個
+     專案；會收費就先不要建。
+   - 放在 `quizman-staging` 同一個專案：在 SQL Editor 執行 `supabase/optional/directus_same_project.sql`，建立只擁有
+     `directus` schema、碰不到遊戲資料的 `quizman_directus` 角色，再用 A3 的方式設密碼。
+3. **Directus 授權**：本機測試時免費版限制 3 個帳號（見 `docs/DEPENDENCY_REVIEW.md`）。staging 夠用，正式環境要另外決定。
+
+### C2. 同意後的步驟
+
+1. R2 → **Create bucket** → 名稱 `quizman-cms-staging`、Location Asia-Pacific、Standard。**不要**開 public access。
+2. 上傳發布擴充：bucket → **Objects** → 建立資料夾 `extensions`，裡面建立 `ka-publish`，上傳 repo 的
+   `infra/directus/extensions/ka-publish/package.json`；再建立 `ka-publish/src`，上傳 `src/index.js`、`src/manifest.js`、
+   `src/media.js`（`*.test.js` 不用）。
+3. R2 → **Manage API tokens → Create API token**：
+   - Name：`quizman-cms-staging-r2`
+   - Permissions：**Object Read & Write**
+   - Specify bucket(s)：**Apply to specific buckets only**，只選 `quizman-cms-staging`
+   - 畫面上的 **Access Key ID** 與 **Secret Access Key** 只顯示一次，直接貼到第 5 步的 secret（也可存進密碼管理器）。
+4. Workers & Pages → **Create** → Hello World → 名稱 `quizman-cms-staging` → Deploy；再依 B4 連接 Workers Builds：
+   Root directory `services/cms`，watch paths `services/cms/*`、`pnpm-lock.yaml`，其餘欄位與 API 相同。
+5. `quizman-cms-staging` 的 secrets（Type: Secret）：
+
+   | 名稱                        | 值                                                              |
+   | --------------------------- | --------------------------------------------------------------- |
+   | `DIRECTUS_KEY`              | 新的隨機值                                                      |
+   | `DIRECTUS_SECRET`           | 新的隨機值                                                      |
+   | `KA_PUBLISH_SIGNING_SECRET` | 與 API 的 `PUBLISH_SIGNING_SECRET` 相同                         |
+   | `CMS_DB_PASSWORD`           | C1 選定資料庫的密碼                                             |
+   | `CMS_R2_ACCESS_KEY_ID`      | 第 3 步的 Access Key ID                                         |
+   | `CMS_R2_SECRET_ACCESS_KEY`  | 第 3 步的 Secret Access Key                                     |
+   | `DIRECTUS_ADMIN_EMAIL`      | 第一次啟動用的管理員 email（登入成功後刪除這個 secret）         |
+   | `DIRECTUS_ADMIN_PASSWORD`   | 第一次啟動用的管理員密碼（登入成功後刪除這個 secret）           |
+   | `CMS_DB_SSL_CA`（建議）     | Supabase → Project Settings → Database → SSL 下載的 CA 憑證全文 |
+
+6. 告訴開發用 AI（都不是秘密）：CMS 資料庫的 Host 與 User（Supabase **Connect → Session pooler** 顯示的值）。
+7. 部署後做 C3。第一次開啟 CMS 會顯示「CMS 正在啟動」並自動重新整理，約 1–2 分鐘。
+
+### C3. Cloudflare Access
+
+1. Workers & Pages → `quizman-cms-staging` → **Settings → Domains & Routes** → `workers.dev` 那一列 → **Enable
+   Cloudflare Access**。第一次使用 Zero Trust 會要求選團隊名稱與方案：選 **Free**；若要求付款資訊，先停下來。
+2. **Manage Cloudflare Access** → 編輯 policy：Action **Allow**，Include → **Emails** → 填 Owner 自己（與之後的
+   編輯者）的 email。不要用 Everyone。
+3. 記下兩個值（都不是秘密）告訴開發用 AI：
+   - **Team domain**：Zero Trust → **Settings** → Team domain（`<團隊>.cloudflareaccess.com`）
+   - **AUD**：Zero Trust → **Access → Applications** → 這個應用 → **Overview** → Application Audience (AUD) Tag
+4. CMS Worker 也會自己驗證 Access 簽章：這兩個值填好之前，它拒絕所有請求。
+
+---
+
+## D. App：staging 建置（expo.dev，雲端）
+
+1. expo.dev → 建立專案（名稱 `quizman`），把 **Project ID** 告訴開發用 AI（不是秘密），由它寫進 `app.json`。
+2. 專案 → **Environment variables** → 環境 **preview**，新增（都是公開值）：
+   - `EXPO_PUBLIC_API_URL` = `https://quizman-api-staging.<子網域>.workers.dev`
+   - `EXPO_PUBLIC_SUPABASE_URL` = A5 的 Project URL
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = A5 的 publishable key
+3. 專案 → **GitHub** → 連接 `TzuChunHsu/quizman`，Base directory `apps/mobile`，建置設定檔選 **staging**。
+   iOS 實機安裝需要 Apple Developer 帳號（第二部分 #6）。
+
+---
+
+## 第二部分：其他外部服務
+
+價格與免費額度：除 R2 外本次沒有逐一查證，狀態 NOT VERIFIED，請 Owner 在官方網站確認後再決定。
+
+| #   | 服務                                        | 為什麼需要                                                    | 狀態                                    | 會卡住的工作       |
+| --- | ------------------------------------------- | ------------------------------------------------------------- | --------------------------------------- | ------------------ |
+| 1   | GitHub 方案與帳單                           | Actions 目前因帳單問題不執行；私有 repo 的分支保護 API 回 403 | 待 Owner 處理                           | 自動 CI、分支保護  |
+| 2   | Supabase                                    | 登入、遊戲資料庫                                              | staging 已建立，A 部分待做              | —                  |
+| 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                              | 帳號與 R2 已就緒，B 部分待做            | —                  |
+| 4   | Directus 授權                               | 正式環境超過 3 個 CMS 帳號                                    | 待決定（T00-08）                        | 正式內容發布       |
+| 5   | RevenueCat                                  | App 內購與退款 webhook                                        | 未見證據                                | IAP sandbox 測試   |
+| 6   | Apple Developer Program + App Store Connect | iOS 建置、內購、Sign in with Apple、Universal Links           | 未見證據                                | iOS 實機、上架     |
+| 7   | Google Play Console                         | Android 上架、內購、App Links                                 | 未見證據                                | Android 上架       |
+| 8   | Expo EAS                                    | 雲端建置 App                                                  | D 部分待做                              | 實機測試           |
+| 9   | 網域                                        | 正式環境的 API、即時對戰、邀請連結網址                        | 未見證據（staging 用 workers.dev 即可） | 正式環境           |
+| 10  | Google Cloud、Meta Developers               | Google、Facebook 登入                                         | 未見證據                                | 真實登入、訪客綁定 |
+| 11  | AdMob                                       | 自願觀看的獎勵廣告，預設關閉                                  | 未見證據                                | 需 Owner 先核准    |
+| 12  | 監控、客服信箱、條款與隱私頁                | 錯誤追蹤、客服、刪帳                                          | 未見證據                                | Beta 前            |
+| 13  | 實機、測試者、題庫審核、合法素材            | 實機測試與正式題庫                                            | 未見證據                                | 實機、正式題庫     |
+
+### RevenueCat
+
+1. 建立專案，連接 App Store Connect 與 Google Play；依 `docs/ECONOMY.md` 建立商品（價格需 Owner 核准）。
+2. Webhook 指向 `https://quizman-api-staging.<子網域>.workers.dev/webhooks/revenuecat`，Authorization 填 B3 的
+   `REVENUECAT_WEBHOOK_AUTH`。
+3. App 的公開 SDK key：`EXPO_PUBLIC_RC_APPLE_KEY`、`EXPO_PUBLIC_RC_GOOGLE_KEY`（加到 D 的 preview 環境）。
+
+### Apple、Google
+
+1. 開發者帳號需要個人或公司身分驗證，只有 Owner 能申請。
+2. 建立 App（bundle id 與 package 見 `apps/mobile/app.json`，目前是佔位值，定案後告訴開發用 AI）、內購商品、sandbox 帳號。
+3. 正式環境的 `APPLE_APP_IDS`、`ANDROID_PACKAGE`、`ANDROID_SHA256_FINGERPRINTS`、商店網址在
+   `apps/invite-web/wrangler.toml` 的 production 區段，定案後再填。
+
+### 媒體費用（Cloudflare R2 官方定價頁，2026-12-11 查詢；Standard 儲存）
 
 | 項目                           | 每月免費額度 | 超過後              |
 | ------------------------------ | ------------ | ------------------- |
@@ -115,14 +299,14 @@ Directus **不需要也不會拿到** R2 的金鑰；玩家只能透過短效簽
 | Class B（讀取）                | 1,000 萬次   | US$0.36 / 百萬次    |
 | 流量（egress，經 Worker 讀取） | 不收費       | 不收費              |
 
-估算：封面＋縮圖約 0.1–0.3 MB／主題，題目圖約 0.1–0.2 MB／張；200 個主題加 5,000 張題目圖約 1 GB，寫入只在上傳時發生，
-讀取有 App 端快取。上線初期預期落在免費額度內，**US$0／月**；但 R2 需要在 Cloudflare 帳號開通付款方式才能啟用，
-媒體讀取也會計入 Workers 的請求數（Workers 定價另計，未查證）。Infrequent Access 儲存沒有免費額度，**不要選**。
+200 個主題加 5,000 張題目圖約 1 GB，初期預期在免費額度內。Infrequent Access 儲存沒有免費額度，**不要選**。
+每位會上傳圖片的 Directus 帳號，要在使用者資料填 `ka_staff_id`，對應 `ops.staff` 中啟用的 CONTENT、OPS 或 OWNER。
 
 ## 其他 Owner 才能提供的東西
 
-| 項目                                             | 狀態                       | 影響                                             |
-| ------------------------------------------------ | -------------------------- | ------------------------------------------------ |
-| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案 | 無法比對先前 Claude 對話中的決策                 |
-| 完整 Knowledge_Arena_v1.5 企劃（含 25 項細節）   | 不在 repo                  | 依規格「不得推測」，相關項目維持 NOT IMPLEMENTED |
-| `proposal/v15-room-rules`（656be11）             | 遠端不存在                 | 排行資格、壓力測驗資格、好友房計分提案無法審閱   |
+| 項目                                             | 狀態                       | 影響                                                   |
+| ------------------------------------------------ | -------------------------- | ------------------------------------------------------ |
+| `C:\Projects\quizman-exports\2026-12-10\` 匯出檔 | 開發用 AI 無法讀取本機檔案 | 無法比對先前 Claude 對話中的決策                       |
+| 完整 Knowledge_Arena_v1.5 企劃（含 25 項細節）   | 不在 repo                  | 依規格「不得推測」，相關項目維持 NOT IMPLEMENTED       |
+| `proposal/v15-room-rules`（656be11）             | 遠端不存在                 | 排行資格、壓力測驗資格、好友房計分提案無法審閱         |
+| 訪客政策待決問題 1–4（`docs/GUEST_POLICY.md`）   | 待 Owner 回答              | 訪客能否參加主題挑戰、換貼紙與裝備、綁既有帳號、領補償 |

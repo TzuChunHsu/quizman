@@ -19,7 +19,7 @@ crons = ["*/1 * * * *"]
 
 # Secrets (never in this file):
 #   DATABASE_URL (local only) | SUPABASE_JWKS_URL or SUPABASE_JWT_SECRET
-#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  ANSWER_ENCRYPTION_KEY
+#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH
 #   MEDIA_SIGNING_SECRET (with var PUBLIC_API_URL: turns on signed /v1/media links)
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -32,7 +32,7 @@ crons = ["*/1 * * * *"]
 # Secrets per environment (Workers & Pages → <worker> → Settings → Variables and Secrets → Add → Type: Secret):
 #   SUPABASE_JWKS_URL is a plain var below; HS256 (SUPABASE_JWT_SECRET) is refused outside development.
 #   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  (each ≥ 32 characters)
-#   ANSWER_ENCRYPTION_KEY   MEDIA_SIGNING_SECRET
+#   MEDIA_SIGNING_SECRET (≥ 32 characters, turns on signed /v1/media links)
 #   SERVICE_SIGNING_SECRET and TICKET_SECRET must equal the realtime Worker's values in the same environment.
 # ---------------------------------------------------------------------------------------------------------------------
 
