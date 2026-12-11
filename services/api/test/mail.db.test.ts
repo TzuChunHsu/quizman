@@ -100,18 +100,19 @@ describe('CMS drafts', () => {
     expect((await draft({ ...base, title: '維修公告（更新）' })).body.data.revision).toBe(2);
   });
 
-  it('refuses attachments for guests in a user list', async () => {
+  it('sends attachments to guests named in a user list (Owner decision 2026-12-11, rule 5)', async () => {
     const g = await player({ guest: true });
-    const r = await draft({
-      campaignId: randomUUID(),
+    const campaignId = await send({
       kind: 'MAINTENANCE_COMPENSATION',
       title: '補償',
       body: '補償',
       audience: 'USER_LIST',
       recipients: [g.id],
-      credits: 2,
+      coins: 15,
     });
-    expect(r.body.error?.code).toBe('GUEST_NOT_ALLOWED');
+    expect((await claim(g.tok, campaignId)).status).toBe(200);
+    expect((await claim(g.tok, campaignId, idemKey('again'))).body.data.alreadyClaimed).toBe(true);
+    expect(await mailLedger(g.id)).toHaveLength(1);
   });
 });
 
@@ -285,7 +286,7 @@ describe('players', () => {
     );
   });
 
-  it('guests read notices but never get reward mail; players who join after the cutoff do not either', async () => {
+  it('ALL_REGISTERED reward mail skips guests; players who join after the cutoff do not get it either', async () => {
     const notice = await send({ kind: 'NOTICE', title: '給所有人', body: '新版本上線', audience: 'NOTICE_ALL' });
     const reward = await send({
       kind: 'EVENT_REWARD',
@@ -301,13 +302,76 @@ describe('players', () => {
     expect(ids).toContain(notice);
     expect(ids).not.toContain(reward);
     expect((await claim(g.tok, reward)).body.error?.code).toBe('NOT_FOUND');
-    expect(
-      (await call(h, 'POST', '/v1/me/mail/claim-all', { token: g.tok, idem: idemKey('ca') })).body.error?.code,
-    ).toBe('GUEST_NOT_ALLOWED');
+    const all = await call(h, 'POST', '/v1/me/mail/claim-all', { token: g.tok, idem: idemKey('ca') });
+    expect(all.status).toBe(200);
+    expect(all.body.data.claimed.map((x: { mailId: string }) => x.mailId)).not.toContain(reward);
 
     const late = await player();
     await h.admin`UPDATE game.profiles SET created_at = now() + interval '1 hour' WHERE user_id = ${late.id}`;
     expect((await list(late.tok)).items.map((i: { mailId: string }) => i.mailId)).not.toContain(reward);
+  });
+
+  it('ALL_PLAYERS reward mail reaches guests who finished a run before the cutoff, once each', async () => {
+    const release = (await h.admin`SELECT release_id FROM content.releases LIMIT 1`)[0]!.release_id as string;
+    const finishedRun = async (userId: string, startedAt: string) =>
+      h.admin`INSERT INTO game.solo_runs (run_id, user_id, mode, answer_mode, release_id, config_hash, ruleset,
+                state, engine_state, started_at, finished_at)
+              VALUES (${randomUUID()}, ${userId}, 'CLASSIC', 'MULTIPLE_CHOICE', ${release}, 'test', 'test',
+                'FINISHED', '{}'::jsonb, ${startedAt}::timestamptz, ${startedAt}::timestamptz)`;
+    const active = await player({ guest: true });
+    const idle = await player({ guest: true });
+    const member = await player();
+    for (const u of [active, idle, member])
+      await h.admin`UPDATE game.profiles SET created_at = now() - interval '1 day' WHERE user_id = ${u.id}`;
+    await finishedRun(active.id, new Date(Date.now() - 3_600_000).toISOString());
+    const reward = await send({
+      kind: 'MAINTENANCE_COMPENSATION',
+      title: '維修補償',
+      body: '謝謝等待',
+      audience: 'ALL_PLAYERS',
+      coins: 10,
+    });
+    // a run started after the cutoff does not make an idle guest eligible
+    await finishedRun(idle.id, new Date(Date.now() + 3_600_000).toISOString());
+    const fresh = await player({ guest: true });
+    await h.admin`UPDATE game.profiles SET created_at = now() + interval '1 hour' WHERE user_id = ${fresh.id}`;
+
+    const sees = async (tok: string) => (await list(tok)).items.map((i: { mailId: string }) => i.mailId);
+    expect(await sees(active.tok)).toContain(reward);
+    expect(await sees(member.tok)).toContain(reward);
+    expect(await sees(idle.tok)).not.toContain(reward);
+    expect(await sees(fresh.tok)).not.toContain(reward);
+    expect((await claim(idle.tok, reward)).body.error?.code).toBe('NOT_FOUND');
+
+    const key = idemKey('ap');
+    expect((await claim(active.tok, reward, key)).status).toBe(200);
+    expect((await claim(active.tok, reward, idemKey('ap2'))).body.data.alreadyClaimed).toBe(true);
+    expect(await mailLedger(active.id)).toHaveLength(1);
+    expect((await claim(member.tok, reward)).status).toBe(200);
+  });
+
+  it('limits guest claims per network address', async () => {
+    const g = await player({ guest: true });
+    const headers = { 'CF-Connecting-IP': '203.0.113.77' };
+    const codes: (string | undefined)[] = [];
+    for (let i = 0; i < 31; i++) {
+      const r = await call(h, 'POST', `/v1/me/mail/${randomUUID()}/claim`, {
+        token: g.tok,
+        idem: idemKey(`lim${i}`),
+        headers,
+      });
+      codes.push(r.body.error?.code);
+    }
+    expect(codes.slice(0, 30).every((c) => c === 'NOT_FOUND')).toBe(true);
+    expect(codes[30]).toBe('RATE_LIMITED');
+    // registered players are not counted against the address
+    const p = await player();
+    const r = await call(h, 'POST', `/v1/me/mail/${randomUUID()}/claim`, {
+      token: p.tok,
+      idem: idemKey('reg'),
+      headers,
+    });
+    expect(r.body.error?.code).toBe('NOT_FOUND');
   });
 
   it('expired mail disappears unless claimed; reward mail cannot be archived unclaimed', async () => {

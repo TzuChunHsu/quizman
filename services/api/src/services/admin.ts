@@ -11,7 +11,7 @@ import { newId } from '../lib/ids';
 import { setExclusion, type ExclusionReason } from './analytics';
 import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
-import { grantCredits, policyFrom, refundEntry } from './credits';
+import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './credits';
 import { executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
@@ -210,10 +210,10 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     }
     case 'credit_compensation': {
+      // guests may receive compensation (guest policy rule 5); the two-person approval is the abuse check
       const u = await needUser();
-      if (u.is_guest)
-        throw new ApiError('GUEST_NOT_ALLOWED', 'guest compensation needs an Owner policy (GUEST_POLICY.md)');
       const cfg = (await loadActiveConfig(tx, now, { fresh: true })).config;
+      if (u.is_guest) await ensureCreditState(tx, t, policyFrom(cfg), now);
       result = await grantCredits(
         tx,
         t,
@@ -225,9 +225,7 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     }
     case 'coin_compensation': {
-      const u = await needUser();
-      if (u.is_guest)
-        throw new ApiError('GUEST_NOT_ALLOWED', 'guest compensation needs an Owner policy (GUEST_POLICY.md)');
+      await needUser();
       await ensureWallets(tx, t);
       const e = await credit(tx, t, 'coins', num(p, 'amount', 1, 5000), {
         sourceType: 'COMPENSATION',

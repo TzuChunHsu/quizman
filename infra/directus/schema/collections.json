@@ -1461,6 +1461,10 @@
                 "value": "ALL_REGISTERED"
               },
               {
+                "text": "所有玩家（含發送前已完成過一局的訪客）",
+                "value": "ALL_PLAYERS"
+              },
+              {
                 "text": "指定玩家",
                 "value": "USER_LIST"
               },
