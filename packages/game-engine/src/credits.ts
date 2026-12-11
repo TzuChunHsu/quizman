@@ -169,3 +169,35 @@ export function migratePolicy(
   const { state } = accrue(oldP, s, effectiveAt);
   return { ...state, regenAnchorAt: effectiveAt };
 }
+
+export interface PolicyChange {
+  /** when the release carrying this policy became active (epoch ms) */
+  at: number;
+  policy: CreditPolicy;
+}
+
+/**
+ * Policy migration across every change since the player's state was last saved (KI-REV-08): each policy governs the
+ * time it was actually active, not the time the player next shows up. `changes` are activations in order; entries
+ * whose version equals the policy already in force are skipped. Times are clamped to [anchor, now], so a change from
+ * before the anchor applies at the anchor. If the last change does not carry `current`, `current` applies from `now`
+ * (the old behaviour, used when no activation record is found).
+ */
+export function migrateThrough(
+  stored: CreditPolicy,
+  current: CreditPolicy,
+  changes: readonly PolicyChange[],
+  s0: CreditState,
+  now: number,
+): CreditState {
+  let s = s0;
+  let inForce = stored;
+  for (const c of changes) {
+    if (c.policy.version === inForce.version) continue;
+    const at = Math.min(Math.max(c.at, s.regenAnchorAt), now);
+    s = migratePolicy(inForce, c.policy, s, at);
+    inForce = c.policy;
+  }
+  if (inForce.version !== current.version) s = migratePolicy(inForce, current, s, now);
+  return s;
+}

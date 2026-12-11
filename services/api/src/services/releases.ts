@@ -534,6 +534,7 @@ export async function activate(
   expectedActive: string | null,
   actor: string,
   reason: string,
+  now: number = Date.now(),
 ) {
   const [r] = await tx<
     { status: string; seq: number }[]
@@ -545,10 +546,11 @@ export async function activate(
   if ((cur?.release_id ?? null) !== expectedActive)
     throw new ApiError('CONFLICT', 'active release changed (CAS failed)', { active: cur?.release_id ?? null });
   if (cur)
-    await tx`UPDATE content.active_release SET release_id = ${releaseId}, seq = ${r.seq}, updated_at = now(), updated_by = ${actor} WHERE id = 1`;
+    await tx`UPDATE content.active_release SET release_id = ${releaseId}, seq = ${r.seq}, updated_at = ${new Date(now)}, updated_by = ${actor} WHERE id = 1`;
   else
     await tx`INSERT INTO content.active_release (id, release_id, seq, updated_by) VALUES (1, ${releaseId}, ${r.seq}, ${actor})`;
-  await tx`INSERT INTO content.active_release_history (from_release, to_release, reason, actor) VALUES (${cur?.release_id ?? null}, ${releaseId}, ${reason}, ${actor})`;
+  // the activation time is when the release's rules start to apply (credit regeneration reads it, KI-REV-08)
+  await tx`INSERT INTO content.active_release_history (from_release, to_release, reason, actor, created_at) VALUES (${cur?.release_id ?? null}, ${releaseId}, ${reason}, ${actor}, ${new Date(now)})`;
   await tx`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail) VALUES (${actor}, 'publisher', 'release.activate', ${releaseId}, ${tx.json({ from: cur?.release_id ?? null, reason } as never)})`;
   clearConfigCache();
 }
@@ -556,7 +558,12 @@ export async function activate(
 export async function publish(
   sql: Sql,
   raw: unknown,
-  opts: { poolGate: 'enforce' | 'warn'; activate?: { expectedActive: string | null }; actor: string },
+  opts: {
+    poolGate: 'enforce' | 'warn';
+    activate?: { expectedActive: string | null };
+    actor: string;
+    now?: number;
+  },
 ) {
   const parsed = ManifestZ.safeParse((raw as { manifest?: unknown })?.manifest);
   if (!parsed.success)
@@ -578,7 +585,7 @@ export async function publish(
       if (opts.activate) {
         const [cur] = await tx<{ release_id: string }[]>`SELECT release_id FROM content.active_release WHERE id = 1`;
         if (cur?.release_id !== m.releaseId)
-          await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish-retry');
+          await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish-retry', opts.now);
       }
       return { releaseId: m.releaseId, status: prior.status, replayed: true };
     }
@@ -591,7 +598,7 @@ export async function publish(
     }
     await insertManifest(tx, m, report, opts.poolGate);
     await tx`INSERT INTO ops.release_publish_log (release_id, outcome, detail) VALUES (${m.releaseId}, 'VERIFIED', ${tx.json({ warnings: report.warnings } as never)})`;
-    if (opts.activate) await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish');
+    if (opts.activate) await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish', opts.now);
     return {
       releaseId: m.releaseId,
       status: 'VERIFIED',

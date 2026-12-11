@@ -5,6 +5,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId } from '../src/lib/ids';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
+import { clearConfigCache } from '../src/services/config-provider';
+import { activate } from '../src/services/releases';
 import { credit } from '../src/services/wallet';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -396,5 +399,69 @@ describe('IDOR on value-moving endpoints (B14)', () => {
     >`SELECT count(*)::int AS n FROM economy.inventory WHERE user_id = ${bob} AND item_id = 'frame_chalk'`;
     expect(n).toBe(0);
     await ledgerInvariant();
+  });
+});
+
+describe('credit policy changes while a player is away (KI-REV-08, B06)', () => {
+  it('each regeneration policy counts from its activation time, not from the next visit, and is ledgered', async () => {
+    const saved = h.clock.t;
+    const H = 3_600_000;
+    try {
+      const userId = uid();
+      const t0 = Date.parse('2026-12-12T00:00:00.000Z');
+      h.clock.t = t0;
+      let tok = await token(h, userId);
+      await call(h, 'GET', '/v1/me', { token: tok });
+      // the player has used every free credit at t0 (set directly; spending is covered elsewhere)
+      await h.admin`UPDATE economy.play_credit_state SET free_balance = 0, regen_anchor_at = ${new Date(t0)} WHERE user_id = ${userId}`;
+      await h.admin`INSERT INTO economy.play_credit_ledger (user_id, source_type, source_id, component_id, free_delta, reserve_delta, free_after, reserve_after, config_version, transaction_group)
+        VALUES (${userId}, 'TEST_SPEND', ${userId}, '', -5, 0, 0, 0, 'credit-v1', ${newId()})`;
+
+      // at t0+2h a release halves the regeneration interval
+      h.clock.t = t0 + 2 * H;
+      await publishSynthetic(
+        h,
+        {
+          releaseId: 'r-eco-pol',
+          seq: 2,
+          config: { ...TEST_CONFIG_LAYER, credits: { version: 'credit-v2-test', regenIntervalMs: H / 2 } },
+        },
+        'r-eco-1',
+      );
+
+      // the player comes back at t0+3h: 2 credits from the hourly policy, then 2 from the half-hourly one
+      h.clock.t = t0 + 3 * H;
+      tok = await token(h, userId);
+      const view = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+      expect(view.free).toBe(4);
+      expect(view.configVersion).toBe('credit-v2-test');
+
+      // a write locks the row and saves the same result, with the regeneration in the ledger
+      await grantCoins(userId, 100);
+      const q = await call(h, 'POST', '/v1/credits/exchange-quotes', {
+        token: tok,
+        body: { offerId: 'credit-coins-100' },
+      });
+      expect(
+        (
+          await call(h, 'POST', '/v1/credits/exchanges', {
+            token: tok,
+            body: { quoteId: q.body.data.quoteId },
+            idem: idemKey('pol'),
+          })
+        ).status,
+      ).toBe(200);
+      const [st] = await h.admin<{ free_balance: number; reserve_balance: number; regen_policy_version: string }[]>`
+        SELECT free_balance, reserve_balance, regen_policy_version FROM economy.play_credit_state WHERE user_id = ${userId}`;
+      expect(st).toEqual({ free_balance: 4, reserve_balance: 1, regen_policy_version: 'credit-v2-test' });
+      const [sum] = await h.admin<{ free: number; reserve: number }[]>`
+        SELECT coalesce(sum(free_delta), 0)::int AS free, coalesce(sum(reserve_delta), 0)::int AS reserve
+        FROM economy.play_credit_ledger WHERE user_id = ${userId}`;
+      expect(sum).toEqual({ free: 4, reserve: 1 });
+    } finally {
+      await h.api.begin((tx) => activate(tx, 'r-eco-1', 'r-eco-pol', 'test', 'restore after policy test', h.clock.t));
+      clearConfigCache();
+      h.clock.t = saved;
+    }
   });
 });

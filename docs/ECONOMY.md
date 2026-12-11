@@ -16,6 +16,12 @@ All amounts are integers. Every change is one `economy.ledger` row (append-only,
 `(user, currency, source_type, source_id, component_id)`), written in the same transaction as the wallet row update
 under `SELECT … FOR UPDATE`. Invariant: Σ ledger delta = balance − debt.
 
+Play-credit regeneration is lazy: it is worked out when the player next reads or spends. When a release changes the
+credit policy (`credits.version`) while the player is away, each policy governs the time it was actually active, taken
+from the release activation history; at each change, whole credits earned so far are kept and the unfinished interval
+is dropped, and balances are never lowered (KI-REV-08). The credits regenerated across the change go into the
+play-credit ledger as one `REGEN` row.
+
 ## Rewards and daily caps (Asia/Taipei day key)
 
 | Source                                    | Amount                                                                  | Daily cap                                          |

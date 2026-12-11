@@ -5,6 +5,7 @@ import {
   InsufficientCreditError,
   accrue,
   migratePolicy,
+  migrateThrough,
   project,
   refund,
   spend,
@@ -102,5 +103,49 @@ describe('play credit regression (T03-V141-01)', () => {
         return true;
       }),
     );
+  });
+});
+
+describe('policy changes while the player is away (KI-REV-08)', () => {
+  const v2 = { ...P, regenIntervalMs: H / 2, version: 'v2' };
+  const v3 = { ...P, regenIntervalMs: 2 * H, version: 'v3' };
+
+  it('the old policy runs only until the activation time, the new one from then on', () => {
+    const s = { freeBalance: 0, reserveBalance: 0, regenAnchorAt: T0 };
+    // v2 (30 min) activated at T0+2H; the player comes back at T0+4H
+    const m = migrateThrough(P, v2, [{ at: T0 + 2 * H, policy: v2 }], s, T0 + 4 * H);
+    expect(m).toEqual({ freeBalance: 2, reserveBalance: 0, regenAnchorAt: T0 + 2 * H });
+    expect(accrue(v2, m, T0 + 4 * H).state.freeBalance).toBe(5); // 2 + 4 half-hours, capped at 5
+    // the first-access rule this replaces would have given 4 hourly credits and nothing more
+    const old = migratePolicy(P, v2, s, T0 + 4 * H);
+    expect(accrue(v2, old, T0 + 4 * H).state.freeBalance).toBe(4);
+  });
+
+  it('walks several changes in order and skips one that repeats the policy in force', () => {
+    const s = { freeBalance: 0, reserveBalance: 0, regenAnchorAt: T0 };
+    const changes = [
+      { at: T0 + H, policy: P }, // same version as stored: skipped
+      { at: T0 + H, policy: v2 },
+      { at: T0 + 2 * H, policy: v3 },
+    ];
+    const m = migrateThrough(P, v3, changes, s, T0 + 6 * H);
+    // 1 (P, first hour) + 2 (v2, second hour) = 3 at T0+2H, then v3 adds 2 over four hours
+    expect(m).toEqual({ freeBalance: 3, reserveBalance: 0, regenAnchorAt: T0 + 2 * H });
+    expect(accrue(v3, m, T0 + 6 * H).state.freeBalance).toBe(5);
+  });
+
+  it('clamps an activation before the anchor to the anchor, and falls back to now without a record', () => {
+    const s = { freeBalance: 1, reserveBalance: 0, regenAnchorAt: T0 + H };
+    const early = migrateThrough(P, v2, [{ at: T0, policy: v2 }], s, T0 + 3 * H);
+    expect(early.regenAnchorAt).toBe(T0 + H);
+    const none = migrateThrough(P, v2, [], s, T0 + 3 * H);
+    expect(none).toEqual(migratePolicy(P, v2, s, T0 + 3 * H));
+  });
+
+  it('never lowers balances above a smaller new cap', () => {
+    const s = { freeBalance: 5, reserveBalance: 7, regenAnchorAt: T0 };
+    const small = { ...P, freeCap: 3, version: 'small' };
+    const m = migrateThrough(P, small, [{ at: T0 + H, policy: small }], s, T0 + 5 * H);
+    expect(accrue(small, m, T0 + 5 * H).state).toMatchObject({ freeBalance: 5, reserveBalance: 7 });
   });
 });

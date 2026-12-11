@@ -85,6 +85,7 @@ export function internalRoutes() {
       poolGate: gate(d.environment, undefined, d.poolGate),
       activate: raw.activate,
       actor: raw.actor,
+      now: d.now(),
     });
     return ok(c, res, res.replayed ? 200 : 201);
   });
@@ -101,7 +102,7 @@ export function internalRoutes() {
         actor: z.string().min(1).max(64),
       }),
     );
-    await d.sql.begin((tx) => activate(tx, req.releaseId, req.expectedActive, req.actor, req.reason));
+    await d.sql.begin((tx) => activate(tx, req.releaseId, req.expectedActive, req.actor, req.reason, d.now()));
     return ok(c, { active: req.releaseId });
   });
 

@@ -8,7 +8,8 @@ import {
   InsufficientCreditError,
   accrue,
   canAddReserve,
-  migratePolicy,
+  migrateThrough,
+  type PolicyChange,
   project,
   refund as refundCredits,
   spend,
@@ -94,6 +95,30 @@ export async function ensureCreditState(tx: TxSql, userId: string, policy: Credi
   }
 }
 
+/**
+ * Credit policies that took effect after `since` (KI-REV-08), read from the release activation history in order.
+ * Only releases whose credits policy differs from the one before them matter; bounded to the latest 50 activations.
+ */
+async function policyChangesSince(sql: Sql | TxSql, since: number, now: number): Promise<PolicyChange[]> {
+  const rows = await sql<{ at: Date; credits: GameConfig['credits'] | null }[]>`
+    SELECT at, credits FROM (
+      SELECT h.created_at AS at, r.config -> 'credits' AS credits, h.id
+      FROM content.active_release_history h JOIN content.releases r ON r.release_id = h.to_release
+      WHERE h.created_at > ${new Date(since)} AND h.created_at <= ${new Date(now)}
+      ORDER BY h.id DESC LIMIT 50
+    ) t ORDER BY id`;
+  return rows
+    .filter((r) => r.credits)
+    .map((r) => ({ at: r.at.getTime(), policy: policyFrom({ credits: r.credits } as GameConfig) }));
+}
+
+async function migrated(sql: Sql | TxSql, row: Row, policy: CreditPolicy, now: number): Promise<CreditState> {
+  const s = toState(row);
+  if (row.regen_policy_version === policy.version) return s;
+  const changes = await policyChangesSince(sql, s.regenAnchorAt, now);
+  return migrateThrough(row.regen_policy, policy, changes, s, now);
+}
+
 /** Lock the player's credit row, migrate policy if needed, materialize regen (with an audit ledger row). */
 export async function lockAndAccrue(
   tx: TxSql,
@@ -105,23 +130,24 @@ export async function lockAndAccrue(
     Row[]
   >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId} FOR UPDATE`;
   if (!row) throw new ApiError('GUEST_NOT_ALLOWED', 'play credits require a registered account');
-  let s = toState(row);
-  if (row.regen_policy_version !== policy.version) {
-    s = migratePolicy(row.regen_policy, policy, s, now);
-  }
+  const s = await migrated(tx, row, policy, now);
   const r = accrue(policy, s, now);
-  if (r.added > 0) {
+  // regeneration under earlier policies (migration) and under the current one, as one audited ledger row
+  const regen = r.state.freeBalance - row.free_balance;
+  const policyChanged = row.regen_policy_version !== policy.version;
+  if (regen > 0) {
     await writeLedger(tx, userId, {
       sourceType: 'REGEN',
-      sourceId: `${userId}:${s.regenAnchorAt}`,
-      freeDelta: r.added,
+      sourceId: `${userId}:${row.regen_anchor_at.getTime()}`,
+      componentId: policyChanged ? `policy:${policy.version}` : '',
+      freeDelta: regen,
       reserveDelta: 0,
       after: r.state,
       policy,
       group: newId(),
     });
   }
-  if (r.added > 0 || row.regen_policy_version !== policy.version || r.state.regenAnchorAt !== s.regenAnchorAt)
+  if (regen > 0 || policyChanged || r.state.regenAnchorAt !== row.regen_anchor_at.getTime())
     await persist(tx, userId, r.state, policy);
   return r.state;
 }
@@ -309,8 +335,7 @@ export async function creditProjection(sql: Sql, userId: string, policy: CreditP
     Row[]
   >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId}`;
   if (!row) return null;
-  let s = toState(row);
-  if (row.regen_policy_version !== policy.version) s = migratePolicy(row.regen_policy, policy, s, now);
+  const s = await migrated(sql, row, policy, now);
   const p = project(policy, s, now, entryCost);
   const [pending] = await sql<
     { n: number }[]

@@ -190,7 +190,12 @@ export async function publishSynthetic(
   expectedActive: string | null = null,
 ) {
   const b = await syntheticPublishBody({ ...o }, { expectedActive });
-  const r = await publish(h.api, b, { poolGate: 'warn', activate: { expectedActive }, actor: 'test' });
+  const r = await publish(h.api, b, {
+    poolGate: 'warn',
+    activate: { expectedActive },
+    actor: 'test',
+    now: h.clock.now(),
+  });
   clearConfigCache();
   return { ...r, manifest: b.manifest };
 }

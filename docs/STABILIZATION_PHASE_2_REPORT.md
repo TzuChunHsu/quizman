@@ -40,8 +40,8 @@
 | 指令                                       | 結果                                                                                      |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `pnpm format:check` / `lint` / `typecheck` | 通過                                                                                      |
-| `pnpm test`                                | 166 通過（invite-web 3、game-engine 70、question-bank 9、shared 27、realtime 45、api 12） |
-| `pnpm test:db`                             | 10 個檔案、80 通過（基準 44）                                                             |
+| `pnpm test`                                | 170 通過（invite-web 3、game-engine 74、question-bank 9、shared 27、realtime 45、api 12） |
+| `pnpm test:db`                             | 10 個檔案、81 通過（基準 44）                                                             |
 | `pnpm config:coverage`                     | 通過，218 讀取 / 16 未讀（剩下的都需要 Owner 決定或還沒有功能，見 KNOWN_ISSUES）          |
 | `pnpm audit`（含 dev）                     | 沒有已知漏洞（2026-12-11）                                                                |
 | mobile `tsc --noEmit` / `vitest run`       | 通過 / 40 通過（基準 32）                                                                 |
@@ -65,7 +65,7 @@
 | B03 依賴與 CVE            | PARTIAL                        | `pnpm audit` 無已知漏洞；Dependabot 升級建議見 `PR_TRIAGE.md`，PG18 大版本暫緩                                                                                                                         | 合併決定                                   |
 | B04 Idempotency           | PARTIAL                        | 沿用既有；ADR 0014 待決定                                                                                                                                                                              | 待決定                                     |
 | B05 題池                  | PARTIAL                        | 有效期與審核時效都已接上；配額仍只在排程時檢查                                                                                                                                                         |                                            |
-| B06 資源政策              | NOT VERIFIED                   | 本次未動                                                                                                                                                                                               |                                            |
+| B06 資源政策              | PARTIAL                        | 政策切換改以發布啟用時間為準（不再用玩家下次登入時間），多次切換依序計算，跨切換的回復寫入帳本；引擎與 DB 測試（舊算法得 3、新算法得 4）。待做：待領取項目只能整筆進儲備                               | 會改變政策切換後的回復數量：Owner 確認     |
 | B07                       | PASS（本機）                   | 重開後回傳同一份結算明細，不重複發獎                                                                                                                                                                   |                                            |
 | B08 排位交接 / 房間持久化 | PARTIAL                        | 程式與單元測試已有；真實 eviction 未驗                                                                                                                                                                 | ADR 0015                                   |
 | B09                       | PARTIAL                        | 多裝置同時進場、交接、逾時回收本機 DB 測試通過；實機未驗                                                                                                                                               |                                            |
