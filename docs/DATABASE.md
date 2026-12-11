@@ -1,17 +1,17 @@
 # Database
 
-PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0012`, applied by `packages/db` (checksummed and forward-only;
+PostgreSQL 16. Migrations: `supabase/migrations/0001`–`0018`, applied by `packages/db` (checksummed and forward-only;
 a modified applied migration aborts). Integration tests create a throwaway database per test file and connect as the
 runtime role `ka_api`.
 
 ## Roles
 
-| Role                    | Use                                      | Access                                                                     |
-| ----------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| owner / migrator        | migrations only (short-lived credential) | all                                                                        |
-| `ka_api`                | API runtime                              | DML on the tables it needs; no DDL; `ops.staff` SELECT only                |
-| `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                     |
-| `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`; RLS enabled (tested) |
+| Role                    | Use                                      | Access                                                                                                                                        |
+| ----------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner / migrator        | migrations only (short-lived credential) | all                                                                                                                                           |
+| `ka_api`                | API runtime                              | DML on the tables it needs; no DDL; `ops.staff` SELECT only                                                                                   |
+| `ka_ops_reader`         | read-only reporting (NOLOGIN)            | SELECT on `ops.projection_outbox` only                                                                                                        |
+| `anon`, `authenticated` | Supabase client roles                    | **no** grants on `content`, `game`, `economy`, `ops`; RLS enabled and forced on every table (tested; 0018 fixed four tables added after 0006) |
 
 ## Schemas and main tables
 
