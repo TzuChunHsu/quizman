@@ -11,3 +11,9 @@ description = "Backup key page source builds a PEM header in the browser; the fi
 condition = "AND"
 commits = ["2865c93d45cbf603c68fb9b87019025390bde82b"]
 paths = ['''services/backup/src/keygen\.ts''']
+
+[[allowlists]]
+description = "Cloudflare Access application audience (AUD) tag of quizman-cms: a public identifier carried in every Access JWT, not a credential (reviewed 2026-12-11)"
+condition = "AND"
+paths = ['''services/cms/wrangler\.toml''']
+regexes = ['''fae8ed44fff27fbfa471d44aea09626d956ef8904511961a943c89f0a5e5e4f5''']
