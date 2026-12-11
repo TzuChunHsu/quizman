@@ -5,7 +5,7 @@
 import * as Crypto from 'expo-crypto';
 import { APP_CONFIG } from './config';
 import { ServerClock } from './clock.logic';
-import { apiErrorText } from './errors.logic';
+import { activeRunIdFrom, apiErrorText } from './errors.logic';
 import { accessToken } from './supabase';
 import type { ApiEnvelope } from './types';
 import { resourceErrorText } from './remote-config.logic';
@@ -88,6 +88,11 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
     }
   }
   throw new ApiError('NETWORK', '網路連線不穩，請稍後再試', 0, String(lastErr));
+}
+
+/** The unfinished run behind an ACTIVE_RUN_EXISTS refusal, so the screen can offer to go back to it. */
+export function activeRunOf(e: unknown): string | null {
+  return e instanceof ApiError ? activeRunIdFrom(e.code, e.details) : null;
 }
 
 /** Human-readable zh-TW messages for stable error codes. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiErrorText } from './errors.logic';
+import { activeRunIdFrom, apiErrorText } from './errors.logic';
 
 describe('API error text', () => {
   it('never shows the server message; maps codes and the activity-lock conflict', () => {
@@ -10,5 +10,14 @@ describe('API error text', () => {
     expect(apiErrorText('ROOM_FULL')).toBe('房間已滿。');
     expect(apiErrorText('FORBIDDEN', { reason: 'INVITE_EXPIRED' })).toMatch(/邀請連結已過期/);
     expect(apiErrorText('SOMETHING_NEW')).toBe('操作無法完成，請稍後再試（SOMETHING_NEW）。');
+  });
+});
+
+describe('active run hand-back', () => {
+  it('returns the run id only for ACTIVE_RUN_EXISTS with a string id', () => {
+    expect(activeRunIdFrom('ACTIVE_RUN_EXISTS', { runId: 'r1' })).toBe('r1');
+    expect(activeRunIdFrom('ACTIVE_RUN_EXISTS', {})).toBeNull();
+    expect(activeRunIdFrom('ACTIVE_RUN_EXISTS', { runId: 3 })).toBeNull();
+    expect(activeRunIdFrom('CONFLICT', { runId: 'r1' })).toBeNull();
   });
 });

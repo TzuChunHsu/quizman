@@ -82,6 +82,58 @@ async function settle(page) {
     await page.goto(base + path);
     await shot(name);
   }
+  // a real classic run on the synthetic release
+  const click = async (name) => {
+    const b = page.getByRole('button', { name, exact: false }).first();
+    await b.waitFor({ timeout: 10000 });
+    await b.click();
+    await settle(page);
+  };
+  // the synthetic release's correct option text is "A<id>"; options are shuffled
+  const pick = async (correct) => click(correct ? /^選項 [A-D]：A\d+/ : /^選項 [A-D]：[BCD]\d+/);
+  const has = async (name) => (await page.getByRole('button', { name, exact: false }).count()) > 0;
+  try {
+    await page.goto(base + '/classic');
+    await settle(page);
+    await click('用選擇題開考');
+    if (await has('回到那場考試')) {
+      // a run from an earlier tour is still open: the refusal now offers the way back
+      await shot('20-classic-active-run');
+      await click('回到那場考試');
+    } else {
+      await shot('20-classic-confirm');
+      await click('確認開考');
+    }
+    await shot('21-run-ready');
+    let answered = 0;
+    const seen = new Set();
+    for (let step = 0; step < 40; step++) {
+      if (await has('交卷看成績')) break;
+      if (await has('開始作答')) {
+        await click('開始作答');
+        await page.waitForTimeout(1600); // 開考 stamp
+        if (!seen.has('q')) {
+          seen.add('q');
+          await shot('22-run-question');
+        }
+      } else if (await has(/^選項 [A-D]：A\d+$/)) {
+        // unrevealed options carry no "正確答案" suffix; answer right once, then run out of lives
+        await pick(answered === 0);
+        answered++;
+        if (answered === 1) await shot('23-run-reveal-correct');
+        if (answered === 2) await shot('24-run-reveal-wrong');
+      } else if (await has('下一題')) {
+        await click('下一題');
+      } else break;
+    }
+    await shot('25-run-revive');
+    await click('交卷看成績');
+    await page.waitForTimeout(1800); // stamp animation
+    await shot('26-run-result');
+  } catch (e) {
+    console.log('classic flow stopped:', String(e).split('\n')[0]);
+    await shot('2x-classic-flow-stopped');
+  }
   if (errors.length) console.log('page errors:\n' + errors.join('\n'));
   await browser.close();
 })();

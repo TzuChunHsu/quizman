@@ -40,3 +40,10 @@ export function apiErrorText(code: string, details?: unknown): string {
     return '這個邀請連結已過期。房間還開著的話，可以請房主給你房號，用房號加入。';
   return API_ERROR_TEXT[code] ?? `操作無法完成，請稍後再試（${code}）。`;
 }
+
+/** The run a player can go back to when the server refuses a second one (`ACTIVE_RUN_EXISTS` carries its id). */
+export function activeRunIdFrom(code: string, details?: unknown): string | null {
+  if (code !== 'ACTIVE_RUN_EXISTS' || !details || typeof details !== 'object') return null;
+  const id = (details as { runId?: unknown }).runId;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+}
