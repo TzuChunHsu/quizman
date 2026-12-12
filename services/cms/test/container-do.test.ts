@@ -75,7 +75,19 @@ const page = (path = '/admin') => new Request(`https://quizman-cms.example.worke
 
 const fetched: string[] = [];
 let logged: string[] = [];
+// Only drain preflight work. Other waitUntil tasks monitor the lifetime of the container.
+const diagnostics: Promise<void>[] = [];
+async function drainDiagnostics() {
+  while (diagnostics.length) await Promise.all(diagnostics.splice(0));
+}
 beforeEach(() => {
+  const prototype = DirectusContainer.prototype as unknown as { diagnose(): Promise<void> };
+  const diagnose = prototype.diagnose;
+  vi.spyOn(prototype, 'diagnose').mockImplementation(function (this: DirectusContainer) {
+    const task = diagnose.call(this);
+    diagnostics.push(task);
+    return task;
+  });
   fetched.length = 0;
   logged = [];
   // the network checks call fetch(); keep them off the network and record what they asked for
@@ -83,9 +95,13 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation((l: string) => void logged.push(l));
   vi.spyOn(console, 'error').mockImplementation((l: string) => void logged.push(l));
 });
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+afterEach(async () => {
+  try {
+    await drainDiagnostics();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
 });
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -214,15 +230,13 @@ describe('CMS after repeated failed starts', () => {
   });
 
   it('logs the database, R2 and licence checks at each start without a secret', async () => {
-    await settle(); // a check left running by the test before can still finish under load
-    fetched.length = 0;
     const container = new FakeContainer(Date.now);
     const d = durableObject(
       container,
       env({ CMS_DB_SSL_CA: `-----BEGIN CERTIFICATE----- ${'QUJD'.repeat(40)} -----END CERTIFICATE-----` }),
     );
     await d.fetch(page());
-    await settle();
+    await drainDiagnostics();
     const lines = logged.map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lines.find((l) => l.event === 'cms_preflight_db_ca')).toEqual({
       event: 'cms_preflight_db_ca',

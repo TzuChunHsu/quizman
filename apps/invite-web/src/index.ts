@@ -54,13 +54,21 @@ export function invitePage(env: InviteEnv, code: string, token: string | null): 
     .filter(Boolean)
     .join(' · ');
   return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>知識競技場｜好友房邀請</title><meta name="robots" content="noindex,nofollow">
-<style>body{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#FBF8F1;color:#1F2933;margin:0;padding:32px;text-align:center}
-.code{font-size:40px;letter-spacing:8px;font-weight:800;color:#C62828;border:3px solid #C62828;display:inline-block;padding:8px 16px;border-radius:12px;transform:rotate(-3deg)}
-a.btn{display:block;margin:24px auto;max-width:320px;padding:14px;border-radius:10px;background:#1F2933;color:#fff;text-decoration:none;font-weight:700}</style></head>
-<body><h1>朋友邀請你一起考試！</h1><p>房號</p><div class="code">${esc(code)}</div>
-<a class="btn" href="${esc(deep)}">在 App 中開啟</a><p>還沒安裝？${store || '即將上架'}</p>
-<p style="color:#52606D;font-size:13px">房號 10 分鐘內有效。本頁不收集任何個人資料。</p></body></html>`;
+<title>QuizMan 考考你｜好友房邀請</title><meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}body{--bg:#f7f5ef;--ink:#162640;--muted:#475871;--line:#d4d9db;--accent:#154ec0;--paper:#fff;color-scheme:light dark;margin:0;padding:24px;min-height:100svh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:1rem/1.65 system-ui,"PingFang TC",sans-serif}
+@media(prefers-color-scheme:dark){body{--bg:#10192b;--ink:#f3f6ff;--muted:#b6c4dc;--line:#3b4b62;--accent:#a4c4ff;--paper:#192740}}
+main{max-width:25rem;width:100%;text-align:center}header{display:flex;align-items:center;justify-content:space-between;font-weight:800;letter-spacing:.03em}header span{font-weight:500;font-size:.88rem;color:var(--muted)}h1{font-size:clamp(1.55rem,6vw,2rem);line-height:1.3;margin:2.5rem 0 1.6rem;letter-spacing:.02em}
+section{border:1px solid var(--line);border-radius:20px;padding:1.4rem 1rem;background:var(--paper)}p,small{color:var(--muted)}p{margin:0}small{display:block;margin:.9rem 0}.code{user-select:all;letter-spacing:.11em;font:800 clamp(1.75rem,9vw,2.8rem)/1.6 ui-monospace,monospace;color:var(--accent)}
+a{color:var(--accent);display:inline-block;padding:.75rem .3rem}a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.btn{display:block;background:var(--ink);color:var(--bg);border-radius:14px;font-weight:700;text-decoration:none;margin-top:1.2rem;padding:1rem}
+</style></head><body><main>
+<header>QuizMan 考考你<span>好友對戰</span></header>
+<h1>朋友邀你來搶答</h1>
+<section><p>房間代碼</p><div class="code" dir="ltr">${esc(code)}</div>
+<a class="btn" href="${esc(deep)}">在 App 中加入房間</a></section>
+<small>無法自動開啟？請到 App 的好友房輸入上方代碼。</small>
+<p>${store || '尚未安裝？請向邀請你的朋友索取測試版資訊。'}</p>
+</main></body></html>`;
 }
 
 export default {
@@ -74,15 +82,20 @@ export default {
       return Response.json(assetLinks(env), { headers: { 'Cache-Control': 'public, max-age=3600' } });
     const m = /^\/r\/([^/]+)$/.exec(url.pathname);
     if (m) {
-      const code = decodeURIComponent(m[1]!).toUpperCase();
-      if (!CODE_RE.test(code)) return new Response('invalid invite', { status: 404, headers: SECURITY_HEADERS });
+      let code: string;
+      try {
+        code = decodeURIComponent(m[1]!).toUpperCase();
+      } catch {
+        return new Response('房間連結格式錯誤', { status: 404, headers: SECURITY_HEADERS });
+      }
+      if (!CODE_RE.test(code)) return new Response('房間代碼無效', { status: 404, headers: SECURITY_HEADERS });
       const t = url.searchParams.get('t');
       return new Response(invitePage(env, code, t && TOKEN_RE.test(t) ? t : null), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS },
       });
     }
     if (url.pathname === '/')
-      return new Response('知識競技場', {
+      return new Response('QuizMan 考考你', {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS },
       });
     return new Response('not found', { status: 404, headers: SECURITY_HEADERS });

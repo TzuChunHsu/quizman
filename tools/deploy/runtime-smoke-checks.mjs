@@ -119,12 +119,19 @@ export const CHECKS = {
     {
       name: 'module starts and / answers',
       path: '/',
-      expect: (s, b) => (s === 200 && b.includes('知識競技場') ? null : 'expected 200 知識競技場'),
+      expect: (s, b) => (s === 200 && b === 'QuizMan 考考你' ? null : 'expected 200 QuizMan 考考你'),
     },
     {
       name: 'an invite link renders the HTML page',
       path: '/r/ABC234',
-      expect: (s, b) => (s === 200 && b.includes('<html') ? null : 'expected the invite HTML page'),
+      expect: (s, b) =>
+        s === 200 &&
+        b.includes('<html') &&
+        b.includes('QuizMan 考考你') &&
+        b.includes('ABC234') &&
+        b.includes('href="knowledgearena://')
+          ? null
+          : 'expected a branded invitation with a room code and app link',
     },
     {
       name: 'app link files are served',
