@@ -98,6 +98,8 @@ const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, u
   { path: ['classic', 'revive', 'keepStreak'], legacy: () => false },
   { path: ['classic', 'revive', 'ad'], legacy: () => ({ enabled: false, restoredLives: 1 }) },
   { path: ['credits', 'levelUpGrant'], legacy: () => 0 },
+  // ranked network-quality limit (ADR 0025): off for every release stored before it existed
+  { path: ['matchmaking', 'maxRttMs'], legacy: () => 0 },
   { path: ['rewards', 'streakBreaker'], legacy: () => ({ minOpponentStreak: 3, coins: 0 }) },
   { path: ['rewards', 'weeklySupply'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.weeklySupply) },
   { path: ['rewards', 'dailyPlays'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.dailyPlays) },

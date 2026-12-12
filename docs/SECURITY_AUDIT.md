@@ -101,3 +101,30 @@ The app no longer shows raw server error messages; every API and room error code
 4. Owner review of the reconnect-ticket endpoint (§5.1) and the stale-lock policy (KI-EMU-03).
 5. Directus: staff policies with negative tests, MFA, Access/Tunnel, licence decision.
 6. Third-party penetration test before payments are enabled.
+
+## 7. 2026Q4 integration review (Owner spec 2026-12-12 §13)
+
+Scope: branch `integration/quizman-final-2026q4` (PR #13). Local review only; no load or attack traffic was sent to
+any Cloudflare or Supabase resource, because the Cloudflare account is shared with Songla.
+
+| Check                                 | Result (observed 2026-12-12)                                                                                                                                                                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm audit --prod` (workspace)       | No known vulnerabilities                                                                                                                                                                                                                                                                                      |
+| `npm audit --omit=dev` (mobile)       | 6 moderate, two root causes, both already filtered in `osv-scanner.toml` with an expiry: minimatch via Expo build tooling, css-what via react-native-svg CSS parsing that the app never calls (KI-SEC-02)                                                                                                     |
+| Flood limits                          | PostgreSQL fixed-window limiter on every write route that costs or creates something (answers 120/min, rooms, room joins per player and per network address, queue tickets, reports, nickname, guest runs and mail per address, ads start, shop delivery). Money, rewards and idempotency never depend on it. |
+| New queue round-trip probe (ADR 0025) | Nonce from the server, one outstanding per socket, 10 s expiry, regex-checked on both sides; the client cannot report a shorter time. Off by default.                                                                                                                                                         |
+| Ledger and wallets in the CMS         | Not exposed: the CMS has no game-DB credential and reads read-only projections; `access.test.js` proves that no role below Administrator can change wallets, matches, purchases or analytics rows.                                                                                                            |
+| Cleanup role (0032–0035)              | `ka_cleanup` owns only SECURITY DEFINER functions with batch limits and RESTRICTIVE floor policies; `security_validation.sql` counts the functions and grants by name.                                                                                                                                        |
+| Upgrade safety                        | `upgrade-paths.db.test.ts`: databases at 0026, 0030, 0031, 0033 and 0034 upgrade to the same schema as a fresh install, keep wallets and still play a Classic run.                                                                                                                                            |
+
+### Cost protection and the shared Cloudflare account
+
+- A flood of unauthenticated requests reaches the Worker before any database limiter, so it spends the account's
+  Workers requests. On the Workers Free plan, the account's 100,000 requests a day are shared with Songla; if they run
+  out, **both** projects stop answering until 00:00 UTC. On Workers Paid, the cost is 0.30 USD per extra million
+  requests, so a flood costs money instead (official pricing, read 2026-12-11).
+- What the Owner can do without new paid services (listed in `OWNER_FINAL_CHECKLIST.md`): a Cloudflare WAF rate
+  limiting rule on the API and realtime hostnames (one rule is included in the Free plan; check the dashboard for the
+  exact limit), a Workers usage notification, and keeping Supabase's spend cap on.
+- No load test was run on production or on the shared account (spec §13). The capacity numbers in
+  `CAPACITY_AND_COST_MODEL.md` §11 are simulated.

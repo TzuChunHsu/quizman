@@ -17,3 +17,5 @@ infra/directus/data/
 infra/directus/uploads/
 reports/sim-*.json
 .github/modernize/
+
+__pycache__/

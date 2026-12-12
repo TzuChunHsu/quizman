@@ -6,10 +6,12 @@ import {
   emptyQueue,
   enqueue,
   matchTick,
+  needsRttSample,
   nextQueueAlarm,
   type Pairing,
   type QueueState,
   type QueueTicket,
+  recordRtt,
   rememberPair,
 } from './matchmaker-core';
 import { doTicketStore, TicketGuard } from './ticket-guard';
@@ -30,7 +32,11 @@ interface SavedQueue {
   pending: Handoff[];
 }
 
-type Attachment = Pick<QueueTicket, 'userId' | 'lockId' | 'sessionId'>;
+type Attachment = Pick<QueueTicket, 'userId' | 'lockId' | 'sessionId'> & {
+  /** Outstanding round-trip probe (ADR 0025): the nonce sent in QUEUE_STATUS and when it was sent. */
+  probe?: string;
+  probeAt?: number;
+};
 type Mode = QueueState['answerMode'];
 const RETRY_MS = 1_000;
 const QUEUE_RECHECK_MS = 15_000;
@@ -39,6 +45,9 @@ const closedCodes = new Set(['QUEUE_CLOSED', 'MODE_DISABLED', 'MAINTENANCE']);
 const queueClosed = (error: ApiCallError) =>
   (error.code !== null && closedCodes.has(error.code)) || error.details?.reason === 'NO_ACTIVE_SEASON';
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment | undefined;
+/** A probe older than this is ignored, so a stale echo cannot report a short round trip. */
+const PROBE_TTL_MS = 10_000;
+const newProbe = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 
 export class MatchmakerDO implements DurableObject {
   private saved: SavedQueue | undefined;
@@ -82,6 +91,27 @@ export class MatchmakerDO implements DurableObject {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * SEARCHING status. While the network-quality limit is on and the ticket has too few samples, it carries a fresh
+   * nonce the client echoes in PING.probe; the queue times the round trip itself, so a client cannot claim a faster
+   * network (it can only answer late, which hurts nobody but itself).
+   */
+  private searching(ws: WebSocket, probe: boolean) {
+    const a = attachmentOf(ws);
+    if (!probe || !a) {
+      this.send(ws, 'QUEUE_STATUS', { status: 'SEARCHING' });
+      return;
+    }
+    const nonce = newProbe();
+    ws.serializeAttachment({ ...a, probe: nonce, probeAt: Date.now() });
+    this.send(ws, 'QUEUE_STATUS', { status: 'SEARCHING', probe: nonce });
+  }
+
+  private async limitOn(releaseId: string): Promise<GameConfig['matchmaking'] | null> {
+    const cfg = await releaseConfig(this.env, releaseId);
+    return cfg.matchmaking.maxRttMs > 0 ? cfg.matchmaking : null;
   }
 
   private sockets(ticket: Attachment) {
@@ -140,7 +170,9 @@ export class MatchmakerDO implements DurableObject {
       const awaitingHandoff = state.pending.some(({ a, b }) => [a.lockId, b.lockId].includes(ticket.lockId));
       if (!awaitingHandoff) state.queue = enqueue(state.queue, ticket);
       await this.save(Date.now() + RETRY_MS);
-      this.send(server, 'QUEUE_STATUS', { status: 'SEARCHING' });
+      const rules = await this.limitOn(ticket.releaseId).catch(() => null);
+      const queued = state.queue.tickets.find(({ lockId }) => lockId === ticket.lockId);
+      this.searching(server, rules !== null && queued !== undefined && needsRttSample(rules, queued));
       const headers = new Headers();
       if (req.headers.get('Sec-WebSocket-Protocol') === 'ka.v1') headers.set('Sec-WebSocket-Protocol', 'ka.v1');
       return new Response(null, { status: 101, webSocket: client, headers });
@@ -165,7 +197,20 @@ export class MatchmakerDO implements DurableObject {
       if (!frame.success || !state || !a || !this.sockets(a).includes(ws)) return;
       const ticket = state.queue.tickets.find(({ lockId }) => lockId === a.lockId);
       if (frame.data.type === 'PING' && ticket) {
-        this.send(ws, 'QUEUE_STATUS', { status: 'SEARCHING' });
+        const rules = await this.limitOn(ticket.releaseId).catch(() => null);
+        let current = ticket;
+        const echo = frame.data.payload.probe;
+        const sentAt = a.probeAt;
+        const rtt = rules !== null && !!echo && a.probe === echo && sentAt !== undefined ? Date.now() - sentAt : null;
+        const answered = rtt !== null && rtt <= PROBE_TTL_MS;
+        if (answered) {
+          state.queue = recordRtt(state.queue, a.lockId, rtt);
+          current = state.queue.tickets.find(({ lockId }) => lockId === a.lockId) ?? ticket;
+          ws.serializeAttachment({ userId: a.userId, lockId: a.lockId, sessionId: a.sessionId });
+          await this.save(Date.now() + RETRY_MS);
+        }
+        // a regular keep-alive PING always refreshes one sample; an echo asks for the next only until RTT_SAMPLES exist
+        this.searching(ws, rules !== null && (!answered || needsRttSample(rules, current)));
       } else if (frame.data.type === 'LEAVE' && ticket) {
         await this.cancel([ticket], 'player left the queue');
         state.queue = dequeue(state.queue, a.userId);
@@ -230,6 +275,16 @@ export class MatchmakerDO implements DurableObject {
     }));
     state.pending.push(...created);
     await this.save(now + RETRY_MS);
+    for (const notice of result.slow) {
+      const ticket = state.queue.tickets.find(({ userId }) => userId === notice.userId)!;
+      for (const ws of this.sockets(ticket))
+        this.send(ws, 'QUEUE_STATUS', {
+          status: 'NETWORK_SLOW',
+          rttMs: notice.rttMs,
+          limitMs: notice.limitMs,
+          suggest: ['FRIEND_ROOM'],
+        });
+    }
     for (const prompt of result.prompts) {
       const ticket = state.queue.tickets.find(({ userId }) => userId === prompt.userId)!;
       for (const ws of this.sockets(ticket))

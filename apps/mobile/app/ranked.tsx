@@ -89,6 +89,10 @@ export default function Ranked() {
           const p = m.payload as Record<string, unknown>;
           if (m.type === 'QUEUE_STATUS' && p.status === 'STILL_SEARCHING')
             setInfo('等待較久了，可以試試另一種作答方式或好友房。');
+          if (m.type === 'QUEUE_STATUS' && p.status === 'NETWORK_SLOW')
+            setInfo(
+              `目前網路延遲約 ${Number(p.rttMs)} 毫秒，超過排位的 ${Number(p.limitMs)} 毫秒上限，暫時不會配對。換個網路後會自動重新判斷，也可以先玩好友房。`,
+            );
           if (m.type === 'ERROR' && typeof p.code === 'string') setErr(apiErrorText(p.code, p.details));
           if (m.type === 'MATCH_FOUND') {
             const ws = p.ws as { url: string; ticket: string };

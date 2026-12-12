@@ -27,6 +27,10 @@ Owner 決定現在不升級 Supabase Pro，也不新增付費容器。所以同�
 ### 一次性設定（Windows）
 
 1. 安裝 Node 22 與 PostgreSQL 17（只需要 `pg_dump`、`pg_restore`、`psql`、`initdb`、`pg_ctl`，用來做還原測試）。
+   接著產生備份金鑰（不需要備份 Worker）：在 repo 資料夾執行
+   `node services\backup\local\local-backup.mjs keygen E:\quizman-backup-private-key.pem`，把路徑換成你的加密隨身碟或其他
+   不在這台電腦備份資料夾裡的位置。公開金鑰會存成 `%USERPROFILE%\.quizman-backup\backup-public-key.pem`，畫面會顯示
+   金鑰識別碼。私密金鑰只存在你指定的位置，遺失就無法還原任何備份。
 2. 建立資料夾 `%USERPROFILE%\.quizman-backup`，在裡面放 `backup.env`（**不要放進 repo**），內容：
    `GAME_DB_URL`、`CMS_DB_URL`（Supabase 的 session pooler 連線字串）、`BACKUP_PUBLIC_KEY_FILE`（公開金鑰檔路徑）、
    `PG_BIN`（PostgreSQL 17 的 bin 資料夾）、`CLOUDFLARE_API_TOKEN`（只給 `quizman-backups` 讀寫權限的 R2 token；
@@ -70,7 +74,7 @@ macOS 或 Linux 用 cron：`0 */2 * * *` 與 `@reboot` 兩行都執行 `node ser
 4. **上傳與核對**：上傳到 `daily/<日期>/game.qmbk`、`cms.qmbk` 時由 R2 檢查 SHA-256，最後才寫說明檔
    `<資料庫>.manifest.json`（時間、PostgreSQL 版本、每個資料表的列數、兩個 SHA-256、金鑰識別碼、還原測試結果）。
    沒有說明檔的日期視為沒有備份。
-5. **保留與清理**：保留最近 14 天，加上最近 6 個月每月第一份。**只有當天兩個資料庫都成功時才清理**，所以連續失敗
+5. **保留與清理**：保留最近 14 天每天一份、最近 8 週每週第一份、最近 6 個月每月第一份（`KEEP_DAILY`、`KEEP_WEEKLY`、`KEEP_MONTHLY`，本機版與 Worker 版規則相同，`test/local.test.ts` 核對）。**只有當天兩個資料庫都成功時才清理**，所以連續失敗
    不會刪掉舊的好備份。
 6. **狀態與通知**：每次都寫 `status/latest.json`（成功或失敗、每個資料庫的大小與列數、錯誤）。失敗時 Worker 日誌有
    `backup_failed`；若設定了 `ALERT_WEBHOOK_URL`（Discord 或 Slack 的 webhook），會送出中文通知。成功時日誌是
@@ -101,13 +105,13 @@ macOS 或 Linux 用 cron：`0 */2 * * *` 與 `@reboot` 兩行都執行 `node ser
 | CMS 結構、角色、政策、權限、書籤         | Git（`infra/directus/schema`）  | Git                                                | 全自動：CMS 啟動時建立（見下方「CMS 從零重建」）                                     | 無                               |
 | 遊戲媒體（題目圖片、封面）               | R2 `quizman-media-staging`      | R2 本身的耐久性；沒有版本紀錄                      | 從 CMS 重新處理圖片（CMS 保留原始檔）                                                | 刪錯的物件                       |
 | CMS 上傳的原始檔與 ka-publish 擴充       | R2 `quizman-cms-media`          | 擴充每次啟動由 Worker 重新放入；上傳檔靠 R2 耐久性 | 擴充自動；上傳檔無版本紀錄                                                           | 刪錯的上傳檔                     |
-| 備份本身                                 | R2 `quizman-backups`（私有）    | 加密、保留 14 天＋6 個月                           | —                                                                                    | 私密金鑰遺失＝所有備份無法還原   |
+| 備份本身                                 | R2 `quizman-backups`（私有）    | 加密、保留 14 天＋8 週＋6 個月                     | —                                                                                    | 私密金鑰遺失＝所有備份無法還原   |
 
 ## 目標
 
 | 項目                        | 目標                                                                         |
 | --------------------------- | ---------------------------------------------------------------------------- |
-| 遊戲資料最多遺失多少（RPO） | 24 小時                                                                      |
+| 遊戲資料最多遺失多少（RPO） | 24 小時（電腦每天開機時）；電腦關機期間會更長，超過 36 小時沒有成功會通知    |
 | 遊戲恢復時間（RTO）         | 半天內：建新專案 → 貼遷移 → 還原備份 → 改 Hyperdrive 與 App 的 Supabase 網址 |
 | CMS 恢復時間                | 約 1 小時：建新專案 → 還原備份 → 改 CMS 設定 → 啟動                          |
 

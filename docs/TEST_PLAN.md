@@ -54,6 +54,12 @@
 - **ops**: HMAC signatures (missing/wrong/stale), publish + CAS activation + rollback + replay/conflict, admin
   request → approval rules → execute + audit, kill-switch flags, ban effects, projection + tombstone, RLS for client
   roles (every table in `content`/`game`/`economy`/`ops` has forced RLS, a policy and no client-role grant), `service_role` token rejected, rate limiting, oversized player/webhook bodies refused before parsing.
+- **migration upgrade paths** (`upgrade-paths.db.test.ts`, spec §16): databases stopped at 0026, 0030, 0031, 0033 and
+  0034 with a player and wallet are migrated to the latest file. Each must end up with exactly the schema of a fresh
+  database (columns, constraints, indexes, policies, functions, triggers, grants, RLS and table persistence compared
+  as text), keep the wallet, pass `security_validation.sql`, and serve `/v1/me` and a Classic run. The SQL-editor
+  bundle on a 0026 database skips applied files, leaves their rows alone, gives the same schema and is safe to run
+  twice. The empty-database path is every other DB test file.
 
 ## Local end-to-end evidence
 

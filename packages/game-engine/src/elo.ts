@@ -96,6 +96,11 @@ export interface MatchmakingRules {
   rangeMax: number;
   promptAfterMs: number;
   acceptWindowMs: number;
+  /**
+   * Network-quality limit for ranked matching (ADR 0025, KI-FAIR-01). 0 = off (the default). When set, only players
+   * whose server-measured round trip (median of the last samples) is at or below this many ms are paired.
+   */
+  maxRttMs: number;
 }
 
 export const DEFAULT_MATCHMAKING_RULES: MatchmakingRules = {
@@ -105,7 +110,27 @@ export const DEFAULT_MATCHMAKING_RULES: MatchmakingRules = {
   rangeMax: 400,
   promptAfterMs: 60_000,
   acceptWindowMs: 10_000,
+  maxRttMs: 0,
 };
+
+/** Median of server-measured round trips, or null before the first sample. */
+export function medianRtt(samples: readonly number[] | undefined): number | null {
+  if (!samples?.length) return null;
+  const s = [...samples].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid]! : Math.round((s[mid - 1]! + s[mid]!) / 2);
+}
+
+/**
+ * 'ok' when the limit is off or the measured median is within it; 'unmeasured' before the first sample (wait, do not
+ * pair yet); 'slow' when the median is over the limit.
+ */
+export function networkVerdict(rules: MatchmakingRules, samples: readonly number[] | undefined) {
+  if (!rules.maxRttMs) return 'ok' as const;
+  const m = medianRtt(samples);
+  if (m === null) return 'unmeasured' as const;
+  return m <= rules.maxRttMs ? ('ok' as const) : ('slow' as const);
+}
 
 export function searchRange(rules: MatchmakingRules, waitedMs: number): number {
   const steps = Math.floor(Math.max(0, waitedMs) / rules.stepIntervalMs);

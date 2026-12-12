@@ -67,3 +67,39 @@ describe('watchdog (BACKUP_MODE=local)', () => {
     ).toMatch(/失敗/);
   });
 });
+
+describe('local key pair (plan A without the backup Worker)', async () => {
+  const { mkdtempSync, readFileSync, writeFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { makeKeyPair } = (await import('../local/local-backup.mjs' as string)) as {
+    makeKeyPair: (state: string, priv?: string) => { publicKeyFile: string; privateKeyFile: string; keyId: string };
+  };
+  const { encryptFile, decryptFile, keyId } = (await import('../container/backup.mjs' as string)) as {
+    encryptFile: (i: string, o: string, pem: string) => Promise<void>;
+    decryptFile: (i: string, o: string, pem: string) => Promise<void>;
+    keyId: (pem: string) => string;
+  };
+
+  it('makes a key that encrypts and decrypts a backup, with the same key id as the backup header', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'qmk-'));
+    const r = makeKeyPair(join(root, 'state'), join(root, 'usb', 'private.pem'));
+    const pub = readFileSync(r.publicKeyFile, 'utf8');
+    expect(pub).toContain('BEGIN PUBLIC KEY');
+    expect(r.keyId).toBe(keyId(pub));
+    writeFileSync(join(root, 'plain'), 'dump bytes');
+    await encryptFile(join(root, 'plain'), join(root, 'enc'), pub);
+    await decryptFile(join(root, 'enc'), join(root, 'out'), readFileSync(r.privateKeyFile, 'utf8'));
+    expect(readFileSync(join(root, 'out'), 'utf8')).toBe('dump bytes');
+  }, 60_000);
+
+  it('refuses a private key inside the state folder, a missing path, or an existing file', () => {
+    const root = mkdtempSync(join(tmpdir(), 'qmk-'));
+    const state = join(root, 'state');
+    expect(() => makeKeyPair(state)).toThrow();
+    expect(() => makeKeyPair(state, join(state, 'private.pem'))).toThrow(/備份資料夾/);
+    expect(existsSync(join(state, 'backup-public-key.pem'))).toBe(false);
+    writeFileSync(join(root, 'taken.pem'), 'x');
+    expect(() => makeKeyPair(state, join(root, 'taken.pem'))).toThrow(/不會覆蓋/);
+  }, 60_000);
+});

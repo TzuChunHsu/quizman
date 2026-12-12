@@ -58,7 +58,7 @@ for (const [title, variants, scale] of [
   w('| Variant | RTT A | RTT B | Win A | Win B | Draw | Gap (pp) |');
   w('|---|---|---|---|---|---|---|');
   for (const v of variants) {
-    for (const rtt of [100, 300, 600]) {
+    for (const rtt of [100, 300, 400, 600]) {
       const g = rttGap(
         v,
         { accuracy: equal.accuracy, meanResponseMs: equal.meanResponseMs * scale },

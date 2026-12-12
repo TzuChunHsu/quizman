@@ -510,6 +510,18 @@ export function playerRoutes() {
       const cfg = active.config;
       const bought = new Map<string, number>();
       const migrated = await liveOpsAvailable(d.sql);
+      // a product whose extras are not in this release's catalogue is not offered: the store would take the money
+      // and the player would get an item the app cannot show (TASKS LIVEOPS-13, frame-geo-neon-corgi)
+      const extraIds = [...new Set(cfg.shop.products.flatMap((p) => p.itemIds))];
+      const catalogued = new Set(
+        extraIds.length
+          ? (
+              await d.sql<{ item_id: string }[]>`
+                SELECT item_id FROM content.release_shop_items
+                WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
+            ).map((r) => r.item_id)
+          : [],
+      );
       if (migrated)
         for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
@@ -519,7 +531,7 @@ export function playerRoutes() {
         const productId = String(k.product_id);
         const product = cfg.shop.products.find((p) => p.productId === productId);
         const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
-        if (product && (!live || !migrated)) return [];
+        if (product && (!live || !migrated || !product.itemIds.every((i) => catalogued.has(i)))) return [];
         if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
           return [];
         return [

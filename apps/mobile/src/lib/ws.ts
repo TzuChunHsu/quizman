@@ -6,7 +6,7 @@
  */
 import * as Crypto from 'expo-crypto';
 import { ApiError, serverClock } from './api';
-import { backoffMs, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
+import { backoffMs, queueProbe, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
 import type { ServerEnvelope } from './types';
 
 export type Listener = (msg: ServerEnvelope) => void;
@@ -48,6 +48,8 @@ export class MatchSocket {
         const p = msg.payload as { clientTime: number };
         serverClock.sample(msg.serverTime, p.clientTime, Date.now());
       }
+      const probe = queueProbe(msg);
+      if (probe) this.send('PING', { clientTime: Date.now(), probe });
       const verdict = this.seq.classify(msg.type, msg.seq);
       if (verdict === 'duplicate') return;
       this.onMessage(msg);
