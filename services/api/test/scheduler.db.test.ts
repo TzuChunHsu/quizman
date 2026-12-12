@@ -127,7 +127,7 @@ const exposureRows = (user: string, rows: { at: number; topic?: string }[]) =>
     exposed_at: new Date(r.at),
   }));
 
-it('keeps 30 days of exposures plus every row question selection still reads, and nothing else', async () => {
+it('keeps 30 days of exposures plus every row question selection still reads, never past 90 days', async () => {
   const now = h.clock.now();
   const { config } = await loadActiveConfig(h.api, now);
   expect(config.pool.recentGlobal).toBe(50);
@@ -135,7 +135,7 @@ it('keeps 30 days of exposures plus every row question selection still reads, an
   const HOUR = 3_600_000;
   const old = now - (EXPOSURE_RETENTION_DAYS + 1) * DAY;
   const topic = crypto.randomUUID();
-  const [a, b, c, d] = [1, 2, 3, 4].map(() => crypto.randomUUID()) as [string, string, string, string];
+  const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(() => crypto.randomUUID()) as [string, string, string, string, string];
   const rows = [
     // a: 20 recent rows and 60 old ones; the newest 50 are 20 recent + 30 old, so 30 old rows go
     ...exposureRows(a, [
@@ -147,9 +147,14 @@ it('keeps 30 days of exposures plus every row question selection still reads, an
       ...Array.from({ length: 100 }, (_, i) => ({ at: old - i * 60_000 })),
       ...Array.from({ length: 40 }, (_, i) => ({ at: old - 10 * DAY - i * 60_000, topic })),
     ]),
-    // c: a player who stopped 100 days ago with 5 rows: all of them are still read, all kept
+    // c: a player who stopped 60 days ago with 5 rows: all of them are still read, all kept
     ...exposureRows(
       c,
+      Array.from({ length: 5 }, (_, i) => ({ at: now - 60 * DAY - i * 60_000 })),
+    ),
+    // e: a player who stopped 100 days ago: past 90 days, so removed exactly as the old flat rule did
+    ...exposureRows(
+      e,
       Array.from({ length: 5 }, (_, i) => ({ at: now - 100 * DAY - i * 60_000 })),
     ),
     // d: 70 rows inside 30 days: kept
@@ -162,11 +167,11 @@ it('keeps 30 days of exposures plus every row question selection still reads, an
   const scope = { topicId: topic, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'EASY' as const };
   const before = await recentExposure(h.api, config, [a, b, c, d], scope);
   const res = await pruneEphemeral(h.api, now);
-  expect(res.exposures).toBe(30 + 50 + 10);
+  expect(res.exposures).toBe(30 + 50 + 10 + 5);
   const after = await recentExposure(h.api, config, [a, b, c, d], scope);
   expect([...after.entries()].sort()).toEqual([...before.entries()].sort());
   const counts = await h.admin<{ user_id: string; n: number }[]>`
-    SELECT user_id::text, count(*)::int AS n FROM game.question_exposures WHERE user_id IN ${h.admin([a, b, c, d])}
+    SELECT user_id::text, count(*)::int AS n FROM game.question_exposures WHERE user_id IN ${h.admin([a, b, c, d, e])}
     GROUP BY user_id`;
   const n = Object.fromEntries(counts.map((r) => [r.user_id, r.n]));
   expect(n).toEqual({ [a]: 50, [b]: 80, [c]: 5, [d]: 70 });

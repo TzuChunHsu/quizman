@@ -34,6 +34,8 @@ const THINK_MAX_MS = env('BENCH_THINK_MAX_MS', 6000);
 const REVEAL_MS = env('BENCH_REVEAL_MS', 1000);
 const EXPOSURES = env('BENCH_EXPOSURES', 300_000);
 const DB_NAME = process.env.BENCH_DB ?? 'bench_load';
+// A/B switch for migration 0028's UNLOGGED flood-limit table: 1 turns it back into an ordinary logged table
+const LOGGED_LIMITS = process.env.BENCH_LOGGED_LIMITS === '1';
 const admin = new URL(process.env.BENCH_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -316,6 +318,12 @@ async function parent() {
            now() - make_interval(secs => (g % 7776000))
     FROM generate_series(1, ${EXPOSURES}) g JOIN qs q ON q.n = 1 + (g % (SELECT count(*) FROM qs));
     ANALYZE;`);
+  if (LOGGED_LIMITS) await h.admin.unsafe('ALTER TABLE ops.rate_limits_ephemeral SET LOGGED');
+  const walLsn = async () => (await h.admin<{ l: string }[]>`SELECT pg_current_wal_lsn()::text AS l`)[0]!.l;
+  const walSince = async (from: string) =>
+    Number(
+      (await h.admin<{ b: string }[]>`SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), ${from}::pg_lsn)::text AS b`)[0]!.b,
+    );
 
   const shares = Array.from({ length: PROCS }, (_, i) => Math.floor(POOL / PROCS) + (i < POOL % PROCS ? 1 : 0));
   const children: ChildProcess[] = shares.map((share) =>
@@ -348,6 +356,7 @@ async function parent() {
     children.forEach((c) => c.send({ type: 'measure' } satisfies Msg));
     const t0 = performance.now();
     const pg0 = postgresCpuSeconds();
+    const wal0 = await walLsn();
     const conn: { total: number; active: number; idleInTx: number; longestTxMs: number; lockWaits: number }[] = [];
     const sampler = setInterval(() => {
       void h.admin<{ total: number; active: number; idle_in_tx: number; longest: number | null; lock_waits: number }[]>`
@@ -372,6 +381,8 @@ async function parent() {
     children.forEach((c) => c.send({ type: 'stop' } satisfies Msg));
     const elapsedS = (performance.now() - t0) / 1000;
     const pgCpuS = postgresCpuSeconds() - pg0;
+    // WAL is cluster-wide: run nothing else against this PostgreSQL during a measurement
+    const walBytes = await walSince(wal0);
     clearInterval(sampler);
     const stats = (await Promise.all(statsP)).map((m) => m.stats as Stats);
     const sizeAfter = Number(
@@ -437,6 +448,8 @@ async function parent() {
         maxWaitingOnLocks: Math.max(0, ...conn.map((c) => c.lockWaits)),
         longestOpenTransactionMs: Math.max(0, ...conn.map((c) => c.longestTxMs)),
       },
+      walKBPerSecond: +(walBytes / 1024 / elapsedS).toFixed(1),
+      walBytesPerQuestion: questions ? Math.round(walBytes / questions) : null,
       databaseGrowthKB: Math.round((sizeAfter - sizeBefore) / 1024),
       databaseGrowthBytesPerQuestion: questions ? Math.round((sizeAfter - sizeBefore) / questions) : null,
       // cores busy on average in the steady window; the API and the load generator share each worker's thread
@@ -460,6 +473,7 @@ async function parent() {
         machine: { cpus: cpus().length, model: cpus()[0]?.model, node: process.version },
         poolMax: POOL,
         apiProcesses: PROCS,
+        floodLimitTable: LOGGED_LIMITS ? 'logged (pre-0028 behaviour)' : 'UNLOGGED (migration 0028)',
         rttMs: RTT,
         pacing: {
           thinkMs: [THINK_MIN_MS, THINK_MAX_MS],

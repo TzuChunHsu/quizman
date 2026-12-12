@@ -17,7 +17,8 @@
     "bench:solo": "tsx bench/solo-ops.ts",
     "bench:leaderboard": "tsx bench/leaderboard.ts",
     "bench:load": "tsx bench/load.ts",
-    "bench:crash": "tsx bench/crash-unlogged.ts"
+    "bench:crash": "tsx bench/crash-unlogged.ts",
+    "bench:ranks": "tsx bench/rank-snapshots.ts"
   },
   "dependencies": {
     "@ka/db": "workspace:*",

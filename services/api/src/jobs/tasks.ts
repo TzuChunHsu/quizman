@@ -36,8 +36,10 @@ export const PRUNE_MAX_BATCHES = 10;
 /**
  * Exposure history (game.question_exposures). Owner decision 2026-12-11: 30 days, without changing question selection.
  * Selection reads each player's newest cfg.pool.recentGlobal rows and newest cfg.pool.recentPerTopic rows per topic,
- * answer mode and difficulty (services/plans.ts recentExposure), so those rows are kept whatever their age; everything
- * else older than 30 days is removed. Until migration 0028 (ops.job_cursors) is applied the old flat 90-day rule runs.
+ * answer mode and difficulty (services/plans.ts recentExposure). Rows between 30 and 90 days old are kept only while
+ * selection can still read them; every row older than 90 days is removed, as before. So selection sees exactly what it
+ * saw under the old flat 90-day rule, and a player who stops playing keeps no history past 90 days. Until migration
+ * 0028 (ops.job_cursors) is applied only the 90-day rule runs.
  */
 export const EXPOSURE_RETENTION_DAYS = 30;
 export const EXPOSURE_FALLBACK_RETENTION_DAYS = 90;
@@ -184,19 +186,16 @@ export async function pruneEphemeral(sql: Sql, now: number) {
         ).count,
     );
   }
-  let exposures: number;
-  if (migrated) {
-    exposures = (await pruneExposures(sql, now)).removed;
-  } else {
-    const exposureCutoff = new Date(now - EXPOSURE_FALLBACK_RETENTION_DAYS * DAY);
-    exposures = await inBatches(
-      async (n) =>
-        (
-          await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
-            SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
-        ).count,
-    );
-  }
+  // the 90-day rule always runs; with 0028 the selection-aware walk also removes unreadable rows after 30 days
+  const exposureCutoff = new Date(now - EXPOSURE_FALLBACK_RETENTION_DAYS * DAY);
+  let exposures = await inBatches(
+    async (n) =>
+      (
+        await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
+      ).count,
+  );
+  if (migrated) exposures += (await pruneExposures(sql, now)).removed;
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
