@@ -55,61 +55,61 @@ is `null`).
 
 ## Category Survival answer bank
 
-Format proposal: `content/category-bank/FORMAT.md`. Capacity policy proposal: open sets need EASY 100 / NORMAL 60 /
-HARD 40 answers (and at least 12 players × 3 turns = 36); closed sets must be complete.
+All eligible categories support 2–8 players. The editorial targets are 100/60/40 for open sets.
+Closed sets require exact completeness.
 
-| Category                  | zh-TW        | Difficulty | Set            | Answers | Confusables | Capacity         | Max players |
-| ------------------------- | ------------ | ---------- | -------------- | ------: | ----------: | ---------------- | ----------: |
-| `animals`                 | 動物         | EASY       | open           |     167 |           7 | CAPACITY_OK      |          12 |
-| `anime`                   | 動畫         | HARD       | open           |      51 |           3 | CAPACITY_OK      |          12 |
-| `birds`                   | 鳥類         | NORMAL     | open           |      63 |           3 | CAPACITY_OK      |          12 |
-| `board-games`             | 桌遊         | HARD       | open           |      42 |           1 | CAPACITY_OK      |          12 |
-| `breakfast`               | 早餐         | NORMAL     | open           |      64 |           1 | CAPACITY_OK      |          12 |
-| `chemical-elements`       | 化學元素     | HARD       | closed 118     |     118 |           3 | CAPACITY_OK      |          12 |
-| `clothing`                | 服裝         | NORMAL     | open           |      63 |           2 | CAPACITY_OK      |          12 |
-| `convenience-store-items` | 便利商店商品 | NORMAL     | open           |      63 |           3 | CAPACITY_OK      |          12 |
-| `countries`               | 國家         | EASY       | open           |     196 |          12 | CAPACITY_OK      |          12 |
-| `desserts`                | 甜點         | NORMAL     | open           |      72 |           1 | CAPACITY_OK      |          12 |
-| `dinosaurs`               | 恐龍         | HARD       | open           |      51 |           7 | CAPACITY_OK      |          12 |
-| `drinks`                  | 飲料         | NORMAL     | open           |      65 |           3 | CAPACITY_OK      |          12 |
-| `flowers`                 | 花卉         | NORMAL     | open           |      69 |           1 | CAPACITY_OK      |          12 |
-| `fruits`                  | 水果         | EASY       | open           |     100 |           5 | CAPACITY_OK      |          12 |
-| `furniture`               | 家具         | HARD       | open           |      44 |           4 | CAPACITY_OK      |          12 |
-| `gemstones`               | 寶石         | HARD       | open           |      42 |           2 | CAPACITY_OK      |          12 |
-| `home-appliances`         | 家電         | NORMAL     | open           |      61 |           2 | CAPACITY_OK      |          12 |
-| `hotpot-ingredients`      | 火鍋料       | NORMAL     | open           |      65 |           2 | CAPACITY_OK      |          12 |
-| `human-organs`            | 人體器官     | HARD       | open           |      43 |           2 | CAPACITY_OK      |          12 |
-| `iced-desserts`           | 冰品         | HARD       | open           |      43 |           2 | CAPACITY_OK      |          12 |
-| `insects`                 | 昆蟲         | NORMAL     | open           |      64 |           6 | CAPACITY_OK      |          12 |
-| `japan-cities`            | 日本城市     | NORMAL     | open           |      93 |           6 | CAPACITY_OK      |          12 |
-| `movies`                  | 電影         | HARD       | open           |      51 |           1 | CAPACITY_OK      |          12 |
-| `mrt-stations`            | 捷運站       | NORMAL     | open, volatile |     118 |           2 | CAPACITY_OK      |          12 |
-| `musical-instruments`     | 樂器         | NORMAL     | open           |      64 |           1 | CAPACITY_OK      |          12 |
-| `night-market-food`       | 夜市美食     | EASY       | open           |     103 |           1 | CAPACITY_OK      |          12 |
-| `occupations`             | 職業         | EASY       | open           |     102 |           3 | CAPACITY_OK      |          12 |
-| `programming-languages`   | 程式語言     | HARD       | open           |      44 |           3 | CAPACITY_OK      |          12 |
-| `sea-creatures`           | 海洋生物     | NORMAL     | open           |      72 |           4 | CAPACITY_OK      |          12 |
-| `singers`                 | 歌手         | HARD       | open, volatile |      42 |           0 | CAPACITY_OK      |          12 |
-| `sports`                  | 運動         | NORMAL     | open           |      69 |           1 | CAPACITY_OK      |          12 |
-| `stationery`              | 文具         | NORMAL     | open           |      63 |           2 | CAPACITY_OK      |          12 |
-| `taiwan-attractions`      | 台灣景點     | NORMAL     | open           |      89 |           3 | CAPACITY_OK      |          12 |
-| `taiwan-counties`         | 台灣縣市     | EASY       | closed 22      |      22 |           7 | CAPACITY_LIMITED |           7 |
-| `taiwan-snacks`           | 台灣小吃     | NORMAL     | open           |      86 |           2 | CAPACITY_OK      |          12 |
-| `trees`                   | 樹木         | NORMAL     | open           |      63 |           2 | CAPACITY_OK      |          12 |
-| `us-states`               | 美國州       | NORMAL     | closed 50      |      50 |           6 | CAPACITY_OK      |          12 |
-| `vegetables`              | 蔬菜         | EASY       | open           |     103 |           5 | CAPACITY_OK      |          12 |
-| `vehicles`                | 交通工具     | NORMAL     | open           |      61 |           1 | CAPACITY_OK      |          12 |
-| `world-capitals`          | 世界首都     | NORMAL     | open           |     133 |           7 | CAPACITY_OK      |          12 |
+| Category                  | zh-TW        | Difficulty | Set            | Answers | Confusables | Capacity    |
+| ------------------------- | ------------ | ---------- | -------------- | ------: | ----------: | ----------- |
+| `animals`                 | 動物         | EASY       | open           |     167 |           7 | CAPACITY_OK |
+| `anime`                   | 動畫         | HARD       | open           |      51 |           3 | CAPACITY_OK |
+| `birds`                   | 鳥類         | NORMAL     | open           |      63 |           3 | CAPACITY_OK |
+| `board-games`             | 桌遊         | HARD       | open           |      42 |           1 | CAPACITY_OK |
+| `breakfast`               | 早餐         | NORMAL     | open           |      64 |           1 | CAPACITY_OK |
+| `chemical-elements`       | 化學元素     | HARD       | closed 118     |     118 |           3 | CAPACITY_OK |
+| `clothing`                | 服裝         | NORMAL     | open           |      63 |           2 | CAPACITY_OK |
+| `convenience-store-items` | 便利商店商品 | NORMAL     | open           |      63 |           3 | CAPACITY_OK |
+| `countries`               | 國家         | EASY       | open           |     196 |          12 | CAPACITY_OK |
+| `desserts`                | 甜點         | NORMAL     | open           |      72 |           1 | CAPACITY_OK |
+| `dinosaurs`               | 恐龍         | HARD       | open           |      51 |           7 | CAPACITY_OK |
+| `drinks`                  | 飲料         | NORMAL     | open           |      65 |           3 | CAPACITY_OK |
+| `flowers`                 | 花卉         | NORMAL     | open           |      69 |           1 | CAPACITY_OK |
+| `fruits`                  | 水果         | EASY       | open           |     100 |           5 | CAPACITY_OK |
+| `furniture`               | 家具         | HARD       | open           |      44 |           4 | CAPACITY_OK |
+| `gemstones`               | 寶石         | HARD       | open           |      42 |           2 | CAPACITY_OK |
+| `home-appliances`         | 家電         | NORMAL     | open           |      61 |           2 | CAPACITY_OK |
+| `hotpot-ingredients`      | 火鍋料       | NORMAL     | open           |      65 |           2 | CAPACITY_OK |
+| `human-organs`            | 人體器官     | HARD       | open           |      43 |           2 | CAPACITY_OK |
+| `iced-desserts`           | 冰品         | HARD       | open           |      43 |           2 | CAPACITY_OK |
+| `insects`                 | 昆蟲         | NORMAL     | open           |      64 |           6 | CAPACITY_OK |
+| `japan-cities`            | 日本城市     | NORMAL     | open           |      93 |           6 | CAPACITY_OK |
+| `movies`                  | 電影         | HARD       | open           |      51 |           1 | CAPACITY_OK |
+| `mrt-stations`            | 捷運站       | NORMAL     | open, volatile |     118 |           2 | CAPACITY_OK |
+| `musical-instruments`     | 樂器         | NORMAL     | open           |      64 |           1 | CAPACITY_OK |
+| `night-market-food`       | 夜市美食     | EASY       | open           |     103 |           1 | CAPACITY_OK |
+| `occupations`             | 職業         | EASY       | open           |     102 |           3 | CAPACITY_OK |
+| `programming-languages`   | 程式語言     | HARD       | open           |      44 |           3 | CAPACITY_OK |
+| `sea-creatures`           | 海洋生物     | NORMAL     | open           |      72 |           4 | CAPACITY_OK |
+| `singers`                 | 歌手         | HARD       | open, volatile |      42 |           0 | CAPACITY_OK |
+| `sports`                  | 運動         | NORMAL     | open           |      69 |           1 | CAPACITY_OK |
+| `stationery`              | 文具         | NORMAL     | open           |      63 |           2 | CAPACITY_OK |
+| `taiwan-attractions`      | 台灣景點     | NORMAL     | open           |      89 |           3 | CAPACITY_OK |
+| `taiwan-counties`         | 台灣縣市     | EASY       | closed 22      |      22 |           7 | CAPACITY_OK |
+| `taiwan-snacks`           | 台灣小吃     | NORMAL     | open           |      86 |           2 | CAPACITY_OK |
+| `trees`                   | 樹木         | NORMAL     | open           |      63 |           2 | CAPACITY_OK |
+| `us-states`               | 美國州       | NORMAL     | closed 50      |      50 |           6 | CAPACITY_OK |
+| `vegetables`              | 蔬菜         | EASY       | open           |     103 |           5 | CAPACITY_OK |
+| `vehicles`                | 交通工具     | NORMAL     | open           |      61 |           1 | CAPACITY_OK |
+| `world-capitals`          | 世界首都     | NORMAL     | open           |     133 |           7 | CAPACITY_OK |
 
 All 40 categories: `origin: AI_DRAFT`, `review.status: UNREVIEWED`, `publishStatus: DRAFT`, `enabled: false`,
-`version: 1`, `license: TBD-ai-draft`, `coverAssetId`/`iconAssetId` null.
+`version: 1`, `license: TBD-ai-draft`, cover and icon IDs checked against the art manifest.
 
 Reviewer attention points:
 
 - Simplified-Chinese `variants` were generated with OpenCC 1.1.9 (`t2s`, `tw2sp`) at authoring time; check them.
 - Answers with a `note` flag disputed membership (番茄 as a fruit), variety names (文旦, 愛文芒果), or political
   wording (台灣/中國 in `countries`, 耶路撒冷 in `world-capitals`) that needs an operations decision.
-- `taiwan-counties` is `CAPACITY_LIMITED` (22 answers, at most 7 players).
+- `taiwan-counties` is `CAPACITY_OK` (22 answers, 2–8 players).
 - `mrt-stations` (Taipei Metro only) and `singers` are volatile and need periodic re-review; `singers` names real
   people.
 - `chemical-elements` 104–118 use rare characters (e.g. 𨧀, 鿬) that some keyboards and fonts cannot produce; the

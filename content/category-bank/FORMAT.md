@@ -73,23 +73,12 @@ Errors block import:
 
 Warnings: capacity below the policy, volatile sets, and every AI draft (needs human review).
 
-## Capacity policy
+## Content quality and room size
 
-`capacity-policy.json` (proposal):
-
-```json
-{
-  "roomMaxPlayers": 12,
-  "minTurnsPerPlayer": 3,
-  "openSetMinimumByDifficulty": { "EASY": 100, "NORMAL": 60, "HARD": 40 }
-}
-```
-
-- **Open set**: required answers = max(roomMaxPlayers × minTurnsPerPlayer, minimum for the difficulty). Below that the
-  category is `INSUFFICIENT` and must stay draft/disabled.
-- **Closed set**: the list must be complete (`answers.length === expectedTotal`). Supported room size is
-  min(roomMaxPlayers, floor(total / minTurnsPerPlayer)). Below 12 it is `CAPACITY_LIMITED`, e.g. 台灣縣市 (22 answers)
-  supports at most 7 players. The room UI should hide such categories for larger rooms.
+Open sets retain the editorial minima in `capacity-policy.json` (100 easy, 60 normal, 40 hard).
+Closed sets must match their expected total exactly. These checks apply at publication.
+Every playable category supports two through eight players, including random selection.
+When the last canonical answer is accepted, all survivors win immediately.
 
 ## Judging (`judgeCategory` in `@ka/game-engine`)
 
