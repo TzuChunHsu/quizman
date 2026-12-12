@@ -96,14 +96,14 @@ describe('per-question detail for 30 days, then the daily aggregate (DBL-09)', (
     await play(A, 'EASY', 9);
     await play(B, 'NORMAL', 3);
     await runAnalyticsJob(h.api, h.clock.now());
-    [{ day }] = (await h.admin<{ day: string }[]>`SELECT min(day)::text AS day FROM analytics.topic_runs`) as [
-      { day: string },
-    ];
+    [{ day }] = (await h.admin<
+      { day: string }[]
+    >`SELECT min(day)::text AS day FROM analytics.topic_runs`) as unknown as [{ day: string }];
     const first = await qdRows();
     expect(first.length).toBeGreaterThan(0);
     const [{ shown }] = (await h.admin<
       { shown: number }[]
-    >`SELECT sum(shown)::int AS shown FROM analytics.question_daily`) as [{ shown: number }];
+    >`SELECT sum(shown)::int AS shown FROM analytics.question_daily`) as unknown as [{ shown: number }];
     expect(shown).toBe(30);
     // no player id in the aggregate
     const cols = await h.admin<{ column_name: string }[]>`
@@ -121,17 +121,17 @@ describe('per-question detail for 30 days, then the daily aggregate (DBL-09)', (
   it('keeps the detail inside 30 days, then aggregates the day and deletes its detail in batches', async () => {
     const early = await purgeTopicAnswers(h.api, h.clock.now() + 10 * DAY_MS);
     expect(early).toMatchObject({ applied: true, daysAggregated: 0, removed: 0 });
-    const [{ n: kept }] = (await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics.topic_answers`) as [
-      { n: number },
-    ];
+    const [{ n: kept }] = (await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM analytics.topic_answers`) as unknown as [{ n: number }];
     expect(kept).toBe(30);
 
     const later = h.clock.now() + 40 * DAY_MS;
     const res = await purgeTopicAnswers(h.api, later, { batch: 7 });
     expect(res).toMatchObject({ applied: true, daysAggregated: 1, removed: 30, horizon: dayKey(later - 30 * DAY_MS) });
-    const [{ n }] = (await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics.topic_answers`) as [
-      { n: number },
-    ];
+    const [{ n }] = (await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM analytics.topic_answers`) as unknown as [{ n: number }];
     expect(n).toBe(0);
     // every report reads the same as before
     expect(strip(await questionMetrics(h.api, { ...all, topicId }))).toEqual(before.q);
@@ -143,9 +143,9 @@ describe('per-question detail for 30 days, then the daily aggregate (DBL-09)', (
   it('never recreates detail before the horizon, and a rebuild keeps the frozen aggregate', async () => {
     const snap = await qdRows();
     await h.api.begin((tx) => buildFacts(tx, runs));
-    const [{ n }] = (await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics.topic_answers`) as [
-      { n: number },
-    ];
+    const [{ n }] = (await h.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM analytics.topic_answers`) as unknown as [{ n: number }];
     expect(n).toBe(0);
     expect(await refreshQuestionDaily(h.api, [{ day, topic_id: topicId }])).toEqual({ rebuilt: 0, frozen: 1 });
     expect(await qdRows()).toEqual(snap);

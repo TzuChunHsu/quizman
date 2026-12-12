@@ -1,8 +1,10 @@
 /**
  * Server-authoritative player statistics, achievements and milestones (handoff D, NEW-PROF-01..05).
  *
- * - recordStats() runs inside the settlement transaction of a solo run or a match. stat_events makes it idempotent:
- *   a replayed settlement, retry or backfilled run never counts twice.
+ * - recordStats() runs inside the settlement transaction of a solo run or a match, and only there. A game never counts
+ *   twice because those callers settle once: a solo run checks solo_runs.settled_at under its row lock, a match checks
+ *   ops.settlement_inbox under its row lock (both permanent). stat_events is a second, short-lived guard inside the
+ *   transaction; it is pruned after 30 days (DBL-05, docs/DATA_RETENTION_POLICY.md).
  * - Only finished, settled solo runs and COMPLETED matches count. Cancelled runs, aborted / no-contest matches and room
  *   leavers do not. A ranked leaver counts as a game and a loss, as the rating does.
  * - evaluateAwards() unlocks achievements and milestone tiers whose whitelisted condition is met. The primary key

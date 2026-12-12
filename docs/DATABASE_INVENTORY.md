@@ -1,65 +1,66 @@
-# 資料庫資產清冊（DBL-01）
+# 資料庫資產清冊（DBL-01，§9 最終分類）
 
-最後更新：2026-12-12 · 分支 `claude/db-lifecycle-dbl`（從 main `83e1174`）· 遷移 0001–0029 · 決策：[ADR 0022](adr/0022-bounded-solo-plan-lifecycle.md)、[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md)
+最後更新：2026-12-12 · 分支 `claude/db-lifecycle-dbl`（PR #10）· 遷移 0001–0030 · 決策：[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md)、[ADR 0022](adr/0022-bounded-solo-plan-lifecycle.md)
 
-Owner 2026-12-12 的原則：資料最小化、單一資料來源、有上限的成長；玩家戰績、成就、最高分、財務與重要權益不因清理而遺失；不為了除錯方便永久保存所有操作；不把無價值資料搬到 R2 永久保存。
+Owner 2026-12-12 的最終原則：沒有長期價值的資料，在完成必要用途後直接刪除，不搬到 R2 繼續保存。玩家戰績、成就、最高分、財務與重要權益不因清理而遺失。
 
-本文件逐一列出遊戲資料庫的 **94 張資料表**（附錄 A，每張 20 項），以及遊戲資料庫以外的 **19 項資料**（附錄 B：Supabase Auth、Directus 自訂與系統 Collections、Durable Objects、R2、備份、Workers Logs、快取）。機器可讀版本：[database_inventory.csv](database_inventory.csv)（同樣的欄位，一列一項）。
+本文件逐一列出遊戲資料庫的 **98 張資料表**（附錄 A），以及遊戲資料庫以外的 **20 項資料**（附錄 B：Supabase Auth、Directus 自訂與系統 Collections、Durable Objects、R2、備份、Workers Logs、快取）。機器可讀版本：[database_inventory.csv](database_inventory.csv)（同樣的欄位，一列一項，另有 `keep_reason` 欄）。
 
 ## 0. 怎麼產生、證據與限制
 
 - **自動部分**（欄位、主鍵、唯一鍵、外鍵、觸發器、RLS、角色權限、列數、表／索引／TOAST 容量、每列平均大小）：`tools/db-inventory/catalog.py` 讀取已遷移的 PostgreSQL 系統目錄。
-- **讀寫位置**：同一支程式掃描 `services`、`packages`、`tools`、`infra/directus/extensions`、`supabase/checks`、`apps/invite-web`（不含測試與產生的檔案），依 SQL 動詞分成寫入與讀取。程式內沒有 `sql.unsafe` 或組字串的動態表名；CMS 不直接讀遊戲資料庫，而是透過簽章的 `/internal/*` 路由。
-- **人工部分**（目的、重複、可推導、保存期限、清理方式、隱私、決策）：`tools/db-inventory/annotations.py`，逐表寫明理由。
-- **重新產生**：`PSQL=psql PGHOST=… PGDATABASE=… python3 tools/db-inventory/generate.py`。若有資料表沒有說明，或說明寫了不存在的表，程式會失敗，清冊不會悄悄漏表。
-- **容量是本機負載測試資料**（`ka_test_bench_load_wal0` 的副本，2,189 局、23,080 列題目計畫、318,495 列出題紀錄），不是正式環境的大小。正式環境沒有連線，也沒有查詢。
-- **找不到讀取端不等於可以刪**：`stat_events`、`level_claims` 是以 `INSERT … ON CONFLICT` 當冪等鍵；`credit_exchanges`、`shop_orders`、`refund_adjustments`、`audit_log`、`owner_confirmations`、`release_publish_log` 是財務或稽核紀錄；`economy.equipment` 在 API 內找不到讀取端，但屬玩家權益，標為 KEEP 並註明待確認。沒有任何一張表被標為 REMOVE。
+- **讀寫位置**：同一支程式掃描 `services`、`packages`、`tools`、`infra/directus/extensions`、`supabase/checks`、`apps/invite-web`（不含測試與產生的檔案），依 SQL 動詞分成寫入與讀取。CMS 不直接讀遊戲資料庫，而是透過簽章的 `/internal/*` 路由。
+- **人工部分**（目的、重複、可推導、保存期限、清理方式、隱私、分類、KEEP 的理由）：`tools/db-inventory/annotations.py`。
+- **重新產生**：`PSQL=psql PGHOST=… PGDATABASE=… python3 tools/db-inventory/generate.py`。有資料表沒有說明、說明寫了不存在的表、分類不是六類之一、或 KEEP／COMPACT 沒有寫理由，程式都會失敗。
+- **容量是本機負載測試資料**（負載測試資料庫的副本遷移到 0030，2,189 局、23,080 列題目計畫、318,495 列出題紀錄），不是正式環境的大小。正式環境沒有連線，也沒有查詢。
+- **找不到讀取端不等於可以刪**：例如 `level_claims` 以 `INSERT … ON CONFLICT` 當冪等鍵；`credit_exchanges`、`shop_orders`、`refund_adjustments`、`audit_log` 是財務或稽核紀錄。
 
-### Owner 實際套用到哪個遷移
+### 雲端實際套用到哪個遷移
 
-- `docs/OWNER_SETUP_REQUIRED.md` A7 記錄「已完成（2026-12-11）：共 26 個、安全檢查全部通過」，也就是 **0001–0026 已確認套用**。
-- **0027、0028 沒有確認紀錄**，0029 是本分支新增。我沒有連到正式資料庫查 `public.schema_migrations`（沒有權限，也不應該在這個任務裡連）。
-- 所以程式必須在 0026 上照常運作：0027 不在時排程不取租約照跑；0028 不在時出題紀錄只用 90 天規則、不封存作答；0029 不在時題目計畫照舊寫完整列、清理步驟不做任何事（測試涵蓋 0028 狀態；0026 的退回路徑由同樣的 `to_regclass` 檢查決定）。
-- Owner 可在 SQL 編輯器執行 `SELECT name FROM public.schema_migrations ORDER BY name;` 確認。
+- `OWNER_SETUP_REQUIRED.md` 記錄 0001–0026 已確認套用；**0027、0028 沒有確認紀錄**，0029、0030 是本 PR 新增。開發端沒有連到正式資料庫查詢（沒有權限，也不應該在這個任務裡連）。
+- 所以程式在每一個中間狀態都照常運作：0030 不在時，所有新清理步驟不做任何事；0029、0028、0027 的退回行為不變（`to_regclass` 檢查，測試涵蓋）。
+- Owner 可在 SQL 編輯器執行 `SELECT name FROM public.schema_migrations ORDER BY name;` 確認（`OWNER_SETUP_REQUIRED.md` A8）。
+- 已套用的遷移沒有修改；0030 只往前新增。
 
-## 1. 決策分類
+## 1. 分類（Owner §9）
 
-| 分類       | 張數 | 資料表                                                                                                                                                                                                                                            |
-| ---------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KEEP       | 70   | 帳本、錢包、購買、退款、稽核、玩家戰績與最高分、成就、主題進度與獎勵、信件、版本化題庫、設定（附錄 A）                                                                                                                                            |
-| TTL        | 14   | 已實作：`question_exposures`、`idempotency_keys`、`rate_limits`、`rate_limits_ephemeral`；**本 PR**：`solo_question_plan`；提案：`match_plans`、`stat_events`、三張報價表、`daily_counters`、`rooms`、`projection_outbox`、`activity_lock_events` |
-| CACHE      | 5    | `analytics.job_state`、`leaderboard_rank_samples`、`leaderboard_rank_snapshots`、`ops.job_cursors`、`ops.job_runs`                                                                                                                                |
-| COMPACT    | 1    | `solo_answers`（打字原文 30 天清空、180 天後封存；見 §4）                                                                                                                                                                                         |
-| AGGREGATE  | 1    | `analytics.topic_answers`（提案：180 天後只留每題每日聚合）                                                                                                                                                                                       |
-| LEGAL HOLD | 3    | **本 PR**：`ops.data_holds`；`game.reports`、`ops.support_requests`（作為延長保存的條件）                                                                                                                                                         |
-| REMOVE     | 0    | 沒有找到「沒有用途」的表                                                                                                                                                                                                                          |
+| 分類      | 張數   | 意思與資料表                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| KEEP      | 74     | 長期保存，**每張都寫了商業、功能或安全上的理由**（附錄 A 第 11 項「保留理由」）：帳本、錢包、購買、退款、稽核、玩家戰績與最高分、成就、主題進度與獎勵、信件、版本化題庫、設定、`analytics.topic_runs`／`topic_daily`／`question_daily`／修正表；`reports`、`support_requests`、`data_holds`（申訴與保留的依據；結案後保存期限待 Owner 決定，DBL-12）                                                   |
+| COMPACT   | 1      | `game.solo_runs`：列永久保存（玩家紀錄），已結束經典局刪除只在遊玩中使用的引擎欄位                                                                                                                                                                                                                                                                                                                     |
+| AGGREGATE | 1      | `analytics.topic_answers`：逐題明細 30 天，之後只留 `question_daily`                                                                                                                                                                                                                                                                                                                                   |
+| TTL       | 16     | `solo_answers`、`solo_question_plan`（結算後 7 天）、`match_plans`（7 天）、`rooms`（關閉 30 天）、三張報價表（過期未用 7 天）、`daily_counters`（8 天）、`stat_events`（30 天）、`activity_lock_events`（一般事件 90 天）、`projection_outbox`（確認後 14 天）、`question_exposures`（30 天）、`idempotency_keys`、`rate_limits`、`rate_limits_ephemeral`、`projection_resyncs`（建議 90 天，DBL-12） |
+| CACHE     | 6      | 可重建：`analytics.job_state`、`leaderboard_rank_samples`、`leaderboard_rank_snapshots`、`ops.job_cursors`、`ops.job_runs`、`ops.projection_consumers`                                                                                                                                                                                                                                                 |
+| REMOVE    | 0 張表 | 附錄 B 的 R2 作答封存前綴 `archive/solo_answers/v1/` 標為 REMOVE（清理計畫在 `OWNER_SETUP_REQUIRED.md`，不刪整個 bucket）                                                                                                                                                                                                                                                                              |
+
+KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼需要長期保存；如果理由消失（例如功能下線），應重新分類。
 
 ## 2. 本機資料中最大的資料表
 
-| 資料表                       | 列數    | 表＋索引＋TOAST | 每列平均 | 處理                                   |
-| ---------------------------- | ------- | --------------- | -------- | -------------------------------------- |
-| `game.question_exposures`    | 318,495 | 75.7 MB         | 132 B    | 30 天（已實作）                        |
-| `game.solo_question_plan`    | 23,080  | 7.9 MB          | 214 B    | **結算後 7 天（本 PR）**；新列約少三成 |
-| `game.solo_runs`             | 2,189   | 3.8 MB          | 805 B    | 永久（玩家紀錄）                       |
-| `ops.idempotency_keys`       | 2,758   | 3.4 MB          | 966 B    | 到期刪除（已實作）                     |
-| `game.solo_answers`          | 17,333  | 2.8 MB          | 98 B     | 180 天封存（已實作；§4）               |
-| `economy.play_credit_ledger` | 3,716   | 1.3 MB          | 148 B    | 永久（帳本）                           |
+| 資料表                       | 列數    | 表＋索引＋TOAST | 每列平均 | 處理                   |
+| ---------------------------- | ------- | --------------- | -------- | ---------------------- |
+| `game.question_exposures`    | 318,495 | 79.4 MB         | 132 B    | 30 天                  |
+| `game.solo_question_plan`    | 23,080  | 8.3 MB          | 214 B    | 結算後 7 天            |
+| `game.solo_runs`             | 2,189   | 4.0 MB          | 805 B    | 永久；已結束經典局壓縮 |
+| `ops.idempotency_keys`       | 2,758   | 3.5 MB          | 966 B    | 到期刪除（7 天）       |
+| `game.solo_answers`          | 17,333  | 2.9 MB          | 98 B     | 結算後 7 天，不封存    |
+| `economy.play_credit_ledger` | 3,716   | 1.3 MB          | 148 B    | 永久（帳本）           |
 
-## 3. 本 PR 做了什麼（DBL-02）
+## 3. 本 PR 做了什麼
 
-- **`solo_question_plan` 不再永久保存**：結算或取消後 7 天刪除，不封存；有保留標記、90 天內未結案的檢舉或客服單時延長。主題局要先完成分析投影才會刪。
-- **不再重複保存**：新列不寫 `question_id`、`difficulty`、`category`（改從不可變的題目版本取得），也不寫沒有人讀的 `nonce`。
-- **外鍵**：`solo_answers` 改為引用 `solo_runs`，題目計畫刪除後作答明細照樣保留，封存檔也能還原。
-- **分析修正**：題目計畫刪除後，`synthetic` 旗標不會被改回，對帳不會刪掉逐題事實。
-- 證據與量測：ADR 0022、`DATA_RETENTION_POLICY.md` 第 4 項。
+- DBL-02（0029）：單人題目計畫結算後 7 天刪除、精簡欄位。
+- DBL-03～07、DBL-09（0030）：見 `DATA_RETENTION_POLICY.md` 各節。作答封存已停用，相關程式與設定已移除。
+- §9：每張表的六類分類與保留理由；`solo_runs` COMPACT。
+- §11：備份改為每日 14、每週 8、每月 6 份。
+- DBL-08：Directus 保存設定提案與唯讀報告 `infra/directus/checks/retention_report.sql`（CMS 任務負責設定值）。
 
 ## 4. 需要 Owner 決定的落差
 
-1. **`solo_answers` 與 R2 作答封存（DBL-03）**：2026-12-11 核准「180 天後封存到 R2 再刪」，封存檔目前永久保存。新原則是「不將無價值資料搬到 R2 後永久保存」。題目計畫在 7 天後刪除，之後作答明細只剩局與題號，對不回題目版本；題目層級的長期資料在 `analytics.topic_answers`。選項：維持現狀、封存檔設定期限、或作答明細改成與題目計畫一致後直接刪除（不封存）。
-2. **`analytics.topic_answers`（DBL-09）**：先前要求長期保留統計。若只需要題目表現的 7／30／90 天與全部的數字（CMS 目前只讀這些），可改成 180 天明細＋每日聚合。
-3. **其他 TTL 提案**（DBL-04～07）：`match_plans` 7 天、`stat_events` 30 天、過期報價 7 天、關閉的房間 30 天、舊每日計數 7 天、outbox 讀過後 14 天、活動鎖事件 90 天。每項都只刪可重建或已無用途的資料，但會改變保存政策，所以先列提案。
-4. **Directus 與 CMS（DBL-08）**：`directus_activity`、`directus_revisions` 沒有設定保存期限，會隨每次編輯無限成長；`ka_cms_access_reports` 每次 CMS 啟動寫一列。這些在 CMS 任務的範圍（`services/cms/*`），本 PR 不改。
-5. **Supabase Auth**：刪除帳號時目前不刪登入帳號（`auth.users`），`auth.audit_log_entries` 由 Supabase 管理。是否在刪帳號時一併刪除登入帳號，需要 Owner 決定。
+1. **`analytics.topic_runs` 的 `user_id`（DBL-11）**：每局一列、沒有逐題答案，但永久保存玩家 id。選項：保留（現狀，用來算第幾次挑戰與排除）、或 400 天後清空 `user_id`（之後的挑戰次數凍結）。
+2. **已結案的檢舉、客服單與已解除的保留標記（DBL-12）**：目前永久保存；建議結案後 1 年刪除。`ops.projection_resyncs` 建議 90 天。
+3. **game／ops 結果表的 DELETE 權限（DBL-10）**：0006 對 `game`、`ops` 兩個 schema 整體授予 API 角色 DELETE；`solo_runs`、`matches`、`personal_bests`、`player_stats`、`settlement_inbox` 沒有程式會刪，建議收回作為多一層保護。屬於權限變更，需要 Owner 簽核。
+4. **Supabase Auth**：刪除帳號時目前不刪登入帳號（`auth.users`），`auth.audit_log_entries` 由 Supabase 管理。是否在刪帳號時一併刪除登入帳號，需要 Owner 決定。
+5. **還原時的刪帳號請求（DBL-13）**：目前的資料庫完全無法讀取時，備份時間之後的刪帳號請求會遺失。
 
 <!-- generated: tables -->
 

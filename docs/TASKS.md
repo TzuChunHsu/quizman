@@ -169,17 +169,22 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 Branch `claude/db-lifecycle-dbl`. Principles: data minimisation, single source of truth, bounded growth; no player
 results, achievements, best scores, finance or entitlements lost. Inventory: [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md).
 
-| ID     | Status         | Notes                                                                                                                            |
-| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| DBL-01 | Built          | Inventory of every table and other data store, 20 fields each, with a decision class; `docs/database_inventory.csv`              |
-| DBL-02 | Built          | `solo_question_plan` kept only while needed (7 days after settlement, holds), slim rows; migration 0029, ADR 0022                |
-| DBL-03 | Owner/External | Decide: `solo_answers` lifecycle and the R2 answer archive under the new principles (inventory §4)                               |
-| DBL-04 | Not started    | `match_plans` (answer keys in jsonb) deleted 7 days after settlement, same holds as DBL-02 — needs Owner sign-off                |
-| DBL-05 | Not started    | `stat_events` 30 days; expired unused quotes 7 days; closed `rooms` 30 days; old `daily_counters` 7 days — needs Owner sign-off  |
-| DBL-06 | Not started    | `projection_outbox` delete after the CMS reader confirms its cursor; coordinate with the CMS runtime work                        |
-| DBL-07 | Not started    | `activity_lock_events` 90 days (needs a migration that lets the scheduler delete despite the append-only trigger)                |
-| DBL-08 | Not started    | Directus `directus_activity` / `directus_revisions` / access reports retention — CMS runtime work, confirm against Directus docs |
-| DBL-09 | Owner/External | Decide: `analytics.topic_answers` per-question detail for 180 days, then daily per-question aggregates only                      |
+| ID     | Status         | Notes                                                                                                                                                                                                                                     |
+| ------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DBL-01 | Built          | Inventory of every table and other data store with a class (KEEP, COMPACT, AGGREGATE, TTL, CACHE, REMOVE) and a reason for every KEEP; `docs/database_inventory.csv`                                                                      |
+| DBL-02 | Built          | `solo_question_plan` kept only while needed, slim rows; migration 0029, ADR 0022                                                                                                                                                          |
+| DBL-03 | Built          | `solo_answers` and plans deleted 7 days after settlement, typed text at most 7 days; R2 answer archive removed (bucket untouched, cleanup plan in OWNER_SETUP_REQUIRED); ended classic runs compacted; 0030                               |
+| DBL-04 | Built          | `match_plans` store choices only and are deleted 7 days after settlement (14 if never settled); Room DO state deleted 24 h after the room ends; closed rooms 30 days                                                                      |
+| DBL-05 | Built          | Expired unused quotes 7 days, dated `daily_counters` 8 days, `stat_events` 30 days (shown not to be the only settle-once guard)                                                                                                           |
+| DBL-06 | Built          | CMS acknowledges its projection cursor; acknowledged rows deleted after 14 days; full resync endpoint; solo runs no longer projected                                                                                                      |
+| DBL-07 | Built          | Ordinary `activity_lock_events` 90 days; admin events and held players kept; append-only guard kept, least-privilege policy                                                                                                               |
+| DBL-08 | Owner/External | Directus 12.7.0 retention env (`RETENTION_ENABLED`, activity 90d, revisions 30d, flow logs 30d) to be added by the CMS runtime task in `directus-env.ts`; read-only report `infra/directus/checks/retention_report.sql` to run on staging |
+| DBL-09 | Built          | `analytics.topic_answers` 30 days, then `analytics.question_daily` (no player ids); corrections table; nightly consistency check                                                                                                          |
+| DBL-10 | Owner/External | Decide: revoke the unused DELETE grant of 0006 on game/ops result tables (`solo_runs`, `matches`, `personal_bests`, `player_stats`, `settlement_inbox`), defence in depth                                                                 |
+| DBL-11 | Owner/External | Decide: `analytics.topic_runs` keeps `user_id` forever; option to drop it after 400 days (attempt counts would then be frozen)                                                                                                            |
+| DBL-12 | Owner/External | Decide: how long closed reports, support requests and released holds are kept (proposal 1 year); `ops.projection_resyncs` 90 days                                                                                                         |
+| DBL-13 | Owner/External | Restore gap: account deletion requests made after the backup are lost if the live database cannot be read; decide where else to record them                                                                                               |
+| DBL-14 | Not started    | After merge: apply 0029 and 0030 on staging, run `security_validation.sql`, watch the first cleanup ticks and `ops.job_runs`                                                                                                              |
 
 ## Plan IDs from §14.2, §17, §18 and §19.8 not listed above
 

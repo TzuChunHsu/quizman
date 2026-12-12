@@ -50,7 +50,7 @@ async function size(rel: string) {
 const out: Record<string, unknown> = {};
 try {
   const [mig] = await sql<{ name: string }[]>`SELECT max(name) AS name FROM public.schema_migrations`;
-  if (!mig?.name.startsWith('0029')) throw new Error(`database is at ${mig?.name}; apply migration 0029 first`);
+  if (!mig || mig.name < '0029') throw new Error(`database is at ${mig?.name}; apply migration 0029 first`);
 
   // 1. Layout: the same rows, written twice into scratch copies of the table.
   for (const layout of ['old', 'new'] as const) {

@@ -54,7 +54,10 @@ CREATE POLICY purge_expired_unused ON economy.price_quotes AS RESTRICTIVE FOR DE
 CREATE POLICY purge_expired_unused ON economy.credit_exchange_quotes AS RESTRICTIVE FOR DELETE TO ka_api
   USING (used_at IS NULL AND expires_at < now() - interval '7 days');
 GRANT DELETE ON economy.entry_quotes, economy.price_quotes, economy.credit_exchange_quotes TO ka_api;
-CREATE INDEX entry_quotes_expires ON economy.entry_quotes (expires_at);
+-- partial: used quotes stay forever, so the cleanup only ever looks at the unused ones
+CREATE INDEX entry_quotes_expires ON economy.entry_quotes (expires_at) WHERE used_at IS NULL;
+CREATE INDEX price_quotes_expires ON economy.price_quotes (expires_at) WHERE used_at IS NULL;
+CREATE INDEX credit_exchange_quotes_expires ON economy.credit_exchange_quotes (expires_at) WHERE used_at IS NULL;
 
 -- Daily counters: only dated rows (day_key YYYY-MM-DD, in the reward time zone) more than 8 UTC days old. Rows whose
 -- day_key is 'once' are permanent one-time grant markers (XP per source, three-star refill) and can never be deleted.
@@ -268,10 +271,9 @@ GRANT EXECUTE ON FUNCTION analytics.rebuild_question_daily(date[], uuid[]) TO ka
 SELECT analytics.rebuild_question_daily(array_agg(day), array_agg(topic_id))
 FROM (SELECT DISTINCT day, topic_id FROM analytics.topic_answers) k;
 
--- Where the per-question detail is complete from: days before it were aggregated and their detail deleted.
-INSERT INTO analytics.job_state (name, cursor_at, last_result)
-VALUES ('topic_answers_detail', '1970-01-01 00:00:00+00', '{"horizon": "1970-01-01"}'::jsonb)
-ON CONFLICT (name) DO NOTHING;
+-- Where the per-question detail is complete from is kept in analytics.job_state ('topic_answers_detail'), written by
+-- the purge job the first time it moves it. No row means 1970-01-01: no seed row here, because a migration that
+-- writes rows breaks the backup restore, which applies migrations to an empty database before loading the data.
 
 -- 7. The answer archive writer is removed (Owner 2026-12-12: no R2 archive). The record of any batch written before
 -- stays as history and becomes read-only for the runtime role.

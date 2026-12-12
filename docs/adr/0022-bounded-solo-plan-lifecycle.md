@@ -66,11 +66,10 @@ derived from a plan after settlement.
 
 - Plan rows stop growing with total play: the table holds the runs in progress plus about 7 days of ended runs.
   Locally (load-test data, 23,080 rows) one purge pass removed every eligible row and left only unfinished runs.
-- History, stats, the run result, answers and analytics facts are identical before and after a purge, and an
-  archived answer batch still restores after its plan is gone (tests below).
+- History, stats, the run result, answers and analytics facts are identical before and after a purge (tests below).
 - After the purge, `solo_answers` rows keep `run_id` and `question_index` but no link to the question version. The
-  question-level history that matters is in `analytics.topic_answers`. Whether `solo_answers` should follow the same
-  lifecycle instead of the 180-day R2 archive is left to the Owner (inventory §4).
+  question-level history that matters is in `analytics.topic_answers`. The Owner then decided (below) that
+  `solo_answers` follows the same lifecycle.
 - Debugging a run older than 7 days needs a hold placed in time. That is the Owner's stated trade-off.
 
 ## Evidence
@@ -89,3 +88,20 @@ derived from a plan after settlement.
 - Keep the plan and drop only the copied columns: removes about a fifth of each row but not the unbounded growth.
 - Partition the plan table by day and drop partitions: needs a new primary key and the foreign key change anyway,
   and holds cannot keep single runs; batched deletes are enough at the volumes in the capacity model.
+
+## Update 2026-12-12: the same lifecycle for answers, and no archive (migration 0030)
+
+The Owner cancelled the 180-day R2 answer archive approved on 2026-12-11: data with no lasting value is deleted once
+its purpose is done, not moved to R2. From 0030, `jobs/lifecycle.ts` `purgeSoloRuns` (which replaces
+`plan-lifecycle.ts`) deletes a run's plan and its `solo_answers` in one transaction, under the same conditions as
+above, with three changes:
+
+- an open report or support request protects the run for as long as it is open, not only for 90 days;
+- reports, support requests and holds take the cleanup lock in shared mode (0030 triggers), and the purge re-checks
+  every condition while holding it exclusively, so a dispute filed while the purge decides is always seen;
+- an ended classic run also drops the in-play keys of its engine state (`segment`, `levelMultTenths`,
+  `pendingLevelClear`); its history, stats and personal bests read none of them.
+
+Typed answer text is cleared after at most 7 days (was 30). The archive job, its writer and restore code and its
+configuration were removed; `ops.archive_batches` stays as the read-only record of any batches already written, and
+`OWNER_SETUP_REQUIRED.md` has the cleanup plan for that R2 prefix. Tests: `services/api/test/lifecycle.db.test.ts`.
