@@ -55,6 +55,7 @@ const hasDetail = (sql: AnySql, run: ReturnType<AnySql>) =>
 export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
   if (!runIds.length) return;
   const v30 = await aggregatesAvailable(tx);
+  const horizon = v30 ? await detailHorizon(tx) : null;
   const keep = (col: string) =>
     tx`${tx(col)} = CASE WHEN ${hasDetail(tx, tx`f.run_id`)} THEN EXCLUDED.${tx(col)} ELSE f.${tx(col)} END`;
   await tx`
@@ -140,6 +141,7 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
     JOIN content.prompt_versions pv ON pv.prompt_version_id = v.prompt_version_id
     LEFT JOIN game.solo_answers x ON x.run_id = q.run_id AND x.question_index = q.question_index
     WHERE q.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND q.opened_at IS NOT NULL
+      ${horizon ? tx`AND (r.started_at AT TIME ZONE ${TZ})::date >= ${horizon}::date` : tx``}
     ON CONFLICT (run_id, question_index) DO UPDATE SET
       answer_kind = EXCLUDED.answer_kind, option_id = EXCLUDED.option_id, is_correct = EXCLUDED.is_correct,
       elapsed_ms = EXCLUDED.elapsed_ms`;
@@ -174,6 +176,34 @@ export async function refreshDaily(tx: AnySql, keys: { day: string; topic_id: st
     JOIN unnest(${days}::date[], ${topics}::uuid[]) AS k(day, topic_id) ON k.day = f.day AND k.topic_id = f.topic_id
     WHERE NOT f.synthetic AND ${included(tx, 'f')}
     GROUP BY f.day, f.topic_id, f.answer_mode, f.difficulty, f.guest`;
+}
+
+/** Per-question detail (analytics.topic_answers) is kept this many Taipei days, then only the daily aggregate. */
+export const DETAIL_RETENTION_DAYS = 30;
+const DETAIL_JOB = 'topic_answers_detail';
+
+/**
+ * First Taipei day whose per-question detail is still complete. Days before it were aggregated into
+ * analytics.question_daily and their detail deleted, so they are never rebuilt from what little might remain.
+ */
+export async function detailHorizon(tx: AnySql): Promise<string> {
+  const [row] = await tx<{ horizon: string | null }[]>`
+    SELECT last_result->>'horizon' AS horizon FROM analytics.job_state WHERE name = ${DETAIL_JOB}`;
+  return row?.horizon ?? '1970-01-01';
+}
+
+/**
+ * Rebuilds the per-question daily aggregate of (day, topic) pairs whose detail is complete (migration 0030). A day
+ * before the horizon keeps its snapshot; a change to it goes in analytics.question_daily_corrections.
+ * Returns how many pairs were rebuilt and how many were left as they are.
+ */
+export async function refreshQuestionDaily(tx: AnySql, keys: { day: string; topic_id: string }[]) {
+  if (!keys.length || !(await aggregatesAvailable(tx))) return { rebuilt: 0, frozen: 0 };
+  const horizon = await detailHorizon(tx);
+  const open = keys.filter((k) => k.day >= horizon);
+  if (open.length)
+    await tx`SELECT analytics.rebuild_question_daily(${open.map((k) => k.day)}::date[], ${open.map((k) => k.topic_id)}::uuid[])`;
+  return { rebuilt: open.length, frozen: keys.length - open.length };
 }
 
 /** SQL fragment: the run and its player are not excluded. */
@@ -229,7 +259,9 @@ export async function ingestTopicRuns(sql: Sql, now: number, limit = BATCH_RUNS)
       LIMIT ${limit}`;
     const ids = [...new Set([...fresh, ...late, ...refunded].map((r) => r.run_id))];
     await buildFacts(tx, ids);
-    await refreshDaily(tx, await touchedKeys(tx, ids));
+    const keys = await touchedKeys(tx, ids);
+    await refreshDaily(tx, keys);
+    await refreshQuestionDaily(tx, keys);
     const full = fresh.length === limit;
     const last = fresh[fresh.length - 1];
     const next = full ? last!.finished_at : until.toISOString();
@@ -305,13 +337,108 @@ export async function reconcile(sql: Sql, fromDay: string, toDay: string, repair
         const topics = await tx<{ topic_id: string }[]>`
           SELECT DISTINCT topic_id FROM analytics.topic_daily WHERE day = ${b.day}::date
           UNION SELECT DISTINCT topic_id FROM analytics.topic_runs WHERE day = ${b.day}::date`;
-        await refreshDaily(
-          tx,
-          topics.map((t) => ({ day: b.day, topic_id: t.topic_id })),
-        );
+        const keys = topics.map((t) => ({ day: b.day, topic_id: t.topic_id }));
+        await refreshDaily(tx, keys);
+        await refreshQuestionDaily(tx, keys);
       }
     });
-  return { days: rows.length, mismatched: bad, repaired: repair ? bad.length : 0 };
+  const questionDaily = await checkQuestionDaily(sql, fromDay, toDay);
+  return { days: rows.length, mismatched: bad, repaired: repair ? bad.length : 0, questionDaily };
+}
+
+/**
+ * Consistency check of the per-question aggregate: per day, answers and correct answers in analytics.question_daily
+ * plus corrections must equal those of the included, non-cancelled run facts. A day with complete detail that differs
+ * is rebuilt; a day before the horizon is reported so the Owner can add a correction (for example an exclusion found
+ * after its detail was deleted).
+ */
+export async function checkQuestionDaily(sql: Sql, fromDay: string, toDay: string) {
+  if (!(await aggregatesAvailable(sql))) return { checked: 0, mismatched: [], rebuilt: 0 };
+  const cmp = () => sql<
+    { day: string; runs_answered: number; runs_correct: number; agg_answered: number; agg_correct: number }[]
+  >`
+    WITH runs AS (
+      SELECT f.day, COALESCE(sum(f.answered), 0)::int AS answered, COALESCE(sum(f.correct), 0)::int AS correct
+      FROM analytics.topic_runs f
+      WHERE f.day BETWEEN ${fromDay}::date AND ${toDay}::date AND f.outcome <> 'CANCELLED' AND ${included(sql, 'f')}
+      GROUP BY 1),
+    agg AS (
+      SELECT day, sum(answered)::int AS answered, sum(correct)::int AS correct FROM (
+        SELECT day, answered, correct FROM analytics.question_daily WHERE day BETWEEN ${fromDay}::date AND ${toDay}::date
+        UNION ALL
+        SELECT day, answered, correct FROM analytics.question_daily_corrections
+        WHERE day BETWEEN ${fromDay}::date AND ${toDay}::date) x
+      GROUP BY 1)
+    SELECT COALESCE(runs.day, agg.day)::text AS day, COALESCE(runs.answered, 0) AS runs_answered,
+      COALESCE(runs.correct, 0) AS runs_correct, COALESCE(agg.answered, 0) AS agg_answered,
+      COALESCE(agg.correct, 0) AS agg_correct
+    FROM runs FULL JOIN agg ON agg.day = runs.day
+    WHERE COALESCE(runs.answered, 0) <> COALESCE(agg.answered, 0) OR COALESCE(runs.correct, 0) <> COALESCE(agg.correct, 0)
+    ORDER BY 1`;
+  const first = await cmp();
+  const horizon = await detailHorizon(sql);
+  const open = first.filter((m) => m.day >= horizon).map((m) => m.day);
+  if (open.length)
+    await sql.begin(async (tx) => {
+      const keys = await tx<{ day: string; topic_id: string }[]>`
+        SELECT DISTINCT day::text AS day, topic_id FROM analytics.topic_runs WHERE day = ANY(${open}::date[])
+        UNION SELECT DISTINCT day::text, topic_id FROM analytics.question_daily WHERE day = ANY(${open}::date[])`;
+      await refreshQuestionDaily(tx, keys);
+    });
+  const mismatched = open.length ? await cmp() : first;
+  const days = (Date.parse(toDay) - Date.parse(fromDay)) / 86_400_000 + 1;
+  return { checked: days, mismatched, rebuilt: open.length };
+}
+
+/**
+ * Deletes per-question detail older than DETAIL_RETENTION_DAYS Taipei days (DBL-09), one day at a time, oldest first.
+ * The day's aggregate is rebuilt from its complete detail and the horizon moved past it in one transaction, before
+ * any of its detail is deleted; the deletion then runs in short batches and resumes on the next tick if cut off.
+ */
+export async function purgeTopicAnswers(sql: Sql, now: number, opts: { batch?: number; maxBatches?: number } = {}) {
+  if (!(await aggregatesAvailable(sql))) return { applied: false as const };
+  const batch = opts.batch ?? 5000;
+  let budget = opts.maxBatches ?? 20;
+  const cutoff = dayKey(now - DETAIL_RETENTION_DAYS * 86_400_000);
+  let daysAggregated = 0;
+  let removed = 0;
+  // 1. move the horizon to the cutoff, a day at a time, aggregating each day first
+  for (;;) {
+    const moved = await sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext('analytics.topic_runs'))`;
+      const horizon = await detailHorizon(tx);
+      if (horizon >= cutoff) return null;
+      const [next] = await tx<{ day: string | null }[]>`
+        SELECT min(day)::text AS day FROM analytics.topic_answers WHERE day >= ${horizon}::date AND day < ${cutoff}::date`;
+      const day = next?.day ?? null;
+      if (day) {
+        const keys = await tx<{ day: string; topic_id: string }[]>`
+          SELECT DISTINCT day::text AS day, topic_id FROM analytics.topic_answers WHERE day = ${day}::date`;
+        await tx`SELECT analytics.rebuild_question_daily(${keys.map((k) => k.day)}::date[], ${keys.map((k) => k.topic_id)}::uuid[])`;
+      }
+      // with no detail left before the cutoff, the horizon jumps straight to it
+      const to = day ? new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : cutoff;
+      await tx`
+        INSERT INTO analytics.job_state (name, cursor_at, updated_at, last_result)
+        VALUES (${DETAIL_JOB}, ${`${to}T00:00:00+08:00`}::timestamptz, now(), ${tx.json({ horizon: to })})
+        ON CONFLICT (name) DO UPDATE SET cursor_at = EXCLUDED.cursor_at, updated_at = now(),
+          last_result = EXCLUDED.last_result`;
+      return day;
+    });
+    if (moved === null) break;
+    if (moved) daysAggregated++;
+    if (--budget <= 0) break;
+  }
+  // 2. delete detail before the horizon in short batches
+  const horizon = await detailHorizon(sql);
+  while (budget-- > 0) {
+    const gone = await sql`
+      DELETE FROM analytics.topic_answers WHERE ctid = ANY(ARRAY(
+        SELECT ctid FROM analytics.topic_answers WHERE day < ${horizon}::date LIMIT ${batch}))`;
+    removed += gone.count;
+    if (gone.count < batch) break;
+  }
+  return { applied: true as const, horizon, daysAggregated, removed };
 }
 
 // ------------------------------------------------------------------------------------------------ exclusions
@@ -344,7 +471,16 @@ export async function setExclusion(
     SELECT DISTINCT day::text AS day, topic_id FROM analytics.topic_runs
     WHERE ${input.kind === 'USER' ? tx`user_id` : tx`run_id`} = ${input.target}::uuid`;
   await refreshDaily(tx, keys);
-  return { kind: input.kind, target: input.target, excluded: input.exclude, rollupKeys: keys.length };
+  // per-question aggregates of days whose detail is gone stay as they are: the nightly check reports them so the
+  // Owner can add a correction (analytics.question_daily_corrections)
+  const q = await refreshQuestionDaily(tx, keys);
+  return {
+    kind: input.kind,
+    target: input.target,
+    excluded: input.exclude,
+    rollupKeys: keys.length,
+    questionDaysFrozen: q.frozen,
+  };
 }
 
 // ------------------------------------------------------------------------------------------------ queries
@@ -375,8 +511,8 @@ const rate = (num: number, den: number, min: number): Rate => ({
 });
 const avg = (sum: number, n: number) => (n > 0 ? Math.round(sum / n) : null);
 
-/** WHERE fragment over analytics.topic_runs aliased f. */
-function runWhere(sql: AnySql, f: AnalyticsFilter) {
+/** WHERE fragment over analytics.topic_runs aliased f. v30: migration 0030 applied (prompt_types on the run). */
+function runWhere(sql: AnySql, f: AnalyticsFilter, v30: boolean) {
   return sql`f.day BETWEEN ${f.from}::date AND ${f.to}::date
     ${f.topicId ? sql`AND f.topic_id = ${f.topicId}::uuid` : sql``}
     ${f.answerMode ? sql`AND f.answer_mode = ${f.answerMode}` : sql``}
@@ -384,9 +520,36 @@ function runWhere(sql: AnySql, f: AnalyticsFilter) {
     ${f.releaseId ? sql`AND f.release_id = ${f.releaseId}` : sql``}
     ${f.audience === 'GUEST' ? sql`AND f.guest` : f.audience === 'REGISTERED' ? sql`AND NOT f.guest` : sql``}
     ${f.playerType === 'FIRST_TIME' ? sql`AND f.topic_attempt_no = 1` : f.playerType === 'RETURNING' ? sql`AND f.topic_attempt_no > 1` : sql``}
-    ${f.mediaType ? sql`AND EXISTS (SELECT 1 FROM analytics.topic_answers m WHERE m.run_id = f.run_id AND m.prompt_type = ${f.mediaType})` : sql``}
+    ${
+      !f.mediaType
+        ? sql``
+        : v30
+          ? sql`AND ${f.mediaType} = ANY(f.prompt_types)`
+          : sql`AND EXISTS (SELECT 1 FROM analytics.topic_answers m WHERE m.run_id = f.run_id AND m.prompt_type = ${f.mediaType})`
+    }
     ${f.includeSynthetic ? sql`` : sql`AND NOT f.synthetic`}
     AND ${included(sql, 'f')}`;
+}
+
+/**
+ * The per-question daily aggregate with its corrections (migration 0030), filtered like runWhere. Cancelled runs and
+ * exclusions were applied when each day was built. The media filter is per question here: the questions of that
+ * prompt type (runWhere keeps the runs that showed one).
+ */
+function questionDaily(sql: AnySql, f: AnalyticsFilter, topicIds: string[]) {
+  const cols = sql`day, topic_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic, variant_id,
+    question_id, question_version_id, prompt_type, shown, answered, correct, wrong, timeouts, passes, ms_sum, ms_n,
+    option_counts`;
+  return sql`(SELECT * FROM (SELECT ${cols} FROM analytics.question_daily
+                 UNION ALL SELECT ${cols} FROM analytics.question_daily_corrections) q
+    WHERE q.day BETWEEN ${f.from}::date AND ${f.to}::date AND q.topic_id = ANY(${topicIds}::uuid[])
+    ${f.answerMode ? sql`AND q.answer_mode = ${f.answerMode}` : sql``}
+    ${f.difficulty ? sql`AND q.difficulty = ${f.difficulty}` : sql``}
+    ${f.releaseId ? sql`AND q.release_id = ${f.releaseId}` : sql``}
+    ${f.audience === 'GUEST' ? sql`AND q.guest` : f.audience === 'REGISTERED' ? sql`AND NOT q.guest` : sql``}
+    ${f.playerType === 'FIRST_TIME' ? sql`AND q.first_attempt` : f.playerType === 'RETURNING' ? sql`AND NOT q.first_attempt` : sql``}
+    ${f.mediaType ? sql`AND q.prompt_type = ${f.mediaType}` : sql``}
+    ${f.includeSynthetic ? sql`` : sql`AND NOT q.synthetic`})`;
 }
 
 /** Longest range a person can ask for in one report; the snapshot's all-time window is built by the server. */
@@ -431,8 +594,9 @@ interface RunAgg {
 /** Topic metrics for a range, by topic and, through grouping sets, by answer mode and difficulty. */
 export async function topicMetrics(sql: AnySql, f: AnalyticsFilter) {
   checkFilter(f);
+  const v30 = await aggregatesAvailable(sql);
   const rows = await sql<RunAgg[]>`
-    WITH runs AS (SELECT f.* FROM analytics.topic_runs f WHERE ${runWhere(sql, f)})
+    WITH runs AS (SELECT f.* FROM analytics.topic_runs f WHERE ${runWhere(sql, f, v30)})
     SELECT r.topic_id, r.answer_mode, r.difficulty,
       count(DISTINCT r.user_id) FILTER (WHERE r.outcome <> 'CANCELLED')::int AS players,
       count(DISTINCT r.user_id) FILTER (WHERE r.outcome <> 'CANCELLED' AND r.topic_attempt_no = 1)::int AS first_time_players,
@@ -469,9 +633,9 @@ export async function topicMetrics(sql: AnySql, f: AnalyticsFilter) {
       JOIN content.releases rl ON rl.release_id = t.release_id
       WHERE t.topic_id = ANY(${topicIds}::uuid[]) ORDER BY t.topic_id, rl.seq DESC`,
     masteryCounts(sql, topicIds, f),
-    questionReports(sql, topicIds, f),
-    mediaAccuracy(sql, f, topicIds),
-    firstPassAttempts(sql, f),
+    questionReports(sql, topicIds, f, v30),
+    mediaAccuracy(sql, f, topicIds, v30),
+    firstPassAttempts(sql, f, v30),
   ]);
   const nameOf = new Map(names.map((n) => [n.topic_id, n]));
   return rows.map((r) => {
@@ -518,14 +682,14 @@ export async function topicMetrics(sql: AnySql, f: AnalyticsFilter) {
  * Average attempt number of each player's first pass of a tier (attempt numbers count all their earlier runs, also
  * those before the range). Only players whose first pass falls in the range are counted.
  */
-async function firstPassAttempts(sql: AnySql, f: AnalyticsFilter) {
+async function firstPassAttempts(sql: AnySql, f: AnalyticsFilter, v30: boolean) {
   const rows = await sql<
     { topic_id: string | null; answer_mode: string | null; difficulty: string | null; avg: string }[]
   >`
     WITH firsts AS (
       SELECT f.topic_id, f.answer_mode, f.difficulty, f.user_id, min(f.attempt_no) AS a
       FROM analytics.topic_runs f
-      WHERE f.passed AND ${runWhere(sql, f)}
+      WHERE f.passed AND ${runWhere(sql, f, v30)}
         AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs o WHERE o.user_id = f.user_id AND o.topic_id = f.topic_id
           AND o.answer_mode = f.answer_mode AND o.difficulty = f.difficulty AND o.passed AND o.day < ${f.from}::date)
       GROUP BY 1, 2, 3, 4)
@@ -552,10 +716,11 @@ async function masteryCounts(sql: AnySql, topicIds: string[], f: AnalyticsFilter
   return new Map(rows.map((r) => [`${r.topic_id}|${r.answer_mode ?? ''}`, r.n]));
 }
 
-async function questionReports(sql: AnySql, topicIds: string[], f: AnalyticsFilter) {
+async function questionReports(sql: AnySql, topicIds: string[], f: AnalyticsFilter, v30: boolean) {
   const rows = await sql<{ topic_id: string | null; n: number }[]>`
     SELECT q.topic_id, count(DISTINCT rp.report_id)::int AS n
-    FROM (SELECT DISTINCT topic_id, question_id, question_version_id FROM analytics.topic_answers
+    FROM (SELECT DISTINCT topic_id, question_id, question_version_id
+          FROM ${v30 ? sql`analytics.question_daily` : sql`analytics.topic_answers`}
           WHERE topic_id = ANY(${topicIds}::uuid[])) q
     JOIN game.reports rp ON rp.target_type = 'QUESTION'
       AND rp.target_id IN (q.question_id::text, q.question_version_id::text)
@@ -564,14 +729,21 @@ async function questionReports(sql: AnySql, topicIds: string[], f: AnalyticsFilt
   return new Map(rows.map((r) => [r.topic_id ?? 'ALL', r.n]));
 }
 
-async function mediaAccuracy(sql: AnySql, f: AnalyticsFilter, topicIds: string[]) {
-  const rows = await sql<
-    { topic_id: string | null; answer_mode: string | null; difficulty: string | null; n: number; c: number }[]
-  >`
+async function mediaAccuracy(sql: AnySql, f: AnalyticsFilter, topicIds: string[], v30: boolean) {
+  type Row = { topic_id: string | null; answer_mode: string | null; difficulty: string | null; n: number; c: number };
+  const rows = v30
+    ? await sql<Row[]>`
+    SELECT a.topic_id, a.answer_mode, a.difficulty, COALESCE(sum(a.answered), 0)::int AS n,
+      COALESCE(sum(a.correct), 0)::int AS c
+    FROM ${questionDaily(sql, f, topicIds)} a
+    WHERE a.prompt_type IN ('IMAGE', 'IMAGE_TEXT')
+    GROUP BY GROUPING SETS ((), (a.topic_id), (a.topic_id, a.answer_mode), (a.topic_id, a.difficulty),
+                            (a.topic_id, a.answer_mode, a.difficulty))`
+    : await sql<Row[]>`
     SELECT a.topic_id, a.answer_mode, a.difficulty, count(*)::int AS n, count(*) FILTER (WHERE a.is_correct)::int AS c
     FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
     WHERE a.topic_id = ANY(${topicIds}::uuid[]) AND a.prompt_type IN ('IMAGE', 'IMAGE_TEXT') AND a.answer_kind IS NOT NULL
-      AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+      AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f, false)}
     GROUP BY GROUPING SETS ((), (a.topic_id), (a.topic_id, a.answer_mode), (a.topic_id, a.difficulty),
                             (a.topic_id, a.answer_mode, a.difficulty))`;
   return new Map(
@@ -582,6 +754,7 @@ async function mediaAccuracy(sql: AnySql, f: AnalyticsFilter, topicIds: string[]
 /** Runs and exact distinct players per day, ISO week (Monday) or month, Asia/Taipei. */
 export async function topicTrend(sql: AnySql, f: AnalyticsFilter, period: 'day' | 'week' | 'month', byTopic = false) {
   checkFilter(f);
+  const v30 = await aggregatesAvailable(sql);
   const unit = { day: 'day', week: 'week', month: 'month' }[period];
   const rows = await sql<
     {
@@ -600,7 +773,7 @@ export async function topicTrend(sql: AnySql, f: AnalyticsFilter, period: 'day' 
       count(*) FILTER (WHERE f.outcome = 'COMPLETED')::int AS completed,
       count(*) FILTER (WHERE f.passed)::int AS passed,
       COALESCE(sum(f.credits_spent), 0)::text AS credits
-    FROM analytics.topic_runs f WHERE ${runWhere(sql, f)}
+    FROM analytics.topic_runs f WHERE ${runWhere(sql, f, v30)}
     GROUP BY 1, 2 ORDER BY 1, 2`;
   return rows.map(({ topic_id, ...r }) => ({
     ...r,
@@ -621,27 +794,45 @@ export type QuestionFlag =
 /** Per question version in one topic: exposure, answers, accuracy, timing, option spread, reports, review date. */
 export async function questionMetrics(sql: AnySql, f: AnalyticsFilter & { topicId: string }) {
   checkFilter(f);
-  const rows = await sql<
-    {
-      question_id: string;
-      question_version_id: string;
-      variant_id: string;
-      answer_mode: string;
-      difficulty: string;
-      prompt_type: string;
-      shown: number;
-      answered: number;
-      correct: number;
-      wrong: number;
-      timeouts: number;
-      passes: number;
-      ms_sum: string;
-      ms_n: number;
-      correct_option: string | null;
-      verified_at: Date | null;
-      reports: number;
-    }[]
-  >`
+  const v30 = await aggregatesAvailable(sql);
+  type Row = {
+    question_id: string;
+    question_version_id: string;
+    variant_id: string;
+    answer_mode: string;
+    difficulty: string;
+    prompt_type: string;
+    shown: number;
+    answered: number;
+    correct: number;
+    wrong: number;
+    timeouts: number;
+    passes: number;
+    ms_sum: string;
+    ms_n: number;
+    correct_option: string | null;
+    verified_at: Date | null;
+    reports: number;
+  };
+  const lookups = (v: ReturnType<AnySql>, qv: ReturnType<AnySql>, q: ReturnType<AnySql>) => sql`
+      (SELECT vo.option_id FROM content.variant_options vo WHERE vo.variant_id = ${v} AND vo.is_correct) AS correct_option,
+      (SELECT x.verified_at FROM content.question_versions x WHERE x.question_version_id = ${qv}) AS verified_at,
+      (SELECT count(*)::int FROM game.reports rp WHERE rp.target_type = 'QUESTION'
+         AND rp.target_id IN (${q}::text, ${qv}::text)
+         AND (rp.created_at AT TIME ZONE ${TZ})::date BETWEEN ${f.from}::date AND ${f.to}::date) AS reports`;
+  // From 0030 the per-question report reads the daily aggregate (DBL-09: detail is deleted after 30 days)
+  const rows = v30
+    ? await sql<Row[]>`
+    SELECT a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type,
+      sum(a.shown)::int AS shown, sum(a.answered)::int AS answered, sum(a.correct)::int AS correct,
+      sum(a.wrong)::int AS wrong, sum(a.timeouts)::int AS timeouts, sum(a.passes)::int AS passes,
+      sum(a.ms_sum)::text AS ms_sum, sum(a.ms_n)::int AS ms_n,
+      ${lookups(sql`a.variant_id`, sql`a.question_version_id`, sql`a.question_id`)}
+    FROM ${questionDaily(sql, f, [f.topicId])} a
+    GROUP BY a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type
+    HAVING sum(a.shown) <> 0 OR sum(a.answered) <> 0
+    ORDER BY sum(a.shown) DESC, a.question_id`
+    : await sql<Row[]>`
     SELECT a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type,
       count(*)::int AS shown,
       count(a.answer_kind)::int AS answered,
@@ -651,20 +842,21 @@ export async function questionMetrics(sql: AnySql, f: AnalyticsFilter & { topicI
       count(*) FILTER (WHERE a.answer_kind = 'PASS')::int AS passes,
       COALESCE(sum(a.elapsed_ms) FILTER (WHERE a.answer_kind IN ('OPTION', 'TEXT')), 0)::text AS ms_sum,
       count(a.elapsed_ms) FILTER (WHERE a.answer_kind IN ('OPTION', 'TEXT'))::int AS ms_n,
-      (SELECT vo.option_id FROM content.variant_options vo WHERE vo.variant_id = a.variant_id AND vo.is_correct) AS correct_option,
-      (SELECT qv.verified_at FROM content.question_versions qv WHERE qv.question_version_id = a.question_version_id) AS verified_at,
-      (SELECT count(*)::int FROM game.reports rp WHERE rp.target_type = 'QUESTION'
-         AND rp.target_id IN (a.question_id::text, a.question_version_id::text)
-         AND (rp.created_at AT TIME ZONE ${TZ})::date BETWEEN ${f.from}::date AND ${f.to}::date) AS reports
+      ${lookups(sql`a.variant_id`, sql`a.question_version_id`, sql`a.question_id`)}
     FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
-    WHERE a.topic_id = ${f.topicId}::uuid AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+    WHERE a.topic_id = ${f.topicId}::uuid AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f, false)}
       ${f.mediaType ? sql`AND a.prompt_type = ${f.mediaType}` : sql``}
     GROUP BY a.question_id, a.question_version_id, a.variant_id, a.answer_mode, a.difficulty, a.prompt_type
     ORDER BY count(*) DESC, a.question_id`;
-  const picks = await sql<{ variant_id: string; option_id: string; n: number }[]>`
+  const picks = v30
+    ? await sql<{ variant_id: string; option_id: string; n: number }[]>`
+    SELECT a.variant_id, o.key AS option_id, sum(o.value::int)::int AS n
+    FROM ${questionDaily(sql, f, [f.topicId])} a, jsonb_each_text(a.option_counts) o
+    GROUP BY 1, 2 HAVING sum(o.value::int) <> 0`
+    : await sql<{ variant_id: string; option_id: string; n: number }[]>`
     SELECT a.variant_id, a.option_id, count(*)::int AS n
     FROM analytics.topic_answers a JOIN analytics.topic_runs f ON f.run_id = a.run_id
-    WHERE a.topic_id = ${f.topicId}::uuid AND a.option_id IS NOT NULL AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f)}
+    WHERE a.topic_id = ${f.topicId}::uuid AND a.option_id IS NOT NULL AND f.outcome <> 'CANCELLED' AND ${runWhere(sql, f, false)}
       ${f.mediaType ? sql`AND a.prompt_type = ${f.mediaType}` : sql``}
     GROUP BY 1, 2`;
   const optionsOf = new Map<string, Record<string, number>>();

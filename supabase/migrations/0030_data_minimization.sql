@@ -208,6 +208,71 @@ ALTER TABLE analytics.question_daily_corrections FORCE ROW LEVEL SECURITY;
 CREATE POLICY api_read ON analytics.question_daily_corrections FOR SELECT TO ka_api USING (true);
 GRANT SELECT ON analytics.question_daily_corrections TO ka_api;
 
+-- Rebuilds the aggregate of the given (day, topic) pairs from analytics.topic_answers, in place. The API calls it only
+-- for days whose detail is still complete (services/api/src/services/analytics.ts refreshQuestionDaily), so a day
+-- whose detail is gone keeps its snapshot. Same rules as the rest of the analytics: cancelled runs and excluded runs
+-- and players are left out; first_attempt is the player's first run of the topic (topic_attempt_no = 1).
+CREATE FUNCTION analytics.rebuild_question_daily(p_days date[], p_topics uuid[]) RETURNS integer
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_rows integer;
+BEGIN
+  DELETE FROM analytics.question_daily d USING unnest(p_days, p_topics) AS k(day, topic_id)
+  WHERE d.day = k.day AND d.topic_id = k.topic_id;
+  WITH src AS (
+    SELECT a.day, a.topic_id, a.answer_mode, a.difficulty, f.release_id, f.guest,
+      (f.topic_attempt_no = 1) AS first_attempt, f.synthetic, a.variant_id, a.question_id, a.question_version_id,
+      a.prompt_type, a.answer_kind, a.option_id, a.is_correct, a.elapsed_ms
+    FROM analytics.topic_answers a
+    JOIN analytics.topic_runs f ON f.run_id = a.run_id
+    JOIN (SELECT DISTINCT * FROM unnest(p_days, p_topics)) AS k(day, topic_id) ON k.day = a.day AND k.topic_id = a.topic_id
+    WHERE f.outcome <> 'CANCELLED'
+      AND NOT EXISTS (SELECT 1 FROM analytics.exclusions e WHERE e.revoked_at IS NULL
+        AND ((e.kind = 'USER' AND e.target = f.user_id) OR (e.kind = 'RUN' AND e.target = f.run_id)))),
+  counts AS (
+    SELECT day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic,
+      min(question_id::text)::uuid AS question_id, min(question_version_id::text)::uuid AS question_version_id,
+      min(prompt_type) AS prompt_type,
+      count(*)::int AS shown,
+      count(answer_kind)::int AS answered,
+      count(*) FILTER (WHERE is_correct AND answer_kind IS NOT NULL)::int AS correct,
+      count(*) FILTER (WHERE answer_kind IN ('OPTION', 'TEXT') AND NOT is_correct)::int AS wrong,
+      count(*) FILTER (WHERE answer_kind = 'TIMEOUT')::int AS timeouts,
+      count(*) FILTER (WHERE answer_kind = 'PASS')::int AS passes,
+      COALESCE(sum(elapsed_ms) FILTER (WHERE answer_kind IN ('OPTION', 'TEXT')), 0)::bigint AS ms_sum,
+      count(elapsed_ms) FILTER (WHERE answer_kind IN ('OPTION', 'TEXT'))::int AS ms_n
+    FROM src GROUP BY day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic),
+  picks AS (
+    SELECT day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic,
+      jsonb_object_agg(option_id, n) AS option_counts
+    FROM (SELECT day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic,
+            option_id, count(*)::int AS n
+          FROM src WHERE option_id IS NOT NULL
+          GROUP BY day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic,
+            option_id) o
+    GROUP BY day, topic_id, variant_id, answer_mode, difficulty, release_id, guest, first_attempt, synthetic)
+  INSERT INTO analytics.question_daily (day, topic_id, answer_mode, difficulty, release_id, guest, first_attempt,
+    synthetic, variant_id, question_id, question_version_id, prompt_type, shown, answered, correct, wrong, timeouts,
+    passes, ms_sum, ms_n, option_counts)
+  SELECT c.day, c.topic_id, c.answer_mode, c.difficulty, c.release_id, c.guest, c.first_attempt, c.synthetic,
+    c.variant_id, c.question_id, c.question_version_id, c.prompt_type, c.shown, c.answered, c.correct, c.wrong,
+    c.timeouts, c.passes, c.ms_sum, c.ms_n, COALESCE(p.option_counts, '{}'::jsonb)
+  FROM counts c LEFT JOIN picks p USING (day, topic_id, variant_id, answer_mode, difficulty, release_id, guest,
+    first_attempt, synthetic);
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  RETURN v_rows;
+END $$;
+REVOKE ALL ON FUNCTION analytics.rebuild_question_daily(date[], uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION analytics.rebuild_question_daily(date[], uuid[]) TO ka_api;
+
+-- Build the aggregate for every day that has detail today, so reports switch to it with nothing missing.
+SELECT analytics.rebuild_question_daily(array_agg(day), array_agg(topic_id))
+FROM (SELECT DISTINCT day, topic_id FROM analytics.topic_answers) k;
+
+-- Where the per-question detail is complete from: days before it were aggregated and their detail deleted.
+INSERT INTO analytics.job_state (name, cursor_at, last_result)
+VALUES ('topic_answers_detail', '1970-01-01 00:00:00+00', '{"horizon": "1970-01-01"}'::jsonb)
+ON CONFLICT (name) DO NOTHING;
+
 -- 7. The answer archive writer is removed (Owner 2026-12-12: no R2 archive). The record of any batch written before
 -- stays as history and becomes read-only for the runtime role.
 REVOKE INSERT, UPDATE ON ops.archive_batches FROM ka_api;

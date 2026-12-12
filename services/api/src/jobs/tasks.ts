@@ -8,7 +8,7 @@ import { dayKey } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
-import { reconcile, runAnalyticsJob } from '../services/analytics';
+import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
@@ -359,7 +359,11 @@ export async function runScheduled(
     ['projectionResync', () => runResyncs(sql, now)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
-      ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])
+      ? ([
+          ['analytics', () => runAnalyticsJob(sql, now)],
+          // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
+          ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
+        ] as [string, () => Promise<unknown>][])
       : []),
     ...(reconcileDue(now)
       ? ([['analyticsReconcile', () => reconcile(sql, dayKey(now - 3 * DAY), dayKey(now - DAY))]] as [
