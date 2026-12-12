@@ -192,7 +192,7 @@ export function publicConfig(c: GameConfig, version: string) {
     modeEnabled: c.global.modeEnabled,
     answerModeAvailability: c.global.answerModeAvailability,
     flags: { ...c.flags },
-    resources: c.resources,
+    resources: rebrandResources(c.resources),
     ui: c.ui,
     presentation: c.presentation,
     copy: c.copy,
@@ -251,6 +251,21 @@ export function publicConfig(c: GameConfig, version: string) {
           adFreeTicketsPerDay: c.shop.clubPass.adFreeTicketsPerDay,
         }
       : null,
+    /** store page (破冰首儲包, 月卡, 汪鑽 packs): which products carry extras, and which pack is marked recommended */
+    storeProducts: {
+      products: c.shop.products
+        .filter((p) => (p.kind === 'STARTER' ? c.flags.starterPack : c.flags.clubPass))
+        .map((p) => ({
+          productId: p.productId,
+          kind: p.kind,
+          label: p.label,
+          credits: p.credits,
+          itemIds: p.itemIds,
+          passDays: p.passDays,
+          purchaseLimit: p.purchaseLimit,
+        })),
+      recommendedProductIds: c.shop.recommendedProductIds,
+    },
     rewards: {
       dailyChests: c.rewards.dailyChests,
       dailyChestCoins: c.rewards.dailyChestCoins,
@@ -266,3 +281,28 @@ export function publicConfig(c: GameConfig, version: string) {
   };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;
+
+/**
+ * 2026Q4 rebrand: a release published before it (or a Directus `resources` row still holding the old wording) must not
+ * show old and new names side by side. Only the exact old default names and icon ids are replaced; any other custom
+ * name an operator chose is kept. Internal keys (play_credit / coins / gems) never change.
+ */
+export const LEGACY_RESOURCE_NAMES: Readonly<Record<string, string>> = {
+  愛的小手: '靈感',
+  好寶寶貼紙: '柯基幣',
+  滿分考卷: '汪鑽',
+};
+export const LEGACY_ICON_IDS: Readonly<Record<string, string>> = {
+  'hand-high-five': 'spark',
+  'sticker-star': 'corgi-coin',
+  'exam-100': 'woof-gem',
+};
+export function rebrandResources<
+  T extends { displayNames: Record<string, string>; iconIds: Record<string, string> },
+>(r: T): T {
+  const names = Object.fromEntries(
+    Object.entries(r.displayNames).map(([k, v]) => [k, LEGACY_RESOURCE_NAMES[v] ?? v]),
+  );
+  const icons = Object.fromEntries(Object.entries(r.iconIds).map(([k, v]) => [k, LEGACY_ICON_IDS[v] ?? v]));
+  return { ...r, displayNames: names, iconIds: icons };
+}

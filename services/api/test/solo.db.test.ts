@@ -5,6 +5,7 @@
 import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDeletions, pruneEphemeral, TYPED_ANSWER_RETENTION_DAYS } from '../src/jobs/tasks';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { awardCheckpoint } from '../src/services/rewards';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -13,7 +14,12 @@ let topicId: string;
 
 beforeAll(async () => {
   h = await setup('solo');
-  const r = await publishSynthetic(h, { releaseId: 'r-solo-1', seq: 1 });
+  // level-up 靈感 (+3) is covered in liveops.db.test.ts; off here so the refill arithmetic below stays exact
+  const r = await publishSynthetic(h, {
+    releaseId: 'r-solo-1',
+    seq: 1,
+    config: { ...TEST_CONFIG_LAYER, credits: { levelUpGrant: 0 } } as never,
+  });
   topicId = r.manifest.topics[0]!.topicId;
 });
 afterAll(async () => h?.close());
@@ -58,11 +64,11 @@ async function answer(tok: string, run: { runId: string; revision: number }, cor
 }
 
 describe('solo classic', () => {
-  it('creates a profile with 5 free credits and no answers in payloads', async () => {
+  it('creates a profile with 20 靈感 (credit-v2) and no answers in payloads', async () => {
     const tok = await token(h, uid());
     const me = await call(h, 'GET', '/v1/me', { token: tok });
     expect(me.status).toBe(200);
-    expect(me.body.data.credits.free).toBe(5);
+    expect(me.body.data.credits.free).toBe(20);
     expect(me.body.data.wallet).toEqual({ coins: 0, gems: 0, coinsDebt: 0, gemsDebt: 0 });
   });
 
@@ -90,7 +96,7 @@ describe('solo classic', () => {
     const conflict = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: uid() }, idem: key });
     expect(conflict.body.error?.code).toBe('IDEMPOTENCY_CONFLICT');
     const credits = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(credits.body.data.free).toBe(4);
+    expect(credits.body.data.free).toBe(19);
 
     let run = r1.body.data.run;
     for (let i = 0; i < 5; i++) {
@@ -202,7 +208,8 @@ describe('solo classic', () => {
     const c = await call(h, 'POST', `/v1/solo/runs/${run.runId}/cancel`, { token: tok, body: {}, idem: idemKey('c') });
     expect(c.status, JSON.stringify(c.body.error)).toBe(200);
     const after = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(after.body.data.free).toBe(before.body.data.free + 1);
+    // above the natural cap (start grant 20) the refunded credit goes to the reserve: nothing is lost
+    expect(after.body.data.free + after.body.data.reserve).toBe(before.body.data.free + before.body.data.reserve + 1);
   });
 
   it('a pool shortage between quote and start charges nothing and leaves no run (T03-V13-01)', async () => {

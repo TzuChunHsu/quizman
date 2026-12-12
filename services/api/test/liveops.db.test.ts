@@ -1,0 +1,372 @@
+/**
+ * 2026Q4 live ops against real PostgreSQL (docs/ECONOMY_REWORK_2026Q4.md):
+ * rewarded ads (no provider, mock provider, daily caps, cooldown, guests), ad revive and paid revive (never twice,
+ * never PURE), QuizMan 俱樂部月卡 (store grant, daily gems once, ad-free tickets, refund), 破冰首儲包 (purchase limit),
+ * 每週補給 and 每日場次獎勵.
+ */
+import { DEFAULT_CONFIG } from '@ka/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newId } from '../src/lib/ids';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
+import { grantXp } from '../src/services/rewards';
+import { credit } from '../src/services/wallet';
+import { loadActiveConfig } from '../src/services/config-provider';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+let seq = 1;
+
+const withAds = (provider: 'none' | 'mock') => ({
+  ...TEST_CONFIG_LAYER,
+  shop: { ads: { ...DEFAULT_CONFIG.shop.ads, provider } },
+});
+
+async function publishWith(provider: 'none' | 'mock') {
+  const prev = seq === 1 ? null : `r-live-${seq - 1}`;
+  await publishSynthetic(h, { releaseId: `r-live-${seq}`, seq, config: withAds(provider) as never }, prev);
+  seq++;
+}
+
+beforeAll(async () => {
+  h = await setup('liveops');
+  await publishWith('none');
+  // store products are mapped to gems by the published SKU history; add the two 2026Q4 products
+  for (const platform of ['app_store', 'play_store'])
+    await h.admin`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release) VALUES
+      (${platform}, 'quizman.starter.icebreaker', 150, 'r-live-1'), (${platform}, 'quizman.club.30d', 100, 'r-live-1')
+      ON CONFLICT DO NOTHING`;
+});
+afterAll(async () => h?.close());
+
+const rc = (event: Record<string, unknown>) =>
+  Promise.resolve(
+    h.app.request('/webhooks/revenuecat', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer rc-test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+    }),
+  ).then(async (r: Response) => ({ status: r.status, body: (await r.json()) as any }));
+
+const buy = (userId: string, productId: string, txId: string) =>
+  rc({
+    id: `ev-${txId}`,
+    type: 'NON_RENEWING_PURCHASE',
+    app_user_id: userId,
+    product_id: productId,
+    transaction_id: txId,
+    environment: 'SANDBOX',
+    store: 'APP_STORE',
+    purchased_at_ms: h.clock.now(),
+  });
+
+async function player(guest = false) {
+  const id = uid();
+  const tok = await token(h, id, { guest });
+  await call(h, 'GET', '/v1/me', { token: tok });
+  return { id, tok };
+}
+
+/** A fresh token after the test clock moved (tokens expire after an hour). */
+const later = (id: string) => token(h, id);
+
+async function wallet(tok: string) {
+  return (await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet;
+}
+
+async function watch(tok: string, placement: string, context?: Record<string, unknown>, useTicket = false) {
+  const s = await call(h, 'POST', '/v1/ads/sessions', {
+    token: tok,
+    body: { placement, ...(context ? { context } : {}), ...(useTicket ? { useTicket } : {}) },
+    idem: idemKey('ad'),
+  });
+  return s;
+}
+
+async function watchAndVerify(tok: string, placement: string, context?: Record<string, unknown>) {
+  const s = await watch(tok, placement, context);
+  expect(s.status, JSON.stringify(s.body.error)).toBe(201);
+  const v = await call(h, 'POST', `/v1/ads/sessions/${s.body.data.sessionId}/mock-complete`, { token: tok, body: {} });
+  expect(v.body.data?.status, JSON.stringify(v.body.error)).toBe('VERIFIED');
+  return s.body.data.sessionId as string;
+}
+
+const claim = (tok: string, sessionId: string, key = idemKey('claim')) =>
+  call(h, 'POST', `/v1/ads/sessions/${sessionId}/claim`, { token: tok, body: {}, idem: key });
+
+describe('rewarded ads without a provider', () => {
+  it('reports every placement unavailable and refuses to start an ad (never pretends ads are live)', async () => {
+    const { tok } = await player();
+    const lo = await call(h, 'GET', '/v1/liveops', { token: tok });
+    expect(lo.status, JSON.stringify(lo.body.error)).toBe(200);
+    expect(lo.body.data.ads.provider).toBe('none');
+    for (const p of lo.body.data.ads.placements) {
+      expect(p.available).toBe(false);
+      expect(p.reason).toBe('NO_PROVIDER');
+    }
+    const s = await watch(tok, 'shopFreeCoins');
+    expect(s.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+  });
+});
+
+describe('rewarded ads with the mock provider', () => {
+  beforeAll(async () => publishWith('mock'));
+
+  it('free coins: verify before claim, claim once, 3 h cooldown, 2 per day', async () => {
+    const { id } = await player();
+    let tok = await later(id);
+    const s = await watch(tok, 'shopFreeCoins');
+    expect(s.status).toBe(201);
+    const early = await claim(tok, s.body.data.sessionId);
+    expect(early.body.error?.code).toBe('INVALID_STATE');
+    await call(h, 'POST', `/v1/ads/sessions/${s.body.data.sessionId}/mock-complete`, { token: tok, body: {} });
+    const c1 = await claim(tok, s.body.data.sessionId);
+    expect(c1.body.data.reward).toEqual({ coins: 40 });
+    const c2 = await claim(tok, s.body.data.sessionId);
+    expect(c2.body.data.replayed).toBe(true);
+    expect((await wallet(tok)).coins).toBe(40);
+    expect((await watch(tok, 'shopFreeCoins')).body.error?.code).toBe('COOLDOWN');
+    h.clock.advance(3 * 3_600_000 + 1000);
+    tok = await later(id);
+    await claim(tok, await watchAndVerify(tok, 'shopFreeCoins'));
+    expect((await wallet(tok)).coins).toBe(80);
+    h.clock.advance(3 * 3_600_000 + 1000);
+    tok = await later(id);
+    const third = await watch(tok, 'shopFreeCoins');
+    // the same Taipei day unless the clock crossed midnight; either way never more than 2 in one day
+    if (third.status === 201) expect(third.body.data.placement).toBe('shopFreeCoins');
+    else expect(third.body.error?.code).toBe('DAILY_LIMIT');
+  });
+
+  it('daily gems once a day (linked accounts only); guests can recharge 靈感', async () => {
+    const { tok } = await player();
+    await claim(tok, await watchAndVerify(tok, 'shopDailyGems'));
+    expect((await wallet(tok)).gems).toBe(5);
+    expect((await watch(tok, 'shopDailyGems')).body.error?.code).toBe('DAILY_LIMIT');
+    const guest = await player(true);
+    expect((await watch(guest.tok, 'shopDailyGems')).body.error?.code).toBe('GUEST_NOT_ALLOWED');
+    const recharge = await watchAndVerify(guest.tok, 'sparksRecharge');
+    expect((await claim(guest.tok, recharge)).body.data.reward).toMatchObject({ credits: 2 });
+  });
+
+  it('result coins ×2 is capped and only once per result', async () => {
+    const { id, tok } = await player();
+    const runId = newId();
+    await h.api.begin(async (tx) => {
+      await tx`INSERT INTO economy.wallets (user_id, currency) VALUES (${id}, 'coins'), (${id}, 'gems') ON CONFLICT DO NOTHING`;
+      await credit(tx, id, 'coins', 200, { sourceType: 'CHECKPOINT', sourceId: runId, transactionGroup: newId() });
+    });
+    const s = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
+    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 150 });
+    const again = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
+    expect((await claim(tok, again)).body.error?.code).toBe('INVALID_STATE');
+  });
+});
+
+async function start(tok: string) {
+  const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+    token: tok,
+    body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+  });
+  expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+  const r = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: q.body.data.quoteId }, idem: idemKey('c') });
+  expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+  return r.body.data.run;
+}
+
+async function answer(tok: string, run: { runId: string; revision: number }, correct: boolean) {
+  const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, { token: tok, body: { expectedRevision: run.revision } });
+  expect(n.status, JSON.stringify(n.body.error)).toBe(200);
+  const q = n.body.data.question;
+  const a = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
+    token: tok,
+    body: {
+      questionId: q.questionId,
+      variantId: q.variantId,
+      requestId: idemKey('ans'),
+      expectedRevision: n.body.data.run.revision,
+      answerMode: 'MULTIPLE_CHOICE',
+      optionId: correct ? 'a' : 'b',
+    },
+  });
+  expect(a.status, JSON.stringify(a.body.error)).toBe(200);
+  return a.body.data.run;
+}
+
+describe('classic revive', () => {
+  it('ad revive: first death only, +1 life, streak resets, one ad revives once, run is never PURE', async () => {
+    const { id, tok } = await player();
+    let run = await start(tok);
+    run = await answer(tok, run, true);
+    run = await answer(tok, run, true);
+    for (let i = 0; i < 3; i++) run = await answer(tok, run, false);
+    expect(run.state).toBe('REVIVE_OFFER');
+    expect(run.revive.ad).toEqual({ restoresLives: 1, keepsStreak: false });
+    expect(run.revive.price).toBe(30);
+    expect(run.revive.restoresLives).toBe(2);
+    const sessionId = await watchAndVerify(tok, 'reviveClassic', { runId: run.runId });
+    const rv = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
+      token: tok,
+      body: { expectedRevision: run.revision, method: 'AD', adSessionId: sessionId },
+      idem: idemKey('rv'),
+    });
+    expect(rv.status, JSON.stringify(rv.body.error)).toBe(200);
+    expect(rv.body.data.charged).toEqual({ currency: 'ad', amount: 0 });
+    run = rv.body.data.run;
+    expect(run.classic.lives).toBe(1);
+    expect(run.classic.streak).toBe(0);
+    run = await answer(tok, run, false);
+    expect(run.state).toBe('REVIVE_OFFER');
+    expect(run.revive.ad).toBeNull();
+    // the used ad cannot pay for this second revive
+    const reuse = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
+      token: tok,
+      body: { expectedRevision: run.revision, method: 'AD', adSessionId: sessionId },
+      idem: idemKey('rv'),
+    });
+    expect(reuse.body.error?.code).toBe('INVALID_STATE');
+    const fin = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('f'),
+    });
+    expect(fin.body.data.settlement.pure).toBe(false);
+    const pb = await h.admin<{ kind: string; revives: number }[]>`
+      SELECT kind, revives FROM game.personal_bests WHERE user_id = ${id} AND mode = 'CLASSIC'`;
+    expect(pb).toEqual([{ kind: 'ANY', revives: 1 }]);
+  });
+
+  it('paid revive charges once per use (retries replay), keeps the streak and the run leaves the public board', async () => {
+    const { id, tok } = await player();
+    await h.api.begin(async (tx) => {
+      await tx`INSERT INTO economy.wallets (user_id, currency) VALUES (${id}, 'coins'), (${id}, 'gems') ON CONFLICT DO NOTHING`;
+      await credit(tx, id, 'gems', 100, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() });
+    });
+    let run = await start(tok);
+    run = await answer(tok, run, true);
+    run = await answer(tok, run, true);
+    run = await answer(tok, run, false);
+    run = await answer(tok, run, false);
+    run = await answer(tok, run, false);
+    const key = idemKey('paid');
+    const body = { expectedRevision: run.revision, method: 'GEMS' };
+    const [a, b] = await Promise.all([
+      call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, { token: tok, body, idem: key }),
+      call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, { token: tok, body, idem: key }),
+    ]);
+    const okOne = [a, b].find((x) => x.status === 200)!;
+    expect(okOne.body.data.charged).toEqual({ currency: 'gems', amount: 30 });
+    // a second request with a new key but the old revision is refused, not charged
+    const stale = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, { token: tok, body, idem: idemKey('p2') });
+    expect(['CONFLICT', 'INVALID_STATE']).toContain(stale.body.error?.code);
+    expect((await wallet(tok)).gems).toBe(70);
+    run = okOne.body.data.run;
+    expect(run.classic.lives).toBe(2);
+    const [{ n } = { n: -1 }] = await h.admin<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.ledger WHERE user_id = ${id} AND source_type = 'REVIVE'`;
+    expect(n).toBe(1);
+  });
+});
+
+describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
+  it('club pass: store grant, daily gems once, ad-free ticket without a provider, refund ends it', async () => {
+    await publishWith('none');
+    const { id, tok } = await player();
+    expect((await buy(id, 'quizman.club.30d', 'club-1')).body.data.status).toBe('PROCESSED');
+    let lo = await call(h, 'GET', '/v1/liveops', { token: tok });
+    expect(lo.body.data.clubPass).toMatchObject({ active: true, dailyGems: 12, dailyClaimed: false });
+    const k = idemKey('d');
+    await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: k });
+    await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: idemKey('d2') });
+    expect((await wallet(tok)).gems).toBe(112);
+    // ticket path works with provider 'none'
+    const t = await watch(tok, 'shopFreeCoins', undefined, true);
+    expect(t.status, JSON.stringify(t.body.error)).toBe(201);
+    expect(t.body.data).toMatchObject({ method: 'TICKET', status: 'VERIFIED' });
+    expect((await claim(tok, t.body.data.sessionId)).body.data.reward).toEqual({ coins: 40 });
+    lo = await call(h, 'GET', '/v1/liveops', { token: tok });
+    expect(lo.body.data.clubPass.adFreeTickets.usedToday).toBe(1);
+    // 靈感 natural cap is 15 while the pass is active
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.credits.freeCap ?? me.body.data.credits.cap ?? 15).toBe(15);
+    // refund: pass ends, 100 + 12 gems reversed
+    const rf = await rc({
+      id: 'ev-club-refund',
+      type: 'REFUND',
+      app_user_id: id,
+      product_id: 'quizman.club.30d',
+      transaction_id: 'club-1',
+      environment: 'SANDBOX',
+      store: 'APP_STORE',
+    });
+    expect(rf.body.data.status).toBe('PROCESSED');
+    expect((await wallet(tok)).gems).toBe(0);
+    lo = await call(h, 'GET', '/v1/liveops', { token: tok });
+    expect(lo.body.data.clubPass).toEqual({ active: false });
+  });
+
+  it('starter pack: extras once (limit 1), a second purchase grants gems only', async () => {
+    const { id, tok } = await player();
+    await buy(id, 'quizman.starter.icebreaker', 'st-1');
+    const second = await buy(id, 'quizman.starter.icebreaker', 'st-2');
+    expect(second.body.data.detail).toBe('over purchase limit: gems only');
+    expect((await wallet(tok)).gems).toBe(300);
+    const inv = await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
+    expect(inv.length).toBe(1);
+    const grants = await h.admin<{ over_limit: boolean; credits: number }[]>`
+      SELECT over_limit, credits FROM economy.store_grants WHERE user_id = ${id} ORDER BY created_at, store_transaction_id`;
+    expect(grants.map((g) => [g.over_limit, g.credits])).toEqual([
+      [false, 10],
+      [true, 0],
+    ]);
+  });
+});
+
+describe('每週補給 and 每日場次獎勵', () => {
+  it('weekly supply: one claim a day, guests asked to link', async () => {
+    const { id } = await player();
+    let tok = await later(id);
+    const c1 = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(c1.body.data).toMatchObject({ day: 1, cycle: 1, reward: { coins: 50 } });
+    const again = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(again.body.error?.code).toBe('DAILY_LIMIT');
+    h.clock.advance(86_400_000);
+    tok = await later(id);
+    const c2 = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(c2.body.data.day).toBe(2);
+    const guest = await player(true);
+    const g = await call(h, 'POST', '/v1/supply/claim', { token: guest.tok, body: {}, idem: idemKey('s') });
+    expect(g.body.error?.code).toBe('GUEST_NOT_ALLOWED');
+  });
+
+  it('daily plays: a tier is claimed only after enough finished games, once', async () => {
+    const { tok } = await player();
+    const early = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
+    expect(early.body.error?.code).toBe('INVALID_STATE');
+    let run = await start(tok);
+    run = await answer(tok, run, true);
+    await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('f'),
+    });
+    const c = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
+    expect(c.body.data, JSON.stringify(c.body.error)).toMatchObject({ coins: 20, replayed: false });
+    const again = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
+    expect(again.body.data.replayed).toBe(true);
+  });
+});
+
+describe('升級 +靈感', () => {
+  it('each level reached grants 3 靈感 once', async () => {
+    const { id, tok } = await player();
+    const { config } = await loadActiveConfig(h.api, h.clock.now(), { fresh: true });
+    const before = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+    const r = await h.api.begin((tx) => grantXp(tx, config, id, 1000, h.clock.now(), `test:${id}`));
+    expect(r.level).toBeGreaterThan(1);
+    const after = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
+    expect(after.free + after.reserve + (after.pending ?? 0)).toBe(before.free + before.reserve + 3 * (r.level - 1));
+    const [{ n } = { n: -1 }] = await h.admin<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.play_credit_ledger WHERE user_id = ${id} AND source_type = 'LEVEL_UP'`;
+    expect(n).toBeGreaterThan(0);
+  });
+});

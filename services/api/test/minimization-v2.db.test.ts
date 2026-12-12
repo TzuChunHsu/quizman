@@ -20,6 +20,7 @@ import { listMigrations, migrate, MIGRATIONS_DIR } from '@ka/db/tooling';
 import { canonicalJson, sha256, STUDIO_CONTACT } from '@ka/shared';
 import { HISTORY_KEEP, purgeHistory } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { resetSchemaCapsCache } from '../src/services/schema-caps';
 import {
   ADMIN_URL,
   SECRETS,
@@ -399,6 +400,8 @@ describe('before migration 0031', () => {
       await root.end();
       rmSync(dir, { recursive: true, force: true });
     }
+    // this database stops before 0031 and 0032; the isolate-wide "0032 seen" answer came from the other databases
+    resetSchemaCapsCache();
     const g = await attach(name, { start: Date.now() });
     try {
       await publishSynthetic(g, { releaseId: 'r-pre-1', seq: 1 });

@@ -187,7 +187,7 @@ export async function dailyPlaysStatus(sql: AnySql, cfg: GameConfig, userId: str
   };
 }
 
-/** Claim one reached tier. Guests get the coins part only (靈感 belong to registered accounts). */
+/** Claim one reached tier (guests too: guest policy C gives them the normal wallet and 靈感). */
 export async function claimDailyPlays(
   tx: TxSql,
   cfg: GameConfig,
@@ -213,7 +213,7 @@ export async function claimDailyPlays(
     coins = tier.coins;
     replayed = e.replayed;
   }
-  if (tier.credits > 0 && !user.isGuest) {
+  if (tier.credits > 0) {
     const g = await grantCredits(tx, userId, policyFrom(cfg), tier.credits, { sourceType: 'DAILY_PLAYS', sourceId, lotSource: 'FREE_GRANT' }, now);
     credits = tier.credits;
     if (g.toFree + g.toReserve + g.pending === 0) replayed = true;

@@ -1,5 +1,5 @@
 /**
- * 愛的小手 (play_credit) lazy regeneration and free-first spending (plan §04.3).
+ * 靈感 (play_credit) lazy regeneration and free-first spending (plan §04.3).
  * Times are epoch milliseconds from the SERVER clock only.
  */
 export interface CreditPolicy {

@@ -67,6 +67,56 @@ describe('config contract (T01-12)', () => {
     expect(resolveConfig({ flags: { officialMail: false } }).flags.officialMail).toBe(false);
   });
 
+  it('2026Q4: a release stored before the rework keeps the old revive, 靈感 and store behaviour', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as any;
+    delete old.classic.revive.livesByUse;
+    delete old.classic.revive.keepStreak;
+    delete old.classic.revive.ad;
+    delete old.credits.levelUpGrant;
+    delete old.rewards.weeklySupply;
+    delete old.rewards.dailyPlays;
+    delete old.rewards.streakBreaker;
+    delete old.shop.ads;
+    delete old.shop.clubPass;
+    delete old.shop.products;
+    delete old.shop.recommendedProductIds;
+    for (const f of ['rewardedAds', 'clubPass', 'starterPack', 'weeklySupply', 'dailyPlays']) delete old.flags[f];
+    const c = validateStoredConfig(old);
+    expect(c.classic.revive.keepStreak).toBe(false);
+    expect(c.classic.revive.ad.enabled).toBe(false);
+    expect(c.classic.revive.livesByUse).toEqual([c.classic.revive.restoredLives, c.classic.revive.restoredLives]);
+    expect(c.credits.levelUpGrant).toBe(0);
+    expect(c.rewards.streakBreaker.coins).toBe(0);
+    expect(c.shop.ads.provider).toBe('none');
+    expect(c.shop.products).toEqual([]);
+    expect(c.flags).toMatchObject({ rewardedAds: false, clubPass: false, starterPack: false, weeklySupply: false, dailyPlays: false });
+    // the stored object itself is never changed
+    expect(old.shop.ads).toBeUndefined();
+  });
+
+  it('2026Q4 defaults: 靈感 v2, revive 30/+2 then 60/full, rewarded ads only with no provider wired', () => {
+    const c = resolveConfig(undefined);
+    expect(c.credits).toMatchObject({ initial: 20, freeCap: 10, regenIntervalMs: 1_800_000, reserveCap: 50, levelUpGrant: 3 });
+    expect(c.classic.revive).toMatchObject({ prices: [30, 60], livesByUse: [2, 3], keepStreak: true, ad: { enabled: true, restoredLives: 1 } });
+    expect(c.shop.ads.provider).toBe('none');
+    const p = publicConfig(c, 'v') as any;
+    expect(p.ads.enabled).toBe(false);
+    expect(p.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
+    expect(p.storeProducts.products.map((x: any) => x.kind)).toEqual(['STARTER', 'CLUB_PASS']);
+  });
+
+  it('2026Q4 rebrand: old default resource names from a stored release are shown with the new names', () => {
+    const c = resolveConfig({
+      resources: {
+        displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
+        iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+      },
+    } as never);
+    const p = publicConfig(c, 'v') as any;
+    expect(p.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
+    expect(p.resources.iconIds).toEqual({ play_credit: 'spark', coins: 'corgi-coin', gems: 'woof-gem' });
+  });
+
   it('retired §19.7 keys are refused, not ignored', () => {
     expect(() => validateConfig({ ...DEFAULT_CONFIG, arcade_animation: true })).toThrow(/retired/);
   });

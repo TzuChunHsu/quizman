@@ -8,10 +8,10 @@ Requirement IDs NEW-MAIL-01..06 ([REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACE
 | Kind                       | 中文     | Attachments                                        | Who can receive it                             |
 | -------------------------- | -------- | -------------------------------------------------- | ---------------------------------------------- |
 | `NOTICE`                   | 官方通知 | none                                               | any audience                                   |
-| `EVENT_REWARD`             | 活動獎勵 | 好寶寶貼紙 (coins) 0–5000, 愛的小手 (credits) 0–20 | `ALL_REGISTERED`, `ALL_PLAYERS` or `USER_LIST` |
+| `EVENT_REWARD`             | 活動獎勵 | 柯基幣 (coins) 0–5000, 靈感 (credits) 0–20 | `ALL_REGISTERED`, `ALL_PLAYERS` or `USER_LIST` |
 | `MAINTENANCE_COMPENSATION` | 維護補償 | same limits                                        | `ALL_REGISTERED`, `ALL_PLAYERS` or `USER_LIST` |
 
-- 滿分考卷 (gems, the paid currency) can never be attached. There is no field for it; the draft schema rejects it.
+- 汪鑽 (gems, the paid currency) can never be attached. There is no field for it; the draft schema rejects it.
 - Audiences: `ALL_REGISTERED` = every registered (non-guest) player whose account existed at `audience_cutoff`
   (default: the moment of publishing; players who join later do not get it). `ALL_PLAYERS` (migration 0024) = those
   registered players plus every guest whose profile existed at `audience_cutoff` **and** who had finished a solo run
@@ -47,7 +47,7 @@ Requirement IDs NEW-MAIL-01..06 ([REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACE
    | Mail                                                                    | Approvals |
    | ----------------------------------------------------------------------- | --------- |
    | Notice (no attachment)                                                  | 1         |
-   | `USER_LIST` of ≤ 50 players, ≤ 500 好寶寶貼紙 and ≤ 3 愛的小手 each     | 1         |
+   | `USER_LIST` of ≤ 50 players, ≤ 500 柯基幣 and ≤ 3 靈感 each     | 1         |
    | Anything else with value (every player, bigger lists or bigger amounts) | 2         |
 
    If the draft was edited after the request, the last approval fails with `CONFLICT` and nothing is sent: request

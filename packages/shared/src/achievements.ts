@@ -131,7 +131,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     { metric: 'bestLevels', scope: 'CLASSIC', target: 20 },
     true,
   ),
-  a('three_star_1', 'TOPIC', 'common', '滿分考卷', '任一主題難度拿到三星。', {
+  a('three_star_1', 'TOPIC', 'common', '三星全對', '任一主題難度拿到三星。', {
     metric: 'threeStarTiers',
     scope: 'TOPIC',
     target: 1,

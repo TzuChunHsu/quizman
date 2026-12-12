@@ -35,11 +35,11 @@ export async function grantXp(
   const { level } = levelForXp(cfg.xp, total);
   await tx`UPDATE game.profiles SET xp_total = ${total}, level = ${level} WHERE user_id = ${userId}`;
   const milestones = milestonesCrossed(cfg.xp, p.level, level);
-  // 升級 +靈感 (2026Q4): each level reached once (unique source per level); guests hold no 靈感
+  // 升級 +靈感 (2026Q4): each level reached once (unique source per level)
   const levelUpGrant = cfg.credits.levelUpGrant ?? 0;
   if (levelUpGrant > 0 && level > p.level) {
-    const [acct] = await tx<{ is_guest: boolean }[]>`SELECT is_guest FROM game.profiles WHERE user_id = ${userId}`;
-    if (acct && !acct.is_guest)
+    const [state] = await tx`SELECT 1 FROM economy.play_credit_state WHERE user_id = ${userId}`;
+    if (state)
       for (let l = p.level + 1; l <= level; l++)
         await grantCredits(
           tx,
@@ -133,7 +133,7 @@ export async function awardTopicFirst(
   return p.amount;
 }
 
-/** First-ever 3★ refill of 1 愛的小手 (plan §19.4): lifetime unique + shared daily cap; pending if full. */
+/** First-ever 3★ refill of 1 靈感 (plan §19.4): lifetime unique + shared daily cap; pending if full. */
 export async function awardThreeStarRefill(
   tx: TxSql,
   cfg: GameConfig,

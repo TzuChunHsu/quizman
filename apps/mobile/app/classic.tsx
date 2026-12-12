@@ -1,6 +1,6 @@
 /**
  * 經典闖關入口: choose the answer mode, see the rules and personal bests, then confirm the cost in a sheet before
- * anything is charged (handoff §15: 入場前正確顯示消耗 1 個愛的小手，不要在玩家不知情時扣除資源).
+ * anything is charged (handoff §15: 入場前正確顯示消耗 1 個靈感，不要在玩家不知情時扣除資源).
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';

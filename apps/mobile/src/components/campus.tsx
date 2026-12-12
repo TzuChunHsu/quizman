@@ -230,7 +230,7 @@ export function ReactionLine({ text, tone = 'neutral' }: { text: string; tone?: 
 // ---------------------------------------------------------------- 榮譽集點卡
 
 /**
- * Honour sticker card (校園集點卡): one cell per 10 好寶寶貼紙 earned from milestones today, `perRow` cells per row
+ * Honour sticker card (校園集點卡): one cell per 10 柯基幣 earned from milestones today, `perRow` cells per row
  * (config ui.stickerGridPerRow, default 10) up to the shared daily cap. Shows earned progress only.
  */
 export function StickerCard({

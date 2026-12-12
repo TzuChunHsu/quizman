@@ -1566,7 +1566,7 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "好寶寶貼紙，每人 0–5000"
+          "note": "柯基幣，每人 0–5000"
         },
         "schema": {}
       },
@@ -1575,7 +1575,7 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "愛的小手，每人 0–20；超過上限會進待領取"
+          "note": "靈感，每人 0–20；超過上限會進待領取"
         },
         "schema": {}
       },
@@ -3222,7 +3222,7 @@
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "消耗愛的小手（扣除退還）"
+          "note": "消耗靈感（扣除退還）"
         },
         "schema": {}
       },

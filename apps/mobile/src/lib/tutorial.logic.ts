@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'choice',
     id: 't-shop',
     lesson: '答錯也沒關係，紅筆會圈出正解。',
-    prompt: '福利社買的造型，會讓分數變高嗎？',
+    prompt: '造型館買的造型，會讓分數變高嗎？',
     options: [
       { id: 'a', text: '會，越貴加越多' },
       { id: 'b', text: '只有稀有的會' },
@@ -52,7 +52,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       { id: 'd', text: '只在排位賽有效' },
     ],
     correctId: 'c',
-    explanation: '福利社只賣外觀，不影響分數、速度或配對，也沒有抽獎。',
+    explanation: '造型館只賣外觀，不影響分數、速度或配對，也沒有抽獎。',
   },
   {
     kind: 'choice',

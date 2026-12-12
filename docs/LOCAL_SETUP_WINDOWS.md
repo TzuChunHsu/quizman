@@ -59,11 +59,11 @@ Mobile 的 `EXPO_PUBLIC_*` 會進入 JavaScript bundle，只放公開設定。�
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev.ps1 -VerifyPublish
 node scripts/smoke-game.mjs
-# 測試帳號的愛的小手用完時，可單獨重跑雙人房及雙排位
+# 測試帳號的靈感用完時，可單獨重跑雙人房及雙排位
 node scripts/smoke-game.mjs --multiplayer-only
 ```
 
-`smoke-game.mjs` 會花費本機 fixture 帳號的愛的小手並留下測試戰績。兩名玩家登入後可在 App 開啟「經典闖關」或「主題測驗」，選選擇題或打字。Synthetic 題庫的選擇題選題幹指定的代號，打字題可依題號 N 輸入 `代號N` 或 `codeN`。用第二個玩家從房間代碼加入、準備，再由房主開始。首發排位的 `TEXT_ENTRY` 使用 `Asia/Taipei` 的時段設定，synthetic 題庫有測試專用時段。
+`smoke-game.mjs` 會花費本機 fixture 帳號的靈感並留下測試戰績。兩名玩家登入後可在 App 開啟「經典闖關」或「主題測驗」，選選擇題或打字。Synthetic 題庫的選擇題選題幹指定的代號，打字題可依題號 N 輸入 `代號N` 或 `codeN`。用第二個玩家從房間代碼加入、準備，再由房主開始。首發排位的 `TEXT_ENTRY` 使用 `Asia/Taipei` 的時段設定，synthetic 題庫有測試專用時段。
 
 ## Android 模擬器與實機
 

@@ -39,8 +39,8 @@ interface SessionRow {
   claimed_at: Date | null;
 }
 
-/** Placements that pay 汪鑽 or 靈感 need a registered account (guest policy: guests hold neither). */
-const REGISTERED_ONLY: readonly AdPlacement[] = ['sparksRecharge', 'shopDailyGems'];
+/** 汪鑽 (the paid currency) from an ad needs a linked account; guests still get 靈感 and 柯基幣 like everyone else. */
+const REGISTERED_ONLY: readonly AdPlacement[] = ['shopDailyGems'];
 const counterFor = (p: AdPlacement) => `ad:${p}`;
 const TICKET_COUNTER = 'ad:ticket';
 

@@ -117,7 +117,7 @@ export default function ShopScreen() {
   };
 
   const quote = async (i: Shop['items'][number]) => {
-    // guests buy with 好寶寶貼紙 only; 滿分考卷 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
+    // guests buy with 柯基幣 only; 汪鑽 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
     if (me?.isGuest && i.currency === 'gems') return setNeedLink(true);
     setBusy(i.itemId);
     try {
@@ -176,7 +176,7 @@ export default function ShopScreen() {
         </View>
         <View style={styles.counterBody}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.sign}>福利社</Text>
+            <Text style={styles.sign}>造型館</Text>
             <Text style={styles.signNote}>只賣外觀，不影響分數、速度或配對，也沒有抽獎。</Text>
           </View>
           {me?.wallet ? (

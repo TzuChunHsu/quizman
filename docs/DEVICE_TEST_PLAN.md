@@ -122,7 +122,7 @@ If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for T
 | ID       | Steps                          | Expected                                                                 |
 | -------- | ------------------------------ | ------------------------------------------------------------------------ |
 | D-SHP-01 | Buy an item with stickers      | Quote shows price and balance; confirm charges once; ✓ 已擁有 afterwards |
-| D-SHP-02 | Buy a 滿分考卷 pack in sandbox | Balance updates after the webhook; cancelling the sheet charges nothing  |
+| D-SHP-02 | Buy a 汪鑽 pack in sandbox | Balance updates after the webhook; cancelling the sheet charges nothing  |
 | D-SHP-03 | Refund in sandbox              | Debt shown; paid spending blocked until settled                          |
 
 ### Accessibility and settings (T03-10)
@@ -137,7 +137,7 @@ If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for T
 | D-SET-01 | 我的 → gear → 設定; turn each switch off and on, then restart the app                          | Each switch keeps its value after restart (saved on the server); airplane mode while switching shows an error and the switch flips back                         |
 | D-SET-02 | Haptics off, then on, in a classic run                                                         | No vibration on lock, correct, wrong or Fever while off; vibration again when on                                                                                |
 | D-SET-03 | 隱藏他人特效 / 關閉表情 in a two-phone friend room                                             | Opponent's lock gives no sound or vibration and their emotes are hidden; your own emotes still show                                                             |
-| D-SET-04 | 省流量模式 on, open 愛的小手 and leave the app in the background                               | No requests every 30 s on that screen; leaving and reopening a screen within 2 minutes sends no new request                                                     |
+| D-SET-04 | 省流量模式 on, open 靈感 and leave the app in the background                               | No requests every 30 s on that screen; leaving and reopening a screen within 2 minutes sends no new request                                                     |
 | D-SET-05 | 排行榜使用匿名代號 on                                                                          | Your entries on every leaderboard show your public alias, not your nickname                                                                                     |
 | D-ACH-01 | 我的 → 查看全部成就與展示; pick three unlocked achievements, save, go back                     | 我的 shows the three under 展示中 in the order picked                                                                                                           |
 | D-ACH-02 | Try to pick a fourth; tap a category chip                                                      | The fourth button reads 展示已滿 and is disabled; the list shows only that category with its unlocked/total                                                     |

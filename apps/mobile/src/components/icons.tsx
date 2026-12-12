@@ -143,8 +143,8 @@ export function Icon({
 export type ResourceKind = 'play_credit' | 'coins' | 'gems';
 
 /**
- * Resource marks. 愛的小手 = an open palm with a small heart (the classroom "hand of love" — here a token of
- * encouragement, never a punishment); 好寶寶貼紙 = a scalloped gold sticker with a star; 滿分考卷 = a test paper
+ * Resource marks. 靈感 = an open palm with a small heart (the classroom "hand of love" — here a token of
+ * encouragement, never a punishment); 柯基幣 = a scalloped gold sticker with a star; 汪鑽 = a test paper
  * with a red-pen 100.
  */
 export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: number }) {

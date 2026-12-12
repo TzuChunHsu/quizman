@@ -73,7 +73,7 @@ export default function ProfileEdit() {
           first
           icon="store"
           label="頭像、頭像框與稱號"
-          value="到福利社裝備"
+          value="到造型館裝備"
           onPress={() => router.push('/shop')}
         />
       </MenuGroup>

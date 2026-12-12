@@ -59,6 +59,7 @@ import { equip, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as solo from '../services/solo';
 import * as ads from '../services/ads';
+import { liveOpsAvailable } from '../services/schema-caps';
 import * as club from '../services/club';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -436,7 +437,7 @@ export function playerRoutes() {
     await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
     return ok(c, {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
-      // guests see the 好寶寶貼紙 offers only (guest policy rule 2, 2026-12-11)
+      // guests see the 柯基幣 offers only (guest policy rule 2, 2026-12-11)
       exchangeOffers: config.flags.creditExchange
         ? config.credits.exchangeOffers.filter((o) => !guest || o.currency === 'coins')
         : [],
@@ -483,6 +484,32 @@ export function playerRoutes() {
     const active = await loadActiveConfig(d.sql, now);
     const skus =
       await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
+    // 2026Q4 store page: mark the recommended pack and attach 破冰首儲包 / 月卡 extras; a sold-out starter pack is hidden
+    const withProductExtras = async (rows: readonly Record<string, unknown>[]) => {
+      const cfg = active.config;
+      const bought = new Map<string, number>();
+      if (await liveOpsAvailable(d.sql))
+        for (const g of await d.sql<{ product_id: string; n: number }[]>`
+          SELECT product_id, count(*)::int AS n FROM economy.store_grants
+          WHERE user_id = ${c.get('user').userId} AND NOT over_limit AND reversed_at IS NULL GROUP BY product_id`)
+          bought.set(g.product_id, g.n);
+      return rows.flatMap((k) => {
+        const productId = String(k.product_id);
+        const product = cfg.shop.products.find((p) => p.productId === productId);
+        const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
+        if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
+          return [];
+        return [
+          {
+            ...k,
+            recommended: cfg.shop.recommendedProductIds.includes(productId),
+            extras: live
+              ? { kind: product.kind, label: product.label, credits: product.credits, itemIds: product.itemIds, passDays: product.passDays }
+              : null,
+          },
+        ];
+      });
+    };
     const offers = active.config.flags.officialOffers
       ? await d.sql`SELECT offer_id, platform, product_id, display_name, starts_at, ends_at FROM content.release_official_offers
                     WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`
@@ -490,8 +517,8 @@ export function playerRoutes() {
     return ok(c, {
       purchasesEnabled: active.config.flags.purchases,
       items: await listShop(d.sql, active.releaseId, c.get('user').userId, now),
-      // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 好寶寶貼紙
-      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? skus : [],
+      // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
+      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
     });
   });

@@ -78,8 +78,8 @@ Errors are shown as fixed zh-TW sentences chosen by error code (`src/lib/errors.
 `src/lib/ws.logic.ts` for rooms), never as the server's English message. Examples: "至少需要 2 位玩家才能開始。",
 "你已經在其他房間、排位佇列或對戰中，請先離開再試。". Unknown codes fall back to a generic sentence with the code.
 
-zh-TW. Resource names come from config (`resources.displayNames`): 愛的小手, 好寶寶貼紙, 滿分考卷. The retired names
-(入場券, 金幣, 鑽石, 寶箱) are tested never to appear in the display config fallback. The 愛的小手 icon is a friendly high-five, never a punishment.
+zh-TW. Resource names come from config (`resources.displayNames`): 靈感, 柯基幣, 汪鑽. The retired names
+(入場券, 金幣, 鑽石, 寶箱) are tested never to appear in the display config fallback. The 靈感 icon is a friendly high-five, never a punishment.
 
 ## Open
 

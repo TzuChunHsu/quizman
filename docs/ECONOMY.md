@@ -34,8 +34,8 @@ play-credit ledger as one `REGEN` row.
 | XP                                        | classic level 10, topic 20 (+10 first 3-star), ranked 30/20/15, room 10 | 500 XP                                             |
 | Level milestone (every 5 levels)          | 100 coins                                                               | once per level                                     |
 
-Official mail ([OFFICIAL_MAIL.md](OFFICIAL_MAIL.md)) can carry 好寶寶貼紙 (≤ 5000) and 愛的小手 (≤ 20) per player, never
-滿分考卷. It is published only through the `mail_publish` admin action (1–2 approvals by amount and audience) and
+Official mail ([OFFICIAL_MAIL.md](OFFICIAL_MAIL.md)) can carry 柯基幣 (≤ 5000) and 靈感 (≤ 20) per player, never
+汪鑽. It is published only through the `mail_publish` admin action (1–2 approvals by amount and audience) and
 claimed once per player (`source_type = MAIL_REWARD`, `source_id = <campaign>:<player>`); credits over the caps wait
 as pending entitlements.
 

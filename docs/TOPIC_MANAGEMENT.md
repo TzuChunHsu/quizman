@@ -86,7 +86,7 @@ Additive: every field older clients read (`topicId`, `name`, `category`, `tiers`
 ```jsonc
 {
   "questionCount": 10,
-  "entryCost": 1, // 愛的小手 per topic run, from config credits.entryCost.TOPIC
+  "entryCost": 1, // 靈感 per topic run, from config credits.entryCost.TOPIC
   "topics": [
     {
       "topicId": "…", "slug": "…", "name": "…", "description": "…", "category": "life", "tags": [], "sort": 0,

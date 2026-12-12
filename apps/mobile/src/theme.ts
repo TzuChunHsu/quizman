@@ -4,7 +4,7 @@
  * A modern quiz-battle game with a Taiwanese street accent, for adults as much as students. Weighting from the Owner:
  * half modern casual competitive game, a quarter Taiwan local culture (night-market light boxes, transit line colours,
  * convenience-store counters, festival red), some internet humour (the 「讓我考考你」 speech bubble), and only a
- * little nostalgic school (red-pen grading, 好寶寶貼紙, 滿分考卷, 福利社, 愛的小手).
+ * little nostalgic school (red-pen grading, 柯基幣, 汪鑽, 造型館, 靈感).
  *
  * The brand comes from the Owner's icon: a corgi host in a navy bow tie pressing a red buzzer. One bold element per
  * screen: the red buzzer is the primary action, and only the primary action. The game stage is night blue with a

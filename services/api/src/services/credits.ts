@@ -407,9 +407,9 @@ export async function exchangeQuote(
 ) {
   const offer = cfg.credits.exchangeOffers.find((o) => o.id === offerId);
   if (!offer) throw new ApiError('NOT_FOUND', 'offer not found');
-  // guests exchange 好寶寶貼紙 only (guest policy rule 2); the quote binds the currency for the exchange
+  // guests exchange 柯基幣 only (guest policy rule 2); the quote binds the currency for the exchange
   if (guest && offer.currency !== 'coins')
-    throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to use 滿分考卷');
+    throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to use 汪鑽');
   const quoteId = newId();
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
   await sql`
