@@ -11,16 +11,16 @@ import { loadActiveConfig } from '../services/config-provider';
 import { reconcile, runAnalyticsJob } from '../services/analytics';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { sweepRuns } from '../services/solo';
-import { archiveSoloAnswers, type ArchiveStore } from './archive';
-import { purgeSoloPlans } from './plan-lifecycle';
+import { pruneLifecycle, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
 
 const DAY = 86_400_000;
 /**
- * Typed solo answers (game.solo_answers.private_text) are kept this long, then cleared (KI-SEC-04). The match result
- * (matched / is_correct) stays. 30 days is the engineering default; the privacy policy must state the same figure and
- * the Owner may change it (docs/OWNER_DECISIONS.md).
+ * Typed solo answers (game.solo_answers.private_text) are kept at most this long, then cleared (KI-SEC-04, Owner
+ * decision 2026-12-12: 7 days). Judging happens when the answer arrives, so the text is only kept for support. The
+ * whole answer row is deleted with the run's detail 7 days after settlement (jobs/lifecycle.ts); this clears text
+ * that outlives that, such as a run still unsettled.
  */
-export const TYPED_ANSWER_RETENTION_DAYS = 30;
+export const TYPED_ANSWER_RETENTION_DAYS = 7;
 const PURGE_BATCH = 5000;
 const SEASON_INSERT_CHUNK = 5000;
 
@@ -329,7 +329,7 @@ export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
-  opts: { budgetMs?: number; clock?: () => number; archiveStore?: ArchiveStore | null } = {},
+  opts: { budgetMs?: number; clock?: () => number } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
   const clock = opts.clock ?? Date.now;
@@ -352,8 +352,9 @@ export async function runScheduled(
     ['deletions', () => processDeletions(sql, now)],
     ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],
-    ['planPurge', () => purgeSoloPlans(sql, now)],
-    ['archive', () => archiveSoloAnswers(sql, opts.archiveStore, now, log)],
+    ['runPurge', () => purgeSoloRuns(sql, now)],
+    ['matchPlanPurge', () => purgeMatchPlans(sql, now)],
+    ['lifecycle', () => pruneLifecycle(sql, now)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
       ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])

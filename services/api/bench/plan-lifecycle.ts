@@ -8,12 +8,12 @@
  * It measures, on that database's own plan rows:
  *   1. bytes per plan row and WAL per insert for the old layout (question_id, difficulty, category and nonce copied
  *      into every row) and the new one (those columns left null), using two scratch copies of the table;
- *   2. one full purge pass with purgeSoloPlans(): rows removed, time, WAL, and the table size before and after
+ *   2. one full purge pass with purgeSoloRuns(): rows removed, time, WAL, and the table size before and after
  *      VACUUM. The clock is set 8 days after the newest settlement so every settled run is past the 7-day window.
  * The scratch tables are dropped at the end. The purge really deletes plan rows in that database, so use a copy.
  */
 import { connect } from '@ka/db';
-import { purgeSoloPlans } from '../src/jobs/plan-lifecycle';
+import { purgeSoloRuns } from '../src/jobs/lifecycle';
 import { buildFacts } from '../src/services/analytics';
 
 const url = process.env.PLAN_BENCH_URL;
@@ -119,9 +119,9 @@ try {
   const t0 = performance.now();
   const passes = [];
   for (let i = 0; i < 20; i++) {
-    const r = await purgeSoloPlans(sql, now, { budgetMs: 60_000, maxPages: 100 });
+    const r = await purgeSoloRuns(sql, now, { budgetMs: 60_000, maxPages: 100 });
     passes.push(r);
-    if (r.runsSeen === 0 || (r.rowsRemoved === 0 && i > 0)) break;
+    if (r.runsSeen === 0 || (r.planRowsRemoved === 0 && i > 0)) break;
   }
   const purgeMs = performance.now() - t0;
   const purgeWal = await walSince(from);
@@ -136,7 +136,7 @@ try {
     topicRunsProjectedFirst: topic.length,
     before,
     after,
-    rowsRemoved: passes.reduce((a, r) => a + r.rowsRemoved, 0),
+    rowsRemoved: passes.reduce((a, r) => a + r.planRowsRemoved, 0),
     runsPurged: passes.reduce((a, r) => a + r.runsPurged, 0),
     calls: passes.length,
     ms: Math.round(purgeMs),
@@ -145,7 +145,7 @@ try {
       purgeWal /
         Math.max(
           1,
-          passes.reduce((a, r) => a + r.rowsRemoved, 0),
+          passes.reduce((a, r) => a + r.planRowsRemoved, 0),
         ),
     ),
     runsLeft: { unfinished: Number(left!.active), finishedButKept: Number(left!.recent) },

@@ -23,14 +23,46 @@ type MediaType = 'TEXT' | 'IMAGE' | 'IMAGE_TEXT';
 
 // ------------------------------------------------------------------------------------------------ ingestion
 
+const SCHEMA_RECHECK_MS = 60_000;
+let minimized: { ok: boolean; checkedAt: number } | null = null;
+
+/** Migration 0030 applied: topic_runs.prompt_types and the per-question daily aggregate exist. */
+export async function aggregatesAvailable(tx: AnySql): Promise<boolean> {
+  const now = Date.now();
+  if (minimized && now - minimized.checkedAt >= 0 && now - minimized.checkedAt < SCHEMA_RECHECK_MS) return minimized.ok;
+  // to_regclass never raises, so this is safe inside the caller's transaction
+  const [row] = await tx<{ ok: boolean }[]>`SELECT to_regclass('analytics.question_daily') IS NOT NULL AS ok`;
+  minimized = { ok: !!row?.ok, checkedAt: now };
+  return minimized.ok;
+}
+
+/** Tests only: forget the cached migration check. */
+export function resetAnalyticsSchemaCache(): void {
+  minimized = null;
+}
+
+/**
+ * Where a run's per-question detail still is: the game tables until the run's detail is deleted (7 days after
+ * settlement, DBL-03), then analytics.topic_answers until that is aggregated and deleted (30 days, DBL-09). With
+ * neither left, a rebuild keeps the answer counts the facts already hold.
+ */
+const hasGameDetail = (sql: AnySql, run: ReturnType<AnySql>) =>
+  sql`EXISTS (SELECT 1 FROM game.solo_question_plan q0 WHERE q0.run_id = ${run})`;
+const hasDetail = (sql: AnySql, run: ReturnType<AnySql>) =>
+  sql`(${hasGameDetail(sql, run)} OR EXISTS (SELECT 1 FROM analytics.topic_answers t0 WHERE t0.run_id = ${run}))`;
+
 /** (Re)builds the facts of the given runs. Safe to call any number of times for the same runs. */
 export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
   if (!runIds.length) return;
+  const v30 = await aggregatesAvailable(tx);
+  const keep = (col: string) =>
+    tx`${tx(col)} = CASE WHEN ${hasDetail(tx, tx`f.run_id`)} THEN EXCLUDED.${tx(col)} ELSE f.${tx(col)} END`;
   await tx`
     INSERT INTO analytics.topic_runs AS f (
       run_id, user_id, topic_id, answer_mode, difficulty, release_id, day, started_at, finished_at, outcome,
       finish_reason, question_count, answered, correct, timeouts, passes, stars, passed, three_star, duration_ms,
-      answer_ms_sum, answer_ms_n, credits_spent, reward_coins, guest, attempt_no, topic_attempt_no, synthetic, built_at)
+      answer_ms_sum, answer_ms_n, credits_spent, reward_coins, guest, attempt_no, topic_attempt_no, synthetic,
+      ${v30 ? tx`prompt_types,` : tx``} built_at)
     SELECT r.run_id, r.user_id, r.topic_id, r.answer_mode, r.difficulty, r.release_id,
       (r.started_at AT TIME ZONE ${TZ})::date, r.started_at, r.finished_at,
       CASE WHEN r.state = 'CANCELLED' THEN 'CANCELLED' WHEN r.finish_reason = 'COMPLETED' THEN 'COMPLETED' ELSE 'ABANDONED' END,
@@ -55,6 +87,16 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
         JOIN content.answer_variants v ON v.variant_id = q.variant_id
         JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
         WHERE q.run_id = r.run_id AND (qv.license ~* ${PLACEHOLDER} OR qv.reviewer ~* ${PLACEHOLDER})),
+      ${
+        v30
+          ? tx`ARRAY(SELECT pv.prompt_type FROM game.solo_question_plan q
+                     JOIN content.answer_variants v ON v.variant_id = q.variant_id
+                     JOIN content.prompt_versions pv ON pv.prompt_version_id = v.prompt_version_id
+                     WHERE q.run_id = r.run_id AND q.opened_at IS NOT NULL
+                   UNION SELECT t.prompt_type FROM analytics.topic_answers t WHERE t.run_id = r.run_id
+                   ORDER BY 1),`
+          : tx``
+      }
       now()
     FROM game.solo_runs r
     JOIN game.profiles p ON p.user_id = r.user_id
@@ -65,19 +107,25 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
              count(*) FILTER (WHERE x.answer_kind = 'PASS')::int AS passes,
              COALESCE(sum(x.elapsed_ms) FILTER (WHERE x.answer_kind IN ('OPTION', 'TEXT') AND x.elapsed_ms IS NOT NULL), 0)::bigint AS ms_sum,
              count(x.elapsed_ms) FILTER (WHERE x.answer_kind IN ('OPTION', 'TEXT'))::int AS ms_n
-      FROM game.solo_answers x WHERE x.run_id = r.run_id) a ON true
+      FROM (SELECT x.answer_kind, x.elapsed_ms FROM game.solo_answers x
+            WHERE x.run_id = r.run_id AND ${hasGameDetail(tx, tx`r.run_id`)}
+            UNION ALL
+            SELECT t.answer_kind, t.elapsed_ms FROM analytics.topic_answers t
+            WHERE t.run_id = r.run_id AND t.answer_kind IS NOT NULL AND NOT ${hasGameDetail(tx, tx`r.run_id`)}) x) a ON true
     LEFT JOIN LATERAL (SELECT sum(amount)::bigint AS coins FROM game.topic_rewards t WHERE t.run_id = r.run_id) rw ON true
     WHERE r.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED')
     ON CONFLICT (run_id) DO UPDATE SET
       outcome = EXCLUDED.outcome, finish_reason = EXCLUDED.finish_reason, finished_at = EXCLUDED.finished_at,
-      question_count = EXCLUDED.question_count, answered = EXCLUDED.answered, correct = EXCLUDED.correct,
-      timeouts = EXCLUDED.timeouts, passes = EXCLUDED.passes, stars = EXCLUDED.stars, passed = EXCLUDED.passed,
-      three_star = EXCLUDED.three_star, duration_ms = EXCLUDED.duration_ms, answer_ms_sum = EXCLUDED.answer_ms_sum,
-      answer_ms_n = EXCLUDED.answer_ms_n, credits_spent = EXCLUDED.credits_spent, reward_coins = EXCLUDED.reward_coins,
+      question_count = EXCLUDED.question_count, ${keep('answered')}, correct = EXCLUDED.correct,
+      ${keep('timeouts')}, ${keep('passes')}, stars = EXCLUDED.stars, passed = EXCLUDED.passed,
+      three_star = EXCLUDED.three_star, duration_ms = EXCLUDED.duration_ms, ${keep('answer_ms_sum')},
+      ${keep('answer_ms_n')}, credits_spent = EXCLUDED.credits_spent, reward_coins = EXCLUDED.reward_coins,
       guest = EXCLUDED.guest, attempt_no = EXCLUDED.attempt_no, topic_attempt_no = EXCLUDED.topic_attempt_no,
       -- a run's plan is deleted 7 days after settlement (DBL-02), after which the placeholder check above finds no
       -- rows; the run's content versions are immutable, so a flag found once stays true on a later rebuild
-      synthetic = f.synthetic OR EXCLUDED.synthetic, built_at = now()`;
+      synthetic = f.synthetic OR EXCLUDED.synthetic,
+      ${v30 ? tx`prompt_types = CASE WHEN cardinality(EXCLUDED.prompt_types) > 0 THEN EXCLUDED.prompt_types ELSE f.prompt_types END,` : tx``}
+      built_at = now()`;
   await tx`
     INSERT INTO analytics.topic_answers (
       run_id, question_index, user_id, topic_id, answer_mode, difficulty, day, question_id, question_version_id,

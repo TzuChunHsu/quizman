@@ -258,6 +258,15 @@ async function saveRun(tx: TxSql, run: RunRow, patch: Partial<RunRow>, now: numb
 // ----------------------------------------------------------------- settlement
 
 async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Promise<Record<string, unknown>> {
+  // A run is settled once. The caller only settles on the transition to FINISHED, under the run's row lock; this
+  // durable check makes that hold on its own too, so no stored event (game.stat_events is pruned after 30 days,
+  // DBL-05) is needed to stop a second settlement from counting stats or granting rewards again.
+  const [done] = await tx<{ settled_at: Date | null; settlement: Record<string, unknown> | null }[]>`
+    SELECT settled_at, settlement FROM game.solo_runs WHERE run_id = ${run.run_id}`;
+  if (done?.settled_at) {
+    run.settlement = done.settlement ?? {};
+    return run.settlement;
+  }
   const out: Record<string, unknown> = {};
   if (isClassic(run)) {
     const s = run.engine_state;
