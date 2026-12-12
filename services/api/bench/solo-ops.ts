@@ -184,6 +184,7 @@ async function main() {
         .map((n) => [n, xs.filter((x) => x.w.roundTrips === n).length]),
     ),
     commonCase: commonCase(xs),
+    ...(xs.length <= 10 ? { kbEach: xs.map((x) => +(x.w.bytesFromServer / 1024).toFixed(2)) } : {}),
     msP50: +pct(
       xs.map((x) => x.ms),
       50,

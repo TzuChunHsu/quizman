@@ -19,6 +19,7 @@ import {
   DIFFICULTIES,
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
+import { prefetchVariants, variantContent } from './variant-cache';
 
 export interface PoolFilter {
   releaseId: string;
@@ -155,10 +156,14 @@ async function revokedQuestionIds(sql: AnySql): Promise<Set<string>> {
   return new Set(rows.map((r) => r.question_id));
 }
 
-export async function loadCandidates(sql: AnySql, f: PoolFilter): Promise<Candidate[]> {
+/**
+ * `revoked` lets a caller pass the denylist it has just read in the same round trip as the player's recent exposure
+ * (recentExposureAndRevoked); without it the list is read here. Either way it is read fresh on every planning call.
+ */
+export async function loadCandidates(sql: AnySql, f: PoolFilter, revoked?: Set<string>): Promise<Candidate[]> {
   const at = f.at ?? Date.now();
   const rows = await poolRows(sql, f);
-  const revoked = await revokedQuestionIds(sql);
+  revoked ??= await revokedQuestionIds(sql);
   return rows
     .filter((r) => servable(r, at, f.verificationDays, revoked))
     .map((r) => ({
@@ -182,12 +187,28 @@ export async function recentExposure(
   userIds: string[],
   scope?: { topicId?: string; answerMode: AnswerMode; difficulty?: Difficulty },
 ): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  if (!userIds.length) return out;
+  return (await recentExposureAndRevoked(sql, cfg, userIds, scope, false)).recent;
+}
+
+/**
+ * recentExposure() and, in the same round trip, the emergency denylist (content.revoked_questions, read whole and
+ * fresh, exactly as revokedQuestionIds() reads it). Planning needs both, so this saves one round trip per plan.
+ */
+export async function recentExposureAndRevoked(
+  sql: AnySql,
+  cfg: GameConfig,
+  userIds: string[],
+  scope?: { topicId?: string; answerMode: AnswerMode; difficulty?: Difficulty },
+  withRevoked = true,
+): Promise<{ recent: Map<string, number>; revoked: Set<string> }> {
+  const recent = new Map<string, number>();
+  const revoked = new Set<string>();
+  if (!userIds.length && !withRevoked) return { recent, revoked };
   const topic = scope?.topicId && scope.difficulty ? scope : null;
-  const rows = await sql<{ question_id: string; fact_family_id: string; at: Date }[]>`
+  const users = userIds.length ? userIds : [];
+  const rows = await sql<{ question_id: string; fact_family_id: string | null; at: Date | null }[]>`
     SELECT e.question_id, e.fact_family_id, e.exposed_at AS at
-    FROM unnest(${userIds}::uuid[]) AS u(user_id)
+    FROM unnest(${users}::uuid[]) AS u(user_id)
     CROSS JOIN LATERAL (
       SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
       WHERE x.user_id = u.user_id ORDER BY x.exposed_at DESC LIMIT ${cfg.pool.recentGlobal}) e
@@ -195,20 +216,25 @@ export async function recentExposure(
       topic
         ? sql`UNION ALL
     SELECT e.question_id, e.fact_family_id, e.exposed_at AS at
-    FROM unnest(${userIds}::uuid[]) AS u(user_id)
+    FROM unnest(${users}::uuid[]) AS u(user_id)
     CROSS JOIN LATERAL (
       SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
       WHERE x.user_id = u.user_id AND x.topic_id = ${topic.topicId!} AND x.answer_mode = ${topic.answerMode}
         AND x.difficulty = ${topic.difficulty!}
       ORDER BY x.exposed_at DESC LIMIT ${cfg.pool.recentPerTopic}) e`
         : sql``
-    }`;
+    }
+    ${withRevoked ? sql`UNION ALL SELECT rq.question_id, NULL, NULL FROM content.revoked_questions rq` : sql``}`;
   for (const r of rows) {
+    if (r.at === null) {
+      revoked.add(r.question_id);
+      continue;
+    }
     const t = r.at.getTime();
-    out.set(r.question_id, Math.max(out.get(r.question_id) ?? 0, t));
-    out.set(r.fact_family_id, Math.max(out.get(r.fact_family_id) ?? 0, t));
+    recent.set(r.question_id, Math.max(recent.get(r.question_id) ?? 0, t));
+    recent.set(r.fact_family_id!, Math.max(recent.get(r.fact_family_id!) ?? 0, t));
   }
-  return out;
+  return { recent, revoked };
 }
 
 export interface PlannedQuestion {
@@ -217,14 +243,24 @@ export interface PlannedQuestion {
   fallbackReason: string | null;
 }
 
+/**
+ * Option ids per variant, ordered by option id. The variant cache holds each variant's immutable options, and the
+ * caller (insertPlan) loads the planned variants into it anyway, so the options come from that one read instead of a
+ * separate variant_options query.
+ */
 async function optionIdsFor(sql: AnySql, variantIds: string[]): Promise<Map<string, string[]>> {
   const m = new Map<string, string[]>();
   if (!variantIds.length) return m;
-  const rows = await sql<{ variant_id: string; option_id: string }[]>`
-    SELECT variant_id, option_id FROM content.variant_options WHERE variant_id = ANY(${variantIds}::uuid[]) ORDER BY option_id`;
-  for (const r of rows) m.set(r.variant_id, [...(m.get(r.variant_id) ?? []), r.option_id]);
+  await prefetchVariants(sql, variantIds);
+  for (const id of variantIds) {
+    const opts = (await variantContent(sql, id)).options;
+    if (opts.length) m.set(id, opts.map((o) => o.id).sort(byCodepoint));
+  }
   return m;
 }
+
+/** Same order as ORDER BY option_id: option ids are [a-z0-9] (0002), which every collation orders by code point. */
+const byCodepoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 async function withOptions(
   sql: AnySql,
@@ -261,21 +297,25 @@ export async function planTopic(
     at?: number;
   },
 ) {
-  const candidates = await loadCandidates(sql, {
-    at: p.at,
-    verificationDays: cfg.pool.verificationDays,
-    releaseId: p.releaseId,
-    answerMode: p.answerMode,
-    locale: cfg.global.locales[0]!,
-    region: cfg.global.regions[0]!,
-    topicIds: [p.topicId],
-    difficulty: p.difficulty,
-  });
-  const recent = await recentExposure(sql, cfg, [p.userId], {
+  const { recent, revoked } = await recentExposureAndRevoked(sql, cfg, [p.userId], {
     topicId: p.topicId,
     answerMode: p.answerMode,
     difficulty: p.difficulty,
   });
+  const candidates = await loadCandidates(
+    sql,
+    {
+      at: p.at,
+      verificationDays: cfg.pool.verificationDays,
+      releaseId: p.releaseId,
+      answerMode: p.answerMode,
+      locale: cfg.global.locales[0]!,
+      region: cfg.global.regions[0]!,
+      topicIds: [p.topicId],
+      difficulty: p.difficulty,
+    },
+    revoked,
+  );
   try {
     const r = selectQuestions({
       candidates,
@@ -310,16 +350,22 @@ export async function planClassicLevel(
     precedingCategories: string[];
     at?: number;
   },
+  /** the player's recent exposure and the denylist when the caller read them already (solo-hot.ts) */
+  pre?: { recent: Map<string, number>; revoked: Set<string> },
 ): Promise<PlannedQuestion[] | null> {
-  const candidates = await loadCandidates(sql, {
-    at: p.at,
-    verificationDays: cfg.pool.verificationDays,
-    releaseId: p.releaseId,
-    answerMode: p.answerMode,
-    locale: cfg.global.locales[0]!,
-    region: cfg.global.regions[0]!,
-  });
-  const recent = await recentExposure(sql, cfg, [p.userId]);
+  const { recent, revoked } = pre ?? (await recentExposureAndRevoked(sql, cfg, [p.userId]));
+  const candidates = await loadCandidates(
+    sql,
+    {
+      at: p.at,
+      verificationDays: cfg.pool.verificationDays,
+      releaseId: p.releaseId,
+      answerMode: p.answerMode,
+      locale: cfg.global.locales[0]!,
+      region: cfg.global.regions[0]!,
+    },
+    revoked,
+  );
   const base = stageForLevel(cfg.classic, p.level).quota;
   const attempt = (quota: Record<Difficulty, number>) =>
     selectQuestions({
@@ -397,19 +443,23 @@ export async function planMatch(
 ) {
   const locale = cfg.global.locales[0]!;
   const region = cfg.global.regions[0]!;
-  const recent = await recentExposure(sql, cfg, p.userIds);
+  const { recent, revoked } = await recentExposureAndRevoked(sql, cfg, p.userIds);
   try {
     if (p.kind === 'RANKED') {
-      const candidates = await loadCandidates(sql, {
-        at: p.at,
-        verificationDays: cfg.pool.verificationDays,
-        releaseId: p.releaseId,
-        answerMode: p.answerMode,
-        locale,
-        region,
-        rankedOnly: true,
-        categories: Object.keys(cfg.ranked.categoryWeights),
-      });
+      const candidates = await loadCandidates(
+        sql,
+        {
+          at: p.at,
+          verificationDays: cfg.pool.verificationDays,
+          releaseId: p.releaseId,
+          answerMode: p.answerMode,
+          locale,
+          region,
+          rankedOnly: true,
+          categories: Object.keys(cfg.ranked.categoryWeights),
+        },
+        revoked,
+      );
       const r = selectQuestions({
         candidates,
         count: p.questionCount,
@@ -420,16 +470,20 @@ export async function planMatch(
       });
       return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
     }
-    const candidates = await loadCandidates(sql, {
-      at: p.at,
-      verificationDays: cfg.pool.verificationDays,
-      releaseId: p.releaseId,
-      answerMode: p.answerMode,
-      locale,
-      region,
-      topicIds: p.topicIds,
-      difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined,
-    });
+    const candidates = await loadCandidates(
+      sql,
+      {
+        at: p.at,
+        verificationDays: cfg.pool.verificationDays,
+        releaseId: p.releaseId,
+        answerMode: p.answerMode,
+        locale,
+        region,
+        topicIds: p.topicIds,
+        difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined,
+      },
+      revoked,
+    );
     const quota =
       p.difficulty && p.difficulty !== 'MIXED'
         ? { [p.difficulty]: p.questionCount }

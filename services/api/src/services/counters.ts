@@ -4,12 +4,29 @@
  */
 import type { TxSql } from '@ka/db';
 
-/** Lock and read a counter (creating it at 0). */
+/**
+ * Lock and read a counter (creating it at 0), in one round trip. ON CONFLICT DO UPDATE takes the same row lock that
+ * SELECT ... FOR UPDATE took after the old ensure-row INSERT, and it is safe against a concurrent first insert (it waits
+ * for that transaction and then locks the committed row), so callers see exactly what they saw before.
+ */
 export async function readCounter(tx: TxSql, userId: string, dayKey: string, counter: string): Promise<number> {
-  await tx`INSERT INTO economy.daily_counters (user_id, day_key, counter, value) VALUES (${userId}, ${dayKey}, ${counter}, 0) ON CONFLICT DO NOTHING`;
   const [row] = await tx<{ value: number }[]>`
-    SELECT value FROM economy.daily_counters WHERE user_id = ${userId} AND day_key = ${dayKey} AND counter = ${counter} FOR UPDATE`;
+    INSERT INTO economy.daily_counters (user_id, day_key, counter, value) VALUES (${userId}, ${dayKey}, ${counter}, 0)
+    ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = economy.daily_counters.value
+    RETURNING value`;
   return row!.value;
+}
+
+/**
+ * Claim a one-time marker (a counter that goes from absent or 0 to 1), in one round trip. Returns true for the first
+ * claim; false when the marker is already set. Same rows and lock as readCounter() > 0 followed by addCounter(+1).
+ */
+export async function claimOnce(tx: TxSql, userId: string, dayKey: string, counter: string): Promise<boolean> {
+  const rows = await tx`
+    INSERT INTO economy.daily_counters (user_id, day_key, counter, value) VALUES (${userId}, ${dayKey}, ${counter}, 1)
+    ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = 1 WHERE economy.daily_counters.value = 0
+    RETURNING value`;
+  return rows.length === 1;
 }
 
 export async function addCounter(

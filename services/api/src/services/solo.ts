@@ -133,7 +133,9 @@ const SLIM_RECHECK_MS = 60_000;
 let slimPlan: { ok: boolean; checkedAt: number } | null = null;
 
 /** Migration 0029 applied: question_id, difficulty and category may be left out of new plan rows. */
-async function slimPlanRows(tx: TxSql, now: number): Promise<boolean> {
+export async function slimPlanRows(tx: TxSql, now: number): Promise<boolean> {
+  // migrations are forward-only: once applied it stays applied, so only a negative answer is re-checked
+  if (slimPlan?.ok) return true;
   if (slimPlan && now - slimPlan.checkedAt >= 0 && now - slimPlan.checkedAt < SLIM_RECHECK_MS) return slimPlan.ok;
   // to_regclass never raises, so this is safe inside the caller's transaction
   const [row] = await tx<{ ok: boolean }[]>`SELECT to_regclass('ops.data_holds') IS NOT NULL AS ok`;
@@ -146,7 +148,11 @@ export function resetPlanSchemaCache(): void {
   slimPlan = null;
 }
 
-/** One multi-row INSERT per planned level (it was one statement per question). */
+/**
+ * One multi-row INSERT per planned level (it was one statement per question). The same statement sets the run's
+ * planned_count and returns the first new plan row read through the immutable content version (PLAN_COLUMNS), so the
+ * caller does not read it again: one round trip where there were three.
+ */
 async function insertPlan(
   tx: TxSql,
   runId: string,
@@ -154,7 +160,8 @@ async function insertPlan(
   planned: PlannedQuestion[],
   limitMs: number,
   now: number,
-) {
+): Promise<PlanRow | undefined> {
+  let first: PlanRow | undefined;
   if (planned.length) {
     const slim = await slimPlanRows(tx, now);
     const rows = planned.map((q, k) => ({
@@ -171,21 +178,32 @@ async function insertPlan(
       limit_ms: limitMs,
       fallback_reason: q.fallbackReason,
     }));
-    await tx`INSERT INTO game.solo_question_plan ${tx(
-      rows,
-      'run_id',
-      'question_index',
-      'variant_id',
-      'question_id',
-      'fact_family_id',
-      'difficulty',
-      'category',
-      'option_order',
-      'limit_ms',
-      'fallback_reason',
-    )}`;
-  }
-  await tx`UPDATE game.solo_runs SET planned_count = ${startIndex + planned.length} WHERE run_id = ${runId}`;
+    const out = await tx`
+      WITH q AS (
+        INSERT INTO game.solo_question_plan ${tx(
+          rows,
+          'run_id',
+          'question_index',
+          'variant_id',
+          'question_id',
+          'fact_family_id',
+          'difficulty',
+          'category',
+          'option_order',
+          'limit_ms',
+          'fallback_reason',
+        )}
+        RETURNING run_id, question_index, variant_id, option_order, limit_ms, opened_at, deadline_at),
+      counted AS (
+        UPDATE game.solo_runs SET planned_count = ${startIndex + planned.length} WHERE run_id = ${runId})
+      SELECT q.run_id, q.question_index, q.variant_id, qv.question_id, qv.fact_family_id, v.difficulty,
+             qv.primary_category AS category, q.option_order, q.limit_ms, q.opened_at, q.deadline_at
+      FROM q
+      JOIN content.answer_variants v ON v.variant_id = q.variant_id
+      JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
+      WHERE q.question_index = ${startIndex}`;
+    first = out[0] as unknown as PlanRow | undefined;
+  } else await tx`UPDATE game.solo_runs SET planned_count = ${startIndex} WHERE run_id = ${runId}`;
   // warm the variant cache for the whole level in one round trip instead of one miss per question
   await prefetchVariants(
     tx,
@@ -195,6 +213,7 @@ async function insertPlan(
     runId,
     planned.map((q) => q.candidate.variantId),
   );
+  return first;
 }
 
 export function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
@@ -767,7 +786,7 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
         const f = await finishRun(tx, cfg, run, 'POOL_EXHAUSTED', ctx.now);
         return { run: runDto(cfg, f.run), question: null, settlement: f.settlement };
       }
-      await insertPlan(
+      p = await insertPlan(
         tx,
         run.run_id,
         run.question_index,
@@ -775,7 +794,6 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
         stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode],
         ctx.now,
       );
-      p = await planRow(tx, run.run_id, run.question_index);
     }
     if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
     const opened = new Date(ctx.now);

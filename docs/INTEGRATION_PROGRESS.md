@@ -28,12 +28,12 @@ Bench: `pnpm --filter @ka/api bench:solo` (local PostgreSQL 16 through a wire pr
 by message type; `BENCH_TRACE=1` logs each statement with its bytes). Same seed, same 1,015,000 exposures, 2,880 release
 variants, before and after.
 
-| Measure                                                                         | Before (2535dc5)    | After (v4)                               |
+| Measure                                                                         | Before (2535dc5)    | After (v6)                               |
 | ------------------------------------------------------------------------------- | ------------------- | ---------------------------------------- |
-| Per question, multiple choice, average incl. level changes, revives, settlement | 20.3 RT, 8.02 KB    | 9.6 RT, 3.64 KB                          |
-| Per question, common case (open + answer)                                       | 20 RT, about 8 KB   | 4 RT, 1.45 KB                            |
-| openNext common case                                                            | 7.8 RT              | 2 RT, 0.72 KB                            |
-| submitAnswer common case                                                        | 12.5 RT             | 2 RT, 0.73 KB                            |
+| Per question, multiple choice, average incl. level changes, revives, settlement | 20.3 RT, 8.02 KB    | 6.9 RT, 2.82 KB                          |
+| Per question, common case (open + answer)                                       | 20 RT, about 8 KB   | 4 RT, 1.43 KB                            |
+| openNext (avg; 90% at 2 RT, 10% plan a level at 3 RT)                           | 7.8 RT              | 2.1 RT, 0.75 KB common                   |
+| submitAnswer (avg; 89% at 2 RT; checkpoints 22 RT, settlement 52 RT)            | 12.5 RT             | 4.8 RT, 0.68 KB common                   |
 | createRun CLASSIC, cold isolate                                                 | 26 RT, 190.7 KB avg | unchanged so far (pool read 270 KB cold) |
 
 Done:
@@ -45,9 +45,15 @@ Done:
 - Answer rate limit counted inside the answer's read (same table, key, window and limit).
 - Per-isolate run snapshot: the run row is not sent back when this isolate holds it at the same revision.
 
+- Level clear without a checkpoint (XP once-counter, daily cap counter, profile) folded into the answer's write, guarded
+  so any mismatch rolls the whole statement back and falls back to the locked path.
+- New-level planning on open: plan computed from prior plans, exposure and revoked ids read in the open's single read;
+  plan rows, exposure and the open written in one statement.
+- `readCounter` and the XP once-claim are single statements; `insertPlan` is one CTE.
+
 Next:
 
-1. Level clear on answer (15 RT: XP once-counter, daily cap counter, profile) and new-level planning on open (15 RT).
+1. Checkpoint level clear (22 RT) on the locked path.
 2. createRun CLASSIC cold pool read (270 KB): compact encoding.
 3. Revive offer (27 RT) and settlement (57 RT).
 4. Hot-path equivalence DB tests (concurrency fallback, rate limit, ban, maintenance, timeout fallback).

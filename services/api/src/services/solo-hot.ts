@@ -24,17 +24,28 @@
  * judging, as before.
  */
 import type { AnySql } from '@ka/db';
-import { applyClassicAnswer, type Difficulty } from '@ka/game-engine';
-import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
+import { applyClassicAnswer, levelForXp, stageForLevel, type Difficulty } from '@ka/game-engine';
+import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { assertNotMaintenance } from '../lib/guards';
 import { ephemeralLimiterAvailable } from '../lib/ratelimit';
-import { ACTIVE_POINTER_COLUMNS, applyActivePointer } from './config-provider';
+import { ACTIVE_POINTER_COLUMNS, applyActivePointer, loadActiveConfig } from './config-provider';
 import { cachedReleaseIds, primeReleaseConfig, publicQuestion, releaseConfig, revealFor } from './content';
 import { judgeSubmission, loadVariantKey } from './judge';
-import { isClassic, runDto, type Judged, type PlanRow, type RunRow, type SoloCtx, type TopicEngineState } from './solo';
+import { planClassicLevel } from './plans';
+import {
+  isClassic,
+  runDto,
+  slimPlanRows,
+  type Judged,
+  type PlanRow,
+  type RunRow,
+  type SoloCtx,
+  type TopicEngineState,
+} from './solo';
 import {
   VARIANT_SELECT,
   cachedRunVariants,
+  prefetchVariants,
   hasVariant,
   rememberRow,
   rememberRunVariants,
@@ -126,6 +137,18 @@ interface Hot {
   run: unknown[] | null;
 }
 
+/** Answer read only (classic), positions 27 to 30: profile XP and level, this level's XP marker, today's XP counter. */
+interface HotXp {
+  total: number;
+  level: number;
+  once: number | null;
+  today: number | null;
+}
+const decodeXp = (a: unknown[]): HotXp | null =>
+  a[27] !== null && a[27] !== undefined
+    ? { total: a[27] as number, level: a[28] as number, once: a[29] as number | null, today: a[30] as number | null }
+    : null;
+
 /**
  * Positions of the packed read (one json_build_array). Keep in step with HOT_SELECT below; hot-path.db.test.ts
  * checks the decoded values against the locked path's reads.
@@ -210,6 +233,8 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   const { sql, now } = ctx;
   const snapRev = snapshots.get(runId)?.revision ?? -1;
   const known = cachedRunVariants(runId);
+  // pool.recentGlobal of the active config; checked against the run's release config before it is used
+  const recentLimit = (await loadActiveConfig(sql, now, { maxAgeMs: 3_600_000 })).config.pool.recentGlobal;
   const [row] = await sql<{ h: unknown[] }[]>`
     SELECT json_build_array(
       r.run_id IS NOT NULL, r.user_id = ${userId}, r.revision, r.state, r.question_index, r.release_id,
@@ -222,7 +247,22 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
            ELSE (SELECT rel.config FROM content.releases rel WHERE rel.release_id = r.release_id) END,
       CASE WHEN q.variant_id IS NULL OR q.variant_id = ANY(${known}::uuid[]) THEN NULL
            ELSE (SELECT row_to_json(vx) FROM (${VARIANT_SELECT(sql)} WHERE av.variant_id = q.variant_id) vx) END,
-      CASE WHEN r.revision = ${snapRev} THEN NULL ELSE ${RUN_JSON(sql)} END) AS h
+      CASE WHEN r.revision = ${snapRev} THEN NULL ELSE ${RUN_JSON(sql)} END,
+      ${recentLimit}::int,
+      CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
+        SELECT json_build_array(coalesce(json_agg(qv2.question_id ORDER BY q2.question_index), '[]'),
+                                coalesce(json_agg(qv2.fact_family_id ORDER BY q2.question_index), '[]'),
+                                coalesce(json_agg(qv2.primary_category ORDER BY q2.question_index), '[]'))
+        FROM game.solo_question_plan q2
+        JOIN content.answer_variants v2 ON v2.variant_id = q2.variant_id
+        JOIN content.question_versions qv2 ON qv2.question_version_id = v2.question_version_id
+        WHERE q2.run_id = r.run_id) END,
+      CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
+        SELECT coalesce(json_agg(json_build_array(x.question_id, x.fact_family_id, floor(extract(epoch FROM x.exposed_at) * 1000)::bigint)), '[]')
+        FROM (SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
+              WHERE x.user_id = r.user_id ORDER BY x.exposed_at DESC LIMIT ${recentLimit}) x) END,
+      CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
+        SELECT coalesce(json_agg(rq.question_id), '[]') FROM content.revoked_questions rq) END) AS h
     FROM (SELECT ${ACTIVE_POINTER_COLUMNS(sql, now)}) ap
     LEFT JOIN game.solo_runs r ON r.run_id = ${runId}
     LEFT JOIN game.profiles pr ON pr.user_id = r.user_id
@@ -238,7 +278,9 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   const run = runOf(h, runId);
   const plan = h.plan;
   if (run.state !== 'NEXT_READY' && run.state !== 'REVEAL') return null;
-  if (run.revision !== expectedRevision || !plan || plan.opened_at || !noTimerDue(cfg, run, plan, now)) return null;
+  if (run.revision !== expectedRevision || !noTimerDue(cfg, run, plan, now)) return null;
+  if (!plan) return planAndOpenHot(ctx, cfg, run, row!.h, recentLimit);
+  if (plan.opened_at) return null;
   const opened = new Date(now);
   const deadline = new Date(now + plan.limit_ms);
   // the same rows and values as openNext: plan opened, exposure recorded, run saved (state, revision, last activity)
@@ -267,6 +309,173 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   };
 }
 
+// ------------------------------------------------------------------ open with planning (classic, new level)
+
+/**
+ * openNext's planning branch for a classic run whose next question is not planned yet (the first question of a new
+ * level): the same planClassicLevel() call with the inputs the open's read already returned (the run's earlier plan
+ * rows, the player's recent exposure, the denylist), then one statement that inserts the level's plan rows, opens the
+ * first, records its exposure and saves the run, guarded by the revision. Pool exhaustion, a stale read or a
+ * conflicting insert returns null, and the locked path plans under the row lock instead.
+ */
+async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unknown[], recentLimit: number) {
+  const { sql, now } = ctx;
+  if (!isClassic(run) || a[28] === null || cfg.pool.recentGlobal !== recentLimit) return null;
+  const [qids, fams, cats] = a[28] as [string[], string[], string[]];
+  const recent = new Map<string, number>();
+  for (const [q, f, t] of a[29] as [string, string, number][]) {
+    recent.set(q, Math.max(recent.get(q) ?? 0, t));
+    recent.set(f, Math.max(recent.get(f) ?? 0, t));
+  }
+  const revoked = new Set(a[30] as string[]);
+  const planned = await planClassicLevel(
+    sql,
+    cfg,
+    ctx.rng,
+    {
+      at: now,
+      releaseId: run.release_id,
+      userId: run.user_id,
+      answerMode: run.answer_mode,
+      level: run.engine_state.level,
+      excludeQuestionIds: new Set(qids),
+      excludeFamilies: new Set(fams),
+      precedingCategories: cats.slice(-cfg.pool.classicMaxConsecutive),
+    },
+    { recent, revoked },
+  );
+  if (!planned || !planned.length) return null; // exhausted: the locked path finishes the run
+  const ids = planned.map((q) => q.candidate.variantId);
+  await prefetchVariants(sql, ids); // no read when withOptions() already loaded them (multiple choice)
+  const slim = await slimPlanRows(sql as never, now);
+  const limitMs = stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode];
+  const opened = new Date(now);
+  const deadline = new Date(now + limitMs);
+  const idx = run.question_index;
+  const rows = planned.map((q, k) => ({
+    run_id: run.run_id,
+    question_index: idx + k,
+    variant_id: q.candidate.variantId,
+    fact_family_id: q.candidate.factFamilyId,
+    question_id: slim ? null : q.candidate.questionId,
+    difficulty: slim ? null : q.candidate.difficulty,
+    category: slim ? null : q.candidate.category,
+    option_order: q.optionOrder,
+    limit_ms: limitMs,
+    fallback_reason: q.fallbackReason,
+    opened_at: k === 0 ? opened.toISOString() : null,
+    deadline_at: k === 0 ? deadline.toISOString() : null,
+  }));
+  let first: PlanRow | undefined;
+  try {
+    const out = await sql`
+      WITH upd AS (
+        UPDATE game.solo_runs SET state = 'QUESTION_OPEN', revision = ${run.revision + 1}, last_activity_at = ${opened},
+          planned_count = ${idx + rows.length}
+        WHERE run_id = ${run.run_id} AND revision = ${run.revision} AND state = ${run.state} AND question_index = ${idx}
+          AND planned_count = ${run.planned_count}
+        RETURNING run_id),
+      ins AS (
+        INSERT INTO game.solo_question_plan (run_id, question_index, variant_id, question_id, fact_family_id, difficulty,
+          category, option_order, limit_ms, fallback_reason, opened_at, deadline_at)
+        SELECT x.run_id, x.question_index, x.variant_id, x.question_id, x.fact_family_id, x.difficulty, x.category,
+               x.option_order, x.limit_ms, x.fallback_reason, x.opened_at, x.deadline_at
+        FROM jsonb_to_recordset(${sql.json(rows as never)}) AS x(run_id uuid, question_index int, variant_id uuid,
+          question_id uuid, fact_family_id uuid, difficulty text, category text, option_order text[], limit_ms int,
+          fallback_reason text, opened_at timestamptz, deadline_at timestamptz)
+        WHERE EXISTS (SELECT 1 FROM upd)
+        RETURNING run_id, question_index, variant_id, option_order, limit_ms, opened_at, deadline_at),
+      head AS (
+        SELECT i.run_id, i.question_index, i.variant_id, qv.question_id, qv.fact_family_id, v.difficulty,
+               qv.primary_category AS category, i.option_order, i.limit_ms, i.opened_at, i.deadline_at
+        FROM ins i
+        JOIN content.answer_variants v ON v.variant_id = i.variant_id
+        JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
+        WHERE i.question_index = ${idx}),
+      exposure AS (
+        INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
+        SELECT ${run.user_id}, ${run.run_id}, h.question_index, h.question_id, h.fact_family_id, ${run.topic_id}, ${run.answer_mode}, h.difficulty
+        FROM head h
+        ON CONFLICT DO NOTHING)
+      SELECT * FROM head`;
+    first = out[0] as unknown as PlanRow | undefined;
+  } catch (e) {
+    // a concurrent plan won the (run_id, question_index) or (run_id, fact_family_id) key: nothing was written
+    if ((e as { code?: string }).code === '23505') return null;
+    throw e;
+  }
+  if (!first) return null;
+  const next: RunRow = {
+    ...run,
+    state: 'QUESTION_OPEN',
+    revision: run.revision + 1,
+    last_activity_at: opened,
+    planned_count: idx + rows.length,
+  };
+  rememberSnapshot(next);
+  rememberRunVariants(run.run_id, ids);
+  return {
+    run: runDto(cfg, next),
+    question: await publicQuestion(sql, cfg, { ...first, opened_at: opened, deadline_at: deadline }, ctx.media, now),
+  };
+}
+
+// ------------------------------------------------------------------ level-clear XP
+
+interface XpWrite {
+  marker: string;
+  day: string;
+  granted: number;
+  used: number;
+  total: number;
+  oldTotal: number;
+  level: number;
+}
+
+/**
+ * grantXp(cfg.xp.classicLevel) for a cleared level, decided from the values the read returned. Returns null when the
+ * grant would reach a new player level (level-up 靈感, milestone coins: locked path). The write is guarded by those
+ * same values (xpCtes), so a concurrent change sends the request to the locked path instead of granting twice.
+ */
+function planXp(
+  cfg: GameConfig,
+  xp: HotXp,
+  runId: string,
+  level: number,
+  day: string,
+): { granted: number; write: XpWrite | null } | null {
+  const requested = cfg.xp.classicLevel;
+  // grantXp: a zero request or a claimed marker grants nothing and writes nothing
+  if (requested <= 0 || (xp.once ?? 0) > 0) return { granted: 0, write: null };
+  const used = xp.today ?? 0;
+  const granted = Math.max(0, Math.min(requested, cfg.xp.dailyCap - used));
+  const total = xp.total + granted;
+  const next = levelForXp(cfg.xp, total).level;
+  if (next !== xp.level || levelForXp(cfg.xp, xp.total).level !== xp.level) return null;
+  return {
+    granted,
+    write: { marker: `xp:classic:${runId}:L${level}`, day, granted, used, total, oldTotal: xp.total, level: next },
+  };
+}
+
+const xpCtes = (sql: AnySql, userId: string, w: XpWrite) => sql`,
+  xp_once AS (
+    INSERT INTO economy.daily_counters (user_id, day_key, counter, value)
+    SELECT ${userId}, 'once', ${w.marker}, 1 FROM upd
+    ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = 1 WHERE economy.daily_counters.value = 0
+    RETURNING 1),
+  xp_cap AS (
+    INSERT INTO economy.daily_counters (user_id, day_key, counter, value)
+    SELECT ${userId}, ${w.day}, 'xp', ${w.granted} FROM upd WHERE ${w.granted} > 0
+    ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = economy.daily_counters.value + ${w.granted}
+      WHERE economy.daily_counters.value = ${w.used}
+    RETURNING 1),
+  xp_prof AS (
+    UPDATE game.profiles SET xp_total = ${w.total}, level = ${w.level}
+    WHERE user_id = ${userId} AND xp_total = ${w.oldTotal} AND level = ${w.level} AND ${w.granted} > 0
+      AND EXISTS (SELECT 1 FROM upd)
+    RETURNING 1)`;
+
 // ------------------------------------------------------------------ answer
 
 /** The answer limiter (same table, key and window as rateLimit(actor, 'answer', 120, 60 s)). */
@@ -283,6 +492,9 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
   const limiter = (await ephemeralLimiterAvailable(sql, now)) ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`;
   const snapRev = snapshots.get(runId)?.revision ?? -1;
   const needVariant = !hasVariant(sub.variantId);
+  // the reward day of this answer; the release config's timezone is checked against it once the config is known
+  // (the active config, which the auth middleware has just loaded, so this reads nothing)
+  const xpDay = dayKey(now, (await loadActiveConfig(sql, now, { maxAgeMs: 3_600_000 })).config.global.rewardTimezone);
   // the limiter CTE runs once per call even when the run does not exist, as rateLimit() did before the route ran
   const [row] = await sql<{ h: unknown[] }[]>`
     WITH rl AS (
@@ -299,7 +511,12 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
       CASE WHEN r.release_id = ANY(${cachedReleaseIds()}::text[]) THEN NULL
            ELSE (SELECT rel.config FROM content.releases rel WHERE rel.release_id = r.release_id) END,
       CASE WHEN ${needVariant} THEN (SELECT row_to_json(vx) FROM (${VARIANT_SELECT(sql)} WHERE av.variant_id = ${sub.variantId}) vx) END,
-      CASE WHEN r.revision = ${snapRev} THEN NULL ELSE ${RUN_JSON(sql)} END) AS h
+      CASE WHEN r.revision = ${snapRev} THEN NULL ELSE ${RUN_JSON(sql)} END,
+      CASE WHEN r.mode = 'CLASSIC' THEN pr.xp_total END, pr.level,
+      CASE WHEN r.mode = 'CLASSIC' THEN (SELECT c.value FROM economy.daily_counters c WHERE c.user_id = r.user_id
+        AND c.day_key = 'once' AND c.counter = 'xp:classic:' || r.run_id || ':L' || (r.engine_state->>'level')) END,
+      CASE WHEN r.mode = 'CLASSIC' THEN (SELECT c.value FROM economy.daily_counters c WHERE c.user_id = r.user_id
+        AND c.day_key = ${xpDay} AND c.counter = 'xp') END) AS h
     FROM (SELECT 1) one
     LEFT JOIN game.solo_runs r ON r.run_id = ${runId}
     LEFT JOIN game.profiles pr ON pr.user_id = r.user_id
@@ -312,6 +529,7 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
       LEFT JOIN game.solo_answers a ON a.run_id = q.run_id AND a.question_index = q.question_index
       WHERE q.run_id = r.run_id AND q.variant_id = ${sub.variantId} AND qv.question_id = ${sub.questionId}) pl ON true`;
   const h = decodeHot(row!.h, runId);
+  const hotXp = decodeXp(row!.h);
   if (h.limiterHits !== null && h.limiterHits > ANSWER_LIMIT.limit)
     throw new ApiError('RATE_LIMITED', 'too many requests', {
       retryAfterMs: windowStart.getTime() + ANSWER_LIMIT.windowMs - now,
@@ -331,11 +549,23 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
   const judged: Judged = { correct: j.correct, kind: j.kind, elapsedMs: elapsed, limitMs: plan.limit_ms };
   // the engine step of applyJudged without side effects; a step with side effects goes the locked path
   let patch: Partial<RunRow>;
-  let events: Record<string, unknown>[] = [];
+  const events: Record<string, unknown>[] = [];
+  let xpWrite: XpWrite | null = null;
   if (isClassic(run)) {
     const r = applyClassicAnswer(cfg.classic, run.engine_state, judged);
-    if (r.state.status !== 'PLAYING' || r.events.some((e) => e.type !== 'LIFE_LOST')) return null;
-    events = r.events;
+    if (r.state.status !== 'PLAYING') return null;
+    for (const e of r.events) {
+      if (e.type === 'LIFE_LOST') events.push(e);
+      else if (e.type === 'LEVEL_CLEARED') {
+        // grantXp() for this level, when it needs no level-up grant, milestone or checkpoint
+        if (dayKey(now, cfg.global.rewardTimezone) !== xpDay || !hotXp || e.level !== run.engine_state.level)
+          return null;
+        const x = planXp(cfg, hotXp, run.run_id, e.level, xpDay);
+        if (!x) return null;
+        xpWrite = x.write;
+        events.push({ type: 'LEVEL_CLEARED', level: e.level, levelScore: e.levelScore, xp: x.granted });
+      } else return null; // checkpoint chest, revive offer or finish: locked path
+    }
     patch = {
       engine_state: r.state,
       state: 'REVEAL',
@@ -383,11 +613,17 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
         SELECT u.run_id, ${plan.question_index}, ${j.kind}, ${j.optionId}, ${j.privateText}, ${j.matched}, ${j.correct}, ${new Date(now)}, ${elapsed}, ${sub.requestId}
         FROM upd u
         RETURNING 1)
-      SELECT (SELECT count(*) FROM upd)::int AS u, (SELECT count(*) FROM ins)::int AS i`;
+      ${xpWrite ? xpCtes(sql, run.user_id, xpWrite) : sql``}
+      SELECT x.u, x.i ${xpWrite ? sql`, CASE WHEN x.u = 1 AND (x.o <> 1 OR x.c <> ${xpWrite.granted > 0 ? 1 : 0} OR x.p <> ${xpWrite.granted > 0 ? 1 : 0}) THEN 1 / (x.u * 0) ELSE 0 END AS guard` : sql``}
+      FROM (SELECT (SELECT count(*) FROM upd)::int AS u, (SELECT count(*) FROM ins)::int AS i
+        ${xpWrite ? sql`, (SELECT count(*) FROM xp_once)::int AS o, (SELECT count(*) FROM xp_cap)::int AS c, (SELECT count(*) FROM xp_prof)::int AS p` : sql``}) x`;
   } catch (e) {
     // a concurrent answer to the same question won the primary key: the whole statement rolled back; the locked path
     // reports the replay or CONFLICT exactly as it would have
     if ((e as { code?: string }).code === '23505') return null;
+    // 22012: the XP guard found the marker, the daily counter or the profile changed since the read; the whole
+    // statement (answer and run included) rolled back, and the locked path grants the XP under its locks
+    if ((e as { code?: string }).code === '22012') return null;
     throw e;
   }
   if (!w || w.u !== 1 || w.i !== 1) return null;

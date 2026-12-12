@@ -6,7 +6,7 @@ import type { TxSql } from '@ka/db';
 import { cappedCheckpointAward, levelForXp, milestonesCrossed, type CheckpointBreakdown } from '@ka/game-engine';
 import { dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
-import { addCounter, readCounter, takeWithinCap } from './counters';
+import { addCounter, claimOnce, readCounter, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import { credit } from './wallet';
 
@@ -20,12 +20,11 @@ export async function grantXp(
 ): Promise<{ granted: number; level: number; milestones: number[] }> {
   const dk = dayKey(now, cfg.global.rewardTimezone);
   // de-duplicate XP per source via a 1-valued counter (source keys are unique per run/match/level)
-  const already = await readCounter(tx, userId, 'once', `xp:${sourceKey}`);
-  if (already > 0 || requested <= 0) {
+  // a zero request grants nothing and leaves the marker unclaimed (as before: the marker stayed 0)
+  if (requested <= 0 || !(await claimOnce(tx, userId, 'once', `xp:${sourceKey}`))) {
     const [p] = await tx<{ level: number }[]>`SELECT level FROM game.profiles WHERE user_id = ${userId}`;
     return { granted: 0, level: p?.level ?? 1, milestones: [] };
   }
-  await addCounter(tx, userId, 'once', `xp:${sourceKey}`, 1);
   const granted = await takeWithinCap(tx, userId, dk, 'xp', requested, cfg.xp.dailyCap);
   const [p] = await tx<
     { xp_total: number; level: number }[]
