@@ -79,6 +79,8 @@ export const FLAGS_ADDED_OFF = [
   'starterPack',
   'weeklySupply',
   'dailyPlays',
+  'roomSharedEntry',
+  'categorySurvival',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /**

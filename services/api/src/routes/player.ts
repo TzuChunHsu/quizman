@@ -41,6 +41,7 @@ import { claimPending, creditProjection, exchangeQuote, executeExchange, policyF
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
+import { roomEntryQuote } from '../services/room-entry';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
 import { awardsView, setShowcase, statsView } from '../services/stats';
@@ -694,6 +695,21 @@ export function playerRoutes() {
         idParam(c, 'roomId'),
       ),
     );
+  });
+
+  r.post('/rooms/:roomId/entry-quotes', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'room.entryQuote', 20, 60_000, now);
+    const roomId = idParam(c, 'roomId');
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    // guests pay with their own play credits, as for a Topic Challenge (GUEST_POLICY.md)
+    await ensureGuestEconomy(d.sql, active.config, c.get('profile'), now);
+    const m = await d.realtime.memberStatus({ roomId, userId }).catch(() => {
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'room service unavailable');
+    });
+    return ok(c, await roomEntryQuote(d.sql, active, userId, { roomId, member: m.member }, now), 201);
   });
 
   r.post('/rooms/:roomId/leave', async (c) => {

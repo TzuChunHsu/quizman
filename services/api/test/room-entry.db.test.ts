@@ -1,0 +1,130 @@
+/**
+ * Friend-room shared entry (Owner policy P3): quote → room reserves with the player's quote → start keeps it,
+ * or a release returns the credits once. Idempotent, guest-safe, and never usable as a solo run quote.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
+import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+let topicId: string;
+beforeAll(async () => {
+  h = await setup('room_entry');
+  const r = await publishSynthetic(h, {
+    releaseId: 'r-entry-1',
+    seq: 1,
+    config: { ...TEST_CONFIG_LAYER, flags: { roomSharedEntry: true } } as never,
+  });
+  topicId = r.manifest.topics[0]!.topicId;
+});
+afterAll(async () => h?.close());
+
+async function room(host: string) {
+  const created = await call(h, 'POST', '/v1/rooms', {
+    token: await token(h, host),
+    body: {
+      answerMode: 'MULTIPLE_CHOICE',
+      topicIds: [topicId],
+      difficulty: 'MIXED',
+      questionCount: 10,
+      timeLimitMs: 15_000,
+      maxPlayers: 4,
+    },
+  });
+  expect(created.status, JSON.stringify(created.body.error)).toBe(201);
+  const roomId = created.body.data.roomId as string;
+  h.realtimeMembers.set(roomId, new Set([host]));
+  return roomId;
+}
+
+const credits = async (u: string) => (await call(h, 'GET', '/v1/credits', { token: await token(h, u) })).body.data;
+const reserve = (b: object) => signedCall(h, 'POST', '/internal/room-entries/reserve', b, SECRETS.serviceSigning);
+const release = (b: object) => signedCall(h, 'POST', '/internal/room-entries/release', b, SECRETS.serviceSigning);
+
+describe('friend-room shared entry', () => {
+  it('quotes the Topic Challenge entry, takes it once, and returns it once on release', async () => {
+    const host = uid();
+    const roomId = await room(host);
+    const before = await credits(host);
+    const q = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, host) });
+    expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+    expect(q.body.data).toMatchObject({ roomId, cost: 1, resource: 'play_credit', coversWholeRoom: true });
+
+    const reservationId = uid();
+    const body = { roomId, userId: host, quoteId: q.body.data.quoteId, reservationId };
+    const r1 = await reserve(body);
+    expect(r1.status, JSON.stringify(r1.body.error)).toBe(200);
+    expect(r1.body.data).toMatchObject({ cost: 1, replayed: false });
+    const r2 = await reserve(body);
+    expect(r2.body.data).toMatchObject({ replayed: true });
+    const after = await credits(host);
+    expect(after.free + after.reserve).toBe(before.free + before.reserve - 1);
+
+    // the same quote cannot pay a second reservation, and a room quote can never start a solo run
+    expect((await reserve({ ...body, reservationId: uid() })).body.error?.code).toBe('CONFLICT');
+    const solo = await call(h, 'POST', '/v1/solo/runs', {
+      token: await token(h, host),
+      body: { quoteId: q.body.data.quoteId },
+      idem: uid(),
+    });
+    expect(solo.body.error?.code).toBe('NOT_FOUND');
+
+    const rel = await release({ userId: host, reservationId, reason: 'PAYER_LEFT' });
+    expect(rel.body.data).toEqual({ released: true, reason: 'REFUNDED' });
+    const back = await credits(host);
+    expect(back.free + back.reserve).toBe(before.free + before.reserve);
+    expect((await release({ userId: host, reservationId, reason: 'PAYER_LEFT' })).body.data).toEqual({
+      released: false,
+      reason: 'ALREADY_RELEASED',
+    });
+    expect((await release({ userId: host, reservationId: uid(), reason: 'CANCELLED' })).body.data).toEqual({
+      released: false,
+      reason: 'NOT_CHARGED',
+    });
+    // a released reservation cannot be reused
+    expect((await reserve(body)).body.error?.code).toBe('CONFLICT');
+  });
+
+  it('refuses non-members and rooms that are no longer open; guests pay like a Topic Challenge', async () => {
+    const host = uid();
+    const roomId = await room(host);
+    const outsider = uid();
+    const no = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, outsider) });
+    expect(no.body.error?.code).toBe('NOT_FOUND');
+
+    const guest = uid();
+    h.realtimeMembers.get(roomId)!.add(guest);
+    const g = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, {
+      token: await token(h, guest, { guest: true }),
+    });
+    expect(g.status, JSON.stringify(g.body.error)).toBe(201);
+
+    const q = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, host) });
+    await h.admin`UPDATE game.rooms SET status = 'PLAYING' WHERE room_id = ${roomId}`;
+    const late = await reserve({ roomId, userId: host, quoteId: q.body.data.quoteId, reservationId: uid() });
+    expect(late.body.error?.code).toBe('INVALID_STATE');
+    expect((await credits(host)).free).toBeGreaterThan(0);
+  });
+
+  it('refuses another player’s quote and an expired quote', async () => {
+    const host = uid();
+    const roomId = await room(host);
+    const q = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, host) });
+    const other = await reserve({ roomId, userId: uid(), quoteId: q.body.data.quoteId, reservationId: uid() });
+    expect(other.body.error?.code).toBe('NOT_FOUND');
+    h.clock.advance(24 * 3_600_000);
+    const expired = await reserve({ roomId, userId: host, quoteId: q.body.data.quoteId, reservationId: uid() });
+    expect(expired.body.error?.code).toBe('QUOTE_EXPIRED');
+  });
+});
+
+describe('flag off', () => {
+  it('the quote endpoint is disabled while roomSharedEntry is off', async () => {
+    const r2 = await publishSynthetic(h, { releaseId: 'r-entry-2', seq: 2 }, 'r-entry-1');
+    topicId = r2.manifest.topics[0]!.topicId;
+    const host = uid();
+    const roomId = await room(host);
+    const q = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, host) });
+    expect(q.body.error?.code).toBe('MODE_DISABLED');
+  });
+});
