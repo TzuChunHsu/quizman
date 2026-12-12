@@ -86,7 +86,7 @@ Neither set is complete: PARTIAL rows still need staging, devices or Owner accou
 | T03-05 | P0  | Revive 30/60, 120 s, atomic, races                    | PASS    | `solo.db`, engine tests; price now server-only                                                                                                 |
 | T03-06 | P0  | Checkpoint every 3 levels, caps, cross-day, replay    | PASS    | Engine + `solo.db`: capped at 23:59 Taipei, paid again after midnight on the new day key, replay returns the same award (local DB, 2026-12-11) |
 | T03-07 | P0  | Timeouts, idle sweep, one active run, pool exhaustion | PASS    | `solo.db`, `economy.db` (50 concurrent creates → 1 run)                                                                                        |
-| T03-08 | P0  | Fever/audio/haptics, loading/error, offline           | PARTIAL | Fever badge, haptics, states → no audio assets (KI-UX-04), device run                                                                          |
+| T03-08 | P0  | Fever/audio/haptics, loading/error, offline           | PARTIAL | Fever badge, haptics, states → local audio wired, device run pending (KI-UX-04)                                                                |
 
 ## §14.1 T04 — Rooms & realtime
 
@@ -209,7 +209,7 @@ Neither set is complete: PARTIAL rows still need staging, devices or Owner accou
 | T03-V13-01  | P0  | Atomic charge + plan, no double charge, refund      | PASS            | Charge once, cancel refunds once, 50 concurrent creates; `solo.db`: pool shortage between quote and start charges nothing and leaves no run (local DB, 2026-12-11) |
 | T03-V141-01 | P0  | Unit simplification regression (5 / 3600 s / 20)    | PARTIAL         | `credits.test.ts` (3599 s none, 3600 s one), exchange 100/10 → 1 → UI/quote units unverified on device                                                             |
 | T03-V13-02  | P0  | Per-mode topic stars, first rewards, 9-star badge   | PARTIAL         | Stars and first rewards tested → no 9-star badge (KI-UX-02)                                                                                                        |
-| T03-V13-03  | P0  | Exam stamp, balance/regen, replenish UI             | PARTIAL         | Stamp (skippable, before `/next`), balances, 補充 path → no sound, device run                                                                                      |
+| T03-V13-03  | P0  | Exam stamp, balance/regen, replenish UI             | PARTIAL         | Stamp (skippable, before `/next`), balances, 補充 path → stamp cue wired, device run pending                                                                       |
 | T03-V13-04  | P0  | Deterministic rating chest, daily cap atomic        | PASS            | `classic.test.ts` checkpoint fixtures, `solo.db`                                                                                                                   |
 | T04-V13-01  | P0  | 2–12 shared selection, exposure union, credits free | PARTIAL         | Shared plan per match → union/fallback tests for 12 players                                                                                                        |
 | T05-V13-01  | P0  | Ranked quotas, speed fairness, no-contest on pool   | PARTIAL         | Quotas at planning → readiness mismatch (KI-REV-07), fairness gate (KI-FAIR-01)                                                                                    |

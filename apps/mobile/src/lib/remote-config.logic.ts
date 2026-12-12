@@ -17,7 +17,12 @@ export interface DisplayConfig {
     stickerGridPerRow: number;
     answerModeLabels: Record<AnswerModeId, string>;
   };
-  presentation: { audioDefault: boolean; hapticsDefault: boolean; feverTiers: [number, number] };
+  presentation: {
+    soundAssetIds?: string[];
+    audioDefault: boolean;
+    hapticsDefault: boolean;
+    feverTiers: [number, number];
+  };
   /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
   rankedSchedule: Record<AnswerModeId, QueueSchedule>;
   /** friend-room choices the server accepts (room.* in the published config); the server re-validates on create */
@@ -125,6 +130,11 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   if (typeof r.presentation?.audioDefault === 'boolean') out.presentation.audioDefault = r.presentation.audioDefault;
   if (typeof r.presentation?.hapticsDefault === 'boolean')
     out.presentation.hapticsDefault = r.presentation.hapticsDefault;
+  const ids = r.presentation?.soundAssetIds;
+  if (Array.isArray(ids) && ids.every((id) => typeof id === 'string' && /^[a-z0-9_-]+$/.test(id))) {
+    // The original eight solfege IDs were a placeholder, never a playable allowlist.
+    if (ids.join(',') !== 'do,re,mi,fa,sol,neutral,stamp,chalk') out.presentation.soundAssetIds = [...ids];
+  }
   const ft = r.presentation?.feverTiers;
   if (Array.isArray(ft) && ft.length === 2 && ft.every((x) => typeof x === 'number'))
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];

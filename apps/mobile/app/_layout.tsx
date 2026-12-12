@@ -18,6 +18,7 @@ import { queryPolicy } from '../src/lib/settings.logic';
 import { supabase } from '../src/lib/supabase';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
+import { useGameAudio } from '../src/lib/feedback';
 import { useSession } from '../src/state/session';
 import { useUpdateGate } from '../src/state/update-gate';
 import { useService } from '../src/state/service';
@@ -201,6 +202,7 @@ const useStyles = makeThemedStyles((palette) =>
 );
 
 export default function RootLayout() {
+  useGameAudio();
   const palette = usePalette();
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });

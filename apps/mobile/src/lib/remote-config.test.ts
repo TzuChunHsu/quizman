@@ -13,6 +13,14 @@ import { shouldShowEmote } from './emote.logic';
 import { clampTextScale, scaleFont } from './text-scale.logic';
 
 describe('display config (resources.displayNames / ui / presentation)', () => {
+  it('honors explicit audio lists, including mute, while upgrading the historical placeholder', () => {
+    const assets = (soundAssetIds: string[]) =>
+      mergeDisplayConfig({ presentation: { soundAssetIds } }).presentation.soundAssetIds;
+    expect(assets([])).toEqual([]);
+    expect(assets(['correct', 'bgm_lobby'])).toEqual(['correct', 'bgm_lobby']);
+    expect(assets(['../untrusted'])).toBeUndefined();
+    expect(assets(['do', 're', 'mi', 'fa', 'sol', 'neutral', 'stamp', 'chalk'])).toBeUndefined();
+  });
   it('falls back to the 2026Q4 names, never the retired ones', () => {
     const d = mergeDisplayConfig(undefined);
     expect(d.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });

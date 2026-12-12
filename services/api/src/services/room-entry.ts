@@ -49,9 +49,10 @@ export async function roomEntryQuote(
     });
   const quoteId = newId();
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
+  // In FRIEND_ROOM mode the target UUID identifies the room. Solo modes cannot consume this quote.
   await sql`
     INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, topic_id, difficulty, release_id, config_hash, cost, expires_at)
-    VALUES (${quoteId}, ${userId}, ${FRIEND_ROOM_ENTRY_MODE}, ${r.answer_mode}, NULL, NULL, ${active.releaseId}, ${active.configHash}, ${cost}, ${expiresAt})`;
+    VALUES (${quoteId}, ${userId}, ${FRIEND_ROOM_ENTRY_MODE}, ${r.answer_mode}, ${room.roomId}, NULL, ${active.releaseId}, ${active.configHash}, ${cost}, ${expiresAt})`;
   const fromFree = Math.min(cost, proj.free);
   return {
     quoteId,
@@ -89,6 +90,10 @@ export async function reserveRoomEntry(
   if (existing) {
     if (existing.user_id !== req.userId || existing.quote_id !== req.quoteId)
       throw new ApiError('CONFLICT', 'reservation id already used');
+    const [target] = await tx<
+      { topic_id: string | null }[]
+    >`SELECT topic_id FROM economy.entry_quotes WHERE quote_id=${req.quoteId} AND mode=${FRIEND_ROOM_ENTRY_MODE}`;
+    if (target?.topic_id !== req.roomId) throw new ApiError('CONFLICT', 'reservation belongs to another room');
     if (existing.refunded_at) throw new ApiError('CONFLICT', 'reservation already released');
     return {
       reservationId: req.reservationId,
@@ -105,21 +110,22 @@ export async function reserveRoomEntry(
     {
       user_id: string;
       mode: string;
+      topic_id: string | null;
       cost: number;
       expires_at: Date;
       used_at: Date | null;
       release_id: string;
       config_hash: string;
     }[]
-  >`SELECT user_id, mode, cost, expires_at, used_at, release_id, config_hash FROM economy.entry_quotes
+  >`SELECT user_id, mode, topic_id, cost, expires_at, used_at, release_id, config_hash FROM economy.entry_quotes
     WHERE quote_id = ${req.quoteId} FOR UPDATE`;
-  if (!q || q.user_id !== req.userId || q.mode !== FRIEND_ROOM_ENTRY_MODE)
+  if (!q || q.user_id !== req.userId || q.mode !== FRIEND_ROOM_ENTRY_MODE || q.topic_id !== req.roomId)
     throw new ApiError('NOT_FOUND', 'quote not found');
   if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
-  if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
+  if (q.expires_at.getTime() <= now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
   if (q.config_hash !== active.configHash || q.release_id !== active.releaseId)
     throw new ApiError('QUOTE_EXPIRED', 'rules changed; request a new quote');
-  const [room] = await tx<{ status: string }[]>`SELECT status FROM game.rooms WHERE room_id = ${req.roomId}`;
+  const [room] = await tx<{ status: string }[]>`SELECT status FROM game.rooms WHERE room_id = ${req.roomId} FOR UPDATE`;
   if (!room || room.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'the room has already started or closed');
   const spent = await spendForEntry(tx, req.userId, policyFrom(cfg), q.cost, req.reservationId, req.quoteId, now);
   await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${req.quoteId}`;

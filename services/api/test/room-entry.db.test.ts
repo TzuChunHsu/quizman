@@ -52,7 +52,10 @@ describe('friend-room shared entry', () => {
 
     const reservationId = uid();
     const body = { roomId, userId: host, quoteId: q.body.data.quoteId, reservationId };
+    const otherRoom = await room(uid());
+    expect((await reserve({ ...body, roomId: otherRoom })).body.error?.code).toBe('NOT_FOUND');
     const r1 = await reserve(body);
+    expect((await reserve({ ...body, roomId: otherRoom })).body.error?.code).toBe('CONFLICT');
     expect(r1.status, JSON.stringify(r1.body.error)).toBe(200);
     expect(r1.body.data).toMatchObject({ cost: 1, replayed: false });
     const r2 = await reserve(body);

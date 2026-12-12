@@ -42,11 +42,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
     issue: 'KI-CFG-11',
     reason: 'Intentionally unread: custom redemption codes are P1 and gated (AGENTS.md invariant 8).',
   },
-  {
-    key: 'presentation.soundAssetIds',
-    issue: 'KI-CFG-12',
-    reason: 'No licensed sound assets are bundled; preloadAudio is never called, so only haptics play.',
-  },
 ];
 
 export function knownGapFor(key: string): KnownGap | undefined {

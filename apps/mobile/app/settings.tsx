@@ -148,7 +148,7 @@ export default function SettingsScreen() {
                 label="音量"
                 options={VOLUME_STEPS}
                 value={settings.volume ?? 100}
-                disabled={!soundOn}
+                disabled={!soundOn && !settings.bgm}
                 onChange={(v) => void patch('volume', v)}
               />
             )}

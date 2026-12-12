@@ -6,6 +6,7 @@
 import type { DisplayConfig } from './remote-config.logic';
 
 export interface SettingsLike {
+  bgm?: boolean;
   sfx?: boolean;
   feverSfx?: boolean;
   lockSfx?: boolean;
@@ -20,6 +21,7 @@ export interface SettingsLike {
 }
 
 export type ToggleKey =
+  | 'bgm'
   | 'sfx'
   | 'feverSfx'
   | 'lockSfx'
@@ -45,9 +47,14 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
     title: '聲音與震動',
     toggles: [
       {
+        key: 'bgm',
+        label: '背景音樂',
+        effect: '在大廳、比賽與結算時播放背景音樂，切到背景時暫停。',
+      },
+      {
         key: 'sfx',
         label: '音效',
-        effect: '答對、答錯、鎖定與 Fever 的音效（音效檔尚待加入，加入後依此開關播放）',
+        effect: '答對、答錯、鎖定與 Fever 的音效',
       },
       { key: 'feverSfx', label: 'Fever 音效', effect: '連續答對進入 Fever 時的音效', needsSound: true },
       { key: 'lockSfx', label: '鎖定答案音效', effect: '自己或對手鎖定答案時的音效', needsSound: true },
@@ -127,15 +134,9 @@ export function pollInterval(lowData: boolean, ms: number): number | false {
   return lowData ? false : ms;
 }
 
-/**
- * What the app can actually do today. The sound files are Owner-supplied (docs/ASSET_RIGHTS.md) and none are bundled
- * yet, so the sound switches and volume would change nothing; the app collects no analytics, so a consent switch
- * would only record a choice. Both are hidden rather than shown as promises; the saved keys and server schema stay,
- * and flipping a capability here brings the switches back.
- */
-export const SETTING_CAPABILITIES = { sound: false, analytics: false } as const;
+export const SETTING_CAPABILITIES = { sound: true, analytics: false } as const;
 
-const SOUND_KEYS: ReadonlySet<ToggleKey> = new Set(['sfx', 'feverSfx', 'lockSfx']);
+const SOUND_KEYS: ReadonlySet<ToggleKey> = new Set(['bgm', 'sfx', 'feverSfx', 'lockSfx']);
 
 /** The groups the settings page shows: only switches whose feature exists, and no empty groups. */
 export function visibleSettingGroups(cap: { sound: boolean; analytics: boolean } = SETTING_CAPABILITIES) {
