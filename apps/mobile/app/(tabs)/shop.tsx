@@ -1,28 +1,31 @@
 /**
- * Shop: cosmetics only (never affects winning). Prices come from a server quote and are confirmed before charging.
- * Gem packs use the platform IAP via RevenueCat; gems are granted ONLY by the server webhook — the app then refreshes.
+ * 造型館 (docs/UI_REBRAND_GUIDE.md §造型館): cosmetics only, never affects winning. Editorial layout: a clean header
+ * with the wallet, two quiet rewarded-ad tiles (daily 汪鑽, free 柯基幣), the 儲值與禮包 entry, then the shelf by
+ * category (頭像 / 頭像框 / 個人名牌 / 稱號 / 表情包 / 組合包 first). Item prices come from a server quote and are
+ * confirmed before charging. Platform purchases live on the store page (app/store.tsx).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Purchases from 'react-native-purchases';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
 import { CostLine, HudCounter, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
-import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { AdRewardButton } from '../../src/components/liveops';
+import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
 import { api, errorText, newKey } from '../../src/lib/api';
-import { APP_CONFIG } from '../../src/lib/config';
+import { useLiveOps } from '../../src/lib/liveops';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
 
 /** Cosmetic slots (DB item_type) → zh-TW label and a placeholder mark until licensed art ships (T06-04). */
 const TYPES: Record<string, { label: string; icon: IconName }> = {
   avatar: { label: '頭像', icon: 'idcard' },
   frame: { label: '頭像框', icon: 'grid' },
-  nameplate: { label: '名牌', icon: 'pin' },
+  nameplate: { label: '個人名牌', icon: 'pin' },
   profile_background: { label: '個人背景', icon: 'school' },
   battle_background: { label: '對戰背景', icon: 'flag' },
   vs_banner: { label: 'VS 橫幅', icon: 'flag' },
@@ -30,7 +33,14 @@ const TYPES: Record<string, { label: string; icon: IconName }> = {
   victory_animation: { label: '勝利動畫', icon: 'trophy' },
   emote_pack: { label: '表情包', icon: 'chat' },
   title: { label: '稱號', icon: 'medal' },
-  bundle: { label: '組合', icon: 'star' },
+  bundle: { label: '組合包', icon: 'star' },
+};
+/** The six 造型館 categories come first, in this order; other slots follow. */
+const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle'];
+const byCategory = (a: string, b: string) => {
+  const ia = CATEGORY_ORDER.indexOf(a);
+  const ib = CATEGORY_ORDER.indexOf(b);
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
 };
 const RARITY: Record<string, { label: string; tone: 'navy' | 'corgi' | 'green' | 'red' | 'gold' }> = {
   common: { label: '一般', tone: 'navy' },
@@ -54,25 +64,12 @@ interface Shop {
   gemPacks: { platform: string; product_id: string; gems: number }[];
 }
 
-let rcUser: string | null = null;
-async function ensureRevenueCat(userId: string) {
-  if (rcUser === userId) return;
-  if (rcUser) {
-    // another account signed in since the SDK was set up: purchases must go to the account that is signed in now
-    await Purchases.logIn(userId);
-    rcUser = userId;
-    return;
-  }
-  const apiKey = Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey;
-  if (!apiKey) throw new Error('購買尚未開放');
-  Purchases.configure({ apiKey, appUserID: userId }); // fixed app_user_id = our user id
-  rcUser = userId;
-}
-
 export default function ShopScreen() {
   const disp = useDisplay((x) => x.display);
   const names = disp.resources.displayNames;
   const qc = useQueryClient();
+  const router = useRouter();
+  const liveops = useLiveOps();
   const me = useSession((s) => s.me);
   const shop = useQuery({ queryKey: ['shop'], queryFn: () => api<Shop>('/v1/shop') });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
@@ -85,36 +82,11 @@ export default function ShopScreen() {
     key: string;
   } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const platform = Platform.OS === 'ios' ? 'app_store' : 'play_store';
   const [type, setType] = useState<string | null>(null);
   const [needLink, setNeedLink] = useState(false);
-  const types = [...new Set(shop.data?.items.map((i) => i.type) ?? [])];
+  const types = [...new Set(shop.data?.items.map((i) => i.type) ?? [])].sort(byCategory);
   const items = (shop.data?.items ?? []).filter((i) => !type || i.type === type);
-  const packs = shop.data?.gemPacks.filter((g) => g.platform === platform) ?? [];
   const open = !!shop.data?.purchasesEnabled;
-
-  const buyGems = async (productId: string) => {
-    if (!me) return;
-    if (me.isGuest) return setNeedLink(true); // buying needs a Google, Facebook or Apple link (2026-12-11)
-    setBusy(productId);
-    try {
-      await ensureRevenueCat(me.userId);
-      const products = await Purchases.getProducts([productId], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
-      const p = products[0];
-      if (!p) throw new Error('商品暫時無法購買');
-      await Purchases.purchaseStoreProduct(p);
-      setMsg({ kind: 'info', text: '付款完成，等待伺服器確認後入帳…' });
-      // the server grants gems from the verified webhook; poll our own balance instead of trusting the client
-      for (let i = 0; i < 10; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        await qc.invalidateQueries({ queryKey: ['me'] });
-      }
-    } catch (e) {
-      setMsg({ kind: 'error', text: errorText(e) });
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const quote = async (i: Shop['items'][number]) => {
     // guests buy with 柯基幣 only; 汪鑽 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
@@ -168,25 +140,36 @@ export default function ShopScreen() {
 
   return (
     <Screen edges={[]}>
-      <View style={styles.counter}>
-        <View style={styles.awning}>
-          {Array.from({ length: 9 }, (_, k) => (
-            <View key={k} style={[styles.stripe, { backgroundColor: k % 2 ? palette.white : palette.buzzer }]} />
-          ))}
+      <View style={styles.head}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.sign}>造型館</Text>
+          <Text style={styles.signNote}>只賣外觀，不影響分數、速度或配對，也沒有抽獎。</Text>
         </View>
-        <View style={styles.counterBody}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.sign}>造型館</Text>
-            <Text style={styles.signNote}>只賣外觀，不影響分數、速度或配對，也沒有抽獎。</Text>
+        {me?.wallet ? (
+          <View style={{ gap: space.xs }}>
+            <HudCounter r={{ kind: 'coins', label: names.coins, value: String(me.wallet.coins) }} />
+            <HudCounter r={{ kind: 'gems', label: names.gems, value: String(me.wallet.gems) }} />
           </View>
-          {me?.wallet ? (
-            <View style={{ gap: space.xs }}>
-              <HudCounter r={{ kind: 'coins', label: names.coins, value: String(me.wallet.coins) }} />
-              <HudCounter r={{ kind: 'gems', label: names.gems, value: String(me.wallet.gems) }} />
-            </View>
-          ) : null}
-        </View>
+        ) : null}
       </View>
+      <View style={styles.bento}>
+        <Card style={styles.tile}>
+          <Text style={styles.kicker}>每日{names.gems}</Text>
+          <AdRewardButton liveops={liveops.data} which="shopDailyGems" onMessage={setMsg} />
+        </Card>
+        <Card style={styles.tile}>
+          <Text style={styles.kicker}>免費{names.coins}</Text>
+          <AdRewardButton liveops={liveops.data} which="shopFreeCoins" onMessage={setMsg} />
+        </Card>
+      </View>
+      <Card style={styles.storeEntry} onPress={() => router.push('/store')} label="打開儲值與禮包">
+        <ResourceIcon kind="gems" size={28} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.itemName}>儲值與禮包</Text>
+          <Body muted small>破冰首儲包、俱樂部月卡、{names.gems}組合</Body>
+        </View>
+        <Icon name="chevron" size={18} color={palette.inkSoft} />
+      </Card>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
 
@@ -255,33 +238,6 @@ export default function ShopScreen() {
             })}
           </View>
 
-          <SectionTitle>{names.gems}</SectionTitle>
-          <Body muted small>
-            {names.gems}只用於外觀與復活；遊戲獎勵的規則和有沒有付費無關。
-          </Body>
-          {me?.isGuest ? (
-            <Button label="綁定帳號後才能儲值" kind="secondary" onPress={() => setNeedLink(true)} />
-          ) : packs.length === 0 ? (
-            <EmptyView text={`${names.gems}組合還沒上架。`} />
-          ) : (
-            <View style={styles.packs}>
-              {packs.map((g) => (
-                <Pressable
-                  key={g.product_id}
-                  onPress={() => void buyGems(g.product_id)}
-                  disabled={!open || busy === g.product_id}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !open }}
-                  accessibilityLabel={`購買 ${g.gems} 張${names.gems}`}
-                  style={({ pressed }) => [styles.pack, !open && { opacity: 0.55 }, pressed && styles.packPressed]}
-                >
-                  <ResourceIcon kind="gems" size={40} />
-                  <Text style={styles.packNum}>{g.gems.toLocaleString('zh-TW')}</Text>
-                  <Text style={styles.packLabel}>張{names.gems}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
         </>
       )}
 
@@ -351,18 +307,12 @@ function PriceButton({
 }
 
 const styles = StyleSheet.create({
-  counter: {
-    borderRadius: radius.tile,
-    overflow: 'hidden',
-    backgroundColor: palette.plaster,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-  },
-  awning: { flexDirection: 'row', height: 14 },
-  stripe: { flex: 1, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
-  counterBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  sign: { fontFamily: DISPLAY_FONT, fontSize: font.title + 4, color: palette.buzzerDeep, letterSpacing: 6 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  bento: { flexDirection: 'row', gap: space.sm },
+  tile: { flex: 1, gap: space.sm, borderRadius: radius.lg },
+  kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
+  storeEntry: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
+  sign: { fontSize: font.display, fontWeight: '800', color: palette.ink, letterSpacing: 2 },
   signNote: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -376,7 +326,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     borderWidth: 1,
     borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
     padding: space.sm + 2,
     gap: space.xs + 2,
   },
@@ -395,7 +344,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: palette.correct,
+    backgroundColor: palette.correctFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -408,28 +357,11 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minHeight: 44,
     borderRadius: radius.md,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderWidth: 2,
     borderColor: palette.buzzer,
-    borderBottomWidth: 2 + lip.sm,
   },
-  pricePressed: { borderBottomWidth: 2, marginTop: lip.sm },
-  priceText: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.buzzerDeep },
-  packs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  pack: {
-    flexGrow: 1,
-    flexBasis: 96,
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-  },
-  packPressed: { borderBottomWidth: 1, marginTop: lip.md },
-  packNum: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink },
-  packLabel: { color: palette.inkSoft, fontSize: font.small },
+  pricePressed: { opacity: 0.8 },
+  priceText: { fontSize: font.lead, fontWeight: '800', color: palette.buzzerDeep },
   confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

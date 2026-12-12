@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     borderColor: palette.corgi,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
   },
   slotOn: { borderStyle: 'solid', borderColor: palette.corgiDeep },
   count: { color: palette.corgiDeep, fontSize: font.body, fontWeight: '800' },

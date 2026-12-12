@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2 + lip.sm,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     color: palette.navy,
     fontSize: font.lead,
   },

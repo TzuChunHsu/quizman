@@ -325,7 +325,7 @@ export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
 const tones: Record<CardTone, ViewStyle> = {
   plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
   wainscot: { backgroundColor: palette.wainscot, borderColor: '#B4CDB9' },
-  navy: { backgroundColor: palette.navy, borderColor: palette.navyDeep },
+  navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
   board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
 };
 
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   buzzerBase: {
     minHeight: 58 + lip.md,
     borderRadius: radius.lg,
-    backgroundColor: palette.buzzerDeep,
+    backgroundColor: palette.buzzerFill,
     paddingBottom: lip.md,
   },
   buzzerFace: {

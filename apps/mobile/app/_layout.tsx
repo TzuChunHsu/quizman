@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: palette.ink,
+    backgroundColor: palette.inkFill,
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 6,
@@ -235,6 +235,7 @@ export default function RootLayout() {
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
             <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
+            <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
             <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />
             <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
           </Stack>

@@ -9,8 +9,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LivesBar } from '../src/components/campus';
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, type IconName } from '../src/components/icons';
+import { LowSparksSheet } from '../src/components/liveops';
 import { Banner, Body, Button, Display, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
+import { useLiveOps } from '../src/lib/liveops';
 import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
@@ -36,6 +38,9 @@ export default function Classic() {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
   const best = stats.data?.scopes.find((s) => s.scope === `CLASSIC:${mode}`);
   const c = me.data?.credits;
+  const liveops = useLiveOps();
+  const [lowSparks, setLowSparks] = useState(false);
+  const out = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
 
   const ask = async () => {
     setBusy(true);
@@ -83,13 +88,12 @@ export default function Classic() {
           <Button
             label={`用${d.ui.answerModeLabels[mode]}開始`}
             icon="buzzer"
-            onPress={ask}
+            onPress={() => (out ? setLowSparks(true) : void ask())}
             busy={busy && !quote}
-            disabled={!!c && c.free + c.reserve < 1}
             accessibilityHint="下一步會先顯示消耗，確認後才開始"
           />
-          {c && c.free + c.reserve < 1 ? (
-            <Button label={`補充${names.play_credit}`} kind="quiet" onPress={() => router.push('/credits')} />
+          {out ? (
+            <Button label={`${names.play_credit}不夠時可以做什麼`} kind="quiet" onPress={() => setLowSparks(true)} />
           ) : null}
         </>
       }
@@ -128,7 +132,7 @@ export default function Classic() {
             accessibilityLabel={`${d.ui.answerModeLabels[m.mode]}：${m.blurb}`}
             style={({ pressed }) => [styles.mode, on && styles.modeOn, pressed && styles.modePressed]}
           >
-            <View style={[styles.modeIcon, on && { backgroundColor: palette.navy }]}>
+            <View style={[styles.modeIcon, on && { backgroundColor: palette.navyFill }]}>
               <Icon name={m.icon} size={26} color={on ? palette.white : palette.navy} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
@@ -184,6 +188,13 @@ export default function Classic() {
           </>
         ) : null}
       </Sheet>
+      <LowSparksSheet
+        visible={lowSparks}
+        onClose={() => setLowSparks(false)}
+        liveops={liveops.data}
+        freeModes={{ ranked: d.entryCost.RANKED === 0, room: d.entryCost.ROOM === 0 }}
+        onNavigate={(href) => router.push(href)}
+      />
     </Screen>
   );
 }
@@ -231,7 +242,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOn: { borderColor: palette.navy },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navy },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navyFill },
   bests: {
     flexDirection: 'row',
     backgroundColor: palette.plaster,

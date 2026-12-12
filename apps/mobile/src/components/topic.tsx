@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   },
   signCode: {
     alignSelf: 'center',
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderRadius: radius.md,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     fontSize: font.lead,
   },
   card: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderRadius: radius.tile,
     borderWidth: 1,
     borderColor: palette.line,

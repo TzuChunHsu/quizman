@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: palette.navy,
   },
-  tabOn: { backgroundColor: palette.navy },
+  tabOn: { backgroundColor: palette.navyFill },
   tabText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
   tier: {
     flexDirection: 'row',
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   radioOn: { borderColor: palette.navy },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.navy },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.navyFill },
   tierHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tierName: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
   best: { fontSize: font.small, color: palette.inkSoft },

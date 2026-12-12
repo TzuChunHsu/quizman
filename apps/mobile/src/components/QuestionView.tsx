@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1,
   },
-  media: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: palette.white },
+  media: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: palette.plaster },
   prompt: { fontFamily: DISPLAY_FONT, color: palette.boardText },
   hint: { color: palette.chalk, fontSize: font.small },
   grade: { position: 'absolute', right: space.md, bottom: space.sm, transform: [{ rotate: '-8deg' }] },
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   markText: { fontSize: font.caption, fontWeight: '800' },
   locked: { color: palette.navy, fontWeight: '800', fontSize: font.small },
   answerPaper: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderRadius: radius.plate,
     borderWidth: 1,
     borderColor: palette.line,

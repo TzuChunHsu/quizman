@@ -26,7 +26,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
         borderRadius: 15,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: focused ? palette.navy : 'transparent',
+        backgroundColor: focused ? palette.navyFill : 'transparent',
       }}
     >
       <Icon name={ICONS[name] ?? 'grid'} size={22} color={focused ? palette.white : palette.inkSoft} />

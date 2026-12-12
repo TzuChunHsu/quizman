@@ -30,6 +30,10 @@ export const API_ERROR_TEXT: Readonly<Record<string, string>> = {
   IDEMPOTENCY_CONFLICT: '重複送出的內容不一致，請重新操作。',
   TEMPORARY_UNAVAILABLE: '服務暫時無法使用，請稍後再試。',
   INTERNAL: '系統發生錯誤，請稍後再試。',
+  // 2026Q4
+  FEATURE_UNAVAILABLE: '這個功能還沒開放。',
+  BOARD_REMOVED: '主題公開榜已經下架，你的主題進度在各主題頁。',
+  COOLDOWN: '還在冷卻中，等一下再來領。',
 };
 
 export function apiErrorText(code: string, details?: unknown): string {

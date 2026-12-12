@@ -11,6 +11,7 @@ describe('home presentation', () => {
     expect(boardGreeting(Date.UTC(2026, 11, 10, 23))).toContain('早安'); // 07:00 Taipei
     expect(boardGreeting(Date.UTC(2026, 11, 11, 4))).toContain('午休'); // 12:00
     expect(boardGreeting(Date.UTC(2026, 11, 11, 8))).toContain('來比一場'); // 16:00
+    expect(boardGreeting(Date.UTC(2026, 11, 11, 12))).toContain('打字題'); // 20:00 typing hint
     expect(boardGreeting(Date.UTC(2026, 11, 11, 13))).toContain('讓我考考你'); // 21:00
     expect(boardGreeting(Date.UTC(2026, 11, 11, 18))).toContain('還沒睡'); // 02:00
     for (let h = 0; h < 24; h++)

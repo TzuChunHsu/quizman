@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   emoteText: { fontSize: 26 },
   toast: {
     alignSelf: 'center',
-    backgroundColor: palette.navy,
+    backgroundColor: palette.navyFill,
     borderRadius: radius.pill,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,

@@ -144,4 +144,13 @@ describe('entry cost per mode (credits.entryCost)', () => {
     const c = mergeDisplayConfig({ credits: { entryCost: { ROOM: 1, RANKED: -1, CLASSIC: 2.5 } } }).entryCost;
     expect(c).toEqual({ CLASSIC: 1, TOPIC: 1, ROOM: 1, RANKED: 0 });
   });
+  it('reads the club pass perks, and null when the pass is off', () => {
+    expect(mergeDisplayConfig({ clubPass: { dailyGems: 10, sparksCapBonus: 4, adFreeTicketsPerDay: 2 } }).clubPass).toEqual({
+      dailyGems: 10,
+      sparksCapBonus: 4,
+      adFreeTicketsPerDay: 2,
+    });
+    expect(mergeDisplayConfig({ clubPass: null }).clubPass).toBeNull();
+    expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(12);
+  });
 });

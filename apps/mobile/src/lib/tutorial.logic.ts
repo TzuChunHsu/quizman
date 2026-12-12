@@ -63,7 +63,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       { id: 'a', text: '時間到之前都能改' },
       { id: 'b', text: '可以改一次' },
       { id: 'c', text: '不能改，送出就鎖定' },
-      { id: 'd', text: '花貼紙就能改' },
+      { id: 'd', text: '花柯基幣就能改' },
     ],
     correctId: 'c',
     explanation: '送出或跳過後答案就鎖定。網路重送同一個答案，不會算成第二次作答。',

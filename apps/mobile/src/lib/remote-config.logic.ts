@@ -26,6 +26,8 @@ export interface DisplayConfig {
   entryCost: Record<'CLASSIC' | 'TOPIC' | 'ROOM' | 'RANKED', number>;
   /** reaction lines (copy.*), display only */
   copy: FeedbackDeck;
+  /** 俱樂部月卡 perks for the store page (shop.clubPass); null when the pass is switched off */
+  clubPass: { dailyGems: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
 }
 
 export interface RoomOptions {
@@ -64,6 +66,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   },
   entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
   copy: FALLBACK_DECK,
+  clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -127,6 +130,16 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
   out.room = mergeRoom((raw as { room?: unknown }).room, out.room);
   out.copy = mergeDeck((raw as { copy?: unknown }).copy);
+  const club = (raw as { clubPass?: unknown }).clubPass;
+  if (club === null) out.clubPass = null;
+  else if (club && typeof club === 'object') {
+    const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+    const k = club as Record<string, unknown>;
+    const g = n(k.dailyGems, 100);
+    const b = n(k.sparksCapBonus, 20);
+    const t = n(k.adFreeTicketsPerDay, 10);
+    if (g !== null && b !== null && t !== null) out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
+  }
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
     const v = cost?.[m];
