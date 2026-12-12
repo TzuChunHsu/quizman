@@ -24,6 +24,7 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
+import { pinCategoryBank } from '../services/category-banks';
 import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
 import {
@@ -447,6 +448,22 @@ export function internalRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     return ok(c, await createMatchPlan(d.sql, { rng: d.rng, now, media: d.media }, active, req), 201);
+  });
+
+  // Category Survival: the bank a starting room plays with (server only; see services/category-banks.ts)
+  r.post('/category-banks/pin', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.strictObject({
+        matchId: uuid,
+        categoryId: z.string().regex(/^(random|[a-z0-9][a-z0-9-]{0,47})$/),
+        playerCount: z.number().int().min(2).max(12),
+        releaseId: z.string().max(64),
+      }),
+    );
+    const cfg = await releaseConfig(d.sql, req.releaseId);
+    return ok(c, pinCategoryBank(cfg, req, d.rng));
   });
 
   r.post('/settlements', async (c) => {

@@ -349,3 +349,181 @@ describe('friend room shared entry', () => {
     expect(c.stored()).toMatchObject({ entryOutbox: [] });
   });
 });
+
+describe('Category Survival room', () => {
+  const T0 = 1_800_000_000_000;
+  const csCfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, categorySurvival: true } };
+  const names = ['蘋果', '香蕉', '芒果', '鳳梨', '西瓜', '葡萄', '草莓', '橘子'];
+  const bank = {
+    schemaVersion: 1,
+    id: 'fruits',
+    nameZhTW: '水果',
+    nameEn: 'Fruits',
+    boundaryZhTW: 'test',
+    difficulty: 'EASY',
+    ageRating: 'ALL',
+    coverAssetId: null,
+    iconAssetId: null,
+    profile: 'default-v1',
+    closedSet: null,
+    volatile: false,
+    sources: [{ text: 'test' }],
+    license: 'test',
+    origin: 'HUMAN',
+    isTestData: false,
+    review: { status: 'APPROVED', reviewer: 'tester', reviewedAt: '2026-12-12' },
+    publishStatus: 'PUBLISHED',
+    enabled: true,
+    version: 4,
+    answers: names.map((n, i) => ({ id: `fruits.${i}`, canonical: n })),
+    confusables: [],
+    banned: [],
+  };
+
+  function harness() {
+    const lobby = createRoomState({
+      roomId: ROOM,
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings: {
+        answerMode: 'TEXT_ENTRY',
+        topicIds: [],
+        difficulty: 'MIXED',
+        questionCount: 0,
+        timeLimitMs: 15_000,
+        maxPlayers: 2,
+        comboClimax: false,
+        speedEnabled: false,
+        pressureTrial: false,
+        mode: 'CATEGORY_SURVIVAL',
+        survival: { categoryId: 'random', outcome: 'LAST_SURVIVOR', turnSeconds: 15, allowSpectators: true },
+      },
+      releaseId: 'cs-config',
+      configHash: 'hash',
+      now: T0,
+      cfg: csCfg,
+    });
+    let s = join(csCfg, lobby, { userId: A, nickname: 'Host', connectionId: 'a' }, T0).state;
+    s = join(csCfg, s, { userId: B, nickname: 'Guest', connectionId: 'b' }, T0).state;
+    s = { ...s, players: { ...s.players, [B]: { ...s.players[B]!, ready: true } } };
+    const store = new Map<string, unknown>([['room', { state: s, pendingSettlement: false }]]);
+    const sent: { to: string; text: string }[] = [];
+    const pins: Record<string, unknown>[] = [];
+    let pinReply = () => Response.json({ data: { categoryId: 'fruits', version: 4, bank } });
+    const sock = (userId: string, connectionId: string) =>
+      ({
+        deserializeAttachment: () => ({ userId, connectionId }),
+        send: (raw: string) => void sent.push({ to: userId, text: raw }),
+        close: () => undefined,
+      }) as unknown as WebSocket;
+    const sockets = [sock(A, 'a'), sock(B, 'b')];
+    const storage = {
+      get: async (key: string) => structuredClone(store.get(key)),
+      put: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+      list: async () => new Map(),
+      delete: async () => 0,
+      transaction: async (run: (tx: DurableObjectTransaction) => Promise<void>) =>
+        run({
+          put: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+          delete: async (key: string) => store.delete(key),
+          setAlarm: async (at: number) => void store.set('alarm', at),
+          deleteAlarm: async () => void store.delete('alarm'),
+        } as unknown as DurableObjectTransaction),
+    };
+    const ctx = {
+      storage,
+      getWebSockets: (tag?: string) =>
+        tag ? sockets.filter((w) => w.deserializeAttachment().userId === tag) : sockets,
+    } as unknown as DurableObjectState;
+    const env = {
+      API: {
+        async fetch(req: Request) {
+          const { pathname } = new URL(req.url);
+          if (pathname.startsWith('/internal/configs/')) return Response.json({ data: { config: csCfg } });
+          if (pathname === '/internal/category-banks/pin') {
+            pins.push((await req.json()) as Record<string, unknown>);
+            return pinReply();
+          }
+          return Response.json({ data: { ok: true } });
+        },
+      },
+      SERVICE_SIGNING_SECRET: 'test-key',
+    } as RealtimeEnv;
+    return {
+      object: () => new RoomDO(ctx, env),
+      state: () => (store.get('room') as { state: RoomState }).state,
+      stored: () => store.get('room') as Record<string, unknown>,
+      bankStored: () => store.get('csBank') as { matchId: string; version: number } | undefined,
+      host: sockets[0]!,
+      guest: sockets[1]!,
+      sent,
+      pins,
+      pinReply: (fn: () => Response) => {
+        pinReply = fn;
+      },
+    };
+  }
+
+  const msg = (type: string, payload: object, id = type.toLowerCase().padEnd(8, 'x')) =>
+    JSON.stringify({ v: 1, type, requestId: id, payload });
+
+  it('pins the bank at start, keeps it out of every frame, and judges after hibernation', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness();
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      expect(h.pins).toEqual([
+        { matchId: h.state().matchId, categoryId: 'random', playerCount: 2, releaseId: 'cs-config' },
+      ]);
+      expect(h.state().phase).toBe('SURVIVAL');
+      expect(h.bankStored()).toMatchObject({ matchId: h.state().matchId, version: 4 });
+      expect(h.stored().pendingPlan).toBeUndefined();
+      expect(h.sent.some((f) => JSON.parse(f.text).type === 'CS_UPDATE')).toBe(true);
+      expect(h.sent.map((f) => f.text).join('')).not.toContain('香蕉');
+
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm(); // a fresh instance: the judge index is rebuilt from storage
+      expect(h.state().cs!.phase).toBe('TURN');
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      const ws = turn === A ? h.host : h.guest;
+      await h.object().webSocketMessage(ws, msg('CS_SUBMIT', { text: '香蕉' }));
+      expect(h.state().cs!.accepted.map((a) => a.canonical)).toEqual(['香蕉']);
+      const other = turn === A ? h.host : h.guest;
+      const before = h.sent.length;
+      await h.object().webSocketMessage(other, msg('CS_SUBMIT', { text: '芒果' }));
+      expect(JSON.parse(h.sent[h.sent.length - 1]!.text)).toMatchObject({ type: 'ERROR' });
+      expect(h.sent.length).toBe(before + 1);
+
+      const next = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(next === A ? h.host : h.guest, msg('CS_PASS', {}));
+      expect(h.state().phase).toBe('FINISHED');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a refused pin returns the room to the lobby; an outage keeps the request for the alarm', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const refused = harness();
+      refused.pinReply(() => Response.json({ error: { code: 'POOL_UNAVAILABLE', message: 'none' } }, { status: 409 }));
+      await refused.object().webSocketMessage(refused.host, msg('START', {}));
+      expect(refused.state().phase).toBe('LOBBY');
+      expect(refused.bankStored()).toBeUndefined();
+
+      const down = harness();
+      const logs = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      down.pinReply(() => Response.json({}, { status: 503 }));
+      await down.object().webSocketMessage(down.host, msg('START', {}));
+      expect(down.state().phase).toBe('WAITING');
+      expect(down.stored().pendingPlan).toBeDefined();
+      logs.mockRestore();
+      down.pinReply(() => Response.json({ data: { categoryId: 'fruits', version: 4, bank } }));
+      await down.object().alarm();
+      expect(down.state().phase).toBe('SURVIVAL');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -39,6 +39,10 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
       }),
     ]),
   ),
+  // Category Survival (spec §23): the player whose turn it is submits a typed answer or gives up the turn. The
+  // server judges against the pinned answer bank; the length cap mirrors config.survival.maxAnswerChars (max 64).
+  env('CS_SUBMIT', z.strictObject({ text: z.string().min(1).max(64) })),
+  env('CS_PASS', z.strictObject({})),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
@@ -72,7 +76,9 @@ export type ServerMessageType =
   | 'QUEUE_STATUS'
   | 'MATCH_FOUND'
   | 'LOBBY'
-  | 'ROOM_CLOSED';
+  | 'ROOM_CLOSED'
+  /** Category Survival: the public game view plus the events of one transition (never the answer bank) */
+  | 'CS_UPDATE';
 
 export interface ServerEnvelope<T = unknown> {
   v: 1;

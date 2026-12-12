@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig } from '@ka/shared';
+import { buildCategoryIndex, seededRng, type CategoryBank } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
   answer,
@@ -22,6 +23,9 @@ import {
   settlementPayload,
   standings,
   start,
+  survivalLoaded,
+  survivalPass,
+  survivalSubmit,
   ticketRevoked,
   tick,
   type MatchPlan,
@@ -731,5 +735,179 @@ describe('friend room shared entry (Owner policy P3)', () => {
       reservationId: R1,
       reason: 'START_FAILED',
     });
+  });
+});
+
+describe('Category Survival rooms (spec §23)', () => {
+  const csCfg: GameConfig = structuredClone(DEFAULT_CONFIG);
+  csCfg.flags.categorySurvival = true;
+  const names = ['蘋果', '香蕉', '芒果', '鳳梨', '西瓜', '葡萄', '草莓', '橘子', '檸檬', '芭樂', '木瓜', '荔枝'];
+  const bank: CategoryBank = {
+    schemaVersion: 1,
+    id: 'fruits',
+    nameZhTW: '水果',
+    nameEn: 'Fruits',
+    boundaryZhTW: 'test',
+    difficulty: 'EASY',
+    ageRating: 'ALL',
+    coverAssetId: null,
+    iconAssetId: null,
+    profile: 'default-v1',
+    closedSet: null,
+    volatile: false,
+    sources: [{ text: 'test' }],
+    license: 'test',
+    origin: 'HUMAN',
+    isTestData: true,
+    review: { status: 'APPROVED', reviewer: 'tester', reviewedAt: '2026-12-12' },
+    publishStatus: 'DRAFT',
+    enabled: false,
+    version: 2,
+    answers: names.map((n, i) => ({ id: `fruits.${i}`, canonical: n })),
+    confusables: [],
+    banned: [],
+  };
+  const index = buildCategoryIndex(bank);
+  const lobby = (c: GameConfig = csCfg, players = [A, B]) => {
+    let s = createRoomState({
+      roomId: 'r',
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings: {
+        answerMode: 'TEXT_ENTRY',
+        topicIds: [],
+        difficulty: 'MIXED',
+        questionCount: 0,
+        timeLimitMs: 15_000,
+        maxPlayers: 4,
+        comboClimax: false,
+        speedEnabled: false,
+        pressureTrial: false,
+        mode: 'CATEGORY_SURVIVAL',
+        survival: { categoryId: 'fruits', outcome: 'LAST_SURVIVOR', turnSeconds: 15, allowSpectators: true },
+      },
+      releaseId: 'r1',
+      configHash: 'h',
+      now: 0,
+      cfg: c,
+    });
+    for (const u of players) {
+      s = join(c, s, { userId: u, nickname: u.slice(-1).toUpperCase() }, 0).state;
+      if (u !== A) s = setReady(s, u, true).state;
+    }
+    return s;
+  };
+  /** started and past the category reveal; returns the state at the first turn */
+  const running = (players = [A, B]) => {
+    const started = start(csCfg, lobby(csCfg, players), A, MATCH, 0).state;
+    const loaded = survivalLoaded(csCfg, started, MATCH, index, 1_000, seededRng(7)).state;
+    return tick(csCfg, loaded, loaded.cs!.revealUntil).state;
+  };
+  const current = (s: RoomState) => s.cs!.order[s.cs!.turnIndex]!;
+
+  it('cannot start while the flag is off', () => {
+    expect(() => start(cfg, lobby(cfg), A, MATCH, 0)).toThrow(/disabled/);
+  });
+
+  it('asks for the bank at start, then starts the game, the match locks and the reveal clock', () => {
+    const r = start(csCfg, lobby(), A, MATCH, 0);
+    expect(r.effects.map((e) => e.kind)).toEqual(['ROOM_STATUS', 'REQUEST_PLAN']);
+    expect(survivalLoaded(csCfg, r.state, 'other-match', index, 1_000, seededRng(1)).state).toBe(r.state);
+    const loaded = survivalLoaded(csCfg, r.state, MATCH, index, 1_000, seededRng(1));
+    expect(loaded.state.phase).toBe('SURVIVAL');
+    expect(loaded.state.cs!.phase).toBe('CATEGORY_REVEAL');
+    expect(loaded.out.map((o) => o.type)).toEqual(['MATCH_START', 'CS_UPDATE']);
+    expect(loaded.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [A, B].map((u) => expect.objectContaining({ userId: u, to: 'IN_MATCH', matchId: MATCH })),
+    });
+    expect(nextAlarm(csCfg, loaded.state)).toBe(loaded.state.cs!.revealUntil);
+    // clients see the public view only: never the bank
+    const snap = JSON.stringify(snapshotFor(loaded.state, A));
+    expect(snap).toContain('"survival"');
+    expect(snap).not.toContain('香蕉');
+  });
+
+  it('judges on the server: only the current player, rate and length limits, accepted answers broadcast', () => {
+    let s = running();
+    expect(s.cs!.phase).toBe('TURN');
+    expect(nextAlarm(csCfg, s)).toBe(s.cs!.turnDeadline);
+    const me = current(s);
+    const other = me === A ? B : A;
+    const t = s.cs!.turnDeadline - 14_000;
+    expect(() => survivalSubmit(csCfg, s, other, '蘋果', index, t)).toThrow(/not your turn/);
+    expect(() => survivalSubmit(csCfg, s, me, 'x'.repeat(csCfg.survival.maxAnswerChars + 1), index, t)).toThrow(
+      /too long/,
+    );
+    const r = survivalSubmit(csCfg, s, me, '蘋果', index, t);
+    expect(r.out).toEqual([expect.objectContaining({ type: 'CS_UPDATE' })]);
+    expect(JSON.stringify(r.out[0]!.payload)).toContain('accepted');
+    s = r.state;
+    expect(current(s)).toBe(other);
+    expect(() => survivalSubmit(csCfg, s, other, '香蕉', index, t + 1)).not.toThrow();
+  });
+
+  it('ends without a settlement or reward: locks end, the room closes, the entry stays spent', () => {
+    const s = running();
+    const r = survivalPass(csCfg, s, current(s), s.cs!.turnDeadline - 1_000);
+    expect(r.state.phase).toBe('FINISHED');
+    expect(r.state.endStatus).toBe('COMPLETED');
+    const end = r.out.find((o) => o.type === 'MATCH_END')!;
+    expect(end.payload).toMatchObject({ mode: 'CATEGORY_SURVIVAL', status: 'COMPLETED' });
+    const winner = current(s) === A ? B : A;
+    expect((end.payload as { standings: { userId: string; won: boolean; rank: number }[] }).standings).toContainEqual(
+      expect.objectContaining({ userId: winner, won: true, rank: 1 }),
+    );
+    expect(r.effects.map((e) => e.kind)).toEqual(['LOCKS', 'ROOM_STATUS']);
+    expect(r.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [A, B].map((u) => expect.objectContaining({ userId: u, to: 'CANCELLED' })),
+    });
+    expect(r.effects.some((e) => e.kind === 'SETTLE' || e.kind === 'ENTRY_RELEASE')).toBe(false);
+  });
+
+  it('a timeout eliminates the current player; with three players the game goes on', () => {
+    const s = running([A, B, C]);
+    const first = current(s);
+    const r = tick(csCfg, s, s.cs!.turnDeadline);
+    expect(r.state.phase).toBe('SURVIVAL');
+    expect(r.state.cs!.players.find((p) => p.id === first)).toMatchObject({
+      alive: false,
+      eliminatedReason: 'TIMEOUT',
+    });
+    expect(current(r.state)).not.toBe(first);
+  });
+
+  it('leaving forfeits the lock and eliminates the player; a lost connection does after the grace period', () => {
+    let s = running([A, B, C]);
+    const leaver = s.cs!.order[2]!;
+    const r = leave(csCfg, s, leaver, s.cs!.turnDeadline - 10_000);
+    expect(r.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [expect.objectContaining({ userId: leaver, to: 'FORFEITED' })],
+    });
+    expect(r.state.cs!.players.find((p) => p.id === leaver)).toMatchObject({ alive: false, eliminatedReason: 'LEFT' });
+    s = r.state;
+    const dropped = current(s);
+    const d = disconnect(s, dropped, s.cs!.turnDeadline - 9_000).state;
+    const after = tick(csCfg, d, s.cs!.turnDeadline - 9_000 + csCfg.room.reconnectGraceMs);
+    // two of three are out: the last survivor wins and the room closes
+    expect(after.state.phase).toBe('FINISHED');
+    expect(after.effects).toContainEqual({
+      kind: 'LOCKS',
+      changes: [expect.objectContaining({ userId: dropped, to: 'FORFEITED' })],
+    });
+  });
+
+  it('commits a held shared entry when the game starts, like a quiz match', () => {
+    const c: GameConfig = structuredClone(csCfg);
+    c.flags.roomSharedEntry = true;
+    let s = lobby(c);
+    s = claimEntry(s, B, '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000f1').state;
+    s = entryReserved(s, '00000000-0000-4000-8000-0000000000f1').state;
+    s = start(c, s, A, MATCH, 0).state;
+    const loaded = survivalLoaded(c, s, MATCH, index, 1_000, seededRng(1)).state;
+    expect(loaded.entry?.status).toBe('COMMITTED');
   });
 });

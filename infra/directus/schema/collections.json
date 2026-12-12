@@ -2123,10 +2123,14 @@
               {
                 "text": "ops",
                 "value": "ops"
+              },
+              {
+                "text": "survival",
+                "value": "survival"
               }
             ]
           },
-          "note": "設定群組（見 docs/CONFIG_REGISTRY.md）。2026Q4 新鍵：shop.ads（獎勵廣告五個版位，provider 預設 none）、shop.clubPass、shop.products、shop.recommendedProductIds、rewards.weeklySupply / dailyPlays / streakBreaker、credits.levelUpGrant、classic.revive.ad；flags.rewardedAds / clubPass / starterPack / weeklySupply / dailyPlays。"
+          "note": "設定群組（見 docs/CONFIG_REGISTRY.md）。2026Q4 新鍵：shop.ads（獎勵廣告五個版位，provider 預設 none）、shop.clubPass、shop.products、shop.recommendedProductIds、rewards.weeklySupply / dailyPlays / streakBreaker、credits.levelUpGrant、classic.revive.ad；flags.rewardedAds / clubPass / starterPack / weeklySupply / dailyPlays。逛三園：survival 群組（回合秒數選項、預設 15 秒、人數上限、揭曉時間、提交限制），flags.categorySurvival 預設關閉。"
         },
         "schema": {
           "is_primary_key": true,

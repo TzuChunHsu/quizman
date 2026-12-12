@@ -83,6 +83,9 @@ export const FLAGS_ADDED_OFF = [
   'categorySurvival',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
+/** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
+export const GROUPS_ADDED_BEHIND_FLAG = ['survival'] as const satisfies readonly (keyof GameConfig)[];
+
 /**
  * Keys added inside existing rule groups by the 2026Q4 economy rework. A release stored before them is read with
  * the value that keeps its old behaviour (legacy), never the new default: an upgrade must not change a published
@@ -136,6 +139,9 @@ export function validateStoredConfig(candidate: unknown): GameConfig {
     for (const f of FLAGS_ADDED_OFF) if (flags[f] === undefined) flags[f] = false;
     filled.flags = flags;
   }
+  // groups whose whole feature sits behind a flag in FLAGS_ADDED_OFF: an older release gets the defaults, and the
+  // flag (read as false above) keeps the feature off for it
+  for (const g of GROUPS_ADDED_BEHIND_FLAG) if (filled[g] === undefined) filled[g] = structuredClone(DEFAULT_CONFIG[g]);
   const original = candidate;
   for (const f of LEGACY_FILLS) fillMissing(filled, f.path, () => f.legacy(original));
   return validateConfig(filled);

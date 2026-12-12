@@ -1,6 +1,7 @@
 # Category Survival (逛三園)
 
-Status: in development, behind `flags.categorySurvival` (off, KI-CFG-13). Owner policy P4 (docs/OWNER_DECISIONS.md) and the
+Status: server side complete behind `flags.categorySurvival` (off). Open items: KI-CS-01..04 in
+[KNOWN_ISSUES.md](KNOWN_ISSUES.md). Owner policy P4 (docs/OWNER_DECISIONS.md) and the
 Owner's 2026-12-12 spec, sections 23–26.
 
 This document grows with the feature. Section 1 (the answer-bank format) is fixed now so content can be drafted in
@@ -37,3 +38,63 @@ Judging rules (deterministic, server only):
   never be played until a person has reviewed and taken over the list.
 - Cover and icon art ids follow `cs-cover-<id>` / `cs-icon-<id>` (art from the launch art workstream); a missing id
   falls back to `cs-cover-default`.
+
+## 2. Room flow (server)
+
+Category Survival is a friend-room mode. It uses the existing friend-room size limit (never raised) and the shared
+entry (one consenting payer per game, Owner policy P3 in [OWNER_DECISIONS.md](OWNER_DECISIONS.md)).
+
+1. **Create.** `POST /v1/rooms` with `mode: "CATEGORY_SURVIVAL"`. The API checks the flag, the turn length against
+   `survival.turnSecondsOptions` (default `survival.defaultTurnSeconds`, 15 s), the size against
+   `min(room.maxPlayers, survival.maxPlayers)` and that the category is published (or `random` with at least one
+   published bank). Settings are fixed for the room. `GET /v1/survival/categories` gives the host the picker: names,
+   art ids and the largest room each bank can serve, never an answer.
+2. **Start.** The host starts as in a quiz room (everyone ready, shared entry `HELD` if required). The room DO asks
+   `POST /internal/category-banks/pin` for one bank for the players present. The API applies `bankPlayable`
+   (published, enabled, human-reviewed, not test data, 2–8 players) and
+   picks at random for `random`. The DO keeps the bank in its own storage (`csBank`) and builds the judge index in
+   memory (rebuilt after hibernation). A refusal (4xx) refunds the entry and returns the room to the lobby; other
+   errors are retried from the alarm.
+3. **Play.** `survivalLoaded` commits the entry, moves the lobby locks to `IN_MATCH`, shuffles the turn order on the
+   server and shows the category for `survival.revealMs`. Each turn the current player sends `CS_SUBMIT {text}` or
+   `CS_PASS`. The engine (`packages/game-engine/src/category-survival.ts`) judges deterministically against the pinned
+   bank. A wrong or already-used answer is rejected and the player may try again (the timer keeps running; per-turn
+   attempt and rate limits come from `config.survival`). A timeout, pass or leaving eliminates the player (`TIMEOUT`,
+   `PASS`, `LEFT`; a lost connection counts as `LEFT` after the reconnect grace). Using up the bank or reaching
+   `maxAcceptedAnswers` ends the game as a shared win. `FIRST_OUT` ends at the first elimination; `LAST_SURVIVOR` goes to a final duel
+   between the last two and ends when one is left. Every change goes out as `CS_UPDATE {survival, events}`; the
+   `SNAPSHOT` carries the same public view.
+4. **End.** `MATCH_END {mode, status, standings}` with placements. No settlement and no reward is sent (rewards wait for
+   the Owner); the locks end as `CANCELLED`, the room closes and the shared entry stays spent. Results are not stored
+   yet (KI-CS-03).
+
+## 3. Configuration (`ka_config#survival`)
+
+| Key                  | Default        | Meaning                                             |
+| -------------------- | -------------- | --------------------------------------------------- |
+| `turnSecondsOptions` | 10, 15, 20, 30 | turn lengths the host can choose                    |
+| `defaultTurnSeconds` | 15             | turn length when the host does not choose           |
+| `maxPlayers`         | 8              | survival cap, never above `room.maxPlayers`         |
+| `revealMs`           | 3000           | category reveal before the first turn               |
+| `maxAttemptsPerTurn` | 12             | wrong or duplicate submissions allowed in one turn  |
+| `minSubmitGapMs`     | 250            | minimum time between two submissions                |
+| `maxAcceptedAnswers` | 400            | hard cap; reaching it ends the game as a shared win |
+| `maxAnswerChars`     | 32             | longest submission                                  |
+
+A release stored before this group existed loads these defaults, and its `flags.categorySurvival` reads as off.
+
+## 4. Content pipeline
+
+- `pnpm cs:validate` checks every bank (format, collisions, open-set size, art ids in `art/manifest.json`).
+- `pnpm cs:bundle` writes `services/api/src/content/category-banks.generated.ts` with the published banks only; CI runs
+  `pnpm cs:bundle --check` so the bundle never drifts from `content/`. Today it holds 0 of 40 banks.
+- The bundle is source code, and the repository is public: a bundled bank would show every answer. The CLI refuses a
+  non-empty bundle without `--accept-public-repo` (KI-CS-05); a private bank source is needed before publishing.
+
+## 5. Tests
+
+- Engine: `packages/game-engine/src/category-survival.test.ts`, `category-bank.test.ts`.
+- Room rules: `services/realtime/src/room-core.test.ts` (Category Survival rooms).
+- Room DO: `services/realtime/src/room-do.test.ts` (bank pin, hibernation, refusal and retry).
+- API: `services/api/test/category-survival.db.test.ts` (settings, pin gate, catalog, routes).
+- Config: `packages/shared/src/config/config.test.ts` (stored releases without the group).

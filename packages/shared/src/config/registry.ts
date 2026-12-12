@@ -267,6 +267,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     consumers: ['services/api/src/routes/internal.ts'],
     tests: ['services/api/test/ops.db.test.ts'],
   },
+  {
+    group: 'survival',
+    directusCollection: 'ka_config#survival',
+    label: '逛三園',
+    effect: 'NEW_ROOM',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/realtime/src/room-core.ts', 'services/api/src/services/matches.ts'],
+    tests: ['services/realtime/src/room-core.test.ts', 'services/api/test/category-survival.db.test.ts'],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

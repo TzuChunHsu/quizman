@@ -15,7 +15,8 @@
     "import-csv": "node --import tsx src/import-csv.ts",
     "export-csv": "node --import tsx src/export-csv.ts",
     "drafts": "node --import tsx src/drafts-cli.ts",
-    "categories": "node --import tsx src/category-cli.ts"
+    "categories": "node --import tsx src/category-cli.ts",
+    "bundle-banks": "node --import tsx src/bundle-banks-cli.ts"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

@@ -538,6 +538,37 @@ export const CopySchema = z.strictObject({
 
 export const OpsSchema = z.strictObject({ projectionIntervalS: int(30, 600), projectionBatchSize: int(100, 1000) });
 
+/**
+ * Category Survival (逛三園) friend-room mode (spec §23, Owner policy P4). Rules only; the mode stays off behind
+ * flags.categorySurvival. A started game keeps the values it started with (the room pins its release).
+ */
+export const SurvivalSchema = z
+  .strictObject({
+    /** turn lengths the host may pick (spec §23.3: 10/15/20/30 s) */
+    turnSecondsOptions: z.array(z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)])).min(1),
+    defaultTurnSeconds: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]),
+    /** never above room.maxPlayers (checked when a room is created); the engine supports 2–8 */
+    maxPlayers: int(2, 8),
+    /** category reveal before the first turn; the first player's clock starts after it */
+    revealMs: ms(1, 10),
+    /** rejected submissions per turn before more are refused (the player is not eliminated for it) */
+    maxAttemptsPerTurn: int(1, 50),
+    /** minimum gap between two submissions from one player */
+    minSubmitGapMs: int(100, 2000),
+    /** hard cap on accepted answers per game; reaching it ends the game as a shared result */
+    maxAcceptedAnswers: int(20, 1000),
+    /** longest answer text accepted from a client, in characters */
+    maxAnswerChars: int(4, 64),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.turnSecondsOptions.includes(v.defaultTurnSeconds))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'default turn length must be one of the options',
+        path: ['defaultTurnSeconds'],
+      });
+  });
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -564,6 +595,7 @@ export const GameConfigSchema = z.strictObject({
   presentation: PresentationSchema,
   copy: CopySchema,
   ops: OpsSchema,
+  survival: SurvivalSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -779,6 +811,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
   },
   ops: { projectionIntervalS: 60, projectionBatchSize: 500 },
+  survival: {
+    turnSecondsOptions: [10, 15, 20, 30],
+    defaultTurnSeconds: 15,
+    maxPlayers: 8,
+    revealMs: 3_000,
+    maxAttemptsPerTurn: 12,
+    minSubmitGapMs: 250,
+    maxAcceptedAnswers: 400,
+    maxAnswerChars: 32,
+  },
 };
 
 /** Retired keys (plan §19.7) — refuse instead of silently ignoring. */

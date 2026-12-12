@@ -6,13 +6,15 @@
  *   scoped WS ticket. The ticket carries the server-side rating; the client never sends rating/score/role.
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
+import type { CategoryBank } from '@ka/game-engine';
+import { assertCategoryListed } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
 import { ApiError, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
 import type { z } from 'zod';
-import type { CreateRoomReqZ } from '@ka/shared';
+import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
 import type { RealtimeClient } from '../deps';
-import { assertModeEnabled } from '../lib/guards';
+import { assertFlag, assertModeEnabled } from '../lib/guards';
 import { newId } from '../lib/ids';
 import {
   acquireLock,
@@ -38,6 +40,48 @@ interface TicketUser {
 }
 
 export function validateRoomSettings(cfg: GameConfig, s: z.infer<typeof CreateRoomReqZ>) {
+  return s.mode === 'CATEGORY_SURVIVAL' ? validateSurvivalSettings(cfg, s) : validateQuizSettings(cfg, s);
+}
+
+/**
+ * Category Survival rooms (spec §23.3). Typed answers, so the room and its locks use TEXT_ENTRY. The quiz fields are
+ * filled with inert values (no topics, no questions); the turn length is the per-player answer clock.
+ */
+export function validateSurvivalSettings(
+  cfg: GameConfig,
+  s: z.infer<typeof CreateSurvivalRoomReqZ>,
+  banks?: readonly CategoryBank[],
+) {
+  assertFlag(cfg, 'categorySurvival');
+  assertCategoryListed(s.categoryId, banks);
+  const v = cfg.survival;
+  const turnSeconds = s.turnSeconds ?? v.defaultTurnSeconds;
+  if (!(v.turnSecondsOptions as number[]).includes(turnSeconds))
+    throw new ApiError('VALIDATION_FAILED', 'turn length not allowed');
+  const max = Math.min(cfg.room.maxPlayers, v.maxPlayers);
+  if (s.maxPlayers < cfg.room.minPlayers || s.maxPlayers > max)
+    throw new ApiError('VALIDATION_FAILED', `players must be ${cfg.room.minPlayers}–${max}`);
+  return {
+    mode: 'CATEGORY_SURVIVAL' as const,
+    answerMode: 'TEXT_ENTRY' as const,
+    topicIds: [] as string[],
+    difficulty: 'MIXED' as const,
+    questionCount: 0,
+    timeLimitMs: turnSeconds * 1000,
+    maxPlayers: s.maxPlayers,
+    comboClimax: false,
+    speedEnabled: false,
+    pressureTrial: false,
+    survival: {
+      categoryId: s.categoryId,
+      outcome: s.outcome,
+      turnSeconds,
+      allowSpectators: s.allowSpectators ?? true,
+    },
+  };
+}
+
+function validateQuizSettings(cfg: GameConfig, s: z.infer<typeof CreateQuizRoomReqZ>) {
   const r = cfg.room;
   if (!r.allowedQuestionCounts.includes(s.questionCount))
     throw new ApiError('VALIDATION_FAILED', 'question count not allowed');
@@ -83,9 +127,10 @@ export async function createRoom(
   input: z.infer<typeof CreateRoomReqZ>,
 ) {
   const cfg = active.config;
-  assertModeEnabled(cfg, 'ROOM', input.answerMode);
+  // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
+  if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
   const settings = validateRoomSettings(cfg, input);
-  // every topic must exist in the active release and be open for this answer mode
+  // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
   const topics = await sql<{ topic_id: string; answer_modes: string[] }[]>`
     SELECT topic_id, answer_modes FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
   if (topics.length !== settings.topicIds.length || topics.some((t) => !t.answer_modes.includes(settings.answerMode))) {

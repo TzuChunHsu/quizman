@@ -58,6 +58,20 @@ describe('config contract (T01-12)', () => {
     expect(() => validateStoredConfig(noCredits)).toThrow(/credits/);
   });
 
+  it('Category Survival: a release stored before the survival group loads with defaults and the mode off', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as unknown as { survival?: unknown; flags: Record<string, unknown> };
+    delete old.survival;
+    delete old.flags.categorySurvival;
+    const c = validateStoredConfig(old);
+    expect(c.survival).toEqual(DEFAULT_CONFIG.survival);
+    expect(c.flags.categorySurvival).toBe(false);
+    expect(DEFAULT_CONFIG.survival.turnSecondsOptions).toEqual([10, 15, 20, 30]);
+    expect(DEFAULT_CONFIG.survival.defaultTurnSeconds).toBe(15);
+    expect(() =>
+      resolveConfig({ survival: { defaultTurnSeconds: 20, turnSecondsOptions: [10, 15] } } as never),
+    ).toThrow();
+  });
+
   it('a flag added later stays off for releases stored before it, and is on by default for new ones', () => {
     const old = structuredClone(DEFAULT_CONFIG) as unknown as { flags: Record<string, unknown> };
     delete old.flags.officialMail;

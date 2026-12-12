@@ -10,13 +10,29 @@
  * until REVEAL, ties are DRAW (never decided by milliseconds), and every player gets the same questions & option order.
  */
 import {
+  cancelCs,
+  createCsState,
   judgeText,
+  leaveCs,
+  passCs,
+  publicCsView,
   scaleRules,
+  startCs,
+  submitCs,
+  tickCs,
   scoreQuestion,
   validateInput,
   type AnswerMode,
+  type CategoryIndex,
+  type CsEvent,
+  type CsLimits,
+  type CsOutcomeMode,
+  type CsState,
+  type CsStep,
+  type CsTurnSeconds,
   type JudgedAnswer,
   type PvpScoringRules,
+  type Rng,
 } from '@ka/game-engine';
 import {
   WS_LOCK_BATCH_MS,
@@ -27,7 +43,8 @@ import {
   type ServerMessageType,
 } from '@ka/shared';
 
-export type Phase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'QUESTION' | 'REVEAL' | 'FINISHED' | 'ABORTED';
+/** SURVIVAL: a Category Survival game is running (the game's own phases live in RoomState.cs). */
+export type Phase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'QUESTION' | 'REVEAL' | 'SURVIVAL' | 'FINISHED' | 'ABORTED';
 
 export interface PlanQuestion {
   index: number;
@@ -62,6 +79,17 @@ export interface RoomSettings {
   comboClimax: boolean;
   speedEnabled: boolean;
   pressureTrial: boolean;
+  /** absent on rooms created before Category Survival = QUIZ */
+  mode?: 'QUIZ' | 'CATEGORY_SURVIVAL';
+  /** Category Survival settings, fixed when the room is created (spec §23.3: locked once the game starts) */
+  survival?: SurvivalRoomSettings;
+}
+
+export interface SurvivalRoomSettings {
+  categoryId: string;
+  outcome: CsOutcomeMode;
+  turnSeconds: CsTurnSeconds;
+  allowSpectators: boolean;
 }
 
 export interface PlayerAnswer {
@@ -135,6 +163,8 @@ export interface RoomState {
   expectedLocks?: Record<string, string>;
   /** friend rooms with the shared entry (Owner policy P3): one player covers the whole room; absent = no entry */
   entry?: RoomEntry;
+  /** Category Survival game state once the bank is pinned (the bank itself is kept by the DO, never in here) */
+  cs?: CsState;
 }
 
 /** Why a held shared entry is given back (sent to the API, which refunds the payer once). */
@@ -247,9 +277,12 @@ export function ticketRevoked(s: RoomState, userId: string, issuedAt: number, lo
 }
 
 /** Phases in which a disconnect can lead to a match forfeit. */
-const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL'];
+const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL', 'SURVIVAL'];
 
-const hasMatchLock = (s: RoomState) => MATCH_PHASES.includes(s.phase) && (s.kind === 'RANKED' || s.plan !== null);
+const hasMatchLock = (s: RoomState) =>
+  MATCH_PHASES.includes(s.phase) && (s.kind === 'RANKED' || s.plan !== null || s.cs !== undefined);
+
+export const isSurvival = (s: { settings: RoomSettings }) => s.settings.mode === 'CATEGORY_SURVIVAL';
 
 // ------------------------------------------------------------------ creation
 
@@ -391,6 +424,7 @@ export function snapshotFor(s: RoomState, userId: string) {
         : [],
     reveal: s.phase === 'REVEAL' && q ? revealPayload(s, q) : null,
     phaseEndsAt: s.phaseEndsAt,
+    ...(s.cs ? { survival: publicCsView(s.cs) } : {}),
   };
 }
 
@@ -578,6 +612,10 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
     throw new RoomError('INVALID_STATE', 'everyone must be ready');
   if (s.entry?.required && s.entry.status !== 'HELD')
     throw new RoomError('ENTRY_REQUIRED', 'one player must cover the room entry first');
+  if (isSurvival(s) && !cfg.flags.categorySurvival)
+    throw new RoomError('MODE_DISABLED', 'category survival is disabled');
+  if (isSurvival(s) && present.length > Math.min(s.settings.maxPlayers, cfg.survival.maxPlayers))
+    throw new RoomError('INVALID_STATE', 'too many players for this mode');
   // players who are not present when the match starts are removed from it (their lobby lock ends)
   const removed: LockChange[] = [];
   for (const p of Object.values(s.players))
@@ -870,6 +908,12 @@ export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: numbe
   if (MATCH_PHASES.includes(s.phase)) {
     // leaving a running match is a forfeit: the lock stays until the match is settled
     p.abandoned = true;
+    if (s.phase === 'SURVIVAL') {
+      // a survival player who leaves is eliminated (LEFT); the game goes on for the others
+      const effects = lockEffects([lockChange(s, userId, 'FORFEITED', 'left during match')]);
+      const r = csApply(cfg, s, leaveCs(s.cs!, userId, now), now);
+      return { ...r, effects: [...effects, ...r.effects] };
+    }
     const effects = hasMatchLock(s) ? lockEffects([lockChange(s, userId, 'FORFEITED', 'left during match')]) : [];
     const r = checkForfeit(cfg, s, now, out);
     return { ...r, effects: [...effects, ...r.effects] };
@@ -906,6 +950,20 @@ function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   const active = Object.values(s.players).filter((p) => !p.left && !p.abandoned);
   if (s.phase === 'WAITING' && !s.plan) {
     return endMatch(s, 'NO_CONTEST', now, out);
+  }
+  if (s.phase === 'SURVIVAL') {
+    // players whose reconnect grace ran out are eliminated as LEFT, in seat order
+    let r = step(s, out);
+    for (const p of Object.values(s.players))
+      if (
+        p.abandoned &&
+        r.state.phase === 'SURVIVAL' &&
+        r.state.cs!.players.some((x) => x.id === p.userId && x.alive)
+      ) {
+        const next = csApply(cfg, r.state, leaveCs(r.state.cs!, p.userId, now), now);
+        r = { state: next.state, out: [...r.out, ...next.out], effects: [...r.effects, ...next.effects] };
+      }
+    return r;
   }
   if (active.length < 2) return endMatch(s, s.kind === 'RANKED' ? 'COMPLETED' : 'ABORTED', now, out);
   if (s.phase === 'QUESTION') {
@@ -1027,6 +1085,15 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
     s = r.state;
     out.splice(0, out.length, ...r.out);
   }
+  if (s.phase === 'SURVIVAL' && s.cs) {
+    // players whose grace ran out are out first (LEFT), then the turn clock runs
+    let r = checkForfeit(cfg, s, now, out);
+    if (r.state.phase === 'SURVIVAL') {
+      const t = csApply(cfg, r.state, tickCs(r.state.cs!, now), now);
+      r = { state: t.state, out: [...r.out, ...t.out], effects: [...r.effects, ...t.effects] };
+    }
+    return { ...r, effects: [...effects, ...r.effects] };
+  }
   if (s.phase === 'COUNTDOWN' && now >= s.phaseEndsAt) {
     s.qIndex = 0;
     openQuestion(cfg, s, now, out);
@@ -1060,6 +1127,8 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
     times.push(s.phaseEndsAt);
   if (s.phase === 'COUNTDOWN' || s.phase === 'REVEAL') times.push(s.phaseEndsAt);
   if (s.phase === 'QUESTION') times.push(s.qDeadline);
+  if (s.phase === 'SURVIVAL' && s.cs?.phase === 'CATEGORY_REVEAL') times.push(s.cs.revealUntil);
+  if (s.phase === 'SURVIVAL' && s.cs?.phase === 'TURN') times.push(s.cs.turnDeadline);
   if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined) times.push(s.lockFlushAt);
   return times.length ? Math.min(...times) : null;
 }
@@ -1085,4 +1154,179 @@ export function settlementPayload(s: RoomState) {
         abandoned: p.abandoned || p.left,
       })),
   };
+}
+
+// ------------------------------------------------------------------ Category Survival (spec §23)
+
+/** Engine limits from the room's pinned release (config.survival) and the friend-room size rule. */
+export function survivalLimits(cfg: GameConfig): CsLimits {
+  return {
+    minPlayers: cfg.room.minPlayers,
+    maxPlayers: Math.min(cfg.room.maxPlayers, cfg.survival.maxPlayers),
+    revealMs: cfg.survival.revealMs,
+    maxAttemptsPerTurn: cfg.survival.maxAttemptsPerTurn,
+    minSubmitGapMs: cfg.survival.minSubmitGapMs,
+    maxAcceptedAnswers: cfg.survival.maxAcceptedAnswers,
+  };
+}
+
+function csUpdate(s: RoomState, events: CsEvent[]): Outbound {
+  return { to: 'all', type: 'CS_UPDATE', payload: { survival: publicCsView(s.cs!), events } };
+}
+
+/** Takes one engine step into the room: broadcasts it and ends the room once the game is settled or cancelled. */
+function csApply(_cfg: GameConfig, s0: RoomState, r: CsStep, now: number, out: Outbound[] = []): Step {
+  if (r.state === s0.cs && r.events.length === 0) return step(s0, out);
+  const s = structuredClone(s0);
+  s.cs = r.state;
+  out.push(csUpdate(s, r.events));
+  if (s.cs.phase === 'SETTLED' || s.cs.phase === 'CANCELLED') return endSurvival(s, now, out);
+  return step(s, out);
+}
+
+/**
+ * The pinned bank arrived: the game starts with the players present now, in a server-shuffled order. The shared
+ * entry is committed here, as planLoaded does for a quiz match (a refused or failed load refunds it instead).
+ */
+export function survivalLoaded(
+  cfg: GameConfig,
+  s0: RoomState,
+  matchId: string,
+  index: CategoryIndex,
+  now: number,
+  rng: Rng,
+): Step {
+  if (s0.phase !== 'WAITING' || s0.matchId !== matchId || !isSurvival(s0)) return step(s0);
+  const s = structuredClone(s0);
+  const settings = s.settings.survival!;
+  const active = Object.values(s.players).filter((p) => !p.left);
+  const limits = survivalLimits(cfg);
+  let r: CsStep;
+  try {
+    r = startCs(
+      createCsState({
+        categoryId: settings.categoryId,
+        outcome: settings.outcome,
+        maxPlayers: s.settings.maxPlayers,
+        turnSeconds: settings.turnSeconds,
+        allowSpectators: settings.allowSpectators,
+      }),
+      active.map((p) => p.userId),
+      index,
+      now,
+      rng,
+      limits,
+    );
+  } catch (e) {
+    return planFailed(s0, (e as Error).message, now);
+  }
+  if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
+  s.phase = 'SURVIVAL';
+  s.cs = r.state;
+  const toMatch: LockChange[] = [];
+  for (const p of active) {
+    toMatch.push(lockChange(s, p.userId, 'IN_MATCH', 'match started'));
+    if (!p.connected) toMatch.push(lockChange(s, p.userId, 'DISCONNECTED', 'socket lost before bank loaded'));
+  }
+  return step(
+    s,
+    [
+      {
+        to: 'all',
+        type: 'MATCH_START',
+        payload: {
+          matchId: s.matchId,
+          mode: 'CATEGORY_SURVIVAL',
+          answerMode: s.settings.answerMode,
+          startsAt: r.state.revealUntil,
+          players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
+        },
+      },
+      csUpdate(s, r.events),
+    ],
+    lockEffects(toMatch),
+  );
+}
+
+function refusal(code: string): never {
+  const messages: Record<string, string> = {
+    NOT_RUNNING: 'no turn is open',
+    NOT_YOUR_TURN: 'it is not your turn',
+    TOO_FAST: 'slow down',
+    TOO_MANY_ATTEMPTS: 'too many attempts this turn',
+  };
+  throw new RoomError(code === 'TOO_FAST' ? 'RATE_LIMITED' : 'INVALID_STATE', messages[code] ?? code);
+}
+
+/** The current player submits a typed answer. The judge runs on the server against the pinned bank. */
+export function survivalSubmit(
+  cfg: GameConfig,
+  s0: RoomState,
+  userId: string,
+  text: string,
+  index: CategoryIndex,
+  now: number,
+): Step {
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
+  if (!s0.players[userId] || s0.players[userId]!.left) throw new RoomError('FORBIDDEN', 'not a player');
+  if ([...text].length > cfg.survival.maxAnswerChars) throw new RoomError('VALIDATION_FAILED', 'answer too long');
+  const r = submitCs(s0.cs, userId, text, index, now, survivalLimits(cfg));
+  if (r.refused) refusal(r.refused);
+  return csApply(cfg, s0, r, now);
+}
+
+/** The current player gives up the turn (eliminated as PASS). */
+export function survivalPass(cfg: GameConfig, s0: RoomState, userId: string, now: number): Step {
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
+  const r = passCs(s0.cs, userId, now);
+  if (r.refused) refusal(r.refused);
+  return csApply(cfg, s0, r, now);
+}
+
+/**
+ * The game ended. This version keeps no rewards and sends no settlement (spec §24.6: survival rewards wait for the
+ * Owner's review); the result goes to the players in MATCH_END and the locks end. The shared entry stays spent.
+ */
+function endSurvival(s: RoomState, now: number, out: Outbound[]): Step {
+  const cancelled = s.cs?.phase === 'CANCELLED';
+  s.phase = cancelled ? 'ABORTED' : 'FINISHED';
+  s.endStatus = cancelled ? 'ABORTED' : 'COMPLETED';
+  s.endedAt = now;
+  out.push({
+    to: 'all',
+    type: 'MATCH_END',
+    payload: { matchId: s.matchId, mode: 'CATEGORY_SURVIVAL', status: s.endStatus, standings: survivalStandings(s) },
+  });
+  const participants = Object.values(s.players)
+    .filter((p) => !p.left || p.abandoned)
+    .map((p) => p.userId);
+  return step(s, out, [
+    ...lockEffects(participants.map((u) => lockChange(s, u, 'CANCELLED', 'category survival ended'))),
+    { kind: 'ROOM_STATUS', status: 'CLOSED' },
+  ]);
+}
+
+export function survivalStandings(s: RoomState) {
+  const view = publicCsView(s.cs!);
+  const ranked = view.placements ?? [];
+  const rankOf = new Map(ranked.map((p) => [p.playerId, p]));
+  return s.cs!.players.map((p) => {
+    const pl = rankOf.get(p.id);
+    const player = s.players[p.id];
+    return {
+      userId: p.id,
+      nickname: player?.nickname ?? '',
+      rank: pl?.rank ?? 0,
+      won: pl?.won ?? false,
+      accepted: p.accepted,
+      eliminatedReason: p.eliminatedReason,
+      abandoned: !!player && (player.abandoned || player.left),
+    };
+  });
+}
+
+/** Cancels a running survival game (used when it cannot go on, e.g. the pinned bank is gone). */
+export function survivalCancel(cfg: GameConfig, s0: RoomState, now: number): Step {
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) return step(s0);
+  return csApply(cfg, s0, cancelCs(s0.cs), now);
 }
