@@ -45,6 +45,11 @@ image = "docker.io/directus/directus:12.7.0"
 instance_type = "basic"
 max_instances = 1
 
+# Which deploy is answering (its version id), shown on /__cms/boot-report so a boot report can be tied to a deploy.
+# Free; it carries no secret.
+[env.main.version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [[env.main.durable_objects.bindings]]
 name = "CMS"
 class_name = "DirectusContainer"

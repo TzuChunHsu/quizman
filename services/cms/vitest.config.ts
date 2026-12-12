@@ -10,4 +10,6 @@ export default defineConfig({
       'cloudflare:sockets': fileURLToPath(new URL('./test/stubs/cloudflare-sockets.ts', import.meta.url)),
     },
   },
+  // container/boot.test.cjs runs under node --test, in the real Node of a child process, not in vitest
+  test: { include: ['test/**/*.test.ts'] },
 });

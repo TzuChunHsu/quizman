@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { DirectusContainer, secretValues, settingsFingerprint, type Env } from '../src/index';
+import { IMAGE } from '../src/image';
 import { FakeContainer } from './fake-container';
 
 const LICENCE = 'LICENCE-canary-41d0aa';
@@ -46,12 +47,17 @@ function slowBucket(): R2Bucket {
 
 /** ctx.storage as far as the CMS uses it: one key that survives a new Durable Object instance. */
 export function memoryStorage(map = new Map<string, unknown>()) {
-  return {
+  const s = {
     map,
+    alarm: null as number | null,
     get: async (k: string) => map.get(k),
     put: async (k: string, v: unknown) => void map.set(k, structuredClone(v)),
     delete: async (k: string) => map.delete(k),
+    setAlarm: async (t: number) => void (s.alarm = t),
+    getAlarm: async () => s.alarm,
+    deleteAlarm: async () => void (s.alarm = null),
   };
+  return s;
 }
 
 function durableObject(container: FakeContainer | undefined, e: Env, storage = memoryStorage()) {
@@ -356,7 +362,7 @@ describe('CMS boot report', () => {
     expect(r.status).toBe(503);
     const html = await r.text();
     expect(html).toContain('資料庫檢查在「資料庫登入」失敗：28P01');
-    expect(html).toContain('Directus bootstrap 在「載入 CLI');
+    expect(html).toContain('Directus bootstrap 在「載入 Directus CLI');
     expect(html).toContain('以代碼 1 退出');
     expect(html).toContain('<td>資料庫登入</td><td>失敗</td><td>28P01</td>');
     expect(html).toContain('資料庫內 directus_ 資料表 0 張');
@@ -367,10 +373,15 @@ describe('CMS boot report', () => {
     expect(lines.find((l) => l.event === 'cms_db_auth')).toMatchObject({ status: 'fail', code: '28P01' });
     expect(lines.find((l) => l.event === 'cms_boot_failed')).toBeDefined();
     const json = (await (await d.fetch(page('/__cms/boot-report'))).json()) as {
-      bootReport: { stages: { stage: string }[]; bootstrap: { exitCode: number } };
+      bootReport: {
+        stale: boolean;
+        bootstrapExitCode: number;
+        report: { stages: { stage: string }[]; bootstrap: { exitCode: number } };
+      };
     };
-    expect(json.bootReport.bootstrap.exitCode).toBe(1);
-    expect(json.bootReport.stages.map((s) => s.stage)).toContain('cms_db_auth');
+    expect(json.bootReport.bootstrapExitCode).toBe(1);
+    expect(json.bootReport.stale).toBe(true); // the container is stopped: its last report, not a live one
+    expect(json.bootReport.report.stages.map((s) => s.stage)).toContain('cms_db_auth');
     for (const secret of secretValues(env())) {
       expect(logged.join('\n')).not.toContain(secret);
       expect(html).not.toContain(secret);
@@ -397,8 +408,110 @@ describe('CMS boot report', () => {
     const container = new FakeContainer(Date.now);
     const r = await durableObject(container, env()).fetch(page('/__cms/boot-report'));
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(await r.json()).toEqual({ bootReport: null, r2Check: null });
+    expect(await r.json()).toMatchObject({ bootReport: null, previousBootReport: null, r2Check: null });
     expect(container.startCalls).toBe(0);
+  });
+});
+
+describe('CMS boot report endpoint (2026-12-12 audit: tie a report to a deploy, a boot and its age)', () => {
+  const COMMIT = 'a'.repeat(40);
+  const meta = { id: '68d0e522-a014-4163-9922-4ebd5171ca6a', tag: '', timestamp: '2026-12-12T03:00:00Z' };
+
+  it('names the deploy, the commit and the image, and reads a running container live', async () => {
+    const container = new FakeContainer(Date.now);
+    container.report = bootReport({
+      version: 2,
+      bootId: 'boot-live',
+      state: 'ready',
+      phase: 'application_ready',
+      updatedAt: '2026-12-12T03:01:00.000Z',
+      uptimeSeconds: 70,
+      image: { directusVersion: '12.7.0', entrypointSha256: IMAGE.entrypointSha256, node: 'v26.13.1' },
+      server: {
+        pm2Exits: [],
+        events: [],
+        exitCode: null,
+        signal: null,
+        listeningAt: null,
+        readyAt: null,
+        lastPing: null,
+        lastSuccessfulPingAt: '2026-12-12T03:01:00.000Z',
+        error: null,
+        errorCode: null,
+        licence: null,
+      },
+      bootstrap: { phase: 'done', exitCode: 0, signal: null, seconds: 30, error: null, errorCode: null },
+    });
+    const d = durableObject(container, env({ CF_VERSION_METADATA: meta, BUILD_COMMIT: COMMIT }));
+    expect((await d.fetch(page())).status).toBe(200);
+    const j = (await (await d.fetch(page('/__cms/boot-report'))).json()) as Record<string, any>;
+    expect(j.worker).toMatchObject({ versionId: meta.id, gitCommit: COMMIT, image: { ref: IMAGE.ref } });
+    expect(j.worker.bootScriptDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(j.container).toMatchObject({ running: true, failures: 0 });
+    expect(j.bootReport).toMatchObject({
+      bootId: 'boot-live',
+      historical: false,
+      stale: false,
+      currentPhase: 'application_ready',
+      bootstrapExitCode: 0,
+      serverExitCode: null,
+      lastSuccessfulHealthCheck: '2026-12-12T03:01:00.000Z',
+      startupElapsedSec: 70,
+      imageMatches: true,
+    });
+    expect(j.bootReport.ageSeconds).toBeLessThan(5);
+  });
+
+  it('accepts only a full commit id', async () => {
+    const container = new FakeContainer(Date.now);
+    const d = durableObject(container, env({ BUILD_COMMIT: 'main; rm -rf' }));
+    const j = (await (await d.fetch(page('/__cms/boot-report'))).json()) as Record<string, any>;
+    expect(j.worker.gitCommit).toBeNull();
+  });
+
+  it("keeps the last boot's report as history once a new boot reports, and marks a stopped container's report stale", async () => {
+    const container = new FakeContainer(Date.now);
+    const storage = memoryStorage();
+    container.report = bootReport({ bootId: 'boot-old', state: 'running', phase: 'running' });
+    const d = durableObject(container, env(), storage);
+    expect((await d.fetch(page())).status).toBe(200);
+    await settle();
+    container.stop();
+    container.report = bootReport({ bootId: 'boot-new', version: 2, state: 'starting', phase: 'cli_init' });
+    let j = (await (await d.fetch(page('/__cms/boot-report'))).json()) as Record<string, any>;
+    expect(j.bootReport).toMatchObject({ bootId: 'boot-old', stale: true, historical: false });
+    expect(container.startCalls).toBe(1); // reading the report never starts the container
+    expect((await d.fetch(page())).status).toBe(200);
+    await settle();
+    j = (await (await d.fetch(page('/__cms/boot-report'))).json()) as Record<string, any>;
+    expect(j.bootReport).toMatchObject({ bootId: 'boot-new', stale: false });
+    expect(j.previousBootReport).toMatchObject({ bootId: 'boot-old', historical: true, stale: true });
+  });
+
+  it('reads a report stored by an older deploy (the bare v1 report)', async () => {
+    const container = new FakeContainer(Date.now);
+    const storage = memoryStorage();
+    await storage.put('cms_boot_report', bootReport({ bootId: 'boot-v1', state: 'failed', phase: 'bootstrap' }));
+    const j = (await (
+      await durableObject(container, env(), storage).fetch(page('/__cms/boot-report'))
+    ).json()) as Record<string, any>;
+    expect(j.bootReport).toMatchObject({ bootId: 'boot-v1', stale: true, fetchedAt: null });
+  });
+
+  it('follows a slow boot by alarm and stops setting alarms once Directus answers', async () => {
+    const container = new FakeContainer(Date.now, 300);
+    container.report = bootReport({ version: 2, state: 'starting', phase: 'cli_init' });
+    const storage = memoryStorage();
+    const d = durableObject(container, env(), storage);
+    await settle();
+    await d.fetch(page());
+    await settle();
+    expect(storage.alarm).not.toBeNull();
+    storage.alarm = null;
+    await new Promise((r) => setTimeout(r, 350));
+    await d.alarm();
+    expect(storage.alarm).toBeNull(); // ready: no next alarm
+    expect(await storage.get('cms_boot_state')).toMatchObject({ failures: 0 });
   });
 });
 
@@ -429,7 +542,7 @@ describe('CMS forwarding to Directus (2026-12-12 report: ping answered, every pa
     const r = await d.fetch(
       new Request('https://quizman-cms.example.workers.dev/auth/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', cookie: 'CF_Authorization=x' },
+        headers: { 'content-type': 'application/json', cookie: 'directus_session_token=s; CF_Authorization=x' },
         body: JSON.stringify({ email: 'owner@example.com', password: 'pw', mode: 'session' }),
       }),
     );
@@ -439,6 +552,6 @@ describe('CMS forwarding to Directus (2026-12-12 report: ping answered, every pa
       'directus_session_token=t; Path=/; HttpOnly; SameSite=Lax',
     ]);
     expect(await r.json()).toEqual({ for: 'owner@example.com', method: 'POST' });
-    expect(container.requests.at(-1)?.headers.get('cookie')).toBe('CF_Authorization=x');
+    expect(container.requests.at(-1)?.headers.get('cookie')).toBe('directus_session_token=s');
   });
 });

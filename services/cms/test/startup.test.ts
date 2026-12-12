@@ -4,6 +4,8 @@ import {
   STARTUP_DEADLINE_MS,
   safeError,
   startBackoffMs,
+  type BootState,
+  type BootStateStore,
   type FailedRecord,
   type FailedStore,
   type StarterDeps,
@@ -25,6 +27,10 @@ interface SetupOptions {
   precheck?: StarterDeps['precheck'];
   inspect?: StarterDeps['inspect'];
   entrypoint?: string[];
+  schedule?: StarterDeps['schedule'];
+  state?: BootStateStore;
+  container?: FakeContainer;
+  clock?: { t: number };
 }
 
 /** ctx.storage for the FAILED record, shared between "instances" of the Durable Object in a test. */
@@ -39,13 +45,13 @@ function memoryStore(): FailedStore & { saved: FailedRecord | null } {
 }
 
 function setup(opts: SetupOptions = {}) {
-  const clock = { t: Date.parse('2026-12-11T22:00:00Z') };
+  const clock = opts.clock ?? { t: Date.parse('2026-12-11T22:00:00Z') };
   const now = () => clock.t;
   const sleep = async (ms: number) => {
     clock.t += ms;
     await new Promise((r) => setTimeout(r, 0));
   };
-  const container = new FakeContainer(now, opts.bootMs ?? 0);
+  const container = opts.container ?? new FakeContainer(now, opts.bootMs ?? 0);
   const logs: Record<string, unknown>[] = [];
   const pending: Promise<unknown>[] = [];
   let syncs = 0;
@@ -75,6 +81,8 @@ function setup(opts: SetupOptions = {}) {
     inspect: opts.inspect,
     inspectEveryMs: 1_000,
     entrypoint: opts.entrypoint,
+    schedule: opts.schedule,
+    state: opts.state,
   };
   const starter = new ContainerStarter(deps);
   const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -462,5 +470,136 @@ describe("the container's own boot report (2026-12-12 00:28 RCA: 0 tables, exit 
     });
     expect((await s.starter.ensureReady()).ready).toBe(true);
     expect(s.container.destroyCalls).toBe(0);
+  });
+});
+
+/** ctx.storage for the boot state, shared between "instances" of the Durable Object in a test. */
+function stateStore(): BootStateStore & { saved: BootState | null } {
+  const box = {
+    saved: null as BootState | null,
+    load: async () => (box.saved ? { ...box.saved } : null),
+    save: async (st: BootState) => void (box.saved = { ...st }),
+  };
+  return box;
+}
+
+describe('readiness', () => {
+  it('is not a 200 that does not say "pong"', async () => {
+    const s = setup({ bootMs: 0, readyWaitMs: 5_000 });
+    s.container.pingBody = '<html>proxy page</html>';
+    const r = await s.starter.ensureReady();
+    expect(r.ready).toBe(false);
+    if (!r.ready) expect(r.probe).toContain('without "pong"');
+    s.container.pingBody = 'pong';
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+  });
+});
+
+describe('a boot followed across Durable Object instances (alarms and stored state)', () => {
+  it('follows the boot by alarms, reads the report on each, and stops once Directus answers', async () => {
+    const alarms: number[] = [];
+    let reads = 0;
+    const s = setup({
+      bootMs: 60_000,
+      readyWaitMs: 2_000,
+      schedule: async (ms) => void alarms.push(ms),
+      inspect: async () => (reads++, { failed: false }),
+    });
+    expect((await s.starter.ensureReady()).ready).toBe(false);
+    await s.flush();
+    expect(alarms).toHaveLength(1);
+    let again = true;
+    let ticks = 0;
+    while (again && ticks < 100) {
+      s.clock.t += 3_000;
+      again = await s.starter.tick();
+      ticks += 1;
+    }
+    expect(again).toBe(false);
+    expect(ticks).toBeGreaterThan(15);
+    expect(ticks).toBeLessThan(25);
+    expect(reads).toBeGreaterThan(ticks - 1);
+    expect(s.events()).toContain('cms_container_ready');
+    // once ready, an alarm does nothing: it never keeps the container awake
+    s.clock.t += 3_000;
+    expect(await s.starter.tick()).toBe(false);
+  });
+
+  it('never wakes a stopped container from an alarm', async () => {
+    const s = setup({ schedule: async () => undefined });
+    expect(await s.starter.tick()).toBe(false);
+    expect(s.container.startCalls).toBe(0);
+  });
+
+  it('keeps the start time across an eviction, so the deadline does not start over', async () => {
+    const state = stateStore();
+    const clock = { t: Date.parse('2026-12-11T22:00:00Z') };
+    const first = setup({ clock, bootMs: 10 * 60_000, readyWaitMs: 2_000, state, schedule: async () => undefined });
+    expect((await first.starter.ensureReady()).ready).toBe(false);
+    await first.flush();
+    const started = state.saved?.startedAt;
+    expect(started).toBeTypeOf('number');
+    // the instance is evicted 6 minutes in; a new one adopts the same running container
+    clock.t += 6 * 60_000;
+    const second = setup({ clock, container: first.container, state, schedule: async () => undefined });
+    await second.starter.adopt();
+    expect(second.starter.snapshot().startedAt).toBe(new Date(started ?? 0).toISOString());
+    expect(second.starter.snapshot().elapsedSec).toBeGreaterThanOrEqual(6 * 60);
+    // 2 more minutes is past the 8-minute deadline counted from the real start, not from the adoption
+    let again = true;
+    for (let i = 0; i < 60 && again; i++) {
+      clock.t += 3_000;
+      again = await second.starter.tick();
+    }
+    expect(again).toBe(false);
+    expect(clock.t - (started ?? 0)).toBeLessThan(STARTUP_DEADLINE_MS + 10_000);
+    expect(second.events()).toContain('cms_container_startup_deadline');
+  });
+
+  it('logs a sleep that happened while the object was evicted, and starts no failure count for it', async () => {
+    const state = stateStore();
+    const first = setup({ state });
+    expect((await first.starter.ensureReady()).ready).toBe(true);
+    await first.flush();
+    expect(state.saved?.readySince).toBeTypeOf('number');
+    // the object is evicted; the container then sleeps with nobody watching its monitor
+    const next = setup({ state, container: first.container });
+    first.container.running = false;
+    await next.starter.adopt();
+    const line = next.logs.find((l) => l.event === 'cms_container_stopped_unobserved');
+    expect(line).toMatchObject({ everReady: true });
+    expect(state.saved?.startedAt).toBeNull();
+    expect(next.starter.snapshot().failures).toBe(0);
+    expect(next.container.startCalls).toBe(1);
+  });
+
+  it('after an eviction, confirms a ready container with a ping without logging a second start', async () => {
+    const state = stateStore();
+    const clock = { t: Date.parse('2026-12-11T22:00:00Z') };
+    const first = setup({ clock, state });
+    expect((await first.starter.ensureReady()).ready).toBe(true);
+    await first.flush();
+    const readySince = first.starter.snapshot().readySince;
+    clock.t += 90_000;
+    const next = setup({ clock, state, container: first.container });
+    await next.starter.adopt();
+    expect((await next.starter.ensureReady()).ready).toBe(true);
+    expect(next.events()).toContain('cms_container_adopted');
+    expect(next.events()).not.toContain('cms_container_ready');
+    expect(next.starter.snapshot().readySince).toBe(readySince);
+    expect(next.starter.snapshot().failures).toBe(0);
+  });
+
+  it('keeps the failure count across an eviction', async () => {
+    const state = stateStore();
+    const store = memoryStore();
+    const s = setup({ state, store });
+    s.container.throwOnStart = new Error('no capacity');
+    await s.starter.ensureReady();
+    await s.flush();
+    expect(state.saved?.failures).toBe(1);
+    const next = setup({ state, store, container: s.container });
+    await next.starter.adopt();
+    expect(next.starter.snapshot().failures).toBe(1);
   });
 });

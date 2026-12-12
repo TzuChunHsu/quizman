@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTERNAL_ORIGIN, fromContainerResponse, toContainerRequest } from '../src/forward';
+import { INTERNAL_ORIGIN, fromContainerResponse, toContainerRequest, withoutAccessCookie } from '../src/forward';
 
 const PUBLIC = 'https://quizman-cms.example.workers.dev';
 
@@ -24,7 +24,7 @@ describe('request to the container', () => {
     expect(out.method).toBe('PATCH');
     expect(out.redirect).toBe('manual');
     expect(out.headers.get('host')).toBeNull();
-    expect(out.headers.get('cookie')).toBe('directus_session_token=abc; CF_Authorization=jwt');
+    expect(out.headers.get('cookie')).toBe('directus_session_token=abc');
     expect(out.headers.get('authorization')).toBe('Bearer t');
     expect(out.headers.get('content-type')).toBe('application/json');
     expect(out.headers.get('x-forwarded-proto')).toBe('https');
@@ -33,6 +33,28 @@ describe('request to the container', () => {
     expect(out.headers.get('expect')).toBeNull();
     expect(out.headers.get('connection')).toBeNull();
     expect(await out.json()).toEqual({ status: 'review' });
+  });
+
+  it('never passes on the Access JWT, as a header or a cookie', () => {
+    const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln';
+    const out = toContainerRequest(
+      new Request(`${PUBLIC}/admin`, {
+        headers: { 'cf-access-jwt-assertion': jwt, cookie: `CF_Authorization=${jwt}` },
+      }),
+    );
+    expect(out.headers.get('cf-access-jwt-assertion')).toBeNull();
+    expect(out.headers.get('cookie')).toBeNull();
+    expect([...out.headers].map(([k, v]) => `${k}: ${v}`).join('\n')).not.toContain(jwt);
+  });
+
+  it('keeps every other cookie, in order, whatever the spacing', () => {
+    expect(withoutAccessCookie('a=1;CF_Authorization=x;  b=2 ; directus_refresh_token=r')).toBe(
+      'a=1; b=2; directus_refresh_token=r',
+    );
+    expect(withoutAccessCookie('CF_Authorization=x')).toBeNull();
+    expect(withoutAccessCookie('CF_AuthorizationX=keep; xCF_Authorization=keep')).toBe(
+      'CF_AuthorizationX=keep; xCF_Authorization=keep',
+    );
   });
 
   it('carries a binary upload byte for byte', async () => {

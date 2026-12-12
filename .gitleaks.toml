@@ -17,3 +17,9 @@ description = "Cloudflare Access application audience (AUD) tag of quizman-cms: 
 condition = "AND"
 paths = ['''services/cms/wrangler\.toml''']
 regexes = ['''fae8ed44fff27fbfa471d44aea09626d956ef8904511961a943c89f0a5e5e4f5''']
+
+[[allowlists]]
+description = "Made-up canary values the boot supervisor's leak tests look for in its output; none is a credential (the JWT signs nothing: its signature part is the text 'signature-canary') (reviewed 2026-12-12)"
+condition = "AND"
+paths = ['''services/cms/container/boot\.test\.cjs''']
+regexes = ['''-canary-''', '''eyJhbGciOiJSUzI1NiJ9\.eyJlbWFpbCI6Inp6QGV4YW1wbGUuY29tIn0\.c2lnbmF0dXJlLWNhbmFyeQ''']
