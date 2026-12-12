@@ -1,10 +1,11 @@
 /**
  * Topic cards and covers (NEW-TOPIC-03). A topic shows its own picture, managed in Directus (ka_topics.cover →
- * ka_media, published with the release). Without one — no picture yet, a failed load, or 省流量模式 — the card draws
- * a station sign in one of the line colours with a stable code (「G07」), so pictureless topics still differ.
+ * ka_media, published with the release). Offline or low-data clients can use bundled launch thumbnails.
+ * Unknown topics retain a stable station sign when their art is unavailable.
  */
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CATEGORY_LABELS } from '../lib/campus.logic';
 import {
   masteredModes,
@@ -21,6 +22,27 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
 
+const localCovers = new Map<string, number>([
+  ['生活常識', require('../../assets/topics/topic-daily-life.thumb.webp')],
+  ['台灣美食', require('../../assets/topics/topic-taiwan-food.thumb.webp')],
+  ['你有多懂台灣', require('../../assets/topics/topic-taiwan-culture.thumb.webp')],
+  ['地理', require('../../assets/topics/topic-geography.thumb.webp')],
+  ['科學冷知識', require('../../assets/topics/topic-science.thumb.webp')],
+  ['歷史', require('../../assets/topics/topic-history.thumb.webp')],
+  ['影視娛樂', require('../../assets/topics/topic-entertainment.thumb.webp')],
+  ['音樂', require('../../assets/topics/topic-music.thumb.webp')],
+  ['運動', require('../../assets/topics/topic-sports.thumb.webp')],
+  ['科技', require('../../assets/topics/topic-technology.thumb.webp')],
+  ['品牌', require('../../assets/topics/topic-brands.thumb.webp')],
+  ['冷知識', require('../../assets/topics/topic-trivia.thumb.webp')],
+  ['語言文字', require('../../assets/topics/topic-language.thumb.webp')],
+  ['藝術', require('../../assets/topics/topic-arts.thumb.webp')],
+  ['動物辨識', require('../../assets/topics/topic-animals.thumb.webp')],
+  ['台灣文化', require('../../assets/topics/topic-taiwan-culture.thumb.webp')],
+  ['世界地理', require('../../assets/topics/topic-geography.thumb.webp')],
+  ['自然科學', require('../../assets/topics/topic-science.thumb.webp')],
+  ['美食飲品', require('../../assets/topics/topic-taiwan-food.thumb.webp')],
+]);
 const LINE_COLOURS = [lines.red, lines.blue, lines.green, lines.orange, lines.brown, lines.purple];
 
 /** 16:9 cover: the topic's picture, or the drawn station sign. */
@@ -36,28 +58,28 @@ export function CoverArt({
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useStyles();
-  const [failed, setFailed] = useState(false);
-  // 省流量模式: lists skip pictures entirely; the detail page still shows the small thumbnail
-  const img =
-    size === 'cover'
-      ? lowData
-        ? topic.thumbnail
-        : (topic.coverImage ?? topic.thumbnail)
-      : lowData
-        ? null
-        : topic.thumbnail;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failedLocal, setFailedLocal] = useState<number | null>(null);
+  const img = lowData ? null : size === 'cover' ? (topic.coverImage ?? topic.thumbnail) : topic.thumbnail;
+  const remote = img && img.url !== failedUrl ? img : null;
+  const local = localCovers.get(topic.name.trim().replaceAll('臺', '台'));
   const sign = signFor(topic.topicId, topic.category);
   const colour = LINE_COLOURS[sign.line]!;
-  if (img && !failed)
+  if (remote || (local != null && failedLocal !== local))
     return (
       <View style={[styles.frame, style]}>
         <Image
-          source={{ uri: img.url }}
+          source={remote ? { uri: remote.url } : local}
+          recyclingKey={remote?.url ?? String(local)}
+          cachePolicy="memory-disk"
           style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessible={!!img.alt}
-          accessibilityLabel={img.alt || undefined}
-          onError={() => setFailed(true)}
+          contentFit="cover"
+          accessible={!!remote?.alt}
+          accessibilityLabel={remote?.alt || undefined}
+          onError={() => {
+            if (remote) setFailedUrl(remote.url);
+            else if (local != null) setFailedLocal(local);
+          }}
         />
       </View>
     );

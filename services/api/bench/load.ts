@@ -44,19 +44,19 @@ const rand = () => randomInt(0, 1_000_000) / 1_000_000;
 const between = (a: number, b: number) => a + rand() * (b - a);
 
 /** CPU seconds used so far by every PostgreSQL server process on this machine (Linux /proc; local measurement only). */
-function postgresCpuSeconds(): number {
-  let total = 0;
+function postgresCpuSeconds(): Map<string, number> {
+  const sample = new Map<string, number>();
   for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
     try {
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
       if (stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')) !== 'postgres') continue;
       const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      total += (Number(f[11]) + Number(f[12])) / 100; // utime + stime in USER_HZ ticks
+      sample.set(pid + ':' + f[19], (Number(f[11]) + Number(f[12])) / 100); // utime + stime in USER_HZ ticks
     } catch {
       // the process ended between listing and reading
     }
   }
-  return total;
+  return sample;
 }
 
 type Msg = { type: 'level'; ccu: number } | { type: 'measure' } | { type: 'stop' } | { type: 'quit' };
@@ -380,7 +380,10 @@ async function parent() {
     const statsP = children.map((c) => next(c, 'stats'));
     children.forEach((c) => c.send({ type: 'stop' } satisfies Msg));
     const elapsedS = (performance.now() - t0) / 1000;
-    const pgCpuS = postgresCpuSeconds() - pg0;
+    // Process exits invalidate aggregate subtraction. Match PID and start time to avoid PID reuse.
+    const pg1 = postgresCpuSeconds();
+    const complete = pg0.size > 0 && [...pg0.keys()].every((id) => pg1.has(id));
+    const pgCpuS = complete ? [...pg1].reduce((sum, [id, cpu]) => sum + cpu - (pg0.get(id) ?? 0), 0) : null;
     // WAL is cluster-wide: run nothing else against this PostgreSQL during a measurement
     const walBytes = await walSince(wal0);
     clearInterval(sampler);
@@ -454,8 +457,8 @@ async function parent() {
       databaseGrowthBytesPerQuestion: questions ? Math.round((sizeAfter - sizeBefore) / questions) : null,
       // cores busy on average in the steady window; the API and the load generator share each worker's thread
       apiProcessCores: stats.map((s) => +(s.cpuS / elapsedS).toFixed(2)),
-      postgresCores: +(pgCpuS / elapsedS).toFixed(2),
-      postgresCpuMsPerQuestion: questions ? +((pgCpuS * 1000) / questions).toFixed(2) : null,
+      postgresCores: pgCpuS === null ? null : +(pgCpuS / elapsedS).toFixed(2),
+      postgresCpuMsPerQuestion: questions && pgCpuS !== null ? +((pgCpuS * 1000) / questions).toFixed(2) : null,
       apiEventLoopDelayP99Ms: stats.map((s) => +s.loopP99Ms.toFixed(1)),
       ops: table,
     };

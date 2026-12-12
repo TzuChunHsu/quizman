@@ -556,7 +556,7 @@
     "category": "sports",
     "topics": ["sports"],
     "difficulty": "NORMAL",
-    "prompt": "下列哪一項運動使用「三柱門」？",
+    "prompt": "投球手試圖擊倒由三根直柱和兩根橫木組成的三柱門，是哪一種球類運動？",
     "explanation": "板球的三柱門（wicket）是比賽核心設施。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：國際板球總會規則"
@@ -573,6 +573,156 @@
       "canonical": "板球",
       "aliases": [],
       "negatives": ["棒球", "壘球", "槌球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-021",
+    "factFamily": "sp-grand-slam",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "棒球打者轟出滿貫全壘打，這一棒連同打者共得幾分？",
+    "explanation": "三名壘上跑者和打者各得一分。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "MLB Glossary｜grand slam",
+      "url": "https://www.mlb.com/glossary/standard-stats/grand-slam"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["1分", "2分", "3分", "4分"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "4分",
+      "aliases": ["4", "四", "四分"],
+      "negatives": ["1分", "2分", "3分"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-022",
+    "factFamily": "sp-strikeout",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "棒球記分表上，單一英文字母 K 代表打者遭到什麼判決？",
+    "explanation": "棒球紀錄使用 K 表示三振。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "MLB Glossary｜strikeout",
+      "url": "https://www.mlb.com/glossary/standard-stats/strikeout"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["保送", "三振", "觸身球", "雙殺"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "三振",
+      "aliases": ["被三振", "三振出局"],
+      "negatives": ["保送", "觸身球", "雙殺"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-023",
+    "factFamily": "sp-walk",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "棒球數據中的 BB 指的是哪一種讓打者上一壘的保送？",
+    "explanation": "BB 是 Base on Balls 的縮寫，通常稱為四壞球保送。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "MLB Glossary｜walk",
+      "url": "https://www.mlb.com/glossary/standard-stats/walk"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["四壞球", "觸身球", "捕手妨礙打擊", "不死三振"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "四壞球",
+      "aliases": ["四壞", "四壞球保送", "四壞保送"],
+      "negatives": ["觸身球", "捕手妨礙打擊", "不死三振"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-024",
+    "factFamily": "sp-era",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "依大聯盟防禦率公式，投手投完六局、承擔兩分自責分，這場的防禦率是多少？",
+    "explanation": "用兩分自責分乘九，再除以六局，得到 3.00。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "MLB Glossary｜earned run average",
+      "url": "https://www.mlb.com/glossary/standard-stats/earned-run-average"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["2.00", "2.50", "3.00", "4.50"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "3.00",
+      "aliases": ["3", "3.0", "三"],
+      "negatives": ["2.00", "2.50", "4.50"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-025",
+    "factFamily": "sp-steal",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "棒球紀錄裡的 SB 是 Stolen Base 的縮寫，臺灣常用哪兩個字稱呼這項跑壘紀錄？",
+    "explanation": "跑者靠自己成功偷進下一壘時，可能記上一筆盜壘。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "MLB Glossary｜stolen base",
+      "url": "https://www.mlb.com/glossary/standard-stats/stolen-base"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["犧牲", "盜壘", "保送", "失誤"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "盜壘",
+      "aliases": ["盜壘成功"],
+      "negatives": ["犧牲", "保送", "失誤"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",

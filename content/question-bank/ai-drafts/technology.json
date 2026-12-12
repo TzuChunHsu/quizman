@@ -63,8 +63,8 @@
     "category": "technology",
     "topics": ["technology"],
     "difficulty": "NORMAL",
-    "prompt": "下列哪一種記憶體在斷電後資料會消失？",
-    "explanation": "RAM 是揮發性記憶體，斷電後資料會消失。（AI 草稿，事實與數據需人工查證）",
+    "prompt": "電腦術語 Random Access Memory 的英文縮寫是哪三個字母？",
+    "explanation": "取 Random、Access、Memory 三個字的首字母，即為 RAM。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：一般計算機概論"
     },
@@ -78,7 +78,7 @@
     },
     "text": {
       "canonical": "RAM",
-      "aliases": ["隨機存取記憶體"],
+      "aliases": [],
       "negatives": ["SSD", "硬碟", "隨身碟"]
     },
     "rankedEligible": false,
@@ -414,7 +414,8 @@
     "prompt": "網頁出現 HTTP 狀態碼「404」代表什麼？",
     "explanation": "404 表示伺服器找不到請求的資源。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：IETF HTTP 標準"
+      "text": "IANA｜HTTP Status Code Registry",
+      "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -573,6 +574,96 @@
       "canonical": "通用",
       "aliases": ["Universal", "通用的"],
       "negatives": ["超級", "統一", "使用者"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-021",
+    "factFamily": "tech-http-moved",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "HTTP 的 Moved Permanently 對應哪個三位數狀態碼？",
+    "explanation": "301 表示請求的資源已永久移至新位置。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "IANA｜HTTP Status Code Registry",
+      "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["201", "302", "301", "304"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "301",
+      "aliases": [],
+      "negatives": ["201", "302", "304"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-022",
+    "factFamily": "tech-http-unavailable",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "伺服器暫時無法提供服務，HTTP 的 Service Unavailable 編號是多少？",
+    "explanation": "503 是服務暫時不可用的回應碼。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "IANA｜HTTP Status Code Registry",
+      "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["503", "502", "500", "504"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "503",
+      "aliases": [],
+      "negatives": ["502", "500", "504"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-023",
+    "factFamily": "tech-http-no-content",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "網頁請求成功但不回傳內容，HTTP 的 No Content 對應哪個狀態碼？",
+    "explanation": "204 表示成功且沒有回應內容。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "IANA｜HTTP Status Code Registry",
+      "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["200", "201", "202", "204"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "204",
+      "aliases": [],
+      "negatives": ["200", "201", "202"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",

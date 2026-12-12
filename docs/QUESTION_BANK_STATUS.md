@@ -1,6 +1,6 @@
 # Question bank status
 
-Last updated: 2026-12-12 (content branch `content/question-bank-and-category-answer-drafts`).
+Last updated: 2026-12-12 (draft bank version 2).
 
 Nothing in this document is reviewed content. Every item below is an **AI draft** (`origin: AI_DRAFT`), carries no
 reviewer and no verification date, is licensed `TBD-ai-draft`, and is blocked from publication by the validators until
@@ -11,7 +11,7 @@ a named human reviewer approves it in the CMS. Synthetic and test content remain
 
 | Bank                                   | Location                                  | Count                        | State              |
 | -------------------------------------- | ----------------------------------------- | ---------------------------- | ------------------ |
-| Quiz question drafts                   | `content/question-bank/ai-drafts/*.json`  | 121 questions, 6 topics      | AI_DRAFT           |
+| Quiz question drafts                   | `content/question-bank/ai-drafts/*.json`  | 144 questions, 6 topics      | AI_DRAFT           |
 | Draft topics                           | `content/question-bank/topics.json`       | 6                            | DRAFT              |
 | Category Survival (逛三園) answer bank | `content/category-bank/categories/*.json` | 40 categories, 2,974 answers | AI_DRAFT, disabled |
 
@@ -26,32 +26,31 @@ pnpm --filter @ka/question-bank test             # includes tests over the commi
 ## Quiz question drafts
 
 Format: the existing `AuthoringQuestionZ` schema (`tools/question-bank/src/validate.ts`), one JSON array per topic.
-Every row has a 4-option MC variant and a TEXT variant (canonical, aliases, negatives), `rankedEligible: false`, and a
-`待查證：…` source placeholder naming where a reviewer should check the fact.
+Every row has a 4-option MC variant and a TEXT variant (canonical, aliases, negatives), `rankedEligible: false`, and an unverified source.
+31 rows include reference URLs. The other 113 still need links. A source URL does not establish review or licensing.
 
 | Topic slug        | zh-TW    | Category          | EASY | NORMAL | HARD | Total |
 | ----------------- | -------- | ----------------- | ---: | -----: | ---: | ----: |
-| `taiwan-culture`  | 台灣文化 | `history_culture` |    7 |      8 |    6 |    21 |
-| `world-geography` | 世界地理 | `geography`       |    6 |      9 |    5 |    20 |
-| `natural-science` | 自然科學 | `science`         |    6 |      8 |    6 |    20 |
-| `food-and-drink`  | 美食飲品 | `life`            |    6 |      9 |    5 |    20 |
-| `sports`          | 運動     | `sports`          |    5 |      9 |    6 |    20 |
-| `technology`      | 科技     | `technology`      |    6 |      8 |    6 |    20 |
+| `taiwan-culture`  | 台灣文化 | `history_culture` |    9 |     10 |    6 |    25 |
+| `world-geography` | 世界地理 | `geography`       |    7 |     10 |    6 |    23 |
+| `natural-science` | 自然科學 | `science`         |    8 |      9 |    7 |    24 |
+| `food-and-drink`  | 美食飲品 | `life`            |    8 |     11 |    5 |    24 |
+| `sports`          | 運動     | `sports`          |    6 |     12 |    7 |    25 |
+| `technology`      | 科技     | `technology`      |    6 |      9 |    8 |    23 |
 
 Automated checks that already ran on every draft: schema, 4 distinct MC options, answer not in the prompt, TEXT key
 collisions (same matcher as the server), wrong MC option not accepted by the TEXT key, exact and near-duplicate prompts
 (also against `tools/question-bank/samples`), one fact family per question, topic exists, and the AI_DRAFT gate
 (`verifiedAt`/`reviewer` null, `rankedEligible` false, `TBD` licence). `manifest.json` pins a SHA-256 per file and the
-bank version (`bankVersion: 1`); `run drafts --write-manifest` refreshes it after an edit.
+bank version (`bankVersion: 2`); `run drafts --write-manifest` refreshes it after an edit.
 
 Known content caveats for reviewers: `ai-tw-016` (number of recognised Indigenous peoples) and `ai-geo-007` (longest river)
 depend on current or disputed facts; `ai-geo-017`, `ai-sci-010` and `ai-tech-007` need wording checked against the source.
 
-Publication note: a topic tier needs at least max(60, 3N) fact families before it can publish, so these 20-question
+Publication note: a topic tier needs at least max(60, 3N) fact families before it can publish, so these 23–25 question
 topics are review material and seed content, not a publishable tier yet.
 
-Images: all drafts are `promptType: TEXT`; no image questions were drafted. Each topic needs a cover (`coverAssetId`
-is `null`).
+Images: all drafts are `promptType: TEXT`; no image questions were drafted. All six draft topics reference matching topic covers. These associations do not authorize release.
 
 ## Category Survival answer bank
 
