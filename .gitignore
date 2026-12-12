@@ -19,3 +19,4 @@ reports/sim-*.json
 .github/modernize/
 
 __pycache__/
+tools/audio/out/
