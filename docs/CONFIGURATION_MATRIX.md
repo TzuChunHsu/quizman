@@ -279,7 +279,7 @@ Summary: 279 keys in 24 groups; 264 statically read; 15 not read (known gaps). S
 | `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +6 | READ |
 | `presentation.audioDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
 | `presentation.hapticsDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
-| `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [runId].tsx, remote-config.logic.ts | READ |
+| `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [runId].tsx, QuestionView.tsx, remote-config.logic.ts | READ |
 | `presentation.soundAssetIds` | `["do","re","mi","fa","sol","neutral","stamp","chalk"]` | array len 0…20 of string /^[a-z0-9_-]+$/ | ka_config#presentation | Content | next /v1/config fetch (app start) | app: feedback.ts, remote-config.logic.ts | READ |
 | `copy.deckVersion` | `"2026-12-11.1"` | string /^[a-z0-9][a-z0-9.-]{0,31}$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
 | `copy.feedback.correct` | `["這題穩了","懂喔！","太神啦","反應有夠快","這你也知道？","答得漂亮","有料喔","穩穩拿下"]` | array len 1…40 of string chars 1…24 /^[^<>\n\r\t]+$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
