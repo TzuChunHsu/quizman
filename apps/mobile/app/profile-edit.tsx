@@ -73,7 +73,7 @@ export default function ProfileEdit() {
           first
           icon="store"
           label="頭像、頭像框與稱號"
-          value="到福利社裝備"
+          value="到造型館裝備"
           onPress={() => router.push('/shop')}
         />
       </MenuGroup>
@@ -83,7 +83,7 @@ export default function ProfileEdit() {
 
 const styles = StyleSheet.create({
   tag: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: palette.navy,
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tagLabel: {
-    backgroundColor: palette.navy,
+    backgroundColor: palette.navyFill,
     color: palette.white,
     fontSize: font.caption,
     fontWeight: '800',

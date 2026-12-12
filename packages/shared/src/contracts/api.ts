@@ -92,7 +92,12 @@ export const RevisionReqZ = z.strictObject({ expectedRevision: z.number().int().
  * Invariant 1: the client never sends a price. The revive price is derived on the server from the run's pinned
  * release and its revive count; expectedRevision pins that count, so the player pays what the run showed.
  */
-export const ReviveReqZ = z.strictObject({ expectedRevision: z.number().int().min(0) });
+export const ReviveReqZ = z.strictObject({
+  expectedRevision: z.number().int().min(0),
+  /** GEMS (default, the original contract) or AD: a VERIFIED rewarded-ad / ad-free-ticket session for this run */
+  method: z.enum(['GEMS', 'AD']).default('GEMS'),
+  adSessionId: uuid.optional(),
+});
 export const FinishReqZ = z.strictObject({ expectedRevision: z.number().int().min(0) });
 
 // ---------- credits ----------

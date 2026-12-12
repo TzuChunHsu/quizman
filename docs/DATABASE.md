@@ -91,3 +91,14 @@ days; open disputes and holds keep data for as long as they are open. Details ar
 
 Not set up yet: the hosted game DB is on the Supabase free plan, which has no automatic backups. Options, recovery
 steps and the launch requirement are in [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) (T08-06).
+
+## 2026Q4 (migration 0032)
+
+Four new tables in `economy`, all with RLS forced and no change to existing tables:
+
+- `ad_sessions`: one row per rewarded-ad view or ad-free ticket; placement fixed by CHECK; `provider_tx_id` unique.
+- `club_passes`: one row per club-pass store transaction (`source_id` unique); status ACTIVE / REFUNDED.
+- `store_grants`: extras a bundle product granted (靈感, item, pass), once per store transaction.
+- `supply_progress`: 每週補給 position per player.
+
+The API checks `to_regclass('economy.ad_sessions')` before using them, so deploying the API before 0032 is safe.

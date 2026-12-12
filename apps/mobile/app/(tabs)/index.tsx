@@ -1,20 +1,23 @@
 /**
- * 首頁 — the lobby (docs/DESIGN_SYSTEM.md §Home). Order of reading: who I am and what I have (HUD) → today's sign
+ * 首頁 — the lobby (docs/UI_REBRAND_GUIDE.md §Lobby). Order of reading: who I am and what I have (HUD) → today's sign
  * (date and the newest notice or the hour's line) → the buzzer that starts a classic run → the three mode tiles →
- * today's sticker card → popular topics → news. Every number is server data.
+ * the Bento row (今日進度, 每週補給, 俱樂部月卡) → milestone card → popular topics → news. Every number is server data.
+ * Out of 靈感, the buzzer opens the 靈感不足 sheet instead of going dead.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
 import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
@@ -48,6 +51,9 @@ export default function HomeScreen() {
     queryFn: () => api<TopicCatalog>('/v1/topics'),
     enabled: !!me.data,
   });
+  const liveops = useLiveOps();
+  const [lowSparks, setLowSparks] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   useEffect(() => {
     if (me.data) setMe(me.data);
   }, [me.data, setMe]);
@@ -82,7 +88,7 @@ export default function HomeScreen() {
             ]
           : []),
         { kind: 'coins', label: names.coins, value: compactCount(m.wallet.coins) },
-        { kind: 'gems', label: names.gems, value: compactCount(m.wallet.gems), onPress: () => router.push('/shop') },
+        { kind: 'gems', label: names.gems, value: compactCount(m.wallet.gems), onPress: () => router.push('/store') },
       ]
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;
@@ -150,8 +156,7 @@ export default function HomeScreen() {
               icon="buzzer"
               label="開始　經典闖關"
               accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
-              disabled={noCredits}
-              onPress={() => router.push('/classic')}
+              onPress={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
               detail={
                 <View style={styles.costChip}>
                   <Text style={styles.costChipText}>×{d.entryCost.CLASSIC}</Text>
@@ -162,8 +167,8 @@ export default function HomeScreen() {
               noCredits ? (
                 <Text style={styles.costHint}>
                   {names.play_credit}用完了，
-                  <Text style={styles.link} onPress={() => router.push('/credits')}>
-                    看看怎麼補充
+                  <Text style={styles.link} onPress={() => setLowSparks(true)}>
+                    看看還能做什麼
                   </Text>
                 </Text>
               ) : (
@@ -192,6 +197,15 @@ export default function HomeScreen() {
               />
             ))}
           </View>
+
+          {msg && <Banner kind={msg.kind} text={msg.text} />}
+          {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
+            <View style={styles.bento} accessibilityLabel="今天的進度">
+              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
+              <SupplyCard liveops={liveops.data} onMessage={setMsg} />
+              <ClubCard liveops={liveops.data} onOpenStore={() => router.push('/store')} onMessage={setMsg} />
+            </View>
+          ) : null}
 
           {m.milestones && (
             <StickerCard
@@ -250,6 +264,18 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+      <LowSparksSheet
+        visible={lowSparks}
+        onClose={() => setLowSparks(false)}
+        liveops={liveops.data}
+        nextCreditText={
+          c?.nextCreditAt
+            ? `下一個${names.play_credit} ${formatDuration(Date.parse(c.nextCreditAt) - now)} 後送達。`
+            : null
+        }
+        freeModes={{ ranked: d.entryCost.RANKED === 0, room: d.entryCost.ROOM === 0 }}
+        onNavigate={(href) => router.push(href)}
+      />
     </Floor>
   );
 }
@@ -270,7 +296,7 @@ const styles = StyleSheet.create({
   signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
   boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
   costChip: {
-    backgroundColor: palette.buzzerDeep,
+    backgroundColor: palette.buzzerFill,
     borderRadius: radius.pill,
     paddingHorizontal: space.sm,
     paddingVertical: 2,
@@ -279,10 +305,11 @@ const styles = StyleSheet.create({
   costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
   link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
   corridor: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+  bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   more: { color: palette.navy, fontWeight: '800', padding: space.xs },
   shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   notice: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     padding: space.md,
     borderRadius: radius.md,
     borderLeftWidth: 4,

@@ -191,3 +191,15 @@ admin-only; `showPassRate` exists in the manifest but the app does not show it u
 Everything runs inside the existing PostgreSQL and the existing scheduled task: no new service, queue or paid
 resource. A 90-day dashboard query over 60,000 runs takes about half a second in the test suite. The Directus sync
 makes one snapshot call every 10 minutes and one call per played topic per hour.
+
+## 2026Q4 economy metrics (proposed, no new tracking)
+
+This PR adds no analytics events and no new analytics tables. The numbers below can be read from the economy tables
+that already exist or come with migration 0032, without any user-level export:
+
+- rewarded-ad views and claims per placement and day (`economy.ad_sessions`)
+- club-pass purchases, active passes and refunds (`economy.club_passes`)
+- starter-pack purchases and over-limit grants (`economy.store_grants`)
+- weekly-supply and daily-plays claims (`economy.ledger` by `source_type`)
+
+Building a Directus view for them is listed in [TASKS.md](TASKS.md) (LIVEOPS-04).

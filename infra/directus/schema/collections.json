@@ -1066,7 +1066,7 @@
   {
     "collection": "ka_shop_items",
     "meta": {
-      "note": "商城外觀物品",
+      "note": "造型館外觀物品（只影響外觀）。玩家看到的分類：頭像 avatar、頭像框 frame、個人名牌 nameplate、稱號 title、表情包 emote_pack、組合包 bundle；其他欄位值照舊可用。破冰首儲包附的頭像框 id 為 frame-geo-neon-corgi（需先在這裡建立）。",
       "singleton": false,
       "icon": "storefront",
       "group": null
@@ -1090,7 +1090,8 @@
         "field": "type",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "note": "外觀種類：avatar / frame / nameplate / title / emote_pack / bundle（造型館六大分類），或 profile_background、battle_background、vs_banner、answer_effect、victory_animation"
         },
         "schema": {}
       },
@@ -1266,7 +1267,7 @@
   {
     "collection": "ka_store_skus",
     "meta": {
-      "note": "平台 SKU → 鑽石（已上架的對應不可改，只能新增）",
+      "note": "平台 SKU → 汪鑽（內部鍵 gems；已上架的對應不可改，只能新增）。2026Q4 商品 id：quizman.starter.icebreaker（破冰首儲包，150 汪鑽）、quizman.club.30d（俱樂部月卡，買下 100 汪鑽）、quizman.gems.100 / 330 / 600 / 1250 / 2700。額外內容（靈感、頭像框、月卡天數、推薦標籤）在 ka_config 的 shop 群組 products 與 recommendedProductIds。App Store / Google Play 商品尚未建立（BLOCKED）。",
       "singleton": false,
       "icon": "article",
       "group": null
@@ -1320,7 +1321,8 @@
         "field": "gems",
         "type": "integer",
         "meta": {
-          "required": true
+          "required": true,
+          "note": "這個商品入帳的汪鑽數"
         },
         "schema": {}
       },
@@ -1566,7 +1568,7 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "好寶寶貼紙，每人 0–5000"
+          "note": "柯基幣，每人 0–5000"
         },
         "schema": {}
       },
@@ -1575,7 +1577,7 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "愛的小手，每人 0–20；超過上限會進待領取"
+          "note": "靈感，每人 0–20；超過上限會進待領取"
         },
         "schema": {}
       },
@@ -2124,7 +2126,7 @@
               }
             ]
           },
-          "note": "設定群組（見 docs/CONFIG_REGISTRY.md）"
+          "note": "設定群組（見 docs/CONFIG_REGISTRY.md）。2026Q4 新鍵：shop.ads（獎勵廣告五個版位，provider 預設 none）、shop.clubPass、shop.products、shop.recommendedProductIds、rewards.weeklySupply / dailyPlays / streakBreaker、credits.levelUpGrant、classic.revive.ad；flags.rewardedAds / clubPass / starterPack / weeklySupply / dailyPlays。"
         },
         "schema": {
           "is_primary_key": true,
@@ -3222,7 +3224,7 @@
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "消耗愛的小手（扣除退還）"
+          "note": "消耗靈感（扣除退還）"
         },
         "schema": {}
       },

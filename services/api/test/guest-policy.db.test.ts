@@ -1,8 +1,8 @@
 /**
  * Guest policy C (Owner addendum 2026-12-11 §1, docs/GUEST_POLICY.md) against real PostgreSQL:
  * guests play the real Classic mode with the normal entry charge, XP, stats and rewards, keep progress under the
- * same id when they link an account, play Topic Challenge, exchange and spend 好寶寶貼紙 and change outfits (Owner
- * decisions 2026-12-11), and stay locked out of 滿分考卷, top-ups, store offers, ranked and every official leaderboard.
+ * same id when they link an account, play Topic Challenge, exchange and spend 柯基幣 and change outfits (Owner
+ * decisions 2026-12-11), and stay locked out of 汪鑽, top-ups, store offers, ranked and every official leaderboard.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { networkKey } from '../src/lib/ratelimit';
@@ -77,11 +77,11 @@ async function playLevel(tok: string, answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTR
 }
 
 describe('guest policy C: real Classic', () => {
-  it('a fresh guest gets the normal wallet and five play credits', async () => {
+  it('a fresh guest gets the normal wallet and 20 靈感 (credit-v2)', async () => {
     const me = await call(h, 'GET', '/v1/me', { token: await token(h, uid(), { guest: true }) });
     expect(me.status).toBe(200);
     expect(me.body.data.isGuest).toBe(true);
-    expect(me.body.data.credits.free).toBe(5);
+    expect(me.body.data.credits.free).toBe(20);
     expect(me.body.data.wallet).toEqual({ coins: 0, gems: 0, coinsDebt: 0, gemsDebt: 0 });
     expect(me.body.data.milestones.today).toEqual({ count: 0, stickers: 0 });
     expect(me.body.data.ratings).toEqual([]);
@@ -101,7 +101,7 @@ describe('guest policy C: real Classic', () => {
     await playLevel(tok, 'TEXT_ENTRY');
 
     const me = (await call(h, 'GET', '/v1/me', { token: tok })).body.data;
-    expect(me.credits.free).toBe(3); // 5 − 1 − 1; regeneration has not ticked on the frozen test clock
+    expect(me.credits.free).toBe(18); // 20 − 1 − 1 (靈感 v2 start); regeneration has not ticked on the frozen test clock
     expect(me.xp.total).toBeGreaterThan(0);
     const [spent] = await h.admin<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.play_credit_ledger WHERE user_id = ${user} AND source_type = 'ENTRY'`;
@@ -125,7 +125,7 @@ describe('guest policy C: real Classic', () => {
     expect(next.status).toBe(404);
   });
 
-  it('opens Topic Challenge, 好寶寶貼紙 exchange, the coin shop and outfits to guests (Owner, 2026-12-11)', async () => {
+  it('opens Topic Challenge, 柯基幣 exchange, the coin shop and outfits to guests (Owner, 2026-12-11)', async () => {
     const user = uid();
     const tok = await token(h, user, { guest: true });
     const topic = await call(h, 'POST', '/v1/solo/entry-quotes', {
@@ -177,7 +177,7 @@ describe('guest policy C: real Classic', () => {
     expect(me.wallet.coins).toBe(1_000 - 100 - 300);
   });
 
-  it('keeps ranked, 滿分考卷, top-ups and store offers behind a linked account', async () => {
+  it('keeps ranked, 汪鑽, top-ups and store offers behind a linked account', async () => {
     const tok = await token(h, uid(), { guest: true });
     const refused = async (method: string, path: string, body: unknown) =>
       (await call(h, method, path, { token: tok, body })).body.error?.code;
@@ -212,7 +212,7 @@ describe('guest policy C: real Classic', () => {
     const me = (await call(h, 'GET', '/v1/me', { token: linked })).body.data;
     expect(me.isGuest).toBe(false);
     expect(me.xp.total).toBeGreaterThan(0); // progress kept
-    expect(me.credits.free).toBe(4); // kept, not re-granted
+    expect(me.credits.free).toBe(19); // kept, not re-granted
     const [grants] = await h.admin<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.play_credit_ledger WHERE user_id = ${user} AND source_type = 'INITIAL_GRANT'`;
     expect(grants!.n).toBe(1);
@@ -229,7 +229,7 @@ describe('guest policy C: real Classic', () => {
     ]);
     expect(a.status, JSON.stringify(a.body.error)).toBe(200);
     expect(b.status, JSON.stringify(b.body.error)).toBe(200);
-    expect(a.body.data.credits.free).toBe(5);
+    expect(a.body.data.credits.free).toBe(20);
     const [grants] = await h.admin<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.play_credit_ledger WHERE user_id = ${user} AND source_type = 'INITIAL_GRANT'`;
     expect(grants!.n).toBe(1);
@@ -259,7 +259,7 @@ describe('guest policy C: real Classic', () => {
     const guest = await token(h, uid(), { guest: true });
     const refused = await create(guest);
     expect(refused.body.error?.code).toBe('RATE_LIMITED');
-    expect((await call(h, 'GET', '/v1/credits', { token: guest })).body.data.free).toBe(5); // nothing charged
+    expect((await call(h, 'GET', '/v1/credits', { token: guest })).body.data.free).toBe(20); // nothing charged
     const registered = await create(await token(h, uid()));
     expect(registered.status, JSON.stringify(registered.body.error)).toBe(201);
   });

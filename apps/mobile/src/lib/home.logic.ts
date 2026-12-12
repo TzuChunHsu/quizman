@@ -22,6 +22,8 @@ export function boardGreeting(nowMs: number): string {
   if (h < 11) return '早安，\n先來一題醒腦';
   if (h < 14) return '午休時間，\n考一題就好？';
   if (h < 18) return '下午有點累？\n來比一場提神';
+  // 20:00 typing hint (2026Q4 retention): evening is when typed-answer play peaks
+  if (h === 20) return '晚上八點，\n來一局打字題？';
   return '收工了嗎？\n讓我考考你！';
 }
 

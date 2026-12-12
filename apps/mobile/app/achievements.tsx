@@ -233,6 +233,6 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: space.xs,
   },
-  pinOn: { backgroundColor: palette.navy },
+  pinOn: { backgroundColor: palette.navyFill },
   pinText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
 });

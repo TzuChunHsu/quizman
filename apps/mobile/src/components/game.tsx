@@ -380,7 +380,7 @@ export function SwitchRow({
         onValueChange={onChange}
         accessibilityLabel={label}
         accessibilityHint={effect}
-        trackColor={{ false: palette.line, true: palette.navy }}
+        trackColor={{ false: palette.line, true: palette.navyFill }}
         thumbColor={palette.white}
         ios_backgroundColor={palette.line}
       />
@@ -609,7 +609,7 @@ export { Button };
 
 const styles = StyleSheet.create({
   hud: {
-    backgroundColor: palette.navy,
+    backgroundColor: palette.navyFill,
     paddingHorizontal: space.lg,
     paddingBottom: space.md,
     gap: space.md,
@@ -653,8 +653,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     minHeight: 38,
   },
-  hudCounterDark: { backgroundColor: palette.navyDeep },
-  hudCounterLight: { backgroundColor: palette.white, borderWidth: 1.5, borderColor: palette.line },
+  hudCounterDark: { backgroundColor: palette.navyFill },
+  hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
   hudNum: { flex: 1, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
   hudPlus: {
     width: 18,
@@ -733,10 +733,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.md - 3,
   },
-  segOn: { backgroundColor: palette.navy, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
+  segOn: { backgroundColor: palette.navyFill, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
   segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
   sid: {
-    backgroundColor: palette.navy,
+    backgroundColor: palette.navyFill,
     borderRadius: radius.lg,
     borderBottomWidth: lip.md,
     borderBottomColor: palette.navyDeep,

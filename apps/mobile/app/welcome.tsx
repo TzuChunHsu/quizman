@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
   input: {
     borderColor: palette.line,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     color: palette.ink,
     borderWidth: 1.5,
     borderRadius: radius.md,

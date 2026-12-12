@@ -230,7 +230,7 @@ export function ReactionLine({ text, tone = 'neutral' }: { text: string; tone?: 
 // ---------------------------------------------------------------- 榮譽集點卡
 
 /**
- * Honour sticker card (校園集點卡): one cell per 10 好寶寶貼紙 earned from milestones today, `perRow` cells per row
+ * Honour sticker card (校園集點卡): one cell per 10 柯基幣 earned from milestones today, `perRow` cells per row
  * (config ui.stickerGridPerRow, default 10) up to the shared daily cap. Shows earned progress only.
  */
 export function StickerCard({
@@ -384,7 +384,7 @@ export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number
 export function MultiplierBadge({ label }: { label: string | null }) {
   if (!label) return null;
   return (
-    <View style={[s.badge, { backgroundColor: palette.navy }]} accessibilityLabel={`最終題，本題分數 ${label}`}>
+    <View style={[s.badge, { backgroundColor: palette.navyFill }]} accessibilityLabel={`最終題，本題分數 ${label}`}>
       <Text style={[s.badgeText, { color: palette.chalk }]}>最終題 {label}</Text>
     </View>
   );
@@ -555,7 +555,7 @@ const s = StyleSheet.create({
   boardSub: { color: palette.boardText, opacity: 0.85 },
   chalkText: { color: palette.boardText },
   sheet: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderRadius: radius.plate,
     borderWidth: 1,
     borderColor: palette.line,
@@ -596,7 +596,7 @@ const s = StyleSheet.create({
   reactionFace: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: palette.corgi },
   reactionBubble: {
     flexShrink: 1,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderWidth: 2,
     borderRadius: radius.lg,
     borderBottomLeftRadius: radius.sm,
@@ -605,7 +605,7 @@ const s = StyleSheet.create({
   },
   reactionText: { fontFamily: DISPLAY_FONT, fontSize: font.lead },
   bubble: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderWidth: 4,
     borderColor: palette.navy,
     borderRadius: radius.sheet,
@@ -619,7 +619,7 @@ const s = StyleSheet.create({
     left: '32%',
     width: 26,
     height: 26,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     borderColor: palette.navy,
     borderRightWidth: 4,
     borderBottomWidth: 4,
@@ -631,7 +631,7 @@ const s = StyleSheet.create({
     left: '31%',
     width: 34,
     height: 10,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
     transform: [{ rotate: '-2deg' }],
   },
   overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
@@ -664,7 +664,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stickerOn: { backgroundColor: palette.white, borderColor: palette.chalkDeep },
+  stickerOn: { backgroundColor: palette.plaster, borderColor: palette.chalkDeep },
   stickerOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: '#EFC59A', borderStyle: 'dashed' },
   stickerCellEmpty: { flex: 1, aspectRatio: 1 },
   muted: { color: palette.inkSoft },
@@ -678,7 +678,7 @@ const s = StyleSheet.create({
     paddingVertical: 4,
     minHeight: 34,
   },
-  pillPaper: { backgroundColor: palette.white, borderWidth: 1.5, borderColor: palette.line },
+  pillPaper: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
   pillChalk: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)' },
   pillValue: { fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
   lives: { flexDirection: 'row', gap: 2 },
@@ -689,9 +689,9 @@ const s = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 2,
     borderColor: palette.line,
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
   },
-  dotDone: { backgroundColor: palette.navy, borderColor: palette.navy },
+  dotDone: { backgroundColor: palette.navyFill, borderColor: palette.navy },
   dotNow: { borderColor: palette.buzzer, borderWidth: 3, transform: [{ scale: 1.25 }] },
   badge: {
     flexDirection: 'row',
@@ -712,7 +712,7 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1.5,
   },
-  chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
+  chipOn: { backgroundColor: palette.navyFill, borderColor: palette.navy },
   chipOff: { backgroundColor: palette.plaster, borderColor: palette.line },
   barTrack: {
     height: 10,

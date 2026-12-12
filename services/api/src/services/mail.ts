@@ -3,7 +3,7 @@
  * through the admin action mail_publish (request → approval → execute → audit), and shown to players lazily.
  *
  * Money rules:
- * - Attachments are 好寶寶貼紙 (coins) through wallet.credit and 愛的小手 (play credits) through grantCredits. Never gems.
+ * - Attachments are 柯基幣 (coins) through wallet.credit and 靈感 (play credits) through grantCredits. Never gems.
  * - One claim per player per campaign: the mail_state row is locked, and both ledgers dedupe on
  *   (MAIL_REWARD, per-player source id), so even a lost response or a second device cannot pay twice.
  * - Credits over the caps wait in economy.pending_entitlements (the same rule as every other credit grant).

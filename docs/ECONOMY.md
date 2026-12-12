@@ -6,11 +6,11 @@ Numbers are the defaults in `packages/shared/src/config/schema.ts`; every key is
 
 ## Currencies and balances
 
-| Balance      | Earned from                                   | Spent on                                    | Notes                                                                                      |
-| ------------ | --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Coins        | play rewards, chests, milestones              | shop items, play-credit exchange            | not purchasable                                                                            |
-| Gems         | in-app purchase (RevenueCat consumables)      | revive, premium items, play-credit exchange | refund debt applies                                                                        |
-| Play credits | 5 free (regen 1/h up to 5), rewards, exchange | entry to Classic/Topic/Daily (1 each)       | Rooms, Ranked, Tutorial cost 0; earned/exchanged credits go to a separate reserve (max 20) |
+| Balance      | Earned from                                                                     | Spent on                                    | Notes                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coins        | play rewards, chests, milestones                                                | shop items, play-credit exchange            | not purchasable                                                                                                                                       |
+| Gems         | in-app purchase (RevenueCat consumables)                                        | revive, premium items, play-credit exchange | refund debt applies                                                                                                                                   |
+| Play credits | 20 at start, regen 1 / 30 min up to 10, +3 per level up, rewards, exchange, ads | entry to Classic/Topic/Daily (1 each)       | Rooms, Ranked, Tutorial cost 0; earned/exchanged credits go to a separate reserve (max 50); `credit-v2` since 2026Q4 (v1 was 5 free, 1/h, reserve 20) |
 
 All amounts are integers. Every change is one `economy.ledger` row (append-only, unique
 `(user, currency, source_type, source_id, component_id)`), written in the same transaction as the wallet row update
@@ -34,8 +34,8 @@ play-credit ledger as one `REGEN` row.
 | XP                                        | classic level 10, topic 20 (+10 first 3-star), ranked 30/20/15, room 10 | 500 XP                                             |
 | Level milestone (every 5 levels)          | 100 coins                                                               | once per level                                     |
 
-Official mail ([OFFICIAL_MAIL.md](OFFICIAL_MAIL.md)) can carry 好寶寶貼紙 (≤ 5000) and 愛的小手 (≤ 20) per player, never
-滿分考卷. It is published only through the `mail_publish` admin action (1–2 approvals by amount and audience) and
+Official mail ([OFFICIAL_MAIL.md](OFFICIAL_MAIL.md)) can carry 柯基幣 (≤ 5000) and 靈感 (≤ 20) per player, never
+汪鑽. It is published only through the `mail_publish` admin action (1–2 approvals by amount and audience) and
 claimed once per player (`source_type = MAIL_REWARD`, `source_id = <campaign>:<player>`); credits over the caps wait
 as pending entitlements.
 
@@ -74,3 +74,22 @@ Custom codes are **P1** and disabled (`flags.customRedeem=false`, no route). Des
 
 `pnpm simulate` (fixed seed, `reports/simulation.md`): the "expert grinder" archetype (classic + ranked, no revives, no IAP)
 ends at ≈ 551–553 coins/day over 30/90 days; "regular" ≈ 177–202. The model is not player data. Budget, inflation and SKU pricing need the Owner (T00-05, T07-01).
+
+## 2026Q4 rework (Owner 2026-12-12)
+
+Full rules: [ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md) and [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md).
+
+- **Names** (player-facing only): coins = 柯基幣, gems = 汪鑽, play credits = 靈感, shop = 造型館. Keys, ledger
+  `source_type` values and API fields are unchanged.
+- **Revive**: 30 gems (+2 lives) then 60 gems (full lives), streak kept; or one rewarded ad per day at the first death
+  (+1 life, streak reset). Any revive makes the run non-PURE.
+- **Rewarded ads** (`economy.ad_sessions`, migration 0032): five placements with daily caps; the reward is paid when a
+  provider-verified session is claimed, under ledger source `AD_REWARD` / `<sessionId>` (the result ×2 placement uses `AD_DOUBLE`, once per result). Provider defaults to `none`.
+- **Club pass** (`economy.club_passes`): 30 days, non-renewing; 100 gems on purchase, 12 gems per Taipei day
+  (`PASS_DAILY`), natural credit cap +5 (policy variant `credit-v2+club5`), 3 ad-free tickets per day.
+- **Starter pack**: 150 gems + 10 credits + frame, limit 1; extras recorded in `economy.store_grants` so a refund
+  reverses exactly what was granted (`PASS_REFUND`).
+- **Weekly supply** (`WEEKLY_SUPPLY`), **daily plays** 1/3/5 (`DAILY_PLAYS`), **level-up credits** (`LEVEL_UP`),
+  **streak breaker** +20 coins (`STREAK_BREAKER`).
+- **Deploy safety**: without migration 0032 these routes answer `FEATURE_UNAVAILABLE`; every flag can be turned off in
+  Directus.

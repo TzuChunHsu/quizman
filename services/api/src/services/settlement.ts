@@ -8,10 +8,13 @@ import type { Sql, TxSql } from '@ka/db';
 import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
 import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
 import { completeMatchLocks } from './activity-lock';
+import { countPlay } from './club';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
 import { awardMatchCoins, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
+import { credit, ensureWallets } from './wallet';
+import { newId } from '../lib/ids';
 import { recordStats } from './stats';
 
 export async function activeSeason(
@@ -84,6 +87,13 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         else outA = outcomeFor(a.total, b.total);
         const outB: MatchOutcome = outA === 'WIN' ? 'LOSS' : outA === 'LOSS' ? 'WIN' : 'DRAW';
         const elo = eloUpdate(cfg.rating, ra, rb, outA);
+        // 終結連勝: the opponents' win streaks before this match (kept on the rating row from migration 0031)
+        const streakBefore = new Map<string, number>();
+        if (v31)
+          for (const r of await tx<{ user_id: string; current_win_streak: number }[]>`
+            SELECT user_id, current_win_streak FROM game.ratings
+            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`)
+            streakBefore.set(r.user_id, Number(r.current_win_streak));
         for (const [p, out, before, after, delta] of [
           [a, outA, ra, elo.newA, elo.deltaA],
           [b, outB, rb, elo.newB, elo.deltaB],
@@ -132,6 +142,25 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
                 : cfg.xp.rankedLoss
             : 0;
           const xp = await grantXp(tx, cfg, p.userId, xpReq, endedAt, `match:${req.matchId}`);
+          // +柯基幣 for ending an opponent's win streak (a real, rewardable win only; once per match)
+          let streakBreaker = 0;
+          const sb = cfg.rewards.streakBreaker;
+          if (
+            rewardable &&
+            out === 'WIN' &&
+            sb.coins > 0 &&
+            (streakBefore.get(other.userId) ?? 0) >= sb.minOpponentStreak
+          ) {
+            await ensureWallets(tx, p.userId);
+            await credit(tx, p.userId, 'coins', sb.coins, {
+              sourceType: 'STREAK_BREAKER',
+              sourceId: req.matchId,
+              transactionGroup: newId(),
+              dayKey: dayKey(endedAt, cfg.global.rewardTimezone),
+            });
+            streakBreaker = sb.coins;
+          }
+          if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
           const rank = ranked.find((x) => x.userId === p.userId)!.rank;
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
                      ${v31 ? tx`, rating_before, rating_after, rating_delta` : tx``})
@@ -158,6 +187,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             delta,
             coins: granted,
             xp: xp.granted,
+            ...(streakBreaker ? { streakBreaker, opponentStreak: streakBefore.get(other.userId) ?? 0 } : {}),
             ...(awardsUnlocked.length ? { awardsUnlocked } : {}),
           });
         }
@@ -213,6 +243,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         }
         await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
                  VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, NULL, ${p.abandoned}, ${isValid}, ${coins}, ${xpGranted})`;
+        if (completed && !p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
         const awardsUnlocked =
           completed && !p.abandoned
             ? await recordStats(

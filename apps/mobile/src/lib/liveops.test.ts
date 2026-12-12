@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { adButton, canPlayAd, nextPlaysTier, rewardText, supplyDayText, type PlacementStatus } from './liveops.logic';
+
+const names = { coins: '柯基幣', gems: '汪鑽', credits: '靈感' };
+const base: PlacementStatus = {
+  placement: 'sparksRecharge',
+  available: true,
+  ticketAvailable: false,
+  reason: 'OK',
+  usedToday: 1,
+  perDay: 5,
+  nextAvailableAt: null,
+  reward: { credits: 2 },
+};
+const now = Date.parse('2026-12-12T12:00:00Z');
+
+describe('rewarded ads on the client', () => {
+  it('never plays an ad without a provider, and plays mock only in a dev build', () => {
+    expect(canPlayAd('none', true)).toBe(false);
+    expect(canPlayAd('mock', false)).toBe(false);
+    expect(canPlayAd('mock', true)).toBe(true);
+    expect(canPlayAd('admob', true)).toBe(false); // SDK not in the app yet (BLOCKED)
+  });
+
+  it('labels the reward with the new names', () => {
+    expect(rewardText(base, names)).toBe('+2 靈感');
+    expect(rewardText({ ...base, reward: { coinsMultiplier: 2, maxBonus: 150 } }, names)).toBe(
+      '柯基幣 ×2（最多 +150）',
+    );
+  });
+
+  it('shows the ad button only when the build can play it', () => {
+    expect(adButton(base, names, { canPlay: true, now }).kind).toBe('ad');
+    expect(adButton(base, names, { canPlay: false, now })).toMatchObject({ kind: 'off', caption: '廣告獎勵尚未開放' });
+    expect(adButton({ ...base, reason: 'NO_PROVIDER', available: false }, names, { canPlay: true, now }).kind).toBe(
+      'off',
+    );
+  });
+
+  it('prefers a club ticket and explains every closed state', () => {
+    expect(adButton({ ...base, ticketAvailable: true }, names, { canPlay: false, now }).kind).toBe('ticket');
+    expect(adButton({ ...base, reason: 'DAILY_LIMIT' }, names, { canPlay: true, now }).caption).toContain('用完');
+    expect(
+      adButton({ ...base, reason: 'COOLDOWN', nextAvailableAt: '2026-12-12T12:30:00Z' }, names, { canPlay: true, now })
+        .caption,
+    ).toBe('30 分鐘後可以再領');
+    expect(adButton({ ...base, reason: 'GUEST' }, names, { canPlay: true, now }).caption).toContain('綁定');
+    expect(adButton(undefined, names, { canPlay: true, now }).kind).toBe('off');
+  });
+
+  it('describes supply days and the next daily-plays tier', () => {
+    expect(supplyDayText({ coins: 30, credits: 2 }, names)).toBe('30 柯基幣 + 2 靈感');
+    const tiers = [
+      { plays: 1, coins: 20, reached: true, claimed: true },
+      { plays: 3, coins: 40, reached: true, claimed: false },
+      { plays: 5, credits: 3, reached: false, claimed: false },
+    ];
+    expect(nextPlaysTier({ plays: 3, tiers })?.plays).toBe(3);
+    expect(nextPlaysTier({ plays: 3, tiers: tiers.map((t) => ({ ...t, claimed: t.reached })) })?.plays).toBe(5);
+    expect(nextPlaysTier(null)).toBeNull();
+  });
+});

@@ -205,7 +205,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
         style={[
           styles.badgeDisc,
           { width: size, height: size, borderRadius: size / 2, borderColor: on ? rim : palette.line },
-          on ? { backgroundColor: palette.white } : styles.badgeOff,
+          on ? { backgroundColor: palette.plaster } : styles.badgeOff,
         ]}
       >
         <Icon

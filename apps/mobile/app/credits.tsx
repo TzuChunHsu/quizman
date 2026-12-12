@@ -1,5 +1,5 @@
 /**
- * Play credits (愛的小手): free slots that refill on the server's schedule, the reserve from exchanges or
+ * Play credits (靈感): free slots that refill on the server's schedule, the reserve from exchanges or
  * compensation, the countdown to the next free one, and the exchange offers. Every number comes from
  * GET /v1/credits; an exchange is quoted first and confirmed with an idempotency key.
  */
@@ -154,7 +154,7 @@ export default function CreditsScreen() {
 
       <SectionTitle>兌換</SectionTitle>
       {!c.exchangeOffers || c.exchangeOffers.length === 0 ? (
-        <EmptyView text={me?.isGuest ? '目前沒有開放用好寶寶貼紙兌換。' : '目前沒有開放兌換。'} />
+        <EmptyView text={me?.isGuest ? '目前沒有開放用柯基幣兌換。' : '目前沒有開放兌換。'} />
       ) : (
         <View style={styles.offers}>
           {c.exchangeOffers.map((o) => (
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     borderColor: palette.corgi,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.white,
+    backgroundColor: palette.plaster,
   },
   slotOn: { borderStyle: 'solid', borderColor: palette.corgiDeep },
   count: { color: palette.corgiDeep, fontSize: font.body, fontWeight: '800' },

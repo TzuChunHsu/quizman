@@ -10,7 +10,7 @@ import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
-import { classicPage, rankedPage, topicPage } from '../services/leaderboards';
+import { classicPage, rankedPage } from '../services/leaderboards';
 import { activeSeason } from '../services/settlement';
 
 /** Former answer-archive prefix in the media bucket (docs/DATA_RETENTION_POLICY.md, archive cleanup). */
@@ -93,19 +93,21 @@ export function publicRoutes() {
     });
   });
 
-  // Classic personal bests for the CURRENT ruleset only (different rulesets never share a board).
+  // Classic personal bests for the CURRENT ruleset only (different rulesets never share a board). The public board is
+  // PURE only (2026Q4): a run with any revive, paid or ad, never appears here. Old clients may still send kind=ANY;
+  // it is accepted and answered with the PURE board.
   r.get('/v1/leaderboards/classic', async (c) => {
     const d = c.get('deps');
     const { config: cfg } = await loadActiveConfig(d.sql, d.now());
-    const q = query(c, BoardQ.extend({ kind: z.enum(['ANY', 'PURE']).default('ANY') }));
+    const q = query(c, BoardQ.extend({ kind: z.enum(['ANY', 'PURE']).optional() }));
     const ruleset = await rulesetId('classic', q.answerMode, cfg);
     const size = cfg.leaderboard.pageSize;
-    const rows = await classicPage(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, size, q.page * size);
+    const rows = await classicPage(d.sql, { answerMode: q.answerMode, ruleset, kind: 'PURE' }, size, q.page * size);
     return ok(
       c,
       {
         ruleset,
-        kind: q.kind,
+        kind: 'PURE' as const,
         entries: rows.map((row, i) => ({
           rank: q.page * size + i + 1,
           name: row.alias ? row.public_alias : row.nickname,
@@ -119,33 +121,10 @@ export function publicRoutes() {
     );
   });
 
-  r.get('/v1/leaderboards/topics/:topicId', async (c) => {
-    const d = c.get('deps');
-    const { config: cfg } = await loadActiveConfig(d.sql, d.now());
-    const q = query(c, BoardQ.extend({ difficulty: z.enum(['EASY', 'NORMAL', 'HARD']) }));
-    const topicId = z.string().uuid().parse(c.req.param('topicId'));
-    const ruleset = await rulesetId('topic', q.answerMode, cfg);
-    const size = cfg.leaderboard.pageSize;
-    const rows = await topicPage(
-      d.sql,
-      { topicId, answerMode: q.answerMode, difficulty: q.difficulty, ruleset },
-      size,
-      q.page * size,
-    );
-    return ok(
-      c,
-      {
-        ruleset,
-        entries: rows.map((row, i) => ({
-          rank: q.page * size + i + 1,
-          name: row.alias ? row.public_alias : row.nickname,
-          correct: row.best_correct,
-          stars: row.best_stars,
-        })),
-      },
-      200,
-      { 'Cache-Control': `public, max-age=${cfg.leaderboard.cacheTtlS}` },
-    );
+  // Removed in the 2026Q4 rework: topic progress is personal (stars, completion, mastery). Old app versions that still
+  // ask get a clear 410 and show their empty state instead of an error loop.
+  r.get('/v1/leaderboards/topics/:topicId', () => {
+    throw new ApiError('BOARD_REMOVED', 'the topic leaderboard was removed; topic progress is personal');
   });
 
   return r;

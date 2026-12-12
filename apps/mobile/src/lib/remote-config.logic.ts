@@ -26,6 +26,8 @@ export interface DisplayConfig {
   entryCost: Record<'CLASSIC' | 'TOPIC' | 'ROOM' | 'RANKED', number>;
   /** reaction lines (copy.*), display only */
   copy: FeedbackDeck;
+  /** 俱樂部月卡 perks for the store page (shop.clubPass); null when the pass is switched off */
+  clubPass: { dailyGems: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
 }
 
 export interface RoomOptions {
@@ -42,8 +44,8 @@ export interface QueueSchedule {
 
 export const FALLBACK_DISPLAY: DisplayConfig = {
   resources: {
-    displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
-    iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+    displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
+    iconIds: { play_credit: 'spark', coins: 'corgi-coin', gems: 'woof-gem' },
   },
   ui: {
     examStamp: true,
@@ -64,15 +66,23 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   },
   entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
   copy: FALLBACK_DECK,
+  clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
 const GLYPHS: Record<string, string> = {
-  'hand-high-five': '🙌',
-  'sticker-star': '⭐',
-  'exam-100': '💯',
+  spark: '✦',
+  'corgi-coin': '🪙',
+  'woof-gem': '💎',
+  // ids from releases published before the 2026Q4 rebrand show the new marks too
+  'hand-high-five': '✦',
+  'sticker-star': '🪙',
+  'exam-100': '💎',
 };
-const DEFAULT_GLYPH: Record<ResourceId, string> = { play_credit: '🙌', coins: '⭐', gems: '💯' };
+const DEFAULT_GLYPH: Record<ResourceId, string> = { play_credit: '✦', coins: '🪙', gems: '💎' };
+
+/** Old default names (before the 2026Q4 rebrand) are never shown next to the new ones. */
+const LEGACY_NAMES: Record<string, string> = { 愛的小手: '靈感', 好寶寶貼紙: '柯基幣', 滿分考卷: '汪鑽' };
 
 /** Merge a server payload over the fallback, keeping only well-formed values. */
 export function mergeDisplayConfig(raw: unknown): DisplayConfig {
@@ -82,7 +92,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 20 ? v : null);
   for (const id of ['play_credit', 'coins', 'gems'] as const) {
     const n = str((r.resources?.displayNames as Record<string, unknown> | undefined)?.[id]);
-    if (n) out.resources.displayNames[id] = n;
+    if (n) out.resources.displayNames[id] = LEGACY_NAMES[n] ?? n;
     const i = str((r.resources?.iconIds as Record<string, unknown> | undefined)?.[id]);
     if (i) out.resources.iconIds[id] = i;
   }
@@ -120,6 +130,18 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
     out.presentation.feverTiers = [ft[0] as number, ft[1] as number];
   out.room = mergeRoom((raw as { room?: unknown }).room, out.room);
   out.copy = mergeDeck((raw as { copy?: unknown }).copy);
+  const club = (raw as { clubPass?: unknown }).clubPass;
+  if (club === null) out.clubPass = null;
+  else if (club && typeof club === 'object') {
+    const n = (v: unknown, max: number) =>
+      typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+    const k = club as Record<string, unknown>;
+    const g = n(k.dailyGems, 100);
+    const b = n(k.sparksCapBonus, 20);
+    const t = n(k.adFreeTicketsPerDay, 10);
+    if (g !== null && b !== null && t !== null)
+      out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
+  }
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
     const v = cost?.[m];
@@ -157,7 +179,7 @@ export function glyph(c: DisplayConfig, id: ResourceId): string {
   return GLYPHS[c.resources.iconIds[id]] ?? DEFAULT_GLYPH[id];
 }
 
-/** "🙌 愛的小手" style label. */
+/** "🙌 靈感" style label. */
 export function resourceLabel(c: DisplayConfig, id: ResourceId): string {
   return `${glyph(c, id)} ${c.resources.displayNames[id]}`;
 }

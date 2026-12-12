@@ -20,6 +20,7 @@ import { listMigrations, migrate, MIGRATIONS_DIR } from '@ka/db/tooling';
 import { canonicalJson, sha256, STUDIO_CONTACT } from '@ka/shared';
 import { HISTORY_KEEP, purgeHistory } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { resetSchemaCapsCache } from '../src/services/schema-caps';
 import {
   ADMIN_URL,
   SECRETS,
@@ -399,6 +400,8 @@ describe('before migration 0031', () => {
       await root.end();
       rmSync(dir, { recursive: true, force: true });
     }
+    // this database stops before 0031 and 0032; the isolate-wide "0032 seen" answer came from the other databases
+    resetSchemaCapsCache();
     const g = await attach(name, { start: Date.now() });
     try {
       await publishSynthetic(g, { releaseId: 'r-pre-1', seq: 1 });
@@ -459,5 +462,55 @@ describe('before migration 0031', () => {
     } finally {
       await g.close();
     }
+  });
+});
+
+describe('streak breaker (2026Q4)', () => {
+  it('beating an opponent on a 3-win streak pays +20 柯基幣 once; a replay or a shorter streak pays nothing', async () => {
+    const [a, b, c] = [await player(), await player(), await player()];
+    const first = await settle(h, {
+      kind: 'RANKED',
+      players: [
+        { userId: b.id, total: 9000 },
+        { userId: c.id, total: 1000 },
+      ],
+    });
+    expect(first.res.status, JSON.stringify(first.res.body.error)).toBe(200);
+    const breaker = (u: string) =>
+      h.admin<{ n: number; sum: number }[]>`
+        SELECT count(*)::int AS n, coalesce(sum(delta), 0)::int AS sum FROM economy.ledger
+        WHERE user_id = ${u} AND source_type = 'STREAK_BREAKER'`;
+    // b won once: no bonus for beating a 1-win streak
+    const short = await settle(h, {
+      kind: 'RANKED',
+      players: [
+        { userId: c.id, total: 9000 },
+        { userId: b.id, total: 1000 },
+      ],
+    });
+    expect(short.res.status).toBe(200);
+    expect((await breaker(c.id))[0]).toEqual({ n: 0, sum: 0 });
+
+    await h.admin`UPDATE game.ratings SET current_win_streak = 3 WHERE user_id = ${b.id} AND season_id = ${season}`;
+    const win = await settle(h, {
+      kind: 'RANKED',
+      players: [
+        { userId: a.id, total: 9000 },
+        { userId: b.id, total: 1000 },
+      ],
+    });
+    expect(win.res.status, JSON.stringify(win.res.body.error)).toBe(200);
+    expect((await breaker(a.id))[0]).toEqual({ n: 1, sum: 20 });
+    expect((await breaker(b.id))[0]).toEqual({ n: 0, sum: 0 });
+
+    const replay = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...win.req, summaryHash: await sha256(canonicalJson(win.req)) },
+      SECRETS.serviceSigning,
+    );
+    expect(replay.status).toBe(200);
+    expect((await breaker(a.id))[0]).toEqual({ n: 1, sum: 20 });
   });
 });

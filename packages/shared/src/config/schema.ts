@@ -71,6 +71,12 @@ export const ClassicSchema = z
       maxUses: int(0, 2),
       prices: z.array(int(1, 10_000)).max(2),
       restoredLives: int(1, 5),
+      /** lives per paid use (index = paid revives used); 2026Q4 default [2, 3] = +2, then full */
+      livesByUse: z.array(int(1, 5)).max(2),
+      /** a paid revive restores the streak from before the fatal miss */
+      keepStreak: z.boolean(),
+      /** rewarded-ad revive: first death only, streak resets; per-day quota in shop.ads.placements.reviveClassic */
+      ad: z.strictObject({ enabled: z.boolean(), restoredLives: int(1, 5) }),
       windowMs: ms(30, 300),
     }),
     checkpoint: z.strictObject({
@@ -89,6 +95,8 @@ export const ClassicSchema = z
     if (c.wrongPenalty > c.lifeCap || c.timeoutPenalty > c.lifeCap) err('penalty must be ≤ lifeCap', ['wrongPenalty']);
     if (c.revive.restoredLives > c.lifeCap) err('restoredLives must be ≤ lifeCap', ['revive', 'restoredLives']);
     if (c.revive.prices.length < c.revive.maxUses) err('revive price table shorter than maxUses', ['revive', 'prices']);
+    if (c.revive.livesByUse.some((l) => l > c.lifeCap)) err('livesByUse must be ≤ lifeCap', ['revive', 'livesByUse']);
+    if (c.revive.ad.restoredLives > c.lifeCap) err('ad restoredLives must be ≤ lifeCap', ['revive', 'ad']);
     if (c.stages[0]?.fromLevel !== 1) err('first stage must start at level 1', ['stages', 0, 'fromLevel']);
     c.stages.forEach((s, i) => {
       if (i > 0 && s.fromLevel <= c.stages[i - 1]!.fromLevel) err('stages must ascend', ['stages', i, 'fromLevel']);
@@ -256,6 +264,8 @@ export const XpSchema = z.strictObject({
   milestoneCoins: int(0, 10_000),
 });
 
+const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), credits: int(0, 5) });
+
 export const RewardsSchema = z
   .strictObject({
     dailyChests: int(1, 20),
@@ -267,8 +277,22 @@ export const RewardsSchema = z
     friendMatch: int(0, 1000),
     friendDailyCap: int(0, 10_000),
     firstThreeStarCredit: z.strictObject({ enabled: z.boolean(), amount: int(1, 5), dailyCap: int(0, 10) }),
+    /** 每週補給: day 1–7 of a cycle, one claim per reward day (Asia/Taipei); a missed day does not reset the cycle */
+    weeklySupply: z.strictObject({ days: z.array(SupplyReward).length(7) }),
+    /** 今日進度: plays counted from settled classic/topic runs and ranked/friend matches */
+    dailyPlays: z.strictObject({
+      tiers: z
+        .array(z.strictObject({ plays: int(1, 20), coins: int(0, 1000), credits: int(0, 5) }))
+        .min(1)
+        .max(5),
+    }),
+    /** ranked: beating a player on a win streak of ≥ minOpponentStreak pays a one-off bonus (0 = off) */
+    streakBreaker: z.strictObject({ minOpponentStreak: int(2, 20), coins: int(0, 500) }),
   })
-  .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' });
+  .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' })
+  .refine((r) => r.dailyPlays.tiers.every((t, i, a) => i === 0 || t.plays > a[i - 1]!.plays), {
+    message: 'daily play tiers must ascend',
+  });
 
 const ExchangeOffer = z.strictObject({
   id: z.string().regex(/^[a-z0-9_-]{3,40}$/),
@@ -281,11 +305,13 @@ const ExchangeOffer = z.strictObject({
 export const CreditsSchema = z
   .strictObject({
     version: z.string().min(1).max(40),
-    freeCap: int(1, 20),
-    initial: int(0, 20),
+    freeCap: int(1, 30),
+    initial: int(0, 100),
     regenAmount: int(1, 5),
     regenIntervalMs: ms(600, 36_000),
-    reserveCap: int(1, 100),
+    reserveCap: int(1, 200),
+    /** 靈感 granted on each level up (into the reserve; overflow waits in pending entitlements) */
+    levelUpGrant: int(0, 10),
     entryCost: z.strictObject({
       CLASSIC: int(0, 5),
       TOPIC: int(0, 5),
@@ -296,7 +322,7 @@ export const CreditsSchema = z
     }),
     exchangeOffers: z.array(ExchangeOffer).max(10),
   })
-  .refine((c) => c.initial <= c.freeCap, { message: 'initial must be ≤ freeCap' });
+  .refine((c) => c.initial <= c.freeCap + c.reserveCap, { message: 'initial must be ≤ freeCap + reserveCap' });
 
 export const PoolSchema = z
   .strictObject({
@@ -341,7 +367,66 @@ export const TextSchema = z
     path: ['defaultProfile'],
   });
 
-export const ShopSchema = z.strictObject({ quoteTtlMs: ms(15, 120) });
+/**
+ * Rewarded ads (2026Q4). Rewarded only: there is no banner, interstitial, app-open or mid-question placement, and none
+ * can be configured. `provider: 'none'` = no SDK wired, every placement reports unavailable (club-pass ad-free tickets
+ * still work). `'mock'` completes ads server-side for development and is refused in production.
+ */
+export const AD_PLACEMENTS = [
+  'reviveClassic',
+  'sparksRecharge',
+  'resultCoinsDouble',
+  'shopDailyGems',
+  'shopFreeCoins',
+] as const;
+export type AdPlacement = (typeof AD_PLACEMENTS)[number];
+export const AdsSchema = z.strictObject({
+  provider: z.enum(['none', 'mock', 'admob']),
+  sessionTtlMs: ms(60, 3600),
+  placements: z.strictObject({
+    reviveClassic: z.strictObject({ perDay: int(0, 5) }),
+    sparksRecharge: z.strictObject({ credits: int(1, 5), perDay: int(0, 20) }),
+    resultCoinsDouble: z.strictObject({ maxBonus: int(0, 1000), perDay: int(0, 10) }),
+    shopDailyGems: z.strictObject({ gems: int(0, 50), perDay: int(0, 3) }),
+    shopFreeCoins: z.strictObject({ coins: int(0, 500), cooldownMs: ms(600, 86_400), perDay: int(0, 10) }),
+  }),
+});
+
+export const ShopSchema = z.strictObject({
+  quoteTtlMs: ms(15, 120),
+  ads: AdsSchema,
+  /** QuizMan 俱樂部月卡: a non-renewing 30-day pass sold as a store product (grants on the SKU row) */
+  clubPass: z.strictObject({
+    dailyGems: int(0, 100),
+    sparksCapBonus: int(0, 20),
+    adFreeTicketsPerDay: int(0, 10),
+  }),
+  /**
+   * Store products that grant more than 汪鑽. The 汪鑽 part of every store product comes from the SKU mapping
+   * (ka_store_skus, append-only history); a product listed here also grants these extras, once per store transaction,
+   * recorded in economy.store_grants. Product ids must match App Store Connect / Play Console (not set up yet).
+   */
+  products: z
+    .array(
+      z.strictObject({
+        productId: z.string().regex(/^[A-Za-z0-9._-]{3,100}$/),
+        kind: z.enum(['STARTER', 'CLUB_PASS']),
+        label: z.string().min(1).max(30),
+        credits: int(0, 50),
+        itemIds: z.array(z.string().regex(/^[a-z0-9_-]{3,60}$/)).max(5),
+        passDays: int(0, 90),
+        /** 0 = unlimited; past the limit a purchase still grants its 汪鑽 (the store charged) but no extras */
+        purchaseLimit: int(0, 10),
+      }),
+    )
+    .max(10)
+    .refine((ps) => new Set(ps.map((p) => p.productId)).size === ps.length, { message: 'duplicate productId' })
+    .refine((ps) => ps.every((p) => (p.kind === 'CLUB_PASS') === p.passDays > 0), {
+      message: 'CLUB_PASS products need passDays > 0, other kinds 0',
+    }),
+  /** gem packs shown with the 推薦 badge (product ids) */
+  recommendedProductIds: z.array(z.string().regex(/^[A-Za-z0-9._-]{3,100}$/)).max(3),
+});
 
 export const EMOTE_IDS = ['surprised', 'sweat', 'clap', 'respect', 'cheer', 'gg'] as const;
 export const EmotesSchema = z.strictObject({
@@ -368,6 +453,16 @@ export const FlagsSchema = z.strictObject({
   creditExchange: z.boolean(),
   /** Official mailbox (NEW-MAIL-*). Releases stored before it existed read it as false. */
   officialMail: z.boolean(),
+  /** Rewarded-ad placements (2026Q4). Off for releases stored before it existed. */
+  rewardedAds: z.boolean(),
+  /** QuizMan 俱樂部月卡 (2026Q4). */
+  clubPass: z.boolean(),
+  /** 破冰首儲包 and the other bundle SKUs (2026Q4). */
+  starterPack: z.boolean(),
+  /** 每週補給 (2026Q4). */
+  weeklySupply: z.boolean(),
+  /** 今日進度 1/3/5 plays (2026Q4). */
+  dailyPlays: z.boolean(),
   /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
   customRedeem: z.literal(false),
 });
@@ -535,9 +630,29 @@ export const DEFAULT_CONFIG: GameConfig = {
     friendMatch: 10,
     friendDailyCap: 50,
     firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },
+    weeklySupply: {
+      days: [
+        { coins: 50, gems: 0, credits: 0 },
+        { coins: 0, gems: 0, credits: 2 },
+        { coins: 80, gems: 0, credits: 0 },
+        { coins: 0, gems: 5, credits: 0 },
+        { coins: 100, gems: 0, credits: 0 },
+        { coins: 0, gems: 0, credits: 3 },
+        { coins: 150, gems: 10, credits: 0 },
+      ],
+    },
+    dailyPlays: {
+      tiers: [
+        { plays: 1, coins: 20, credits: 0 },
+        { plays: 3, coins: 0, credits: 1 },
+        { plays: 5, coins: 60, credits: 0 },
+      ],
+    },
+    streakBreaker: { minOpponentStreak: 3, coins: 20 },
   },
   credits: {
     ...DEFAULT_CREDIT_POLICY,
+    levelUpGrant: 3,
     entryCost: { CLASSIC: 1, TOPIC: 1, DAILY: 1, ROOM: 0, RANKED: 0, TUTORIAL: 0 },
     exchangeOffers: [
       { id: 'credit-coins-100', currency: 'coins', price: 100, credits: 1, perDay: 5 },
@@ -568,7 +683,42 @@ export const DEFAULT_CONFIG: GameConfig = {
     allowedProfiles: ['default-v1', 'strict-v1', 'nfc-loose-v1'],
     hints: { categoryLabel: true, lengthHint: true, firstCharInPractice: true, firstCharInRanked: false },
   },
-  shop: { quoteTtlMs: 60_000 },
+  shop: {
+    quoteTtlMs: 60_000,
+    ads: {
+      provider: 'none',
+      sessionTtlMs: 900_000,
+      placements: {
+        reviveClassic: { perDay: 1 },
+        sparksRecharge: { credits: 2, perDay: 5 },
+        resultCoinsDouble: { maxBonus: 150, perDay: 3 },
+        shopDailyGems: { gems: 5, perDay: 1 },
+        shopFreeCoins: { coins: 40, cooldownMs: 10_800_000, perDay: 2 },
+      },
+    },
+    clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+    products: [
+      {
+        productId: 'quizman.starter.icebreaker',
+        kind: 'STARTER',
+        label: '破冰首儲包',
+        credits: 10,
+        itemIds: ['frame-geo-neon-corgi'],
+        passDays: 0,
+        purchaseLimit: 1,
+      },
+      {
+        productId: 'quizman.club.30d',
+        kind: 'CLUB_PASS',
+        label: 'QuizMan 俱樂部月卡',
+        credits: 0,
+        itemIds: [],
+        passDays: 30,
+        purchaseLimit: 0,
+      },
+    ],
+    recommendedProductIds: ['quizman.gems.600'],
+  },
   emotes: { cooldownMs: 3_000, perMatchCap: 12, allowedPhases: ['LOBBY', 'REVEAL'], defaultIds: [...EMOTE_IDS] },
   user: { nicknameMin: 2, nicknameMax: 16, nicknameChangeCooldownMs: 86_400_000 },
   leaderboard: { cacheTtlS: 30, pageSize: 50 },
@@ -582,11 +732,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     officialOffers: true,
     creditExchange: true,
     officialMail: true,
+    rewardedAds: true,
+    clubPass: true,
+    starterPack: true,
+    weeklySupply: true,
+    dailyPlays: true,
     customRedeem: false,
   },
   resources: {
-    displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
-    iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+    displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
+    iconIds: { play_credit: 'spark', coins: 'corgi-coin', gems: 'woof-gem' },
   },
   ui: {
     examStamp: true,

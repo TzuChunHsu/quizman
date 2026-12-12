@@ -81,3 +81,21 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
   (`WS_LOCK_BATCH_MS`), and any that are still waiting go out just before `REVEAL`. The question's deadline is not
   affected. During a question the `SNAPSHOT` lists `lockedUserIds`. The app also reads the older `{userId}` form.
 - After reconnecting, the client sends `RESUME` with its last seq and receives a `SNAPSHOT` (private to that player).
+
+## 2026Q4 additions
+
+| Method | Path                                 | Notes                                                                                                                        |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/liveops`                        | ad placements (status, remaining, cooldown), club pass, weekly supply, daily plays; `available: false` before migration 0032 |
+| POST   | `/v1/ads/sessions`                   | `{placement, useTicket?, context?}`, Idempotency-Key; returns a session (VERIFIED at once when an ad-free ticket is used)    |
+| POST   | `/v1/ads/sessions/:id/mock-complete` | development only (`provider: mock`); 403 in staging and production                                                           |
+| POST   | `/v1/ads/sessions/:id/claim`         | Idempotency-Key; pays the configured reward for a VERIFIED session once                                                      |
+| POST   | `/v1/club/daily`                     | Idempotency-Key; 12 汪鑽 once per Taipei day while the pass is active                                                        |
+| POST   | `/v1/supply/claim`                   | Idempotency-Key; next 每週補給 day; linked accounts only                                                                     |
+| POST   | `/v1/daily-plays/claim`              | `{tier}`, Idempotency-Key; 1 / 3 / 5 plays                                                                                   |
+| POST   | `/webhooks/admob-ssv`                | AdMob server-side verification (ECDSA); marks a session VERIFIED once per provider transaction                               |
+
+Changed: `POST /v1/solo/runs/:runId/revive` takes `{method: "GEMS" \| "AD", adSessionId?}` (default `GEMS`);
+`GET /v1/leaderboards/topics/:topicId` and `GET /me/leaderboard-rank?board=topic` answer 410 `BOARD_REMOVED`;
+`/v1/leaderboards/classic` lists PURE runs only. New error codes: `FEATURE_UNAVAILABLE` (503), `BOARD_REMOVED` (410),
+`COOLDOWN` (429).

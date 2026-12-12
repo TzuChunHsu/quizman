@@ -86,7 +86,10 @@ export default function Battle() {
         return (
           <View key={m} style={styles.lane}>
             <View
-              style={[styles.laneBand, { backgroundColor: m === 'MULTIPLE_CHOICE' ? palette.teamRed : palette.navy }]}
+              style={[
+                styles.laneBand,
+                { backgroundColor: m === 'MULTIPLE_CHOICE' ? palette.teamRed : palette.navyFill },
+              ]}
             />
             <View style={{ flex: 1, gap: space.xs }}>
               <View style={styles.laneHead}>
@@ -137,7 +140,7 @@ export default function Battle() {
 
 const styles = StyleSheet.create({
   field: {
-    backgroundColor: palette.navy,
+    backgroundColor: palette.navyFill,
     borderRadius: radius.lg,
     padding: space.md,
     gap: space.sm,
@@ -149,7 +152,7 @@ const styles = StyleSheet.create({
   ratings: { flexDirection: 'row', gap: space.sm },
   rating: {
     flex: 1,
-    backgroundColor: palette.navyDeep,
+    backgroundColor: palette.navyFill,
     borderRadius: radius.md,
     borderTopWidth: 3,
     borderTopColor: palette.chalk,

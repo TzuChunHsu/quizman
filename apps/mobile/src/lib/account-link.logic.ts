@@ -61,7 +61,7 @@ export function parseSavedGuest(raw: string | null | undefined): SavedGuest | nu
 export const EXISTING_ACCOUNT = {
   title: (p: Provider) => `這個 ${PROVIDER_NAME[p]} 帳號已經有自己的進度`,
   body:
-    '它已經綁在另一個 QuizMan 帳號上。為了保護兩邊的資料，我們不會自動合併好寶寶貼紙、愛的小手、獎勵或戰績，' +
+    '它已經綁在另一個 QuizMan 帳號上。為了保護兩邊的資料，我們不會自動合併柯基幣、靈感、獎勵或戰績，' +
     '也不會刪除任何一邊。',
   stay: '留在目前的訪客進度',
   switchTo: (p: Provider) => `改用既有的 ${PROVIDER_NAME[p]} 帳號`,
