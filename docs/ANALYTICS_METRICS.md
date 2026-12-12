@@ -161,6 +161,18 @@ are kept as before.
 - Day, week, month and all-time views sum the daily rows, so every range the CMS offers keeps working after the
   detail is gone.
 
+### Runs kept 30 days, then per-player daily rows (P0-10, Owner 2026-12-12, migration 0032)
+
+`analytics.topic_runs` rows are frozen together with the answer detail: a day older than 30 days is first written into
+`analytics.topic_player_daily` (one row per day, player, topic, mode, difficulty, release, guest, synthetic, first
+attempt and prompt types, with started, finished, passed, star and answer counts and the lowest passing attempt) and
+the per-player counters `topic_player_tiers` and `topic_players`, then its `topic_runs` rows are deleted. Run
+exclusions are applied when the rows are built, user exclusions when they are read, so a user excluded later is also
+removed from frozen days. Every metric reads the daily rows; players per week or month are `count(DISTINCT user_id)`,
+never a sum of daily counts. `topic-aggregate.db.test.ts` shows 18 filters and the day, week and month trends match the
+old per-run results before and after freezing. The topic leaderboard is cancelled by the Owner; removing it is a later
+step and not done yet.
+
 ## In Directus
 
 The hook (`ka-publish`) keeps four read-only collections in step:

@@ -174,4 +174,29 @@ describe('per-question detail for 30 days, then the daily aggregate (DBL-09)', (
     // corrections are append-only, also for the API role
     await expect(h.api`DELETE FROM analytics.question_daily_corrections`).rejects.toThrow();
   });
+
+  it('deletes the run facts of a frozen day and continues attempt numbers from the counters (P0-10)', async () => {
+    // the purge above froze the day: its facts are gone, the counters hold A's two EASY runs and B's one
+    expect(await h.admin`SELECT count(*)::int AS n FROM analytics.topic_runs WHERE day = ${day}::date`).toEqual([
+      { n: 0 },
+    ]);
+    expect(
+      await h.admin`SELECT user_id::text, difficulty, runs FROM analytics.topic_player_tiers ORDER BY runs DESC`,
+    ).toEqual([
+      { user_id: A, difficulty: 'EASY', runs: 2 },
+      { user_id: B, difficulty: 'NORMAL', runs: 1 },
+    ]);
+    // 40 days later A plays EASY again: the third attempt of the tier and of the topic
+    h.clock.advance(40 * DAY_MS);
+    await play(A, 'EASY', 8);
+    await runAnalyticsJob(h.api, h.clock.now());
+    const [fact] = await h.admin<{ attempt_no: number; topic_attempt_no: number }[]>`
+      SELECT attempt_no, topic_attempt_no FROM analytics.topic_runs WHERE run_id = ${runs[runs.length - 1]!}`;
+    expect(fact).toEqual({ attempt_no: 3, topic_attempt_no: 3 });
+    // a rebuild of the old runs adds nothing for the frozen day
+    await h.api.begin((tx) => buildFacts(tx, runs.slice(0, 3)));
+    expect(await h.admin`SELECT count(*)::int AS n FROM analytics.topic_runs WHERE day = ${day}::date`).toEqual([
+      { n: 0 },
+    ]);
+  });
 });

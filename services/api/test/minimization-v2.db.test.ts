@@ -18,7 +18,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect } from '@ka/db';
 import { listMigrations, migrate, MIGRATIONS_DIR } from '@ka/db/tooling';
 import { canonicalJson, sha256, STUDIO_CONTACT } from '@ka/shared';
-import { HISTORY_KEEP, purgeHistory } from '../src/jobs/lifecycle';
+import {
+  CLOSED_SUPPORT_STATUSES,
+  HISTORY_KEEP,
+  HISTORY_MAX_DAYS,
+  HISTORY_MIN_SETTLED_DAYS,
+  OPEN_REPORT_STATUSES,
+  purgeHistory,
+} from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
 import {
   ADMIN_URL,
@@ -320,10 +327,13 @@ describe('history retention (P0-04)', () => {
                   VALUES (${planned}, 'ROOM', 'MULTIPLE_CHOICE', ${release}, '{}'::jsonb)`;
     const young = await match([pp], 3);
 
-    // the runtime role cannot delete history settled less than 7 days ago, even directly
-    expect((await h.api`DELETE FROM game.solo_runs WHERE run_id = ${recent}`).count).toBe(0);
-    expect((await h.api`DELETE FROM game.match_players WHERE match_id = ${young}`).count).toBe(0);
-    expect((await h.api`DELETE FROM game.matches WHERE match_id = ${young}`).count).toBe(0);
+    // the runtime role cannot delete result rows at all (0032, DBL-10); the cleanup functions refuse young history
+    for (const t of ['game.solo_runs', 'game.match_players', 'game.matches', 'game.rating_history'])
+      await expect(h.api`DELETE FROM ${h.api(t)} WHERE false`).rejects.toThrow(/permission denied/);
+    expect((await h.api<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${[recent]}::uuid[]) AS n`)[0]!.n).toBe(0);
+    expect(
+      (await h.api<{ r: { ids: string[] } }[]>`SELECT cleanup.purge_matches(${[young]}::uuid[]) AS r`)[0]!.r.ids,
+    ).toEqual([]);
 
     const r = await purgeHistory(h.api, now, { maxPages: 50, budgetMs: 60_000 });
     expect(r.applied).toBe(true);
@@ -352,6 +362,14 @@ describe('history retention (P0-04)', () => {
     // a second pass deletes nothing more
     const again = await purgeHistory(h.api, now, { maxPages: 50, budgetMs: 60_000 });
     expect(again.runsDeleted + again.matchesDeleted).toBe(0);
+    // the cleanup functions check every rule themselves: handed the kept ids directly, they delete none of them
+    const kept = [unsettled, detailed, topicNoFact, heldRun, recent, ...keptRuns];
+    expect((await h.api<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${kept}::uuid[]) AS n`)[0]!.n).toBe(0);
+    const keptMatches = [mid, reported, planned, young];
+    expect(
+      (await h.api<{ r: { ids: string[] } }[]>`SELECT cleanup.purge_matches(${keptMatches}::uuid[]) AS r`)[0]!.r.ids,
+    ).toEqual([]);
+    expect((await runIds(v)).length + (await runIds(held)).length).toBe(4);
 
     // once Q has 20 newer matches too, nobody keeps `mid` any more
     for (let i = 0; i < HISTORY_KEEP; i++) await match([qq], 8 + i / 100);
@@ -360,6 +378,32 @@ describe('history retention (P0-04)', () => {
     expect(await exists(mid)).toBe(0);
     // the permanent records stay: the settlement receipt table is never touched by the purge
     expect(await n(h.admin`SELECT count(*)::int AS n FROM game.profiles WHERE user_id IN (${pp}, ${qq})`)).toBe(2);
+  });
+});
+
+describe('cleanup role (DBL-10, migration 0032)', () => {
+  it('keeps the rules of the cleanup functions equal to the API constants, and the role locked down', async () => {
+    const def = async (fn: string) =>
+      (await h.admin<{ d: string }[]>`SELECT pg_get_functiondef(${fn}::regprocedure) AS d`)[0]!.d;
+    const runs = await def('cleanup.purge_solo_runs(uuid[])');
+    const matches = await def('cleanup.purge_matches(uuid[])');
+    for (const d of [runs, matches]) {
+      expect(d).toContain(`interval '${HISTORY_MIN_SETTLED_DAYS} days'`);
+      expect(d).toContain(`interval '${HISTORY_MAX_DAYS} days'`);
+      expect(d).toContain(`LIMIT ${HISTORY_KEEP})`);
+      expect(d).toContain('SECURITY DEFINER');
+      for (const st of CLOSED_SUPPORT_STATUSES) expect(d).toContain(`'${st}'`);
+      for (const st of OPEN_REPORT_STATUSES) expect(d).toContain(`'${st}'`);
+    }
+    const [role] = await h.admin<{ login: boolean; bypass: boolean; members: number }[]>`
+      SELECT rolcanlogin AS login, rolbypassrls AS bypass,
+        (SELECT count(*)::int FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid) AS members
+      FROM pg_roles r WHERE rolname = 'ka_cleanup'`;
+    expect(role).toEqual({ login: false, bypass: false, members: 0 });
+    // the API cannot become the cleanup role, and the functions refuse oversized calls
+    await expect(h.api`SET ROLE ka_cleanup`).rejects.toThrow();
+    const many = Array.from({ length: 1001 }, () => uid());
+    await expect(h.api`SELECT cleanup.purge_solo_runs(${many}::uuid[])`).rejects.toThrow(/at most 1000/);
   });
 });
 

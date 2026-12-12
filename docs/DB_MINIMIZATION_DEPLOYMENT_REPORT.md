@@ -31,9 +31,11 @@
 3. 查 `public.schema_migrations`，記下已套用到哪一個檔案（PR #10 的 0029、0030 也包含在這個 PR 裡；正式環境之前的套用進度沒有在本次確認）。
 4. 審查並合併 PR；等 Workers Builds 部署完成，確認新 API 上線。
 5. 在 SQL 編輯器套用 `supabase/bundle/apply_migrations.sql`（已套用的檔案會依檢查碼跳過，只套用尚未套用的）。
-6. 執行 `supabase/checks/security_validation.sql`，結果應全部通過。
+6. 執行 `supabase/checks/security_validation.sql`，結果應全部通過（含 0032 的 `cleanup.role_locked`、`cleanup.functions_locked`、`lifecycle.results_not_deleted_by_api`）。
 7. 觀察 `ops.job_runs` 中 `historyPurge`、`lifecyclePrune` 的結果一天；抽查排位頁、戰績頁、結算重播。
-8. 把結果補進本文件的「正式部署紀錄」。
+8. 0031 跑過一段時間後，核對排位摘要（最高分、目前與最佳連勝、勝敗、賽季）和 `rating_history` 一致，Owner 再決定移除（OWNER_DECISIONS #18）。
+9. 移除舊客服單前，在 SQL 編輯器執行唯讀的 `supabase/checks/support_requests_open_review.sql`，逐件處理 `needs_care` 為 true 的單（OWNER_DECISIONS #17）。
+10. 把結果補進本文件的「正式部署紀錄」。
 
 詳細階段與回退方式見 [DB_MINIMIZATION_MIGRATION_PLAN.md](DB_MINIMIZATION_MIGRATION_PLAN.md)。
 

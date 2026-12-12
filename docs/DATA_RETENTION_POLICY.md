@@ -13,7 +13,7 @@
 - `economy.store_transactions`、`economy.store_event_inbox`（商店 Webhook 重送的去重依據）、`economy.refund_adjustments`、`economy.early_refunds`、`economy.shop_orders`、`economy.entry_spends`、`economy.credit_exchanges`，以及**已使用**的報價
 - 玩家戰績與排行榜依據：`game.solo_runs`（每局結果、分數、星數、結算明細；已結束經典局只刪進行中的引擎欄位，見 DBL-03）、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.topic_progress`、`game.topic_rewards`、`game.level_claims`、`game.player_stats`、`game.player_awards`（成就）
 - 結算只做一次的依據：`game.solo_runs.settled_at`、`ops.settlement_inbox`
-- 長期統計：`analytics.topic_runs`、`analytics.topic_daily`、`analytics.question_daily`（每題每日彙總，沒有玩家欄位）、`analytics.question_daily_corrections`
+- 長期統計：`analytics.topic_player_daily`、`analytics.topic_player_tiers`、`analytics.topic_players`（主題每人每日彙總與計數，0032）、`analytics.topic_daily`、`analytics.question_daily`（每題每日彙總，沒有玩家欄位）、`analytics.question_daily_corrections`
 - 管理員、反作弊與安全紀錄：`ops.audit_log`（只能附加）、`analytics.exclusions`（作弊排除）、`ops.data_holds`、`game.activity_lock_events` 中由管理員寫入的事件
 - `game.mail_campaigns`、`game.mail_recipients`、`game.mail_state`（領取紀錄是發放與追回的依據）
 
@@ -65,7 +65,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 - **刪除條件（全部成立才刪）**：
   1. 局已結束且結算已寫入（`state = FINISHED` 且 `settled_at` 有值），或已取消且入場費已退還；
   2. 結算（或取消）超過 7 天；
-  3. 主題局的分析事實已寫入（`analytics.topic_runs`）；
+  3. 主題局的分析事實已寫入（`analytics.topic_runs`），或那一天已凍結進每人每日彙總（0032）；
   4. 沒有任何申訴、客服單或保留標記指向它（上一節）。
 - **為什麼 `settled_at` 代表其他條件都完成**：單人局結算在同一個交易裡寫入分數、獎勵、成就與里程碑、最高分（排行榜讀它）與玩家統計，最後寫 `settled_at`。所以 `settled_at` 有值，代表分數、獎勵、成就、排行榜與個人最佳都已更新；分析彙總由分析事實（第 3 點）保證。
 - **打字答案原文**：最多保存 7 天（`TYPED_ANSWER_RETENTION_DAYS`，先前是 30 天），之後清空；局結算後 7 天整列刪除。
@@ -141,6 +141,14 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 - **語意變更**：圖片題的答對率與題目指標改為以「每題的題型」篩選，而不是「整局是否含圖片題」。
 - 禁止把玩家可識別的逐題作答資料永久保存在其他地方：沒有任何匯出或封存。
 - 做法：`services/api/src/services/analytics.ts` 的 `purgeTopicAnswers`（每 5 分鐘的分析排程）、`refreshQuestionDaily`、`checkQuestionDaily`。測試：`analytics-detail.db.test.ts`。
+
+### P0-10 主題局紀錄：30 天後只留每人每日彙總（Owner 2026-12-12，0032）
+
+- `analytics.topic_runs`（每局一列）保留 30 天，和逐題明細同一天凍結。凍結前先把那一天寫進 `analytics.topic_player_daily`：每天 × 玩家 × 主題 × 模式 × 難度 × 版本 × 訪客 × 測試資料 × 是否首次挑戰 × 題型一列，記錄開始、完成、通過、星數、作答與答對數、最少通過次數。局的作弊排除在建立時就排除；玩家的作弊排除在查詢時套用，所以之後加上的玩家排除也會套到已凍結的日子。
+- `analytics.topic_player_tiers`、`analytics.topic_players`：每人每主題（與難度）的累計局數與首次通過日。「第幾次挑戰」從這裡接著算，不必保留舊局。
+- 保留的指標：不重複挑戰人數、挑戰次數、通關率、首次通關率、三星率、題目答對率、難度分布，以及日、週、月趨勢。每週、每月的不重複人數用 `count(DISTINCT user_id)` 計算，**不是**把每天的人數相加。測試 `topic-aggregate.db.test.ts` 證明 18 種篩選與日週月趨勢和舊算法逐項相同，凍結後仍相同。
+- 主題排行榜由 Owner 取消；移除畫面與 API 是後續工作（尚未做）。
+- 刪帳時這三張表和其他分析資料一樣依 `ops.account_deletion_jobs` 處理。
 
 ### DBL-08 Directus CMS 資料庫
 

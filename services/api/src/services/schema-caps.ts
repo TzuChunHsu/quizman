@@ -14,3 +14,11 @@ export async function minimizationV2Available(sql: AnySql): Promise<boolean> {
                      AND attname = 'rating_delta' AND NOT attisdropped) AS ok`;
   return !!row?.ok;
 }
+
+/** Migration 0032 applied: result rows past retention are deleted only through the cleanup functions (DBL-10). */
+export async function cleanupRoleAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regprocedure('cleanup.purge_solo_runs(uuid[])') IS NOT NULL
+       AND to_regprocedure('cleanup.purge_matches(uuid[])') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}

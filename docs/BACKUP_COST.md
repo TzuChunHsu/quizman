@@ -4,6 +4,9 @@
 > 時間與大小是開發用 AI 的估算，不是量測值；第一次真實備份後，`status/latest.json` 會記錄實際的時間與大小，再回來更新這份。
 > 架構與還原步驟見 [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) 與 [ADR 0021](adr/0021-daily-backups-in-r2.md)。
 
+> **Owner 2026-12-12**：現在不啟用付費容器，改用本機執行（`DISASTER_RECOVERY.md`「本機每日備份」），費用只有 R2
+> 儲存（每天兩個加密檔，遠低於 R2 免費額度，以官方頁面為準）與免費的 Worker 逾時警示。以下是之後若改用容器的估算。
+
 ## 規格
 
 | 項目       | 設定                                                                                                      |
