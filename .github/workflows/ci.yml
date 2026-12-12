@@ -61,6 +61,10 @@ jobs:
           pnpm runtime:smoke
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json
+      - name: AI question drafts and Category Survival banks validate (art ids included)
+        run: |
+          pnpm qb:drafts
+          pnpm cs:validate
       - name: Directus publish hook tests
         run: node --test infra/directus/extensions/ka-publish/src/*.test.js
       - name: Capacity model tables are current
