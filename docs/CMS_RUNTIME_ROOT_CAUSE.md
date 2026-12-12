@@ -1,6 +1,14 @@
 # CMS 容器啟動失敗：根本原因分析（Directus 12.7.0，Cloudflare Container）
 
-更新：2026-12-12。對應 ZJ 在 2026-12-12 00:28 UTC 提出的「Definitive Root Cause Analysis & Runtime Repair」。
+更新：2026-12-12 02:30 UTC。這裡有兩個先後出現、互不相干的問題：
+
+| #   | 問題                                                                                 | 狀態                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | PostgreSQL 登入失敗 `28P01`，容器以代碼 1 退出                                       | **已確認並由 Owner 修好**：Owner 確認為 `28P01`，重設 CMS 資料庫密碼並更新 `CMS_DB_PASSWORD`。之後的錯誤頁只會在 `/server/ping` 已回應後出現，代表 Directus 已啟動 |
+| 2   | Worker 把 https 請求直接轉給容器，所有頁面回「Directus did not answer this request」 | **已確認並修正**（本機真實執行環境驗證）；雲端在新部署後要再確認，見文末「問題 2」                                                                                 |
+
+問題 1 的分析（對應 ZJ 在 2026-12-12 00:28 UTC 提出的「Definitive Root Cause Analysis & Runtime Repair」）在下面前半部，
+當時寫成 BLOCKED 的部分，後來由 Owner 確認為 `28P01`。問題 2 在文末。
 
 每一項結論都標了來源：
 
@@ -11,7 +19,8 @@
 
 ## Confirmed Root Cause
 
-**雲端的確切失敗階段還沒有確認（BLOCKED）。** 下面這一點已經確認：
+（問題 1）**雲端的失敗階段：資料庫登入，`28P01`（Owner 確認，2026-12-12）。** 寫這一節時尚未確認，
+當時已經確認的是：
 
 - **已驗證**：在空的 CMS 資料庫上，Directus 12.7.0 的第一次資料庫查詢發生在 `createCli()` → `loadExtensions()` →
   `isInstalled()`。這一步在 bootstrap 自己的 `waitForDatabase`（5 次、每次 5 秒）**之前**，失敗時不重試，
@@ -155,3 +164,85 @@ ka-publish 擴充仍由 R2 載入。目前沒有證據顯示從 R2 載入不穩�
 - `CMS_DB_USER` 的 `postgres.` 後面那段，就是 quizman-cms 這個專案的代碼（不是遊戲資料庫 `ooaamvfpxflwybwmippj`）。
 - `CMS_DB_HOST` 和對話框裡 Session pooler 的主機完全一樣（注意 `aws-0` 或 `aws-1` 開頭），port 5432。
 - `CMS_DB_SSL_CA` 是從**這個**專案 Project Settings → Database → SSL 下載的憑證。
+
+---
+
+# 問題 2：https 請求轉給容器（2026-12-12 02:02 UTC 回報）
+
+## 現象（Owner 回報）
+
+重設密碼之後，CMS 回 HTTP 503「Directus did not answer this request; checking it again」，Worker outcome ok、
+Wall Time 102 ms、Worker 版本 5a7087d7-2ae1-48b6-ad3c-abc31f28972e（main 83e1174）。
+
+## 根本原因（已驗證）
+
+`services/cms/src/index.ts` 把瀏覽器的請求原封不動交給容器：`c.getTcpPort(PORT).fetch(req)`。瀏覽器的網址是 `https://…`，
+而容器的連接埠只接受 HTTP。workerd 執行檔內的錯誤訊息原文：
+
+> Connecting to a container using HTTPS is not currently supported; use HTTP instead. TLS is unnecessary anyway, as the
+> connection is already secure by default.
+
+健康檢查自己用 `http://cms/server/ping`，所以「Directus 已就緒」，但每個真正的頁面請求都在轉發時丟出這個錯誤，Worker 接住後
+回上面那個 503 頁面（這就是 `cms_forward_failed` 事件的 `error` 內容）。單元測試沒抓到，是因為測試用的假容器接受任何網址。
+
+Cloudflare 的官方容器範例（containers/examples/stateless）也是先把網址改成 `http:`、換成內部主機、刪掉 `host` 標頭再轉發。
+
+## 重現（已驗證，本機）
+
+用 wrangler 4.172.1 內附的 workerd（`wrangler dev --local-protocol https`）加 Docker 執行官方 `directus/directus:12.7.0`
+（拉下來的 digest 與上面相同），Durable Object 用 repo 裡的程式碼不改，只在測試用的入口跳過 Access、把容器的 R2 端點指向本機 S3
+替身（這個環境連不到 R2）。資料庫是本機 PostgreSQL 16，私有 CA、驗證憑證與主機名稱。
+
+- 修正前（main 83e1174）：容器啟動報告每段通過、bootstrap 6.5 秒完成、`cms_container_ready`；`GET /server/ping` 回 503
+  「CMS 暫時沒有回應」，紀錄 `cms_forward_failed`，`error` 就是上面那句。與雲端回報一致。
+- 修正後：見下面的結果表。
+
+## 修正（Applied Fix）
+
+新的 `services/cms/src/forward.ts`：
+
+- 請求改送到內部的 `http://cms`，保留路徑、查詢字串、方法、所有標頭與內容（串流轉送，不先讀進記憶體），轉址交給瀏覽器處理
+  （`redirect: manual`）。
+- 刪掉 `host`，加上 `X-Forwarded-Proto: https`、`X-Forwarded-Host`（瀏覽器用的主機）、`X-Forwarded-For`（`CF-Connecting-IP`）；
+  Directus 的 `IP_TRUST_PROXY` 本來就開著，自己的連結用 `PUBLIC_URL` 產生。
+- 刪掉只屬於上一段連線的標頭（`Expect`、`Connection`、`Keep-Alive`、`Proxy-Connection`）。實測帶 `Expect: 100-continue`
+  的上傳（curl 預設會帶）原本會變成沒有內容的 500；瀏覽器不會帶這個標頭。
+- 回應原樣交回（狀態、所有 `Set-Cookie`、內容）；只有 `Location` 指向內部 `http://cms` 時改回公開網址（Directus 平常用相對路徑
+  或 `PUBLIC_URL`，這是保險）。
+- Cloudflare Access 仍在 Worker 入口最先檢查，容器的連接埠沒有對外開放。沒有改資料庫密碼、CA、R2 金鑰、授權或容器規格。
+
+## 修正前後（本機真實 workerd + 真實映像，已驗證）
+
+| 請求                                                                                                                | 修正前                      | 修正後                                                              |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| `GET /server/ping`                                                                                                  | 503 Directus did not answer | 200 `pong`                                                          |
+| `GET /`                                                                                                             | 503                         | 302 `Location: ./admin`                                             |
+| `GET /admin`                                                                                                        | 503                         | 200 HTML                                                            |
+| `/admin/assets/*.js` 靜態檔                                                                                         | 503                         | 200 `application/javascript`                                        |
+| `POST /auth/login`（session 模式）                                                                                  | 503                         | 200，`Set-Cookie: directus_session_token=…; HttpOnly; SameSite=Lax` |
+| `GET /users/me?fields=email,role.name`（帶 Cookie）                                                                 | 503                         | 200，管理員帳號與角色                                               |
+| 後台啟動時的 API（server/info、auth/refresh、settings、collections、fields、relations、permissions/me、extensions） | 503                         | 全部 200                                                            |
+| `POST /files` 1 MiB 二進位檔，再 `GET /assets/<id>`                                                                 | 503                         | 200 / 200，SHA-256 相同                                             |
+| `POST /files` PNG 圖片，再取 16×16 webp 縮圖                                                                        | 503                         | 200（64×64 image/png）/ 200 image/webp                              |
+| `POST /auth/logout` 後 `GET /users/me`                                                                              | 503                         | 204，之後 401                                                       |
+
+Directus 收到的標頭：`host: cms`、`x-forwarded-proto: https`、`x-forwarded-host` 為瀏覽器用的主機。
+
+本機沒有瀏覽器可以實際點開後台畫面，所以畫面本身是否正常載入，要在雲端用瀏覽器確認（下面的 Owner 操作）。
+
+## 回歸測試
+
+- 測試用假容器現在跟 workerd 一樣，遇到 https 網址就丟出同一句錯誤。用修正前的 `index.ts` 跑，CMS 測試有 6 項失敗；修正後全部通過。
+- `test/forward.test.ts`：網址、方法、標頭、Cookie、內容、256 KiB 上傳逐位元組相同、hop-by-hop 標頭、轉址與多個 `Set-Cookie`。
+- `test/container-do.test.ts`：https 請求以 http 轉給容器；登入 POST 帶回 Cookie 與公開網址的轉址。
+
+## 雲端驗證（BLOCKED，等新部署）
+
+- [ ] 打開 CMS，管理後台的登入畫面實際顯示（不是 503 頁面）。
+- [ ] 登入後進入內容頁面、上傳一張圖片並能預覽。
+- [ ] 未經 Access 登入的請求仍被擋下。
+
+## 剩下的風險
+
+- 第一次在雲端用 Core 以外的授權（正式授權金鑰）啟動，角色與權限的建立只在本機用 Core 授權驗證過。
+- Directus 的 session Cookie 沒有 `Secure` 屬性（Directus 預設，這次沒有改）；網站只走 https，Access 也只接受 https。

@@ -23,7 +23,8 @@ new_sqlite_classes = ["DirectusContainer"]
 #   DIRECTUS_KEY  DIRECTUS_SECRET  KA_PUBLISH_SIGNING_SECRET (= the API's PUBLISH_SIGNING_SECRET)   each ≥ 32 characters
 #   CMS_DB_PASSWORD  CMS_R2_ACCESS_KEY_ID  CMS_R2_SECRET_ACCESS_KEY
 #   DIRECTUS_LICENSE_KEY (Directus Open Innovation Grant; the Worker refuses to start the container without it)
-#   optional: CMS_DB_SSL_CA (Supabase CA certificate), DIRECTUS_ADMIN_EMAIL + DIRECTUS_ADMIN_PASSWORD (first start only)
+#   CMS_DB_SSL_CA (Supabase CA certificate; required, the database certificate is always verified)
+#   optional: DIRECTUS_ADMIN_EMAIL + DIRECTUS_ADMIN_PASSWORD (first start only)
 # ---------------------------------------------------------------------------------------------------------------------
 [env.main]
 name = "quizman-cms"

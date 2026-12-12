@@ -401,3 +401,44 @@ describe('CMS boot report', () => {
     expect(container.startCalls).toBe(0);
   });
 });
+
+describe('CMS forwarding to Directus (2026-12-12 report: ping answered, every page got "Directus did not answer")', () => {
+  it('forwards an https browser request to the container over http, never as https', async () => {
+    const container = new FakeContainer(Date.now);
+    const d = durableObject(container, env());
+    const r = await d.fetch(page('/admin/content?bookmark=3'));
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe('directus /admin/content');
+    const sent = container.requests.at(-1);
+    expect(sent?.url).toBe('http://cms/admin/content?bookmark=3');
+    expect(sent?.headers.get('x-forwarded-proto')).toBe('https');
+    expect(sent?.headers.get('x-forwarded-host')).toBe('quizman-cms.example.workers.dev');
+    expect(logged.some((l) => l.includes('cms_forward_failed'))).toBe(false);
+  });
+
+  it('carries a login POST and hands back its session cookie and redirect', async () => {
+    const container = new FakeContainer(Date.now);
+    container.answer = async (req) => {
+      const body = (await req.json()) as { email: string };
+      const headers = new Headers({ location: 'http://cms/admin/content', 'content-type': 'application/json' });
+      headers.append('set-cookie', 'directus_session_token=t; Path=/; HttpOnly; SameSite=Lax');
+      return new Response(JSON.stringify({ for: body.email, method: req.method }), { status: 302, headers });
+    };
+    const d = durableObject(container, env());
+    await settle();
+    const r = await d.fetch(
+      new Request('https://quizman-cms.example.workers.dev/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: 'CF_Authorization=x' },
+        body: JSON.stringify({ email: 'owner@example.com', password: 'pw', mode: 'session' }),
+      }),
+    );
+    expect(r.status).toBe(302);
+    expect(r.headers.get('location')).toBe('https://quizman-cms.example.workers.dev/admin/content');
+    expect((r.headers as Headers & { getSetCookie(): string[] }).getSetCookie()).toEqual([
+      'directus_session_token=t; Path=/; HttpOnly; SameSite=Lax',
+    ]);
+    expect(await r.json()).toEqual({ for: 'owner@example.com', method: 'POST' });
+    expect(container.requests.at(-1)?.headers.get('cookie')).toBe('CF_Authorization=x');
+  });
+});

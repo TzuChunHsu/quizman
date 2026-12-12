@@ -10,6 +10,7 @@ import { connect } from 'cloudflare:sockets';
 import { checkAccess } from './access';
 import { checkDatabase, checkHttp } from './diagnostics';
 import { checkR2Key, type R2KeyCheck } from './r2-check';
+import { fromContainerResponse, toContainerRequest } from './forward';
 import { BOOT_DIGEST, BOOT_SCRIPT } from './boot-script.generated';
 import { REPORT_PORT, phaseLabel, scrub, stageLabel, stageLogLines, summarize, type BootReport } from './boot-report';
 import { directusEnv, missingSettings, normalizePem, type CmsEnv } from './directus-env';
@@ -313,7 +314,7 @@ export class DirectusContainer extends DurableObject<Env> {
       return statusPage(state, detailsHtml(report ?? null, r2 ?? null));
     }
     try {
-      return await c.getTcpPort(PORT).fetch(req);
+      return fromContainerResponse(await c.getTcpPort(PORT).fetch(toContainerRequest(req)), url.origin);
     } catch (e) {
       this.starter.invalidate();
       console.error(JSON.stringify({ event: 'cms_forward_failed', error: safeError(e, secretValues(this.env)) }));

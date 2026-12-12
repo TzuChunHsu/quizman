@@ -76,6 +76,12 @@ the signed `/internal` API.
   the image would with its output kept, and serves a report on an internal port. The Worker reads it, logs each stage,
   stops the container with the container's own reason when it says the boot failed, and shows it behind Access.
   `CMS_DB_SSL_CA` is required and certificate verification has no fallback.
+- Requests reach Directus over plain HTTP on the internal origin `http://cms` (2026-12-12: the Worker had passed the
+  browser's https request straight to `getTcpPort().fetch()`, which workerd refuses for container ports, so every page
+  failed while the http health check passed). As in Cloudflare's container example, the request is rebuilt with the same
+  method, path, query, headers and streamed body, without `host` and connection-level headers, and with
+  `X-Forwarded-Proto/Host/For`; Directus builds its links from `PUBLIC_URL`. Access is still checked first, and the
+  container port is not exposed.
 - Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
   the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
   (DEPENDENCY_REVIEW.md, 2026-12-11).
