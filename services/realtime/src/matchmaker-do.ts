@@ -200,14 +200,11 @@ export class MatchmakerDO implements DurableObject {
         const rules = await this.limitOn(ticket.releaseId).catch(() => null);
         let current = ticket;
         const echo = frame.data.payload.probe;
-        const answered =
-          rules !== null &&
-          !!echo &&
-          a.probe === echo &&
-          a.probeAt !== undefined &&
-          Date.now() - a.probeAt <= PROBE_TTL_MS;
+        const sentAt = a.probeAt;
+        const rtt = rules !== null && !!echo && a.probe === echo && sentAt !== undefined ? Date.now() - sentAt : null;
+        const answered = rtt !== null && rtt <= PROBE_TTL_MS;
         if (answered) {
-          state.queue = recordRtt(state.queue, a.lockId, Date.now() - a.probeAt);
+          state.queue = recordRtt(state.queue, a.lockId, rtt);
           current = state.queue.tickets.find(({ lockId }) => lockId === a.lockId) ?? ticket;
           ws.serializeAttachment({ userId: a.userId, lockId: a.lockId, sessionId: a.sessionId });
           await this.save(Date.now() + RETRY_MS);

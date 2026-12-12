@@ -27,6 +27,10 @@ Owner 決定現在不升級 Supabase Pro，也不新增付費容器。所以同�
 ### 一次性設定（Windows）
 
 1. 安裝 Node 22 與 PostgreSQL 17（只需要 `pg_dump`、`pg_restore`、`psql`、`initdb`、`pg_ctl`，用來做還原測試）。
+   接著產生備份金鑰（不需要備份 Worker）：在 repo 資料夾執行
+   `node services\backup\local\local-backup.mjs keygen E:\quizman-backup-private-key.pem`，把路徑換成你的加密隨身碟或其他
+   不在這台電腦備份資料夾裡的位置。公開金鑰會存成 `%USERPROFILE%\.quizman-backup\backup-public-key.pem`，畫面會顯示
+   金鑰識別碼。私密金鑰只存在你指定的位置，遺失就無法還原任何備份。
 2. 建立資料夾 `%USERPROFILE%\.quizman-backup`，在裡面放 `backup.env`（**不要放進 repo**），內容：
    `GAME_DB_URL`、`CMS_DB_URL`（Supabase 的 session pooler 連線字串）、`BACKUP_PUBLIC_KEY_FILE`（公開金鑰檔路徑）、
    `PG_BIN`（PostgreSQL 17 的 bin 資料夾）、`CLOUDFLARE_API_TOKEN`（只給 `quizman-backups` 讀寫權限的 R2 token；
