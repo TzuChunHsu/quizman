@@ -14,6 +14,7 @@ import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
+import { cue } from '../../src/lib/feedback';
 import { api, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
@@ -116,6 +117,7 @@ export default function ShopScreen() {
         body: { quoteId: confirm.quoteId },
         idempotencyKey: confirm.key,
       });
+      cue('purchase');
       setMsg({ kind: 'success', text: `買到了「${confirm.name}」，可以裝備了。` });
       await qc.invalidateQueries();
     } catch (e) {
@@ -130,6 +132,7 @@ export default function ShopScreen() {
     setBusy(i.itemId);
     try {
       await api('/v1/me/equipment', { method: 'POST', body: { slot: i.type, itemId: i.itemId } });
+      cue('equip');
       setMsg({ kind: 'success', text: `已裝備「${i.name}」。` });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });

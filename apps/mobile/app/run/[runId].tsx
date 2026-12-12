@@ -26,7 +26,7 @@ import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { feverLevel, rematchLabel, resultStamp } from '../../src/lib/campus.logic';
-import { cue } from '../../src/lib/feedback';
+import { cue, resultMusic } from '../../src/lib/feedback';
 import { answerCategory } from '../../src/lib/feedback-copy.logic';
 import { eventText, isFever } from '../../src/lib/remote-config.logic';
 import { useReaction } from '../../src/lib/use-reaction';
@@ -85,7 +85,9 @@ export default function RunScreen() {
       setRun(r.run);
       setQuestion(r.question);
       // a reload of a finished run shows the same reward breakdown as the last answer did (KI-REV-06)
-      if (r.settlement) setSettlement(r.settlement);
+      if (r.settlement) {
+        setSettlement(r.settlement);
+      }
       setLoadErr(null);
     } catch (e) {
       setLoadErr(errorText(e));
@@ -94,6 +96,9 @@ export default function RunScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    resultMusic(!!settlement);
+  }, [settlement, runId]);
 
   // Prepare "play again": a quote never charges; it shows the exact cost and the balance left.
   useEffect(() => {
@@ -136,7 +141,10 @@ export default function RunScreen() {
       );
       setRun(r.run);
       setQuestion(r.question);
-      if (r.settlement) setSettlement(r.settlement);
+      if (r.question) cue('question');
+      if (r.settlement) {
+        setSettlement(r.settlement);
+      }
     } catch (e) {
       setErr(errorText(e));
       await load();
@@ -148,8 +156,10 @@ export default function RunScreen() {
   // 開考 stamp plays BEFORE /next: the server starts the deadline when the question opens, so the animation never
   // eats answer time (§19.5: presentation must not affect the deadline).
   const start = () => {
-    if (run?.state === 'NEXT_READY' && run.questionIndex === 0 && !result && disp.ui.examStamp) setStamp(true);
-    else void next();
+    if (run?.state === 'NEXT_READY' && run.questionIndex === 0 && !result && disp.ui.examStamp) {
+      cue('stamp');
+      setStamp(true);
+    } else void next();
   };
 
   const submit = async (payload: Record<string, unknown>) => {
@@ -173,13 +183,23 @@ export default function RunScreen() {
       setResult(r);
       setRun(r.run);
       setErr(null);
-      if (r.settlement) setSettlement(r.settlement);
+      if (r.settlement) {
+        setSettlement(r.settlement);
+      }
       const cp = r.events
         .filter((e) => e.type === 'CHECKPOINT')
         .reduce((n, e) => n + (typeof e.awarded === 'number' ? e.awarded : 0), 0);
-      if (cp) setCheckpointCoins((n) => n + cp);
+      if (cp) {
+        cue('coin');
+        setCheckpointCoins((n) => n + cp);
+      }
       cue(r.correct ? 'correct' : 'wrong');
-      if (r.run.classic && r.correct && isFever(disp, r.run.classic.streak)) cue('fever');
+      if (r.run.classic && r.correct) {
+        const streak = r.run.classic.streak;
+        if (isFever(disp, streak)) {
+          if (!isFever(disp, streak - 1)) cue('fever');
+        } else if (streak > 1) cue('combo');
+      }
     } catch (e) {
       setErr(errorText(e)); // INVALID_ANSWER_PAYLOAD (e.g. empty text): question stays open
     }

@@ -57,6 +57,8 @@ const ROOM_ERROR_BY_MESSAGE: [RegExp, string][] = [
   [/^emotes are disabled/, '表情功能暫時關閉。'],
 ];
 const ROOM_ERROR_BY_CODE: Record<string, string> = {
+  QUOTE_EXPIRED: '報價已過期，請重新取得。',
+  INSUFFICIENT_PLAY_CREDIT: '靈感不足，可以請其他玩家支付。',
   POOL_UNAVAILABLE: '題庫暫時不足，這一局無法開始。',
   FORBIDDEN: '你不在這個房間裡。',
   RATE_LIMITED: '操作太頻繁，請稍後。',
