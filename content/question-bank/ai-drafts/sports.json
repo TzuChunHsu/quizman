@@ -1,0 +1,582 @@
+[
+  {
+    "key": "ai-sp-001",
+    "factFamily": "sp-basketball-team",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "籃球比賽中，每隊同時在場上的球員有幾人？",
+    "explanation": "籃球每隊場上五名球員。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際籃球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["6 人", "5 人", "7 人", "11 人"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "5 人",
+      "aliases": ["5", "五人", "五"],
+      "negatives": ["6 人", "7 人", "11 人"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-002",
+    "factFamily": "sp-soccer-team",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "一支足球隊在正式比賽中最多能有幾名球員同時上場？",
+    "explanation": "足球每隊場上十一名球員（含守門員）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際足球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["9 人", "10 人", "11 人", "12 人"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "11 人",
+      "aliases": ["11", "十一人", "十一"],
+      "negatives": ["9 人", "10 人", "12 人"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-003",
+    "factFamily": "sp-baseball-innings",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "職業棒球正規比賽共有幾局？",
+    "explanation": "職業棒球正規比賽為九局。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：中華職棒規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["7 局", "8 局", "10 局", "9 局"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "9 局",
+      "aliases": ["9", "九局", "九"],
+      "negatives": ["7 局", "8 局", "10 局"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-004",
+    "factFamily": "sp-olympic-rings",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "奧運五環標誌共有幾種顏色的環？",
+    "explanation": "五環分別為藍、黃、黑、綠、紅，代表五大洲。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際奧會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["5 種", "4 種", "6 種", "7 種"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "5 種",
+      "aliases": ["5", "五種", "五"],
+      "negatives": ["4 種", "6 種", "7 種"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-005",
+    "factFamily": "sp-tennis-zero",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "網球計分中，0 分通常被稱為什麼？",
+    "explanation": "網球中 0 分稱為 Love。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際網球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["Zero", "Nil", "Deuce", "Love"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "Love",
+      "aliases": [],
+      "negatives": ["Zero", "Nil", "Deuce"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-006",
+    "factFamily": "sp-marathon-distance",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "全程馬拉松的距離約為多少公里？",
+    "explanation": "全馬 42.195 公里，半馬為其一半。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：世界田徑總會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["42.195 公里", "40 公里", "21.0975 公里", "50 公里"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "42.195 公里",
+      "aliases": ["42.195"],
+      "negatives": ["40 公里", "21.0975 公里", "50 公里"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-007",
+    "factFamily": "sp-volleyball-team",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "室內排球比賽每隊場上有幾名球員？",
+    "explanation": "室內排球每隊六人上場。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際排球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["5 人", "6 人", "7 人", "9 人"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "6 人",
+      "aliases": ["6", "六人", "六"],
+      "negatives": ["5 人", "7 人", "9 人"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-008",
+    "factFamily": "sp-badminton-points",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "羽球比賽每局先得幾分者獲勝（不含延長）？",
+    "explanation": "羽球每局 21 分，20 平時須領先 2 分。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：世界羽球聯盟規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["15 分", "11 分", "25 分", "21 分"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "21 分",
+      "aliases": ["21", "二十一分"],
+      "negatives": ["15 分", "11 分", "25 分"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-009",
+    "factFamily": "sp-table-tennis-points",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "桌球單局比賽，一方需先拿到幾分才能拿下該局（未打成平分時）？",
+    "explanation": "桌球每局 11 分，10 平時須領先 2 分。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際桌球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["21 分", "11 分", "15 分", "7 分"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "11 分",
+      "aliases": ["11", "十一分"],
+      "negatives": ["21 分", "15 分", "7 分"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-010",
+    "factFamily": "sp-world-cup-sport",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "FIFA 世界盃是哪一種運動的國際賽事？",
+    "explanation": "FIFA 世界盃是足球最高層級的國家隊賽事。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際足球總會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["籃球", "足球", "棒球", "排球"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "足球",
+      "aliases": [],
+      "negatives": ["籃球", "棒球", "排球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-011",
+    "factFamily": "sp-hole-in-one",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "高爾夫球中「一桿進洞」的英文是什麼？",
+    "explanation": "一桿進洞英文為 hole in one。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：高爾夫規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["Eagle", "Birdie", "Albatross", "Hole in one"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "Hole in one",
+      "aliases": ["hole-in-one", "ace"],
+      "negatives": ["Eagle", "Birdie", "Albatross"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-012",
+    "factFamily": "sp-birdie",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "高爾夫球中比標準桿少一桿稱為什麼？",
+    "explanation": "低於標準桿一桿稱為小鳥（birdie）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：高爾夫規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["老鷹", "小鳥", "信天翁", "柏忌"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "小鳥",
+      "aliases": ["博蒂", "birdie"],
+      "negatives": ["老鷹", "信天翁", "柏忌"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-013",
+    "factFamily": "sp-olympics-cycle",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "夏季奧運通常每隔幾年舉辦一次？",
+    "explanation": "夏季奧運每四年舉辦一次。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際奧會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["2 年", "3 年", "5 年", "4 年"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "4 年",
+      "aliases": ["4", "四年"],
+      "negatives": ["2 年", "3 年", "5 年"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-014",
+    "factFamily": "sp-first-modern-olympics",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "第一屆現代奧運在哪一座城市舉辦？",
+    "explanation": "1896 年第一屆現代奧運在希臘雅典舉辦。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際奧會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["雅典", "巴黎", "倫敦", "羅馬"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "雅典",
+      "aliases": [],
+      "negatives": ["巴黎", "倫敦", "羅馬"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-015",
+    "factFamily": "sp-judo-origin",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "柔道起源於哪一個國家？",
+    "explanation": "柔道由日本的嘉納治五郎創立。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際柔道總會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["韓國", "中國", "日本", "泰國"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "日本",
+      "aliases": [],
+      "negatives": ["韓國", "中國", "泰國"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-016",
+    "factFamily": "sp-taekwondo-origin",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "跆拳道起源於哪一個國家？",
+    "explanation": "跆拳道是韓國的國技。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：世界跆拳道聯盟"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["日本", "中國", "越南", "韓國"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "韓國",
+      "aliases": ["南韓"],
+      "negatives": ["日本", "中國", "越南"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-017",
+    "factFamily": "sp-decathlon",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "田徑項目「十項全能」共包含幾個單項？",
+    "explanation": "十項全能包含十個田徑單項；女子七項全能為七項。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：世界田徑總會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["7 項", "10 項", "5 項", "12 項"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "10 項",
+      "aliases": ["10", "十項"],
+      "negatives": ["7 項", "5 項", "12 項"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-018",
+    "factFamily": "sp-sumo",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "EASY",
+    "prompt": "日本的國技、在土俵上比賽的運動是什麼？",
+    "explanation": "相撲被視為日本國技。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：日本相撲協會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["柔道", "相撲", "劍道", "空手道"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "相撲",
+      "aliases": [],
+      "negatives": ["柔道", "劍道", "空手道"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-019",
+    "factFamily": "sp-hat-trick",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "HARD",
+    "prompt": "足球中一名球員在一場比賽攻進三球稱為什麼？",
+    "explanation": "一場比賽個人進三球稱為帽子戲法。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般足球術語"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["大四喜", "梅開二度", "帽子戲法", "烏龍球"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "帽子戲法",
+      "aliases": ["hat trick"],
+      "negatives": ["大四喜", "梅開二度", "烏龍球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sp-020",
+    "factFamily": "sp-cricket-ball",
+    "category": "sports",
+    "topics": ["sports"],
+    "difficulty": "NORMAL",
+    "prompt": "下列哪一項運動使用「三柱門」？",
+    "explanation": "板球的三柱門（wicket）是比賽核心設施。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國際板球總會規則"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["棒球", "壘球", "板球", "槌球"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "板球",
+      "aliases": [],
+      "negatives": ["棒球", "壘球", "槌球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]

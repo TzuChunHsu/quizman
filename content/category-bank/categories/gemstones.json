@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "id": "gemstones",
+  "nameZhTW": "寶石",
+  "nameEn": "Gemstones",
+  "boundaryZhTW": "寶石與半寶石、有機寶石的名稱；不含金屬（金、銀、白金）與合成品牌名。",
+  "difficulty": "HARD",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：一般寶石學分類參考"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "gemstones.0001",
+      "canonical": "鑽石",
+      "synonyms": ["金剛石"],
+      "aliases": ["diamond"],
+      "variants": ["钻石", "金刚石"]
+    },
+    {
+      "id": "gemstones.0002",
+      "canonical": "紅寶石",
+      "aliases": ["ruby"],
+      "variants": ["红宝石"]
+    },
+    {
+      "id": "gemstones.0003",
+      "canonical": "藍寶石",
+      "aliases": ["sapphire"],
+      "variants": ["蓝宝石"]
+    },
+    {
+      "id": "gemstones.0004",
+      "canonical": "祖母綠",
+      "synonyms": ["綠寶石"],
+      "aliases": ["emerald"],
+      "variants": ["祖母绿", "绿宝石"]
+    },
+    {
+      "id": "gemstones.0005",
+      "canonical": "翡翠",
+      "aliases": ["jadeite"]
+    },
+    {
+      "id": "gemstones.0006",
+      "canonical": "玉",
+      "synonyms": ["軟玉"],
+      "aliases": ["jade"],
+      "variants": ["软玉"]
+    },
+    {
+      "id": "gemstones.0007",
+      "canonical": "和闐玉",
+      "aliases": ["hetian jade"],
+      "variants": ["和阗玉"]
+    },
+    {
+      "id": "gemstones.0008",
+      "canonical": "珍珠",
+      "aliases": ["pearl"]
+    },
+    {
+      "id": "gemstones.0009",
+      "canonical": "琥珀",
+      "aliases": ["amber"]
+    },
+    {
+      "id": "gemstones.0010",
+      "canonical": "珊瑚",
+      "aliases": ["coral"]
+    },
+    {
+      "id": "gemstones.0011",
+      "canonical": "蛋白石",
+      "synonyms": ["歐泊"],
+      "aliases": ["opal"],
+      "variants": ["欧泊"]
+    },
+    {
+      "id": "gemstones.0012",
+      "canonical": "紫水晶",
+      "synonyms": ["紫晶"],
+      "aliases": ["amethyst"]
+    },
+    {
+      "id": "gemstones.0013",
+      "canonical": "黃水晶",
+      "aliases": ["citrine"],
+      "variants": ["黄水晶"]
+    },
+    {
+      "id": "gemstones.0014",
+      "canonical": "水晶",
+      "aliases": ["crystal", "quartz"]
+    },
+    {
+      "id": "gemstones.0015",
+      "canonical": "粉晶",
+      "synonyms": ["粉水晶"],
+      "aliases": ["rose quartz"]
+    },
+    {
+      "id": "gemstones.0016",
+      "canonical": "茶晶",
+      "synonyms": ["煙晶"],
+      "aliases": ["smoky quartz"],
+      "variants": ["烟晶"]
+    },
+    {
+      "id": "gemstones.0017",
+      "canonical": "瑪瑙",
+      "aliases": ["agate"],
+      "variants": ["玛瑙"]
+    },
+    {
+      "id": "gemstones.0018",
+      "canonical": "綠松石",
+      "synonyms": ["土耳其石"],
+      "aliases": ["turquoise"],
+      "variants": ["绿松石"]
+    },
+    {
+      "id": "gemstones.0019",
+      "canonical": "青金石",
+      "aliases": ["lapis lazuli"]
+    },
+    {
+      "id": "gemstones.0020",
+      "canonical": "石榴石",
+      "aliases": ["garnet"]
+    },
+    {
+      "id": "gemstones.0021",
+      "canonical": "橄欖石",
+      "aliases": ["peridot"],
+      "variants": ["橄榄石"]
+    },
+    {
+      "id": "gemstones.0022",
+      "canonical": "托帕石",
+      "synonyms": ["黃玉"],
+      "aliases": ["topaz"],
+      "variants": ["黄玉"]
+    },
+    {
+      "id": "gemstones.0023",
+      "canonical": "海藍寶",
+      "aliases": ["aquamarine"],
+      "variants": ["海蓝宝"]
+    },
+    {
+      "id": "gemstones.0024",
+      "canonical": "碧璽",
+      "synonyms": ["電氣石"],
+      "aliases": ["tourmaline"],
+      "variants": ["碧玺", "电气石"]
+    },
+    {
+      "id": "gemstones.0025",
+      "canonical": "坦桑石",
+      "aliases": ["tanzanite"]
+    },
+    {
+      "id": "gemstones.0026",
+      "canonical": "尖晶石",
+      "aliases": ["spinel"]
+    },
+    {
+      "id": "gemstones.0027",
+      "canonical": "月光石",
+      "aliases": ["moonstone"]
+    },
+    {
+      "id": "gemstones.0028",
+      "canonical": "虎眼石",
+      "aliases": ["tiger's eye"]
+    },
+    {
+      "id": "gemstones.0029",
+      "canonical": "貓眼石",
+      "aliases": ["cat's eye"],
+      "variants": ["猫眼石"]
+    },
+    {
+      "id": "gemstones.0030",
+      "canonical": "黑曜石",
+      "aliases": ["obsidian"]
+    },
+    {
+      "id": "gemstones.0031",
+      "canonical": "孔雀石",
+      "aliases": ["malachite"]
+    },
+    {
+      "id": "gemstones.0032",
+      "canonical": "紅玉髓",
+      "aliases": ["carnelian"],
+      "variants": ["红玉髓"]
+    },
+    {
+      "id": "gemstones.0033",
+      "canonical": "鋯石",
+      "aliases": ["zircon"],
+      "variants": ["锆石"]
+    },
+    {
+      "id": "gemstones.0034",
+      "canonical": "摩根石",
+      "aliases": ["morganite"]
+    },
+    {
+      "id": "gemstones.0035",
+      "canonical": "拉長石",
+      "aliases": ["labradorite"],
+      "variants": ["拉长石"]
+    },
+    {
+      "id": "gemstones.0036",
+      "canonical": "堇青石",
+      "aliases": ["iolite"]
+    },
+    {
+      "id": "gemstones.0037",
+      "canonical": "螢石",
+      "aliases": ["fluorite"],
+      "variants": ["萤石"]
+    },
+    {
+      "id": "gemstones.0038",
+      "canonical": "血石",
+      "aliases": ["bloodstone"]
+    },
+    {
+      "id": "gemstones.0039",
+      "canonical": "亞歷山大變石",
+      "synonyms": ["變石"],
+      "aliases": ["alexandrite"],
+      "variants": ["亚历山大变石", "变石"]
+    },
+    {
+      "id": "gemstones.0040",
+      "canonical": "紫鋰輝",
+      "aliases": ["kunzite"],
+      "variants": ["紫锂辉"]
+    },
+    {
+      "id": "gemstones.0041",
+      "canonical": "台灣藍寶",
+      "synonyms": ["藍玉髓"],
+      "variants": ["台湾蓝宝", "蓝玉髓"]
+    },
+    {
+      "id": "gemstones.0042",
+      "canonical": "硨磲",
+      "variants": ["砗磲"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "黃金",
+      "reason": "金屬，不是寶石"
+    },
+    {
+      "value": "白金",
+      "reason": "金屬，不是寶石"
+    }
+  ],
+  "banned": []
+}

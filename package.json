@@ -25,7 +25,8 @@
     "qb:validate": "pnpm --filter @ka/question-bank run validate",
     "qb:import-csv": "pnpm --filter @ka/question-bank run import-csv",
     "qb:export-csv": "pnpm --filter @ka/question-bank run export-csv",
-    "cs:validate": "pnpm --filter @ka/question-bank run cs:validate",
+    "cs:validate": "pnpm --filter @ka/question-bank run categories",
+    "qb:drafts": "pnpm --filter @ka/question-bank run drafts",
     "config:coverage": "pnpm --filter @ka/shared run coverage",
     "runtime:smoke": "pnpm -r --workspace-concurrency=1 --if-present run runtime:smoke"
   },

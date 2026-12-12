@@ -1,0 +1,674 @@
+{
+  "schemaVersion": 1,
+  "id": "occupations",
+  "nameZhTW": "職業",
+  "nameEn": "Occupations",
+  "boundaryZhTW": "常見的職業與工作職稱；不含職級頭銜、身分稱謂與犯罪活動。",
+  "difficulty": "EASY",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：勞動部職業分類典"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "occupations.0001",
+      "canonical": "醫生",
+      "synonyms": ["醫師"],
+      "aliases": ["doctor"],
+      "variants": ["医生", "医师"]
+    },
+    {
+      "id": "occupations.0002",
+      "canonical": "護理師",
+      "synonyms": ["護士"],
+      "aliases": ["nurse"],
+      "variants": ["护理师", "护士"]
+    },
+    {
+      "id": "occupations.0003",
+      "canonical": "牙醫",
+      "aliases": ["dentist"],
+      "variants": ["牙医"]
+    },
+    {
+      "id": "occupations.0004",
+      "canonical": "藥師",
+      "aliases": ["pharmacist"],
+      "variants": ["药师"]
+    },
+    {
+      "id": "occupations.0005",
+      "canonical": "獸醫",
+      "aliases": ["veterinarian", "vet"],
+      "variants": ["兽医"]
+    },
+    {
+      "id": "occupations.0006",
+      "canonical": "物理治療師",
+      "aliases": ["physical therapist"],
+      "variants": ["物理治疗师"]
+    },
+    {
+      "id": "occupations.0007",
+      "canonical": "心理師",
+      "aliases": ["psychologist"],
+      "variants": ["心理师"]
+    },
+    {
+      "id": "occupations.0008",
+      "canonical": "營養師",
+      "aliases": ["dietitian"],
+      "variants": ["营养师"]
+    },
+    {
+      "id": "occupations.0009",
+      "canonical": "老師",
+      "synonyms": ["教師"],
+      "aliases": ["teacher"],
+      "variants": ["老师", "教师"]
+    },
+    {
+      "id": "occupations.0010",
+      "canonical": "教授",
+      "aliases": ["professor"]
+    },
+    {
+      "id": "occupations.0011",
+      "canonical": "校長",
+      "aliases": ["principal"],
+      "variants": ["校长"]
+    },
+    {
+      "id": "occupations.0012",
+      "canonical": "保母",
+      "synonyms": ["保姆"],
+      "aliases": ["nanny"]
+    },
+    {
+      "id": "occupations.0013",
+      "canonical": "警察",
+      "aliases": ["police officer"]
+    },
+    {
+      "id": "occupations.0014",
+      "canonical": "消防員",
+      "synonyms": ["消防隊員"],
+      "aliases": ["firefighter"],
+      "variants": ["消防员", "消防队员"]
+    },
+    {
+      "id": "occupations.0015",
+      "canonical": "軍人",
+      "aliases": ["soldier"],
+      "variants": ["军人"]
+    },
+    {
+      "id": "occupations.0016",
+      "canonical": "律師",
+      "aliases": ["lawyer"],
+      "variants": ["律师"]
+    },
+    {
+      "id": "occupations.0017",
+      "canonical": "法官",
+      "aliases": ["judge"]
+    },
+    {
+      "id": "occupations.0018",
+      "canonical": "檢察官",
+      "aliases": ["prosecutor"],
+      "variants": ["检察官"]
+    },
+    {
+      "id": "occupations.0019",
+      "canonical": "會計師",
+      "aliases": ["accountant"],
+      "variants": ["会计师"]
+    },
+    {
+      "id": "occupations.0020",
+      "canonical": "工程師",
+      "aliases": ["engineer"],
+      "variants": ["工程师"]
+    },
+    {
+      "id": "occupations.0021",
+      "canonical": "程式設計師",
+      "aliases": ["programmer"],
+      "variants": ["程式设计师", "程序员"]
+    },
+    {
+      "id": "occupations.0022",
+      "canonical": "軟體工程師",
+      "aliases": ["software engineer"],
+      "variants": ["软体工程师", "软件工程师"]
+    },
+    {
+      "id": "occupations.0023",
+      "canonical": "設計師",
+      "aliases": ["designer"],
+      "variants": ["设计师"]
+    },
+    {
+      "id": "occupations.0024",
+      "canonical": "建築師",
+      "aliases": ["architect"],
+      "variants": ["建筑师"]
+    },
+    {
+      "id": "occupations.0025",
+      "canonical": "室內設計師",
+      "aliases": ["interior designer"],
+      "variants": ["室内设计师"]
+    },
+    {
+      "id": "occupations.0026",
+      "canonical": "科學家",
+      "aliases": ["scientist"],
+      "variants": ["科学家"]
+    },
+    {
+      "id": "occupations.0027",
+      "canonical": "研究員",
+      "aliases": ["researcher"],
+      "variants": ["研究员"]
+    },
+    {
+      "id": "occupations.0028",
+      "canonical": "太空人",
+      "synonyms": ["航太員"],
+      "aliases": ["astronaut"],
+      "variants": ["航太员"]
+    },
+    {
+      "id": "occupations.0029",
+      "canonical": "飛行員",
+      "synonyms": ["機師"],
+      "aliases": ["pilot"],
+      "variants": ["飞行员", "机师"]
+    },
+    {
+      "id": "occupations.0030",
+      "canonical": "空服員",
+      "synonyms": ["空姐"],
+      "aliases": ["flight attendant"],
+      "variants": ["空服员"]
+    },
+    {
+      "id": "occupations.0031",
+      "canonical": "司機",
+      "aliases": ["driver"],
+      "variants": ["司机"]
+    },
+    {
+      "id": "occupations.0032",
+      "canonical": "公車司機",
+      "aliases": ["bus driver"],
+      "variants": ["公车司机"]
+    },
+    {
+      "id": "occupations.0033",
+      "canonical": "計程車司機",
+      "aliases": ["taxi driver"],
+      "variants": ["计程车司机", "出租车司机"]
+    },
+    {
+      "id": "occupations.0034",
+      "canonical": "船長",
+      "aliases": ["captain"],
+      "variants": ["船长"]
+    },
+    {
+      "id": "occupations.0035",
+      "canonical": "水手",
+      "aliases": ["sailor"]
+    },
+    {
+      "id": "occupations.0036",
+      "canonical": "漁夫",
+      "aliases": ["fisherman"],
+      "variants": ["渔夫"]
+    },
+    {
+      "id": "occupations.0037",
+      "canonical": "農夫",
+      "synonyms": ["農民"],
+      "aliases": ["farmer"],
+      "variants": ["农夫", "农民"]
+    },
+    {
+      "id": "occupations.0038",
+      "canonical": "廚師",
+      "aliases": ["chef", "cook"],
+      "variants": ["厨师"]
+    },
+    {
+      "id": "occupations.0039",
+      "canonical": "麵包師傅",
+      "synonyms": ["烘焙師"],
+      "aliases": ["baker"],
+      "variants": ["面包师傅", "烘焙师"]
+    },
+    {
+      "id": "occupations.0040",
+      "canonical": "服務生",
+      "aliases": ["waiter"],
+      "variants": ["服务生"]
+    },
+    {
+      "id": "occupations.0041",
+      "canonical": "咖啡師",
+      "aliases": ["barista"],
+      "variants": ["咖啡师"]
+    },
+    {
+      "id": "occupations.0042",
+      "canonical": "調酒師",
+      "aliases": ["bartender"],
+      "variants": ["调酒师"]
+    },
+    {
+      "id": "occupations.0043",
+      "canonical": "店員",
+      "aliases": ["clerk"],
+      "variants": ["店员"]
+    },
+    {
+      "id": "occupations.0044",
+      "canonical": "收銀員",
+      "aliases": ["cashier"],
+      "variants": ["收银员"]
+    },
+    {
+      "id": "occupations.0045",
+      "canonical": "業務",
+      "synonyms": ["業務員"],
+      "aliases": ["salesperson"],
+      "variants": ["业务", "业务员"]
+    },
+    {
+      "id": "occupations.0046",
+      "canonical": "秘書",
+      "aliases": ["secretary"],
+      "variants": ["秘书"]
+    },
+    {
+      "id": "occupations.0047",
+      "canonical": "銀行員",
+      "aliases": ["bank teller"],
+      "variants": ["银行员"]
+    },
+    {
+      "id": "occupations.0048",
+      "canonical": "記者",
+      "aliases": ["journalist"],
+      "variants": ["记者"]
+    },
+    {
+      "id": "occupations.0049",
+      "canonical": "主播",
+      "aliases": ["news anchor"]
+    },
+    {
+      "id": "occupations.0050",
+      "canonical": "編輯",
+      "aliases": ["editor"],
+      "variants": ["编辑"]
+    },
+    {
+      "id": "occupations.0051",
+      "canonical": "作家",
+      "aliases": ["writer"]
+    },
+    {
+      "id": "occupations.0052",
+      "canonical": "翻譯",
+      "synonyms": ["譯者"],
+      "aliases": ["translator"],
+      "variants": ["翻译", "译者"]
+    },
+    {
+      "id": "occupations.0053",
+      "canonical": "攝影師",
+      "aliases": ["photographer"],
+      "variants": ["摄影师"]
+    },
+    {
+      "id": "occupations.0054",
+      "canonical": "畫家",
+      "aliases": ["painter"],
+      "variants": ["画家"]
+    },
+    {
+      "id": "occupations.0055",
+      "canonical": "音樂家",
+      "aliases": ["musician"],
+      "variants": ["音乐家"]
+    },
+    {
+      "id": "occupations.0056",
+      "canonical": "歌手",
+      "aliases": ["singer"]
+    },
+    {
+      "id": "occupations.0057",
+      "canonical": "演員",
+      "aliases": ["actor"],
+      "variants": ["演员"]
+    },
+    {
+      "id": "occupations.0058",
+      "canonical": "導演",
+      "aliases": ["director"],
+      "variants": ["导演"]
+    },
+    {
+      "id": "occupations.0059",
+      "canonical": "舞者",
+      "aliases": ["dancer"]
+    },
+    {
+      "id": "occupations.0060",
+      "canonical": "模特兒",
+      "aliases": ["model"],
+      "variants": ["模特儿"]
+    },
+    {
+      "id": "occupations.0061",
+      "canonical": "運動員",
+      "synonyms": ["選手"],
+      "aliases": ["athlete"],
+      "variants": ["运动员", "选手"]
+    },
+    {
+      "id": "occupations.0062",
+      "canonical": "教練",
+      "aliases": ["coach"],
+      "variants": ["教练"]
+    },
+    {
+      "id": "occupations.0063",
+      "canonical": "裁判",
+      "aliases": ["referee"]
+    },
+    {
+      "id": "occupations.0064",
+      "canonical": "郵差",
+      "aliases": ["mail carrier"],
+      "variants": ["邮差"]
+    },
+    {
+      "id": "occupations.0065",
+      "canonical": "快遞員",
+      "aliases": ["courier"],
+      "variants": ["快递员"]
+    },
+    {
+      "id": "occupations.0066",
+      "canonical": "外送員",
+      "synonyms": ["外送師"],
+      "aliases": ["delivery rider"],
+      "variants": ["外送员", "外送师"]
+    },
+    {
+      "id": "occupations.0067",
+      "canonical": "清潔員",
+      "synonyms": ["清潔工"],
+      "aliases": ["cleaner"],
+      "variants": ["清洁员", "清洁工"]
+    },
+    {
+      "id": "occupations.0068",
+      "canonical": "保全",
+      "aliases": ["security guard"]
+    },
+    {
+      "id": "occupations.0069",
+      "canonical": "木匠",
+      "synonyms": ["木工"],
+      "aliases": ["carpenter"]
+    },
+    {
+      "id": "occupations.0070",
+      "canonical": "水電工",
+      "aliases": ["plumber"],
+      "variants": ["水电工"]
+    },
+    {
+      "id": "occupations.0071",
+      "canonical": "電工",
+      "aliases": ["electrician"],
+      "variants": ["电工"]
+    },
+    {
+      "id": "occupations.0072",
+      "canonical": "技師",
+      "synonyms": ["修車技師"],
+      "aliases": ["mechanic"],
+      "variants": ["技师", "修车技师"]
+    },
+    {
+      "id": "occupations.0073",
+      "canonical": "理髮師",
+      "synonyms": ["美髮師"],
+      "aliases": ["hairdresser", "barber"],
+      "variants": ["理发师", "美发师"]
+    },
+    {
+      "id": "occupations.0074",
+      "canonical": "美甲師",
+      "aliases": ["manicurist"],
+      "variants": ["美甲师"]
+    },
+    {
+      "id": "occupations.0075",
+      "canonical": "化妝師",
+      "aliases": ["makeup artist"],
+      "variants": ["化妆师"]
+    },
+    {
+      "id": "occupations.0076",
+      "canonical": "裁縫師",
+      "aliases": ["tailor"],
+      "variants": ["裁缝师"]
+    },
+    {
+      "id": "occupations.0077",
+      "canonical": "導遊",
+      "aliases": ["tour guide"],
+      "variants": ["导游"]
+    },
+    {
+      "id": "occupations.0078",
+      "canonical": "房仲",
+      "synonyms": ["房屋仲介"],
+      "aliases": ["real estate agent"]
+    },
+    {
+      "id": "occupations.0079",
+      "canonical": "保險業務",
+      "aliases": ["insurance agent"],
+      "variants": ["保险业务"]
+    },
+    {
+      "id": "occupations.0080",
+      "canonical": "YouTuber",
+      "synonyms": ["網紅"],
+      "variants": ["网红"]
+    },
+    {
+      "id": "occupations.0081",
+      "canonical": "直播主",
+      "aliases": ["streamer"]
+    },
+    {
+      "id": "occupations.0082",
+      "canonical": "魔術師",
+      "aliases": ["magician"],
+      "variants": ["魔术师"]
+    },
+    {
+      "id": "occupations.0083",
+      "canonical": "小丑",
+      "aliases": ["clown"]
+    },
+    {
+      "id": "occupations.0084",
+      "canonical": "法醫",
+      "aliases": ["forensic pathologist"],
+      "variants": ["法医"]
+    },
+    {
+      "id": "occupations.0085",
+      "canonical": "考古學家",
+      "aliases": ["archaeologist"],
+      "variants": ["考古学家"]
+    },
+    {
+      "id": "occupations.0086",
+      "canonical": "外交官",
+      "aliases": ["diplomat"]
+    },
+    {
+      "id": "occupations.0087",
+      "canonical": "市長",
+      "aliases": ["mayor"],
+      "variants": ["市长"]
+    },
+    {
+      "id": "occupations.0088",
+      "canonical": "總統",
+      "aliases": ["president"],
+      "variants": ["总统"]
+    },
+    {
+      "id": "occupations.0089",
+      "canonical": "立法委員",
+      "synonyms": ["立委"],
+      "aliases": ["legislator"],
+      "variants": ["立法委员"]
+    },
+    {
+      "id": "occupations.0090",
+      "canonical": "社工",
+      "synonyms": ["社會工作者"],
+      "aliases": ["social worker"],
+      "variants": ["社会工作者"]
+    },
+    {
+      "id": "occupations.0091",
+      "canonical": "圖書館員",
+      "aliases": ["librarian"],
+      "variants": ["图书馆员"]
+    },
+    {
+      "id": "occupations.0092",
+      "canonical": "園丁",
+      "synonyms": ["園藝師"],
+      "aliases": ["gardener"],
+      "variants": ["园丁", "园艺师"]
+    },
+    {
+      "id": "occupations.0093",
+      "canonical": "花藝師",
+      "aliases": ["florist"],
+      "variants": ["花艺师"]
+    },
+    {
+      "id": "occupations.0094",
+      "canonical": "救生員",
+      "aliases": ["lifeguard"],
+      "variants": ["救生员"]
+    },
+    {
+      "id": "occupations.0095",
+      "canonical": "獄警",
+      "aliases": ["prison guard"],
+      "variants": ["狱警"]
+    },
+    {
+      "id": "occupations.0096",
+      "canonical": "礦工",
+      "aliases": ["miner"],
+      "variants": ["矿工"]
+    },
+    {
+      "id": "occupations.0097",
+      "canonical": "屠夫",
+      "aliases": ["butcher"]
+    },
+    {
+      "id": "occupations.0098",
+      "canonical": "公務員",
+      "aliases": ["civil servant"],
+      "variants": ["公务员"]
+    },
+    {
+      "id": "occupations.0099",
+      "canonical": "漫畫家",
+      "aliases": ["manga artist", "cartoonist"],
+      "variants": ["漫画家"]
+    },
+    {
+      "id": "occupations.0100",
+      "canonical": "動畫師",
+      "aliases": ["animator"],
+      "variants": ["动画师"]
+    },
+    {
+      "id": "occupations.0101",
+      "canonical": "廣播主持人",
+      "synonyms": ["DJ"],
+      "aliases": ["radio host"],
+      "variants": ["广播主持人"]
+    },
+    {
+      "id": "occupations.0102",
+      "canonical": "品酒師",
+      "aliases": ["sommelier"],
+      "variants": ["品酒师"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "學生",
+      "reason": "身分，不是職業"
+    },
+    {
+      "value": "退休",
+      "reason": "狀態，不是職業"
+    },
+    {
+      "value": "老闆",
+      "reason": "身分稱謂，請寫具體職業"
+    }
+  ],
+  "banned": [
+    {
+      "value": "小偷",
+      "reason": "犯罪活動不列為職業"
+    },
+    {
+      "value": "殺手",
+      "reason": "暴力內容不列為職業"
+    }
+  ]
+}

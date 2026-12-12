@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "id": "trees",
+  "nameZhTW": "樹木",
+  "nameEn": "Trees",
+  "boundaryZhTW": "喬木或常被稱為樹的木本植物；竹子屬禾本科，依審核政策決定。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：農業部林業及自然保育署樹種資料"
+    },
+    {
+      "text": "待查證：台灣植物誌"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "trees.0001",
+      "canonical": "松樹",
+      "synonyms": ["松"],
+      "aliases": ["pine"],
+      "variants": ["松树"]
+    },
+    {
+      "id": "trees.0002",
+      "canonical": "柏樹",
+      "synonyms": ["柏"],
+      "aliases": ["cypress"],
+      "variants": ["柏树"]
+    },
+    {
+      "id": "trees.0003",
+      "canonical": "杉樹",
+      "synonyms": ["杉"],
+      "variants": ["杉树"]
+    },
+    {
+      "id": "trees.0004",
+      "canonical": "紅檜",
+      "synonyms": ["檜木"],
+      "aliases": ["taiwan red cypress"],
+      "variants": ["红桧", "桧木"]
+    },
+    {
+      "id": "trees.0005",
+      "canonical": "扁柏",
+      "synonyms": ["台灣扁柏"],
+      "variants": ["台湾扁柏"]
+    },
+    {
+      "id": "trees.0006",
+      "canonical": "台灣杉",
+      "variants": ["台湾杉"]
+    },
+    {
+      "id": "trees.0007",
+      "canonical": "樟樹",
+      "synonyms": ["樟", "樟腦樹"],
+      "aliases": ["camphor tree"],
+      "variants": ["樟树", "樟脑树"]
+    },
+    {
+      "id": "trees.0008",
+      "canonical": "榕樹",
+      "synonyms": ["榕"],
+      "aliases": ["banyan"],
+      "variants": ["榕树"]
+    },
+    {
+      "id": "trees.0009",
+      "canonical": "茄苳"
+    },
+    {
+      "id": "trees.0010",
+      "canonical": "楓樹",
+      "synonyms": ["楓"],
+      "aliases": ["maple"],
+      "variants": ["枫树", "枫"]
+    },
+    {
+      "id": "trees.0011",
+      "canonical": "楓香",
+      "aliases": ["sweetgum"],
+      "variants": ["枫香"]
+    },
+    {
+      "id": "trees.0012",
+      "canonical": "銀杏",
+      "aliases": ["ginkgo"],
+      "variants": ["银杏"]
+    },
+    {
+      "id": "trees.0013",
+      "canonical": "柳樹",
+      "synonyms": ["柳"],
+      "aliases": ["willow"],
+      "variants": ["柳树"]
+    },
+    {
+      "id": "trees.0014",
+      "canonical": "梧桐",
+      "aliases": ["parasol tree"]
+    },
+    {
+      "id": "trees.0015",
+      "canonical": "白楊",
+      "synonyms": ["楊樹"],
+      "aliases": ["poplar"],
+      "variants": ["白杨", "杨树"]
+    },
+    {
+      "id": "trees.0016",
+      "canonical": "橡樹",
+      "synonyms": ["櫟樹"],
+      "aliases": ["oak"],
+      "variants": ["橡树", "栎树"]
+    },
+    {
+      "id": "trees.0017",
+      "canonical": "樺樹",
+      "synonyms": ["白樺"],
+      "aliases": ["birch"],
+      "variants": ["桦树", "白桦"]
+    },
+    {
+      "id": "trees.0018",
+      "canonical": "櫸木",
+      "aliases": ["zelkova"],
+      "variants": ["榉木"]
+    },
+    {
+      "id": "trees.0019",
+      "canonical": "桃花心木",
+      "aliases": ["mahogany"]
+    },
+    {
+      "id": "trees.0020",
+      "canonical": "柚木",
+      "aliases": ["teak"]
+    },
+    {
+      "id": "trees.0021",
+      "canonical": "檀香",
+      "synonyms": ["檀木"],
+      "aliases": ["sandalwood"]
+    },
+    {
+      "id": "trees.0022",
+      "canonical": "紅木",
+      "variants": ["红木"]
+    },
+    {
+      "id": "trees.0023",
+      "canonical": "黑板樹",
+      "variants": ["黑板树"]
+    },
+    {
+      "id": "trees.0024",
+      "canonical": "相思樹",
+      "aliases": ["acacia"],
+      "variants": ["相思树"]
+    },
+    {
+      "id": "trees.0025",
+      "canonical": "木麻黃",
+      "aliases": ["casuarina"],
+      "variants": ["木麻黄"]
+    },
+    {
+      "id": "trees.0026",
+      "canonical": "椰子樹",
+      "aliases": ["coconut palm"],
+      "variants": ["椰子树"]
+    },
+    {
+      "id": "trees.0027",
+      "canonical": "檳榔樹",
+      "aliases": ["areca palm"],
+      "variants": ["槟榔树"]
+    },
+    {
+      "id": "trees.0028",
+      "canonical": "棕櫚樹",
+      "aliases": ["palm"],
+      "variants": ["棕榈树"]
+    },
+    {
+      "id": "trees.0029",
+      "canonical": "大王椰子",
+      "aliases": ["royal palm"]
+    },
+    {
+      "id": "trees.0030",
+      "canonical": "鳳凰木",
+      "aliases": ["flame tree"],
+      "variants": ["凤凰木"]
+    },
+    {
+      "id": "trees.0031",
+      "canonical": "木棉樹",
+      "aliases": ["kapok"],
+      "variants": ["木棉树"]
+    },
+    {
+      "id": "trees.0032",
+      "canonical": "阿勃勒",
+      "aliases": ["golden shower"]
+    },
+    {
+      "id": "trees.0033",
+      "canonical": "苦楝",
+      "aliases": ["chinaberry"]
+    },
+    {
+      "id": "trees.0034",
+      "canonical": "欒樹",
+      "synonyms": ["台灣欒樹"],
+      "variants": ["栾树", "台湾栾树"]
+    },
+    {
+      "id": "trees.0035",
+      "canonical": "油桐",
+      "aliases": ["tung tree"]
+    },
+    {
+      "id": "trees.0036",
+      "canonical": "櫻花樹",
+      "aliases": ["cherry tree"],
+      "variants": ["樱花树"]
+    },
+    {
+      "id": "trees.0037",
+      "canonical": "梅樹",
+      "aliases": ["plum tree"],
+      "variants": ["梅树"]
+    },
+    {
+      "id": "trees.0038",
+      "canonical": "桃樹",
+      "aliases": ["peach tree"],
+      "variants": ["桃树"]
+    },
+    {
+      "id": "trees.0039",
+      "canonical": "蘋果樹",
+      "aliases": ["apple tree"],
+      "variants": ["苹果树"]
+    },
+    {
+      "id": "trees.0040",
+      "canonical": "芒果樹",
+      "aliases": ["mango tree"],
+      "variants": ["芒果树"]
+    },
+    {
+      "id": "trees.0041",
+      "canonical": "龍眼樹",
+      "aliases": ["longan tree"],
+      "variants": ["龙眼树"]
+    },
+    {
+      "id": "trees.0042",
+      "canonical": "荔枝樹",
+      "aliases": ["lychee tree"],
+      "variants": ["荔枝树"]
+    },
+    {
+      "id": "trees.0043",
+      "canonical": "桑樹",
+      "aliases": ["mulberry"],
+      "variants": ["桑树"]
+    },
+    {
+      "id": "trees.0044",
+      "canonical": "杜英"
+    },
+    {
+      "id": "trees.0045",
+      "canonical": "九芎"
+    },
+    {
+      "id": "trees.0046",
+      "canonical": "水杉",
+      "aliases": ["dawn redwood"]
+    },
+    {
+      "id": "trees.0047",
+      "canonical": "紅杉",
+      "synonyms": ["紅木杉"],
+      "aliases": ["redwood", "sequoia"],
+      "variants": ["红杉", "红木杉"]
+    },
+    {
+      "id": "trees.0048",
+      "canonical": "猴麵包樹",
+      "synonyms": ["麵包樹"],
+      "aliases": ["baobab"],
+      "variants": ["猴面包树", "面包树"],
+      "note": "麵包樹另有其他樹種，審核者決定"
+    },
+    {
+      "id": "trees.0049",
+      "canonical": "尤加利樹",
+      "synonyms": ["桉樹"],
+      "aliases": ["eucalyptus"],
+      "variants": ["尤加利树", "桉树"]
+    },
+    {
+      "id": "trees.0050",
+      "canonical": "菩提樹",
+      "aliases": ["bodhi tree"],
+      "variants": ["菩提树"]
+    },
+    {
+      "id": "trees.0051",
+      "canonical": "橄欖樹",
+      "aliases": ["olive tree"],
+      "variants": ["橄榄树"]
+    },
+    {
+      "id": "trees.0052",
+      "canonical": "雪松",
+      "aliases": ["cedar"]
+    },
+    {
+      "id": "trees.0053",
+      "canonical": "冷杉",
+      "aliases": ["fir"]
+    },
+    {
+      "id": "trees.0054",
+      "canonical": "雲杉",
+      "aliases": ["spruce"],
+      "variants": ["云杉"]
+    },
+    {
+      "id": "trees.0055",
+      "canonical": "落羽松",
+      "aliases": ["bald cypress"]
+    },
+    {
+      "id": "trees.0056",
+      "canonical": "肖楠"
+    },
+    {
+      "id": "trees.0057",
+      "canonical": "牛樟"
+    },
+    {
+      "id": "trees.0058",
+      "canonical": "構樹",
+      "aliases": ["paper mulberry"],
+      "variants": ["构树"]
+    },
+    {
+      "id": "trees.0059",
+      "canonical": "白千層",
+      "aliases": ["melaleuca"],
+      "variants": ["白千层"]
+    },
+    {
+      "id": "trees.0060",
+      "canonical": "小葉欖仁",
+      "variants": ["小叶榄仁"]
+    },
+    {
+      "id": "trees.0061",
+      "canonical": "欖仁樹",
+      "aliases": ["indian almond"],
+      "variants": ["榄仁树"]
+    },
+    {
+      "id": "trees.0062",
+      "canonical": "水黃皮",
+      "variants": ["水黄皮"]
+    },
+    {
+      "id": "trees.0063",
+      "canonical": "青楓",
+      "variants": ["青枫"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "竹子",
+      "reason": "禾本科，依審核政策決定"
+    },
+    {
+      "value": "草",
+      "reason": "不是樹"
+    }
+  ],
+  "banned": []
+}

@@ -187,3 +187,19 @@
 
 - [ ] 確認最新 SHA 與 CI，含 Gitleaks、OSV、行動端中度相依風險到期日。核准 ADR 0024、資料保留、角色授權、經濟、排行與權益。核對隱私告知、同意流程、商店揭露及素材權利。
 - [ ] 記錄回退版本、資料相容性、停用廣告與購買的方式、負責人與監控時間。另行授權正式資料庫操作、合併部署及上架。未取得授權前保持草稿。
+
+### Content review (question bank and Category Survival answer bank)
+
+All 121 questions (6 topics) and 40 categories (2,974 answers) are AI drafts: disabled, unpublished and not
+reviewed. They cannot appear in the game until these steps are done. Details: [QUESTION_BANK_STATUS.md](QUESTION_BANK_STATUS.md).
+
+- [ ] Name a human reviewer (name and role) for every question topic and every category, and have each item
+      fact-checked against a real source. AI is never the reviewer; the tools refuse an AI draft marked approved.
+- [ ] Decide the wording policy for politically sensitive answers in `countries` and `world-capitals` (Taiwan, China,
+      Jerusalem). The drafts carry reviewer notes on those answers.
+- [ ] Check on real iPhone and Android keyboards that the rare characters for elements 104–118 in
+      `chemical-elements` (for example 𨧀, 鿬) can be typed; the element symbols are already accepted as aliases.
+- [ ] Before publishing a question topic, grow it to at least 60 fact families (the pool minimum); each draft topic
+      has about 20 questions today.
+- [ ] Category covers and icons are being drawn by the launch art workstream (`cs-cover-<id>`, `cs-icon-<id>`);
+      approve them with the rest of the art in ASSET_RIGHTS.md.

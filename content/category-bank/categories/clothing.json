@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "id": "clothing",
+  "nameZhTW": "服裝",
+  "nameEn": "Clothing",
+  "boundaryZhTW": "穿在身上的衣物、鞋襪與常見配件（帽子、圍巾、手套、領帶、腰帶）；不含品牌與珠寶首飾。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：一般服飾分類參考"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "clothing.0001",
+      "canonical": "T恤",
+      "synonyms": ["短袖"],
+      "aliases": ["t-shirt"]
+    },
+    {
+      "id": "clothing.0002",
+      "canonical": "襯衫",
+      "aliases": ["shirt"],
+      "variants": ["衬衫"]
+    },
+    {
+      "id": "clothing.0003",
+      "canonical": "POLO衫",
+      "aliases": ["polo shirt"]
+    },
+    {
+      "id": "clothing.0004",
+      "canonical": "背心",
+      "aliases": ["vest", "tank top"]
+    },
+    {
+      "id": "clothing.0005",
+      "canonical": "毛衣",
+      "aliases": ["sweater"]
+    },
+    {
+      "id": "clothing.0006",
+      "canonical": "針織衫",
+      "aliases": ["cardigan"],
+      "variants": ["针织衫"]
+    },
+    {
+      "id": "clothing.0007",
+      "canonical": "帽T",
+      "synonyms": ["連帽衫", "帽踢"],
+      "aliases": ["hoodie"],
+      "variants": ["连帽衫"]
+    },
+    {
+      "id": "clothing.0008",
+      "canonical": "大學T",
+      "aliases": ["sweatshirt"],
+      "variants": ["大学T"]
+    },
+    {
+      "id": "clothing.0009",
+      "canonical": "外套",
+      "aliases": ["jacket"]
+    },
+    {
+      "id": "clothing.0010",
+      "canonical": "夾克",
+      "variants": ["夹克"]
+    },
+    {
+      "id": "clothing.0011",
+      "canonical": "西裝外套",
+      "synonyms": ["西裝"],
+      "aliases": ["suit", "blazer"],
+      "variants": ["西装外套", "西装"]
+    },
+    {
+      "id": "clothing.0012",
+      "canonical": "大衣",
+      "aliases": ["coat"]
+    },
+    {
+      "id": "clothing.0013",
+      "canonical": "風衣",
+      "aliases": ["trench coat"],
+      "variants": ["风衣"]
+    },
+    {
+      "id": "clothing.0014",
+      "canonical": "羽絨外套",
+      "synonyms": ["羽絨衣"],
+      "aliases": ["down jacket"],
+      "variants": ["羽绒外套", "羽绒衣"]
+    },
+    {
+      "id": "clothing.0015",
+      "canonical": "雨衣",
+      "aliases": ["raincoat"]
+    },
+    {
+      "id": "clothing.0016",
+      "canonical": "連身裙",
+      "synonyms": ["洋裝"],
+      "aliases": ["dress"],
+      "variants": ["连身裙", "洋装"]
+    },
+    {
+      "id": "clothing.0017",
+      "canonical": "裙子",
+      "synonyms": ["裙"],
+      "aliases": ["skirt"]
+    },
+    {
+      "id": "clothing.0018",
+      "canonical": "褲子",
+      "synonyms": ["褲"],
+      "aliases": ["pants", "trousers"],
+      "variants": ["裤子", "裤"]
+    },
+    {
+      "id": "clothing.0019",
+      "canonical": "牛仔褲",
+      "aliases": ["jeans"],
+      "variants": ["牛仔裤"]
+    },
+    {
+      "id": "clothing.0020",
+      "canonical": "短褲",
+      "aliases": ["shorts"],
+      "variants": ["短裤"]
+    },
+    {
+      "id": "clothing.0021",
+      "canonical": "運動褲",
+      "aliases": ["sweatpants"],
+      "variants": ["运动裤"]
+    },
+    {
+      "id": "clothing.0022",
+      "canonical": "內褲",
+      "aliases": ["underwear"],
+      "variants": ["内裤"]
+    },
+    {
+      "id": "clothing.0023",
+      "canonical": "內衣",
+      "variants": ["内衣"]
+    },
+    {
+      "id": "clothing.0024",
+      "canonical": "胸罩",
+      "aliases": ["bra"]
+    },
+    {
+      "id": "clothing.0025",
+      "canonical": "襪子",
+      "synonyms": ["襪"],
+      "aliases": ["socks"],
+      "variants": ["袜子", "袜"]
+    },
+    {
+      "id": "clothing.0026",
+      "canonical": "褲襪",
+      "aliases": ["tights"],
+      "variants": ["裤袜"]
+    },
+    {
+      "id": "clothing.0027",
+      "canonical": "睡衣",
+      "aliases": ["pajamas"]
+    },
+    {
+      "id": "clothing.0028",
+      "canonical": "浴袍",
+      "aliases": ["bathrobe"]
+    },
+    {
+      "id": "clothing.0029",
+      "canonical": "泳衣",
+      "synonyms": ["泳裝"],
+      "aliases": ["swimsuit"],
+      "variants": ["泳装"]
+    },
+    {
+      "id": "clothing.0030",
+      "canonical": "制服",
+      "aliases": ["uniform"]
+    },
+    {
+      "id": "clothing.0031",
+      "canonical": "旗袍",
+      "aliases": ["qipao"]
+    },
+    {
+      "id": "clothing.0032",
+      "canonical": "和服",
+      "aliases": ["kimono"]
+    },
+    {
+      "id": "clothing.0033",
+      "canonical": "韓服",
+      "aliases": ["hanbok"],
+      "variants": ["韩服"]
+    },
+    {
+      "id": "clothing.0034",
+      "canonical": "圍裙",
+      "aliases": ["apron"],
+      "variants": ["围裙"]
+    },
+    {
+      "id": "clothing.0035",
+      "canonical": "帽子",
+      "synonyms": ["帽"],
+      "aliases": ["hat"]
+    },
+    {
+      "id": "clothing.0036",
+      "canonical": "棒球帽",
+      "aliases": ["baseball cap"]
+    },
+    {
+      "id": "clothing.0037",
+      "canonical": "毛帽",
+      "aliases": ["beanie"]
+    },
+    {
+      "id": "clothing.0038",
+      "canonical": "草帽",
+      "aliases": ["straw hat"]
+    },
+    {
+      "id": "clothing.0039",
+      "canonical": "圍巾",
+      "aliases": ["scarf"],
+      "variants": ["围巾"]
+    },
+    {
+      "id": "clothing.0040",
+      "canonical": "手套",
+      "aliases": ["gloves"]
+    },
+    {
+      "id": "clothing.0041",
+      "canonical": "領帶",
+      "aliases": ["tie"],
+      "variants": ["领带"]
+    },
+    {
+      "id": "clothing.0042",
+      "canonical": "領結",
+      "aliases": ["bow tie"],
+      "variants": ["领结"]
+    },
+    {
+      "id": "clothing.0043",
+      "canonical": "腰帶",
+      "synonyms": ["皮帶"],
+      "aliases": ["belt"],
+      "variants": ["腰带", "皮带"]
+    },
+    {
+      "id": "clothing.0044",
+      "canonical": "鞋子",
+      "synonyms": ["鞋"],
+      "aliases": ["shoes"]
+    },
+    {
+      "id": "clothing.0045",
+      "canonical": "運動鞋",
+      "synonyms": ["球鞋"],
+      "aliases": ["sneakers"],
+      "variants": ["运动鞋"]
+    },
+    {
+      "id": "clothing.0046",
+      "canonical": "皮鞋",
+      "aliases": ["leather shoes"]
+    },
+    {
+      "id": "clothing.0047",
+      "canonical": "高跟鞋",
+      "aliases": ["high heels"]
+    },
+    {
+      "id": "clothing.0048",
+      "canonical": "靴子",
+      "aliases": ["boots"]
+    },
+    {
+      "id": "clothing.0049",
+      "canonical": "涼鞋",
+      "aliases": ["sandals"],
+      "variants": ["凉鞋"]
+    },
+    {
+      "id": "clothing.0050",
+      "canonical": "拖鞋",
+      "aliases": ["slippers"]
+    },
+    {
+      "id": "clothing.0051",
+      "canonical": "雨鞋",
+      "aliases": ["rain boots"]
+    },
+    {
+      "id": "clothing.0052",
+      "canonical": "連身褲",
+      "aliases": ["jumpsuit"],
+      "variants": ["连身裤"]
+    },
+    {
+      "id": "clothing.0053",
+      "canonical": "吊帶褲",
+      "aliases": ["overalls"],
+      "variants": ["吊带裤"]
+    },
+    {
+      "id": "clothing.0054",
+      "canonical": "襯裙",
+      "variants": ["衬裙"]
+    },
+    {
+      "id": "clothing.0055",
+      "canonical": "披肩",
+      "aliases": ["shawl"]
+    },
+    {
+      "id": "clothing.0056",
+      "canonical": "斗篷",
+      "aliases": ["cape"]
+    },
+    {
+      "id": "clothing.0057",
+      "canonical": "袖套"
+    },
+    {
+      "id": "clothing.0058",
+      "canonical": "口罩",
+      "aliases": ["mask"]
+    },
+    {
+      "id": "clothing.0059",
+      "canonical": "西裝褲",
+      "aliases": ["dress pants"],
+      "variants": ["西装裤"]
+    },
+    {
+      "id": "clothing.0060",
+      "canonical": "內搭褲",
+      "synonyms": ["緊身褲"],
+      "aliases": ["leggings"],
+      "variants": ["内搭裤", "紧身裤"]
+    },
+    {
+      "id": "clothing.0061",
+      "canonical": "套裝",
+      "variants": ["套装"]
+    },
+    {
+      "id": "clothing.0062",
+      "canonical": "禮服",
+      "synonyms": ["晚禮服"],
+      "aliases": ["gown"],
+      "variants": ["礼服", "晚礼服"]
+    },
+    {
+      "id": "clothing.0063",
+      "canonical": "婚紗",
+      "aliases": ["wedding dress"],
+      "variants": ["婚纱"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "項鍊",
+      "reason": "首飾，不在本類別"
+    },
+    {
+      "value": "包包",
+      "reason": "包袋，不在本類別"
+    }
+  ],
+  "banned": []
+}

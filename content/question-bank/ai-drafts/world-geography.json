@@ -1,0 +1,582 @@
+[
+  {
+    "key": "ai-geo-001",
+    "factFamily": "geo-largest-ocean",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "全球五大洋中，面積最大的是哪一個？",
+    "explanation": "太平洋是面積最大的大洋。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["大西洋", "印度洋", "太平洋", "北冰洋"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "太平洋",
+      "aliases": [],
+      "negatives": ["大西洋", "印度洋", "北冰洋"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-002",
+    "factFamily": "geo-highest-mountain",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "世界最高峰是哪一座山？",
+    "explanation": "聖母峰海拔約 8,849 公尺，為世界最高峰。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["K2", "干城章嘉峰", "富士山", "聖母峰"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "聖母峰",
+      "aliases": ["埃佛勒斯峰", "珠穆朗瑪峰"],
+      "negatives": ["K2", "干城章嘉峰", "富士山"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-003",
+    "factFamily": "geo-largest-country",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "面積最大的國家是哪一國？",
+    "explanation": "俄羅斯是世界面積最大的國家。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：聯合國統計資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["加拿大", "中國", "美國", "俄羅斯"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "俄羅斯",
+      "aliases": ["俄國"],
+      "negatives": ["加拿大", "中國", "美國"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-004",
+    "factFamily": "geo-australia-capital",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "澳洲的首都是哪一座城市？",
+    "explanation": "澳洲首都是坎培拉，不是雪梨。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["坎培拉", "雪梨", "墨爾本", "布里斯本"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "坎培拉",
+      "aliases": ["堪培拉"],
+      "negatives": ["雪梨", "墨爾本", "布里斯本"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-005",
+    "factFamily": "geo-canada-capital",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "加拿大的首都是哪一座城市？",
+    "explanation": "加拿大首都是渥太華。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["多倫多", "渥太華", "溫哥華", "蒙特婁"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "渥太華",
+      "aliases": [],
+      "negatives": ["多倫多", "溫哥華", "蒙特婁"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-006",
+    "factFamily": "geo-brazil-capital",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "巴西的首都是哪一座城市？",
+    "explanation": "巴西自 1960 年起以巴西利亞為首都。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["里約熱內盧", "巴西利亞", "聖保羅", "薩爾瓦多"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "巴西利亞",
+      "aliases": [],
+      "negatives": ["里約熱內盧", "聖保羅", "薩爾瓦多"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-007",
+    "factFamily": "geo-longest-river",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "一般認為世界最長的河流是哪一條？",
+    "explanation": "尼羅河一般被認為是最長河流，但與亞馬遜河的排名仍有爭議。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["亞馬遜河", "長江", "尼羅河", "密西西比河"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "尼羅河",
+      "aliases": [],
+      "negatives": ["亞馬遜河", "長江", "密西西比河"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-008",
+    "factFamily": "geo-largest-desert-hot",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "世界上面積最大的熱帶沙漠是哪一個？",
+    "explanation": "若含寒漠，南極洲面積更大；熱帶沙漠中以撒哈拉最大。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["戈壁沙漠", "阿拉伯沙漠", "撒哈拉沙漠", "卡拉哈里沙漠"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "撒哈拉沙漠",
+      "aliases": ["撒哈拉"],
+      "negatives": ["戈壁沙漠", "阿拉伯沙漠", "卡拉哈里沙漠"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-009",
+    "factFamily": "geo-continent-count",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "依常見的七大洲分法，面積最小的是哪一洲？",
+    "explanation": "七大洲中以大洋洲（澳洲）面積最小。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["歐洲", "大洋洲", "南極洲", "南美洲"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "大洋洲",
+      "aliases": ["澳洲"],
+      "negatives": ["歐洲", "南極洲", "南美洲"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-010",
+    "factFamily": "geo-deepest-trench",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "地球海洋最深處位於哪一條海溝？",
+    "explanation": "馬里亞納海溝的挑戰者深淵約深 11,000 公尺。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["爪哇海溝", "波多黎各海溝", "日本海溝", "馬里亞納海溝"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "馬里亞納海溝",
+      "aliases": [],
+      "negatives": ["爪哇海溝", "波多黎各海溝", "日本海溝"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-011",
+    "factFamily": "geo-largest-lake-fresh",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "北美五大湖中面積最大的是哪一個？",
+    "explanation": "蘇必略湖是五大湖中面積最大者。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["休倫湖", "密西根湖", "伊利湖", "蘇必略湖"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "蘇必略湖",
+      "aliases": ["蘇必利爾湖"],
+      "negatives": ["休倫湖", "密西根湖", "伊利湖"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-012",
+    "factFamily": "geo-landlocked-bolivia",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "下列哪一個南美洲國家沒有海岸線？",
+    "explanation": "南美洲的內陸國為玻利維亞與巴拉圭。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["秘魯", "玻利維亞", "智利", "厄瓜多"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "玻利維亞",
+      "aliases": [],
+      "negatives": ["秘魯", "智利", "厄瓜多"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-013",
+    "factFamily": "geo-equator-country",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "國名在西班牙文中意為「赤道」的國家是哪一國？",
+    "explanation": "厄瓜多國名來自西班牙文 Ecuador，意為赤道。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["厄瓜多", "哥倫比亞", "秘魯", "委內瑞拉"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "厄瓜多",
+      "aliases": ["厄瓜多爾"],
+      "negatives": ["哥倫比亞", "秘魯", "委內瑞拉"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-014",
+    "factFamily": "geo-taiwan-highest",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "台灣最高的山是哪一座？",
+    "explanation": "玉山主峰海拔約 3,952 公尺。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：內政部國土測繪中心"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["雪山", "玉山", "合歡山", "阿里山"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "玉山",
+      "aliases": [],
+      "negatives": ["雪山", "合歡山", "阿里山"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-015",
+    "factFamily": "geo-taiwan-longest-river",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "台灣最長的河川是哪一條？",
+    "explanation": "濁水溪是台灣最長的河川。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：經濟部水利署"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["濁水溪", "淡水河", "高屏溪", "大甲溪"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "濁水溪",
+      "aliases": [],
+      "negatives": ["淡水河", "高屏溪", "大甲溪"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-016",
+    "factFamily": "geo-taiwan-largest-lake",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "台灣最大的天然湖泊是哪一個？",
+    "explanation": "日月潭是台灣最大的天然湖泊（已有人工擴大）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：交通部觀光署"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["日月潭", "澄清湖", "鯉魚潭", "翠峰湖"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "日月潭",
+      "aliases": [],
+      "negatives": ["澄清湖", "鯉魚潭", "翠峰湖"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-017",
+    "factFamily": "geo-tropic-cancer-tw",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "北迴歸線標誌位於台灣哪兩個縣市的範圍內？",
+    "explanation": "北迴歸線經過嘉義與花蓮，兩地都設有標誌。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：內政部"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["嘉義縣與花蓮縣", "台南市與台東縣", "雲林縣與宜蘭縣", "南投縣與屏東縣"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "嘉義縣與花蓮縣",
+      "aliases": ["嘉義與花蓮"],
+      "negatives": ["台南市與台東縣", "雲林縣與宜蘭縣", "南投縣與屏東縣"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-018",
+    "factFamily": "geo-smallest-country",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "世界上面積最小的國家是哪一國？",
+    "explanation": "梵蒂岡面積約 0.44 平方公里。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：外交部國家簡介"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["摩納哥", "諾魯", "梵蒂岡", "聖馬利諾"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "梵蒂岡",
+      "aliases": ["教廷"],
+      "negatives": ["摩納哥", "諾魯", "聖馬利諾"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-019",
+    "factFamily": "geo-largest-island",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "世界上面積最大的島嶼是哪一座？",
+    "explanation": "澳洲一般被視為大陸，因此最大島嶼為格陵蘭。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["婆羅洲", "馬達加斯加", "新幾內亞島", "格陵蘭"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "格陵蘭",
+      "aliases": ["格陵蘭島"],
+      "negatives": ["婆羅洲", "馬達加斯加", "新幾內亞島"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-020",
+    "factFamily": "geo-strait-gibraltar",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "連接地中海與大西洋的海峽是哪一個？",
+    "explanation": "直布羅陀海峽分隔歐洲與非洲。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國家地理資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["博斯普魯斯海峽", "直布羅陀海峽", "麻六甲海峽", "英吉利海峽"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "直布羅陀海峽",
+      "aliases": ["直布羅陀"],
+      "negatives": ["博斯普魯斯海峽", "麻六甲海峽", "英吉利海峽"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]
