@@ -51,6 +51,7 @@ not listed, or listed but read. Editing these keys in Directus changes nothing u
 | KI-CFG-10 | `text.hints.*` (first-character hint)         | Only the category label and length hint exist.                                                                                                                          |
 | KI-CFG-11 | `flags.customRedeem`                          | **Must stay unread** (invariant 8: no custom-code route).                                                                                                               |
 | KI-CFG-12 | `presentation.soundAssetIds`                  | No sound assets (KI-UX-04).                                                                                                                                             |
+| KI-CFG-13 | `flags.categorySurvival`                      | Category Survival (逛三園) engine exists, but rooms do not offer the mode yet; keep the flag off.                                                                       |
 
 ## CMS, content and infrastructure
 

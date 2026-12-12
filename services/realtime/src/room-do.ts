@@ -9,6 +9,8 @@
  * - Lock changes (activity-lock state machine on the API) are kept in a durable outbox and flushed in order; the
  *   settlement is sent only after the outbox is empty, so it can complete the locks it ends.
  * - Settlement is retried from the alarm until the API acknowledges it (idempotent by match_id + summary hash).
+ * - Friend-room shared entry (Owner policy P3): reservations and releases go through a second durable outbox, in
+ *   order, keyed by the reservation id this DO generates, so a retry is a replay and a refund happens once.
  * - Connection tickets are single-use (TicketGuard) and refused after the player left or was removed.
  * - An ended room (FINISHED / ABORTED) keeps its state only while it is useful: final snapshots for players who
  *   reconnect, and the retries above. PURGE_AFTER_MS after it ended, with nothing left to retry, the state is deleted
@@ -33,12 +35,16 @@ interface Persisted {
   state: core.RoomState;
   pendingSettlement: boolean;
   lockOutbox?: (core.LockChange & { eventId?: string })[];
+  /** shared-entry reservations and releases for the API, sent in order (a release always follows its reserve) */
+  entryOutbox?: (EntryEffect & { id: string })[];
   pendingPlan?: Extract<core.Effect, { kind: 'REQUEST_PLAN' }>;
   pendingRoomStatus?: Extract<core.Effect, { kind: 'ROOM_STATUS' }>['status'];
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
   terminalAt?: number;
 }
+
+type EntryEffect = Extract<core.Effect, { kind: 'ENTRY_RESERVE' | 'ENTRY_RELEASE' }>;
 
 interface Attachment {
   userId: string;
@@ -61,6 +67,7 @@ export class RoomDO implements DurableObject {
   private data: Persisted | null = null;
   private readonly guard: TicketGuard;
   private queue: Promise<unknown> = Promise.resolve();
+  private flushingEntries = false;
 
   constructor(
     private readonly ctx: DurableObjectState,
@@ -238,6 +245,8 @@ export class RoomDO implements DurableObject {
         }
         case 'READY':
           return await this.apply((_cfg, s) => core.setReady(s, userId, msg.payload.ready));
+        case 'ENTRY_CLAIM':
+          return await this.apply((_cfg, s) => core.claimEntry(s, userId, msg.payload.quoteId, crypto.randomUUID()));
         case 'START':
           return await this.apply((cfg, s) => core.start(cfg, s, userId, crypto.randomUUID(), now));
         case 'ANSWER':
@@ -336,6 +345,10 @@ export class RoomDO implements DurableObject {
       .flatMap((e) => (e.kind === 'LOCKS' ? e.changes : []))
       .map((change) => ({ ...change, eventId: crypto.randomUUID() }));
     if (lockChanges.length) next.lockOutbox = [...(next.lockOutbox ?? []), ...lockChanges];
+    const entryEffects = r.effects
+      .filter((e): e is EntryEffect => e.kind === 'ENTRY_RESERVE' || e.kind === 'ENTRY_RELEASE')
+      .map((e) => ({ ...e, id: crypto.randomUUID() }));
+    if (entryEffects.length) next.entryOutbox = [...(next.entryOutbox ?? []), ...entryEffects];
     if (r.effects.some((e) => e.kind === 'SETTLE')) next.pendingSettlement = true;
     next.pendingPlan =
       next.state.phase === 'WAITING'
@@ -361,6 +374,14 @@ export class RoomDO implements DurableObject {
     ) {
       await this.flushLocks(cfg);
       if (this.data!.pendingRoomStatus) await this.syncRoomStatus(cfg);
+    }
+    if (fromAlarm || entryEffects.length) await this.flushEntries(cfg);
+    if (
+      fromAlarm ||
+      status ||
+      lockChanges.length ||
+      r.effects.some((e) => e.kind === 'SETTLE' || e.kind === 'REQUEST_PLAN')
+    ) {
       if (this.data!.pendingSettlement) await this.settle(cfg);
       if (this.data!.pendingPlan) await this.requestPlan(this.data!.pendingPlan);
     }
@@ -466,6 +487,60 @@ export class RoomDO implements DurableObject {
     await this.save(cfg, { ...d, lockOutbox: d.lockOutbox!.slice(batch.length) });
   }
 
+  /**
+   * Sends shared-entry reservations and releases in order. A refused reservation (4xx) reopens the entry; a refused
+   * release is logged and dropped (nothing more can be done from here). Network or 5xx errors stop the flush, and the
+   * alarm retries; the API treats a repeated reservation id as a replay, so nothing is charged or refunded twice.
+   */
+  private async flushEntries(cfg: GameConfig) {
+    if (this.flushingEntries) return;
+    this.flushingEntries = true;
+    try {
+      for (;;) {
+        const item = this.data?.entryOutbox?.[0];
+        if (!item) return;
+        let refused: ApiCallError | null = null;
+        try {
+          if (item.kind === 'ENTRY_RESERVE')
+            await apiCall(this.env, 'POST', '/internal/room-entries/reserve', {
+              roomId: this.data!.state.roomId,
+              userId: item.userId,
+              quoteId: item.quoteId,
+              reservationId: item.reservationId,
+            });
+          else
+            await apiCall(this.env, 'POST', '/internal/room-entries/release', {
+              userId: item.userId,
+              reservationId: item.reservationId,
+              reason: item.reason,
+            });
+        } catch (err) {
+          if (err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429) refused = err;
+          else {
+            console.error(
+              JSON.stringify({ level: 'error', msg: 'room entry call failed', kind: item.kind, message: String(err) }),
+            );
+            return;
+          }
+        }
+        if (item.kind === 'ENTRY_RESERVE')
+          await this.apply((_c, st) =>
+            refused
+              ? core.entryRejected(st, item.reservationId, refused.code ?? 'ENTRY_REFUSED', refused.message)
+              : core.entryReserved(st, item.reservationId),
+          );
+        else if (refused)
+          console.error(
+            JSON.stringify({ level: 'error', msg: 'room entry release refused', code: refused.code, id: item.id }),
+          );
+        const d = this.data!;
+        await this.save(cfg, { ...d, entryOutbox: (d.entryOutbox ?? []).filter((e) => e.id !== item.id) });
+      }
+    } finally {
+      this.flushingEntries = false;
+    }
+  }
+
   private async settle(cfg: GameConfig) {
     const data = this.data!;
     const st = data.state;
@@ -498,5 +573,11 @@ export class RoomDO implements DurableObject {
 }
 
 function retriesPending(d: Persisted): boolean {
-  return !!(d.pendingPlan || d.pendingRoomStatus || d.pendingSettlement || d.lockOutbox?.length);
+  return !!(
+    d.pendingPlan ||
+    d.pendingRoomStatus ||
+    d.pendingSettlement ||
+    d.lockOutbox?.length ||
+    d.entryOutbox?.length
+  );
 }

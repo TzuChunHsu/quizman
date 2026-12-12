@@ -6,11 +6,11 @@ Numbers are the defaults in `packages/shared/src/config/schema.ts`; every key is
 
 ## Currencies and balances
 
-| Balance      | Earned from                                                                     | Spent on                                    | Notes                                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Coins        | play rewards, chests, milestones                                                | shop items, play-credit exchange            | not purchasable                                                                                                                                       |
-| Gems         | in-app purchase (RevenueCat consumables)                                        | revive, premium items, play-credit exchange | refund debt applies                                                                                                                                   |
-| Play credits | 20 at start, regen 1 / 30 min up to 10, +3 per level up, rewards, exchange, ads | entry to Classic/Topic/Daily (1 each)       | Rooms, Ranked, Tutorial cost 0; earned/exchanged credits go to a separate reserve (max 50); `credit-v2` since 2026Q4 (v1 was 5 free, 1/h, reserve 20) |
+| Balance      | Earned from                                                                     | Spent on                                    | Notes                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coins        | play rewards, chests, milestones                                                | shop items, play-credit exchange            | not purchasable                                                                                                                                                                                                                                                                                         |
+| Gems         | in-app purchase (RevenueCat consumables)                                        | revive, premium items, play-credit exchange | refund debt applies                                                                                                                                                                                                                                                                                     |
+| Play credits | 20 at start, regen 1 / 30 min up to 10, +3 per level up, rewards, exchange, ads | entry to Classic/Topic/Daily (1 each)       | Ranked and Tutorial cost 0; friend rooms cost 0 unless `flags.roomSharedEntry` is on, when one player covers one Topic entry for the whole room (see "Friend-room shared entry"); earned/exchanged credits go to a separate reserve (max 50); `credit-v2` since 2026Q4 (v1 was 5 free, 1/h, reserve 20) |
 
 All amounts are integers. Every change is one `economy.ledger` row (append-only, unique
 `(user, currency, source_type, source_id, component_id)`), written in the same transaction as the wallet row update
@@ -93,3 +93,21 @@ Full rules: [ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md) and [MONETIZATI
   **streak breaker** +20 coins (`STREAK_BREAKER`).
 - **Deploy safety**: without migration 0033 these routes answer `FEATURE_UNAVAILABLE`; every flag can be turned off in
   Directus.
+
+## Friend-room shared entry (Owner policy P3, flag `roomSharedEntry`, default off)
+
+- One eligible player in the lobby covers one entry for the whole room. Price and resource are the Topic Challenge
+  entry (`credits.entryCost.TOPIC`, play credits); there is no new currency. The host is never charged
+  automatically: a player asks for a quote (`POST /v1/rooms/:roomId/entry-quotes`) and then sends `ENTRY_CLAIM`
+  with `consent: true`.
+- The credit is taken when the room reserves it, not when the match starts: the room's Durable Object generates a
+  reservation id, and the API writes `economy.entry_spends` keyed by it (`run_id` = reservation id) and marks the
+  quote used in the same transaction. A repeated reservation id is a replay, so nothing is charged twice.
+- The charge stays once the match has started (the plan loaded). Before that, a release refunds it to the original
+  lots exactly once (`refundEntry`, ledger `ENTRY_REFUND`, reason `ROOM_CANCELLED`, `ROOM_PAYER_LEFT`,
+  `ROOM_START_FAILED` or `ROOM_EXPIRED`). Leaving a started match never refunds.
+- A room plays one match, so a rematch is a new room and needs a new payer.
+- Guests follow `GUEST_POLICY` exactly as for a Topic Challenge entry. Ranked is unchanged.
+- No new table or migration: it reuses `economy.entry_quotes` (mode `FRIEND_ROOM`) and `economy.entry_spends`, so
+  it runs on the production schema. Solo runs refuse a `FRIEND_ROOM` quote.
+- Rewards for room games are not changed by this; any new room reward stays a draft for the Owner.
