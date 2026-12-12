@@ -1,0 +1,107 @@
+{
+  "environment": "local PostgreSQL 16 via wire proxy, API app in-process (not Workers, not Hyperdrive, not Supabase)",
+  "rttMs": 2,
+  "exposures": 1015000,
+  "releaseVariants": 2880,
+  "seedSeconds": 10,
+  "perQuestion": {
+    "MULTIPLE_CHOICE": {
+      "roundTrips": 20.3,
+      "kbFromDb": 8.02
+    },
+    "TEXT_ENTRY": {
+      "roundTrips": 20,
+      "kbFromDb": 7.99
+    }
+  },
+  "ops": [
+    {
+      "op": "entryQuote",
+      "n": 8,
+      "roundTripsAvg": 15.9,
+      "roundTripsMax": 22,
+      "statementsAvg": 15.9,
+      "kbFromDbAvg": 3.03,
+      "kbFromDbMax": 3.88,
+      "msP50": 77.3,
+      "msP95": 116.2
+    },
+    {
+      "op": "createRun:CLASSIC",
+      "n": 3,
+      "roundTripsAvg": 26,
+      "roundTripsMax": 26,
+      "statementsAvg": 26,
+      "kbFromDbAvg": 190.74,
+      "kbFromDbMax": 279.47,
+      "msP50": 158.2,
+      "msP95": 182.7
+    },
+    {
+      "op": "openNext:MULTIPLE_CHOICE",
+      "n": 100,
+      "roundTripsAvg": 7.8,
+      "roundTripsMax": 16,
+      "statementsAvg": 7.8,
+      "kbFromDbAvg": 4.25,
+      "kbFromDbMax": 16.25,
+      "msP50": 35.1,
+      "msP95": 80.2
+    },
+    {
+      "op": "submitAnswer:MULTIPLE_CHOICE",
+      "n": 100,
+      "roundTripsAvg": 12.5,
+      "roundTripsMax": 59,
+      "statementsAvg": 12.5,
+      "kbFromDbAvg": 3.76,
+      "kbFromDbMax": 8.88,
+      "msP50": 46.3,
+      "msP95": 167.1
+    },
+    {
+      "op": "finish",
+      "n": 3,
+      "roundTripsAvg": 25,
+      "roundTripsMax": 25,
+      "statementsAvg": 25,
+      "kbFromDbAvg": 4.99,
+      "kbFromDbMax": 5,
+      "msP50": 131.8,
+      "msP95": 135.4
+    },
+    {
+      "op": "openNext:TEXT_ENTRY",
+      "n": 40,
+      "roundTripsAvg": 7.9,
+      "roundTripsMax": 15,
+      "statementsAvg": 7.9,
+      "kbFromDbAvg": 4.26,
+      "kbFromDbMax": 14.37,
+      "msP50": 34.4,
+      "msP95": 74.4
+    },
+    {
+      "op": "submitAnswer:TEXT_ENTRY",
+      "n": 40,
+      "roundTripsAvg": 12.1,
+      "roundTripsMax": 59,
+      "statementsAvg": 12.1,
+      "kbFromDbAvg": 3.73,
+      "kbFromDbMax": 8.84,
+      "msP50": 45.5,
+      "msP95": 151.6
+    },
+    {
+      "op": "createRun:TOPIC",
+      "n": 5,
+      "roundTripsAvg": 25.2,
+      "roundTripsMax": 27,
+      "statementsAvg": 25.2,
+      "kbFromDbAvg": 19.25,
+      "kbFromDbMax": 32.57,
+      "msP50": 131.5,
+      "msP95": 180.9
+    }
+  ]
+}

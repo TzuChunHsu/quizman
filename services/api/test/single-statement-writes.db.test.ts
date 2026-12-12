@@ -156,7 +156,7 @@ describe('recordStats', () => {
 
 describe('packed planning records', () => {
   it('decodes ids and times packed by PostgreSQL exactly', async () => {
-    const { packedForTests: p } = await import('../src/services/solo-hot');
+    const p = await import('../src/lib/packed');
     const ids = Array.from({ length: 7 }, () => [uid(), uid()] as const);
     const times = ids.map((_, i) => 1_765_000_000_000 + i * 12_345);
     const [r] = await h.admin<{ plan: string; exp: string }[]>`
@@ -169,5 +169,50 @@ describe('packed planning records', () => {
       ids.map((i, n) => [i[0], i[1], times[n]]),
     );
     expect(p.unpackBase64('', 40)).toEqual([]);
+  });
+});
+
+describe('packed candidate pool read', () => {
+  it('returns the same rows and values as reading the columns', async () => {
+    const { publishSynthetic } = await import('./helpers');
+    const { poolRows, clearPoolCache } = await import('../src/services/plans');
+    await publishSynthetic(h, { releaseId: 'r-pack-1', seq: 1 });
+    const [some] = await h.admin<{ locale: string; region: string }[]>`
+      SELECT locale, region FROM content.release_variants WHERE release_id = 'r-pack-1' LIMIT 1`;
+    // make the edge values appear: no review date, a validity window on each side, volatile rows
+    await h.admin`
+      UPDATE content.release_variants SET
+        verified_at = CASE WHEN ascii(variant_id::text) % 5 = 0 THEN NULL ELSE verified_at END,
+        valid_from = CASE WHEN ascii(variant_id::text) % 7 = 1 THEN timestamptz '2026-12-01T00:00:00.123456Z' END,
+        valid_to = CASE WHEN ascii(variant_id::text) % 7 = 2 THEN timestamptz '2027-01-01T00:00:00Z' END,
+        volatile = ascii(variant_id::text) % 3 = 0
+      WHERE release_id = 'r-pack-1'`;
+    for (const answerMode of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const) {
+      clearPoolCache();
+      const f = { releaseId: 'r-pack-1', answerMode, locale: some!.locale, region: some!.region };
+      const got = await poolRows(h.api, f);
+      const want = await h.admin<Record<string, unknown>[]>`
+        SELECT DISTINCT question_id, variant_id, fact_family_id, difficulty, category, valid_from, valid_to, verified_at, volatile
+        FROM content.release_variants
+        WHERE release_id = 'r-pack-1' AND answer_mode = ${answerMode} AND locale = ${f.locale} AND region = ${f.region}
+        ORDER BY variant_id`;
+      const ms = (d: unknown) => (d === null ? null : (d as Date).getTime());
+      expect(got.length).toBeGreaterThan(0);
+      expect(got).toEqual(
+        want.map((r) => ({
+          questionId: r.question_id,
+          variantId: r.variant_id,
+          factFamilyId: r.fact_family_id,
+          difficulty: r.difficulty,
+          category: r.category,
+          validFrom: ms(r.valid_from),
+          validTo: ms(r.valid_to),
+          verifiedAt: ms(r.verified_at),
+          volatile: r.volatile,
+        })),
+      );
+      expect(got.some((r) => r.verifiedAt === null) && got.some((r) => r.validFrom !== null)).toBe(true);
+    }
+    clearPoolCache();
   });
 });

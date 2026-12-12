@@ -52,6 +52,7 @@ import {
   type VariantRow,
 } from './variant-cache';
 import { rememberSnapshot, snapshotOf } from './run-snapshots';
+import { int64At, unpackBase64, uuidAt } from '../lib/packed';
 
 export { clearRunSnapshots } from './run-snapshots';
 
@@ -298,47 +299,6 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
 }
 
 // ------------------------------------------------------------------ open with planning (classic, new level)
-
-/**
- * The planning read sends ids as fixed-size binary records, base64 encoded and concatenated (PostgreSQL's encode()
- * pads each record, so every record is a whole number of 4-character groups): 16-byte uuids and an 8-byte big-endian
- * epoch-millisecond value, about 40% of the bytes of the same values as JSON text.
- */
-function unpackBase64(packed: string, recordBytes: number): Uint8Array[] {
-  const text = packed.replace(/\s+/g, '');
-  const chunk = Math.ceil(recordBytes / 3) * 4;
-  const out: Uint8Array[] = [];
-  for (let i = 0; i < text.length; i += chunk) {
-    const bin = atob(text.slice(i, i + chunk));
-    const b = new Uint8Array(bin.length);
-    for (let j = 0; j < bin.length; j++) b[j] = bin.charCodeAt(j);
-    if (b.length !== recordBytes) throw new Error('bad packed record');
-    out.push(b);
-  }
-  return out;
-}
-
-const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
-
-function uuidAt(b: Uint8Array, o: number): string {
-  let s = '';
-  for (let i = 0; i < 16; i++) {
-    if (i === 4 || i === 6 || i === 8 || i === 10) s += '-';
-    s += HEX[b[o + i]!];
-  }
-  return s;
-}
-
-function int64At(b: Uint8Array, o: number): number {
-  let hi = 0;
-  let lo = 0;
-  for (let i = 0; i < 4; i++) hi = hi * 256 + b[o + i]!;
-  for (let i = 4; i < 8; i++) lo = lo * 256 + b[o + i]!;
-  return hi * 4294967296 + lo;
-}
-
-/** @internal exported for tests */
-export const packedForTests = { unpackBase64, uuidAt, int64At };
 
 /**
  * openNext's planning branch for a classic run whose next question is not planned yet (the first question of a new

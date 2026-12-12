@@ -19,45 +19,22 @@ architecture. Owner-only steps go to `docs/OWNER_FINAL_CHECKLIST.md`.
 | ------- | -------------------------------- | ------------- | --------------------------------------------------------------------------------- |
 | 1       | Full scan, single execution list | DONE          | #12 ⊇ #11 ⊇ #10 ⊇ main; baseline gates green on 2535dc5 (DB tests 36 files / 271) |
 | 2       | Integrate #10/#11/#12            | DONE (branch) | 0032 kept, LiveOps is 0033 (done in #12); PR not opened yet                       |
-| 5       | DB query optimization            | IN PROGRESS   | solo hot path: see below                                                          |
+| 5       | DB query optimization            | DONE (local)  | see below; real-cloud latency not measured (needs Owner-approved test account)    |
 | 4, 6–19 |                                  | NOT STARTED   |                                                                                   |
 
 ## §5 DB query optimization
 
-Bench: `pnpm --filter @ka/api bench:solo` (local PostgreSQL 16 through a wire proxy that counts round trips and bytes
-by message type; `BENCH_TRACE=1` logs each statement with its bytes). Same seed, same 1,015,000 exposures, 2,880 release
-variants, before and after.
+Write-up with before/after tables: `docs/PERFORMANCE_BENCHMARK.md` §9 (raw output in `docs/benchmarks/`).
 
-| Measure                                                                         | Before (2535dc5)    | After (v6)                               |
-| ------------------------------------------------------------------------------- | ------------------- | ---------------------------------------- |
-| Per question, multiple choice, average incl. level changes, revives, settlement | 20.3 RT, 8.02 KB    | 6.9 RT, 2.82 KB                          |
-| Per question, common case (open + answer)                                       | 20 RT, about 8 KB   | 4 RT, 1.43 KB                            |
-| openNext (avg; 90% at 2 RT, 10% plan a level at 3 RT)                           | 7.8 RT              | 2.1 RT, 0.75 KB common                   |
-| submitAnswer (avg; 89% at 2 RT; checkpoints 22 RT, settlement 52 RT)            | 12.5 RT             | 4.8 RT, 0.68 KB common                   |
-| createRun CLASSIC, cold isolate                                                 | 26 RT, 190.7 KB avg | unchanged so far (pool read 270 KB cold) |
+| Measure (BENCH_RTT_MS=2, same seed)      | Before (2535dc5)  | After                          |
+| ---------------------------------------- | ----------------- | ------------------------------ |
+| Per question MC, average incl. slow path | 20.3 RT, 8.02 KB  | 5.8 RT, 2.32 KB                |
+| Per question, common case                | about 20 RT, 8 KB | 4 RT, 1.43 KB (MC) / 1.30 (TE) |
+| createRun CLASSIC cold / average         | 278 / 190.7 KB    | 134 / 93.9 KB                  |
 
-Done:
-
-- `services/solo-hot.ts`: open and answer in one packed read plus one revision-guarded write statement; everything
-  else falls back to the locked path in `services/solo.ts`, unchanged.
-- Auth middleware skips the profile read on the two hot routes; the hot read checks ban/deletion itself.
-- Active pointer and kill switches read inside the open's single read; maintenance still blocks opening.
-- Answer rate limit counted inside the answer's read (same table, key, window and limit).
-- Per-isolate run snapshot: the run row is not sent back when this isolate holds it at the same revision.
-
-- Level clear without a checkpoint (XP once-counter, daily cap counter, profile) folded into the answer's write, guarded
-  so any mismatch rolls the whole statement back and falls back to the locked path.
-- New-level planning on open: plan computed from prior plans, exposure and revoked ids read in the open's single read;
-  plan rows, exposure and the open written in one statement.
-- `readCounter` and the XP once-claim are single statements; `insertPlan` is one CTE.
-
-Next:
-
-1. Checkpoint level clear (22 RT) on the locked path.
-2. createRun CLASSIC cold pool read (270 KB): compact encoding.
-3. Revive offer (27 RT) and settlement (57 RT).
-4. Hot-path equivalence DB tests (concurrency fallback, rate limit, ban, maintenance, timeout fallback).
-5. Before/After write-up in `docs/PERFORMANCE_BENCHMARK.md`.
+Owner targets: common case meets 3–5 RT and < 2 KB; the all-paths average is slightly above (5.5–5.8 RT, 2.2–2.3
+KB) because of level planning, checkpoint chests and settlement. Remaining: wallet/靈感/XP writes in checkpoint and
+settlement, createRun 22 RT (see §9.4 of the benchmark doc).
 
 ## Not verified in real environments (from earlier tasks)
 

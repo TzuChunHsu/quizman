@@ -16,7 +16,7 @@ Summary: 276 keys in 24 groups; 261 statically read; 15 not read (known gaps). S
 |---|---|---|---|---|---|---|---|
 | `global.locales` | `["zh-TW"]` | array len 1…∞ of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
 | `global.regions` | `["TW"]` | array len 1…∞ of TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
-| `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: ads.ts, club.ts, credits.ts, profiles.ts +3 | READ |
+| `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: ads.ts, club.ts, credits.ts, profiles.ts +4 | READ |
 | `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
 | `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
 | `global.modeEnabled.ROOM` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
@@ -130,9 +130,9 @@ Summary: 276 keys in 24 groups; 261 statically read; 15 not read (known gaps). S
 | `matchmaking.acceptWindowMs` | `10000` | integer 5000…30000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: matchmaker-do.ts, room-core.ts | READ |
 | `ranked.timezone` | `"Asia/Taipei"` | string | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts | READ |
 | `ranked.schedule.MULTIPLE_CHOICE.alwaysOpen` | `true` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
-| `ranked.schedule.MULTIPLE_CHOICE.windows` | `[]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
+| `ranked.schedule.MULTIPLE_CHOICE.windows` | `[]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, plans.ts, remote-config.logic.ts | READ |
 | `ranked.schedule.TEXT_ENTRY.alwaysOpen` | `false` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
-| `ranked.schedule.TEXT_ENTRY.windows` | `[{"start":"20:00","end":"23:00"}]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
+| `ranked.schedule.TEXT_ENTRY.windows` | `[{"start":"20:00","end":"23:00"}]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, plans.ts, remote-config.logic.ts | READ |
 | `ranked.categoryWeights.life` | `20` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
 | `ranked.categoryWeights.geography` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
 | `ranked.categoryWeights.science` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, releases.ts | READ |
@@ -260,7 +260,7 @@ Summary: 276 keys in 24 groups; 261 statically read; 15 not read (known gaps). S
 | `flags.clubPass` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, ads.ts, club.ts, credits.ts +5 | READ |
 | `flags.starterPack` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, iap.ts | READ |
 | `flags.weeklySupply` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, index.tsx, liveops.tsx | READ |
-| `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, index.tsx, [runId].tsx, liveops.tsx +1 | READ |
+| `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, solo.ts, index.tsx, [runId].tsx +2 | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | — | NOT READ (KI-CFG-11) |
 | `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
 | `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |

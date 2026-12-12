@@ -3,6 +3,7 @@
  * Candidates come from the immutable release pool index; revoked questions and disabled tiers are excluded.
  * Plans are stored server-side; clients only ever see the current question.
  */
+import { int16At, int64At, unpackBase64, uuidAt } from '../lib/packed';
 import type { AnySql } from '@ka/db';
 import {
   CLASSIC_ADJACENT_FALLBACK,
@@ -79,7 +80,7 @@ function poolKey(f: PoolFilter) {
   ]);
 }
 
-async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
+export async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
   const key = poolKey(f);
   const hit = poolCache.get(key);
   if (hit) {
@@ -88,40 +89,60 @@ async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
     poolCache.set(key, hit);
     return hit;
   }
-  const rows = await sql<
-    {
-      question_id: string;
-      variant_id: string;
-      fact_family_id: string;
-      difficulty: Difficulty;
-      category: string;
-      valid_from: Date | null;
-      valid_to: Date | null;
-      verified_at: Date | null;
-      volatile: boolean;
-    }[]
+  // One row back, not one per variant: each variant is a 62-byte binary record (three uuids, difficulty and category
+  // as indexes into a dictionary, the volatile flag, verified_at in epoch ms or -1), base64 packed; the rare validity
+  // windows come as a short sparse list. Same rows and values as the column-per-field read it replaces, about a third
+  // of the bytes (docs/PERFORMANCE_BENCHMARK.md §solo, cold Classic start).
+  const [packed] = await sql<
+    { dict: string[] | null; recs: string; windows: [number, number | null, number | null][] }[]
   >`
-    SELECT DISTINCT rv.question_id, rv.variant_id, rv.fact_family_id, rv.difficulty, rv.category,
-           rv.valid_from, rv.valid_to, rv.verified_at, rv.volatile
-    FROM content.release_variants rv
-    ${f.topicIds ? sql`JOIN content.release_topic_variants tv ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id AND tv.topic_id = ANY(${f.topicIds}::uuid[])` : sql``}
-    WHERE rv.release_id = ${f.releaseId}
-      AND rv.answer_mode = ${f.answerMode}
-      AND rv.locale = ${f.locale} AND rv.region = ${f.region}
-      ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
-      ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
-      ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}`;
-  const out: PoolRow[] = rows.map((r) => ({
-    questionId: r.question_id,
-    variantId: r.variant_id,
-    factFamilyId: r.fact_family_id,
-    difficulty: r.difficulty,
-    category: r.category,
-    validFrom: r.valid_from?.getTime() ?? null,
-    validTo: r.valid_to?.getTime() ?? null,
-    verifiedAt: r.verified_at?.getTime() ?? null,
-    volatile: r.volatile,
-  }));
+    WITH p AS (
+      SELECT DISTINCT rv.question_id, rv.variant_id, rv.fact_family_id, rv.difficulty, rv.category,
+             rv.valid_from, rv.valid_to, rv.verified_at, rv.volatile
+      FROM content.release_variants rv
+      ${f.topicIds ? sql`JOIN content.release_topic_variants tv ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id AND tv.topic_id = ANY(${f.topicIds}::uuid[])` : sql``}
+      WHERE rv.release_id = ${f.releaseId}
+        AND rv.answer_mode = ${f.answerMode}
+        AND rv.locale = ${f.locale} AND rv.region = ${f.region}
+        ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
+        ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
+        ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
+    ), d AS (
+      SELECT array_agg(s ORDER BY s) AS a FROM (SELECT difficulty AS s FROM p UNION SELECT category FROM p) x
+    ), n AS (
+      SELECT p.*, row_number() OVER (ORDER BY p.variant_id) - 1 AS i FROM p
+    )
+    SELECT (SELECT a FROM d) AS dict,
+      coalesce((SELECT string_agg(encode(
+                 uuid_send(n.question_id) || uuid_send(n.variant_id) || uuid_send(n.fact_family_id)
+                 || int2send((array_position(d.a, n.difficulty) - 1)::int2)
+                 || int2send((array_position(d.a, n.category) - 1)::int2)
+                 || int2send((CASE WHEN n.volatile THEN 1 ELSE 0 END)::int2)
+                 || int8send(coalesce(floor(extract(epoch FROM n.verified_at) * 1000)::bigint, -1)), 'base64'), '' ORDER BY n.i)
+                FROM n, d), '') AS recs,
+      (SELECT coalesce(json_agg(json_build_array(n.i,
+                 floor(extract(epoch FROM n.valid_from) * 1000)::bigint,
+                 floor(extract(epoch FROM n.valid_to) * 1000)::bigint) ORDER BY n.i), '[]'::json)
+       FROM n WHERE n.valid_from IS NOT NULL OR n.valid_to IS NOT NULL) AS windows`;
+  const dict = packed?.dict ?? [];
+  const out: PoolRow[] = unpackBase64(packed?.recs ?? '', 62).map((b) => {
+    const verified = int64At(b, 54);
+    return {
+      questionId: uuidAt(b, 0),
+      variantId: uuidAt(b, 16),
+      factFamilyId: uuidAt(b, 32),
+      difficulty: dict[int16At(b, 48)] as Difficulty,
+      category: dict[int16At(b, 50)]!,
+      validFrom: null,
+      validTo: null,
+      verifiedAt: verified === -1 ? null : verified,
+      volatile: int16At(b, 52) === 1,
+    };
+  });
+  for (const [i, from, to] of packed?.windows ?? []) {
+    out[i]!.validFrom = from === null ? null : Number(from);
+    out[i]!.validTo = to === null ? null : Number(to);
+  }
   if (out.length <= POOL_CACHE_MAX_ROWS) {
     poolCache.set(key, out);
     poolCacheRows += out.length;
