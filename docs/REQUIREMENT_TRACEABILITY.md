@@ -19,7 +19,7 @@ abbreviated. Work status for planning is in [TASKS.md](TASKS.md); defects are in
 
 Totals (recounted by script 2026-12-12):
 
-- v1.5 rows and Owner addenda 2026-12-11 (177): PASS 33 · PARTIAL 103 · FAIL 2 · NOT IMPLEMENTED 38 · NOT VERIFIED 1.
+- v1.5 rows and Owner addenda 2026-12-11 (177): PASS 34 · PARTIAL 103 · FAIL 1 · NOT IMPLEMENTED 38 · NOT VERIFIED 1.
 - Owner spec 2026-12-12 rows (58): PASS 32 · PARTIAL 19 · OWNER ACTION REQUIRED 5 · FAIL 1 · NOT VERIFIED 1.
 
 Neither set is complete: PARTIAL rows still need staging, devices or Owner accounts, and FAIL rows are open defects.
@@ -128,14 +128,14 @@ Neither set is complete: PARTIAL rows still need staging, devices or Owner accou
 
 ## §14.1 T07 — IAP, account, compliance
 
-| ID     | P   | Requirement (short)                            | Status          | Evidence → gap                                                                                                  |
-| ------ | --- | ---------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
-| T07-01 | P0  | Store SKUs, RevenueCat mapping                 | NOT IMPLEMENTED | Accounts (placeholders in `app.json`)                                                                           |
-| T07-02 | P0  | Webhook auth, inbox, unique transaction        | PASS            | `economy.db` IAP test                                                                                           |
-| T07-03 | P0  | Pending/deferred/cancel, purchase status query | PARTIAL         | App polls balance → sandbox flows                                                                               |
-| T07-04 | P0  | Refunds incl. refund-before-purchase, debt     | FAIL            | Debt path tested; refund before purchase ignored (KI-REV-05, code review)                                       |
-| T07-05 | P0  | Delete account, external page, session revoke  | PARTIAL         | In-app deletion, tombstone → web deletion page, Supabase session revocation, typed-answer retention (KI-SEC-04) |
-| T07-06 | P0  | Privacy, terms, ratings, data safety           | NOT IMPLEMENTED | Legal/Owner                                                                                                     |
+| ID     | P   | Requirement (short)                            | Status          | Evidence → gap                                                                                                                                                            |
+| ------ | --- | ---------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T07-01 | P0  | Store SKUs, RevenueCat mapping                 | NOT IMPLEMENTED | Accounts (placeholders in `app.json`)                                                                                                                                     |
+| T07-02 | P0  | Webhook auth, inbox, unique transaction        | PASS            | `economy.db` IAP test                                                                                                                                                     |
+| T07-03 | P0  | Pending/deferred/cancel, purchase status query | PARTIAL         | App polls balance → sandbox flows                                                                                                                                         |
+| T07-04 | P0  | Refunds incl. refund-before-purchase, debt     | PASS            | `economy.db.test.ts` 'a refund that arrives first means the late purchase grants nothing' and the debt path (KI-REV-05 fix, migration 0011); real store sandbox in T07-07 |
+| T07-05 | P0  | Delete account, external page, session revoke  | PARTIAL         | In-app deletion, tombstone → web deletion page, Supabase session revocation, typed-answer retention (KI-SEC-04)                                                           |
+| T07-06 | P0  | Privacy, terms, ratings, data safety           | NOT IMPLEMENTED | Legal/Owner                                                                                                                                                               |
 
 ## §14.1 T08 — QA, security, performance, beta
 
