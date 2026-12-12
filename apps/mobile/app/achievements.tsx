@@ -20,9 +20,11 @@ import {
   toggleShowcase,
 } from '../src/lib/achievements.logic';
 import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 export default function AchievementsScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const qc = useQueryClient();
   const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
   const [category, setCategory] = useState<string | null>(null);
@@ -182,57 +184,59 @@ const RARITY_TONE: Record<AchievementView['rarity'], 'navy' | 'green' | 'red' | 
   legendary: 'gold',
 };
 
-const styles = StyleSheet.create({
-  shelf: {
-    backgroundColor: palette.wainscot,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.wainscotDeep,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    gap: space.sm,
-  },
-  shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  shelfTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.wainscotDeep },
-  shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.wainscotDeep },
-  slots: { flexDirection: 'row', justifyContent: 'space-around' },
-  slot: { flex: 1, alignItems: 'center', gap: 4 },
-  slotDisc: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: palette.wainscotDeep,
-  },
-  slotText: { color: palette.wainscotDeep, fontSize: font.caption, fontWeight: '700' },
-  shelfNote: { color: palette.wainscotDeep, fontSize: font.small },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  list: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    paddingHorizontal: space.md,
-  },
-  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'flex-start' },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
-  title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  desc: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5 },
-  meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-  pin: {
-    minWidth: 56,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: palette.navy,
-    gap: 2,
-    paddingHorizontal: space.xs,
-  },
-  pinOn: { backgroundColor: palette.navyFill },
-  pinText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    shelf: {
+      backgroundColor: palette.wainscot,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.wainscotDeep,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      gap: space.sm,
+    },
+    shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+    shelfTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.wainscotDeep },
+    shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.wainscotDeep },
+    slots: { flexDirection: 'row', justifyContent: 'space-around' },
+    slot: { flex: 1, alignItems: 'center', gap: 4 },
+    slotDisc: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: palette.wainscotDeep,
+    },
+    slotText: { color: palette.wainscotDeep, fontSize: font.caption, fontWeight: '700' },
+    shelfNote: { color: palette.wainscotDeep, fontSize: font.small },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    list: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      paddingHorizontal: space.md,
+    },
+    row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'flex-start' },
+    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
+    title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    desc: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5 },
+    meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    pin: {
+      minWidth: 56,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      borderColor: palette.navy,
+      gap: 2,
+      paddingHorizontal: space.xs,
+    },
+    pinOn: { backgroundColor: palette.navyFill },
+    pinText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
+  }),
+);

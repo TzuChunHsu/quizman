@@ -13,7 +13,7 @@ import { queueOpenNow, scheduleText } from '../../src/lib/remote-config.logic';
 import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 const TIER: Record<string, string> = {
   BRONZE: '銅',
@@ -43,6 +43,8 @@ function useMinute() {
 }
 
 export default function Battle() {
+  const palette = usePalette();
+  const styles = useStyles();
   const router = useRouter();
   const d = useDisplay((x) => x.display);
   const me = useSession((s) => s.me);
@@ -138,52 +140,54 @@ export default function Battle() {
   );
 }
 
-const styles = StyleSheet.create({
-  field: {
-    backgroundColor: palette.navyFill,
-    borderRadius: radius.lg,
-    padding: space.md,
-    gap: space.sm,
-    borderBottomWidth: lip.md,
-    borderBottomColor: palette.navyDeep,
-  },
-  fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  fieldTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  ratings: { flexDirection: 'row', gap: space.sm },
-  rating: {
-    flex: 1,
-    backgroundColor: palette.navyFill,
-    borderRadius: radius.md,
-    borderTopWidth: 3,
-    borderTopColor: palette.chalk,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-  },
-  ratingMode: { color: palette.chalk, fontSize: font.small, fontWeight: '800' },
-  ratingNum: {
-    color: palette.white,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.display - 6,
-    fontVariant: ['tabular-nums'],
-  },
-  ratingNote: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
-  fieldNote: { color: palette.navySoft, fontSize: font.small },
-  lane: {
-    flexDirection: 'row',
-    gap: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    paddingLeft: space.md + 6,
-    overflow: 'hidden',
-  },
-  laneBand: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 8 },
-  laneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  laneTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-  laneBody: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
-  laneTime: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  laneTimeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    field: {
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.lg,
+      padding: space.md,
+      gap: space.sm,
+      borderBottomWidth: lip.md,
+      borderBottomColor: palette.navyDeep,
+    },
+    fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    fieldTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    ratings: { flexDirection: 'row', gap: space.sm },
+    rating: {
+      flex: 1,
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.md,
+      borderTopWidth: 3,
+      borderTopColor: palette.chalk,
+      paddingVertical: space.sm,
+      paddingHorizontal: space.md,
+    },
+    ratingMode: { color: palette.chalk, fontSize: font.small, fontWeight: '800' },
+    ratingNum: {
+      color: palette.white,
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.display - 6,
+      fontVariant: ['tabular-nums'],
+    },
+    ratingNote: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
+    fieldNote: { color: palette.navySoft, fontSize: font.small },
+    lane: {
+      flexDirection: 'row',
+      gap: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      paddingLeft: space.md + 6,
+      overflow: 'hidden',
+    },
+    laneBand: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 8 },
+    laneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+    laneTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+    laneBody: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+    laneTime: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    laneTimeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+  }),
+);

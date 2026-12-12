@@ -23,7 +23,7 @@ import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lines, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -35,6 +35,8 @@ const BANDS = { topics: lines.green, room: lines.orange, ranked: lines.blue } as
 const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
 
 export default function HomeScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
@@ -280,40 +282,42 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
-  body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
-  board: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: palette.board,
-    borderRadius: radius.tile,
-    padding: space.lg,
-    paddingLeft: space.lg + 6,
-    overflow: 'hidden',
-  },
-  signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
-  boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-  costChip: {
-    backgroundColor: palette.buzzerFill,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-  },
-  costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
-  link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
-  corridor: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
-  bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  more: { color: palette.navy, fontWeight: '800', padding: space.xs },
-  shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
-  notice: {
-    backgroundColor: palette.plaster,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderLeftWidth: 4,
-    borderLeftColor: palette.navy,
-    gap: 4,
-  },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
+    body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
+    board: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      backgroundColor: palette.board,
+      borderRadius: radius.tile,
+      padding: space.lg,
+      paddingLeft: space.lg + 6,
+      overflow: 'hidden',
+    },
+    signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
+    boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
+    costChip: {
+      backgroundColor: palette.buzzerFill,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.sm,
+      paddingVertical: 2,
+    },
+    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
+    link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
+    corridor: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+    bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    more: { color: palette.navy, fontWeight: '800', padding: space.xs },
+    shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
+    notice: {
+      backgroundColor: palette.plaster,
+      padding: space.md,
+      borderRadius: radius.md,
+      borderLeftWidth: 4,
+      borderLeftColor: palette.navy,
+      gap: 4,
+    },
+  }),
+);

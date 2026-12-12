@@ -18,7 +18,7 @@ import {
   MODE_SHORT,
 } from '../lib/topics.logic';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lines, lip, palette, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
 
 const LINE_COLOURS = [lines.red, lines.blue, lines.green, lines.orange, lines.brown, lines.purple];
@@ -35,6 +35,7 @@ export function CoverArt({
   lowData?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   // 省流量模式: lists skip pictures entirely; the detail page still shows the small thumbnail
   const img =
@@ -79,6 +80,8 @@ export function CoverArt({
 
 /** Small tags that say how a topic is played: picture/text glyphs and 選擇 / 打字. */
 export function FormatTags({ topic }: { topic: Topic }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const modes = modeFormats(topic);
   return (
     <View style={styles.formats}>
@@ -108,6 +111,8 @@ export function TopicCard({
   width?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const fName = useFont(font.body, 21);
   const { stars, max } = starsOf(topic);
   const mastered = masteredModes(topic);
@@ -161,64 +166,66 @@ export function TopicCard({
   );
 }
 
-const styles = StyleSheet.create({
-  frame: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: palette.wainscot, justifyContent: 'center' },
-  signRail: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: '22%',
-    height: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-  },
-  signCode: {
-    alignSelf: 'center',
-    backgroundColor: palette.plaster,
-    borderRadius: radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  signCodeBig: { paddingHorizontal: 16, paddingVertical: 8 },
-  signCodeText: { fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 1 },
-  signName: {
-    position: 'absolute',
-    left: space.lg,
-    bottom: space.md,
-    right: space.lg,
-    color: palette.white,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.lead,
-  },
-  card: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-    overflow: 'hidden',
-  },
-  pressed: { borderBottomWidth: 1, marginTop: lip.md },
-  off: { opacity: 0.6 },
-  mastery: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: palette.chalk,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  masteryText: { color: palette.navyDeep, fontSize: font.caption, fontWeight: '900' },
-  body: { padding: space.sm + 2, gap: 6, flexGrow: 1 },
-  name: { fontFamily: DISPLAY_FONT, color: palette.ink },
-  formats: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  modeTag: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.sm, paddingHorizontal: 5 },
-  modeTagText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
-  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  stars: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.corgiDeep },
-  players: { fontSize: font.caption, color: palette.inkSoft, flexShrink: 1 },
-  preparing: { fontSize: font.caption, color: palette.corgiDeep, fontWeight: '800' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    frame: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: palette.wainscot, justifyContent: 'center' },
+    signRail: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: '22%',
+      height: 6,
+      backgroundColor: 'rgba(255,255,255,0.55)',
+    },
+    signCode: {
+      alignSelf: 'center',
+      backgroundColor: palette.plaster,
+      borderRadius: radius.md,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    signCodeBig: { paddingHorizontal: 16, paddingVertical: 8 },
+    signCodeText: { fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 1 },
+    signName: {
+      position: 'absolute',
+      left: space.lg,
+      bottom: space.md,
+      right: space.lg,
+      color: palette.white,
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.lead,
+    },
+    card: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.md,
+      overflow: 'hidden',
+    },
+    pressed: { borderBottomWidth: 1, marginTop: lip.md },
+    off: { opacity: 0.6 },
+    mastery: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: palette.chalk,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    masteryText: { color: palette.navyDeep, fontSize: font.caption, fontWeight: '900' },
+    body: { padding: space.sm + 2, gap: 6, flexGrow: 1 },
+    name: { fontFamily: DISPLAY_FONT, color: palette.ink },
+    formats: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+    modeTag: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.sm, paddingHorizontal: 5 },
+    modeTagText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
+    meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+    stars: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.corgiDeep },
+    players: { fontSize: font.caption, color: palette.inkSoft, flexShrink: 1 },
+    preparing: { fontSize: font.caption, color: palette.corgiDeep, fontWeight: '800' },
+  }),
+);

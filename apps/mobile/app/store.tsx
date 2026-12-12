@@ -16,11 +16,11 @@ import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Card, Floor } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
-import { buyProduct, storePlatform, storePrices } from '../src/lib/purchases';
+import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../src/lib/purchases';
 import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, palette, radius, space } from '../src/theme';
+import { font, makeThemedStyles, radius, space } from '../src/theme';
 
 interface ShopView {
   purchasesEnabled: boolean;
@@ -28,6 +28,7 @@ interface ShopView {
 }
 
 export default function StoreScreen() {
+  const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const names = d.resources.displayNames;
   const club = d.clubPass;
@@ -37,31 +38,45 @@ export default function StoreScreen() {
   const sorted = sortStore(shop.data?.gemPacks ?? [], storePlatform);
   const ids = [sorted.starter, sorted.club, ...sorted.packs].filter(Boolean).map((r) => r!.product_id);
   const prices = useQuery({
-    queryKey: ['store-prices', ids.join(',')],
+    queryKey: ['store-prices', me?.userId, ids.join(',')],
     queryFn: () => storePrices(me!.userId, ids),
-    enabled: !!me && ids.length > 0 && !!shop.data?.purchasesEnabled,
+    enabled: !!me && !me.isGuest && purchasesConfigured() && ids.length > 0 && !!shop.data?.purchasesEnabled,
   });
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [needLink, setNeedLink] = useState(false);
-  const open = !!shop.data?.purchasesEnabled;
+  const open = !!shop.data?.purchasesEnabled && purchasesConfigured();
+  const available = (row: GemPackRow) => open && !!prices.data?.[row.product_id] && !busy;
 
   const price = (r: GemPackRow) => prices.data?.[r.product_id] ?? referencePrice(r) ?? '';
   const buy = async (r: GemPackRow) => {
     if (!me) return;
     if (me.isGuest) return setNeedLink(true); // buying needs a Google, Facebook or Apple link (2026-12-11)
+    if (!available(r)) return;
     setBusy(r.product_id);
     setMsg(null);
     try {
-      await buyProduct(me.userId, r.product_id);
+      const transactionId = await buyProduct(me.userId, r.product_id);
       setMsg({ kind: 'info', text: '付款完成，等伺服器確認後入帳…' });
-      // the server grants from the verified webhook; poll our own balance instead of trusting the client
-      for (let i = 0; i < 10; i++) {
-        await new Promise((res) => setTimeout(res, 2000));
-        await qc.invalidateQueries({ queryKey: ['me'] });
-        await qc.invalidateQueries({ queryKey: ['liveops'] });
+      let status = 'PENDING';
+      for (const delay of [500, 1000, 2000, 4000, 6000, 8000]) {
+        await new Promise((res) => setTimeout(res, delay));
+        if (useSession.getState().me?.userId !== me.userId) return;
+        const receipt = await api<{ status: 'PENDING' | 'GRANTED' | 'REFUNDED' }>('/v1/shop/delivery', {
+          method: 'POST',
+          body: { transactionId, platform: storePlatform, productId: r.product_id },
+        }).catch(() => null);
+        if (receipt && receipt.status !== 'PENDING') {
+          status = receipt.status;
+          break;
+        }
       }
-      await qc.invalidateQueries({ queryKey: ['shop'] });
+      if (status === 'GRANTED') setMsg({ kind: 'success', text: '已確認入帳，請查看錢包與背包。' });
+      else if (status === 'REFUNDED') setMsg({ kind: 'info', text: '這筆訂單已退款。' });
+      else setMsg({ kind: 'info', text: '商店已受理，入帳確認中。請勿重複購買，若仍未入帳請從設定聯絡客服。' });
+      await Promise.all(
+        ['shop', 'me', 'credits', 'liveops', 'inventory'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      );
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
@@ -89,6 +104,13 @@ export default function StoreScreen() {
           <Banner kind="info" text="儲值還沒開放。下面是開放後的內容，現在還不能買。" />
         ) : null}
 
+        {open && ids.length > 0 && !prices.isLoading && ids.some((id) => !prices.data?.[id]) && (
+          <Banner
+            kind="info"
+            text="部分商品暫時無法取得商店價格，已暫停購買。"
+            action={{ label: '重新載入', onPress: () => void prices.refetch() }}
+          />
+        )}
         {shop.isLoading ? (
           <SkeletonRows rows={3} />
         ) : shop.error ? (
@@ -113,7 +135,7 @@ export default function StoreScreen() {
                 </View>
                 <Button
                   label={`買${sorted.starter.extras!.label}`}
-                  disabled={!open}
+                  disabled={!available(sorted.starter)}
                   busy={busy === sorted.starter.product_id}
                   onPress={() => void buy(sorted.starter!)}
                 />
@@ -140,7 +162,7 @@ export default function StoreScreen() {
                 <Button
                   label="買月卡"
                   kind="secondary"
-                  disabled={!open}
+                  disabled={!available(sorted.club)}
                   busy={busy === sorted.club.product_id}
                   onPress={() => void buy(sorted.club!)}
                 />
@@ -158,14 +180,14 @@ export default function StoreScreen() {
                     <Pressable
                       key={p.product_id}
                       onPress={() => void buy(p)}
-                      disabled={!open || busy === p.product_id}
+                      disabled={!available(p)}
                       accessibilityRole="button"
-                      accessibilityState={{ disabled: !open }}
+                      accessibilityState={{ disabled: !available(p) }}
                       accessibilityLabel={`${p.gems} ${names.gems}，${price(p)}${p.recommended ? '，推薦' : ''}`}
                       style={({ pressed }) => [
                         styles.pack,
                         p.recommended && styles.packRecommended,
-                        !open && { opacity: 0.6 },
+                        !available(p) && { opacity: 0.6 },
                         pressed && { opacity: 0.8 },
                       ]}
                     >
@@ -196,6 +218,7 @@ export default function StoreScreen() {
 }
 
 function Perk({ text }: { text: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.perk}>
       <View style={styles.dot} />
@@ -204,33 +227,35 @@ function Perk({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
-  h1: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
-  h2: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
-  kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-  section: { color: palette.ink, fontSize: font.lead, fontWeight: '800', marginTop: space.sm },
-  feature: { gap: space.md, borderRadius: radius.lg, padding: space.lg },
-  featureHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  price: { color: palette.ink, fontSize: font.lead, fontWeight: '800' },
-  perks: { gap: space.xs },
-  perk: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.buzzer },
-  perkText: { color: palette.ink, fontSize: font.body },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  pack: {
-    flexGrow: 1,
-    flexBasis: 100,
-    alignItems: 'center',
-    gap: 4,
-    padding: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
-  packRecommended: { borderColor: palette.corgi, borderWidth: 2 },
-  packNum: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
-  packPrice: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  packBonus: { color: palette.corgiDeep, fontSize: font.caption, fontWeight: '700' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    page: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
+    h1: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
+    h2: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
+    kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
+    section: { color: palette.ink, fontSize: font.lead, fontWeight: '800', marginTop: space.sm },
+    feature: { gap: space.md, borderRadius: radius.lg, padding: space.lg },
+    featureHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    price: { color: palette.ink, fontSize: font.lead, fontWeight: '800' },
+    perks: { gap: space.xs },
+    perk: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.buzzer },
+    perkText: { color: palette.ink, fontSize: font.body },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    pack: {
+      flexGrow: 1,
+      flexBasis: 100,
+      alignItems: 'center',
+      gap: 4,
+      padding: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: palette.line,
+    },
+    packRecommended: { borderColor: palette.corgi, borderWidth: 2 },
+    packNum: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
+    packPrice: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    packBonus: { color: palette.corgiDeep, fontSize: font.caption, fontWeight: '700' },
+  }),
+);

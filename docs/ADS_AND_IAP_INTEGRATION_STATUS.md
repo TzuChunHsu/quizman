@@ -2,25 +2,24 @@
 
 一句話：**伺服器、設定、App 介面與測試都做好了，但還沒有真的能播的廣告，也還沒有能買的商品。** 正式環境不會假裝廣告或購買可用。
 
-| 項目                                | 狀態         | 說明                                                                                                                                         |
-| ----------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 廣告 session、驗證、發獎（伺服器）  | PASS         | `services/api/src/services/ads.ts`；DB 測試 `liveops.db.test.ts`                                                                             |
-| AdMob server-side verification 驗簽 | PARTIAL      | ECDSA P-256 驗簽與金鑰快取已寫好；沒有 AdMob 帳號，未用真實回呼測過                                                                          |
-| `provider` 設定                     | PASS         | 預設 `none`。`mock` 只在 development 可完成廣告（staging／production 的 mock-complete 路由一律 403）                                         |
-| App 端廣告 SDK                      | BLOCKED      | 需要原生套件（例如 `react-native-google-mobile-ads`）＋ ADR ＋ `DEPENDENCY_REVIEW.md` ＋ AdMob 帳號與廣告單元 id；本次**沒有**加入任何新套件 |
-| App 廣告按鈕                        | PASS         | 沒有可播的廣告時按鈕停用並寫「廣告獎勵尚未開放」；月卡免廣告券可用（不需要 SDK）                                                             |
-| RevenueCat webhook 發汪鑽           | PASS（既有） | 既有流程；本次加上破冰首儲包、月卡的額外內容與退款收回                                                                                       |
-| App Store／Google Play 商品         | BLOCKED      | 七個商品 id 要由 Owner 在兩個商店建立，並在 CMS `ka_store_skus` 新增對應（`MONETIZATION_PLAN.md`）                                           |
-| RevenueCat 公開金鑰                 | BLOCKED      | App 沒有金鑰時購買按鈕停用（`purchasesConfigured()`）                                                                                        |
-| 頭像框 `frame-geo-neon-corgi`       | BLOCKED      | 要先在 Directus `ka_shop_items` 建立（含美術）；沒有這筆時首儲包仍會發汪鑽與靈感，頭像框無法入背包                                           |
-| migration 0033                      | PARTIAL      | 本機 Postgres 16 全部 DB 測試通過；需要先在 staging 試跑再上 production（正式環境目前在 0026，PR #10／#11 的 0027–0031 也還沒上）            |
+| 項目                                | 狀態         | 說明                                                                                                 |
+| ----------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| 廣告 session、驗證、發獎（伺服器）  | PASS         | `services/api/src/services/ads.ts`；DB 測試 `liveops.db.test.ts`                                     |
+| AdMob server-side verification 驗簽 | PARTIAL      | ECDSA P-256 驗簽與金鑰快取已寫好；沒有 AdMob 帳號，未用真實回呼測過                                  |
+| `provider` 設定                     | PASS         | 預設 `none`。`mock` 只在 development 可完成廣告（staging／production 的 mock-complete 路由一律 403） |
+| App 端廣告 SDK                      | 待實機       | 已加入原生 SDK、UMP、非個人化獎勵廣告與單元檢查。預設停用                                            |
+| App 廣告按鈕                        | PASS         | 沒有可播的廣告時按鈕停用並寫「廣告獎勵尚未開放」；月卡免廣告券可用（不需要 SDK）                     |
+| RevenueCat webhook 發汪鑽           | PASS（既有） | 既有流程；本次加上破冰首儲包、月卡的額外內容與退款收回                                               |
+| App Store／Google Play 商品         | BLOCKED      | 七個商品 id 要由 Owner 在兩個商店建立，並在 CMS `ka_store_skus` 新增對應（`MONETIZATION_PLAN.md`）   |
+| RevenueCat 公開金鑰                 | BLOCKED      | App 沒有金鑰時購買按鈕停用（`purchasesConfigured()`）                                                |
+| 頭像框 `frame-geo-neon-corgi`       | BLOCKED      | 要先在 Directus `ka_shop_items` 建立（含美術）；沒有這筆時首儲包仍會發汪鑽與靈感，頭像框無法入背包   |
+| migration 0033、0034                | 待 staging   | PostgreSQL 17 本機遷移、保留與還原測試通過                                                           |
 
-## 開通步驟（Owner）
+## 原生測試版開通步驟
 
-1. 建立 AdMob 帳號與五個獎勵廣告單元，開啟 server-side verification，回呼網址 `https://<api>/webhooks/admob-ssv`。
-2. 核准新增廣告 SDK 的 ADR 後，由工程加入套件並在實機測試。
-3. 在 Directus 把 `shop.ads.provider` 設成 `admob`（staging 先試）。
-4. 在 App Store Connect 與 Play Console 建立七個一次性商品；在 RevenueCat 建立對應；在 CMS 新增 `ka_store_skus`。
-5. 設定 RevenueCat 公開金鑰（App 建置時的環境變數）。
-6. 在 `ka_shop_items` 建立頭像框 `frame-geo-neon-corgi`。
-7. 先在 staging 跑 0033，再發布含新設定的 release。
+1. 先在隔離測試庫執行至 0034，核對 Directus access 0004。審閱 [ADR 0024](adr/0024-native-rewards-and-sharing.md) 和隱私揭露。只用測試裝置。
+2. 建置時提供 ADMOB_ANDROID_APP_ID 與 ADMOB_IOS_APP_ID。沒有有效設定時使用 Google 範例 App ID 以供載入，該平台不能請求廣告。需重建原生 App。
+3. 分別設定 EXPO_PUBLIC_ADMOB_IOS_UNITS 和 EXPO_PUBLIC_ADMOB_ANDROID_UNITS。每個 JSON 物件以位置為鍵，值是同一發行商的完整廣告單元 ID。支援 shopFreeCoins、shopDailyGems、resultCoinsDouble、sparksRecharge、reviveClassic。每個平台與位置使用獨立單元。
+4. API 的 ADMOB_REWARDED_UNITS 是以位置為鍵、兩個平台十位數單元尾碼字串陣列為值的 JSON。例 `{"shopFreeCoins":["1234567890","0987654321"]}` 僅示意。回呼網址設為 `https://<api>/webhooks/admob-ssv`。測試環境再開啟 flags.rewardedAds 與 shop.ads.provider = admob。缺少設定、單元不合或未驗簽時不發放。
+5. 驗證 UMP、隱私選項及取消流程。裝置只送隨機 session ID 作為 custom_data，發獎須等伺服器驗證。延遲超過輪詢上限的回呼需要測試補領流程。
+6. 在兩家商店和 RevenueCat 設定七項一次性商品及 CMS ka_store_skus，並在 ka_shop_items 建立 frame-geo-neon-corgi。建置時提供 EXPO_PUBLIC_RC_APPLE_KEY 與 EXPO_PUBLIC_RC_GOOGLE_KEY，僅可使用公開 SDK key。用 sandbox 核對 webhook 與 POST /v1/shop/delivery 回傳，測試退款、延遲和防重。交易識別碼不放在 URL。

@@ -9,11 +9,12 @@ import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
-import { DISPLAY_FONT, font, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const mascot = require('../assets/brand/mascot-256.png');
 
 function Lockup() {
+  const styles = useStyles();
   return (
     <View style={styles.lockup}>
       <SpeechBubble text="讓我考考你！" size={font.hero + 4} />
@@ -29,6 +30,8 @@ function Lockup() {
 }
 
 export default function Welcome() {
+  const palette = usePalette();
+  const styles = useStyles();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [email, setEmail] = useState('');
@@ -128,44 +131,46 @@ export default function Welcome() {
   );
 }
 
-const styles = StyleSheet.create({
-  lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
-  wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
-  mascotWrap: {
-    width: 152,
-    height: 152,
-    borderRadius: 76,
-    backgroundColor: palette.corgiSoft,
-    borderWidth: 4,
-    borderColor: palette.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -6,
-    marginBottom: space.md,
-    overflow: 'hidden',
-  },
-  mascot: { width: 144, height: 144, borderRadius: 72 },
-  tagline: { color: palette.inkSoft, fontSize: font.lead, marginTop: space.xs },
-  providers: { flexDirection: 'row', gap: space.sm },
-  fine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19, textAlign: 'center' },
-  devBox: {
-    marginTop: space.xl,
-    gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.tile,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: palette.line,
-  },
-  devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-  input: {
-    borderColor: palette.line,
-    backgroundColor: palette.plaster,
-    color: palette.ink,
-    borderWidth: 1.5,
-    borderRadius: radius.md,
-    padding: space.md,
-    fontSize: font.body,
-    minHeight: 48,
-  },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
+    wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
+    mascotWrap: {
+      width: 152,
+      height: 152,
+      borderRadius: 76,
+      backgroundColor: palette.corgiSoft,
+      borderWidth: 4,
+      borderColor: palette.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: -6,
+      marginBottom: space.md,
+      overflow: 'hidden',
+    },
+    mascot: { width: 144, height: 144, borderRadius: 72 },
+    tagline: { color: palette.inkSoft, fontSize: font.lead, marginTop: space.xs },
+    providers: { flexDirection: 'row', gap: space.sm },
+    fine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19, textAlign: 'center' },
+    devBox: {
+      marginTop: space.xl,
+      gap: space.sm,
+      padding: space.lg,
+      borderRadius: radius.tile,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: palette.line,
+    },
+    devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    input: {
+      borderColor: palette.line,
+      backgroundColor: palette.plaster,
+      color: palette.ink,
+      borderWidth: 1.5,
+      borderRadius: radius.md,
+      padding: space.md,
+      fontSize: font.body,
+      minHeight: 48,
+    },
+  }),
+);

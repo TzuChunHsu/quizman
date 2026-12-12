@@ -122,6 +122,14 @@ async function ownerRestores(file: string, manifest: any, db: string, mode: 'sup
 
 describe('daily backup and restore', () => {
   let game: any;
+  it('fails promptly when the psql executable is missing', async () => {
+    const session = new backup.PsqlSession(join(work, 'missing-bin'), 'postgres://localhost/test');
+    try {
+      await expect(session.query('SELECT 1;')).rejects.toThrow(/psql stopped/);
+    } finally {
+      await session.close();
+    }
+  });
   it('backs up the game database with Supabase Auth, passes its own restore test and encrypts the dump', async () => {
     game = await backup.backupOne({
       target: 'game',
@@ -130,6 +138,7 @@ describe('daily backup and restore', () => {
       publicKeyPem: publicKey,
       workdir: work,
       owner,
+      tcp: process.env.TEST_BACKUP_TCP === '1' || process.platform === 'win32',
       port: 54398,
     });
     const m = game.manifest;
@@ -184,6 +193,7 @@ describe('daily backup and restore', () => {
       publicKeyPem: publicKey,
       workdir: work,
       owner,
+      tcp: process.env.TEST_BACKUP_TCP === '1' || process.platform === 'win32',
       port: 54397,
     });
     expect(cms.manifest.restoreTest.problems).toEqual([]);

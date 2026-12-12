@@ -1,3 +1,4 @@
+import { rewardUnit } from '../../src/lib/rewarded';
 /**
  * Solo run: NEXT_READY → open → answer (server judges) → reveal → … → revive offer / report card.
  * Revision numbers guard every transition; answers carry a requestId so a retry never double-submits.
@@ -6,7 +7,7 @@
  */
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import {
   ErrorView,
   ExamStartOverlay,
@@ -19,6 +20,7 @@ import {
 } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
 import { AdRewardButton } from '../../src/components/liveops';
+import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, Button, Screen } from '../../src/components/ui';
@@ -33,7 +35,7 @@ import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liv
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
-import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface AnswerResult {
   correct: boolean;
@@ -52,6 +54,7 @@ interface Settlement {
 }
 
 export default function RunScreen() {
+  const styles = useStyles();
   const disp = useDisplay((x) => x.display);
   const reaction = useReaction();
   const { runId } = useLocalSearchParams<{ runId: string }>();
@@ -326,6 +329,7 @@ export default function RunScreen() {
 
         {run.state === 'QUESTION_OPEN' && question && (
           <QuestionView
+            streak={run.classic?.streak}
             question={question}
             locked={!!result}
             reveal={result?.reveal ?? null}
@@ -350,7 +354,7 @@ export default function RunScreen() {
                 placement(liveops.data, 'reviveClassic'),
                 { ...names, credits: names.play_credit },
                 {
-                  canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__),
+                  canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit('reviveClassic')),
                   now: Date.now(),
                 },
               );
@@ -365,6 +369,7 @@ export default function RunScreen() {
         {result && question && !finished && (
           <>
             <QuestionView
+              streak={run.classic?.streak}
               question={question}
               locked
               reveal={result.reveal}
@@ -467,16 +472,21 @@ export default function RunScreen() {
               />
             ) : null}
             <ProgressHook liveops={liveops.data} />
-            <Button
-              label="分享成績"
-              kind="quiet"
-              icon="share"
-              onPress={() =>
-                void Share.share({
-                  message: run.topic
-                    ? `我在 QuizMan 主題挑戰答對 ${run.topic.correct} / ${run.topic.questionCount} 題，換你試試！`
-                    : `我在 QuizMan 經典闖關拿到 ${run.score} 分、過了 ${run.classic?.levelsCleared ?? 0} 關，換你試試！`,
-                })
+            <ShareScore
+              result={
+                run.topic
+                  ? {
+                      mode: 'topic',
+                      correct: run.topic.correct,
+                      total: run.topic.questionCount,
+                      stars: run.topic.stars ?? 0,
+                    }
+                  : {
+                      mode: 'classic',
+                      score: run.score,
+                      levels: run.classic?.levelsCleared ?? 0,
+                      revives: run.classic?.revivesUsed ?? 0,
+                    }
               }
             />
             <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
@@ -516,6 +526,7 @@ function ReviveSheet({
   onAd: (ticket: boolean) => void;
   onFinish: () => void;
 }) {
+  const styles = useStyles();
   const r = run.revive!;
   return (
     <View style={styles.revive}>
@@ -569,6 +580,7 @@ function ReviveSheet({
 
 /** One real next step on the result screen: the nearest daily-plays reward. */
 function ProgressHook({ liveops }: { liveops: ReturnType<typeof useLiveOps>['data'] }) {
+  const styles = useStyles();
   const t = nextPlaysTier(liveops?.dailyPlays ?? null);
   if (!t || !liveops?.dailyPlays) return null;
   const left = t.plays - liveops.dailyPlays.plays;
@@ -579,41 +591,43 @@ function ProgressHook({ liveops }: { liveops: ReturnType<typeof useLiveOps>['dat
   );
 }
 
-const styles = StyleSheet.create({
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: palette.navyFill,
-    borderRadius: radius.tile,
-    padding: space.md,
-  },
-  where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.body },
-  score: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.title, fontVariant: ['tabular-nums'] },
-  scoreUnit: { fontSize: font.small, color: palette.navySoft },
-  ready: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
-  readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
-  readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },
-  revive: {
-    alignItems: 'stretch',
-    gap: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.lg,
-    padding: space.xl,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
-  reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
-  reviveBody: { color: palette.inkSoft, fontSize: font.body, lineHeight: 24, textAlign: 'center' },
-  costChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: palette.buzzerFill,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-  },
-  costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    strip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.tile,
+      padding: space.md,
+    },
+    where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.body },
+    score: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.title, fontVariant: ['tabular-nums'] },
+    scoreUnit: { fontSize: font.small, color: palette.navySoft },
+    ready: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
+    readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
+    readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },
+    revive: {
+      alignItems: 'stretch',
+      gap: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      padding: space.xl,
+      borderWidth: 1,
+      borderColor: palette.line,
+    },
+    reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
+    reviveBody: { color: palette.inkSoft, fontSize: font.body, lineHeight: 24, textAlign: 'center' },
+    costChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: palette.buzzerFill,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.sm,
+      paddingVertical: 2,
+    },
+    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+  }),
+);

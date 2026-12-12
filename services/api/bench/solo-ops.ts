@@ -94,7 +94,8 @@ async function main() {
       const n = await measure(`openNext:${body.answerMode}`, () =>
         call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, { token: tok, body: { expectedRevision: run.revision } }),
       );
-      if (n.status !== 200 || !n.body.data.question) break;
+      if (n.status !== 200 || !n.body.data.question)
+        throw new Error(`unexpected open failure at question ${i}: ${n.status}`);
       const qq = n.body.data.question;
       const code = /測試題 (\d+)/.exec(qq.promptText ?? '')?.[1];
       const sub =
@@ -198,7 +199,7 @@ async function main() {
     const o = byOp.get(`openNext:${mode}`) ?? [];
     const a = byOp.get(`submitAnswer:${mode}`) ?? [];
     return {
-      roundTrips: +(avg(o.map((x) => x.w.roundTrips)) + avg(a.map((x) => x.w.roundTrips))).toFixed(1),
+      roundTrips: +(avg(o.map((x) => x.w.roundTrips)) + avg(a.map((x) => x.w.roundTrips))).toFixed(3),
       kbFromDb: +((avg(o.map((x) => x.w.bytesFromServer)) + avg(a.map((x) => x.w.bytesFromServer))) / 1024).toFixed(2),
     };
   };

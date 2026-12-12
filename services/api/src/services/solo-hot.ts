@@ -33,6 +33,7 @@ import { cachedReleaseIds, primeReleaseConfig, publicQuestion, releaseConfig, re
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel } from './plans';
 import {
+  submitAnswer,
   isClassic,
   runDto,
   slimPlanRows,
@@ -184,9 +185,8 @@ function assertHotCaller(h: Hot, now: number) {
 }
 
 /** The run row: the snapshot when the revision matches, else the copy the read returned. */
-function runOf(h: Hot, runId: string): RunRow {
+function runOf(h: Hot, snap: RunRow | undefined): RunRow {
   if (h.run) return decodeRun(h.run);
-  const snap = snapshotOf(runId);
   if (!snap || snap.revision !== h.revision) throw new Error('hot path: snapshot missing'); // cannot happen: see read
   return snap;
 }
@@ -207,6 +207,10 @@ async function hotReleaseConfig(sql: AnySql, h: Hot): Promise<GameConfig> {
   return releaseConfig(sql, h.releaseId);
 }
 
+// A committed open is valid only for that specific snapshot object. Eviction, another isolate or any
+// revision change falls back to the packed read. No additional retained runs and no answer keys here.
+const openedPlans = new WeakMap<RunRow, PlanRow>();
+
 // ------------------------------------------------------------------ open
 
 /**
@@ -215,7 +219,9 @@ async function hotReleaseConfig(sql: AnySql, h: Hot): Promise<GameConfig> {
  */
 export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
   const { sql, now } = ctx;
-  const snapRev = snapshotOf(runId)?.revision ?? -1;
+  // Keep the exact object we sent the revision for, even if another request advances the cache while awaiting SQL.
+  const snapshot = snapshotOf(runId);
+  const snapRev = snapshot?.revision ?? -1;
   const known = cachedRunVariants(runId);
   // pool.recentGlobal of the active config; checked against the run's release config before it is used
   const recentLimit = (await loadActiveConfig(sql, now, { maxAgeMs: 3_600_000 })).config.pool.recentGlobal;
@@ -264,7 +270,7 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   assertNotMaintenance((await applyActivePointer(sql, now, h.active)).config);
   if (h.variant) rememberRow(h.variant);
   const cfg = await hotReleaseConfig(sql, h);
-  const run = runOf(h, runId);
+  const run = runOf(h, snapshot);
   const plan = h.plan;
   if (run.state !== 'NEXT_READY' && run.state !== 'REVEAL') return null;
   if (run.revision !== expectedRevision || !noTimerDue(cfg, run, plan, now)) return null;
@@ -290,6 +296,7 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
     SELECT (SELECT count(*) FROM upd)::int AS n`;
   if (!w || w.n !== 1) return null;
   const next: RunRow = { ...run, state: 'QUESTION_OPEN', revision: run.revision + 1, last_activity_at: opened };
+  openedPlans.set(next, { ...plan, opened_at: opened, deadline_at: deadline });
   rememberSnapshot(next);
   rememberRunVariants(runId, [plan.variant_id]);
   return {
@@ -410,6 +417,7 @@ async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unk
     last_activity_at: opened,
     planned_count: idx + rows.length,
   };
+  openedPlans.set(next, first);
   rememberSnapshot(next);
   rememberRunVariants(run.run_id, ids);
   return {
@@ -487,9 +495,32 @@ export const ANSWER_LIMIT = { bucket: 'answer', limit: 120, windowMs: 60_000 } a
 export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: string, sub: AnswerSubmission) {
   const { sql, now } = ctx;
   const windowStart = new Date(Math.floor(now / ANSWER_LIMIT.windowMs) * ANSWER_LIMIT.windowMs);
-  const limiter = (await ephemeralLimiterAvailable(sql, now)) ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`;
-  const snapRev = snapshotOf(runId)?.revision ?? -1;
+  const ephemeral = await ephemeralLimiterAvailable(sql, now);
+  const limiter = ephemeral ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`;
+  // Keep the exact object we sent the revision for, even if another request advances the cache while awaiting SQL.
+  const snapshot = snapshotOf(runId);
+  const snapRev = snapshot?.revision ?? -1;
   const needVariant = !hasVariant(sub.variantId);
+  const known = snapshot && openedPlans.get(snapshot);
+  if (
+    snapshot &&
+    known &&
+    !needVariant &&
+    snapshot.user_id === userId &&
+    snapshot.state === 'QUESTION_OPEN' &&
+    snapshot.revision === sub.expectedRevision &&
+    known.question_index === snapshot.question_index &&
+    known.question_id === sub.questionId &&
+    known.variant_id === sub.variantId &&
+    snapshot.answer_mode === sub.answerMode &&
+    known.opened_at &&
+    known.deadline_at &&
+    known.deadline_at.getTime() >= now
+  ) {
+    const pinned = await releaseConfig(sql, snapshot.release_id);
+    const direct = await writeAnswer(ctx, userId, sub, snapshot, known, pinned, null, '', { ephemeral, windowStart });
+    if (direct !== null) return direct;
+  }
   // the reward day of this answer; the release config's timezone is checked against it once the config is known
   // (the active config, which the auth middleware has just loaded, so this reads nothing)
   const xpDay = dayKey(now, (await loadActiveConfig(sql, now, { maxAgeMs: 3_600_000 })).config.global.rewardTimezone);
@@ -535,14 +566,41 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
   assertHotCaller(h, now);
   if (h.variant) rememberRow(h.variant);
   const cfg = await hotReleaseConfig(sql, h);
-  const run = runOf(h, runId);
+  const run = runOf(h, snapshot);
   const plan = h.plan;
   if (sub.answerMode !== run.answer_mode) throw new ApiError('ANSWER_MODE_MISMATCH', 'run answer mode differs');
   if (!plan) return null; // the locked path reports INVALID_STATE (not part of this run)
   if (h.answered || run.state !== 'QUESTION_OPEN' || plan.question_index !== run.question_index) return null;
   if (run.revision !== sub.expectedRevision || !noTimerDue(cfg, run, plan, now)) return null;
+  return writeAnswer(ctx, userId, sub, run, plan, cfg, hotXp, xpDay);
+}
+
+/**
+ * For a cached open, check the profile, plan, clock, revision and limiter in the answer write. Only a
+ * successful update can insert an answer. If no eligible row exists the limiter is untouched and we
+ * re-read as usual. A concurrent revision after eligibility already counted the hit, so use the locked
+ * path directly. Level clears and settlements retain the existing path.
+ */
+async function writeAnswer(
+  ctx: SoloCtx,
+  userId: string,
+  sub: AnswerSubmission,
+  run: RunRow,
+  plan: PlanRow,
+  cfg: GameConfig,
+  hotXp: HotXp | null,
+  xpDay: string,
+  direct?: { ephemeral: boolean; windowStart: Date },
+) {
+  const { sql, now } = ctx;
   const key = await loadVariantKey(sql, plan.variant_id);
-  const j = judgeSubmission(cfg, key, sub); // empty text → INVALID_ANSWER_PAYLOAD (question stays open), as before
+  let j;
+  try {
+    j = judgeSubmission(cfg, key, sub);
+  } catch (e) {
+    if (direct && e instanceof ApiError) return null; // count and check the caller before reporting an invalid payload
+    throw e;
+  }
   const elapsed = now - plan.opened_at!.getTime();
   const judged: Judged = { correct: j.correct, kind: j.kind, elapsedMs: elapsed, limitMs: plan.limit_ms };
   // the engine step of applyJudged without side effects; a step with side effects goes the locked path
@@ -595,16 +653,34 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
     };
   }
   const next: RunRow = { ...run, ...patch, revision: run.revision + 1, last_activity_at: new Date(now) };
-  let w: { u: number; i: number } | undefined;
+  const gate = direct
+    ? sql`
+    eligible AS (
+      SELECT r.user_id FROM game.solo_runs r
+      JOIN game.profiles p ON p.user_id=r.user_id
+      JOIN game.solo_question_plan q ON q.run_id=r.run_id AND q.question_index=r.question_index
+      WHERE r.run_id=${run.run_id} AND r.user_id=${userId} AND r.revision=${run.revision}
+        AND r.state='QUESTION_OPEN' AND q.variant_id=${plan.variant_id}
+        AND q.opened_at=${plan.opened_at} AND q.deadline_at=${plan.deadline_at} AND q.deadline_at>=${new Date(now)}
+        AND p.deleted_at IS NULL AND (p.banned_until IS NULL OR p.banned_until<=${new Date(now)})
+    ), rl AS (
+      INSERT INTO ${direct.ephemeral ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`} AS t (actor,bucket,window_start,hits)
+      SELECT user_id::text,${ANSWER_LIMIT.bucket},${direct.windowStart},1 FROM eligible
+      ON CONFLICT (actor,bucket,window_start) DO UPDATE SET hits=t.hits+1 RETURNING hits
+    ),`
+    : sql``;
+  type Written = { u: number; i: number; hits?: number | null };
+  let w: Written | undefined;
   try {
-    [w] = await sql<{ u: number; i: number }[]>`
-      WITH upd AS (
+    [w] = await sql<Written[]>`
+      WITH ${gate} upd AS (
         UPDATE game.solo_runs SET
           state = ${next.state}, engine_state = ${sql.json(next.engine_state as never)}, revision = ${next.revision},
           question_index = ${next.question_index}, revive_deadline_at = ${next.revive_deadline_at}, last_activity_at = ${next.last_activity_at},
           finished_at = ${next.finished_at}, finish_reason = ${next.finish_reason}, score = ${next.score}, correct = ${next.correct},
           levels_cleared = ${next.levels_cleared}, revives_used = ${next.revives_used}, stars = ${next.stars}
         WHERE run_id = ${run.run_id} AND revision = ${run.revision} AND state = 'QUESTION_OPEN' AND question_index = ${run.question_index}
+        ${direct ? sql`AND user_id=${userId} AND (SELECT hits FROM rl)<=${ANSWER_LIMIT.limit}` : sql``}
         RETURNING run_id),
       ins AS (
         INSERT INTO game.solo_answers (run_id, question_index, answer_kind, option_id, private_text, matched, is_correct, received_at, elapsed_ms, request_id)
@@ -612,7 +688,7 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
         FROM upd u
         RETURNING 1)
       ${xpWrite ? xpCtes(sql, run.user_id, xpWrite) : sql``}
-      SELECT x.u, x.i ${xpWrite ? sql`, CASE WHEN x.u = 1 AND (x.o <> 1 OR x.c <> ${xpWrite.granted > 0 ? 1 : 0} OR x.p <> ${xpWrite.granted > 0 ? 1 : 0}) THEN 1 / (x.u * 0) ELSE 0 END AS guard` : sql``}
+      SELECT x.u, x.i ${direct ? sql`,(SELECT hits FROM rl) AS hits` : sql``} ${xpWrite ? sql`, CASE WHEN x.u = 1 AND (x.o <> 1 OR x.c <> ${xpWrite.granted > 0 ? 1 : 0} OR x.p <> ${xpWrite.granted > 0 ? 1 : 0}) THEN 1 / (x.u * 0) ELSE 0 END AS guard` : sql``}
       FROM (SELECT (SELECT count(*) FROM upd)::int AS u, (SELECT count(*) FROM ins)::int AS i
         ${xpWrite ? sql`, (SELECT count(*) FROM xp_once)::int AS o, (SELECT count(*) FROM xp_cap)::int AS c, (SELECT count(*) FROM xp_prof)::int AS p` : sql``}) x`;
   } catch (e) {
@@ -623,6 +699,13 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
     // statement (answer and run included) rolled back, and the locked path grants the XP under its locks
     if ((e as { code?: string }).code === '22012') return null;
     throw e;
+  }
+  if (direct && w?.hits != null) {
+    if (w.hits > ANSWER_LIMIT.limit)
+      throw new ApiError('RATE_LIMITED', 'too many requests', {
+        retryAfterMs: direct.windowStart.getTime() + ANSWER_LIMIT.windowMs - now,
+      });
+    if (w.u !== 1 || w.i !== 1) return submitAnswer(sql, ctx, userId, run.run_id, sub);
   }
   if (!w || w.u !== 1 || w.i !== 1) return null;
   rememberSnapshot(next);

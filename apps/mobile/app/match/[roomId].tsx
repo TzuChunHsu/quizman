@@ -18,6 +18,7 @@ import {
 import { useReaction } from '../../src/lib/use-reaction';
 import { VsBanner } from '../../src/components/game';
 import { RoomCode, ScoreStrip, SeatChart, Standings } from '../../src/components/match';
+import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
@@ -31,7 +32,7 @@ import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
 import { shareInvite } from '../room';
 
 interface Lobby {
@@ -60,6 +61,7 @@ const EMOTES: Record<string, string> = {
 };
 
 export default function MatchScreen() {
+  const styles = useStyles();
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
   const reaction = useReaction();
   const router = useRouter();
@@ -269,6 +271,17 @@ export default function MatchScreen() {
             />
           ) : null}
           <Standings rows={end.standings} meId={me?.userId} />
+          {end.status === 'COMPLETED' && myRank !== undefined && (
+            <ShareScore
+              result={{
+                mode: ranked ? 'ranked' : 'friends',
+                score: myTotal,
+                players: end.standings.length,
+                rank: myRank,
+                tied: allTied,
+              }}
+            />
+          )}
           <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
           <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
         </Certificate>
@@ -289,6 +302,8 @@ export default function MatchScreen() {
           </View>
         )}
         <QuestionView
+          key={question.questionIndex}
+          streak={myReveal?.streak}
           question={question}
           locked={locked}
           reveal={
@@ -444,43 +459,45 @@ const EMOTE_NAMES: Record<string, string> = {
   gg: '好比賽',
 };
 
-const styles = StyleSheet.create({
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  waiting: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-  emotes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
-  emote: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: palette.plaster,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emoteText: { fontSize: 26 },
-  toast: {
-    alignSelf: 'center',
-    backgroundColor: palette.navyFill,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-  },
-  toastText: { color: palette.white, fontSize: font.body, fontWeight: '700' },
-  door: {
-    alignItems: 'center',
-    gap: space.sm,
-    padding: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-  },
-  doorLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800', letterSpacing: 6 },
-  doorNote: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
-  vsName: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
-  rulesTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-  count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+    waiting: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    emotes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
+    emote: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: palette.plaster,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emoteText: { fontSize: 26 },
+    toast: {
+      alignSelf: 'center',
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
+    },
+    toastText: { color: palette.white, fontSize: font.body, fontWeight: '700' },
+    door: {
+      alignItems: 'center',
+      gap: space.sm,
+      padding: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.md,
+    },
+    doorLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800', letterSpacing: 6 },
+    doorNote: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+    vsName: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
+    rulesTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+    count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+  }),
+);

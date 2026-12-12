@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, 
 import { stickerCardSummary, stickerGrid } from '../lib/campus.logic';
 import { useSession } from '../state/session';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { Button, Display } from './ui';
 
@@ -31,6 +31,8 @@ export function Chalkboard({
   right?: ReactNode;
   children?: ReactNode;
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const fSub = useFont(font.small + 1, 20);
   return (
     <View style={s.boardFrame}>
@@ -71,12 +73,15 @@ export function Chalk({
   size?: number;
   yellow?: boolean;
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const f = useFont(size, Math.round(size * 1.45));
   return <Text style={[s.chalkText, f, yellow && { color: palette.chalk }]}>{children}</Text>;
 }
 
 /** Exam sheet: white answer paper with a faint ruled grid and the red margin. Holds reading content in a run. */
 export function PaperSheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const s = useStyles();
   return (
     <View style={[s.sheet, style]}>
       <View pointerEvents="none" style={s.marginLine} />
@@ -88,7 +93,7 @@ export function PaperSheet({ children, style }: { children: ReactNode; style?: V
 /** Rotated red-ink stamp with a double border. Text is always present (colour is not the only signal). */
 export function RedStamp({
   text,
-  color = palette.buzzer,
+  color: inputcolor,
   size = font.title,
   rotate = -8,
 }: {
@@ -97,6 +102,9 @@ export function RedStamp({
   size?: number;
   rotate?: number;
 }) {
+  const palette = usePalette();
+  const color = inputcolor === undefined ? palette.buzzer : inputcolor;
+  const s = useStyles();
   return (
     <View
       style={[s.stampOuter, { borderColor: color, transform: [{ rotate: `${rotate}deg` }] }]}
@@ -113,6 +121,8 @@ export function RedStamp({
 
 /** Section heading: a short navy tab like the label strip on a classroom bulletin board. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const palette = usePalette();
+  const s = useStyles();
   return (
     <View style={s.sectionRow}>
       <View style={s.sectionTab}>
@@ -133,6 +143,7 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
  * Never delays the server deadline: it is drawn over the screen while the first question is still closed.
  */
 export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone: () => void }) {
+  const s = useStyles();
   const scale = useRef(new Animated.Value(1.6)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const appReduce = useSession((x) => !!x.settings.reduceMotion);
@@ -197,6 +208,8 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
  * run). White bubble, thick navy outline, a tail pointing down-left at the corgi. Friendly challenge, never a taunt.
  */
 export function SpeechBubble({ text, size = font.hero }: { text: string; size?: number }) {
+  const palette = usePalette();
+  const s = useStyles();
   return (
     <View style={s.bubbleWrap} accessibilityRole="header" accessibilityLabel={text}>
       <View style={s.bubble}>
@@ -215,6 +228,8 @@ export function SpeechBubble({ text, size = font.hero }: { text: string; size?: 
  * region, so screen readers hear it once without interrupting.
  */
 export function ReactionLine({ text, tone = 'neutral' }: { text: string; tone?: 'good' | 'bad' | 'neutral' }) {
+  const palette = usePalette();
+  const s = useStyles();
   if (!text) return null;
   const edge = tone === 'good' ? palette.correct : tone === 'bad' ? palette.wrong : palette.navy;
   return (
@@ -248,6 +263,8 @@ export function StickerCard({
   perRow: number;
   coinName: string;
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const g = stickerGrid(stickers, capStickers, perRow);
   const fSmall = useFont(font.small, 18);
   return (
@@ -305,6 +322,8 @@ export function Pill({
   tone?: 'paper' | 'chalk';
   resource?: ResourceKind;
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const content = (
     <>
       {resource ? <ResourceIcon kind={resource} size={20} /> : <Text style={{ fontSize: 16 }}>{glyph}</Text>}
@@ -332,6 +351,8 @@ export function Pill({
 }
 
 export function LivesBar({ lives, cap }: { lives: number; cap: number }) {
+  const palette = usePalette();
+  const s = useStyles();
   return (
     <View style={s.lives} accessible accessibilityLabel={`生命 ${lives}/${cap}`}>
       {Array.from({ length: Math.max(0, cap) }, (_, i) => (
@@ -350,6 +371,7 @@ export function LivesBar({ lives, cap }: { lives: number; cap: number }) {
 
 /** Question progress: filled = answered, ringed = current, hollow = upcoming (shape, not only colour). */
 export function ProgressDots({ total, current }: { total: number; current: number }) {
+  const s = useStyles();
   return (
     <View style={s.dots} accessible accessibilityLabel={`第 ${current + 1} 題，共 ${total} 題`}>
       {Array.from({ length: total }, (_, i) => (
@@ -360,6 +382,8 @@ export function ProgressDots({ total, current }: { total: number; current: numbe
 }
 
 export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number }) {
+  const palette = usePalette();
+  const s = useStyles();
   if (level === 0) return null;
   return (
     <View
@@ -382,6 +406,8 @@ export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number
 }
 
 export function MultiplierBadge({ label }: { label: string | null }) {
+  const palette = usePalette();
+  const s = useStyles();
   if (!label) return null;
   return (
     <View style={[s.badge, { backgroundColor: palette.navyFill }]} accessibilityLabel={`最終題，本題分數 ${label}`}>
@@ -391,6 +417,8 @@ export function MultiplierBadge({ label }: { label: string | null }) {
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const palette = usePalette();
+  const s = useStyles();
   const f = useFont(font.small + 1);
   return (
     <Pressable
@@ -416,6 +444,8 @@ export function ProgressBar({
   label: string;
   tone?: 'corgi' | 'chalk' | 'correct';
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const fill = tone === 'chalk' ? palette.chalk : tone === 'correct' ? palette.correct : palette.corgi;
   return (
     <View
@@ -448,6 +478,8 @@ export function Stars({ count, max = 3, size = 18 }: { count: number; max?: numb
 
 /** The corgi host for loading, empty and error states. */
 export function Mascot({ size = 72, mood = 'happy' }: { size?: number; mood?: 'happy' | 'sad' | 'think' }) {
+  const palette = usePalette();
+  const s = useStyles();
   return (
     <View
       style={[
@@ -467,6 +499,7 @@ export function Mascot({ size = 72, mood = 'happy' }: { size?: number; mood?: 'h
 }
 
 export function LoadingView({ text = '準備中…' }: { text?: string }) {
+  const s = useStyles();
   const pulse = useRef(new Animated.Value(0.55)).current;
   const reduce = useSession((x) => !!x.settings.reduceMotion);
   useEffect(() => {
@@ -492,6 +525,7 @@ export function LoadingView({ text = '準備中…' }: { text?: string }) {
 
 /** Skeleton rows while a list loads (no spinner wall). */
 export function SkeletonRows({ rows = 3 }: { rows?: number }) {
+  const s = useStyles();
   return (
     <View style={{ gap: space.sm }} accessibilityLabel="載入中" accessible>
       {Array.from({ length: rows }, (_, i) => (
@@ -510,6 +544,7 @@ export function EmptyView({
   glyph?: string;
   action?: { label: string; onPress: () => void };
 }) {
+  const s = useStyles();
   return (
     <View style={s.state}>
       {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <Mascot size={56} mood="think" />}
@@ -520,6 +555,8 @@ export function EmptyView({
 }
 
 export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const palette = usePalette();
+  const s = useStyles();
   return (
     <View style={[s.state, s.errorBox]} accessibilityLiveRegion="assertive">
       <Mascot size={56} mood="sad" />
@@ -529,223 +566,225 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
   );
 }
 
-const s = StyleSheet.create({
-  boardFrame: {
-    backgroundColor: palette.boardDeep,
-    borderRadius: radius.lg,
-    padding: 4,
-    paddingTop: 0,
-  },
-  bulbs: {
-    height: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-  },
-  bulb: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.chalk, opacity: 0.9 },
-  board: {
-    backgroundColor: palette.board,
-    borderRadius: radius.tile,
-    padding: space.lg,
-    gap: space.sm,
-    overflow: 'hidden',
-  },
-  boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  boardSub: { color: palette.boardText, opacity: 0.85 },
-  chalkText: { color: palette.boardText },
-  sheet: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.plate,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    overflow: 'hidden',
-  },
-  marginLine: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 18,
-    width: 2,
-    backgroundColor: palette.buzzerSoft,
-  },
-  sheetBody: { paddingVertical: space.lg, paddingRight: space.lg, paddingLeft: 32, gap: space.sm },
-  stampOuter: { borderWidth: 3, borderRadius: radius.md, padding: 3, alignSelf: 'center' },
-  stampInner: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: 2 },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: space.sm,
-  },
-  sectionTab: { borderLeftWidth: 5, borderLeftColor: palette.corgi, paddingLeft: space.sm },
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(17,26,58,0.94)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.lg,
-  },
-  bubbleWrap: { alignItems: 'center', paddingBottom: 14 },
-  reaction: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  reactionFace: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: palette.corgi },
-  reactionBubble: {
-    flexShrink: 1,
-    backgroundColor: palette.plaster,
-    borderWidth: 2,
-    borderRadius: radius.lg,
-    borderBottomLeftRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs + 2,
-  },
-  reactionText: { fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  bubble: {
-    backgroundColor: palette.plaster,
-    borderWidth: 4,
-    borderColor: palette.navy,
-    borderRadius: radius.sheet,
-    paddingHorizontal: space.xl,
-    paddingVertical: space.md,
-    transform: [{ rotate: '-2deg' }],
-  },
-  bubbleTail: {
-    position: 'absolute',
-    bottom: 2,
-    left: '32%',
-    width: 26,
-    height: 26,
-    backgroundColor: palette.plaster,
-    borderColor: palette.navy,
-    borderRightWidth: 4,
-    borderBottomWidth: 4,
-    transform: [{ rotate: '40deg' }],
-  },
-  bubbleTailFill: {
-    position: 'absolute',
-    bottom: 16,
-    left: '31%',
-    width: 34,
-    height: 10,
-    backgroundColor: palette.plaster,
-    transform: [{ rotate: '-2deg' }],
-  },
-  overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
-  overlayHint: { color: palette.white, opacity: 0.85, fontSize: font.small },
-  stickerCard: {
-    backgroundColor: palette.corgiSoft,
-    borderRadius: radius.plate,
-    borderWidth: 1.5,
-    borderColor: '#EFC59A',
-    borderStyle: 'dashed',
-    padding: space.md,
-    gap: space.xs + 2,
-  },
-  stickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
-  punchHole: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: palette.floor,
-    borderWidth: 1,
-    borderColor: '#EFC59A',
-  },
-  stickerSummary: { color: palette.corgiDeep, fontWeight: '700' },
-  stickerRow: { flexDirection: 'row', gap: 3 },
-  stickerCell: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: 99,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stickerOn: { backgroundColor: palette.plaster, borderColor: palette.chalkDeep },
-  stickerOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: '#EFC59A', borderStyle: 'dashed' },
-  stickerCellEmpty: { flex: 1, aspectRatio: 1 },
-  muted: { color: palette.inkSoft },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: radius.pill,
-    paddingLeft: 6,
-    paddingRight: space.md,
-    paddingVertical: 4,
-    minHeight: 34,
-  },
-  pillPaper: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
-  pillChalk: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)' },
-  pillValue: { fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-  lives: { flexDirection: 'row', gap: 2 },
-  dots: { flexDirection: 'row', gap: 5, flexWrap: 'wrap' },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: palette.line,
-    backgroundColor: palette.plaster,
-  },
-  dotDone: { backgroundColor: palette.navyFill, borderColor: palette.navy },
-  dotNow: { borderColor: palette.buzzer, borderWidth: 3, transform: [{ scale: 1.25 }] },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-  },
-  badgeText: { fontWeight: '900', fontSize: font.small },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space.md,
-    minHeight: 38,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-  },
-  chipOn: { backgroundColor: palette.navyFill, borderColor: palette.navy },
-  chipOff: { backgroundColor: palette.plaster, borderColor: palette.line },
-  barTrack: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(19,34,69,0.14)',
-    overflow: 'hidden',
-  },
-  barFill: { height: '100%', borderRadius: 5 },
-  state: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
-  stateText: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 23 },
-  errorBox: {
-    borderRadius: radius.tile,
-    backgroundColor: palette.wrongSoft,
-  },
-  skeleton: { height: 18, borderRadius: 9, backgroundColor: 'rgba(19,34,69,0.08)' },
-  mascotRing: {
-    borderWidth: 3,
-    borderColor: palette.corgi,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.corgiSoft,
-  },
-  mascotBubble: {
-    position: 'absolute',
-    top: -4,
-    right: -6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: palette.chalk,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    boardFrame: {
+      backgroundColor: palette.boardDeep,
+      borderRadius: radius.lg,
+      padding: 4,
+      paddingTop: 0,
+    },
+    bulbs: {
+      height: 12,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: space.lg,
+    },
+    bulb: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.chalk, opacity: 0.9 },
+    board: {
+      backgroundColor: palette.board,
+      borderRadius: radius.tile,
+      padding: space.lg,
+      gap: space.sm,
+      overflow: 'hidden',
+    },
+    boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+    boardSub: { color: palette.boardText, opacity: 0.85 },
+    chalkText: { color: palette.boardText },
+    sheet: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.plate,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      overflow: 'hidden',
+    },
+    marginLine: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 18,
+      width: 2,
+      backgroundColor: palette.buzzerSoft,
+    },
+    sheetBody: { paddingVertical: space.lg, paddingRight: space.lg, paddingLeft: 32, gap: space.sm },
+    stampOuter: { borderWidth: 3, borderRadius: radius.md, padding: 3, alignSelf: 'center' },
+    stampInner: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: 2 },
+    sectionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: space.sm,
+    },
+    sectionTab: { borderLeftWidth: 5, borderLeftColor: palette.corgi, paddingLeft: space.sm },
+    overlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(17,26,58,0.94)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.lg,
+    },
+    bubbleWrap: { alignItems: 'center', paddingBottom: 14 },
+    reaction: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    reactionFace: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: palette.corgi },
+    reactionBubble: {
+      flexShrink: 1,
+      backgroundColor: palette.plaster,
+      borderWidth: 2,
+      borderRadius: radius.lg,
+      borderBottomLeftRadius: radius.sm,
+      paddingHorizontal: space.md,
+      paddingVertical: space.xs + 2,
+    },
+    reactionText: { fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    bubble: {
+      backgroundColor: palette.plaster,
+      borderWidth: 4,
+      borderColor: palette.navy,
+      borderRadius: radius.sheet,
+      paddingHorizontal: space.xl,
+      paddingVertical: space.md,
+      transform: [{ rotate: '-2deg' }],
+    },
+    bubbleTail: {
+      position: 'absolute',
+      bottom: 2,
+      left: '32%',
+      width: 26,
+      height: 26,
+      backgroundColor: palette.plaster,
+      borderColor: palette.navy,
+      borderRightWidth: 4,
+      borderBottomWidth: 4,
+      transform: [{ rotate: '40deg' }],
+    },
+    bubbleTailFill: {
+      position: 'absolute',
+      bottom: 16,
+      left: '31%',
+      width: 34,
+      height: 10,
+      backgroundColor: palette.plaster,
+      transform: [{ rotate: '-2deg' }],
+    },
+    overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
+    overlayHint: { color: palette.white, opacity: 0.85, fontSize: font.small },
+    stickerCard: {
+      backgroundColor: palette.corgiSoft,
+      borderRadius: radius.plate,
+      borderWidth: 1.5,
+      borderColor: '#EFC59A',
+      borderStyle: 'dashed',
+      padding: space.md,
+      gap: space.xs + 2,
+    },
+    stickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
+    punchHole: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: palette.floor,
+      borderWidth: 1,
+      borderColor: '#EFC59A',
+    },
+    stickerSummary: { color: palette.corgiDeep, fontWeight: '700' },
+    stickerRow: { flexDirection: 'row', gap: 3 },
+    stickerCell: {
+      flex: 1,
+      aspectRatio: 1,
+      borderRadius: 99,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stickerOn: { backgroundColor: palette.plaster, borderColor: palette.chalkDeep },
+    stickerOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: '#EFC59A', borderStyle: 'dashed' },
+    stickerCellEmpty: { flex: 1, aspectRatio: 1 },
+    muted: { color: palette.inkSoft },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: radius.pill,
+      paddingLeft: 6,
+      paddingRight: space.md,
+      paddingVertical: 4,
+      minHeight: 34,
+    },
+    pillPaper: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
+    pillChalk: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)' },
+    pillValue: { fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    lives: { flexDirection: 'row', gap: 2 },
+    dots: { flexDirection: 'row', gap: 5, flexWrap: 'wrap' },
+    dot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      borderWidth: 2,
+      borderColor: palette.line,
+      backgroundColor: palette.plaster,
+    },
+    dotDone: { backgroundColor: palette.navyFill, borderColor: palette.navy },
+    dotNow: { borderColor: palette.buzzer, borderWidth: 3, transform: [{ scale: 1.25 }] },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: space.sm + 2,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+      alignSelf: 'flex-start',
+    },
+    badgeText: { fontWeight: '900', fontSize: font.small },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: space.md,
+      minHeight: 38,
+      borderRadius: radius.pill,
+      borderWidth: 1.5,
+    },
+    chipOn: { backgroundColor: palette.navyFill, borderColor: palette.navy },
+    chipOff: { backgroundColor: palette.plaster, borderColor: palette.line },
+    barTrack: {
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: 'rgba(19,34,69,0.14)',
+      overflow: 'hidden',
+    },
+    barFill: { height: '100%', borderRadius: 5 },
+    state: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
+    stateText: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 23 },
+    errorBox: {
+      borderRadius: radius.tile,
+      backgroundColor: palette.wrongSoft,
+    },
+    skeleton: { height: 18, borderRadius: 9, backgroundColor: 'rgba(19,34,69,0.08)' },
+    mascotRing: {
+      borderWidth: 3,
+      borderColor: palette.corgi,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.corgiSoft,
+    },
+    mascotBubble: {
+      position: 'absolute',
+      top: -4,
+      right: -6,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: palette.chalk,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  }),
+);

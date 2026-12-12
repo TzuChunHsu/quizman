@@ -111,6 +111,18 @@ describe('rewarded ads without a provider', () => {
 describe('rewarded ads with the mock provider', () => {
   beforeAll(async () => publishWith('mock'));
 
+  it('only the owner can poll for verification, and an expired verification never pays', async () => {
+    const { tok } = await player();
+    const other = await player();
+    const id = await watchAndVerify(tok, 'shopFreeCoins');
+    const status = (t: string) => call(h, 'GET', '/v1/ads/sessions/' + id, { token: t });
+    expect((await status(other.tok)).status).toBe(404);
+    expect((await status(tok)).body.data).toEqual({ status: 'VERIFIED' });
+    await h.admin`UPDATE economy.ad_sessions SET expires_at=${new Date(h.clock.now() - 1)} WHERE session_id=${id}`;
+    expect((await status(tok)).body.data).toEqual({ status: 'EXPIRED' });
+    expect((await claim(tok, id)).body.error?.code).toBe('EXPIRED');
+    expect((await wallet(tok)).coins).toBe(0);
+  });
   it('free coins: verify before claim, claim once, 3 h cooldown, 2 per day', async () => {
     const { id } = await player();
     let tok = await later(id);
@@ -220,6 +232,7 @@ describe('classic revive', () => {
     expect(rv.body.data.charged).toEqual({ currency: 'ad', amount: 0 });
     run = rv.body.data.run;
     expect(run.classic.lives).toBe(1);
+    expect(run.classic.revivesUsed).toBe(1);
     expect(run.classic.streak).toBe(0);
     run = await answer(tok, run, false);
     expect(run.state).toBe('REVIVE_OFFER');
@@ -275,6 +288,30 @@ describe('classic revive', () => {
 });
 
 describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
+  it('confirms only a matching store webhook for the signed-in buyer, including refunds', async () => {
+    const { tok, id } = await player();
+    const other = await player();
+    const productId = 'quizman.club.30d',
+      transactionId = 'status-1';
+    const receipt = async (t: string, platform = 'app_store') =>
+      (await call(h, 'POST', '/v1/shop/delivery', { token: t, body: { productId, platform, transactionId } })).body
+        .data;
+    expect(await receipt(tok)).toEqual({ status: 'PENDING' });
+    await buy(id, productId, transactionId);
+    expect(await receipt(tok)).toEqual({ status: 'GRANTED' });
+    expect(await receipt(other.tok)).toEqual({ status: 'PENDING' });
+    expect(await receipt(tok, 'play_store')).toEqual({ status: 'PENDING' });
+    await rc({
+      id: 'status-refund',
+      type: 'REFUND',
+      app_user_id: id,
+      product_id: productId,
+      transaction_id: transactionId,
+      environment: 'SANDBOX',
+      store: 'APP_STORE',
+    });
+    expect(await receipt(tok)).toEqual({ status: 'REFUNDED' });
+  });
   it('club pass: store grant, daily gems once, ad-free ticket without a provider, refund ends it', async () => {
     await publishWith('none');
     const { id, tok } = await player();

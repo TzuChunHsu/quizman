@@ -7,7 +7,7 @@ import { Tabs, useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Icon, type IconName } from '../../src/components/icons';
 import { useTextScale } from '../../src/state/text-scale';
-import { DISPLAY_FONT, palette } from '../../src/theme';
+import { DISPLAY_FONT, usePalette } from '../../src/theme';
 
 const ICONS: Record<string, IconName> = {
   index: 'home',
@@ -18,6 +18,7 @@ const ICONS: Record<string, IconName> = {
 };
 
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
+  const palette = usePalette();
   return (
     <View
       style={{
@@ -36,6 +37,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
 
 /** 小齒輪 on 我的: opens the separate settings page (NEW-UI-03/04). */
 function SettingsGear() {
+  const palette = usePalette();
   const router = useRouter();
   return (
     <Pressable
@@ -51,6 +53,7 @@ function SettingsGear() {
 }
 
 export default function TabsLayout() {
+  const palette = usePalette();
   const k = useTextScale();
   return (
     <Tabs

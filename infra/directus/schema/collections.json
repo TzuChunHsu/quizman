@@ -4163,5 +4163,82 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ana_liveops",
+    "meta": {
+      "note": "近 30 天獎勵廣告、免廣告券與各商品入帳／退款，另列目前有效月卡人數（唯讀）",
+      "icon": "monitoring",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_liveops"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "廣告版位與來源、平台商品或目前有效月卡"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "started",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "建立的廣告工作階段或商店訂單"
+        },
+        "schema": {}
+      },
+      {
+        "field": "verified",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "驗證通過"
+        },
+        "schema": {}
+      },
+      {
+        "field": "granted",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "已領獎、未退款訂單或目前有效月卡人數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "refunded",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "已退款訂單"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "同步時間"
+        },
+        "schema": {}
+      }
+    ]
   }
 ]

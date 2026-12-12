@@ -23,6 +23,7 @@
 //   BACKUP_BUCKET             default quizman-backups; DUE_HOURS default 20; KEEP_LOCAL default 7 local copies
 // Node built-ins only. The connection strings never reach a log line (redact()).
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -102,11 +103,17 @@ const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest(
 /** wrangler r2 object put/get/delete against the real bucket (--remote). Needs CLOUDFLARE_API_TOKEN or a login. */
 function wrangler(args, env) {
   const here = dirname(fileURLToPath(import.meta.url));
-  const r = spawnSync('npx', ['--no-install', 'wrangler', ...args], {
+  // Run the pinned local CLI directly. No shell interpretation of Windows user paths or bucket arguments.
+  const wranglerPath = join(
+    dirname(createRequire(import.meta.url).resolve('wrangler/package.json')),
+    'bin',
+    'wrangler.js',
+  );
+  const r = spawnSync(process.execPath, [wranglerPath, ...args], {
     cwd: join(here, '..'),
     env,
     encoding: 'utf8',
-    shell: process.platform === 'win32',
+    shell: false,
   });
   if (r.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(' ')} failed: ${redact(r.stderr || r.stdout)}`);
   return r.stdout;
@@ -124,8 +131,16 @@ const saveState = (dir, state) => writeFileSync(join(dir, 'state.json'), JSON.st
 /** One run at a time on this computer; a lock older than 6 hours is from a run that died and is taken over. */
 function lock(dir) {
   const file = join(dir, 'run.lock');
-  if (existsSync(file) && Date.now() - statSync(file).mtimeMs < 6 * 3_600_000) return null;
-  writeFileSync(file, String(process.pid));
+  if (existsSync(file)) {
+    if (Date.now() - statSync(file).mtimeMs < 6 * 3_600_000) return null;
+    rmSync(file, { force: true });
+  }
+  try {
+    writeFileSync(file, String(process.pid), { flag: 'wx' });
+  } catch (e) {
+    if (e.code === 'EEXIST') return null;
+    throw e;
+  }
   return () => rmSync(file, { force: true });
 }
 
@@ -154,6 +169,8 @@ export async function runLocal({ env = process.env, now = () => Date.now(), log 
       let job;
       try {
         job = await backupOne({ target, url, bin: env.PG_BIN ?? '', publicKeyPem: pem, workdir: dir });
+        if (!job.ok)
+          throw new Error('restore test failed: ' + job.manifest.restoreTest.problems.slice(0, 3).join('; '));
         const file = job.file;
         if (sha256(file) !== job.manifest.encrypted.sha256) throw new Error('encrypted file changed before upload');
         wrangler(

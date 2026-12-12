@@ -19,7 +19,7 @@ import { useLiveOps } from '../../src/lib/liveops';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 /** Cosmetic slots (DB item_type) → zh-TW label and a placeholder mark until licensed art ships (T06-04). */
 const TYPES: Record<string, { label: string; icon: IconName }> = {
@@ -65,6 +65,8 @@ interface Shop {
 }
 
 export default function ShopScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const disp = useDisplay((x) => x.display);
   const names = disp.resources.displayNames;
   const qc = useQueryClient();
@@ -292,6 +294,7 @@ function PriceButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -307,62 +310,64 @@ function PriceButton({
   );
 }
 
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  bento: { flexDirection: 'row', gap: space.sm },
-  tile: { flex: 1, gap: space.sm, borderRadius: radius.lg },
-  kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-  storeEntry: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
-  sign: { fontSize: font.display, fontWeight: '800', color: palette.ink, letterSpacing: 2 },
-  signNote: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  item: {
-    width: '48.5%',
-    flexGrow: 1,
-    flexBasis: 150,
-    maxWidth: '50%',
-    minHeight: 220,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    padding: space.sm + 2,
-    gap: space.xs + 2,
-  },
-  preview: {
-    height: 84,
-    minWidth: 84,
-    borderRadius: radius.md,
-    backgroundColor: palette.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  owned: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: palette.correctFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  notForSale: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center', paddingVertical: space.sm },
-  price: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: palette.plaster,
-    borderWidth: 2,
-    borderColor: palette.buzzer,
-  },
-  pricePressed: { opacity: 0.8 },
-  priceText: { fontSize: font.lead, fontWeight: '800', color: palette.buzzerDeep },
-  confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+    bento: { flexDirection: 'row', gap: space.sm },
+    tile: { flex: 1, gap: space.sm, borderRadius: radius.lg },
+    kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
+    storeEntry: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
+    sign: { fontSize: font.display, fontWeight: '800', color: palette.ink, letterSpacing: 2 },
+    signNote: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    item: {
+      width: '48.5%',
+      flexGrow: 1,
+      flexBasis: 150,
+      maxWidth: '50%',
+      minHeight: 220,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      padding: space.sm + 2,
+      gap: space.xs + 2,
+    },
+    preview: {
+      height: 84,
+      minWidth: 84,
+      borderRadius: radius.md,
+      backgroundColor: palette.navySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    owned: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: palette.correctFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    itemName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    notForSale: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center', paddingVertical: space.sm },
+    price: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+      minHeight: 44,
+      borderRadius: radius.md,
+      backgroundColor: palette.plaster,
+      borderWidth: 2,
+      borderColor: palette.buzzer,
+    },
+    pricePressed: { opacity: 0.8 },
+    priceText: { fontSize: font.lead, fontWeight: '800', color: palette.buzzerDeep },
+    confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  }),
+);

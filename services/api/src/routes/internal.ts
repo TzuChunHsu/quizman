@@ -24,6 +24,7 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
+import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
 import {
   checkFilter,
@@ -251,6 +252,27 @@ export function internalRoutes() {
     const { format, ...f } = analyticsFilter(c);
     const rows = await questionMetrics(c.get('deps').sql, { ...f, topicId: topicId.data });
     return send(c, rows, format, `questions-${topicId.data}-${f.from}-${f.to}`);
+  });
+  // LIVEOPS-04. No player, session, transaction or receipt data crosses the HMAC boundary.
+  r.get('/analytics/liveops', async (c) => {
+    const d = c.get('deps');
+    const now = new Date(d.now());
+    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'live ops unavailable');
+    const from = new Date(now.getTime() - 30 * 86400000);
+    const rows = await d.sql`
+      SELECT 'ad:'||placement||':'||provider AS id, count(*)::int AS started,
+       count(verified_at)::int AS verified, count(claimed_at)::int AS granted, 0 AS refunded
+      FROM economy.ad_sessions WHERE created_at>=${from} AND created_at<${now}
+      GROUP BY placement,provider
+      UNION ALL
+      SELECT 'sku:'||platform||':'||product_id, count(*)::int, NULL, count(*) FILTER(WHERE status='GRANTED')::int,
+       count(*) FILTER(WHERE status='REFUNDED')::int
+      FROM economy.store_transactions WHERE environment=${d.storeEnvironment} AND created_at>=${from} AND created_at<${now}
+      GROUP BY platform,product_id
+      UNION ALL
+      SELECT 'club:active', NULL, NULL, count(DISTINCT user_id)::int, NULL FROM economy.club_passes
+      WHERE status='ACTIVE' AND starts_at<=${now} AND ends_at>${now}`;
+    return ok(c, { generatedAt: now.toISOString(), rows });
   });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {

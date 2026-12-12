@@ -3,9 +3,7 @@
  * rewarded-ad buttons, 每週補給, the daily-plays rewards and 俱樂部月卡 show. Pure: the screens pass in what
  * `GET /v1/liveops` returned. The server decides every reward; nothing here sends an amount.
  *
- * Ads are opt-in rewarded videos only, five placements. Until an ad SDK is in the app (BLOCKED: needs an ADR, a
- * native dependency and an AdMob account) the only way to finish an ad is the server's mock provider, which is
- * refused in staging and production, so a store build never shows an ad as live.
+ * Only opt-in rewarded ads. A configured native build and an enabled server placement are both required.
  */
 export type AdPlacement = 'reviveClassic' | 'sparksRecharge' | 'resultCoinsDouble' | 'shopDailyGems' | 'shopFreeCoins';
 export type AdReason = 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOLDOWN' | 'GUEST' | 'NOT_MIGRATED';
@@ -65,12 +63,21 @@ export interface Names {
   credits: string;
 }
 
-/**
- * Whether this build can play an ad for a provider. 'mock' only in development builds (the server also refuses it
- * outside development); 'admob' needs the native SDK, which is not in the app yet.
- */
-export function canPlayAd(provider: LiveOps['ads']['provider'], isDevBuild: boolean): boolean {
-  return provider === 'mock' && isDevBuild;
+/** Each platform has a separate JSON map of placement to full unit id. Invalid or shared units fail closed. */
+export function unitFor(publisher: unknown, raw: string | undefined, placement: AdPlacement): string | null {
+  if (typeof publisher !== 'string' || !/^ca-app-pub-\d{16}$/.test(publisher) || !raw) return null;
+  try {
+    const map = JSON.parse(raw);
+    const unit = map[placement];
+    if (typeof unit !== 'string' || !unit.startsWith(publisher + '/') || !/^ca-app-pub-\d{16}\/\d{10}$/.test(unit))
+      return null;
+    return Object.values(map).filter((x) => x === unit).length === 1 ? unit : null;
+  } catch {
+    return null;
+  }
+}
+export function canPlayAd(provider: LiveOps['ads']['provider'], isDevBuild: boolean, unit?: string | null): boolean {
+  return provider === 'admob' ? !!unit : provider === 'mock' && isDevBuild;
 }
 
 /** The reward line on an ad button, e.g. 「+2 靈感」. */

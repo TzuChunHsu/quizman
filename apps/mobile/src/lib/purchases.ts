@@ -13,6 +13,7 @@ export const storePlatform = Platform.OS === 'ios' ? 'app_store' : 'play_store';
 
 /** Purchases are possible in this build only when a RevenueCat public key is configured for the platform. */
 export const purchasesConfigured = () =>
+  (Platform.OS === 'ios' || Platform.OS === 'android') &&
   !!(Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey);
 
 export async function ensureRevenueCat(userId: string) {
@@ -47,5 +48,7 @@ export async function buyProduct(userId: string, productId: string) {
   const products = await Purchases.getProducts([productId], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
   const p = products[0];
   if (!p) throw new Error('商品暫時無法購買');
-  await Purchases.purchaseStoreProduct(p);
+  if (p.identifier !== productId || rcUser !== userId) throw new Error('帳號或商品已變更，請重新確認。');
+  const receipt = await Purchases.purchaseStoreProduct(p);
+  return receipt.transaction.transactionIdentifier;
 }

@@ -484,3 +484,63 @@ describe('typed answer retention (KI-SEC-04)', () => {
     expect(p!.showcase).toEqual([]);
   });
 });
+
+describe('committed open cache and locked fallback', () => {
+  async function fixture() {
+    const id = uid(),
+      tok = await token(h, id);
+    const run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    const path = '/v1/solo/runs/' + run.runId;
+    const open = await call(h, 'POST', path + '/next', { token: tok, body: { expectedRevision: run.revision } });
+    const { question: q, run: current } = open.body.data;
+    const body = {
+      expectedRevision: current.revision,
+      questionId: q.questionId,
+      variantId: q.variantId,
+      requestId: idemKey('same'),
+      answerMode: 'MULTIPLE_CHOICE',
+      optionId: 'a',
+    };
+    const send = () => call(h, 'POST', path + '/answers', { token: tok, body });
+    return { id, tok, run, send, q };
+  }
+  it('charges the limiter once per concurrent request and answers once', async () => {
+    const { id, run, send } = await fixture();
+    const pair = await Promise.all([send(), send()]);
+    expect(pair.map((r) => r.body.data?.replayed).sort()).toEqual([false, true]);
+    const [r] = await h.admin`SELECT count(*)::int AS n FROM game.solo_answers WHERE run_id=${run.runId}`;
+    expect(r!.n).toBe(1);
+    const [lim] = await h.admin`SELECT hits FROM ops.rate_limits_ephemeral WHERE actor=${id} AND bucket='answer'`;
+    expect(lim!.hits).toBe(2);
+  });
+  it('ban, deletion and rate limit all block cached submits without writing an answer', async () => {
+    const { id, run, send } = await fixture();
+    await h.admin`UPDATE game.profiles SET banned_until=${new Date(h.clock.now() + 3600000)} WHERE user_id=${id}`;
+    expect((await send()).body.error?.code).toBe('BANNED');
+    await h.admin`UPDATE game.profiles SET banned_until=NULL,deleted_at=now() WHERE user_id=${id}`;
+    expect((await send()).body.error?.code).toBe('UNAUTHORIZED');
+    await h.admin`UPDATE game.profiles SET deleted_at=NULL WHERE user_id=${id}`;
+    await h.admin`UPDATE ops.rate_limits_ephemeral SET hits=120 WHERE actor=${id} AND bucket='answer'`;
+    expect((await send()).body.error?.code).toBe('RATE_LIMITED');
+    expect(await h.admin`SELECT 1 FROM game.solo_answers WHERE run_id=${run.runId}`).toHaveLength(0);
+  });
+  it('uses locked timeout reconciliation once the server deadline passes', async () => {
+    const { send, q } = await fixture();
+    h.clock.advance(q.limitMs + 1);
+    expect((await send()).body.data).toMatchObject({ late: true, kind: 'TIMEOUT', correct: false });
+  });
+  it('checks the current maintenance switch before opening even when cached', async () => {
+    const { send, tok, run } = await fixture();
+    const answered = await send();
+    await h.admin`INSERT INTO ops.runtime_flags(flag,enabled,reason,set_by,expires_at) VALUES('maintenance',true,'test','test',${new Date(h.clock.now() + 30000)})`;
+    try {
+      const res = await call(h, 'POST', '/v1/solo/runs/' + run.runId + '/next', {
+        token: tok,
+        body: { expectedRevision: answered.body.data.run.revision },
+      });
+      expect(res.body.error?.code).toBe('MAINTENANCE');
+    } finally {
+      await h.admin`DELETE FROM ops.runtime_flags WHERE flag='maintenance'`;
+    }
+  });
+});

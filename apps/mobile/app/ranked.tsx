@@ -11,7 +11,7 @@ import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
 import { renewalIsFinal } from '../src/lib/ws.logic';
 import { queueOpenNow, scheduleText } from '../src/lib/remote-config.logic';
-import { DISPLAY_FONT, font, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 
@@ -22,6 +22,8 @@ interface Admission {
 }
 
 export default function Ranked() {
+  const palette = usePalette();
+  const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
@@ -194,22 +196,24 @@ export default function Ranked() {
   );
 }
 
-const styles = StyleSheet.create({
-  rules: {
-    backgroundColor: palette.board,
-    borderRadius: radius.lg,
-    padding: space.md,
-    gap: space.xs + 2,
-    borderWidth: 4,
-    borderColor: palette.boardDeep,
-  },
-  rulesTitle: { color: palette.boardText, fontFamily: DISPLAY_FONT, fontSize: font.lead, marginBottom: 2 },
-  ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
-  time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  timeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700', flex: 1 },
-  search: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
-  searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.navy, textAlign: 'center' },
-  searchBody: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
-  searchHint: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    rules: {
+      backgroundColor: palette.board,
+      borderRadius: radius.lg,
+      padding: space.md,
+      gap: space.xs + 2,
+      borderWidth: 4,
+      borderColor: palette.boardDeep,
+    },
+    rulesTitle: { color: palette.boardText, fontFamily: DISPLAY_FONT, fontSize: font.lead, marginBottom: 2 },
+    ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+    ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
+    time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    timeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700', flex: 1 },
+    search: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
+    searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.navy, textAlign: 'center' },
+    searchBody: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
+    searchHint: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+  }),
+);

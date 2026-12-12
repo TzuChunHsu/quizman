@@ -49,6 +49,7 @@ export interface Deps {
   realtimePublicUrl: string;
   inviteBaseUrl: string;
   /** IAP environment accepted by this deployment */
+  admobUnits?: Record<string, string[]>;
   storeEnvironment: 'SANDBOX' | 'PRODUCTION';
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
   media: MediaSigner | null;

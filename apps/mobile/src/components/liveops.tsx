@@ -1,3 +1,4 @@
+import { rewardUnit } from '../lib/rewarded';
 /**
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
@@ -19,7 +20,7 @@ import {
 } from '../lib/liveops.logic';
 import { claimDailyPlays, claimSupply, claimClubDaily, useRefreshRewards, watchAndClaim } from '../lib/liveops';
 import { useDisplay } from '../state/display';
-import { font, palette, radius, space } from '../theme';
+import { font, usePalette, makeThemedStyles, radius, space } from '../theme';
 
 function useNames() {
   const n = useDisplay((x) => x.display.resources.displayNames);
@@ -40,11 +41,15 @@ export function AdRewardButton({
   onDone?: () => void;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
+  const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
   const p = placement(liveops, which);
-  const b = adButton(p, names, { canPlay: canPlayAd(liveops?.ads.provider ?? 'none', __DEV__), now: Date.now() });
+  const b = adButton(p, names, {
+    canPlay: canPlayAd(liveops?.ads.provider ?? 'none', __DEV__, rewardUnit(which)),
+    now: Date.now(),
+  });
   const go = async () => {
     setBusy(true);
     try {
@@ -82,6 +87,8 @@ export function SupplyCard({
   liveops: LiveOps | undefined;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
+  const palette = usePalette();
+  const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -136,6 +143,7 @@ export function DailyPlaysCard({
   liveops: LiveOps | undefined;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
+  const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -194,6 +202,7 @@ export function ClubCard({
   onOpenStore: () => void;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
+  const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -238,28 +247,30 @@ export function ClubCard({
   );
 }
 
-const s = StyleSheet.create({
-  caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
-  bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
-  kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-  big: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
-  of: { color: palette.inkSoft, fontSize: font.body, fontWeight: '600' },
-  week: { flexDirection: 'row', gap: 4 },
-  cell: {
-    flex: 1,
-    aspectRatio: 1,
-    maxWidth: 32,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: palette.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cellDone: { backgroundColor: palette.navyFill, borderColor: palette.navyFill },
-  cellText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-  track: { height: 6, borderRadius: 3, backgroundColor: palette.line, overflow: 'hidden' },
-  fill: { height: 6, backgroundColor: palette.buzzer },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
+    bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
+    kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
+    big: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
+    of: { color: palette.inkSoft, fontSize: font.body, fontWeight: '600' },
+    week: { flexDirection: 'row', gap: 4 },
+    cell: {
+      flex: 1,
+      aspectRatio: 1,
+      maxWidth: 32,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: palette.line,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cellDone: { backgroundColor: palette.navyFill, borderColor: palette.navyFill },
+    cellText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    track: { height: 6, borderRadius: 3, backgroundColor: palette.line, overflow: 'hidden' },
+    fill: { height: 6, backgroundColor: palette.buzzer },
+  }),
+);
 
 /**
  * 靈感不足: never a dead end. A quiet sheet (only when the player tries to start) with every way forward: watch an
@@ -283,6 +294,7 @@ export function LowSparksSheet({
   /** which entry modes cost 0 靈感 in the published config */
   freeModes: { ranked: boolean; room: boolean };
 }) {
+  const palette = usePalette();
   const names = useNames();
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const go = (href: Parameters<typeof onNavigate>[0]) => {

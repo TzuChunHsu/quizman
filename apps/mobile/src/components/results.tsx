@@ -6,7 +6,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '../state/session';
-import { DISPLAY_FONT, font, palette, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Mascot, RedStamp, Stars } from './campus';
 import { ResourceIcon, type ResourceKind } from './icons';
 
@@ -45,6 +45,8 @@ export function Certificate({
   children?: ReactNode;
   outcome?: 'win' | 'lose' | 'draw' | 'neutral';
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const scale = useRef(new Animated.Value(1.8)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const appReduce = useSession((x) => !!x.settings.reduceMotion);
@@ -123,51 +125,53 @@ export function Certificate({
   );
 }
 
-const styles = StyleSheet.create({
-  outer: {
-    backgroundColor: palette.goldSoft,
-    borderRadius: radius.plate,
-    borderWidth: 3,
-    borderColor: palette.gold,
-    padding: 5,
-    gap: space.md,
-  },
-  inner: {
-    borderWidth: 1,
-    borderColor: palette.gold,
-    borderRadius: radius.sm,
-    padding: space.lg,
-    gap: space.md,
-    alignItems: 'center',
-    backgroundColor: palette.plaster,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch' },
-  heading: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink, letterSpacing: 4 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  big: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.mega,
-    color: palette.navy,
-    fontVariant: ['tabular-nums'],
-  },
-  unit: { fontSize: font.title, color: palette.inkSoft },
-  stats: {
-    flexDirection: 'row',
-    alignSelf: 'stretch',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: palette.line,
-    paddingVertical: space.sm,
-  },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: font.caption, color: palette.inkSoft },
-  rewards: { alignSelf: 'stretch', gap: space.xs },
-  rewardsTitle: { fontFamily: DISPLAY_FONT, color: palette.corgiDeep, fontSize: font.body },
-  reward: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.corgi, marginHorizontal: 7 },
-  rewardLabel: { flex: 1, color: palette.ink, fontSize: font.body },
-  rewardValue: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
-  empty: { color: palette.inkSoft, fontSize: font.small },
-  actions: { gap: space.sm, padding: space.xs },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    outer: {
+      backgroundColor: palette.goldSoft,
+      borderRadius: radius.plate,
+      borderWidth: 3,
+      borderColor: palette.gold,
+      padding: 5,
+      gap: space.md,
+    },
+    inner: {
+      borderWidth: 1,
+      borderColor: palette.gold,
+      borderRadius: radius.sm,
+      padding: space.lg,
+      gap: space.md,
+      alignItems: 'center',
+      backgroundColor: palette.plaster,
+    },
+    head: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch' },
+    heading: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink, letterSpacing: 4 },
+    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    big: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.mega,
+      color: palette.navy,
+      fontVariant: ['tabular-nums'],
+    },
+    unit: { fontSize: font.title, color: palette.inkSoft },
+    stats: {
+      flexDirection: 'row',
+      alignSelf: 'stretch',
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: palette.line,
+      paddingVertical: space.sm,
+    },
+    stat: { flex: 1, alignItems: 'center', gap: 2 },
+    statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, fontVariant: ['tabular-nums'] },
+    statLabel: { fontSize: font.caption, color: palette.inkSoft },
+    rewards: { alignSelf: 'stretch', gap: space.xs },
+    rewardsTitle: { fontFamily: DISPLAY_FONT, color: palette.corgiDeep, fontSize: font.body },
+    reward: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
+    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.corgi, marginHorizontal: 7 },
+    rewardLabel: { flex: 1, color: palette.ink, fontSize: font.body },
+    rewardValue: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    empty: { color: palette.inkSoft, fontSize: font.small },
+    actions: { gap: space.sm, padding: space.xs },
+  }),
+);

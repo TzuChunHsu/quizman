@@ -161,6 +161,7 @@ export const READ_ONLY = [
   'ops_matches',
   'ops_purchases',
   'ops_reports',
+  'ana_liveops',
   'ana_topic_stats',
   'ana_topic_trend',
   'ana_question_stats',

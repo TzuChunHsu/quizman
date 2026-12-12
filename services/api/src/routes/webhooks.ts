@@ -5,7 +5,7 @@ import type { AppEnv } from '../app';
 import { ok } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
 import { handleRevenueCatEvent, verifyWebhookAuth } from '../services/iap';
-import { admobKeys, markVerified, verifyAdmobSsv } from '../services/ads';
+import { admobKeys, verifyAdPlacement, verifyAdmobSsv } from '../services/ads';
 
 export function webhookRoutes() {
   const r = new Hono<AppEnv>();
@@ -23,17 +23,15 @@ export function webhookRoutes() {
     }
     const now = d.now();
     // store products with extras (starter pack, club pass) are read from the live config; gems never depend on it
-    const config = await loadActiveConfig(d.sql, now).then(
-      (a) => a.config,
-      () => undefined,
-    );
+    // A transient config failure must not turn a bundle purchase or refund into a permanent gems-only grant.
+    const { config } = await loadActiveConfig(d.sql, now);
     const out = await handleRevenueCatEvent(d.sql, raw, { storeEnvironment: d.storeEnvironment, now, config });
     d.log('info', 'revenuecat webhook', { status: out.status });
     return ok(c, out);
   });
   /**
    * AdMob rewarded-ad server-side verification callback (GET, signed by Google, no shared secret). Only used when
-   * config shop.ads.provider = 'admob'. The app passes our user id as user_id and the ad session id as custom_data.
+   * config shop.ads.provider = 'admob'. Only the opaque session ID is sent as custom_data.
    * NOT VERIFIED end to end: no AdMob account or ad unit exists yet (docs/ADS_AND_IAP_INTEGRATION_STATUS.md).
    */
   r.get('/admob-ssv', async (c) => {
@@ -44,11 +42,7 @@ export function webhookRoutes() {
     const rawQuery = new URL(c.req.url).search;
     const params = await verifyAdmobSsv(rawQuery, await admobKeys(fetch, now));
     if (!params) throw new ApiError('SIGNATURE_INVALID', 'bad AdMob signature');
-    const sessionId = params.custom_data ?? '';
-    const userId = params.user_id ?? '';
-    if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !/^[0-9a-f-]{36}$/i.test(userId))
-      throw new ApiError('VALIDATION_FAILED', 'missing user_id or custom_data');
-    const status = await d.sql.begin((tx) => markVerified(tx, sessionId, userId, params.transaction_id ?? null, now));
+    const status = await d.sql.begin((tx) => verifyAdPlacement(tx, params, d.admobUnits ?? {}, now));
     d.log('info', 'admob ssv', { status });
     return ok(c, { status });
   });

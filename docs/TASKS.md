@@ -248,14 +248,14 @@ Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 | ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | LIVEOPS-01 | Player-facing rename, server and app, no mixing                          | Built                                                                     |
 | LIVEOPS-02 | 靈感 v2, revive rework, PURE board, topic board removal                  | Built                                                                     |
-| LIVEOPS-03 | Purge `economy.ad_sessions` older than 90 days (restrictive policy)      | Not started                                                               |
-| LIVEOPS-04 | Directus view for ad, pass and pack metrics                              | Not started                                                               |
+| LIVEOPS-03 | Purge `economy.ad_sessions` older than 90 days (restrictive policy)      | Built · 0034, local hold and least-privilege tests passed                 |
+| LIVEOPS-04 | Directus view for ad, pass and pack metrics                              | Built · HMAC aggregate, ana_liveops, access 0004. Hosted roles unverified |
 | LIVEOPS-05 | Rewarded ads: server, config, app buttons                                | Built                                                                     |
-| LIVEOPS-06 | Ad SDK in the app (ADR + dependency review + AdMob account)              | Owner/External                                                            |
+| LIVEOPS-06 | Ad SDK in the app (ADR + dependency review + AdMob account)              | Built · disabled by default. Owner account, native build and SSV pending  |
 | LIVEOPS-07 | Club pass, starter pack, gem packs (server + 儲值與禮包 page)            | Built                                                                     |
 | LIVEOPS-08 | Store products in App Store / Play and RevenueCat                        | Owner/External                                                            |
-| LIVEOPS-09 | App UI: palette, dark mode, home Bento, 造型館, revive/low-Sparks sheets | Partial: not checked on devices; dark mode needs an app restart to switch |
-| LIVEOPS-10 | Battle stage: spotlight card and light-bar countdown                     | Partial: palette only                                                     |
-| LIVEOPS-11 | Vertical share-card image                                                | Not started (text share only)                                             |
+| LIVEOPS-09 | App UI: palette, dark mode, home Bento, 造型館, revive/low-Sparks sheets | Built · live system theme. Device visual review pending                   |
+| LIVEOPS-10 | Battle stage: spotlight card and light-bar countdown                     | Built · spotlight, countdown and streak. Device review pending            |
+| LIVEOPS-11 | Vertical share-card image                                                | Built · portrait PNG and text fallback. Device share pending              |
 | LIVEOPS-12 | Trial migration 0033 on staging                                          | Owner/External                                                            |
 | LIVEOPS-13 | Create item `frame-geo-neon-corgi` in Directus                           | Owner/External                                                            |

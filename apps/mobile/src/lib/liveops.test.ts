@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { adButton, canPlayAd, nextPlaysTier, rewardText, supplyDayText, type PlacementStatus } from './liveops.logic';
+import {
+  unitFor,
+  adButton,
+  canPlayAd,
+  nextPlaysTier,
+  rewardText,
+  supplyDayText,
+  type PlacementStatus,
+} from './liveops.logic';
 
 const names = { coins: '柯基幣', gems: '汪鑽', credits: '靈感' };
 const base: PlacementStatus = {
@@ -19,7 +27,7 @@ describe('rewarded ads on the client', () => {
     expect(canPlayAd('none', true)).toBe(false);
     expect(canPlayAd('mock', false)).toBe(false);
     expect(canPlayAd('mock', true)).toBe(true);
-    expect(canPlayAd('admob', true)).toBe(false); // SDK not in the app yet (BLOCKED)
+    expect(canPlayAd('admob', true)).toBe(false);
   });
 
   it('labels the reward with the new names', () => {
@@ -59,4 +67,17 @@ describe('rewarded ads on the client', () => {
     expect(nextPlaysTier({ plays: 3, tiers: tiers.map((t) => ({ ...t, claimed: t.reached })) })?.plays).toBe(5);
     expect(nextPlaysTier(null)).toBeNull();
   });
+});
+
+it('requires a unique placement on the configured publisher', () => {
+  const pub = 'ca-app-pub-1234567890123456';
+  const unit = pub + '/1234567890';
+  const raw = JSON.stringify({ shopFreeCoins: unit });
+  expect(unitFor(pub, raw, 'shopFreeCoins')).toBe(unit);
+  expect(unitFor(pub, raw, 'shopDailyGems')).toBeNull();
+  expect(unitFor(pub, 'bad', 'shopFreeCoins')).toBeNull();
+  expect(unitFor(null, raw, 'shopFreeCoins')).toBeNull();
+  expect(unitFor(pub, JSON.stringify({ shopFreeCoins: unit, shopDailyGems: unit }), 'shopFreeCoins')).toBeNull();
+  expect(canPlayAd('admob', false, unit)).toBe(true);
+  expect(canPlayAd('none', false, unit)).toBe(false);
 });

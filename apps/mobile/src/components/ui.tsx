@@ -16,11 +16,12 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { Icon, type IconName } from './icons';
 
 /** The plain background every screen stands on (no texture: patterns are kept for the few places that mean something). */
 export function Floor({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const palette = usePalette();
   return <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>{children}</View>;
 }
 
@@ -42,6 +43,7 @@ export function Screen({
   footer?: ReactNode;
   padded?: boolean;
 }) {
+  const styles = useStyles();
   const pad = padded ? styles.content : styles.contentFlush;
   return (
     <Floor>
@@ -63,7 +65,7 @@ export function Screen({
 export function Display({
   children,
   size = font.display,
-  color = palette.ink,
+  color: inputcolor,
   style,
   header,
   numberOfLines,
@@ -75,6 +77,8 @@ export function Display({
   header?: boolean;
   numberOfLines?: number;
 }) {
+  const palette = usePalette();
+  const color = inputcolor === undefined ? palette.ink : inputcolor;
   const f = useFont(size, Math.round(size * 1.22));
   return (
     <Text
@@ -106,6 +110,8 @@ export function Body({
   style?: StyleProp<TextStyle>;
   small?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const f = useFont(small ? font.small : font.body, small ? 19 : 24);
   return <Text style={[styles.body, f, muted && { color: palette.inkSoft }, style]}>{children}</Text>;
 }
@@ -114,7 +120,7 @@ export function Body({
 export function Num({
   children,
   size = font.body,
-  color = palette.ink,
+  color: inputcolor,
   style,
 }: {
   children: ReactNode;
@@ -122,6 +128,8 @@ export function Num({
   color?: string;
   style?: StyleProp<TextStyle>;
 }) {
+  const palette = usePalette();
+  const color = inputcolor === undefined ? palette.ink : inputcolor;
   const f = useFont(size);
   return <Text style={[{ fontFamily: DISPLAY_FONT, color, fontVariant: ['tabular-nums'] }, f, style]}>{children}</Text>;
 }
@@ -160,6 +168,8 @@ export function Button({
   hero?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const f = useFont(compact ? font.body : hero ? font.title : font.lead);
   const fPlate = useFont(compact ? font.small + 1 : font.body);
   const off = !!disabled || !!busy;
@@ -256,7 +266,8 @@ export function Card({
   label?: string;
   tone?: CardTone;
 }) {
-  const toneStyle = tones[tone];
+  const styles = useStyles();
+  const toneStyle = useTones()[tone];
   if (onPress)
     return (
       <Pressable
@@ -284,6 +295,8 @@ export function Banner({
   kind?: 'info' | 'error' | 'success' | 'warn';
   action?: { label: string; onPress: () => void };
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const map = {
     info: { bg: palette.navySoft, fg: palette.navy, icon: 'bell' as IconName },
     error: { bg: palette.wrongSoft, fg: palette.wrong, icon: 'cross' as IconName },
@@ -310,6 +323,8 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 
 /** Red-pen grading stamp; text always accompanies the colour. */
 export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View
       style={[styles.stamp, { borderColor: ok ? palette.correct : palette.wrong }]}
@@ -322,90 +337,94 @@ export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
   );
 }
 
-const tones: Record<CardTone, ViewStyle> = {
-  plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
-  wainscot: { backgroundColor: palette.wainscot, borderColor: '#B4CDB9' },
-  navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-  board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
-};
+const useTones = makeThemedStyles(
+  (palette): Record<CardTone, ViewStyle> => ({
+    plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
+    wainscot: { backgroundColor: palette.wainscot, borderColor: '#B4CDB9' },
+    navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
+    board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
+  }),
+);
 
-const styles = StyleSheet.create({
-  content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
-  contentFlush: { gap: space.md, paddingBottom: space.xxl },
-  footer: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-    paddingBottom: space.sm,
-    gap: space.sm,
-  },
-  body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
-  buzzerBase: {
-    minHeight: 58 + lip.md,
-    borderRadius: radius.lg,
-    backgroundColor: palette.buzzerFill,
-    paddingBottom: lip.md,
-  },
-  buzzerFace: {
-    minHeight: 58,
-    borderRadius: radius.lg,
-    backgroundColor: palette.buzzer,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    borderTopWidth: 2,
-    borderTopColor: '#E85A5A',
-  },
-  buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
-  plate: {
-    minHeight: touch,
-    borderRadius: radius.tile,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    backgroundColor: palette.plaster,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-    borderBottomWidth: 2 + lip.sm,
-  },
-  platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: lip.sm },
-  plateText: { fontWeight: '700' },
-  quiet: {
-    minHeight: 40,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.md,
-  },
-  card: {
-    borderRadius: radius.tile,
-    padding: space.lg,
-    borderWidth: 1,
-    borderBottomWidth: 1 + lip.sm,
-    gap: space.sm,
-  },
-  cardPressed: { borderBottomWidth: 1, marginTop: lip.sm },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm + 2,
-  },
-  bannerAction: { fontWeight: '800', textDecorationLine: 'underline', padding: space.xs },
-  stamp: {
-    borderWidth: 3,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    alignSelf: 'center',
-    transform: [{ rotate: '-6deg' }],
-  },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
+    contentFlush: { gap: space.md, paddingBottom: space.xxl },
+    footer: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.sm,
+      paddingBottom: space.sm,
+      gap: space.sm,
+    },
+    body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
+    buzzerBase: {
+      minHeight: 58 + lip.md,
+      borderRadius: radius.lg,
+      backgroundColor: palette.buzzerFill,
+      paddingBottom: lip.md,
+    },
+    buzzerFace: {
+      minHeight: 58,
+      borderRadius: radius.lg,
+      backgroundColor: palette.buzzer,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.sm,
+      paddingHorizontal: space.xl,
+      borderTopWidth: 2,
+      borderTopColor: '#E85A5A',
+    },
+    buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
+    plate: {
+      minHeight: touch,
+      borderRadius: radius.tile,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      backgroundColor: palette.plaster,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.sm,
+      paddingHorizontal: space.lg,
+      borderBottomWidth: 2 + lip.sm,
+    },
+    platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: lip.sm },
+    plateText: { fontWeight: '700' },
+    quiet: {
+      minHeight: 40,
+      borderRadius: radius.pill,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+      paddingHorizontal: space.md,
+    },
+    card: {
+      borderRadius: radius.tile,
+      padding: space.lg,
+      borderWidth: 1,
+      borderBottomWidth: 1 + lip.sm,
+      gap: space.sm,
+    },
+    cardPressed: { borderBottomWidth: 1, marginTop: lip.sm },
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm + 2,
+    },
+    bannerAction: { fontWeight: '800', textDecorationLine: 'underline', padding: space.xs },
+    stamp: {
+      borderWidth: 3,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.xs,
+      alignSelf: 'center',
+      transform: [{ rotate: '-6deg' }],
+    },
+  }),
+);

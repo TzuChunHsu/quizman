@@ -1,5 +1,7 @@
 # 實作報告：2026Q4 品牌、UI 與經濟改版
 
+> 此為 PR #12 的歷史紀錄。後續完成項目、測試與外部限制請看 [整合紀錄](INTEGRATION_PROGRESS.md) 和 [驗收清單](OWNER_FINAL_CHECKLIST.md)。
+
 - 分支：`feature/full-rebrand-ui-economy-corgi-v1`
 - 基底：PR #11 的 head `493d96c`（`refactor/p0-database-minimization-v2`，已包含 PR #10）。PR 以 #11 的分支為目標，
   差異只有這次的改動；#11 合併後再把目標改成 `main`。

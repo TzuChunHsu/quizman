@@ -309,7 +309,7 @@ checks AS (
 
   UNION ALL
   -- 0032 (DBL-10): the cleanup role cannot log in, bypass row security or be used by anyone; it may read what the
-  -- rules look at and delete only the four history tables, never insert or change anything
+  -- rules look at and delete only the four history tables and expired ad sessions (0034), never insert or change anything
   SELECT 'cleanup.role_locked',
          to_regrole('ka_cleanup') IS NULL OR (
            SELECT NOT r.rolcanlogin AND NOT r.rolbypassrls AND NOT r.rolsuper AND NOT r.rolcreaterole
@@ -318,7 +318,9 @@ checks AS (
                SELECT 1 FROM app_tables t, unnest(ARRAY['INSERT', 'UPDATE', 'TRUNCATE', 'DELETE']) AS pv
                WHERE has_table_privilege('ka_cleanup', t.oid, pv)
                  AND NOT (pv = 'DELETE' AND t.name IN ('game.solo_runs', 'game.matches', 'game.match_players',
-                                                       'game.rating_history')))
+                                                       'game.rating_history'))
+                 AND NOT (pv = 'DELETE' AND t.name = 'economy.ad_sessions'
+                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql')))
              AND NOT has_schema_privilege('ka_cleanup', 'cleanup', 'CREATE')
            FROM pg_roles r WHERE r.rolname = 'ka_cleanup'),
          CASE WHEN to_regrole('ka_cleanup') IS NULL THEN 'not created yet (0032)'
@@ -328,11 +330,16 @@ checks AS (
                 WHERE has_table_privilege('ka_cleanup', t.oid, pv)), 'none') END
 
   UNION ALL
-  -- the only SECURITY DEFINER functions: the two cleanup functions, owned by ka_cleanup, search_path fixed, callable
+  -- the only SECURITY DEFINER functions: the explicitly named cleanup functions, owned by ka_cleanup, search_path fixed, callable
   -- by the API only
   SELECT 'cleanup.functions_locked',
          to_regnamespace('cleanup') IS NULL OR (
-           SELECT count(*) = 2 AND bool_and(p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
+           SELECT count(*) = CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql')
+                                   THEN 3 ELSE 2 END
+                 AND bool_and(p.oid::regprocedure::text IN ('cleanup.purge_solo_runs(uuid[])',
+                              'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)')
+                              AND has_function_privilege('ka_api', p.oid, 'EXECUTE')
+                              AND p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
                                             AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']
                                             AND NOT has_function_privilege('public', p.oid, 'EXECUTE'))
            FROM pg_proc p WHERE p.pronamespace = to_regnamespace('cleanup')),
@@ -350,6 +357,6 @@ checks AS (
               ELSE coalesce('ka_api may delete: ' || string_agg(t, ', ')
                               FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')), 'none') END
   FROM unnest(ARRAY['game.solo_runs', 'game.matches', 'game.match_players', 'game.rating_history',
-                    'game.personal_bests', 'game.player_stats', 'ops.settlement_inbox']) AS t
+                    'game.personal_bests', 'game.player_stats', 'ops.settlement_inbox','economy.ad_sessions']) AS t
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;

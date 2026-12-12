@@ -381,6 +381,13 @@ export async function pruneLifecycle(sql: Sql, now: number) {
           LIMIT ${n}))`
       ).count,
   );
+  const [cap] = await sql`SELECT to_regprocedure('cleanup.purge_ad_sessions(integer)') IS NOT NULL AS ok`;
+  const adSessions = cap?.ok
+    ? await drain(async (n) => {
+        const [r] = await sql<{ n: number }[]>`SELECT cleanup.purge_ad_sessions(${n}) AS n`;
+        return r?.n ?? 0;
+      })
+    : 0;
   const outbox = await pruneOutbox(sql, now);
   return {
     applied: true,
@@ -391,6 +398,7 @@ export async function pruneLifecycle(sql: Sql, now: number) {
     statEvents,
     rooms,
     activityEvents,
+    adSessions,
     outbox,
   };
 }

@@ -1,3 +1,4 @@
+import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
  * shows the value the app actually uses, published defaults included. Switches for features the app does not have
@@ -22,11 +23,12 @@ import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, lip, palette, radius, space } from '../src/theme';
+import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 const GROUPS = visibleSettingGroups();
 
 export default function SettingsScreen() {
+  const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -85,6 +87,19 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      {hasAdConfig && (
+        <Button
+          kind="quiet"
+          label="廣告隱私選項"
+          onPress={() =>
+            void privacyOptions()
+              .then((shown) => {
+                if (!shown) setMsg({ kind: 'success', text: '目前沒有需要調整的廣告隱私選項。' });
+              })
+              .catch(() => setMsg({ kind: 'error', text: '目前無法載入隱私選項。' }))
+          }
+        />
+      )}
       {msg && <Banner kind={msg.kind} text={msg.text} />}
 
       {me?.isGuest && (
@@ -177,18 +192,20 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    gap: space.sm,
-  },
-  ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
-  contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    panel: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      gap: space.sm,
+    },
+    ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
+    contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
+  }),
+);

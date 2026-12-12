@@ -1,0 +1,104 @@
+import { useRef, useState, type ComponentRef } from 'react';
+import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { captureRef, releaseCapture } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { cardCopy, type CardResult } from '../lib/stage.logic';
+import { Button } from './ui';
+
+export function ShareScore({ result }: { result: CardResult }) {
+  const card = useRef<ComponentRef<typeof View>>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const copy = cardCopy(result);
+  const message = `我在 QuizMan ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
+  const share = async () => {
+    setBusy(true);
+    let uri: string | undefined;
+    try {
+      if (ready && card.current && (await Sharing.isAvailableAsync())) {
+        // iOS renders at device scale. Android's native module accepts pixels.
+        const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
+        uri = await captureRef(card, { format: 'png', width: 1080 / scale, height: 1920 / scale, result: 'tmpfile' });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '分享成績' });
+      } else await Share.share({ message });
+    } catch {
+      Alert.alert('無法分享圖卡', '可以改用文字分享。', [
+        { text: '取消', style: 'cancel' },
+        { text: '分享文字', onPress: () => void Share.share({ message }).catch(() => Alert.alert('目前無法分享')) },
+      ]);
+    } finally {
+      // A receiving Android app can open the URI after the chooser resolves.
+      // Keep that temporary file until the native module's next cache cleanup.
+      if (uri && Platform.OS !== 'android') releaseCapture(uri);
+      setBusy(false);
+    }
+  };
+  return (
+    <View>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={s.hidden}
+      >
+        <View ref={card} collapsable={false} style={s.card}>
+          <View style={s.top}>
+            <Text allowFontScaling={false} style={s.brand}>
+              QuizMan
+            </Text>
+            <Text allowFontScaling={false} style={s.tag}>
+              考考你
+            </Text>
+          </View>
+          <View style={s.paper}>
+            <Text allowFontScaling={false} style={s.title}>
+              {copy.title}
+            </Text>
+            <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={s.value}>
+              {copy.value}
+            </Text>
+            <Text allowFontScaling={false} style={s.unit}>
+              {copy.unit}
+            </Text>
+            <View style={s.line} />
+            <Text allowFontScaling={false} style={s.detail}>
+              {copy.detail}
+            </Text>
+          </View>
+          <Image
+            source={require('../../assets/brand/mascot-256.png')}
+            style={s.mascot}
+            onLoad={() => setReady(true)}
+            fadeDuration={0}
+          />
+          <Text allowFontScaling={false} style={s.call}>
+            換你挑戰，能超越我嗎？
+          </Text>
+        </View>
+      </View>
+      <Button label="分享成績" kind="quiet" icon="share" busy={busy} onPress={() => void share()} />
+    </View>
+  );
+}
+const s = StyleSheet.create({
+  hidden: { position: 'absolute', opacity: 0, top: 0, left: 0 },
+  card: {
+    width: 324,
+    height: 576,
+    backgroundColor: '#141824',
+    padding: 22,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { fontSize: 26, color: '#F5C451', fontWeight: '900', letterSpacing: -1 },
+  tag: { color: '#F6F4EF', fontSize: 15, fontWeight: '700', letterSpacing: 2 },
+  paper: { width: '100%', backgroundColor: '#F6F4EF', borderRadius: 22, padding: 20, alignItems: 'center', gap: 8 },
+  title: { fontSize: 20, color: '#9A2E14', fontWeight: '800', letterSpacing: 3 },
+  value: { fontSize: 68, width: '100%', textAlign: 'center', color: '#141824', fontWeight: '900', letterSpacing: -2 },
+  unit: { fontSize: 17, color: '#555B66', fontWeight: '600' },
+  line: { height: 3, width: 36, borderRadius: 2, backgroundColor: '#C8401F', marginVertical: 10 },
+  detail: { fontSize: 16, color: '#141824', fontWeight: '700' },
+  mascot: { width: 124, height: 124 },
+  call: { fontSize: 18, color: '#F6F4EF', fontWeight: '700' },
+});

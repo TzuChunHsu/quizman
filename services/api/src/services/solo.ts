@@ -285,7 +285,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       lifeCap: cfg.classic.lifeCap,
       streak: classic.streak,
       levelsCleared: classic.levelsCleared,
-      revivesUsed: classic.revivesUsed,
+      revivesUsed: classic.revivesUsed + (classic.adRevivesUsed ?? 0),
       /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
       levelProgressCorrect: classic.levelCorrect ?? 0,
     },
@@ -368,11 +368,17 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   } else {
     const t = run.engine_state as TopicEngineState;
     const completed = t.answered === t.questionCount;
-    const [prev] = await tx<{ best_stars: 0 | 1 | 2 | 3; best_correct: number }[]>`
-      SELECT best_stars, best_correct FROM game.topic_progress
-      WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND ruleset = ${run.ruleset} FOR UPDATE`;
-    const awarded = await tx<{ reward_kind: string }[]>`
-      SELECT reward_kind FROM game.topic_rewards WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND campaign_id = 'base'`;
+    // Keep the progress lock. Return earlier awards even if this ruleset has no progress yet.
+    const [prev] = await tx<{ best_stars: 0 | 1 | 2 | 3 | null; best_correct: number | null; awarded: string[] }[]>`
+      WITH progress AS (
+        SELECT best_stars,best_correct FROM game.topic_progress
+        WHERE user_id=${run.user_id} AND topic_id=${run.topic_id} AND answer_mode=${run.answer_mode}
+          AND difficulty=${run.difficulty} AND ruleset=${run.ruleset} FOR UPDATE)
+      SELECT best_stars,best_correct,ARRAY(
+        SELECT reward_kind FROM game.topic_rewards WHERE user_id=${run.user_id} AND topic_id=${run.topic_id}
+          AND answer_mode=${run.answer_mode} AND difficulty=${run.difficulty} AND campaign_id='base') AS awarded
+      FROM (SELECT 1) one LEFT JOIN progress ON true`;
+    const awarded = prev!.awarded;
     const r = resolveTopicResult(
       { ...cfg.topic, questionCount: t.questionCount as 10 | 20 | 30 },
       run.difficulty!,
@@ -380,8 +386,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       {
         bestStars: prev?.best_stars ?? 0,
         bestCorrect: prev?.best_correct ?? 0,
-        firstClearAwarded: awarded.some((a) => a.reward_kind === 'FIRST_CLEAR'),
-        firstThreeStarAwarded: awarded.some((a) => a.reward_kind === 'FIRST_THREE_STAR'),
+        firstClearAwarded: awarded.includes('FIRST_CLEAR'),
+        firstThreeStarAwarded: awarded.includes('FIRST_THREE_STAR'),
       },
       { completion: completed ? cfg.xp.topicCompletion : 0, firstThreeStar: cfg.xp.topicFirstThreeStar },
     );

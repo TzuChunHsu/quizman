@@ -1,3 +1,4 @@
+import { playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, newKey } from './api';
@@ -30,11 +31,12 @@ interface Started {
   sessionId: string;
   status: 'ISSUED' | 'VERIFIED';
   provider: string;
+  allowedUnits?: string[];
 }
 
 /**
  * Start an ad session and get it verified. A club ticket comes back VERIFIED at once. The mock provider is finished
- * by the server's development-only endpoint; no real ad SDK is in the app yet, so any other ISSUED session stops here.
+ * by the development server. An AdMob reward waits for the signed provider callback.
  * Each call uses fresh idempotency keys: one press is one session.
  */
 export async function startVerifiedAd(
@@ -50,6 +52,18 @@ export async function startVerifiedAd(
   if (s.provider === 'mock' && __DEV__) {
     await api(`/v1/ads/sessions/${s.sessionId}/mock-complete`, { method: 'POST' });
     return s.sessionId;
+  }
+  if (s.provider === 'admob') {
+    const unit = rewardUnit(placement);
+    if (!unit || !s.allowedUnits?.includes(unit.split('/')[1]!)) throw new Error('廣告獎勵尚未開放');
+    await playRewarded(placement, s.sessionId);
+    for (const delay of [0, 500, 1000, 2000, 3000, 5000, 8000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      const check = await api<{ status: string }>(`/v1/ads/sessions/${s.sessionId}`, { retries: 1 });
+      if (check.status === 'VERIFIED') return s.sessionId;
+      if (check.status !== 'ISSUED') break;
+    }
+    throw new Error('尚未收到廣告驗證，請稍後再試。');
   }
   throw new Error('廣告獎勵尚未開放');
 }

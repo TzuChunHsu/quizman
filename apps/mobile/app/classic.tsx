@@ -17,7 +17,7 @@ import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
   { mode: 'MULTIPLE_CHOICE', icon: 'grid', blurb: '四個選項選一個，拚速度和連對' },
@@ -25,6 +25,8 @@ const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
 ];
 
 export default function Classic() {
+  const palette = usePalette();
+  const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const names = d.resources.displayNames;
@@ -199,59 +201,61 @@ export default function Classic() {
   );
 }
 
-const styles = StyleSheet.create({
-  rules: {
-    backgroundColor: palette.board,
-    borderRadius: radius.tile,
-    borderWidth: 4,
-    borderColor: palette.navyDeep,
-    padding: space.lg,
-    gap: space.sm,
-  },
-  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
-  pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
-  mode: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.tile,
-    borderWidth: 2,
-    borderColor: palette.line,
-    borderBottomWidth: 2 + lip.sm,
-    backgroundColor: palette.plaster,
-  },
-  modeOn: { borderColor: palette.navy, backgroundColor: palette.navySoft },
-  modePressed: { borderBottomWidth: 2, marginTop: lip.sm },
-  modeIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    backgroundColor: palette.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: palette.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: palette.navy },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navyFill },
-  bests: {
-    flexDirection: 'row',
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    paddingVertical: space.md,
-  },
-  best: { flex: 1, alignItems: 'center', gap: 2 },
-  bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.navy, fontVariant: ['tabular-nums'] },
-  bestLabel: { color: palette.inkSoft, fontSize: font.small },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    rules: {
+      backgroundColor: palette.board,
+      borderRadius: radius.tile,
+      borderWidth: 4,
+      borderColor: palette.navyDeep,
+      padding: space.lg,
+      gap: space.sm,
+    },
+    ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
+    pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
+    mode: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      padding: space.md,
+      borderRadius: radius.tile,
+      borderWidth: 2,
+      borderColor: palette.line,
+      borderBottomWidth: 2 + lip.sm,
+      backgroundColor: palette.plaster,
+    },
+    modeOn: { borderColor: palette.navy, backgroundColor: palette.navySoft },
+    modePressed: { borderBottomWidth: 2, marginTop: lip.sm },
+    modeIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: radius.md,
+      backgroundColor: palette.navySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radio: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: palette.line,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOn: { borderColor: palette.navy },
+    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navyFill },
+    bests: {
+      flexDirection: 'row',
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      paddingVertical: space.md,
+    },
+    best: { flex: 1, alignItems: 'center', gap: 2 },
+    bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.navy, fontVariant: ['tabular-nums'] },
+    bestLabel: { color: palette.inkSoft, fontSize: font.small },
+  }),
+);

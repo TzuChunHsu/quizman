@@ -10,7 +10,7 @@
  * amount: every reward comes from the pinned config. Daily limits and the free-coins cooldown are checked when the
  * session starts and again, atomically, when it is claimed.
  *
- * Provider status: AdMob is NOT integrated yet (no SDK in the app, no ad unit ids). With `shop.ads.provider = 'none'`
+ * AdMob requires explicitly assigned units for each platform and placement. With `shop.ads.provider = 'none'`
  * every placement reports unavailable and the app shows no ad button; club-pass tickets still work.
  */
 import type { AnySql, TxSql } from '@ka/db';
@@ -217,10 +217,12 @@ export async function markVerified(
   tx: TxSql,
   sessionId: string,
   userId: string,
-  providerTxId: string | null,
+  providerTxId: string,
   now: number,
+  provider: 'mock' | 'admob',
 ): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
   const s = await lockSession(tx, sessionId, userId);
+  if (s.provider !== provider || !providerTxId) throw new ApiError('FORBIDDEN', 'wrong verification provider');
   if (s.status === 'VERIFIED' || s.status === 'CLAIMED') return 'ALREADY';
   if (s.status === 'EXPIRED' || s.expires_at.getTime() < now) {
     await tx`UPDATE economy.ad_sessions SET status = 'EXPIRED' WHERE session_id = ${sessionId} AND status = 'ISSUED'`;
@@ -247,10 +249,14 @@ export async function consumeSession(
   const s = await lockSession(tx, sessionId, userId);
   if (s.placement !== placement) throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
   if (s.status === 'CLAIMED') return null;
+  if (s.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'ad session expired');
+  if (!cfg.flags.rewardedAds || (s.provider !== 'ticket' && cfg.shop.ads.provider !== s.provider))
+    throw new ApiError('MODE_DISABLED', 'reward provider disabled');
   if (s.status !== 'VERIFIED') {
-    if (s.expires_at.getTime() < now) throw new ApiError('EXPIRED', 'ad session expired');
     throw new ApiError('INVALID_STATE', 'the ad has not been confirmed yet');
   }
+  if (s.method === 'TICKET' && (!cfg.flags.clubPass || !(await activePass(tx, userId, now))))
+    throw new ApiError('FORBIDDEN', 'club pass no longer active');
   // the session's own day (retries after midnight count where it started)
   if ((await takeWithinCap(tx, userId, s.day_key, counterFor(placement), 1, perDay(cfg, placement))) !== 1)
     throw new ApiError('DAILY_LIMIT', 'daily limit reached for this reward');
@@ -371,7 +377,14 @@ export async function verifyAdmobSsv(
   const at = q.indexOf('&signature=');
   if (at < 0) return null;
   const message = q.slice(0, at);
-  const params = Object.fromEntries(new URLSearchParams(q));
+  // Interpret only signed fields. Never let an unsigned duplicate override a signed session or transaction.
+  const suffix = /^&signature=([A-Za-z0-9_-]+={0,2})&key_id=(\d+)$/.exec(q.slice(at));
+  if (!suffix) return null;
+  const signed = new URLSearchParams(message);
+  if (signed.has('key_id') || signed.has('signature') || new Set(signed.keys()).size !== signed.size) return null;
+  const params = Object.fromEntries(signed);
+  params.signature = suffix[1]!;
+  params.key_id = suffix[2]!;
   const keyId = Number(params.key_id);
   const sig = params.signature;
   const key = keys.find((k) => k.keyId === keyId);
@@ -393,7 +406,7 @@ export async function verifyAdmobSsv(
 }
 
 function base64UrlDecode(s: string): Uint8Array<ArrayBuffer> {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -408,11 +421,13 @@ function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
 export function derToRawSignature(der: Uint8Array): Uint8Array<ArrayBuffer> {
   if (der[0] !== 0x30) throw new Error('not a DER sequence');
   let i = 2;
-  if (der[1]! & 0x80) i = 2 + (der[1]! & 0x7f);
+  if (der[1] !== der.length - 2 || der.length > 72) throw new Error('invalid DER size');
   const read = (): Uint8Array => {
     if (der[i] !== 0x02) throw new Error('expected integer');
     const len = der[i + 1]!;
     const v = der.slice(i + 2, i + 2 + len);
+    if (!len || len > 33 || v.length !== len || v[0]! >= 128 || (len > 1 && v[0] === 0 && v[1]! < 128))
+      throw new Error('invalid integer');
     i += 2 + len;
     return v;
   };
@@ -425,6 +440,7 @@ export function derToRawSignature(der: Uint8Array): Uint8Array<ArrayBuffer> {
   };
   const r = fit(read());
   const s = fit(read());
+  if (i !== der.length) throw new Error('invalid signature length');
   const out = new Uint8Array(64);
   out.set(r, 0);
   out.set(s, 32);
@@ -442,4 +458,21 @@ export async function admobKeys(fetchImpl: typeof fetch, now: number): Promise<{
   const body = (await res.json()) as { keys?: { keyId: number; pem: string }[] };
   keyCache = { at: now, keys: (body.keys ?? []).map((k) => ({ keyId: Number(k.keyId), pem: String(k.pem) })) };
   return keyCache.keys;
+}
+
+/** Bind the provider event to the server-created session without sending a player ID to the ad network. */
+export async function verifyAdPlacement(
+  tx: TxSql,
+  params: Record<string, string>,
+  units: Record<string, string[]>,
+  now: number,
+) {
+  const { custom_data: id, transaction_id: tid, ad_unit: unit } = params;
+  if (!id || !UUID.test(id) || !tid || tid.length > 256 || !unit)
+    throw new ApiError('VALIDATION_FAILED', 'invalid ad event');
+  const [row] = await tx<
+    { user_id: string; placement: AdPlacement }[]
+  >`SELECT user_id,placement FROM economy.ad_sessions WHERE session_id=${id} AND provider='admob'`;
+  if (!row || !units[row.placement]?.includes(unit)) throw new ApiError('FORBIDDEN', 'invalid ad placement');
+  return markVerified(tx, id, row.user_id, tid, now, 'admob');
 }

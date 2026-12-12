@@ -509,7 +509,8 @@ export function playerRoutes() {
     const withProductExtras = async (rows: readonly Record<string, unknown>[]) => {
       const cfg = active.config;
       const bought = new Map<string, number>();
-      if (await liveOpsAvailable(d.sql))
+      const migrated = await liveOpsAvailable(d.sql);
+      if (migrated)
         for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
           WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
@@ -518,6 +519,7 @@ export function playerRoutes() {
         const productId = String(k.product_id);
         const product = cfg.shop.products.find((p) => p.productId === productId);
         const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
+        if (product && (!live || !migrated)) return [];
         if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
           return [];
         return [
@@ -550,6 +552,26 @@ export function playerRoutes() {
     });
   });
 
+  // Read-only POST keeps store references out of request URLs and access logs. A foreign reference
+  // looks identical to a pending delivery. Only the authenticated webhook can change the status.
+  r.post('/shop/delivery', async (c) => {
+    const d = c.get('deps');
+    const input = await body(
+      c,
+      z.strictObject({
+        platform: z.enum(['app_store', 'play_store']),
+        transactionId: z.string().min(1).max(128),
+        productId: z.string().min(1).max(128),
+      }),
+    );
+    const userId = c.get('user').userId;
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
+    await rateLimit(d.sql, userId, 'shop.delivery', 40, 60000, d.now());
+    const [row] = await d.sql`SELECT status FROM economy.store_transactions WHERE platform=${input.platform}
+      AND store_transaction_id=${input.transactionId} AND environment=${d.storeEnvironment}
+      AND user_id=${userId} AND product_id=${input.productId}`;
+    return ok(c, { status: row?.status ?? 'PENDING' });
+  });
   r.post('/shop/quotes', async (c) => {
     const req = await body(c, ShopQuoteReqZ);
     const d = c.get('deps');
@@ -761,10 +783,28 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!req.useTicket && config.shop.ads.provider === 'admob' && !d.admobUnits?.[req.placement]?.length)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'no ad unit');
+    await rateLimit(d.sql, c.get('user').userId, 'ads.start', 20, 60000, now);
     return idem(c, `ads.start:${req.placement}`, req, async (tx) => ({
       status: 201,
-      body: await ads.startAdSession(tx, config, userCtx(c), req, now),
+      body: {
+        ...(await ads.startAdSession(tx, config, userCtx(c), req, now)),
+        ...(!req.useTicket && config.shop.ads.provider === 'admob'
+          ? { allowedUnits: d.admobUnits?.[req.placement] }
+          : {}),
+      },
     }));
+  });
+
+  r.get('/ads/sessions/:sessionId', async (c) => {
+    const d = c.get('deps');
+    const id = sessionIdParam(c);
+    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'ads unavailable');
+    const [row] =
+      await d.sql`SELECT CASE WHEN status<>'CLAIMED' AND expires_at<=${new Date(d.now())} THEN 'EXPIRED' ELSE status END AS status FROM economy.ad_sessions WHERE session_id=${id} AND user_id=${c.get('user').userId}`;
+    if (!row) throw new ApiError('NOT_FOUND', 'session not found');
+    return ok(c, { status: row.status });
   });
 
   /** Mock provider only (development and preview builds): marks the ad as watched. Refused in staging/production. */
@@ -776,7 +816,7 @@ export function playerRoutes() {
     const { config } = await loadActiveConfig(d.sql, now);
     if (config.shop.ads.provider !== 'mock') throw new ApiError('FORBIDDEN', 'the mock ad provider is not enabled');
     const id = sessionIdParam(c);
-    const status = await d.sql.begin((tx) => ads.markVerified(tx, id, c.get('user').userId, `mock:${id}`, now));
+    const status = await d.sql.begin((tx) => ads.markVerified(tx, id, c.get('user').userId, `mock:${id}`, now, 'mock'));
     return ok(c, { sessionId: id, status });
   });
 

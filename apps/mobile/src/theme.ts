@@ -1,4 +1,4 @@
-import { Appearance } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { pickPalette, type Palette } from './lib/theme.logic';
 
 /**
@@ -7,17 +7,25 @@ import { pickPalette, type Palette } from './lib/theme.logic';
  * spotlight question card, light-strip countdown). One primary colour (buzzer, the action) and one accent (chalk, the
  * stage light); gold is muted. No emboss, casino gold, gradient text, particles or red dots.
  *
- * Light and dark palettes live in src/lib/theme.logic.ts, with contrast checked by theme.test.ts. The palette is chosen
- * once at launch from the system appearance (app.json `userInterfaceStyle: automatic`), because screens build their
- * StyleSheets at module load; switching the system theme takes effect at the next launch.
+ * Light and dark palettes live in src/lib/theme.logic.ts, with contrast checked by theme.test.ts. Components subscribe to
+ * the system appearance. Styles are shared per scheme without remounting navigation or a live match.
  *
  * Fills that carry white text use the `*Fill` tokens (navyFill, buzzerFill, correctFill, inkFill); the plain tokens
  * (navy, buzzerDeep, correct, ink) are text colours and flip to light tones in dark mode.
  * Colour is never the only signal: right/wrong, selected and locked states always carry a mark or text too.
  */
-export const scheme: 'light' | 'dark' = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
-export const isDark = scheme === 'dark';
-export const palette: Palette = { ...pickPalette(scheme) };
+export function usePalette(): Palette {
+  return pickPalette(useColorScheme());
+}
+
+/** Each screen creates two immutable style sheets, never one allocation per render or timer tick. */
+export function makeThemedStyles<T>(build: (palette: Palette) => T) {
+  const light = build(pickPalette('light'));
+  const dark = build(pickPalette('dark'));
+  return function useStyles() {
+    return useColorScheme() === 'dark' ? dark : light;
+  };
+}
 
 /**
  * Line colours (路線色): topic categories and mode entries are told apart like transit lines, a coloured roundel
@@ -30,36 +38,6 @@ export const lines = {
   orange: '#B85B0F',
   brown: '#8A5A2B',
   purple: '#6A3FA0',
-};
-
-/**
- * Legacy names used by screens that have not been redrawn yet; they map onto the new palette so every screen
- * already sits in the same world. New code uses `palette`.
- */
-export const colors = {
-  paper: palette.floor,
-  paperDeep: palette.wainscot,
-  paperDark: palette.navyDeep,
-  line: palette.line,
-  margin: palette.buzzerSoft,
-  ink: palette.ink,
-  inkMuted: palette.inkSoft,
-  rule: palette.line,
-  red: palette.buzzer,
-  redSoft: palette.buzzerSoft,
-  green: palette.correct,
-  greenSoft: palette.correctSoft,
-  blue: palette.navy,
-  blueSoft: palette.navySoft,
-  gold: palette.chalkDeep,
-  goldSoft: palette.goldSoft,
-  chalk: palette.board,
-  chalkDeep: palette.boardDeep,
-  chalkText: palette.boardText,
-  chalkYellow: palette.chalk,
-  wood: palette.navyDeep,
-  sticker: ['#FFD54A', '#F6A6B8', '#7CC6EE', '#8FD19E', '#F7B267'],
-  white: palette.white,
 };
 
 /** 4-pt spacing scale. */

@@ -22,7 +22,7 @@ import {
 } from '../src/lib/leaderboard.logic';
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const TIER: Record<string, string> = {
   BRONZE: '銅',
@@ -34,7 +34,6 @@ const TIER: Record<string, string> = {
   GRANDMASTER: '宗師',
   LEGEND: '傳奇',
 };
-const PODIUM = [palette.gold, '#8C96A8', '#A86A3C'] as const;
 
 interface Entry {
   rank: number;
@@ -47,6 +46,8 @@ interface Entry {
 }
 
 export default function Leaderboard() {
+  const palette = usePalette();
+  const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [kind, setKind] = useState<BoardKind>('ranked');
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
@@ -130,7 +131,7 @@ export default function Leaderboard() {
                     {e.name}
                   </Text>
                   <Text style={styles.stepValue}>{value(e)}</Text>
-                  <View style={[styles.block, { height: h, backgroundColor: PODIUM[i] }]}>
+                  <View style={[styles.block, { height: h, backgroundColor: [palette.gold, '#8C96A8', '#A86A3C'][i] }]}>
                     <Text style={styles.blockRank}>{e.rank}</Text>
                   </View>
                 </View>
@@ -162,47 +163,49 @@ export default function Leaderboard() {
   );
 }
 
-const styles = StyleSheet.create({
-  pure: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  mine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: palette.navyFill,
-    borderRadius: radius.md,
-    padding: space.md,
-    borderBottomWidth: lip.sm,
-    borderBottomColor: palette.navyDeep,
-  },
-  mineBody: { flex: 1, gap: 2 },
-  mineText: { color: palette.white, fontSize: font.body, fontWeight: '800' },
-  mineNote: { color: palette.chalk, fontSize: font.small },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
-  step: { flex: 1, alignItems: 'center', gap: 2 },
-  stepName: { color: palette.ink, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
-  stepValue: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  block: {
-    alignSelf: 'stretch',
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
-    alignItems: 'center',
-    paddingTop: space.xs,
-    marginTop: space.xs,
-  },
-  blockRank: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
-  list: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    paddingHorizontal: space.md,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  rank: { width: 32, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-  name: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  value: { color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
-  sub: { color: palette.inkSoft, fontSize: font.caption, minWidth: 24 },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    pure: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    mine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.md,
+      padding: space.md,
+      borderBottomWidth: lip.sm,
+      borderBottomColor: palette.navyDeep,
+    },
+    mineBody: { flex: 1, gap: 2 },
+    mineText: { color: palette.white, fontSize: font.body, fontWeight: '800' },
+    mineNote: { color: palette.chalk, fontSize: font.small },
+    podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
+    step: { flex: 1, alignItems: 'center', gap: 2 },
+    stepName: { color: palette.ink, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
+    stepValue: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    block: {
+      alignSelf: 'stretch',
+      borderTopLeftRadius: radius.md,
+      borderTopRightRadius: radius.md,
+      alignItems: 'center',
+      paddingTop: space.xs,
+      marginTop: space.xs,
+    },
+    blockRank: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
+    list: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      paddingHorizontal: space.md,
+    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    rank: { width: 32, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+    name: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    value: { color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
+    sub: { color: palette.inkSoft, fontSize: font.caption, minWidth: 24 },
+  }),
+);

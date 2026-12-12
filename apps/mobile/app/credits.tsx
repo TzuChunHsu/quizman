@@ -16,7 +16,7 @@ import type { Credits } from '../src/lib/types';
 import { pollInterval } from '../src/lib/settings.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 /** a 1 s clock for the countdown; the numbers themselves still come from the server */
 function useTick(active: boolean) {
@@ -29,6 +29,8 @@ function useTick(active: boolean) {
 }
 
 export default function CreditsScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const qc = useQueryClient();
   const d = useDisplay((x) => x.display);
   const names = d.resources.displayNames;
@@ -203,63 +205,65 @@ export default function CreditsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: palette.corgiSoft,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: palette.corgi,
-    borderBottomWidth: 2 + lip.md,
-    padding: space.md,
-    gap: space.sm,
-    alignItems: 'center',
-  },
-  cardTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.corgiDeep, alignSelf: 'flex-start' },
-  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
-  slot: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: palette.corgi,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.plaster,
-  },
-  slotOn: { borderStyle: 'solid', borderColor: palette.corgiDeep },
-  count: { color: palette.corgiDeep, fontSize: font.body, fontWeight: '800' },
-  big: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.ink },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  timerText: { color: palette.navy, fontSize: font.body, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  note: { color: palette.inkSoft, fontSize: font.small },
-  reserve: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-  },
-  reserveTitle: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  offers: { gap: space.sm },
-  offer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: 64,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-    paddingHorizontal: space.md,
-  },
-  offerPressed: { borderBottomWidth: 1, marginTop: lip.md },
-  offerSide: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  offerNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-  offerNote: { marginLeft: 'auto', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: palette.corgiSoft,
+      borderRadius: radius.lg,
+      borderWidth: 2,
+      borderColor: palette.corgi,
+      borderBottomWidth: 2 + lip.md,
+      padding: space.md,
+      gap: space.sm,
+      alignItems: 'center',
+    },
+    cardTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.corgiDeep, alignSelf: 'flex-start' },
+    slots: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
+    slot: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: palette.corgi,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.plaster,
+    },
+    slotOn: { borderStyle: 'solid', borderColor: palette.corgiDeep },
+    count: { color: palette.corgiDeep, fontSize: font.body, fontWeight: '800' },
+    big: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.ink },
+    timer: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    timerText: { color: palette.navy, fontSize: font.body, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    note: { color: palette.inkSoft, fontSize: font.small },
+    reserve: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+    },
+    reserveTitle: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    offers: { gap: space.sm },
+    offer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      minHeight: 64,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.md,
+      paddingHorizontal: space.md,
+    },
+    offerPressed: { borderBottomWidth: 1, marginTop: lip.md },
+    offerSide: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    offerNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+    offerNote: { marginLeft: 'auto', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+  }),
+);
