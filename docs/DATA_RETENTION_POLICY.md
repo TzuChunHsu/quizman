@@ -14,7 +14,7 @@
 - 玩家戰績與排行榜依據：`game.solo_runs`（每局結果、分數、星數、結算明細；已結束經典局只刪進行中的引擎欄位，見 DBL-03）、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.topic_progress`、`game.topic_rewards`、`game.level_claims`、`game.player_stats`、`game.player_awards`（成就）
 - 結算只做一次的依據：`game.solo_runs.settled_at`、`ops.settlement_inbox`
 - 長期統計：`analytics.topic_runs`、`analytics.topic_daily`、`analytics.question_daily`（每題每日彙總，沒有玩家欄位）、`analytics.question_daily_corrections`
-- 停權、反作弊、管理員與安全事件：`game.activity_lock_events` 中由管理員寫入的事件、`ops.data_holds`
+- 管理員、反作弊與安全紀錄：`ops.audit_log`（只能附加）、`analytics.exclusions`（作弊排除）、`ops.data_holds`、`game.activity_lock_events` 中由管理員寫入的事件
 - `game.mail_campaigns`、`game.mail_recipients`、`game.mail_state`（領取紀錄是發放與追回的依據）
 
 刪除帳號仍走既有的 `ops.account_deletion_jobs` 流程，不受本文件影響。
@@ -128,7 +128,8 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 
 ### DBL-07 `game.activity_lock_events`：一般事件 90 天
 
-- 超過 90 天、不是管理員寫入、而且該玩家沒有保留標記的事件才會刪除。停權、反作弊、管理員操作與安全事件由管理員寫入（`actor = 'admin'`），永久保存；財務事件不在這張表。
+- 這張表只記錄「玩家目前在哪一局」的鎖定狀態變化（玩家、即時伺服器、結算、逾時回收寫入）。超過 90 天、不是管理員寫入、而且該玩家沒有保留標記的事件才會刪除；管理員寫入的事件（`actor = 'admin'`）永久保存。停權、反作弊、財務與安全紀錄不在這張表：管理員操作在 `ops.audit_log`，作弊排除在 `analytics.exclusions`，財務在帳本，三者都不受清理影響。
+- `source_event_id` 用來擋即時伺服器的重送；重送來自房間自己的待送清單，房間結束 24 小時後整份狀態刪除（DBL-04），所以 90 天涵蓋所有重送。
 - **沒有放寬只能附加的限制**：守衛觸發器仍禁止修改，也禁止刪除 90 天內、管理員寫入或有保留標記的列；只放行符合上述條件的 DELETE。API 角色另有 RESTRICTIVE 政策，只能刪到期的列。
 
 ### DBL-09 分析：逐題明細 30 天，之後只留每日彙總
