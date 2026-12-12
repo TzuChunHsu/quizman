@@ -46,3 +46,11 @@ PR #10 已經讓「只在遊戲中使用」的資料（題目計畫、作答明�
 - 代價：玩家看不到 30 天前或第 21 筆以前的戰績（Owner 要求）；舊版 App 的客服畫面會顯示「此功能暫時關閉」。
 - 每題的查詢次數與回傳量沒有降低（本機量測約 20 次、8 KB，[量測](../DB_MINIMIZATION_BENCHMARK.md)），Phase 7 的目標未達成。
 - 部署順序：先部署 API，再套用 0031。程式在 0031 之前照舊運作（`minimizationV2Available` 檢查欄位，測試涵蓋）。
+
+## 補充（Owner 2026-12-12 決定，遷移 0032）
+
+- **主題紀錄（V2-OD-03）**：`analytics.topic_runs` 改成保留 30 天，之後凍結進每人每日彙總 `analytics.topic_player_daily` 與每人計數 `topic_player_tiers`、`topic_players`。所有主題指標與趨勢逐項相同（測試證明），每月不重複人數不是每日相加。主題排行榜取消，移除是後續步驟。
+- **刪除權限（DBL-10）**：遊戲 API 角色 `ka_api` 不再能 DELETE `solo_runs`、`matches`、`match_players`、`rating_history`、`personal_bests`、`player_stats`、`settlement_inbox`。歷史清除改呼叫 `cleanup.purge_solo_runs`、`cleanup.purge_matches`：兩個 SECURITY DEFINER 函式，擁有者是不能登入、不繞過 RLS 的 `ka_cleanup`，只對四張表有 DELETE；函式自己重驗結算 7 天以上、保存期限、未結的檢舉與客服、資料保留、未退款、分析已計入，每次最多 1000 筆。資料庫另有 RESTRICTIVE 政策把 7 天下限寫死。
+- **備份（V2-OD-07）**：維持方案 A，Free 方案每日加密備份到 R2；可在 Owner 電腦執行，關機後補跑，雲端只留免費的逾時警示。升級 Pro 後再評估 D。
+- **客服（V2-OD-04、05）、`rating_history`（V2-OD-06）**：等正式環境確認後再做，見 `OWNER_DECISIONS.md` #16–#18。
+- 部署順序同 0031：先部署 API，再套用 0032。新程式在 0032 之前照舊（`playerAggregateAvailable`、`cleanupRoleAvailable` 檢查）。

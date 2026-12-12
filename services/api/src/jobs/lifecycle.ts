@@ -33,7 +33,7 @@
  * and never becomes one long transaction. Nothing runs until migration 0030 is applied.
  */
 import type { AnySql, Sql } from '@ka/db';
-import { minimizationV2Available } from '../services/schema-caps';
+import { cleanupRoleAvailable, minimizationV2Available } from '../services/schema-caps';
 
 const DAY = 86_400_000;
 /** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
@@ -87,6 +87,18 @@ function disputed(sql: AnySql, kind: 'SOLO_RUN' | 'MATCH', subject: Frag, users:
                  AND s.status <> ALL(${CLOSED_SUPPORT_STATUSES}::text[])))`;
 }
 
+/**
+ * SQL over game.solo_runs aliased r: a topic run is in the analytics, because its fact exists or, from migration 0032,
+ * its Taipei day is before the detail horizon (counted into the per-player rows and counters, its facts deleted).
+ */
+function topicCounted(sql: AnySql) {
+  return sql`(r.mode <> 'TOPIC' OR EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id)
+    OR (to_regclass('analytics.topic_player_daily') IS NOT NULL
+        AND (r.started_at AT TIME ZONE 'Asia/Taipei')::date < COALESCE(
+          (SELECT (j.last_result->>'horizon')::date FROM analytics.job_state j WHERE j.name = 'topic_answers_detail'),
+          DATE '1970-01-01')))`;
+}
+
 /** SQL over game.solo_runs aliased r: the run's detail may be deleted now. */
 function runPurgeable(sql: AnySql, cutoff: Date) {
   return sql`
@@ -95,7 +107,7 @@ function runPurgeable(sql: AnySql, cutoff: Date) {
     AND NOT EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
                       AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0)
     AND NOT ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)}
-    AND (r.mode <> 'TOPIC' OR EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id))`;
+    AND ${topicCounted(sql)}`;
 }
 
 const isLockTimeout = (e: unknown) => (e as { code?: string })?.code === '55P03';
@@ -213,8 +225,7 @@ export async function purgeSoloRuns(
           WHEN ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)} THEN 'HELD'
           WHEN EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
                          AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0) THEN 'REFUND'
-          WHEN r.mode = 'TOPIC' AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id)
-            THEN 'ANALYTICS'
+          WHEN NOT ${topicCounted(sql)} THEN 'ANALYTICS'
           ELSE 'PURGE'
         END AS verdict
       FROM game.solo_runs r WHERE r.run_id = ANY(${ids}::uuid[])`;
@@ -438,7 +449,7 @@ function runRowPurgeable(sql: AnySql, settledBefore: Date) {
     AND NOT EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
                       AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0)
     AND NOT ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)}
-    AND (r.mode <> 'TOPIC' OR EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id))`;
+    AND ${topicCounted(sql)}`;
 }
 
 /**
@@ -489,6 +500,9 @@ export async function purgeHistory(
   };
   if (!(await lifecycleAvailable(sql)) || !(await minimizationV2Available(sql))) return out;
   out.applied = true;
+  // From migration 0032 the API role cannot delete result rows: the cleanup functions delete them, re-checking every
+  // rule below themselves (DBL-10).
+  const viaCleanup = await cleanupRoleAvailable(sql);
   const clock = opts.clock ?? Date.now;
   const t0 = clock();
   const since = new Date(now - HISTORY_MAX_DAYS * DAY);
@@ -533,6 +547,10 @@ export async function purgeHistory(
               FOR UPDATE OF r SKIP LOCKED`
           ).map((r) => r.run_id);
           if (!ok.length) return 0;
+          if (viaCleanup) {
+            const [r] = await tx<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${ok}::uuid[]) AS n`;
+            return r?.n ?? 0;
+          }
           return (await tx`DELETE FROM game.solo_runs WHERE run_id = ANY(${ok}::uuid[])`).count;
         });
       } catch (e) {
@@ -563,6 +581,15 @@ export async function purgeHistory(
               FOR UPDATE OF m SKIP LOCKED`
           ).map((m) => m.match_id);
           if (!ok.length) return { matches: 0, players: 0, history: 0 };
+          if (viaCleanup) {
+            const [res] = await tx<{ r: { ids: string[]; matches: number; players: number; history: number } }[]>`
+              SELECT cleanup.purge_matches(${ok}::uuid[]) AS r`;
+            const r = res!.r;
+            if (r.ids.length)
+              await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op)
+                       SELECT 'match', id, 'TOMBSTONE' FROM unnest(${r.ids}::text[]) AS id`;
+            return { matches: r.matches, players: r.players, history: r.history };
+          }
           const history = await tx`DELETE FROM game.rating_history WHERE match_id = ANY(${ok}::uuid[])`;
           const players = await tx`DELETE FROM game.match_players WHERE match_id = ANY(${ok}::uuid[])`;
           const gone = await tx`DELETE FROM game.matches WHERE match_id = ANY(${ok}::uuid[])`;

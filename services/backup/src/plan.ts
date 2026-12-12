@@ -143,3 +143,33 @@ export function redact(text: string): string {
 
 /** Discord and Slack both accept this body (Discord reads "content", Slack reads "text"). */
 export const alertBody = (text: string) => JSON.stringify({ content: text, text });
+
+/** Hours after the newest backup status before the watchdog alerts (a day plus the catch-up window). */
+export const WATCHDOG_STALE_HOURS = 36;
+
+export interface BackupStatus {
+  day?: string;
+  at?: string;
+  runner?: string;
+  results?: { target: string; ok: boolean; stage?: string; error?: string }[];
+}
+
+/**
+ * The watchdog's alert, or null when all is well (BACKUP_MODE=local: the backup runs on the Owner's computer and this
+ * Worker only reads status/latest.json). Alerts when there is no status, the newest one is older than
+ * WATCHDOG_STALE_HOURS (the computer was off, asleep or the task broke), or its run failed.
+ */
+export function watchdogText(status: BackupStatus | null, now: number): string | null {
+  if (!status?.at)
+    return 'QuizMan 每日備份：R2 裡沒有任何備份紀錄（status/latest.json）。請在備份電腦上執行一次本機備份。';
+  const hours = Math.floor((now - Date.parse(status.at)) / 3_600_000);
+  if (!(hours >= 0) || hours >= WATCHDOG_STALE_HOURS)
+    return `QuizMan 每日備份：最新的備份是 ${hours} 小時前（${status.day ?? '?'}）。備份電腦可能關機或排程停了；開機後會自動補做，也可以手動執行一次。`;
+  const bad = (status.results ?? []).filter((r) => !r.ok);
+  if (!status.results?.length || bad.length)
+    return [
+      `QuizMan 每日備份 ${status.day ?? ''} 失敗：`,
+      ...bad.map((r) => `- ${r.target}：${r.stage ?? ''} ${redact(r.error ?? '')}`.trim()),
+    ].join('\n');
+  return null;
+}

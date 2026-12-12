@@ -86,7 +86,7 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
 
 | Method | Path                                 | Notes                                                                                                                        |
 | ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/liveops`                        | ad placements (status, remaining, cooldown), club pass, weekly supply, daily plays; `available: false` before migration 0032 |
+| GET    | `/v1/liveops`                        | ad placements (status, remaining, cooldown), club pass, weekly supply, daily plays; `available: false` before migration 0033 |
 | POST   | `/v1/ads/sessions`                   | `{placement, useTicket?, context?}`, Idempotency-Key; returns a session (VERIFIED at once when an ad-free ticket is used)    |
 | POST   | `/v1/ads/sessions/:id/mock-complete` | development only (`provider: mock`); 403 in staging and production                                                           |
 | POST   | `/v1/ads/sessions/:id/claim`         | Idempotency-Key; pays the configured reward for a VERIFIED session once                                                      |

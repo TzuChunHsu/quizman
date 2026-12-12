@@ -224,7 +224,7 @@ async function grantProductExtras(
   if (!product || !cfg) return undefined;
   if (product.kind === 'STARTER' && !cfg.flags.starterPack) return 'starter pack off: gems only';
   if (product.kind === 'CLUB_PASS' && !cfg.flags.clubPass) return 'club pass off: gems only';
-  if (!(await liveOpsAvailable(tx))) return 'extras need migration 0032: gems only';
+  if (!(await liveOpsAvailable(tx))) return 'extras need migration 0033: gems only';
   const [prior] = await tx`
     SELECT 1 FROM economy.store_grants WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;
   if (prior) return 'extras already granted';

@@ -14,6 +14,7 @@ import {
   MIN,
   questionMetrics,
   reconcile,
+  rebuildRuns,
   refreshDaily,
   runAnalyticsJob,
   startBackfill,
@@ -297,11 +298,11 @@ describe('topic analytics', () => {
 
   it('filters by account type; a guest who links an account keeps one id and is counted once', async () => {
     await h.admin`UPDATE game.profiles SET is_guest = true WHERE user_id = ${D}`;
-    await buildFacts(h.api, [abandoned]);
+    await rebuildRuns(h.api, [abandoned]);
     expect(overall(await topicMetrics(h.api, { ...all, audience: 'GUEST' })).players).toBe(1);
     expect(overall(await topicMetrics(h.api, { ...all, audience: 'REGISTERED' })).players).toBe(2);
     await h.admin`UPDATE game.profiles SET is_guest = false WHERE user_id = ${D}`;
-    await buildFacts(h.api, [abandoned]);
+    await rebuildRuns(h.api, [abandoned]);
     expect(await topicMetrics(h.api, { ...all, audience: 'GUEST' })).toEqual([]);
     expect(overall(await topicMetrics(h.api, all)).players).toBe(3);
   });
@@ -444,7 +445,12 @@ describe('topic analytics', () => {
         LEAST(3, (g % 11) / 3), (g % 11) >= 6 AND g % 7 <> 0, (g % 11) = 10 AND g % 7 <> 0, 60000, 50000, 10, 1, 0,
         false, 1 + g % 4, 1 + g % 4, false
       FROM generate_series(1, 60000) g`;
+    // the per-player daily rows reports read (0032), rebuilt as the job does for every day it touches
+    await h.admin`
+      SELECT analytics.rebuild_topic_player_daily(array_agg(day), array_agg(topic_id))
+      FROM (SELECT DISTINCT day, topic_id FROM analytics.topic_runs) k`;
     await h.admin`ANALYZE analytics.topic_runs`;
+    await h.admin`ANALYZE analytics.topic_player_daily`;
     const t0 = performance.now();
     const rows = await topicMetrics(h.api, { from: '2026-09-12', to: '2026-12-10' });
     const trend = await topicTrend(h.api, { from: '2026-09-12', to: '2026-12-10' }, 'week');

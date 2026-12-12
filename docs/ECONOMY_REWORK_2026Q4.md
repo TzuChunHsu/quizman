@@ -70,7 +70,7 @@ Owner 於 2026-12-12 在任務訊息中核准這份規格（`OWNER_DECISIONS.md`
 
 ## 7. 部署安全
 
-新功能都要 migration `0032_liveops_rewarded_ads_club_pass.sql` 的四張表。沒有套用 0032 時，伺服器用
+新功能都要 migration `0033_liveops_rewarded_ads_club_pass.sql` 的四張表。沒有套用 0033 時，伺服器用
 `liveOpsAvailable()` 偵測，相關路由回 503 `FEATURE_UNAVAILABLE`，舊功能照常；旗標也都能在 Directus 關掉。
 舊的已發布設定沒有新旗標時一律視為關閉（`FLAGS_ADDED_OFF`）。
 

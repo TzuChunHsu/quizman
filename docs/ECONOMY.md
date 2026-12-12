@@ -83,7 +83,7 @@ Full rules: [ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md) and [MONETIZATI
   `source_type` values and API fields are unchanged.
 - **Revive**: 30 gems (+2 lives) then 60 gems (full lives), streak kept; or one rewarded ad per day at the first death
   (+1 life, streak reset). Any revive makes the run non-PURE.
-- **Rewarded ads** (`economy.ad_sessions`, migration 0032): five placements with daily caps; the reward is paid when a
+- **Rewarded ads** (`economy.ad_sessions`, migration 0033): five placements with daily caps; the reward is paid when a
   provider-verified session is claimed, under ledger source `AD_REWARD` / `<sessionId>` (the result ×2 placement uses `AD_DOUBLE`, once per result). Provider defaults to `none`.
 - **Club pass** (`economy.club_passes`): 30 days, non-renewing; 100 gems on purchase, 12 gems per Taipei day
   (`PASS_DAILY`), natural credit cap +5 (policy variant `credit-v2+club5`), 3 ad-free tickets per day.
@@ -91,5 +91,5 @@ Full rules: [ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md) and [MONETIZATI
   reverses exactly what was granted (`PASS_REFUND`).
 - **Weekly supply** (`WEEKLY_SUPPLY`), **daily plays** 1/3/5 (`DAILY_PLAYS`), **level-up credits** (`LEVEL_UP`),
   **streak breaker** +20 coins (`STREAK_BREAKER`).
-- **Deploy safety**: without migration 0032 these routes answer `FEATURE_UNAVAILABLE`; every flag can be turned off in
+- **Deploy safety**: without migration 0033 these routes answer `FEATURE_UNAVAILABLE`; every flag can be turned off in
   Directus.

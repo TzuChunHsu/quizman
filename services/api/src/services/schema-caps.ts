@@ -15,8 +15,16 @@ export async function minimizationV2Available(sql: AnySql): Promise<boolean> {
   return !!row?.ok;
 }
 
+/** Migration 0032 applied: result rows past retention are deleted only through the cleanup functions (DBL-10). */
+export async function cleanupRoleAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regprocedure('cleanup.purge_solo_runs(uuid[])') IS NOT NULL
+       AND to_regprocedure('cleanup.purge_matches(uuid[])') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
 /**
- * Migration 0032 applied (2026Q4 economy rework): rewarded-ad sessions, club passes, store bundle grants and the
+ * Migration 0033 applied (2026Q4 economy rework): rewarded-ad sessions, club passes, store bundle grants and the
  * weekly supply. Without it those features answer FEATURE_UNAVAILABLE and nothing else changes.
  */
 let liveOpsSeen = false;

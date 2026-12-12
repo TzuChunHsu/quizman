@@ -19,7 +19,7 @@
 | 留存     | 每週補給、今日進度 1/3/5、連勝終結 +20、升級靈感、20:00 打字提示、靈感不足不卡死                                                                    | PASS                            |
 | App UI   | 新色票（淺／深）、扁平底邊、首頁 Bento、造型館、儲值與禮包頁、復活面板、靈感不足面板、成績單廣告與進度、排行榜                                      | PARTIAL（未實機）               |
 | CMS      | `infra/directus/schema/collections.json` 欄位說明（造型館分類、汪鑽 SKU、2026Q4 設定鍵）；重新產生 `extension-files.generated.ts`。CMS 執行程式未改 | PASS                            |
-| 資料庫   | migration `0032_liveops_rewarded_ads_club_pass.sql`：新增四張表，不改既有資料；舊 migration 未動                                                    | PASS（本機）                    |
+| 資料庫   | migration `0033_liveops_rewarded_ads_club_pass.sql`：新增四張表，不改既有資料；舊 migration 未動                                                    | PASS（本機）                    |
 | 文件     | 新增 5 份；README 與 12 份既有文件加上 2026Q4 段                                                                                                    | PASS                            |
 
 ## 2. 測試（本機，2026-12-12）
@@ -42,7 +42,7 @@ GitHub CI 目前因帳號計費沒有執行，以下都是在這個分支本機�
 | 秘密掃描                                | 沒有 gitleaks；用規則掃過整份差異，沒有金鑰；沒有提交 `.env` 或 `.dev.vars`                              |
 
 新加的測試：`liveops.db.test.ts`（廣告 session、上限、冷卻、重送、付費／廣告復活、PURE、月卡、首儲包限購與退款、補給、
-今日進度、升級靈感、沒有 0032 時回 FEATURE_UNAVAILABLE）、`minimization-v2.db.test.ts` 的連勝終結（只付一次、重送不重付）、引擎復活測試、設定 schema 測試、App 的 theme
+今日進度、升級靈感、沒有 0033 時回 FEATURE_UNAVAILABLE）、`minimization-v2.db.test.ts` 的連勝終結（只付一次、重送不重付）、引擎復活測試、設定 schema 測試、App 的 theme
 （對比 ≥ 4.5:1）、liveops、store、remote-config、leaderboard、errors 測試。
 
 ## 3. 除錯紀錄
@@ -60,12 +60,14 @@ GitHub CI 目前因帳號計費沒有執行，以下都是在這個分支本機�
 ## 4. 與 PR #10／#11 的重疊
 
 這個分支建在 #11 之上，所以 #11（含 #10）要先合併。兩者都改到 `solo.ts`、`settlement.ts`、排行榜路由與幾份文件；
-已在 #11 的版本上改，沒有衝突。若 #11 之後再改這些檔案，需要 rebase 這個分支。migration 編號接在 #11 的 0031 之後（0032）。
+已在 #11 的版本上改。2026-12-12 #11 加了自己的 migration 0032（主題每人每日彙總與清理角色，commit `791995f`），
+所以這個分支把 #11 合併進來，並把本次的 migration 改名為 0033（從未在任何環境套用過，改名不影響 checksum 紀錄），
+`schema-caps.ts` 兩邊的函式都保留，migration bundle 重新產生。若 #11 之後再改這些檔案，會再把 #11 合併進來（不 rebase）。
 
 ## 5. 沒做完或做不到的
 
 - BLOCKED：廣告 SDK 與 AdMob 帳號、App Store／Play 商品、RevenueCat 金鑰、Directus 頭像框 `frame-geo-neon-corgi`、
-  staging 試跑 0032（見 `ADS_AND_IAP_INTEGRATION_STATUS.md`）。
+  staging 試跑 0033（見 `ADS_AND_IAP_INTEGRATION_STATUS.md`）。
 - PARTIAL：深色模式要重開 App 才切換、沒有實機逐頁檢查；對戰畫面只換色票，聚光題卡與光條倒數沒有重做；連勝的舞台回饋沿用
   既有 Fever 標章；個人、公告、信箱只換色票。
 - NOT IMPLEMENTED：直式分享圖卡（目前分享文字）；`ad_sessions` 90 天清除（LIVEOPS-03）；營運數字的 Directus 檢視（LIVEOPS-04）。

@@ -13,7 +13,7 @@
 | App Store／Google Play 商品         | BLOCKED      | 七個商品 id 要由 Owner 在兩個商店建立，並在 CMS `ka_store_skus` 新增對應（`MONETIZATION_PLAN.md`）                                           |
 | RevenueCat 公開金鑰                 | BLOCKED      | App 沒有金鑰時購買按鈕停用（`purchasesConfigured()`）                                                                                        |
 | 頭像框 `frame-geo-neon-corgi`       | BLOCKED      | 要先在 Directus `ka_shop_items` 建立（含美術）；沒有這筆時首儲包仍會發汪鑽與靈感，頭像框無法入背包                                           |
-| migration 0032                      | PARTIAL      | 本機 Postgres 16 全部 DB 測試通過；需要先在 staging 試跑再上 production（正式環境目前在 0026，PR #10／#11 的 0027–0031 也還沒上）            |
+| migration 0033                      | PARTIAL      | 本機 Postgres 16 全部 DB 測試通過；需要先在 staging 試跑再上 production（正式環境目前在 0026，PR #10／#11 的 0027–0031 也還沒上）            |
 
 ## 開通步驟（Owner）
 
@@ -23,4 +23,4 @@
 4. 在 App Store Connect 與 Play Console 建立七個一次性商品；在 RevenueCat 建立對應；在 CMS 新增 `ka_store_skus`。
 5. 設定 RevenueCat 公開金鑰（App 建置時的環境變數）。
 6. 在 `ka_shop_items` 建立頭像框 `frame-geo-neon-corgi`。
-7. 先在 staging 跑 0032，再發布含新設定的 release。
+7. 先在 staging 跑 0033，再發布含新設定的 release。
