@@ -19,7 +19,7 @@ const draft = (id: string): CategoryBank =>
   JSON.parse(readFileSync(resolve(__dirname, `../../../content/category-bank/categories/${id}.json`), 'utf8'));
 
 /** A draft treated as published and human-reviewed, for these tests only. */
-const reviewed = (id: string, answers?: number): CategoryBank => {
+const reviewed = (id: string): CategoryBank => {
   const b = draft(id);
   return {
     ...b,
@@ -27,7 +27,6 @@ const reviewed = (id: string, answers?: number): CategoryBank => {
     review: { status: 'APPROVED', reviewer: 'test-reviewer', reviewedAt: '2026-12-12T00:00:00Z' },
     publishStatus: 'PUBLISHED',
     enabled: true,
-    answers: answers === undefined ? b.answers : b.answers.slice(0, answers),
   };
 };
 
@@ -78,16 +77,11 @@ describe('category survival rules (no database)', () => {
     expect(() => assertCategoryListed('random', [])).toThrow(/no published/);
   });
 
-  it('pins a named bank by id and version, and refuses one that is too small for the players', () => {
+  it('pins a named bank by id and version, and never more than eight players', () => {
     const fruits = reviewed('fruits');
     const p = pinCategoryBank(on(), { categoryId: 'fruits', playerCount: 4 }, seededRng(1), [fruits]);
     expect(p).toMatchObject({ categoryId: 'fruits', version: fruits.version });
-    // 3 answers per player are required by default: 10 answers fit 3 players, not 4
-    const small = reviewed('fruits', 10);
-    expect(pinCategoryBank(on(), { categoryId: 'fruits', playerCount: 3 }, seededRng(1), [small]).categoryId).toBe(
-      'fruits',
-    );
-    expect(() => pinCategoryBank(on(), { categoryId: 'fruits', playerCount: 4 }, seededRng(1), [small])).toThrow(
+    expect(() => pinCategoryBank(on(), { categoryId: 'fruits', playerCount: 9 }, seededRng(1), [fruits])).toThrow(
       /no published category/,
     );
   });
@@ -104,8 +98,8 @@ describe('category survival rules (no database)', () => {
       expect(() => pinCategoryBank(on(), { categoryId: 'fruits', playerCount: 2 }, seededRng(1), [b])).toThrow();
   });
 
-  it('random picks among fitting banks only, deterministically for a seed', () => {
-    const banks = [reviewed('fruits'), reviewed('animals', 6)];
+  it('random picks among playable banks only', () => {
+    const banks = [reviewed('fruits'), { ...reviewed('animals'), enabled: false }];
     for (let seed = 1; seed < 20; seed++)
       expect(pinCategoryBank(on(), { categoryId: 'random', playerCount: 4 }, seededRng(seed), banks).categoryId).toBe(
         'fruits',
@@ -113,12 +107,12 @@ describe('category survival rules (no database)', () => {
   });
 
   it('catalog shows names, art ids and the largest room each bank serves, never answers', () => {
-    const c = survivalCatalog(on(), [reviewed('fruits'), reviewed('animals', 9)]);
+    const c = survivalCatalog(on(), [reviewed('fruits'), { ...reviewed('animals'), isTestData: true }]);
     expect(c.enabled).toBe(true);
     const fruits = c.categories.find((x) => x.id === 'fruits')!;
     expect(fruits).toMatchObject({ nameZhTW: '水果', coverAssetId: 'cs-cover-fruits', iconAssetId: 'cs-icon-fruits' });
     expect(fruits.maxPlayers).toBe(Math.min(DEFAULT_CONFIG.room.maxPlayers, DEFAULT_CONFIG.survival.maxPlayers));
-    expect(c.categories.find((x) => x.id === 'animals')!.maxPlayers).toBe(3);
+    expect(c.categories.map((x) => x.id)).toEqual(['fruits']);
     expect(JSON.stringify(c)).not.toMatch(/"answers"|aliases|canonical/);
   });
 });

@@ -4,7 +4,7 @@
     "nameZhTW": "台灣文化",
     "nameEn": "Taiwanese culture",
     "descriptionZhTW": "台灣節慶、民俗信仰、傳統戲曲、原住民族與客家文化。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-taiwan-culture",
     "status": "DRAFT"
   },
   {
@@ -12,7 +12,7 @@
     "nameZhTW": "世界地理",
     "nameEn": "World geography",
     "descriptionZhTW": "國家、首都、山川湖海與台灣地理常識。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-geography",
     "status": "DRAFT"
   },
   {
@@ -20,7 +20,7 @@
     "nameZhTW": "自然科學",
     "nameEn": "Natural science",
     "descriptionZhTW": "物理、化學、生物與天文的基礎知識。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-science",
     "status": "DRAFT"
   },
   {
@@ -28,7 +28,7 @@
     "nameZhTW": "美食飲品",
     "nameEn": "Food and drink",
     "descriptionZhTW": "台灣小吃、各國料理、茶飲與食品常識。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-taiwan-food",
     "status": "DRAFT"
   },
   {
@@ -36,7 +36,7 @@
     "nameZhTW": "運動",
     "nameEn": "Sports",
     "descriptionZhTW": "球類規則、奧運、田徑與各國傳統運動。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-sports",
     "status": "DRAFT"
   },
   {
@@ -44,7 +44,7 @@
     "nameZhTW": "科技",
     "nameEn": "Technology",
     "descriptionZhTW": "電腦基礎、網路、程式與科技史。",
-    "coverAssetId": null,
+    "coverAssetId": "topic-technology",
     "status": "DRAFT"
   }
 ]

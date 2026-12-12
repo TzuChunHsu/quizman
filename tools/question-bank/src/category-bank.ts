@@ -86,10 +86,6 @@ export type Category = z.infer<typeof CategoryZ>;
 
 export const CapacityPolicyZ = z.strictObject({
   schemaVersion: z.literal(1),
-  /** mirrors config.survival.maxPlayers (packages/shared/src/config/schema.ts); the server reads the live value */
-  roomMaxPlayers: z.number().int().min(2).max(12),
-  /** a category must hold enough answers for every player to answer this many times */
-  minTurnsPerPlayer: z.number().int().min(1).max(20),
   /** open sets must cover what players are likely to say, not just outlast the game */
   openSetMinimumByDifficulty: z.strictObject({
     EASY: z.number().int().min(1),
@@ -99,13 +95,11 @@ export const CapacityPolicyZ = z.strictObject({
 });
 export type CapacityPolicy = z.infer<typeof CapacityPolicyZ>;
 
-export type CapacityStatus = 'CAPACITY_OK' | 'CAPACITY_LIMITED' | 'INSUFFICIENT';
+export type CapacityStatus = 'CAPACITY_OK' | 'INSUFFICIENT';
 export interface CapacityResult {
   status: CapacityStatus;
   answers: number;
   required: number;
-  /** largest room size the category can serve; 0 when insufficient */
-  maxSupportedPlayers: number;
   reason: string;
 }
 
@@ -121,51 +115,16 @@ export type { CategoryIndex, CategoryJudgement } from '@ka/game-engine';
 
 export function capacityOf(c: Category, policy: CapacityPolicy): CapacityResult {
   const n = c.answers.length;
-  const perRoom = policy.roomMaxPlayers * policy.minTurnsPerPlayer;
-  const fit = Math.min(policy.roomMaxPlayers, Math.floor(n / policy.minTurnsPerPlayer));
-  if (c.closedSet) {
-    if (n < c.closedSet.expectedTotal)
-      return {
-        status: 'INSUFFICIENT',
-        answers: n,
-        required: c.closedSet.expectedTotal,
-        maxSupportedPlayers: 0,
-        reason: `closed set lists ${n} of ${c.closedSet.expectedTotal} expected answers`,
-      };
-    if (fit < 2)
-      return {
-        status: 'INSUFFICIENT',
-        answers: n,
-        required: 2 * policy.minTurnsPerPlayer,
-        maxSupportedPlayers: 0,
-        reason: 'too few answers for a two-player game',
-      };
-    return fit < policy.roomMaxPlayers
-      ? {
-          status: 'CAPACITY_LIMITED',
-          answers: n,
-          required: perRoom,
-          maxSupportedPlayers: fit,
-          reason: `complete closed set; supports rooms of up to ${fit} players`,
-        }
-      : {
-          status: 'CAPACITY_OK',
-          answers: n,
-          required: perRoom,
-          maxSupportedPlayers: fit,
-          reason: 'complete closed set',
-        };
-  }
-  const required = Math.max(perRoom, policy.openSetMinimumByDifficulty[c.difficulty]);
-  if (n < required)
-    return {
-      status: 'INSUFFICIENT',
-      answers: n,
-      required,
-      maxSupportedPlayers: 0,
-      reason: `open set has ${n} answers; ${c.difficulty} needs at least ${required} to cover common answers`,
-    };
-  return { status: 'CAPACITY_OK', answers: n, required, maxSupportedPlayers: fit, reason: 'open set meets minimum' };
+  const required = c.closedSet?.expectedTotal ?? policy.openSetMinimumByDifficulty[c.difficulty];
+  const complete = c.closedSet ? n === required : n >= required;
+  return {
+    status: complete ? 'CAPACITY_OK' : 'INSUFFICIENT',
+    answers: n,
+    required,
+    reason: c.closedSet
+      ? `closed set lists ${n} of ${required} expected answers`
+      : `open set has ${n} answers against a target of ${required}`,
+  };
 }
 
 const SYNTHETIC_RE = /^(synthetic|placeholder|tbd|test)/i;

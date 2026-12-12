@@ -547,8 +547,8 @@ export const SurvivalSchema = z
     /** turn lengths the host may pick (spec §23.3: 10/15/20/30 s) */
     turnSecondsOptions: z.array(z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)])).min(1),
     defaultTurnSeconds: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]),
-    /** never above room.maxPlayers (checked when a room is created) */
-    maxPlayers: int(2, 12),
+    /** never above room.maxPlayers (checked when a room is created); the engine supports 2–8 */
+    maxPlayers: int(2, 8),
     /** category reveal before the first turn; the first player's clock starts after it */
     revealMs: ms(1, 10),
     /** rejected submissions per turn before more are refused (the player is not eliminated for it) */
@@ -557,8 +557,6 @@ export const SurvivalSchema = z
     minSubmitGapMs: int(100, 2000),
     /** hard cap on accepted answers per game; reaching it ends the game as a shared result */
     maxAcceptedAnswers: int(20, 1000),
-    /** a bank must hold this many answers per player to be playable for a room size */
-    minTurnsPerPlayer: int(1, 20),
     /** longest answer text accepted from a client, in characters */
     maxAnswerChars: int(4, 64),
   })
@@ -821,7 +819,6 @@ export const DEFAULT_CONFIG: GameConfig = {
     maxAttemptsPerTurn: 12,
     minSubmitGapMs: 250,
     maxAcceptedAnswers: 400,
-    minTurnsPerPlayer: 3,
     maxAnswerChars: 32,
   },
 };

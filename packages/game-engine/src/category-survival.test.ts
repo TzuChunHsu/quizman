@@ -174,6 +174,26 @@ describe('category survival flow', () => {
     expect(placements.find((p) => p.playerId === s.order[0])).toMatchObject({ rank: 2, won: false });
   });
 
+  it('starts two-player survival with one duel event and preserves it through a snapshot', () => {
+    const start = startCs(createCsState(settings()), ['a', 'b'], index, 0, seededRng('duel'));
+    const first = tickCs(start.state, 3000);
+    expect(first.events.map((e) => e.type)).toEqual(['final_duel', 'turn']);
+    expect(publicCsView(JSON.parse(JSON.stringify(first.state))).finalDuel).toBe(true);
+    expect(tickCs(first.state, 3001).events).toEqual([]);
+    expect(started(['a', 'b'], { outcome: 'FIRST_OUT' }).finalDuel).toBe(false);
+  });
+  it('honors the deadline when a different player leaves before the alarm runs', () => {
+    const s = started(['a', 'b', 'c'], { outcome: 'FIRST_OUT' });
+    const step = leaveCs(s, s.order[1]!, s.turnDeadline);
+    expect(step.events[0]).toMatchObject({ type: 'eliminated', playerId: s.order[0], reason: 'TIMEOUT' });
+    expect(publicCsView(step.state).placements?.find((p) => p.playerId === s.order[1])?.won).toBe(true);
+    expect(leaveCs(step.state, s.order[1]!, s.turnDeadline + 1).events).toEqual([]);
+  });
+  it('refuses duplicate seats and invalid settings at the authoritative start', () => {
+    expect(() => started(['a', 'a', 'b'])).toThrow(/player IDs/);
+    expect(() => started(['a', 'b'], { turnSeconds: 0 as never })).toThrow(/turnSeconds/);
+    expect(() => started(['a', 'b'], { categoryId: 'wrong' })).toThrow(/index/);
+  });
   it('leaving on your turn eliminates you and passes the turn', () => {
     let s = started(['a', 'b', 'c', 'd']);
     const [p1, p2] = s.order;

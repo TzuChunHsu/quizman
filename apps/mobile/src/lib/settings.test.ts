@@ -22,6 +22,7 @@ describe('settings page (NEW-UI-04)', () => {
     expect(keys.sort()).toEqual(
       [
         'analyticsConsent',
+        'bgm',
         'feverSfx',
         'haptics',
         'hideOthersEffects',
@@ -97,7 +98,9 @@ describe('settings page shows only working switches', () => {
     expect(groups.find((g) => g.title === '聲音與震動')?.volume).toBe(true);
   });
 
-  it('matches what is shipped: no sound assets are bundled and no analytics run', () => {
-    expect(SETTING_CAPABILITIES).toEqual({ sound: false, analytics: false });
+  it('matches what is shipped: local audio is bundled and no analytics run', () => {
+    expect(visibleSettingGroups().flatMap((g) => g.toggles.map((t) => t.key))).toContain('bgm');
+    expect(toggleValue({}, FALLBACK_DISPLAY, 'bgm')).toBe(false);
+    expect(SETTING_CAPABILITIES).toEqual({ sound: true, analytics: false });
   });
 });

@@ -8,6 +8,7 @@
  * each pointing to one answer id. No fuzzy matching, substring matching or live AI. The bank never leaves the server;
  * clients only see accepted answers' canonical text.
  */
+import { cryptoRng, randomInt, type Rng } from './rng';
 import { DEFAULT_INPUT_LIMITS, normalizeAnswer, PROFILES, validateInput } from './matcher';
 
 export const CATEGORY_BANK_SCHEMA_VERSION = 1;
@@ -144,19 +145,35 @@ export function judgeCategory(raw: string, index: CategoryIndex, used: ReadonlyS
   return { kind: 'INVALID', reason: rej ?? 'NOT_IN_CATEGORY' };
 }
 
-/**
- * Whether a category can host a game of `players`: published, enabled, human-approved, not test data, and enough
- * answers for every player to answer `minTurnsPerPlayer` times (capacity-policy.json). AI drafts never qualify.
- */
+/** Room size is independent of content volume. Only reviewed, complete banks may enter a game. */
 export function bankPlayable(
   bank: CategoryBank,
   players: number,
-  minTurnsPerPlayer = 3,
-): { ok: true } | { ok: false; reason: 'NOT_PUBLISHED' | 'NOT_APPROVED' | 'TEST_DATA' | 'TOO_FEW_ANSWERS' } {
+):
+  | { ok: true }
+  | { ok: false; reason: 'NOT_PUBLISHED' | 'NOT_APPROVED' | 'TEST_DATA' | 'INVALID_PLAYERS' | 'INVALID_BANK' } {
+  if (!Number.isInteger(players) || players < 2 || players > 8) return { ok: false, reason: 'INVALID_PLAYERS' };
   if (bank.publishStatus !== 'PUBLISHED' || !bank.enabled) return { ok: false, reason: 'NOT_PUBLISHED' };
-  if (bank.review.status !== 'APPROVED' || !bank.review.reviewer || bank.origin !== 'HUMAN')
+  if (
+    bank.review.status !== 'APPROVED' ||
+    !bank.review.reviewer?.trim() ||
+    !bank.review.reviewedAt ||
+    bank.origin !== 'HUMAN'
+  )
     return { ok: false, reason: 'NOT_APPROVED' };
   if (bank.isTestData) return { ok: false, reason: 'TEST_DATA' };
-  if (bank.answers.length < players * minTurnsPerPlayer) return { ok: false, reason: 'TOO_FEW_ANSWERS' };
+  if (!bank.answers.length || (bank.closedSet && bank.answers.length !== bank.closedSet.expectedTotal))
+    return { ok: false, reason: 'INVALID_BANK' };
   return { ok: true };
+}
+
+/** Server-only selection from the current published versions. Never fall back to another explicit selection. */
+export function selectCategory(
+  banks: readonly CategoryBank[],
+  id: string,
+  players: number,
+  rng: Rng = cryptoRng(),
+): CategoryBank | null {
+  const eligible = banks.filter((b) => (id === 'random' || b.id === id) && bankPlayable(b, players).ok);
+  return eligible.length ? eligible[randomInt(rng, eligible.length)]! : null;
 }

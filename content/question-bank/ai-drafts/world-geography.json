@@ -324,7 +324,7 @@
     "category": "geography",
     "topics": ["world-geography"],
     "difficulty": "HARD",
-    "prompt": "下列哪一個南美洲國家沒有海岸線？",
+    "prompt": "南美洲哪個內陸國以蘇克雷為憲法首都，並與秘魯共享的的喀喀湖？",
     "explanation": "南美洲的內陸國為玻利維亞與巴拉圭。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：外交部國家簡介"
@@ -573,6 +573,96 @@
       "canonical": "直布羅陀海峽",
       "aliases": ["直布羅陀"],
       "negatives": ["博斯普魯斯海峽", "麻六甲海峽", "英吉利海峽"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-021",
+    "factFamily": "geo-first-park",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "EASY",
+    "prompt": "臺灣第一座成立的國家公園是哪一座？",
+    "explanation": "墾丁國家公園位在臺灣本島南端。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "內政部國家公園署｜墾丁國家公園",
+      "url": "https://www.taiwan.nps.gov.tw/home/zh-tw/AboutNPS/34154"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["玉山國家公園", "墾丁國家公園", "雪霸國家公園", "陽明山國家公園"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "墾丁國家公園",
+      "aliases": ["墾丁"],
+      "negatives": ["玉山國家公園", "雪霸國家公園", "陽明山國家公園"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-022",
+    "factFamily": "geo-southern-peninsula",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "NORMAL",
+    "prompt": "從貓鼻頭到鵝鑾鼻，這段海岸位於臺灣本島南端的哪個半島？",
+    "explanation": "這兩處海岬都在恆春半島的墾丁國家公園範圍內。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "內政部國家公園署｜墾丁國家公園",
+      "url": "https://www.taiwan.nps.gov.tw/home/zh-tw/AboutNPS/34154"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["恆春半島", "山東半島", "遼東半島", "雷州半島"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "恆春半島",
+      "aliases": ["恒春半島", "恆春"],
+      "negatives": ["山東半島", "遼東半島", "雷州半島"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-geo-023",
+    "factFamily": "geo-bashi",
+    "category": "geography",
+    "topics": ["world-geography"],
+    "difficulty": "HARD",
+    "prompt": "站在恆春半島南端朝菲律賓方向眺望，面向的海峽叫什麼？",
+    "explanation": "恆春半島東側是太平洋，南側是巴士海峽。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "內政部國家公園署｜墾丁國家公園",
+      "url": "https://www.taiwan.nps.gov.tw/home/zh-tw/AboutNPS/34154"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["臺灣海峽", "宮古海峽", "巴士海峽", "對馬海峽"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "巴士海峽",
+      "aliases": [],
+      "negatives": ["臺灣海峽", "宮古海峽", "對馬海峽"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",

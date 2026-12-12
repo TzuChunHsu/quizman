@@ -1,0 +1,431 @@
+{
+  "version": 1,
+  "generator": "tools/audio/synth.py",
+  "rights": "Original, synthesised in this repo; no samples or third-party sounds (docs/ASSET_RIGHTS.md)",
+  "sampleRateMaster": 44100,
+  "cues": {
+    "ui_tap": {
+      "label": "按鈕",
+      "kind": "sfx",
+      "file": "ui_tap.m4a",
+      "durationMs": 90,
+      "pcmSha256": "7e55da8251180deb",
+      "bytes": 1781,
+      "fileSha256": "25b8cad14d4bca13"
+    },
+    "buzz_in": {
+      "label": "搶答",
+      "kind": "sfx",
+      "file": "buzz_in.m4a",
+      "durationMs": 420,
+      "pcmSha256": "f86ba54621e86d1f",
+      "bytes": 3676,
+      "fileSha256": "e74efa46576d1918"
+    },
+    "lock": {
+      "label": "鎖定",
+      "kind": "sfx",
+      "file": "lock.m4a",
+      "durationMs": 200,
+      "pcmSha256": "b9dbdbe1ebbaa627",
+      "bytes": 2462,
+      "fileSha256": "6dc5ea4a2c24bc6a"
+    },
+    "correct": {
+      "label": "答對",
+      "kind": "sfx",
+      "file": "correct.m4a",
+      "durationMs": 550,
+      "pcmSha256": "6b7d4e88d422f409",
+      "bytes": 4491,
+      "fileSha256": "8344ec1022da6055"
+    },
+    "wrong": {
+      "label": "答錯",
+      "kind": "sfx",
+      "file": "wrong.m4a",
+      "durationMs": 450,
+      "pcmSha256": "afacb1f7e5a3b262",
+      "bytes": 3959,
+      "fileSha256": "618336e7a89a0653"
+    },
+    "fast_correct": {
+      "label": "快速答對",
+      "kind": "sfx",
+      "file": "fast_correct.m4a",
+      "durationMs": 550,
+      "pcmSha256": "e0574ddf54bf4973",
+      "bytes": 4574,
+      "fileSha256": "05e5f6f00da72b3a"
+    },
+    "combo_start": {
+      "label": "Combo 起始",
+      "kind": "sfx",
+      "file": "combo_start.m4a",
+      "durationMs": 400,
+      "pcmSha256": "5fcb0e2cf0023930",
+      "bytes": 3710,
+      "fileSha256": "0a35904063ae8ff9"
+    },
+    "combo_up": {
+      "label": "Combo 升級",
+      "kind": "sfx",
+      "file": "combo_up.m4a",
+      "durationMs": 450,
+      "pcmSha256": "cd044bfd2a42c0d3",
+      "bytes": 4010,
+      "fileSha256": "cb50c0d6ee0014be"
+    },
+    "fever_start": {
+      "label": "Fever 啟動",
+      "kind": "sfx",
+      "file": "fever_start.m4a",
+      "durationMs": 900,
+      "pcmSha256": "b5c9a408b5865810",
+      "bytes": 6893,
+      "fileSha256": "905f647ce36c218a"
+    },
+    "fever_end": {
+      "label": "Fever 結束",
+      "kind": "sfx",
+      "file": "fever_end.m4a",
+      "durationMs": 600,
+      "pcmSha256": "ec1143bcef884794",
+      "bytes": 4880,
+      "fileSha256": "e64e1e32c984aecd"
+    },
+    "game_start": {
+      "label": "開局",
+      "kind": "sfx",
+      "file": "game_start.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "4b2c4d4193c7fd0e",
+      "bytes": 7222,
+      "fileSha256": "bd3494894aa05059"
+    },
+    "countdown_tick": {
+      "label": "倒數",
+      "kind": "sfx",
+      "file": "countdown_tick.m4a",
+      "durationMs": 80,
+      "pcmSha256": "a63effe0704215b7",
+      "bytes": 1767,
+      "fileSha256": "ac80cc0ad833bf43"
+    },
+    "final_question": {
+      "label": "最後一題",
+      "kind": "sfx",
+      "file": "final_question.m4a",
+      "durationMs": 900,
+      "pcmSha256": "8583306fdfd636f0",
+      "bytes": 6658,
+      "fileSha256": "b7000f5bfc3480f8"
+    },
+    "victory": {
+      "label": "勝利",
+      "kind": "sfx",
+      "file": "victory.m4a",
+      "durationMs": 1600,
+      "pcmSha256": "8c96d00c50886a33",
+      "bytes": 11037,
+      "fileSha256": "a22b683b8e7549ba"
+    },
+    "defeat": {
+      "label": "落敗",
+      "kind": "sfx",
+      "file": "defeat.m4a",
+      "durationMs": 1100,
+      "pcmSha256": "007850d3c63ed81d",
+      "bytes": 7987,
+      "fileSha256": "80d21461415b9589"
+    },
+    "draw": {
+      "label": "平局",
+      "kind": "sfx",
+      "file": "draw.m4a",
+      "durationMs": 800,
+      "pcmSha256": "f82d3d790d43d6f2",
+      "bytes": 6038,
+      "fileSha256": "51218e96c5b2f7aa"
+    },
+    "level_up": {
+      "label": "升級",
+      "kind": "sfx",
+      "file": "level_up.m4a",
+      "durationMs": 1100,
+      "pcmSha256": "688f096426e84af0",
+      "bytes": 7910,
+      "fileSha256": "9b88fcca51ac904a"
+    },
+    "achievement": {
+      "label": "解鎖成就",
+      "kind": "sfx",
+      "file": "achievement.m4a",
+      "durationMs": 1200,
+      "pcmSha256": "ca44066903647ee5",
+      "bytes": 8525,
+      "fileSha256": "f8052594a37e0d83"
+    },
+    "personal_best": {
+      "label": "突破紀錄",
+      "kind": "sfx",
+      "file": "personal_best.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "8371c6efc3d9d6fa",
+      "bytes": 7528,
+      "fileSha256": "99bcc5937918da9c"
+    },
+    "coin_claim": {
+      "label": "柯基幣領取",
+      "kind": "sfx",
+      "file": "coin_claim.m4a",
+      "durationMs": 450,
+      "pcmSha256": "037e1bec561a24af",
+      "bytes": 4001,
+      "fileSha256": "6a360ce0ef038b55"
+    },
+    "gem_claim": {
+      "label": "汪鑽領取",
+      "kind": "sfx",
+      "file": "gem_claim.m4a",
+      "durationMs": 700,
+      "pcmSha256": "763b423b09e80b56",
+      "bytes": 5561,
+      "fileSha256": "43382a1a47b39365"
+    },
+    "gift_open": {
+      "label": "禮盒開啟",
+      "kind": "sfx",
+      "file": "gift_open.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "e3ac363c381a319d",
+      "bytes": 7491,
+      "fileSha256": "70fbb8572f87c983"
+    },
+    "purchase_success": {
+      "label": "購買成功",
+      "kind": "sfx",
+      "file": "purchase_success.m4a",
+      "durationMs": 800,
+      "pcmSha256": "ca9f896e0fca3fbc",
+      "bytes": 6129,
+      "fileSha256": "b800d754b7e1ff75"
+    },
+    "rank_up": {
+      "label": "排位晉升",
+      "kind": "sfx",
+      "file": "rank_up.m4a",
+      "durationMs": 1500,
+      "pcmSha256": "140302156661abe0",
+      "bytes": 10356,
+      "fileSha256": "320c87606ad3bfea"
+    },
+    "match_found": {
+      "label": "配對成功",
+      "kind": "sfx",
+      "file": "match_found.m4a",
+      "durationMs": 800,
+      "pcmSha256": "48aa1f2a4a0c6718",
+      "bytes": 6073,
+      "fileSha256": "ad3525029dec153e"
+    },
+    "question_enter": {
+      "label": "題卡進場",
+      "kind": "sfx",
+      "file": "question_enter.m4a",
+      "durationMs": 280,
+      "pcmSha256": "65f1b84d7890f72e",
+      "bytes": 2974,
+      "fileSha256": "80a66bc652359249"
+    },
+    "reveal": {
+      "label": "公布答案",
+      "kind": "sfx",
+      "file": "reveal.m4a",
+      "durationMs": 400,
+      "pcmSha256": "588d620a2050d75d",
+      "bytes": 3746,
+      "fileSha256": "18e8219891c06aad"
+    },
+    "timeout": {
+      "label": "時間到",
+      "kind": "sfx",
+      "file": "timeout.m4a",
+      "durationMs": 500,
+      "pcmSha256": "1a3748317ea0690c",
+      "bytes": 3925,
+      "fileSha256": "41ec3aac9b1b224b"
+    },
+    "equip": {
+      "label": "裝備造型",
+      "kind": "sfx",
+      "file": "equip.m4a",
+      "durationMs": 400,
+      "pcmSha256": "f27c4c52d5d10a50",
+      "bytes": 3788,
+      "fileSha256": "c6d667e6e2dc8ee4"
+    },
+    "spark_gain": {
+      "label": "獲得靈感",
+      "kind": "sfx",
+      "file": "spark_gain.m4a",
+      "durationMs": 600,
+      "pcmSha256": "685121674f9ad1ad",
+      "bytes": 4898,
+      "fileSha256": "6065808c9c84537a"
+    },
+    "opponent_overtaken": {
+      "label": "超越對手",
+      "kind": "sfx",
+      "file": "opponent_overtaken.m4a",
+      "durationMs": 500,
+      "pcmSha256": "7d19ac6b2f46e8bb",
+      "bytes": 4243,
+      "fileSha256": "602525464b3e34f2"
+    },
+    "streak_breaker": {
+      "label": "連勝終結",
+      "kind": "sfx",
+      "file": "streak_breaker.m4a",
+      "durationMs": 700,
+      "pcmSha256": "d2f8c8d367b38536",
+      "bytes": 5579,
+      "fileSha256": "01ef117249af07e7"
+    },
+    "cs_category_reveal": {
+      "label": "逛三園：類別揭曉",
+      "kind": "sfx",
+      "file": "cs_category_reveal.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "f476b5686e755fd9",
+      "bytes": 7502,
+      "fileSha256": "e35db0006187f810"
+    },
+    "cs_your_turn": {
+      "label": "逛三園：輪到你",
+      "kind": "sfx",
+      "file": "cs_your_turn.m4a",
+      "durationMs": 500,
+      "pcmSha256": "374275ba81a3644f",
+      "bytes": 4305,
+      "fileSha256": "bfad0e727fe1d3ed"
+    },
+    "cs_spotlight": {
+      "label": "逛三園：聚光燈轉移",
+      "kind": "sfx",
+      "file": "cs_spotlight.m4a",
+      "durationMs": 350,
+      "pcmSha256": "95b84318c5074fec",
+      "bytes": 3538,
+      "fileSha256": "6491b7875f82a791"
+    },
+    "cs_valid": {
+      "label": "逛三園：有效答案",
+      "kind": "sfx",
+      "file": "cs_valid.m4a",
+      "durationMs": 350,
+      "pcmSha256": "eed0837a2f3c7712",
+      "bytes": 3498,
+      "fileSha256": "531655a9425081b2"
+    },
+    "cs_duplicate": {
+      "label": "逛三園：重複答案",
+      "kind": "sfx",
+      "file": "cs_duplicate.m4a",
+      "durationMs": 350,
+      "pcmSha256": "74225248889d5b72",
+      "bytes": 3141,
+      "fileSha256": "9f810f5ad9c59e05"
+    },
+    "cs_invalid": {
+      "label": "逛三園：無效答案",
+      "kind": "sfx",
+      "file": "cs_invalid.m4a",
+      "durationMs": 250,
+      "pcmSha256": "445a8a54e1a89781",
+      "bytes": 2682,
+      "fileSha256": "b752271526c26cf4"
+    },
+    "cs_last_three": {
+      "label": "逛三園：最後三秒",
+      "kind": "sfx",
+      "file": "cs_last_three.m4a",
+      "durationMs": 250,
+      "pcmSha256": "60fc2f01080aa687",
+      "bytes": 2016,
+      "fileSha256": "ba56f90318d192ff"
+    },
+    "cs_eliminated": {
+      "label": "逛三園：淘汰",
+      "kind": "sfx",
+      "file": "cs_eliminated.m4a",
+      "durationMs": 900,
+      "pcmSha256": "0ba1593874a6f938",
+      "bytes": 6585,
+      "fileSha256": "b0b693d0b1e8b66d"
+    },
+    "cs_final_duel": {
+      "label": "逛三園：最終對決",
+      "kind": "sfx",
+      "file": "cs_final_duel.m4a",
+      "durationMs": 1400,
+      "pcmSha256": "4af60d32a007fd4c",
+      "bytes": 9803,
+      "fileSha256": "8edf7fb30f5c2bf6"
+    },
+    "cs_survivor": {
+      "label": "逛三園：生存冠軍",
+      "kind": "sfx",
+      "file": "cs_survivor.m4a",
+      "durationMs": 1600,
+      "pcmSha256": "338c6ef639d4c957",
+      "bytes": 11038,
+      "fileSha256": "18cb4b20ef0f33a3"
+    },
+    "cs_first_out": {
+      "label": "逛三園：第一位淘汰",
+      "kind": "sfx",
+      "file": "cs_first_out.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "59015a0b382a6209",
+      "bytes": 7472,
+      "fileSha256": "d3c2d0b8f02c1f35"
+    },
+    "cs_record": {
+      "label": "逛三園：類別紀錄",
+      "kind": "sfx",
+      "file": "cs_record.m4a",
+      "durationMs": 1000,
+      "pcmSha256": "0578f13bda02cf15",
+      "bytes": 7451,
+      "fileSha256": "6c05c8b5e4b2d61a"
+    },
+    "bgm_lobby": {
+      "label": "大廳配樂（循環）",
+      "kind": "music",
+      "file": "bgm_lobby.m4a",
+      "durationMs": 20870,
+      "pcmSha256": "5775fabdc083863d",
+      "bytes": 172512,
+      "fileSha256": "9fc8e9a0159ab5e5"
+    },
+    "bgm_stage": {
+      "label": "競技舞台配樂（循環）",
+      "kind": "music",
+      "file": "bgm_stage.m4a",
+      "durationMs": 16271,
+      "pcmSha256": "44d40f28fd70123c",
+      "bytes": 135747,
+      "fileSha256": "da27ed1c23372320"
+    },
+    "bgm_results": {
+      "label": "結算配樂（循環）",
+      "kind": "music",
+      "file": "bgm_results.m4a",
+      "durationMs": 11429,
+      "pcmSha256": "aa10802a49a5ad9c",
+      "bytes": 95183,
+      "fileSha256": "445608bcc47e4bcb"
+    }
+  }
+}

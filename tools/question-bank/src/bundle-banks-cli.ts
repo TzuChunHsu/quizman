@@ -5,6 +5,10 @@
  * reviewer, origin HUMAN, not test data), so AI drafts can never reach a game. The bank stays on the server: the API
  * hands it to the Room Durable Object over the signed internal route, never to a client.
  * --check exits 1 when the committed file is out of date (CI).
+ *
+ * Public-repository guard (KI-CS-05): the generated file is source code, so a published bank written here becomes
+ * readable by anyone who can read the repository. While the repository is public, writing a non-empty bundle needs
+ * `--accept-public-repo`, an explicit Owner decision; the intended path is a private bank source for the API.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,7 +27,7 @@ export function publishedBanks(raw: unknown[]): CategoryBank[] {
     const v = validateCategory(r, policy);
     if (!v.category || v.issues.some((i) => i.level === 'error')) continue;
     const bank = v.category as unknown as CategoryBank;
-    if (!bankPlayable(bank, 2, 1).ok) continue;
+    if (!bankPlayable(bank, 2).ok) continue;
     buildCategoryIndex(bank); // throws on a collision: never ship a bank the judge cannot index
     banks.push(bank);
   }
@@ -62,6 +66,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     }
     console.log(`category bank bundle is current (${banks.length} published of ${raw.length})`);
   } else {
+    if (banks.length && !process.argv.includes('--accept-public-repo')) {
+      console.log(
+        `✗ ${banks.length} published bank(s) would be written into source code. If the repository is public, players ` +
+          'could read every answer. Move the banks to a private source, or rerun with --accept-public-repo once the ' +
+          'Owner accepts that (KI-CS-05).',
+      );
+      process.exit(1);
+    }
     writeFileSync(out, text);
     console.log(`wrote ${banks.length} published banks (of ${raw.length}) to ${out}`);
   }

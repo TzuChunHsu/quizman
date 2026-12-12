@@ -10,6 +10,12 @@ export function stageTime(remaining: number, duration: number) {
   };
 }
 
+// One cue per descending second. Clock corrections and delayed renders must not replay missed beats.
+export function countdownCue(previous: number, current: number, locked: boolean) {
+  if (locked || current >= previous || current > 3 || current < 0) return null;
+  return current === 0 ? 'timeout' : 'countdown_tick';
+}
+
 // Only result numbers go into the card. Never include room codes, names, IDs or question content.
 export type CardResult =
   | { mode: 'classic'; score: number; levels: number; revives: number }

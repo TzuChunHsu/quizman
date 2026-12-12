@@ -8,10 +8,14 @@
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { stageTime } from '../lib/stage.logic';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSession } from '../state/session';
+import { useDisplay } from '../state/display';
+import { cue } from '../lib/feedback';
+import { countdownCue, stageTime } from '../lib/stage.logic';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion, Reveal } from '../lib/types';
@@ -37,7 +41,12 @@ export function useRemaining(deadline: string | number, active: boolean) {
   useEffect(() => {
     setMs(serverClock.remainingMs(deadline));
     if (!active) return;
-    const t = setInterval(() => setMs(serverClock.remainingMs(deadline)), 100);
+    if (serverClock.remainingMs(deadline) <= 0) return;
+    const t = setInterval(() => {
+      const left = serverClock.remainingMs(deadline);
+      setMs(left);
+      if (left <= 0) clearInterval(t);
+    }, 100);
     return () => clearInterval(t);
   }, [deadline, active]);
   return ms;
@@ -86,6 +95,46 @@ export function QuestionView({
   const [text, setText] = useState('');
   const lastChange = useRef(0);
   const disabled = locked || !!reveal || remaining <= 0;
+  const threshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
+  const fever = streak >= threshold;
+  const systemReduce = useReducedMotion();
+  const appReduce = useSession((s) => !!s.settings.reduceMotion);
+  const reduce = systemReduce || appReduce;
+  const beat = stageTime(remaining, q.limitMs).seconds;
+  const lastBeat = useRef(beat);
+  useEffect(() => {
+    const sound = countdownCue(lastBeat.current, beat, locked || !!reveal);
+    lastBeat.current = Math.min(lastBeat.current, beat);
+    if (sound) cue(sound);
+  }, [beat, locked, reveal]);
+  const glow = useRef(new Animated.Value(1)).current;
+  const stamp = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduce) {
+      glow.setValue(1);
+      return;
+    }
+    glow.setValue(0.25);
+    const entrance = Animated.timing(glow, { toValue: 1, duration: 340, useNativeDriver: true, isInteraction: false });
+    entrance.start();
+    return () => entrance.stop();
+  }, [glow, reduce, q.questionId, fever]);
+  useEffect(() => {
+    if (reduce || graded == null) {
+      stamp.setValue(1);
+      return;
+    }
+    stamp.setValue(1.26);
+    const mark = Animated.spring(stamp, {
+      toValue: 1,
+      damping: 15,
+      stiffness: 260,
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    mark.start();
+    return () => mark.stop();
+  }, [graded, stamp, reduce, q.questionId]);
   const fPrompt = useFont(font.title, 32);
   const fOption = useFont(font.lead, 25);
   const fBody = useFont(font.body, 24);
@@ -93,22 +142,26 @@ export function QuestionView({
 
   return (
     <View style={{ gap: space.md }}>
-      <View style={[styles.board, streak >= 3 && { borderColor: palette.chalk }]}>
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={[styles.board, fever && { borderColor: palette.chalk }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
           <Svg width="100%" height="100%">
             <Defs>
               <RadialGradient id="spot" cx="50%" cy="0%" rx="65%" ry="108%">
-                <Stop offset="0" stopColor={streak >= 3 ? palette.chalk : '#90B9FF'} stopOpacity={0.25} />
+                <Stop offset="0" stopColor={fever ? palette.chalk : '#90B9FF'} stopOpacity={0.25} />
                 <Stop offset="1" stopColor={palette.board} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#spot)" />
           </Svg>
-        </View>
+        </Animated.View>
         {!reveal ? <TimerBar remainingMs={remaining} limitMs={q.limitMs} /> : null}
         <View style={styles.boardHead}>
           <Text style={styles.qnum}>第 {q.questionIndex + 1} 題</Text>
-          {streak >= 3 && <Text style={styles.qnum}>連對 {streak} 題</Text>}
+          {fever && (
+            <Text accessibilityLiveRegion="polite" style={styles.qnum}>
+              Fever · 連對 {streak} 題
+            </Text>
+          )}
           {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
         </View>
         {q.media && (
@@ -129,9 +182,14 @@ export function QuestionView({
         ) : null}
         {hint ? <Text style={styles.hint}>答案 {hint}</Text> : null}
         {graded !== undefined && graded !== null ? (
-          <View style={styles.grade} accessible accessibilityLabel={graded ? '答對了' : '答錯了'}>
+          <Animated.View
+            style={[styles.grade, { transform: [{ scale: stamp }] }]}
+            pointerEvents="none"
+            accessible
+            accessibilityLabel={graded ? '答對了' : '答錯了'}
+          >
             <GradeMark ok={graded} size={64} />
-          </View>
+          </Animated.View>
         ) : null}
       </View>
 

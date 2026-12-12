@@ -8,7 +8,8 @@
     "prompt": "端午節的代表性應景食物是什麼？",
     "explanation": "端午節習俗包括吃粽子、划龍舟。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：文化部節慶介紹"
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -95,7 +96,8 @@
     "prompt": "新北市平溪最著名的元宵節活動是什麼？",
     "explanation": "平溪天燈是台灣元宵節代表活動之一。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：新北市政府觀光旅遊局"
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -124,7 +126,8 @@
     "prompt": "台南鹽水著名的元宵節民俗活動是什麼？",
     "explanation": "鹽水蜂炮與平溪天燈並稱「北天燈、南蜂炮」。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：台南市政府觀光旅遊局"
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -414,7 +417,8 @@
     "prompt": "被認為發源於台灣宜蘭的傳統戲曲是什麼？",
     "explanation": "歌仔戲一般認為發源於宜蘭，是台灣本土戲曲。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：文化部文化資產局"
+      "text": "國立臺灣藝術教育館｜臺灣傳統戲曲分佈概況",
+      "url": "https://web.arte.gov.tw/traditionalopera/1/main2.htm"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -602,6 +606,126 @@
       "canonical": "梅花",
       "aliases": ["梅"],
       "negatives": ["櫻花", "蘭花", "牡丹"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-022",
+    "factFamily": "tw-little-new-year",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "農曆正月十五俗稱「小過年」，正式節名是什麼？",
+    "explanation": "正月十五是新年第一個月圓之夜，民間有提燈習俗。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["中元節", "元宵節", "端午節", "中秋節"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "元宵節",
+      "aliases": ["元宵"],
+      "negatives": ["中元節", "端午節", "中秋節"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-023",
+    "factFamily": "tw-handan",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "臺東元宵活動中，出巡時接受炮火洗禮的武財神，當地俗稱什麼爺？",
+    "explanation": "臺東的炸寒單活動有迎財神的寓意。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["土地爺", "王爺", "城隍爺", "寒單爺"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "寒單爺",
+      "aliases": ["寒單", "邯鄲爺"],
+      "negatives": ["土地爺", "王爺", "城隍爺"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-024",
+    "factFamily": "tw-poet",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "民間相傳，端午划龍舟是為了尋找哪位投江的楚國詩人？",
+    "explanation": "屈原投江的傳說是端午習俗的起源說法之一。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["屈原", "李白", "杜甫", "陶淵明"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "屈原",
+      "aliases": [],
+      "negatives": ["李白", "杜甫", "陶淵明"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-025",
+    "factFamily": "tw-reunion",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "除夕夜全家團聚吃年夜飯，臺灣常用哪個以「爐」結尾的兩字詞形容？",
+    "explanation": "家人團聚用餐稱為圍爐，守歲則指除夕夜熬夜迎新。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["祭灶", "守歲", "圍爐", "拜年"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "圍爐",
+      "aliases": [],
+      "negatives": ["祭灶", "守歲", "拜年"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",

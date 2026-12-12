@@ -24,8 +24,8 @@ import { Certificate } from '../../src/components/results';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, multiplierLabel, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
-import { api } from '../../src/lib/api';
-import { cue } from '../../src/lib/feedback';
+import { api, errorText, newKey, serverClock } from '../../src/lib/api';
+import { cue, resultMusic } from '../../src/lib/feedback';
 import type { PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
@@ -35,7 +35,16 @@ import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
 import { shareInvite } from '../room';
 
+interface EntryQuote {
+  roomId: string;
+  quoteId: string;
+  expiresAt: string;
+  cost: number;
+  coversWholeRoom: boolean;
+  resource: string;
+}
 interface Lobby {
+  entry?: { required: true; cost: number; status: 'OPEN' | 'CLAIMING' | 'HELD' | 'COMMITTED'; payerId: string | null };
   roomId: string;
   code: string | null;
   kind: 'ROOM' | 'RANKED';
@@ -69,6 +78,8 @@ export default function MatchScreen() {
   const me = useSession((s) => s.me);
   const settings = useSession((s) => s.settings);
   const [status, setStatus] = useState('connecting');
+  const [quote, setQuote] = useState<EntryQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
@@ -86,6 +97,48 @@ export default function MatchScreen() {
   const muted = useMuted((s) => s.ids);
   const toggleMute = useMuted((s) => s.toggle);
   // the socket handler is created once per ticket: read the latest values through refs, not stale closures
+  const entry = lobby?.kind === 'ROOM' ? lobby.entry : undefined;
+  const canQuote = status === 'open' && entry?.status === 'OPEN';
+  useEffect(() => {
+    if (!canQuote || quote?.roomId !== roomId) {
+      setQuote(null);
+      return;
+    }
+    const timer = setTimeout(() => setQuote(null), Math.max(0, Date.parse(quote.expiresAt) - serverClock.now()));
+    return () => clearTimeout(timer);
+  }, [canQuote, quote, roomId]);
+  async function getQuote() {
+    setQuoting(true);
+    setErr(null);
+    try {
+      const q = await api<EntryQuote>(`/v1/rooms/${roomId}/entry-quotes`, { method: 'POST', idempotencyKey: newKey() });
+      if (
+        q.roomId !== roomId ||
+        !q.coversWholeRoom ||
+        q.resource !== 'play_credit' ||
+        !Number.isSafeInteger(q.cost) ||
+        q.cost < 0 ||
+        !(Date.parse(q.expiresAt) > serverClock.now())
+      ) {
+        setErr('報價已失效，請重新取得。');
+        return;
+      }
+      setQuote(q);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setQuoting(false);
+    }
+  }
+  function confirmEntry() {
+    if (!canQuote || !quote || quote.roomId !== roomId) return;
+    setQuote(null);
+    if (Date.parse(quote.expiresAt) <= serverClock.now()) {
+      setErr('報價已過期，請重新取得。');
+      return;
+    }
+    sock.current?.send('ENTRY_CLAIM', { quoteId: quote.quoteId, consent: true });
+  }
   const live = useRef({ settings, muted, lobby, me });
   live.current = { settings, muted, lobby, me };
 
@@ -124,6 +177,8 @@ export default function MatchScreen() {
             setErr(null); // newer room state supersedes an earlier refusal (e.g. "need 2 players")
             break;
           case 'MATCH_START': {
+            resultMusic(false);
+            cue('start');
             setErr(null);
             const r = (p.rules ?? {}) as Partial<MatchRulesView>;
             setRules({
@@ -138,6 +193,7 @@ export default function MatchScreen() {
             break;
           }
           case 'QUESTION':
+            cue('question');
             setQuestion(p as unknown as PublicQuestion);
             setLocked(false);
             setLockedIds(new Set());
@@ -209,13 +265,6 @@ export default function MatchScreen() {
     return (lobby?.players ?? []).map((p) => ({ ...p, total: totals.get(p.userId) ?? p.total }));
   }, [reveal, lobby]);
 
-  if (!ticket)
-    return (
-      <Screen>
-        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.replace('/battle')} />
-      </Screen>
-    );
-
   const mult =
     rules && question
       ? multiplierLabel(climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex))
@@ -224,6 +273,19 @@ export default function MatchScreen() {
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = lobby?.kind === 'RANKED';
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
+  useEffect(() => {
+    if (end?.status === 'COMPLETED' && myRank !== undefined) {
+      resultMusic(true);
+      cue(allTied ? 'draw' : myRank === 1 ? 'victory' : 'defeat');
+    }
+  }, [end?.status, myRank, allTied]);
+  if (!ticket)
+    return (
+      <Screen>
+        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.replace('/battle')} />
+      </Screen>
+    );
+
   const myReady = !!lobby?.players.find((p) => p.userId === me?.userId)?.ready;
   const myReveal = reveal?.results.find((r) => r.userId === me?.userId);
 
@@ -371,6 +433,7 @@ export default function MatchScreen() {
       {lobby.kind === 'ROOM' && isHost && (
         <Button
           label="開始比賽"
+          disabled={status !== 'open' || (!!entry && entry.status !== 'HELD')}
           icon="buzzer"
           onPress={() => sock.current?.send('START', {})}
           accessibilityHint="至少兩人，且其他人都已準備"
@@ -393,6 +456,28 @@ export default function MatchScreen() {
       <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
+      {entry && (
+        <View accessibilityLiveRegion="polite">
+          <SectionTitle>本局闖關券</SectionTitle>
+          <Body>
+            {entry.status === 'OPEN'
+              ? '任一人支付一次，全房就能開賽。'
+              : entry.status === 'CLAIMING'
+                ? '正在確認付款…'
+                : `${lobby?.players.find((p) => p.userId === entry.payerId)?.nickname ?? '房內玩家'} 已支付本局入場費`}
+          </Body>
+          {canQuote &&
+            (quote ? (
+              <>
+                <Body>確認用自己的 {quote.cost} 點靈感支付全房本局入場費？開賽前離房或取消本局會退還。</Body>
+                <Button label={`確認支付 ${quote.cost} 點靈感`} onPress={confirmEntry} />
+                <Button label="先不要" kind="quiet" onPress={() => setQuote(null)} />
+              </>
+            ) : (
+              <Button label="查看費用" busy={quoting} onPress={() => void getQuote()} />
+            ))}
+        </View>
+      )}
       {!lobby && status === 'open' && <LoadingView text="正在進入房間…" />}
       {lobby?.kind === 'ROOM' && (
         <View style={styles.door}>

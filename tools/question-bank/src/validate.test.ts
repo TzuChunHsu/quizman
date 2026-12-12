@@ -18,6 +18,19 @@ const base = {
 };
 
 describe('question bank validator', () => {
+  it('rejects option-dependent text prompts but permits them in MC-only questions', () => {
+    const q = {
+      ...base,
+      prompt: '下列哪一座山是台灣最高峰？',
+      mc: { options: ['玉山', '雪山', '合歡山', '阿里山'], correctIndex: 0 },
+    };
+    expect(validateBank([q], opts).issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(
+      validateBank([{ ...q, text: { canonical: '玉山', negatives: ['雪山'] } }], opts).issues.some((i) =>
+        i.message.includes('stand alone'),
+      ),
+    ).toBe(true);
+  });
   it('accepts a well-formed question', () => {
     const r = validateBank(
       [

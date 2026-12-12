@@ -7,7 +7,7 @@
  * Source today: PUBLISHED_CATEGORY_BANKS, generated from content/category-bank by `pnpm cs:bundle` and limited to
  * human-reviewed banks. A CMS-managed table can replace this source later without changing the route.
  */
-import { bankPlayable, randomInt, type CategoryBank, type Rng } from '@ka/game-engine';
+import { bankPlayable, selectCategory, type CategoryBank, type Rng } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
 import { PUBLISHED_CATEGORY_BANKS } from '../content/category-banks.generated';
 
@@ -24,14 +24,7 @@ export function pinCategoryBank(
   banks: readonly CategoryBank[] = PUBLISHED_CATEGORY_BANKS,
 ): PinnedBank {
   if (!cfg.flags.categorySurvival) throw new ApiError('MODE_DISABLED', 'category survival is disabled');
-  const fits = (b: CategoryBank) => bankPlayable(b, req.playerCount, cfg.survival.minTurnsPerPlayer).ok;
-  let bank: CategoryBank | undefined;
-  if (req.categoryId === 'random') {
-    const candidates = banks.filter(fits);
-    if (candidates.length) bank = candidates[randomInt(rng, candidates.length)];
-  } else {
-    bank = banks.find((b) => b.id === req.categoryId && fits(b));
-  }
+  const bank = selectCategory(banks, req.categoryId, req.playerCount, rng);
   if (!bank) throw new ApiError('POOL_UNAVAILABLE', 'no published category fits this room');
   return { categoryId: bank.id, version: bank.version, bank };
 }
@@ -57,7 +50,7 @@ export function survivalCatalog(cfg: GameConfig, banks: readonly CategoryBank[] 
     .map((b) => {
       let maxPlayers = 0;
       for (let n = cap; n >= cfg.room.minPlayers; n--)
-        if (bankPlayable(b, n, cfg.survival.minTurnsPerPlayer).ok) {
+        if (bankPlayable(b, n).ok) {
           maxPlayers = n;
           break;
         }

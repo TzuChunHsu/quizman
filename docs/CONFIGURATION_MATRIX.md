@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 288 keys in 25 groups; 273 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -279,8 +279,8 @@ Summary: 288 keys in 25 groups; 273 statically read; 15 not read (known gaps). S
 | `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +6 | READ |
 | `presentation.audioDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
 | `presentation.hapticsDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
-| `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [runId].tsx, remote-config.logic.ts | READ |
-| `presentation.soundAssetIds` | `["do","re","mi","fa","sol","neutral","stamp","chalk"]` | array len 0…20 of string /^[a-z0-9_-]+$/ | ka_config#presentation | Content | next /v1/config fetch (app start) | — | NOT READ (KI-CFG-12) |
+| `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [runId].tsx, QuestionView.tsx, remote-config.logic.ts | READ |
+| `presentation.soundAssetIds` | `["do","re","mi","fa","sol","neutral","stamp","chalk"]` | array len 0…20 of string /^[a-z0-9_-]+$/ | ka_config#presentation | Content | next /v1/config fetch (app start) | app: feedback.ts, remote-config.logic.ts | READ |
 | `copy.deckVersion` | `"2026-12-11.1"` | string /^[a-z0-9][a-z0-9.-]{0,31}$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
 | `copy.feedback.correct` | `["這題穩了","懂喔！","太神啦","反應有夠快","這你也知道？","答得漂亮","有料喔","穩穩拿下"]` | array len 1…40 of string chars 1…24 /^[^<>\n\r\t]+$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
 | `copy.feedback.wrong` | `["差一點點","沒事，下一題","這題有陷阱啦","記起來就是你的了","下一題扳回來","這題比較冷門"]` | array len 1…40 of string chars 1…24 /^[^<>\n\r\t]+$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
@@ -295,10 +295,9 @@ Summary: 288 keys in 25 groups; 273 statically read; 15 not read (known gaps). S
 | `ops.projectionBatchSize` | `500` | integer 100…1000 | ka_config#ops | Ops | next request after activation | server: internal.ts | READ |
 | `survival.turnSecondsOptions` | `[10,15,20,30]` | array len 1…∞ of  | ka_config#survival | GameOps | rooms created after activation | server: category-banks.ts, matches.ts | READ |
 | `survival.defaultTurnSeconds` | `15` |  | ka_config#survival | GameOps | rooms created after activation | server: category-banks.ts, matches.ts | READ |
-| `survival.maxPlayers` | `8` | integer 2…12 | ka_config#survival | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +3 | READ |
+| `survival.maxPlayers` | `8` | integer 2…8 | ka_config#survival | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +3 | READ |
 | `survival.revealMs` | `3000` | integer 1000…10000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.maxAttemptsPerTurn` | `12` | integer 1…50 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.minSubmitGapMs` | `250` | integer 100…2000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.maxAcceptedAnswers` | `400` | integer 20…1000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
-| `survival.minTurnsPerPlayer` | `3` | integer 1…20 | ka_config#survival | GameOps | rooms created after activation | server: category-banks.ts | READ |
 | `survival.maxAnswerChars` | `32` | integer 4…64 | ka_config#survival | GameOps | rooms created after activation | server: ws.ts, room-core.ts | READ |

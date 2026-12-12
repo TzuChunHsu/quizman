@@ -172,7 +172,12 @@ export function startCs(
   limits: CsLimits = DEFAULT_CS_LIMITS,
 ): CsStep {
   if (prev.phase !== 'LOBBY') throw new Error('game already started');
+  const errors = validateCsSettings(prev.settings, limits);
+  if (errors.length) throw new Error(errors.join(', '));
+  if (!index.size || (prev.settings.categoryId !== 'random' && prev.settings.categoryId !== index.categoryId))
+    throw new Error('invalid category index');
   const unique = [...new Set(playerIds)];
+  if (unique.length !== playerIds.length || unique.some((id) => !id.trim())) throw new Error('invalid player IDs');
   if (unique.length < limits.minPlayers || unique.length > Math.min(prev.settings.maxPlayers, limits.maxPlayers))
     throw new Error('player count out of range');
   const s = clone(prev);
@@ -254,6 +259,11 @@ export function tickCs(prev: CsState, now: number): CsStep {
   if (prev.phase === 'CATEGORY_REVEAL' && now >= prev.revealUntil) {
     const s = clone(prev);
     const events: CsEvent[] = [];
+    if (s.settings.outcome === 'LAST_SURVIVOR' && alive(s).length === 2 && !s.finalDuel) {
+      s.finalDuel = true;
+      const finalists = alive(s);
+      events.push({ type: 'final_duel', playerIds: [finalists[0]!.id, finalists[1]!.id] });
+    }
     beginTurn(s, 0, now, events);
     return { state: s, events };
   }
@@ -325,6 +335,12 @@ export function passCs(prev: CsState, playerId: string, now: number): CsStep {
 export function leaveCs(prev: CsState, playerId: string, now: number): CsStep {
   if (prev.phase !== 'TURN' && prev.phase !== 'CATEGORY_REVEAL') return { state: prev, events: [] };
   if (!player(prev, playerId)?.alive) return { state: prev, events: [] };
+  // A departure cannot change the first loser after an authoritative deadline has already expired.
+  if (prev.phase === 'TURN' && now >= prev.turnDeadline) {
+    const timed = tickCs(prev, now);
+    const left = leaveCs(timed.state, playerId, now);
+    return { state: left.state, events: [...timed.events, ...left.events] };
+  }
   const s = clone(prev);
   const events: CsEvent[] = [];
   if (s.phase === 'CATEGORY_REVEAL') {

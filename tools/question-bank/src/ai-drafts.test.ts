@@ -91,6 +91,13 @@ describe('committed AI draft bank', () => {
     readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '../samples/sample-questions.json'), 'utf8'),
   ) as unknown[];
 
+  it('links every draft topic to a real topic cover', () => {
+    const art = JSON.parse(readFileSync(join(root, '../../art/manifest.json'), 'utf8')) as {
+      items: { id: string; type: string }[];
+    };
+    const covers = new Set(art.items.filter((i) => i.type === 'topic_cover').map((i) => i.id));
+    for (const topic of topicList) expect(covers.has(topic.coverAssetId ?? '')).toBe(true);
+  });
   it('holds at least 100 AI drafts across at least 5 topics with no errors', () => {
     const r = checkAiDrafts(files, topicList, manifest, { now, reference: samples });
     expect(r.issues.filter((i) => i.level === 'error')).toEqual([]);

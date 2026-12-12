@@ -1,11 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { stageTime, cardCopy } from './stage.logic';
+import { countdownCue, stageTime, cardCopy } from './stage.logic';
 describe('battle stage', () => {
   it('clamps network skew, expiry and fractional seconds', () => {
     expect(stageTime(15000, 10500)).toEqual({ fraction: 1, max: 11, seconds: 11, urgent: false });
     expect(stageTime(-1, 10000).seconds).toBe(0);
     expect(stageTime(1, 0).fraction).toBe(0);
     expect(stageTime(5000, 10000)).toMatchObject({ fraction: 0.5, urgent: true });
+  });
+  it('plays the closing beats once, skips missed seconds and silences locked answers', () => {
+    expect([5, 4, 3, 2, 1, 0].map((s) => countdownCue(s + 1, s, false))).toEqual([
+      null,
+      null,
+      'countdown_tick',
+      'countdown_tick',
+      'countdown_tick',
+      'timeout',
+    ]);
+    expect(countdownCue(2, 2, false)).toBeNull();
+    expect(countdownCue(1, 2, false)).toBeNull();
+    expect(countdownCue(1, 0, true)).toBeNull();
+    expect(countdownCue(5, 1, false)).toBe('countdown_tick');
   });
   it('shares only public result numbers and distinguishes revives and ties', () => {
     const stats = { mode: 'classic' as const, score: 987, levels: 2, revives: 1, secret: 'PRIVATE' };

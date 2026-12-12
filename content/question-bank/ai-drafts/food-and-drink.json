@@ -37,7 +37,8 @@
     "prompt": "台語俗稱「蚵仔」、蚵仔煎使用的海鮮，中文名稱是什麼？",
     "explanation": "蚵仔就是牡蠣，蚵仔煎以牡蠣、雞蛋與粉漿煎成。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：交通部觀光署美食介紹"
+      "text": "交通部觀光署｜臺灣小吃",
+      "url": "https://www.taiwan.net.tw/m1.aspx?sNo=0000072"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -573,6 +574,126 @@
       "canonical": "可頌",
       "aliases": ["牛角麵包"],
       "negatives": ["貝果", "法國長棍", "吐司"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-021",
+    "factFamily": "food-tainan-toast",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "臺南小吃「雞肝板」後來因外形而改用哪個名稱？",
+    "explanation": "相傳這道小吃早年包雞肝餡，後來因外觀像石棺而改名。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜臺灣小吃",
+      "url": "https://www.taiwan.net.tw/m1.aspx?sNo=0000072"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["蝦捲", "棺材板", "蝦仁飯", "碗粿"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "棺材板",
+      "aliases": [],
+      "negatives": ["蝦捲", "蝦仁飯", "碗粿"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-022",
+    "factFamily": "food-luck-cake",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "過年吃哪種以糯米製成的糕點，取「步步高升」的諧音？",
+    "explanation": "傳統年糕的「糕」與「高」同音。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["年糕", "鳳梨酥", "芋頭酥", "太陽餅"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "年糕",
+      "aliases": [],
+      "negatives": ["鳳梨酥", "芋頭酥", "太陽餅"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-023",
+    "factFamily": "food-luck-fish",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "年夜飯要討「年年有餘」的吉利，通常端上哪一類水產？",
+    "explanation": "魚和餘同音，寓意生活富足。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["蝦", "蟹", "貝", "魚"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "魚",
+      "aliases": ["魚類", "魚肉"],
+      "negatives": ["蝦", "蟹", "貝"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-024",
+    "factFamily": "food-radish",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "年菜裡的「菜頭」象徵好彩頭，指的是哪種白色根菜？",
+    "explanation": "臺灣俗稱白蘿蔔為菜頭，取其吉祥諧音。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "交通部觀光署｜傳統節慶",
+      "url": "https://www.taiwan.net.tw/m1.aspx?print=1&sNo=0001020"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["山藥", "牛蒡", "白蘿蔔", "蓮藕"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "白蘿蔔",
+      "aliases": ["蘿蔔"],
+      "negatives": ["山藥", "牛蒡", "蓮藕"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",

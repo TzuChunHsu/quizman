@@ -34,10 +34,11 @@ export async function roomEntryQuote(
   const cfg = active.config;
   assertFlag(cfg, 'rooms');
   assertFlag(cfg, 'roomSharedEntry');
-  const [r] = await sql<{ status: string; answer_mode: string }[]>`
-    SELECT status, answer_mode FROM game.rooms WHERE room_id = ${room.roomId}`;
+  const [r] = await sql<{ status: string; expires_at: Date; answer_mode: string }[]>`
+    SELECT status, expires_at, answer_mode FROM game.rooms WHERE room_id = ${room.roomId}`;
   if (!r || !room.member) throw new ApiError('NOT_FOUND', 'room not found');
-  if (r.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'the room has already started or closed');
+  if (r.status !== 'OPEN' || r.expires_at.getTime() <= now)
+    throw new ApiError('INVALID_STATE', 'the room has started, closed or expired');
   const cost = cfg.credits.entryCost.TOPIC;
   const policy = policyFrom(cfg);
   const proj = await creditProjection(sql, userId, policy, now, cost);
@@ -49,9 +50,10 @@ export async function roomEntryQuote(
     });
   const quoteId = newId();
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
+  // In FRIEND_ROOM mode the target UUID identifies the room. Solo modes cannot consume this quote.
   await sql`
     INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, topic_id, difficulty, release_id, config_hash, cost, expires_at)
-    VALUES (${quoteId}, ${userId}, ${FRIEND_ROOM_ENTRY_MODE}, ${r.answer_mode}, NULL, NULL, ${active.releaseId}, ${active.configHash}, ${cost}, ${expiresAt})`;
+    VALUES (${quoteId}, ${userId}, ${FRIEND_ROOM_ENTRY_MODE}, ${r.answer_mode}, ${room.roomId}, NULL, ${active.releaseId}, ${active.configHash}, ${cost}, ${expiresAt})`;
   const fromFree = Math.min(cost, proj.free);
   return {
     quoteId,
@@ -83,12 +85,21 @@ export async function reserveRoomEntry(
   req: { roomId: string; userId: string; quoteId: string; reservationId: string },
   now: number,
 ) {
+  // Serialize distinct payers and same-id retries before reading either quote or spend.
+  // Under READ COMMITTED the next statement observes the preceding holder's commit.
+  const [room] = await tx<
+    { status: string; expires_at: Date }[]
+  >`SELECT status, expires_at FROM game.rooms WHERE room_id = ${req.roomId} FOR UPDATE`;
   const [existing] = await tx<SpendRow[]>`
     SELECT user_id, quote_id, free_spent, reserve_spent, refunded_at FROM economy.entry_spends
     WHERE run_id = ${req.reservationId} FOR UPDATE`;
   if (existing) {
     if (existing.user_id !== req.userId || existing.quote_id !== req.quoteId)
       throw new ApiError('CONFLICT', 'reservation id already used');
+    const [target] = await tx<
+      { topic_id: string | null }[]
+    >`SELECT topic_id FROM economy.entry_quotes WHERE quote_id=${req.quoteId} AND mode=${FRIEND_ROOM_ENTRY_MODE}`;
+    if (target?.topic_id !== req.roomId) throw new ApiError('CONFLICT', 'reservation belongs to another room');
     if (existing.refunded_at) throw new ApiError('CONFLICT', 'reservation already released');
     return {
       reservationId: req.reservationId,
@@ -105,22 +116,31 @@ export async function reserveRoomEntry(
     {
       user_id: string;
       mode: string;
+      topic_id: string | null;
       cost: number;
       expires_at: Date;
       used_at: Date | null;
       release_id: string;
       config_hash: string;
     }[]
-  >`SELECT user_id, mode, cost, expires_at, used_at, release_id, config_hash FROM economy.entry_quotes
+  >`SELECT user_id, mode, topic_id, cost, expires_at, used_at, release_id, config_hash FROM economy.entry_quotes
     WHERE quote_id = ${req.quoteId} FOR UPDATE`;
-  if (!q || q.user_id !== req.userId || q.mode !== FRIEND_ROOM_ENTRY_MODE)
+  if (!q || q.user_id !== req.userId || q.mode !== FRIEND_ROOM_ENTRY_MODE || q.topic_id !== req.roomId)
     throw new ApiError('NOT_FOUND', 'quote not found');
   if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
-  if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
+  if (q.expires_at.getTime() <= now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
   if (q.config_hash !== active.configHash || q.release_id !== active.releaseId)
     throw new ApiError('QUOTE_EXPIRED', 'rules changed; request a new quote');
-  const [room] = await tx<{ status: string }[]>`SELECT status FROM game.rooms WHERE room_id = ${req.roomId}`;
-  if (!room || room.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'the room has already started or closed');
+  if (!room || room.status !== 'OPEN' || room.expires_at.getTime() <= now)
+    throw new ApiError('INVALID_STATE', 'the room has started, closed or expired');
+  // A room UUID represents one match. A refunded reservation frees the room for a new payer.
+  const [held] = await tx`
+    SELECT 1 FROM economy.entry_quotes q
+    JOIN economy.entry_spends s ON s.quote_id = q.quote_id
+    WHERE q.mode = 'FRIEND_ROOM' AND q.topic_id = ${req.roomId}
+      AND q.used_at IS NOT NULL AND s.refunded_at IS NULL
+    LIMIT 1`;
+  if (held) throw new ApiError('CONFLICT', 'the room entry is already reserved');
   const spent = await spendForEntry(tx, req.userId, policyFrom(cfg), q.cost, req.reservationId, req.quoteId, now);
   await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${req.quoteId}`;
   return {

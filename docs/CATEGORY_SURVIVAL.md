@@ -34,7 +34,7 @@ Judging rules (deterministic, server only):
 - The bank and unused answers are never sent to clients. Clients receive only the canonical text of accepted answers,
   and banned text is never echoed to other players.
 - A room can use a category only when `bankPlayable` passes: `PUBLISHED`, `enabled`, `origin: HUMAN` with a named
-  reviewer, not test data, and enough answers for every player to answer the minimum number of turns. AI drafts can
+  reviewer, not test data, and a nonempty bank with complete closed sets. Every published, eligible category supports 2–8 players. AI drafts can
   never be played until a person has reviewed and taken over the list.
 - Cover and icon art ids follow `cs-cover-<id>` / `cs-icon-<id>` (art from the launch art workstream); a missing id
   falls back to `cs-cover-default`.
@@ -51,7 +51,7 @@ entry (one consenting payer per game, Owner policy P3 in [OWNER_DECISIONS.md](OW
    art ids and the largest room each bank can serve, never an answer.
 2. **Start.** The host starts as in a quiz room (everyone ready, shared entry `HELD` if required). The room DO asks
    `POST /internal/category-banks/pin` for one bank for the players present. The API applies `bankPlayable`
-   (published, enabled, human-reviewed, not test data, at least `survival.minTurnsPerPlayer` answers per player) and
+   (published, enabled, human-reviewed, not test data, 2–8 players) and
    picks at random for `random`. The DO keeps the bank in its own storage (`csBank`) and builds the judge index in
    memory (rebuilt after hibernation). A refusal (4xx) refunds the entry and returns the room to the lobby; other
    errors are retried from the alarm.
@@ -79,16 +79,17 @@ entry (one consenting payer per game, Owner policy P3 in [OWNER_DECISIONS.md](OW
 | `maxAttemptsPerTurn` | 12             | wrong or duplicate submissions allowed in one turn  |
 | `minSubmitGapMs`     | 250            | minimum time between two submissions                |
 | `maxAcceptedAnswers` | 400            | hard cap; reaching it ends the game as a shared win |
-| `minTurnsPerPlayer`  | 3              | answers per player a bank must hold to be playable  |
 | `maxAnswerChars`     | 32             | longest submission                                  |
 
 A release stored before this group existed loads these defaults, and its `flags.categorySurvival` reads as off.
 
 ## 4. Content pipeline
 
-- `pnpm cs:validate` checks every bank (format, collisions, capacity, art ids in `art/manifest.json`).
+- `pnpm cs:validate` checks every bank (format, collisions, open-set size, art ids in `art/manifest.json`).
 - `pnpm cs:bundle` writes `services/api/src/content/category-banks.generated.ts` with the published banks only; CI runs
   `pnpm cs:bundle --check` so the bundle never drifts from `content/`. Today it holds 0 of 40 banks.
+- The bundle is source code, and the repository is public: a bundled bank would show every answer. The CLI refuses a
+  non-empty bundle without `--accept-public-repo` (KI-CS-05); a private bank source is needed before publishing.
 
 ## 5. Tests
 

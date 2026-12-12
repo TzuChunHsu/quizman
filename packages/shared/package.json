@@ -11,7 +11,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "coverage": "tsx src/config/coverage-cli.ts"
+    "coverage": "node --import tsx src/config/coverage-cli.ts"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

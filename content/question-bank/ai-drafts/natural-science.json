@@ -37,7 +37,8 @@
     "prompt": "太陽系中最大的行星是哪一顆？",
     "explanation": "木星是太陽系最大的行星。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：NASA 太陽系資料"
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -153,7 +154,8 @@
     "prompt": "距離太陽最近的行星是哪一顆？",
     "explanation": "水星是最靠近太陽的行星。（AI 草稿，事實與數據需人工查證）",
     "source": {
-      "text": "待查證：NASA 太陽系資料"
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
     },
     "license": "TBD-ai-draft",
     "volatile": false,
@@ -324,7 +326,7 @@
     "category": "science",
     "topics": ["natural-science"],
     "difficulty": "HARD",
-    "prompt": "下列哪一種是惰性氣體（稀有氣體）？",
+    "prompt": "元素符號為 Ne 的稀有氣體，中文名稱是什麼？",
     "explanation": "氖屬於第 18 族的稀有氣體。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：IUPAC 週期表"
@@ -440,7 +442,7 @@
     "category": "science",
     "topics": ["natural-science"],
     "difficulty": "NORMAL",
-    "prompt": "下列哪一種鳥不會飛？",
+    "prompt": "皇帝、國王與阿德利這三種不會飛的海鳥，中文名稱末尾都有哪兩個字？",
     "explanation": "企鵝的翅膀演化成鰭狀肢，適合游泳。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：國中生物課本"
@@ -498,7 +500,7 @@
     "category": "science",
     "topics": ["natural-science"],
     "difficulty": "HARD",
-    "prompt": "下列哪一種海洋動物屬於哺乳類？",
+    "prompt": "瓶鼻與飛旋這兩種會用肺呼吸的海洋哺乳動物，中文名稱末尾都有哪兩個字？",
     "explanation": "海豚用肺呼吸、胎生哺乳，屬於哺乳類。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：國中生物課本"
@@ -527,7 +529,7 @@
     "category": "science",
     "topics": ["natural-science"],
     "difficulty": "NORMAL",
-    "prompt": "聲音無法在下列哪一種環境中傳播？",
+    "prompt": "完全沒有物質可作為聲波傳播介質的空間，物理學上稱為什麼？",
     "explanation": "聲音需要介質傳播，真空中沒有介質。（AI 草稿，事實與數據需人工查證）",
     "source": {
       "text": "待查證：國中理化課本"
@@ -573,6 +575,126 @@
       "canonical": "6 隻",
       "aliases": ["6", "六隻", "六"],
       "negatives": ["8 隻", "4 隻", "10 隻"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-021",
+    "factFamily": "sci-planet-reclassification",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "2006 年國際天文聯合會重新定義行星後，原本的第九大行星改列為矮行星。它叫什麼？",
+    "explanation": "冥王星改列為矮行星後，太陽系有八大行星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["海王星", "天王星", "冥王星", "土星"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "冥王星",
+      "aliases": ["Pluto"],
+      "negatives": ["海王星", "天王星", "土星"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-022",
+    "factFamily": "sci-gas-giant",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "太陽系的氣態巨行星只有兩顆，除了木星，另一顆是哪一顆？",
+    "explanation": "土星與木星是氣態巨行星，天王星與海王星則是冰巨行星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["土星", "天王星", "海王星", "金星"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "土星",
+      "aliases": ["Saturn"],
+      "negatives": ["天王星", "海王星", "金星"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-023",
+    "factFamily": "sci-venus",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "從太陽向外數，軌道位於水星與地球之間的是哪顆行星？",
+    "explanation": "金星是由內向外數的第二顆行星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["火星", "土星", "木星", "金星"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "金星",
+      "aliases": ["Venus"],
+      "negatives": ["火星", "土星", "木星"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-024",
+    "factFamily": "sci-ice-giant",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "在太陽系兩顆冰巨行星中，哪一顆的直徑較大、軌道也較靠近太陽？",
+    "explanation": "天王星的大小在八大行星中排第三，海王星排第四。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "NASA Science｜Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["海王星", "天王星", "木星", "土星"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "天王星",
+      "aliases": ["Uranus"],
+      "negatives": ["海王星", "木星", "土星"]
     },
     "rankedEligible": false,
     "promptType": "TEXT",
