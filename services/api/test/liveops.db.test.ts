@@ -453,6 +453,28 @@ describe('每週補給 and 每日場次獎勵', () => {
     expect(g.body.error?.code).toBe('GUEST_NOT_ALLOWED');
   });
 
+  it('weekly supply: a missed day does not reset; after day 7 a new week starts (D3)', async () => {
+    const { id } = await player();
+    let tok = await later(id);
+    const first = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(first.body.data).toMatchObject({ day: 1, cycle: 1 });
+    // three days away: the next claim is the next slot, not day 1
+    h.clock.advance(3 * 86_400_000);
+    tok = await later(id);
+    const back = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(back.body.data).toMatchObject({ day: 2, cycle: 1 });
+    for (const day of [3, 4, 5, 6, 7]) {
+      h.clock.advance(86_400_000);
+      tok = await later(id);
+      const c = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+      expect(c.body.data).toMatchObject({ day, cycle: 1 });
+    }
+    h.clock.advance(86_400_000);
+    tok = await later(id);
+    const next = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(next.body.data).toMatchObject({ day: 1, cycle: 2 });
+  });
+
   it('daily plays: a tier is claimed only after enough finished games, once', async () => {
     const { tok } = await player();
     const early = await call(h, 'POST', '/v1/daily-plays/claim', {
