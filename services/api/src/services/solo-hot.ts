@@ -51,26 +51,9 @@ import {
   rememberRunVariants,
   type VariantRow,
 } from './variant-cache';
+import { rememberSnapshot, snapshotOf } from './run-snapshots';
 
-// ------------------------------------------------------------------ run snapshots
-
-/**
- * The run row as this isolate last wrote it on the hot path, keyed by run id. A snapshot is only used when the
- * database reports the same revision: every write that changes an active run's fields goes through saveRun() or the
- * hot write, and both bump the revision (insertPlan's planned_count and settle()'s settlement are written in the same
- * transaction as a saveRun(); lifecycle trims only ended runs, which never take the hot path).
- */
-const SNAPSHOT_MAX = 5000;
-const snapshots = new Map<string, RunRow>();
-function rememberSnapshot(run: RunRow) {
-  snapshots.delete(run.run_id);
-  snapshots.set(run.run_id, run);
-  while (snapshots.size > SNAPSHOT_MAX) snapshots.delete(snapshots.keys().next().value!);
-}
-/** Tests only. */
-export function clearRunSnapshots() {
-  snapshots.clear();
-}
+export { clearRunSnapshots } from './run-snapshots';
 
 // ------------------------------------------------------------------ packed run row
 
@@ -202,7 +185,7 @@ function assertHotCaller(h: Hot, now: number) {
 /** The run row: the snapshot when the revision matches, else the copy the read returned. */
 function runOf(h: Hot, runId: string): RunRow {
   if (h.run) return decodeRun(h.run);
-  const snap = snapshots.get(runId);
+  const snap = snapshotOf(runId);
   if (!snap || snap.revision !== h.revision) throw new Error('hot path: snapshot missing'); // cannot happen: see read
   return snap;
 }
@@ -231,7 +214,7 @@ async function hotReleaseConfig(sql: AnySql, h: Hot): Promise<GameConfig> {
  */
 export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
   const { sql, now } = ctx;
-  const snapRev = snapshots.get(runId)?.revision ?? -1;
+  const snapRev = snapshotOf(runId)?.revision ?? -1;
   const known = cachedRunVariants(runId);
   // pool.recentGlobal of the active config; checked against the run's release config before it is used
   const recentLimit = (await loadActiveConfig(sql, now, { maxAgeMs: 3_600_000 })).config.pool.recentGlobal;
@@ -250,17 +233,22 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
       CASE WHEN r.revision = ${snapRev} THEN NULL ELSE ${RUN_JSON(sql)} END,
       ${recentLimit}::int,
       CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
-        SELECT json_build_array(coalesce(json_agg(qv2.question_id ORDER BY q2.question_index), '[]'),
-                                coalesce(json_agg(qv2.fact_family_id ORDER BY q2.question_index), '[]'),
-                                coalesce(json_agg(qv2.primary_category ORDER BY q2.question_index), '[]'))
+        SELECT json_build_array(
+                 coalesce(string_agg(encode(uuid_send(qv2.question_id) || uuid_send(qv2.fact_family_id), 'base64'), ''
+                                     ORDER BY q2.question_index), ''),
+                 coalesce(json_agg(qv2.primary_category ORDER BY q2.question_index), '[]'))
         FROM game.solo_question_plan q2
         JOIN content.answer_variants v2 ON v2.variant_id = q2.variant_id
         JOIN content.question_versions qv2 ON qv2.question_version_id = v2.question_version_id
         WHERE q2.run_id = r.run_id) END,
       CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
-        SELECT coalesce(json_agg(json_build_array(x.question_id, x.fact_family_id, floor(extract(epoch FROM x.exposed_at) * 1000)::bigint)), '[]')
-        FROM (SELECT x.question_id, x.fact_family_id, x.exposed_at FROM game.question_exposures x
-              WHERE x.user_id = r.user_id ORDER BY x.exposed_at DESC LIMIT ${recentLimit}) x) END,
+        SELECT coalesce(string_agg(encode(uuid_send(x.question_id) || uuid_send(x.fact_family_id)
+                                          || int8send(floor(extract(epoch FROM x.exposed_at) * 1000)::bigint), 'base64'), ''), '')
+        FROM (SELECT x.question_id, x.fact_family_id, x.exposed_at, x.context_id FROM game.question_exposures x
+              WHERE x.user_id = r.user_id ORDER BY x.exposed_at DESC LIMIT ${recentLimit}) x
+        -- this run's own exposures are left out after the LIMIT: their questions and families are in the plan rows
+        -- above, which the planner excludes outright, so their recency can never change a pick
+        WHERE x.context_id IS DISTINCT FROM r.run_id) END,
       CASE WHEN q.variant_id IS NULL AND r.mode = 'CLASSIC' THEN (
         SELECT coalesce(json_agg(rq.question_id), '[]') FROM content.revoked_questions rq) END) AS h
     FROM (SELECT ${ACTIVE_POINTER_COLUMNS(sql, now)}) ap
@@ -312,6 +300,47 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
 // ------------------------------------------------------------------ open with planning (classic, new level)
 
 /**
+ * The planning read sends ids as fixed-size binary records, base64 encoded and concatenated (PostgreSQL's encode()
+ * pads each record, so every record is a whole number of 4-character groups): 16-byte uuids and an 8-byte big-endian
+ * epoch-millisecond value, about 40% of the bytes of the same values as JSON text.
+ */
+function unpackBase64(packed: string, recordBytes: number): Uint8Array[] {
+  const text = packed.replace(/\s+/g, '');
+  const chunk = Math.ceil(recordBytes / 3) * 4;
+  const out: Uint8Array[] = [];
+  for (let i = 0; i < text.length; i += chunk) {
+    const bin = atob(text.slice(i, i + chunk));
+    const b = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) b[j] = bin.charCodeAt(j);
+    if (b.length !== recordBytes) throw new Error('bad packed record');
+    out.push(b);
+  }
+  return out;
+}
+
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
+function uuidAt(b: Uint8Array, o: number): string {
+  let s = '';
+  for (let i = 0; i < 16; i++) {
+    if (i === 4 || i === 6 || i === 8 || i === 10) s += '-';
+    s += HEX[b[o + i]!];
+  }
+  return s;
+}
+
+function int64At(b: Uint8Array, o: number): number {
+  let hi = 0;
+  let lo = 0;
+  for (let i = 0; i < 4; i++) hi = hi * 256 + b[o + i]!;
+  for (let i = 4; i < 8; i++) lo = lo * 256 + b[o + i]!;
+  return hi * 4294967296 + lo;
+}
+
+/** @internal exported for tests */
+export const packedForTests = { unpackBase64, uuidAt, int64At };
+
+/**
  * openNext's planning branch for a classic run whose next question is not planned yet (the first question of a new
  * level): the same planClassicLevel() call with the inputs the open's read already returned (the run's earlier plan
  * rows, the player's recent exposure, the denylist), then one statement that inserts the level's plan rows, opens the
@@ -321,9 +350,18 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
 async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unknown[], recentLimit: number) {
   const { sql, now } = ctx;
   if (!isClassic(run) || a[28] === null || cfg.pool.recentGlobal !== recentLimit) return null;
-  const [qids, fams, cats] = a[28] as [string[], string[], string[]];
+  const [packedPlan, cats] = a[28] as [string, string[]];
+  const qids: string[] = [];
+  const fams: string[] = [];
+  for (const b of unpackBase64(packedPlan, 32)) {
+    qids.push(uuidAt(b, 0));
+    fams.push(uuidAt(b, 16));
+  }
   const recent = new Map<string, number>();
-  for (const [q, f, t] of a[29] as [string, string, number][]) {
+  for (const b of unpackBase64(a[29] as string, 40)) {
+    const q = uuidAt(b, 0);
+    const f = uuidAt(b, 16);
+    const t = int64At(b, 32);
     recent.set(q, Math.max(recent.get(q) ?? 0, t));
     recent.set(f, Math.max(recent.get(f) ?? 0, t));
   }
@@ -490,7 +528,7 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
   const { sql, now } = ctx;
   const windowStart = new Date(Math.floor(now / ANSWER_LIMIT.windowMs) * ANSWER_LIMIT.windowMs);
   const limiter = (await ephemeralLimiterAvailable(sql, now)) ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`;
-  const snapRev = snapshots.get(runId)?.revision ?? -1;
+  const snapRev = snapshotOf(runId)?.revision ?? -1;
   const needVariant = !hasVariant(sub.variantId);
   // the reward day of this answer; the release config's timezone is checked against it once the config is known
   // (the active config, which the auth middleware has just loaded, so this reads nothing)

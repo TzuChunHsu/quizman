@@ -53,22 +53,32 @@ interface StatRow {
   play_ms: string | number;
 }
 
-/** Apply one settled game to the ALL, mode and mode:answerMode rows. Returns award ids newly unlocked. */
+/**
+ * Apply one settled game to the ALL, mode and mode:answerMode rows. Returns award ids newly unlocked.
+ *
+ * One statement claims the event, upserts the three scope rows and reads back everything evaluateAwards() needs (every
+ * stats row, three-star tier counts, awards already held); a second statement inserts any newly met awards. Same rows,
+ * same guards and same results as the claim, three upserts and reads it replaces.
+ */
 export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise<string[]> {
-  const first = await tx`
-    INSERT INTO game.stat_events (event_key, user_id, applied_at) VALUES (${d.eventKey}, ${d.userId}, ${new Date(now)})
-    ON CONFLICT DO NOTHING RETURNING event_key`;
-  if (first.length === 0) return [];
   const correct = Math.min(Math.max(0, d.correct), Math.max(0, d.questions));
   const questions = Math.max(0, d.questions);
   const w = d.outcome === 'WIN' ? 1 : 0;
   const l = d.outcome === 'LOSS' ? 1 : 0;
   const dr = d.outcome === 'DRAW' ? 1 : 0;
   const playMs = Math.max(0, Math.round(d.playMs ?? 0));
-  for (const scope of ['ALL', d.mode, `${d.mode}:${d.answerMode}`]) {
-    await tx`
+  const scopes = ['ALL', d.mode, `${d.mode}:${d.answerMode}`];
+  const at = new Date(now);
+  const [r] = await tx<{ fresh: number; stats: StatRow[]; stars: [string, number][]; have: string[] }[]>`
+    WITH ev AS (
+      INSERT INTO game.stat_events (event_key, user_id, applied_at) VALUES (${d.eventKey}, ${d.userId}, ${at})
+      ON CONFLICT DO NOTHING RETURNING event_key
+    ), up AS (
       INSERT INTO game.player_stats AS s (user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak, play_ms, updated_at)
-      VALUES (${d.userId}, ${scope}, 1, ${questions}, ${correct}, ${w}, ${l}, ${dr}, ${d.score ?? null}, ${d.levels ?? null}, ${d.bestStreak ?? null}, ${playMs}, ${new Date(now)})
+      SELECT ${d.userId}::uuid, x.scope, 1, ${questions}::int, ${correct}::int, ${w}::int, ${l}::int, ${dr}::int,
+             ${d.score ?? null}::bigint, ${d.levels ?? null}::int, ${d.bestStreak ?? null}::int, ${playMs}::bigint, ${at}::timestamptz
+      FROM unnest(${scopes}::text[]) AS x(scope)
+      WHERE EXISTS (SELECT 1 FROM ev)
       ON CONFLICT (user_id, scope) DO UPDATE SET
         games = s.games + 1,
         questions = s.questions + EXCLUDED.questions,
@@ -80,9 +90,22 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
         best_levels = greatest(s.best_levels, EXCLUDED.best_levels),
         best_streak = greatest(s.best_streak, EXCLUDED.best_streak),
         play_ms = s.play_ms + EXCLUDED.play_ms,
-        updated_at = EXCLUDED.updated_at`;
-  }
-  return evaluateAwards(tx, d.userId, now, d.eventKey);
+        updated_at = EXCLUDED.updated_at
+      RETURNING s.*
+    )
+    SELECT (SELECT count(*) FROM ev)::int AS fresh,
+      (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
+         SELECT * FROM up
+         UNION ALL
+         SELECT * FROM game.player_stats p WHERE p.user_id = ${d.userId} AND NOT (p.scope = ANY(${scopes}::text[]))
+       ) t) AS stats,
+      (SELECT coalesce(json_agg(json_build_array(st.scope, st.n)), '[]'::json) FROM (
+         SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
+         FROM game.topic_progress WHERE user_id = ${d.userId} AND best_stars = 3 GROUP BY answer_mode
+       ) st) AS stars,
+      (SELECT coalesce(json_agg(award_id), '[]'::json) FROM game.player_awards WHERE user_id = ${d.userId}) AS have`;
+  if (!r || r.fresh === 0) return [];
+  return grantMetAwards(tx, d.userId, now, d.eventKey, readerOf(r.stats, r.stars), new Set(r.have));
 }
 
 const COLUMN: Record<Exclude<Metric, 'threeStarTiers'>, keyof StatRow> = {
@@ -94,20 +117,27 @@ const COLUMN: Record<Exclude<Metric, 'threeStarTiers'>, keyof StatRow> = {
   bestLevels: 'best_levels',
 };
 
-/** Read every metric the definitions use, in two bounded queries. */
-export async function metricReader(sql: AnySql, userId: string) {
-  const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId}`;
+type Reader = (metric: Metric, scope: StatScope) => number;
+
+function readerOf(rows: StatRow[], stars: { scope: string; n: number }[] | [string, number][]): Reader {
   const byScope = new Map(rows.map((r) => [r.scope, r]));
-  const stars = await sql<{ scope: string; n: number }[]>`
-    SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
-    FROM game.topic_progress WHERE user_id = ${userId} AND best_stars = 3 GROUP BY answer_mode`;
-  const starBy = new Map(stars.map((s) => [s.scope, s.n]));
-  const starTotal = stars.reduce((n, s) => n + s.n, 0);
+  const pairs = stars.map((s) => (Array.isArray(s) ? { scope: s[0], n: s[1] } : s));
+  const starBy = new Map(pairs.map((s) => [s.scope, s.n]));
+  const starTotal = pairs.reduce((n, s) => n + s.n, 0);
   return (metric: Metric, scope: StatScope): number => {
     if (metric === 'threeStarTiers') return scope === 'ALL' || scope === 'TOPIC' ? starTotal : (starBy.get(scope) ?? 0);
     const v = byScope.get(scope)?.[COLUMN[metric]];
     return v === null || v === undefined ? 0 : Number(v);
   };
+}
+
+/** Read every metric the definitions use, in two bounded queries. */
+export async function metricReader(sql: AnySql, userId: string) {
+  const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId}`;
+  const stars = await sql<{ scope: string; n: number }[]>`
+    SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
+    FROM game.topic_progress WHERE user_id = ${userId} AND best_stars = 3 GROUP BY answer_mode`;
+  return readerOf(rows, stars);
 }
 
 export async function evaluateAwards(tx: TxSql, userId: string, now: number, source: string | null) {
@@ -117,24 +147,39 @@ export async function evaluateAwards(tx: TxSql, userId: string, now: number, sou
       (r) => r.award_id,
     ),
   );
-  const unlocked: string[] = [];
-  const grant = async (id: string, kind: 'ACHIEVEMENT' | 'MILESTONE', version: number) => {
-    const r = await tx`
-      INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at, source_event)
-      VALUES (${userId}, ${id}, ${kind}, ${version}, ${new Date(now)}, ${source}) ON CONFLICT DO NOTHING RETURNING award_id`;
-    if (r.length) unlocked.push(id);
-  };
+  return grantMetAwards(tx, userId, now, source, read, have);
+}
+
+/** Insert every award whose condition is met and not yet held, in one statement; returns the ids newly unlocked. */
+async function grantMetAwards(
+  tx: TxSql,
+  userId: string,
+  now: number,
+  source: string | null,
+  read: Reader,
+  have: Set<string>,
+): Promise<string[]> {
+  const due: { id: string; kind: 'ACHIEVEMENT' | 'MILESTONE'; version: number }[] = [];
   for (const a of ACHIEVEMENTS)
     if (!have.has(a.id) && read(a.condition.metric, a.condition.scope) >= a.condition.target)
-      await grant(a.id, 'ACHIEVEMENT', a.version);
+      due.push({ id: a.id, kind: 'ACHIEVEMENT', version: a.version });
   for (const m of MILESTONES) {
     const v = read(m.metric, m.scope);
     for (let i = 0; i < m.tiers.length; i++) {
       const id = milestoneAwardId(m.id, i);
-      if (!have.has(id) && v >= m.tiers[i]!) await grant(id, 'MILESTONE', m.version);
+      if (!have.has(id) && v >= m.tiers[i]!) due.push({ id, kind: 'MILESTONE', version: m.version });
     }
   }
-  return unlocked;
+  if (due.length === 0) return [];
+  const rows = await tx<{ award_id: string }[]>`
+    INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at, source_event)
+    SELECT ${userId}::uuid, a.id, a.kind, a.v, ${new Date(now)}::timestamptz, ${source}::text
+    FROM unnest(${due.map((x) => x.id)}::text[], ${due.map((x) => x.kind)}::text[], ${due.map((x) => x.version)}::int[])
+      WITH ORDINALITY AS a(id, kind, v, ord)
+    ORDER BY a.ord
+    ON CONFLICT DO NOTHING RETURNING award_id`;
+  const got = new Set(rows.map((x) => x.award_id));
+  return due.filter((x) => got.has(x.id)).map((x) => x.id);
 }
 
 const ratio = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);

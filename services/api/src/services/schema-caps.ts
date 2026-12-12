@@ -8,11 +8,15 @@ import type { AnySql } from '@ka/db';
  * Migration 0031 applied (P0 database minimization V2): ratings carry their summary (peak, streaks), match rows carry
  * their rating change, profiles carry first_finished_run_at, and history rows may be deleted after retention.
  */
+let minimizationV2Seen = false;
 export async function minimizationV2Available(sql: AnySql): Promise<boolean> {
+  // forward-only migrations: once applied it stays applied for the life of this isolate
+  if (minimizationV2Seen) return true;
   const [row] = await sql<{ ok: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'game.match_players'::regclass
                      AND attname = 'rating_delta' AND NOT attisdropped) AS ok`;
-  return !!row?.ok;
+  minimizationV2Seen = !!row?.ok;
+  return minimizationV2Seen;
 }
 
 /** Migration 0032 applied: result rows past retention are deleted only through the cleanup functions (DBL-10). */
@@ -39,4 +43,5 @@ export async function liveOpsAvailable(sql: AnySql): Promise<boolean> {
 /** Tests that drop and recreate the schema reset the cached answer. */
 export function resetSchemaCapsCache(): void {
   liveOpsSeen = false;
+  minimizationV2Seen = false;
 }

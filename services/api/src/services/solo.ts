@@ -25,16 +25,17 @@ import {
   type Difficulty,
   type Rng,
 } from '@ka/game-engine';
-import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
+import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { consumeReviveSession } from './ads';
-import { countPlay } from './club';
+import { PLAYS_COUNTER } from './club';
 import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner } from './content';
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
+import { snapshotOf } from './run-snapshots';
 import { recordStats } from './stats';
 import { prefetchVariants, rememberRunVariants } from './variant-cache';
 import { debit } from './wallet';
@@ -78,6 +79,8 @@ export interface RunRow {
   stars: number | null;
   /** reward breakdown written once by settle(); null before settlement and for runs settled before migration 0010 */
   settlement: Record<string, unknown> | null;
+  /** set once by settle(); read under the run's row lock (lockRun selects every column) */
+  settled_at?: Date | null;
 }
 
 export interface PlanRow {
@@ -103,7 +106,39 @@ export interface SoloCtx {
 
 // ----------------------------------------------------------------- helpers
 
+/**
+ * Lock the run row and read it. When this isolate holds a snapshot of the run at the revision the database has (the
+ * hot path's last write), only the lock, the revision and the settlement columns come back and the rest is the snapshot
+ * (a copy, so the snapshot is never changed through this row).
+ */
+const RUN_TIMESTAMPS = [
+  'revive_deadline_at',
+  'last_activity_at',
+  'started_at',
+  'finished_at',
+  'settled_at',
+  'created_at',
+];
+
 async function lockRun(tx: TxSql, runId: string, userId: string): Promise<RunRow> {
+  const snap = snapshotOf(runId);
+  if (snap) {
+    const [r] = await tx<
+      { revision: number; settled_at: Date | null; settlement: Record<string, unknown> | null; full: RunRow | null }[]
+    >`
+      SELECT r.revision, r.settled_at, r.settlement,
+             CASE WHEN r.revision = ${snap.revision} AND r.user_id = ${snap.user_id} THEN NULL ELSE to_jsonb(r) END AS full
+      FROM game.solo_runs r WHERE r.run_id = ${runId} FOR UPDATE`;
+    if (!r) throw new ApiError('NOT_FOUND', 'run not found');
+    if (r.full === null) {
+      if (snap.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
+      return { ...structuredClone(snap), settled_at: r.settled_at, settlement: r.settlement };
+    }
+    const run = r.full as unknown as Record<string, unknown>;
+    for (const k of RUN_TIMESTAMPS) if (typeof run[k] === 'string') run[k] = new Date(run[k] as string);
+    if (run.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
+    return run as unknown as RunRow;
+  }
   const [run] = await tx<RunRow[]>`SELECT * FROM game.solo_runs WHERE run_id = ${runId} FOR UPDATE`;
   if (!run || run.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
   return run;
@@ -301,8 +336,15 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   // A run is settled once. The caller only settles on the transition to FINISHED, under the run's row lock; this
   // durable check makes that hold on its own too, so no stored event (game.stat_events is pruned after 30 days,
   // DBL-05) is needed to stop a second settlement from counting stats or granting rewards again.
-  const [done] = await tx<{ settled_at: Date | null; settlement: Record<string, unknown> | null }[]>`
-    SELECT settled_at, settlement FROM game.solo_runs WHERE run_id = ${run.run_id}`;
+  // The row came from lockRun (SELECT * ... FOR UPDATE) in this transaction, so its settled_at is current; a row
+  // built any other way is re-read.
+  const done =
+    run.settled_at === undefined
+      ? (
+          await tx<{ settled_at: Date | null; settlement: Record<string, unknown> | null }[]>`
+            SELECT settled_at, settlement FROM game.solo_runs WHERE run_id = ${run.run_id}`
+        )[0]
+      : { settled_at: run.settled_at, settlement: run.settlement };
   if (done?.settled_at) {
     run.settlement = done.settlement ?? {};
     return run.settlement;
@@ -404,14 +446,28 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   if (unlocked.length) out.awardsUnlocked = unlocked;
   // A guest's first finished run makes them eligible for ALL_PLAYERS mail (docs/GUEST_POLICY.md rule 5). Runs are
   // deleted after their retention (P0-05), so the fact is kept on the profile (migration 0031).
-  if (await minimizationV2Available(tx))
-    await tx`UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
-             WHERE user_id = ${run.user_id} AND is_guest
-               AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})`;
-  // 每日場次獎勵: every finished run counts (a cancelled run is never settled)
-  if (run.state === 'FINISHED') await countPlay(tx, cfg, run.user_id, now);
-  await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
+  // 每日場次獎勵: every finished run counts (a cancelled run is never settled); same counter as club.countPlay().
+  // Both are written in the statement that marks the run settled.
+  const markGuest = await minimizationV2Available(tx);
+  const countsPlay = run.state === 'FINISHED' && !!cfg.flags.dailyPlays;
+  await tx`
+    WITH ${
+      markGuest
+        ? tx`guest AS (
+            UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
+            WHERE user_id = ${run.user_id} AND is_guest
+              AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})
+            RETURNING 1),`
+        : tx``
+    } play AS (
+      INSERT INTO economy.daily_counters AS t (user_id, day_key, counter, value)
+      SELECT ${run.user_id}::uuid, ${dayKey(now, cfg.global.rewardTimezone)}::text, ${PLAYS_COUNTER}::text, 1
+      WHERE ${countsPlay}::boolean
+      ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = t.value + 1
+      RETURNING 1)
+    UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
+  run.settled_at = new Date(now);
   // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox
   return out;
 }

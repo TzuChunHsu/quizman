@@ -6,7 +6,7 @@ import type { TxSql } from '@ka/db';
 import { cappedCheckpointAward, levelForXp, milestonesCrossed, type CheckpointBreakdown } from '@ka/game-engine';
 import { dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
-import { addCounter, claimOnce, readCounter, takeWithinCap } from './counters';
+import { addCounters, claimOnce, readCounters, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import { credit } from './wallet';
 
@@ -79,16 +79,17 @@ export async function awardCheckpoint(
   >`SELECT awarded FROM economy.chest_awards WHERE run_id = ${runId} AND checkpoint_index = ${checkpointIndex}`;
   if (prior) return { awarded: prior.awarded, replayed: true };
   const dk = dayKey(now, cfg.global.rewardTimezone);
-  const chests = await readCounter(tx, userId, dk, 'chests');
-  const coins = await readCounter(tx, userId, dk, 'chest_coins');
+  const used = await readCounters(tx, userId, dk, ['chests', 'chest_coins']);
   const awarded = cappedCheckpointAward(
     breakdown.raw,
-    { chests, coins },
+    { chests: used.get('chests') ?? 0, coins: used.get('chest_coins') ?? 0 },
     { dailyChests: cfg.rewards.dailyChests, dailyCoins: cfg.rewards.dailyChestCoins },
   );
-  await addCounter(tx, userId, dk, 'chests', 1);
+  await addCounters(tx, userId, dk, [
+    { counter: 'chests', delta: 1 },
+    ...(awarded > 0 ? [{ counter: 'chest_coins', delta: awarded }] : []),
+  ]);
   if (awarded > 0) {
-    await addCounter(tx, userId, dk, 'chest_coins', awarded);
     await credit(tx, userId, 'coins', awarded, {
       sourceType: 'CHECKPOINT',
       sourceId: runId,
@@ -142,9 +143,7 @@ export async function awardThreeStarRefill(
   const r = cfg.rewards.firstThreeStarCredit;
   if (!r.enabled) return null;
   const sourceId = `${p.userId}:${p.topicId}:${p.answerMode}:${p.difficulty}`;
-  const once = await readCounter(tx, p.userId, 'once', `3star:${sourceId}`);
-  if (once > 0) return null;
-  await addCounter(tx, p.userId, 'once', `3star:${sourceId}`, 1);
+  if (!(await claimOnce(tx, p.userId, 'once', `3star:${sourceId}`))) return null;
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const allowed = await takeWithinCap(tx, p.userId, dk, 'three_star_credit', r.amount, r.dailyCap);
   if (allowed <= 0) return { granted: 0, reason: 'DAILY_CAP' as const };
