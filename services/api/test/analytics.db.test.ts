@@ -14,6 +14,7 @@ import {
   MIN,
   questionMetrics,
   reconcile,
+  rebuildRuns,
   refreshDaily,
   runAnalyticsJob,
   startBackfill,
@@ -297,11 +298,11 @@ describe('topic analytics', () => {
 
   it('filters by account type; a guest who links an account keeps one id and is counted once', async () => {
     await h.admin`UPDATE game.profiles SET is_guest = true WHERE user_id = ${D}`;
-    await buildFacts(h.api, [abandoned]);
+    await rebuildRuns(h.api, [abandoned]);
     expect(overall(await topicMetrics(h.api, { ...all, audience: 'GUEST' })).players).toBe(1);
     expect(overall(await topicMetrics(h.api, { ...all, audience: 'REGISTERED' })).players).toBe(2);
     await h.admin`UPDATE game.profiles SET is_guest = false WHERE user_id = ${D}`;
-    await buildFacts(h.api, [abandoned]);
+    await rebuildRuns(h.api, [abandoned]);
     expect(await topicMetrics(h.api, { ...all, audience: 'GUEST' })).toEqual([]);
     expect(overall(await topicMetrics(h.api, all)).players).toBe(3);
   });
@@ -401,6 +402,35 @@ describe('topic analytics', () => {
     expect((await reconcile(h.api, DAY, DAY, false)).mismatched).toEqual([]);
   });
 
+  it('keeps attempt numbers and facts after the run rows are purged by history retention (P0-04)', async () => {
+    const E = uid();
+    const first = await play(E, 'EASY', 4);
+    const second = await play(E, 'EASY', 4);
+    await runAnalyticsJob(h.api, h.clock.now());
+    // history retention deletes the whole run row once its detail is gone; the fact stays
+    for (const t of ['game.solo_answers', 'game.solo_question_plan', 'game.solo_runs'])
+      await h.admin`DELETE FROM ${h.admin(t)} WHERE run_id = ${first}`;
+    const third = await play(E, 'EASY', 4);
+    await runAnalyticsJob(h.api, h.clock.now());
+    await buildFacts(h.api, [second]); // a rebuild of a later run still counts the purged one
+    const facts = await h.admin<{ run_id: string; attempt_no: number; topic_attempt_no: number; day: string }[]>`
+      SELECT run_id::text, attempt_no, topic_attempt_no, day::text FROM analytics.topic_runs
+      WHERE user_id = ${E} ORDER BY started_at`;
+    expect(facts.map((f) => [f.run_id, f.attempt_no, f.topic_attempt_no])).toEqual([
+      [first, 1, 1],
+      [second, 2, 2],
+      [third, 3, 3],
+    ]);
+    // reconciliation compares only facts whose run row still exists, and never deletes a purged run's fact
+    const day = facts[0]!.day;
+    expect((await reconcile(h.api, day, day, false)).mismatched).toEqual([]);
+    await reconcile(h.api, day, day);
+    expect(
+      (await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics.topic_runs WHERE run_id = ${first}`)[0]!
+        .n,
+    ).toBe(1);
+  });
+
   it('answers a 90-day dashboard query over a large history quickly', async () => {
     // 60,000 synthetic fact rows over 90 days and 40 topics (facts only; the game tables are untouched)
     await h.admin`
@@ -415,7 +445,12 @@ describe('topic analytics', () => {
         LEAST(3, (g % 11) / 3), (g % 11) >= 6 AND g % 7 <> 0, (g % 11) = 10 AND g % 7 <> 0, 60000, 50000, 10, 1, 0,
         false, 1 + g % 4, 1 + g % 4, false
       FROM generate_series(1, 60000) g`;
+    // the per-player daily rows reports read (0032), rebuilt as the job does for every day it touches
+    await h.admin`
+      SELECT analytics.rebuild_topic_player_daily(array_agg(day), array_agg(topic_id))
+      FROM (SELECT DISTINCT day, topic_id FROM analytics.topic_runs) k`;
     await h.admin`ANALYZE analytics.topic_runs`;
+    await h.admin`ANALYZE analytics.topic_player_daily`;
     const t0 = performance.now();
     const rows = await topicMetrics(h.api, { from: '2026-09-12', to: '2026-12-10' });
     const trend = await topicTrend(h.api, { from: '2026-09-12', to: '2026-12-10' }, 'week');

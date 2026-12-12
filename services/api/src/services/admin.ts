@@ -611,7 +611,10 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
     case 'entry_refund': {
       await needUser();
       const runId = String(p.runId ?? '');
-      const [run] = await tx<{ user_id: string }[]>`SELECT user_id FROM game.solo_runs WHERE run_id = ${runId}::uuid`;
+      // the entry spend names its player and is kept with the ledgers; the run itself may be gone after retention
+      const [run] = await tx<
+        { user_id: string }[]
+      >`SELECT user_id FROM economy.entry_spends WHERE run_id = ${runId}::uuid`;
       if (!run || run.user_id !== t) throw new ApiError('NOT_FOUND', 'run not found for this player');
       const cfg = (await loadActiveConfig(tx, now, { fresh: true })).config;
       const s = await refundEntry(tx, t, policyFrom(cfg), runId, `ADMIN:${requestId}`, now);

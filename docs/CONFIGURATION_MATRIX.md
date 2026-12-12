@@ -172,7 +172,7 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: clawback.ts, credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts | READ |
-| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, archive.ts, credits.ts, releases.ts +4 | READ |
+| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +3 | READ |
 | `credits.freeCap` | `5` | integer 1…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `5` | integer 0…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -185,8 +185,8 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `credits.entryCost.RANKED` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.entryCost.TUTORIAL` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.exchangeOffers` | `[{"id":"credit-coins-100","currency":"coins","price":100,"cr` | array len 0…10 of object | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, credits.ts, credits.tsx | READ |
-| `pool.recentGlobal` | `50` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
-| `pool.recentPerTopic` | `30` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
+| `pool.recentGlobal` | `50` | integer 0…200 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
+| `pool.recentPerTopic` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
 | `pool.minPerTierFloor` | `60` | integer 10…1000 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.minPerTierFactor` | `3` | integer 3…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.classicCategoryCap` | `2` | integer 1…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
@@ -225,7 +225,7 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `flags.revive` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: classic.ts, player.ts, content.ts, solo.ts +1 | READ |
 | `flags.ranked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: guards.ts, matches.ts, plans.ts, releases.ts +2 | READ |
 | `flags.rankedText` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: guards.ts | READ |
-| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: tasks.ts, guards.ts, internal.ts, activity-lock.ts +1 | READ |
+| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts, tasks.ts, guards.ts, internal.ts +2 | READ |
 | `flags.emotes` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: room-core.ts, [roomId].tsx | READ |
 | `flags.officialOffers` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, releases.ts | READ |
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |

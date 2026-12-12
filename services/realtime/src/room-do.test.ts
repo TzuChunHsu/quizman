@@ -2,7 +2,7 @@ import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { RealtimeEnv } from './api-client';
 import { createRoomState, join, type RoomState } from './room-core';
-import { RoomDO } from './room-do';
+import { PURGE_AFTER_MS, RoomDO } from './room-do';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -35,32 +35,42 @@ function roomHarness() {
   });
   const host = join(cfg, lobby, { userId: A, nickname: 'Host' }, now).state;
   const joined = join(cfg, host, { userId: B, nickname: 'Guest', lockId: LOCK, connectionId: 'current' }, now).state;
-  let room = { state: joined, pendingSettlement: false };
+  let room: { state: RoomState; pendingSettlement: boolean } | null = { state: joined, pendingSettlement: false };
+  let tombstone: number | undefined;
   let alarm: number | null = null;
   let failCommit = false;
   let bridgeOnline = true;
   const frames: { seq: number; saved: number }[] = [];
+  const closed: number[] = [];
   const effects: unknown[] = [];
   const statuses: unknown[] = [];
 
   function socket(connectionId: string) {
     return {
       deserializeAttachment: () => ({ userId: B, connectionId }),
-      send: (raw: string) => frames.push({ seq: JSON.parse(raw).seq, saved: room.state.seq }),
-      close: () => undefined,
+      send: (raw: string) => frames.push({ seq: JSON.parse(raw).seq, saved: room!.state.seq }),
+      close: (code: number) => void closed.push(code),
     } as unknown as WebSocket;
   }
 
   const current = socket('current');
   const storage = {
-    get: async () => structuredClone(room),
+    get: async (key: string) =>
+      key === 'room' ? (room ? structuredClone(room) : undefined) : key === 'purged' ? tombstone : undefined,
     list: async () => new Map(),
+    delete: async () => 0,
     transaction: async (run: (tx: DurableObjectTransaction) => Promise<void>) => {
       let nextRoom = room;
       let nextAlarm = alarm;
+      let nextTombstone = tombstone;
       await run({
-        put: async (_key: string, value: typeof room) => {
-          nextRoom = structuredClone(value);
+        put: async (key: string, value: unknown) => {
+          if (key === 'purged') nextTombstone = value as number;
+          else nextRoom = structuredClone(value as typeof room);
+        },
+        delete: async (key: string) => {
+          if (key === 'room') nextRoom = null;
+          return true;
         },
         setAlarm: async (at: number) => {
           nextAlarm = at;
@@ -72,6 +82,7 @@ function roomHarness() {
       if (failCommit) throw new Error('storage unavailable');
       room = nextRoom;
       alarm = nextAlarm;
+      tombstone = nextTombstone;
     },
   };
   const ctx = { storage, getWebSockets: () => [current] } as unknown as DurableObjectState;
@@ -91,7 +102,10 @@ function roomHarness() {
 
   return {
     object: () => new RoomDO(ctx, env),
-    state: (): RoomState => room.state,
+    state: (): RoomState => room!.state,
+    stored: () => room,
+    tombstone: () => tombstone,
+    closed,
     current,
     socket,
     frames,
@@ -226,9 +240,40 @@ describe('durable room transitions', () => {
       c.bridgeOnline(true);
       await c.object().alarm();
       expect(c.statuses).toEqual([{ status: 'CLOSED' }, { status: 'CLOSED' }]);
-      expect(c.alarm()).toBeNull();
+      // nothing left to retry: the only alarm left is the one that deletes the ended room
+      expect(c.alarm()).toBeGreaterThanOrEqual(Date.now() + PURGE_AFTER_MS - 60_000);
     } finally {
       logs.mockRestore();
+    }
+  });
+
+  it('deletes an ended room 24 hours after it ended and never opens it again (DBL-04)', async () => {
+    const c = roomHarness();
+    const post = (path: string, body: unknown) =>
+      new Request(`https://room${path}`, { method: 'POST', body: JSON.stringify(body) });
+    await c.object().fetch(post('/leave', { userId: A }));
+    await c.object().fetch(post('/leave', { userId: B }));
+    expect(c.state().phase).toBe('FINISHED');
+    const purgeAt = c.alarm()!;
+
+    // an early wake (another retry) keeps the room for reconnects
+    await c.object().alarm();
+    expect(c.stored()).not.toBeNull();
+
+    vi.useFakeTimers({ now: purgeAt + 1 });
+    try {
+      await c.object().alarm();
+      expect(c.stored()).toBeNull();
+      expect(c.tombstone()).toBeTypeOf('number');
+      expect(c.alarm()).toBeNull();
+      expect(c.closed).toContain(1000);
+      const room = c.object();
+      expect(await (await room.fetch(post('/member', { userId: B }))).json()).toMatchObject({ member: false });
+      expect(await (await room.fetch(post('/leave', { userId: B }))).json()).toEqual({ phase: null, member: false });
+      expect(await (await room.fetch(post('/init', {}))).json()).toMatchObject({ existing: true, closed: true });
+      expect(c.stored()).toBeNull();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

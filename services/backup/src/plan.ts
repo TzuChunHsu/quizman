@@ -13,18 +13,37 @@ export const fileKey = (day: string, target: Target) => `daily/${day}/${target}.
 export const manifestKey = (day: string, target: Target) => `daily/${day}/${target}.manifest.json`;
 export const STATUS_KEY = 'status/latest.json';
 
+/** Monday (UTC) of the ISO week a day falls in, e.g. "2026-12-07" for "2026-12-11". */
+export const weekOf = (day: string) => {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  return dayKey(t - ((new Date(t).getUTCDay() + 6) % 7) * 86_400_000);
+};
+
 /**
- * Days to delete: keep the newest `keepDaily` days, and the first backup of each of the last `keepMonthly` months.
- * Nothing is deleted unless today's run succeeded (`todayOk`), so a run of failures never eats the last good backups.
+ * Days to delete: keep the newest `keepDaily` days, the first backup of each of the last `keepWeekly` ISO weeks and the
+ * first backup of each of the last `keepMonthly` months; everything older is deleted (backups are for disaster
+ * recovery only, never the financial record). Nothing is deleted unless today's run succeeded (`todayOk`), so a run
+ * of failures never eats the last good backups.
  */
-export function retentionPlan(days: string[], today: string, keepDaily: number, keepMonthly: number, todayOk: boolean) {
+export function retentionPlan(
+  days: string[],
+  today: string,
+  keepDaily: number,
+  keepMonthly: number,
+  todayOk: boolean,
+  keepWeekly = 0,
+) {
   if (!todayOk) return [];
   const sorted = [...new Set(days)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today).sort();
   const keep = new Set(sorted.slice(-Math.max(1, keepDaily)));
-  const firstOfMonth = new Map<string, string>();
-  for (const d of sorted) if (!firstOfMonth.has(d.slice(0, 7))) firstOfMonth.set(d.slice(0, 7), d);
-  const months = [...firstOfMonth.keys()].sort().slice(-Math.max(0, keepMonthly));
-  for (const m of months) keep.add(firstOfMonth.get(m)!);
+  const firstOf = (period: (d: string) => string, n: number) => {
+    const first = new Map<string, string>();
+    for (const d of sorted) if (!first.has(period(d))) first.set(period(d), d);
+    if (n <= 0) return;
+    for (const p of [...first.keys()].sort().slice(-n)) keep.add(first.get(p)!);
+  };
+  firstOf(weekOf, keepWeekly);
+  firstOf((d) => d.slice(0, 7), keepMonthly);
   return sorted.filter((d) => !keep.has(d));
 }
 
@@ -124,3 +143,33 @@ export function redact(text: string): string {
 
 /** Discord and Slack both accept this body (Discord reads "content", Slack reads "text"). */
 export const alertBody = (text: string) => JSON.stringify({ content: text, text });
+
+/** Hours after the newest backup status before the watchdog alerts (a day plus the catch-up window). */
+export const WATCHDOG_STALE_HOURS = 36;
+
+export interface BackupStatus {
+  day?: string;
+  at?: string;
+  runner?: string;
+  results?: { target: string; ok: boolean; stage?: string; error?: string }[];
+}
+
+/**
+ * The watchdog's alert, or null when all is well (BACKUP_MODE=local: the backup runs on the Owner's computer and this
+ * Worker only reads status/latest.json). Alerts when there is no status, the newest one is older than
+ * WATCHDOG_STALE_HOURS (the computer was off, asleep or the task broke), or its run failed.
+ */
+export function watchdogText(status: BackupStatus | null, now: number): string | null {
+  if (!status?.at)
+    return 'QuizMan 每日備份：R2 裡沒有任何備份紀錄（status/latest.json）。請在備份電腦上執行一次本機備份。';
+  const hours = Math.floor((now - Date.parse(status.at)) / 3_600_000);
+  if (!(hours >= 0) || hours >= WATCHDOG_STALE_HOURS)
+    return `QuizMan 每日備份：最新的備份是 ${hours} 小時前（${status.day ?? '?'}）。備份電腦可能關機或排程停了；開機後會自動補做，也可以手動執行一次。`;
+  const bad = (status.results ?? []).filter((r) => !r.ok);
+  if (!status.results?.length || bad.length)
+    return [
+      `QuizMan 每日備份 ${status.day ?? ''} 失敗：`,
+      ...bad.map((r) => `- ${r.target}：${r.stage ?? ''} ${redact(r.error ?? '')}`.trim()),
+    ].join('\n');
+  return null;
+}

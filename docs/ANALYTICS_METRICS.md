@@ -10,7 +10,9 @@ PostgreSQL) and `infra/directus/extensions/ka-publish/src/analytics.test.js`.
 
 Only server records that the game already keeps to settle a run are used: `game.solo_runs`,
 `game.solo_question_plan`, `game.solo_answers`, `economy.entry_spends`, `game.topic_rewards`, `game.topic_progress`
-and `game.reports`. The app sends no tracking events and there is no third-party analytics SDK, so there is nothing
+and `game.reports`. A run's plan and answers are deleted 7 days after settlement (ADR 0022, DBL-03), and only once a topic run has its
+`topic_runs` fact, so the projection always sees it; the daily reconcile keeps the facts of every run that still
+exists and only adds what is missing. The app sends no tracking events and there is no third-party analytics SDK, so there is nothing
 new to consent to. The analytics tables hold user ids only (no nickname, e-mail or address), live in their own
 `analytics` schema with RLS forced, and are readable only by the API role. Directus never reads them directly; it
 calls the HMAC-signed `/internal/analytics/*` routes with the publish secret, like every other CMS call
@@ -134,6 +136,42 @@ Flags are a reading list for the content team. Nothing changes a question automa
 normal draft → review → release flow. The response includes the correct option id, so it is served only on the
 signed admin routes and shown only to roles that already see answers in the CMS (see `roles.json`
 `analyticsRule`). Players never receive it before reveal (invariant 3).
+
+### Detail kept 30 days, then a daily aggregate (DBL-09, Owner 2026-12-12)
+
+`analytics.topic_answers` links each question to a run and a player, so it is kept 30 days only. Before a day of
+detail is deleted, it is summed into `analytics.question_daily`: one row per day, topic, variant, answer mode,
+difficulty, release, guest, first attempt and synthetic, with the question and its version, the prompt type
+(`IMAGE`, `IMAGE_TEXT` or other), and shown, answered, correct, wrong, timeouts, passes, the answer-time sum and count
+and the picks per option. It has no user or run column. `topic_runs` and `topic_daily` (plays, completions, passes)
+are kept as before.
+
+- **Horizon**: `analytics.job_state` (`topic_answers_detail`) holds the first day that still has detail. A day is
+  aggregated, the horizon moves past it, and only then its detail is deleted in batches. Detail is never written again
+  before the horizon, so a frozen day is never rebuilt from partial detail.
+- **Idempotent**: `analytics.rebuild_question_daily` deletes the rows of a day and topic and sums them again from
+  detail, so running it twice gives the same rows. Cancelled runs and active exclusions are left out, as everywhere.
+- **Corrections**: an exclusion or a fix found after a day was frozen cannot be recomputed from detail. The nightly
+  reconcile (`questionDaily` in its result) compares, per day, the answered and correct totals of the included
+  `topic_runs` with the aggregate plus corrections and lists the days that differ. The Owner adds a row to the
+  append-only `analytics.question_daily_corrections` (the API can only read it); every read adds it to the aggregate.
+- **Question versions**: an edited question gets a new version, and the aggregate keeps versions apart.
+- **Image filter**: with the aggregate, `mediaType` on question metrics and image accuracy picks questions by their
+  own prompt type, not runs that contained an image question. Run-level metrics use `topic_runs.prompt_types`.
+- Day, week, month and all-time views sum the daily rows, so every range the CMS offers keeps working after the
+  detail is gone.
+
+### Runs kept 30 days, then per-player daily rows (P0-10, Owner 2026-12-12, migration 0032)
+
+`analytics.topic_runs` rows are frozen together with the answer detail: a day older than 30 days is first written into
+`analytics.topic_player_daily` (one row per day, player, topic, mode, difficulty, release, guest, synthetic, first
+attempt and prompt types, with started, finished, passed, star and answer counts and the lowest passing attempt) and
+the per-player counters `topic_player_tiers` and `topic_players`, then its `topic_runs` rows are deleted. Run
+exclusions are applied when the rows are built, user exclusions when they are read, so a user excluded later is also
+removed from frozen days. Every metric reads the daily rows; players per week or month are `count(DISTINCT user_id)`,
+never a sum of daily counts. `topic-aggregate.db.test.ts` shows 18 filters and the day, week and month trends match the
+old per-run results before and after freezing. The topic leaderboard is cancelled by the Owner; removing it is a later
+step and not done yet.
 
 ## In Directus
 

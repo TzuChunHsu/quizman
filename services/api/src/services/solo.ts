@@ -28,6 +28,7 @@ import { creditProjection, policyFrom, refundEntry, spendForEntry } from './cred
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
+import { minimizationV2Available } from './schema-caps';
 import { recordStats } from './stats';
 import { prefetchVariants } from './variant-cache';
 import { debit } from './wallet';
@@ -102,24 +103,64 @@ async function lockRun(tx: TxSql, runId: string, userId: string): Promise<RunRow
   return run;
 }
 
+/**
+ * The plan's question_id, fact_family_id, difficulty and category are read through variant_id from the immutable
+ * content version (content.answer_variants and content.question_versions forbid UPDATE and DELETE, 0009), never from
+ * per-release rows that a later publish could change. After migration 0029 new plan rows no longer copy question_id,
+ * difficulty and category (DBL-02); reading them through the version gives the same values for old and new rows.
+ */
+const PLAN_COLUMNS = (tx: TxSql) => tx`
+  q.run_id, q.question_index, q.variant_id, qv.question_id, qv.fact_family_id, v.difficulty,
+  qv.primary_category AS category, q.option_order, q.limit_ms, q.opened_at, q.deadline_at`;
+const PLAN_FROM = (tx: TxSql) => tx`
+  game.solo_question_plan q
+  JOIN content.answer_variants v ON v.variant_id = q.variant_id
+  JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id`;
+
 async function planRow(tx: TxSql, runId: string, idx: number): Promise<PlanRow | undefined> {
-  const [p] = await tx<
-    PlanRow[]
-  >`SELECT * FROM game.solo_question_plan WHERE run_id = ${runId} AND question_index = ${idx}`;
+  const [p] = await tx<PlanRow[]>`
+    SELECT ${PLAN_COLUMNS(tx)} FROM ${PLAN_FROM(tx)} WHERE q.run_id = ${runId} AND q.question_index = ${idx}`;
   return p;
 }
 
+const SLIM_RECHECK_MS = 60_000;
+let slimPlan: { ok: boolean; checkedAt: number } | null = null;
+
+/** Migration 0029 applied: question_id, difficulty and category may be left out of new plan rows. */
+async function slimPlanRows(tx: TxSql, now: number): Promise<boolean> {
+  if (slimPlan && now - slimPlan.checkedAt >= 0 && now - slimPlan.checkedAt < SLIM_RECHECK_MS) return slimPlan.ok;
+  // to_regclass never raises, so this is safe inside the caller's transaction
+  const [row] = await tx<{ ok: boolean }[]>`SELECT to_regclass('ops.data_holds') IS NOT NULL AS ok`;
+  slimPlan = { ok: !!row?.ok, checkedAt: now };
+  return slimPlan.ok;
+}
+
+/** Tests only: forget the cached migration check. */
+export function resetPlanSchemaCache(): void {
+  slimPlan = null;
+}
+
 /** One multi-row INSERT per planned level (it was one statement per question). */
-async function insertPlan(tx: TxSql, runId: string, startIndex: number, planned: PlannedQuestion[], limitMs: number) {
+async function insertPlan(
+  tx: TxSql,
+  runId: string,
+  startIndex: number,
+  planned: PlannedQuestion[],
+  limitMs: number,
+  now: number,
+) {
   if (planned.length) {
+    const slim = await slimPlanRows(tx, now);
     const rows = planned.map((q, k) => ({
       run_id: runId,
       question_index: startIndex + k,
       variant_id: q.candidate.variantId,
-      question_id: q.candidate.questionId,
+      // kept: UNIQUE (run_id, fact_family_id) stops a run from repeating a fact family at insert time
       fact_family_id: q.candidate.factFamilyId,
-      difficulty: q.candidate.difficulty,
-      category: q.candidate.category,
+      // before 0029 these three are NOT NULL copies of the content version; after it they are left out
+      question_id: slim ? null : q.candidate.questionId,
+      difficulty: slim ? null : q.candidate.difficulty,
+      category: slim ? null : q.candidate.category,
       option_order: q.optionOrder,
       limit_ms: limitMs,
       fallback_reason: q.fallbackReason,
@@ -218,6 +259,15 @@ async function saveRun(tx: TxSql, run: RunRow, patch: Partial<RunRow>, now: numb
 // ----------------------------------------------------------------- settlement
 
 async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Promise<Record<string, unknown>> {
+  // A run is settled once. The caller only settles on the transition to FINISHED, under the run's row lock; this
+  // durable check makes that hold on its own too, so no stored event (game.stat_events is pruned after 30 days,
+  // DBL-05) is needed to stop a second settlement from counting stats or granting rewards again.
+  const [done] = await tx<{ settled_at: Date | null; settlement: Record<string, unknown> | null }[]>`
+    SELECT settled_at, settlement FROM game.solo_runs WHERE run_id = ${run.run_id}`;
+  if (done?.settled_at) {
+    run.settlement = done.settlement ?? {};
+    return run.settlement;
+  }
   const out: Record<string, unknown> = {};
   if (isClassic(run)) {
     const s = run.engine_state;
@@ -310,9 +360,15 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     now,
   );
   if (unlocked.length) out.awardsUnlocked = unlocked;
+  // A guest's first finished run makes them eligible for ALL_PLAYERS mail (docs/GUEST_POLICY.md rule 5). Runs are
+  // deleted after their retention (P0-05), so the fact is kept on the profile (migration 0031).
+  if (await minimizationV2Available(tx))
+    await tx`UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
+             WHERE user_id = ${run.user_id} AND is_guest
+               AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})`;
   await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
-  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
+  // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox
   return out;
 }
 
@@ -603,7 +659,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
       answerMode: q.answer_mode,
       difficulty: q.difficulty!,
     });
-    await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!]);
+    await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!], ctx.now);
   } else {
     const planned = await planClassicLevel(tx, cfg, rng, {
       at: now,
@@ -616,7 +672,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
       precedingCategories: [],
     });
     if (!planned) throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions to start');
-    await insertPlan(tx, runId, 0, planned, stageForLevel(cfg.classic, 1).timeMs[q.answer_mode]);
+    await insertPlan(tx, runId, 0, planned, stageForLevel(cfg.classic, 1).timeMs[q.answer_mode], ctx.now);
   }
   const spent = await spendForEntry(tx, userId, policyFrom(cfg), q.cost, runId, quoteId, now);
   await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
@@ -670,7 +726,8 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
     let p = await planRow(tx, run.run_id, run.question_index);
     if (!p && isClassic(run)) {
       const prior = await tx<{ question_id: string; fact_family_id: string; category: string }[]>`
-        SELECT question_id, fact_family_id, category FROM game.solo_question_plan WHERE run_id = ${run.run_id} ORDER BY question_index`;
+        SELECT qv.question_id, qv.fact_family_id, qv.primary_category AS category FROM ${PLAN_FROM(tx)}
+        WHERE q.run_id = ${run.run_id} ORDER BY q.question_index`;
       const planned = await planClassicLevel(tx, cfg, ctx.rng, {
         at: ctx.now,
         releaseId: run.release_id,
@@ -691,20 +748,23 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
         run.question_index,
         planned,
         stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode],
+        ctx.now,
       );
       p = await planRow(tx, run.run_id, run.question_index);
     }
     if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
     const opened = new Date(ctx.now);
     const deadline = new Date(ctx.now + p.limit_ms);
-    // open the question and record the exposure in one round trip (same rows and values as the two statements before)
+    // open the question and record the exposure in one round trip (same rows and values as the two statements before).
+    // The exposure's ids come from the plan row read above, which reads them through the immutable content version.
+    // nonce is no longer written: nothing ever read it (DBL-02).
     await tx`
       WITH opened AS (
-        UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}, nonce = ${newId()}
+        UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}
         WHERE run_id = ${run.run_id} AND question_index = ${p.question_index}
-        RETURNING question_index, question_id, fact_family_id, difficulty)
+        RETURNING question_index)
       INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
-      SELECT ${run.user_id}, ${run.run_id}, o.question_index, o.question_id, o.fact_family_id, ${run.topic_id}, ${run.answer_mode}, o.difficulty
+      SELECT ${run.user_id}, ${run.run_id}, o.question_index, ${p.question_id}, ${p.fact_family_id}, ${run.topic_id}, ${run.answer_mode}, ${p.difficulty}
       FROM opened o
       ON CONFLICT DO NOTHING`;
     run = await saveRun(tx, run, { state: 'QUESTION_OPEN' }, ctx.now);
@@ -724,10 +784,10 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
     const [row] = await tx<
       (PlanRow & { a_request_id: string | null; a_is_correct: boolean | null; a_answer_kind: string | null })[]
     >`
-      SELECT q.*, a.request_id AS a_request_id, a.is_correct AS a_is_correct, a.answer_kind AS a_answer_kind
-      FROM game.solo_question_plan q
+      SELECT ${PLAN_COLUMNS(tx)}, a.request_id AS a_request_id, a.is_correct AS a_is_correct, a.answer_kind AS a_answer_kind
+      FROM ${PLAN_FROM(tx)}
       LEFT JOIN game.solo_answers a ON a.run_id = q.run_id AND a.question_index = q.question_index
-      WHERE q.run_id = ${runId} AND q.variant_id = ${sub.variantId} AND q.question_id = ${sub.questionId}`;
+      WHERE q.run_id = ${runId} AND q.variant_id = ${sub.variantId} AND qv.question_id = ${sub.questionId}`;
     if (!row) throw new ApiError('INVALID_STATE', 'question is not part of this run');
     const { a_request_id, a_is_correct, a_answer_kind, ...target } = row;
     const prior =

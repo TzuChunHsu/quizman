@@ -969,5 +969,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       after = r.data.nextCursor;
     }
+    // Every row up to `after` is now stored here (or is a kind this projection does not keep). The API deletes rows
+    // at or below the acknowledged cursor 14 days later, so acknowledge only after the writes above (DBL-06).
+    if (after > 0) {
+      const ack = await signedFetch(env, 'POST', '/internal/ops/projection/ack', {
+        consumer: 'directus',
+        cursor: after,
+      });
+      if (!ack.ok) logger.warn(`ka-publish projection ack failed: ${ack.error?.message ?? ack.status}`);
+    }
   }
 };

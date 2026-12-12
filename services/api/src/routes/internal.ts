@@ -43,6 +43,7 @@ import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
+import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
@@ -361,6 +362,23 @@ export function internalRoutes() {
     });
   });
 
+  // the CMS reports the cursor its pull stored up to; acknowledged rows are deleted 14 days later (DBL-06)
+  r.post('/ops/projection/ack', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.object({ consumer: z.string().min(2).max(32), cursor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }),
+    );
+    return ok(c, await ackProjection(d.sql, req.consumer, req.cursor, d.now()));
+  });
+
+  // full resync of one kind of entity, for a CMS projection that was lost or restored from an old backup
+  r.post('/ops/projection/resync', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.object({ entity: z.enum(RESYNC_ENTITIES), requestedBy: z.string().min(1).max(100) }));
+    return ok(c, await requestResync(d.sql, req.entity, req.requestedBy), 201);
+  });
+
   r.get('/ops/pool-health', async (c) => {
     const d = c.get('deps');
     const active = await loadActiveConfig(d.sql, d.now());
@@ -414,8 +432,13 @@ export function internalRoutes() {
     const [plan] = await d.sql<
       { release_id: string }[]
     >`SELECT release_id FROM game.match_plans WHERE match_id = ${req.matchId}`;
-    if (!plan) throw new ApiError('NOT_FOUND', 'unknown match');
-    const res = await settleMatch(d.sql, req, plan.release_id, d.now());
+    // A settled match keeps its receipt (ops.settlement_inbox) forever, but its plan is deleted 7 days after
+    // settlement (P0-02): a replay of a stored settlement is answered from the receipt and needs no plan.
+    if (!plan) {
+      const [receipt] = await d.sql`SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${req.matchId}`;
+      if (!receipt) throw new ApiError('NOT_FOUND', 'unknown match');
+    }
+    const res = await settleMatch(d.sql, req, plan?.release_id ?? null, d.now());
     return ok(c, res);
   });
 
