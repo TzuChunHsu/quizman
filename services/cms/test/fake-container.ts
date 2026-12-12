@@ -1,6 +1,9 @@
 import type { ContainerLike } from '../src/startup';
 
 export const ALREADY_RUNNING = 'start() cannot be called on a container that is already running.';
+/** workerd's own message for an https URL on a container port (string from the workerd binary). */
+export const HTTPS_REFUSED =
+  'Connecting to a container using HTTPS is not currently supported; use HTTP instead. TLS is unnecessary anyway, as the connection is already secure by default.';
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -19,6 +22,10 @@ export class FakeContainer implements ContainerLike {
   timeouts: number[] = [];
   pings = 0;
   forwarded: string[] = [];
+  /** Every request forwarded to Directus, as the container received it. */
+  requests: Request[] = [];
+  /** Answers a forwarded request instead of the default echo. */
+  answer: ((req: Request) => Response | Promise<Response>) | null = null;
   /** Thrown by the next start() instead of starting. */
   throwOnStart: Error | null = null;
   private readyAt = Infinity;
@@ -99,14 +106,18 @@ export class FakeContainer implements ContainerLike {
     if (port !== 8055) throw new Error(`unexpected port ${port}`);
     return {
       fetch: async (input: string | Request): Promise<Response> => {
+        const url = typeof input === 'string' ? input : input.url;
+        // what workerd does (2026-12-12 report): a container port speaks plain HTTP only
+        if (new URL(url).protocol === 'https:') throw new Error(HTTPS_REFUSED);
         await tick();
         if (!this.running || this.now() < this.readyAt) throw new TypeError('Network connection lost.');
-        const url = typeof input === 'string' ? input : input.url;
+        if (typeof input !== 'string') this.requests.push(input);
         if (url === 'http://cms/server/ping') {
           this.pings += 1;
           return new Response('pong');
         }
         this.forwarded.push(new URL(url).pathname);
+        if (this.answer && typeof input !== 'string') return this.answer(input);
         return new Response(`directus ${new URL(url).pathname}`);
       },
     };
