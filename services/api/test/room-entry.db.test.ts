@@ -88,6 +88,55 @@ describe('friend-room shared entry', () => {
     expect((await reserve(body)).body.error?.code).toBe('CONFLICT');
   });
 
+  it('serializes competing payers, duplicate deliveries and refunds at the database boundary', async () => {
+    const host = uid();
+    const roomId = await room(host);
+    const players = [host, uid()];
+    const claims = await Promise.all(
+      players.map(async (userId) => {
+        h.realtimeMembers.get(roomId)!.add(userId);
+        const before = await credits(userId);
+        const q = await call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, { token: await token(h, userId) });
+        expect(q.status).toBe(201);
+        return {
+          before: before.free + before.reserve,
+          request: { roomId, userId, quoteId: q.body.data.quoteId, reservationId: uid() },
+        };
+      }),
+    );
+    const results = await Promise.all(claims.map((c) => reserve(c.request)));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const winner = results.findIndex((r) => r.status === 200);
+    expect(results[1 - winner]!.body.error?.code).toBe('CONFLICT');
+    const { userId, reservationId } = claims[winner]!.request;
+    for (const claim of claims) {
+      const balance = await credits(claim.request.userId);
+      expect(balance.free + balance.reserve).toBe(claim.before - Number(claim.request.userId === userId));
+    }
+    const refund = { userId, reservationId, reason: 'PAYER_LEFT' };
+    const refunds = await Promise.all([release(refund), release(refund)]);
+    expect(refunds.map((r) => r.body.data.released).sort()).toEqual([false, true]);
+    const balance = await credits(userId);
+    expect(balance.free + balance.reserve).toBe(claims[winner]!.before);
+    const retry = claims[1 - winner]!.request;
+    const next = await Promise.all([reserve(retry), reserve(retry)]);
+    expect(next.map((r) => r.body.data.replayed).sort()).toEqual([false, true]);
+  });
+
+  it('refuses new quotes and unspent valid quotes when an open room has expired', async () => {
+    const host = uid();
+    const roomId = await room(host);
+    const auth = { token: await token(h, host) };
+    const path = `/v1/rooms/${roomId}/entry-quotes`;
+    const q = await call(h, 'POST', path, auth);
+    expect(q.status).toBe(201);
+    const deadline = new Date(h.clock.now());
+    await h.admin`UPDATE game.rooms SET expires_at = ${deadline}, invite_expires_at = ${deadline} WHERE room_id = ${roomId}`;
+    expect((await call(h, 'POST', path, auth)).body.error?.code).toBe('INVALID_STATE');
+    const late = await reserve({ roomId, userId: host, quoteId: q.body.data.quoteId, reservationId: uid() });
+    expect(late.body.error?.code).toBe('INVALID_STATE');
+  });
+
   it('refuses non-members and rooms that are no longer open; guests pay like a Topic Challenge', async () => {
     const host = uid();
     const roomId = await room(host);
