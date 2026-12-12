@@ -18,7 +18,14 @@ export interface PlacementStatus {
   usedToday: number;
   perDay: number;
   nextAvailableAt: string | null;
-  reward: { lives?: number; credits?: number; coinsMultiplier?: number; maxBonus?: number; gems?: number; coins?: number };
+  reward: {
+    lives?: number;
+    credits?: number;
+    coinsMultiplier?: number;
+    maxBonus?: number;
+    gems?: number;
+    coins?: number;
+  };
 }
 
 export interface LiveOps {
@@ -91,7 +98,11 @@ function minutesUntil(iso: string | null, now: number): number {
  * What one placement's button shows. A club-pass ticket comes first when there is one (no video). Otherwise the
  * button is live only when the build can play the provider's ad; every other state says plainly why not.
  */
-export function adButton(p: PlacementStatus | undefined, names: Names, opts: { canPlay: boolean; now: number }): AdButton {
+export function adButton(
+  p: PlacementStatus | undefined,
+  names: Names,
+  opts: { canPlay: boolean; now: number },
+): AdButton {
   if (!p) return { kind: 'off', label: '廣告獎勵', caption: '廣告獎勵尚未開放' };
   const reward = rewardText(p, names);
   const left = `今天還有 ${Math.max(0, p.perDay - p.usedToday)} 次`;

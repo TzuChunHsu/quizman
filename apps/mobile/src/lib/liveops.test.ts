@@ -24,13 +24,17 @@ describe('rewarded ads on the client', () => {
 
   it('labels the reward with the new names', () => {
     expect(rewardText(base, names)).toBe('+2 靈感');
-    expect(rewardText({ ...base, reward: { coinsMultiplier: 2, maxBonus: 150 } }, names)).toBe('柯基幣 ×2（最多 +150）');
+    expect(rewardText({ ...base, reward: { coinsMultiplier: 2, maxBonus: 150 } }, names)).toBe(
+      '柯基幣 ×2（最多 +150）',
+    );
   });
 
   it('shows the ad button only when the build can play it', () => {
     expect(adButton(base, names, { canPlay: true, now }).kind).toBe('ad');
     expect(adButton(base, names, { canPlay: false, now })).toMatchObject({ kind: 'off', caption: '廣告獎勵尚未開放' });
-    expect(adButton({ ...base, reason: 'NO_PROVIDER', available: false }, names, { canPlay: true, now }).kind).toBe('off');
+    expect(adButton({ ...base, reason: 'NO_PROVIDER', available: false }, names, { canPlay: true, now }).kind).toBe(
+      'off',
+    );
   });
 
   it('prefers a club ticket and explains every closed state', () => {

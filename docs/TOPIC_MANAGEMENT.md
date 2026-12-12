@@ -129,3 +129,9 @@ guests are not counted. Pass rate is not in the public DTO.
 
 1. Owner: R2 bucket, binding and media secret ([OWNER_SETUP_REQUIRED.md](OWNER_SETUP_REQUIRED.md), 媒體).
 2. Analytics (NEW-ANALYTICS-\*): aggregates, admin API, Directus dashboard.
+
+## 2026Q4: topic public leaderboard removed
+
+Owner 2026-12-12: the public topic leaderboard is gone. `GET /v1/leaderboards/topics/:topicId` answers 410
+`BOARD_REMOVED` and the app no longer shows a topic tab. Topic stars, progress, first-clear rewards, the topic
+analytics in Directus and everything on this page are unchanged.

@@ -89,15 +89,32 @@ describe('config contract (T01-12)', () => {
     expect(c.rewards.streakBreaker.coins).toBe(0);
     expect(c.shop.ads.provider).toBe('none');
     expect(c.shop.products).toEqual([]);
-    expect(c.flags).toMatchObject({ rewardedAds: false, clubPass: false, starterPack: false, weeklySupply: false, dailyPlays: false });
+    expect(c.flags).toMatchObject({
+      rewardedAds: false,
+      clubPass: false,
+      starterPack: false,
+      weeklySupply: false,
+      dailyPlays: false,
+    });
     // the stored object itself is never changed
     expect(old.shop.ads).toBeUndefined();
   });
 
   it('2026Q4 defaults: 靈感 v2, revive 30/+2 then 60/full, rewarded ads only with no provider wired', () => {
     const c = resolveConfig(undefined);
-    expect(c.credits).toMatchObject({ initial: 20, freeCap: 10, regenIntervalMs: 1_800_000, reserveCap: 50, levelUpGrant: 3 });
-    expect(c.classic.revive).toMatchObject({ prices: [30, 60], livesByUse: [2, 3], keepStreak: true, ad: { enabled: true, restoredLives: 1 } });
+    expect(c.credits).toMatchObject({
+      initial: 20,
+      freeCap: 10,
+      regenIntervalMs: 1_800_000,
+      reserveCap: 50,
+      levelUpGrant: 3,
+    });
+    expect(c.classic.revive).toMatchObject({
+      prices: [30, 60],
+      livesByUse: [2, 3],
+      keepStreak: true,
+      ad: { enabled: true, restoredLives: 1 },
+    });
     expect(c.shop.ads.provider).toBe('none');
     const p = publicConfig(c, 'v') as any;
     expect(p.ads.enabled).toBe(false);

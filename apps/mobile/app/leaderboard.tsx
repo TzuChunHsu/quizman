@@ -111,9 +111,7 @@ export default function Leaderboard() {
       ) : q.error ? (
         <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyView
-          text="本季還沒有人上榜，第一名等你來拿。"
-        />
+        <EmptyView text="本季還沒有人上榜，第一名等你來拿。" />
       ) : (
         <>
           <View style={styles.podium} accessibilityLabel="前三名">

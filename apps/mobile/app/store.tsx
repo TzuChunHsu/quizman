@@ -80,7 +80,11 @@ export default function StoreScreen() {
         </View>
         {msg && <Banner kind={msg.kind} text={msg.text} />}
         {me?.isGuest ? (
-          <Banner kind="info" text="儲值要先綁定 Google、Facebook 或 Apple 帳號。" action={{ label: '綁定', onPress: () => setNeedLink(true) }} />
+          <Banner
+            kind="info"
+            text="儲值要先綁定 Google、Facebook 或 Apple 帳號。"
+            action={{ label: '綁定', onPress: () => setNeedLink(true) }}
+          />
         ) : shop.data && !open ? (
           <Banner kind="info" text="儲值還沒開放。下面是開放後的內容，現在還不能買。" />
         ) : null}
@@ -100,7 +104,9 @@ export default function StoreScreen() {
                 <Text style={styles.h2}>{sorted.starter.extras!.label}</Text>
                 <View style={styles.perks}>
                   <Perk text={`${sorted.starter.gems} ${names.gems}`} />
-                  {sorted.starter.extras!.credits > 0 && <Perk text={`${sorted.starter.extras!.credits} ${names.play_credit}`} />}
+                  {sorted.starter.extras!.credits > 0 && (
+                    <Perk text={`${sorted.starter.extras!.credits} ${names.play_credit}`} />
+                  )}
                   {sorted.starter.extras!.itemIds.map((id) => (
                     <Perk key={id} text={itemName(id)} />
                   ))}
@@ -128,7 +134,9 @@ export default function StoreScreen() {
                   {club && <Perk text={`每天 ${club.adFreeTicketsPerDay} 張免廣告券`} />}
                   <Perk text="俱樂部徽章" />
                 </View>
-                <Body muted small>期間內再買會接在後面延長。每天的{names.gems}要自己領，沒領的不會補發。</Body>
+                <Body muted small>
+                  期間內再買會接在後面延長。每天的{names.gems}要自己領，沒領的不會補發。
+                </Body>
                 <Button
                   label="買月卡"
                   kind="secondary"

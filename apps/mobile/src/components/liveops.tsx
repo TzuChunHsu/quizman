@@ -8,7 +8,15 @@ import { Body, Button, Card } from './ui';
 import { Icon } from './icons';
 import { Sheet } from './game';
 import { errorText } from '../lib/api';
-import { adButton, canPlayAd, nextPlaysTier, placement, supplyDayText, type AdPlacement, type LiveOps } from '../lib/liveops.logic';
+import {
+  adButton,
+  canPlayAd,
+  nextPlaysTier,
+  placement,
+  supplyDayText,
+  type AdPlacement,
+  type LiveOps,
+} from '../lib/liveops.logic';
 import { claimDailyPlays, claimSupply, claimClubDaily, useRefreshRewards, watchAndClaim } from '../lib/liveops';
 import { useDisplay } from '../state/display';
 import { font, palette, radius, space } from '../theme';
@@ -67,7 +75,13 @@ export function AdRewardButton({
 }
 
 /** 每週補給: seven days in a row of small cells; missed days don't reset. */
-export function SupplyCard({ liveops, onMessage }: { liveops: LiveOps | undefined; onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void }) {
+export function SupplyCard({
+  liveops,
+  onMessage,
+}: {
+  liveops: LiveOps | undefined;
+  onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
+}) {
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -80,7 +94,11 @@ export function SupplyCard({ liveops, onMessage }: { liveops: LiveOps | undefine
       <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
         {w.days.map((_, i) => (
           <View key={i} style={[s.cell, i < w.claimedDays && s.cellDone]}>
-            {i < w.claimedDays ? <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} /> : <Text style={s.cellText}>{i + 1}</Text>}
+            {i < w.claimedDays ? (
+              <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
+            ) : (
+              <Text style={s.cellText}>{i + 1}</Text>
+            )}
           </View>
         ))}
       </View>
@@ -102,14 +120,22 @@ export function SupplyCard({ liveops, onMessage }: { liveops: LiveOps | undefine
           }}
         />
       ) : (
-        <Body muted small>今天領過了，明天再來。</Body>
+        <Body muted small>
+          今天領過了，明天再來。
+        </Body>
       )}
     </Card>
   );
 }
 
 /** 今日進度: 1 / 3 / 5 plays. */
-export function DailyPlaysCard({ liveops, onMessage }: { liveops: LiveOps | undefined; onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void }) {
+export function DailyPlaysCard({
+  liveops,
+  onMessage,
+}: {
+  liveops: LiveOps | undefined;
+  onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
+}) {
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -146,16 +172,28 @@ export function DailyPlaysCard({ liveops, onMessage }: { liveops: LiveOps | unde
           }}
         />
       ) : next ? (
-        <Body muted small>再玩 {next.plays - d.plays} 局拿 {reward}</Body>
+        <Body muted small>
+          再玩 {next.plays - d.plays} 局拿 {reward}
+        </Body>
       ) : (
-        <Body muted small>今天的進度獎勵都領完了。</Body>
+        <Body muted small>
+          今天的進度獎勵都領完了。
+        </Body>
       )}
     </Card>
   );
 }
 
 /** 俱樂部月卡 status with today's gems. Renders nothing when the pass feature is off. */
-export function ClubCard({ liveops, onOpenStore, onMessage }: { liveops: LiveOps | undefined; onOpenStore: () => void; onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void }) {
+export function ClubCard({
+  liveops,
+  onOpenStore,
+  onMessage,
+}: {
+  liveops: LiveOps | undefined;
+  onOpenStore: () => void;
+  onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
+}) {
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
@@ -165,14 +203,18 @@ export function ClubCard({ liveops, onOpenStore, onMessage }: { liveops: LiveOps
     return (
       <Card style={s.bento} onPress={onOpenStore} label="看看俱樂部月卡">
         <Text style={s.kicker}>俱樂部月卡</Text>
-        <Body small muted>每天 {names.gems}、{names.credits}上限提高、免廣告券。</Body>
+        <Body small muted>
+          每天 {names.gems}、{names.credits}上限提高、免廣告券。
+        </Body>
       </Card>
     );
   return (
     <Card style={s.bento}>
       <Text style={s.kicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
       {c.dailyClaimed ? (
-        <Body muted small>今天的 {c.dailyGems} {names.gems}領過了。</Body>
+        <Body muted small>
+          今天的 {c.dailyGems} {names.gems}領過了。
+        </Body>
       ) : (
         <Button
           label={`領今天的 ${c.dailyGems} ${names.gems}`}
@@ -191,9 +233,7 @@ export function ClubCard({ liveops, onOpenStore, onMessage }: { liveops: LiveOps
           }}
         />
       )}
-      <Text style={s.caption}>
-        免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張
-      </Text>
+      <Text style={s.caption}>免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張</Text>
     </Card>
   );
 }
@@ -254,11 +294,24 @@ export function LowSparksSheet({
       <Body muted small>
         {nextCreditText ?? `${names.credits}會自己慢慢回來。`}這段時間還有這些可以做：
       </Body>
-      {msg ? <Body small style={{ color: msg.kind === 'error' ? palette.wrong : palette.correct }}>{msg.text}</Body> : null}
+      {msg ? (
+        <Body small style={{ color: msg.kind === 'error' ? palette.wrong : palette.correct }}>
+          {msg.text}
+        </Body>
+      ) : null}
       <AdRewardButton liveops={liveops} which="sparksRecharge" onMessage={setMsg} onDone={onClose} />
-      {freeModes.ranked ? <Button label="打一場排位（不用靈感）" kind="secondary" icon="trophy" onPress={() => go('/ranked')} /> : null}
-      {freeModes.room ? <Button label="開好友房（不用靈感）" kind="secondary" icon="door" onPress={() => go('/room')} /> : null}
-      <Button label={`用${names.coins}或${names.gems}兌換`} kind="secondary" icon="refresh" onPress={() => go('/credits')} />
+      {freeModes.ranked ? (
+        <Button label="打一場排位（不用靈感）" kind="secondary" icon="trophy" onPress={() => go('/ranked')} />
+      ) : null}
+      {freeModes.room ? (
+        <Button label="開好友房（不用靈感）" kind="secondary" icon="door" onPress={() => go('/room')} />
+      ) : null}
+      <Button
+        label={`用${names.coins}或${names.gems}兌換`}
+        kind="secondary"
+        icon="refresh"
+        onPress={() => go('/credits')}
+      />
       <Button label="看看月卡與禮包" kind="quiet" onPress={() => go('/store')} />
     </Sheet>
   );

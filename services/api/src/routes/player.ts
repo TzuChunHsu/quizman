@@ -504,7 +504,13 @@ export function playerRoutes() {
             ...k,
             recommended: cfg.shop.recommendedProductIds.includes(productId),
             extras: live
-              ? { kind: product.kind, label: product.label, credits: product.credits, itemIds: product.itemIds, passDays: product.passDays }
+              ? {
+                  kind: product.kind,
+                  label: product.label,
+                  credits: product.credits,
+                  itemIds: product.itemIds,
+                  passDays: product.passDays,
+                }
               : null,
           },
         ];
@@ -767,7 +773,9 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
-    return idem(c, 'club.daily', {}, async (tx) => ({ body: await club.claimPassDaily(tx, config, c.get('user').userId, now) }));
+    return idem(c, 'club.daily', {}, async (tx) => ({
+      body: await club.claimPassDaily(tx, config, c.get('user').userId, now),
+    }));
   });
 
   r.post('/supply/claim', async (c) => {

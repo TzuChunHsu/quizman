@@ -207,7 +207,9 @@ export default function RunScreen() {
     setBusy(true);
     try {
       const adSessionId =
-        method === 'AD' ? await startVerifiedAd('reviveClassic', { useTicket, context: { runId: run.runId } }) : undefined;
+        method === 'AD'
+          ? await startVerifiedAd('reviveClassic', { useTicket, context: { runId: run.runId } })
+          : undefined;
       const r = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}/revive`, {
         method: 'POST',
         body: { expectedRevision: run.revision, method, adSessionId },
@@ -344,10 +346,14 @@ export default function RunScreen() {
             busy={busy}
             adOption={(() => {
               if (!run.revive?.ad) return null;
-              const b = adButton(placement(liveops.data, 'reviveClassic'), { ...names, credits: names.play_credit }, {
-                canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__),
-                now: Date.now(),
-              });
+              const b = adButton(
+                placement(liveops.data, 'reviveClassic'),
+                { ...names, credits: names.play_credit },
+                {
+                  canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__),
+                  now: Date.now(),
+                },
+              );
               return b;
             })()}
             onGems={() => void revive('GEMS')}
@@ -538,14 +544,22 @@ function ReviveSheet({
       {r.ad && adOption ? (
         <View style={{ gap: 4 }}>
           <Button
-            label={adOption.kind === 'ticket' ? `用免廣告券 +${r.ad.restoresLives} 條命` : adOption.kind === 'ad' ? `看廣告 +${r.ad.restoresLives} 條命` : `廣告復活 +${r.ad.restoresLives} 條命`}
+            label={
+              adOption.kind === 'ticket'
+                ? `用免廣告券 +${r.ad.restoresLives} 條命`
+                : adOption.kind === 'ad'
+                  ? `看廣告 +${r.ad.restoresLives} 條命`
+                  : `廣告復活 +${r.ad.restoresLives} 條命`
+            }
             kind="secondary"
             icon="play"
             disabled={adOption.kind === 'off'}
             busy={busy}
             onPress={() => onAd(adOption.kind === 'ticket')}
           />
-          <Text style={styles.note}>{adOption.kind === 'off' ? adOption.caption : `連對會重新計算・${adOption.caption}`}</Text>
+          <Text style={styles.note}>
+            {adOption.kind === 'off' ? adOption.caption : `連對會重新計算・${adOption.caption}`}
+          </Text>
         </View>
       ) : null}
       <Button label="結束看成績" kind="secondary" onPress={onFinish} busy={busy} />

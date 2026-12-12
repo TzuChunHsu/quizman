@@ -114,7 +114,9 @@ export async function supplyStatus(sql: AnySql, cfg: GameConfig, userId: string,
   if (!cfg.flags.weeklySupply) return null;
   if (!(await liveOpsAvailable(sql))) return null;
   const day = dayKey(now, cfg.global.rewardTimezone);
-  const [s] = await sql<Supply[]>`SELECT cycle, claimed_days, last_day_key FROM economy.supply_progress WHERE user_id = ${userId}`;
+  const [s] = await sql<
+    Supply[]
+  >`SELECT cycle, claimed_days, last_day_key FROM economy.supply_progress WHERE user_id = ${userId}`;
   const claimedToday = s?.last_day_key === day;
   const done = s?.claimed_days ?? 0;
   // after day 7 a new week starts on the next day
@@ -145,11 +147,28 @@ export async function claimSupply(tx: TxSql, cfg: GameConfig, user: { userId: st
   const group = newId();
   await ensureWallets(tx, userId);
   if (reward.coins > 0)
-    await credit(tx, userId, 'coins', reward.coins, { sourceType: 'WEEKLY_SUPPLY', sourceId, transactionGroup: group, dayKey: day });
+    await credit(tx, userId, 'coins', reward.coins, {
+      sourceType: 'WEEKLY_SUPPLY',
+      sourceId,
+      transactionGroup: group,
+      dayKey: day,
+    });
   if (reward.gems > 0)
-    await credit(tx, userId, 'gems', reward.gems, { sourceType: 'WEEKLY_SUPPLY', sourceId, transactionGroup: group, dayKey: day });
+    await credit(tx, userId, 'gems', reward.gems, {
+      sourceType: 'WEEKLY_SUPPLY',
+      sourceId,
+      transactionGroup: group,
+      dayKey: day,
+    });
   if (reward.credits > 0)
-    await grantCredits(tx, userId, policyFrom(cfg), reward.credits, { sourceType: 'WEEKLY_SUPPLY', sourceId, lotSource: 'FREE_GRANT' }, now);
+    await grantCredits(
+      tx,
+      userId,
+      policyFrom(cfg),
+      reward.credits,
+      { sourceType: 'WEEKLY_SUPPLY', sourceId, lotSource: 'FREE_GRANT' },
+      now,
+    );
   await tx`UPDATE economy.supply_progress SET cycle = ${cycle}, claimed_days = ${index + 1}, last_day_key = ${day}, updated_at = now()
            WHERE user_id = ${userId}`;
   return { day: index + 1, cycle, reward };
@@ -209,12 +228,24 @@ export async function claimDailyPlays(
   let replayed = false;
   if (tier.coins > 0) {
     await ensureWallets(tx, userId);
-    const e = await credit(tx, userId, 'coins', tier.coins, { sourceType: 'DAILY_PLAYS', sourceId, transactionGroup: group, dayKey: day });
+    const e = await credit(tx, userId, 'coins', tier.coins, {
+      sourceType: 'DAILY_PLAYS',
+      sourceId,
+      transactionGroup: group,
+      dayKey: day,
+    });
     coins = tier.coins;
     replayed = e.replayed;
   }
   if (tier.credits > 0) {
-    const g = await grantCredits(tx, userId, policyFrom(cfg), tier.credits, { sourceType: 'DAILY_PLAYS', sourceId, lotSource: 'FREE_GRANT' }, now);
+    const g = await grantCredits(
+      tx,
+      userId,
+      policyFrom(cfg),
+      tier.credits,
+      { sourceType: 'DAILY_PLAYS', sourceId, lotSource: 'FREE_GRANT' },
+      now,
+    );
     credits = tier.credits;
     if (g.toFree + g.toReserve + g.pending === 0) replayed = true;
   }

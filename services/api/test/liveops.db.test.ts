@@ -168,13 +168,20 @@ async function start(tok: string) {
     body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
   });
   expect(q.status, JSON.stringify(q.body.error)).toBe(201);
-  const r = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: q.body.data.quoteId }, idem: idemKey('c') });
+  const r = await call(h, 'POST', '/v1/solo/runs', {
+    token: tok,
+    body: { quoteId: q.body.data.quoteId },
+    idem: idemKey('c'),
+  });
   expect(r.status, JSON.stringify(r.body.error)).toBe(201);
   return r.body.data.run;
 }
 
 async function answer(tok: string, run: { runId: string; revision: number }, correct: boolean) {
-  const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, { token: tok, body: { expectedRevision: run.revision } });
+  const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+    token: tok,
+    body: { expectedRevision: run.revision },
+  });
   expect(n.status, JSON.stringify(n.body.error)).toBe(200);
   const q = n.body.data.question;
   const a = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
@@ -310,7 +317,8 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     const second = await buy(id, 'quizman.starter.icebreaker', 'st-2');
     expect(second.body.data.detail).toBe('over purchase limit: gems only');
     expect((await wallet(tok)).gems).toBe(300);
-    const inv = await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
+    const inv =
+      await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
     expect(inv.length).toBe(1);
     const grants = await h.admin<{ over_limit: boolean; credits: number }[]>`
       SELECT over_limit, credits FROM economy.store_grants WHERE user_id = ${id} ORDER BY created_at, store_transaction_id`;
@@ -340,7 +348,11 @@ describe('每週補給 and 每日場次獎勵', () => {
 
   it('daily plays: a tier is claimed only after enough finished games, once', async () => {
     const { tok } = await player();
-    const early = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
+    const early = await call(h, 'POST', '/v1/daily-plays/claim', {
+      token: tok,
+      body: { plays: 1 },
+      idem: idemKey('p'),
+    });
     expect(early.body.error?.code).toBe('INVALID_STATE');
     let run = await start(tok);
     run = await answer(tok, run, true);
@@ -351,7 +363,11 @@ describe('每週補給 and 每日場次獎勵', () => {
     });
     const c = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
     expect(c.body.data, JSON.stringify(c.body.error)).toMatchObject({ coins: 20, replayed: false });
-    const again = await call(h, 'POST', '/v1/daily-plays/claim', { token: tok, body: { plays: 1 }, idem: idemKey('p') });
+    const again = await call(h, 'POST', '/v1/daily-plays/claim', {
+      token: tok,
+      body: { plays: 1 },
+      idem: idemKey('p'),
+    });
     expect(again.body.data.replayed).toBe(true);
   });
 });

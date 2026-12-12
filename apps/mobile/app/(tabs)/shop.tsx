@@ -166,7 +166,9 @@ export default function ShopScreen() {
         <ResourceIcon kind="gems" size={28} />
         <View style={{ flex: 1 }}>
           <Text style={styles.itemName}>儲值與禮包</Text>
-          <Body muted small>破冰首儲包、俱樂部月卡、{names.gems}組合</Body>
+          <Body muted small>
+            破冰首儲包、俱樂部月卡、{names.gems}組合
+          </Body>
         </View>
         <Icon name="chevron" size={18} color={palette.inkSoft} />
       </Card>
@@ -237,7 +239,6 @@ export default function ShopScreen() {
               );
             })}
           </View>
-
         </>
       )}
 

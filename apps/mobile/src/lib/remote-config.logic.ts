@@ -133,12 +133,14 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const club = (raw as { clubPass?: unknown }).clubPass;
   if (club === null) out.clubPass = null;
   else if (club && typeof club === 'object') {
-    const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+    const n = (v: unknown, max: number) =>
+      typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
     const k = club as Record<string, unknown>;
     const g = n(k.dailyGems, 100);
     const b = n(k.sparksCapBonus, 20);
     const t = n(k.adFreeTicketsPerDay, 10);
-    if (g !== null && b !== null && t !== null) out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
+    if (g !== null && b !== null && t !== null)
+      out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
   }
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {

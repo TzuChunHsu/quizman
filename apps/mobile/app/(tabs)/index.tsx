@@ -269,7 +269,9 @@ export default function HomeScreen() {
         onClose={() => setLowSparks(false)}
         liveops={liveops.data}
         nextCreditText={
-          c?.nextCreditAt ? `下一個${names.play_credit} ${formatDuration(Date.parse(c.nextCreditAt) - now)} 後送達。` : null
+          c?.nextCreditAt
+            ? `下一個${names.play_credit} ${formatDuration(Date.parse(c.nextCreditAt) - now)} 後送達。`
+            : null
         }
         freeModes={{ ranked: d.entryCost.RANKED === 0, room: d.entryCost.ROOM === 0 }}
         onNavigate={(href) => router.push(href)}

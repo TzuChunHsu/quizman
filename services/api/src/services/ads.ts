@@ -254,7 +254,10 @@ export async function consumeSession(
   // the session's own day (retries after midnight count where it started)
   if ((await takeWithinCap(tx, userId, s.day_key, counterFor(placement), 1, perDay(cfg, placement))) !== 1)
     throw new ApiError('DAILY_LIMIT', 'daily limit reached for this reward');
-  if (s.method === 'TICKET' && (await takeWithinCap(tx, userId, s.day_key, TICKET_COUNTER, 1, cfg.shop.clubPass.adFreeTicketsPerDay)) !== 1)
+  if (
+    s.method === 'TICKET' &&
+    (await takeWithinCap(tx, userId, s.day_key, TICKET_COUNTER, 1, cfg.shop.clubPass.adFreeTicketsPerDay)) !== 1
+  )
     throw new ApiError('DAILY_LIMIT', 'no ad-free tickets left today');
   if (placement === 'shopFreeCoins') {
     const last = await lastClaimAt(tx, userId, placement);

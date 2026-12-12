@@ -6,7 +6,12 @@ import { useSession } from '../state/session';
 
 export function useLiveOps() {
   const me = useSession((s) => s.me);
-  return useQuery({ queryKey: ['liveops'], queryFn: () => api<LiveOps>('/v1/liveops'), enabled: !!me, staleTime: 30_000 });
+  return useQuery({
+    queryKey: ['liveops'],
+    queryFn: () => api<LiveOps>('/v1/liveops'),
+    enabled: !!me,
+    staleTime: 30_000,
+  });
 }
 
 /** Refresh what a reward changes: the wallet, 靈感 and the live-ops status. */

@@ -86,7 +86,10 @@ export default function Battle() {
         return (
           <View key={m} style={styles.lane}>
             <View
-              style={[styles.laneBand, { backgroundColor: m === 'MULTIPLE_CHOICE' ? palette.teamRed : palette.navyFill }]}
+              style={[
+                styles.laneBand,
+                { backgroundColor: m === 'MULTIPLE_CHOICE' ? palette.teamRed : palette.navyFill },
+              ]}
             />
             <View style={{ flex: 1, gap: space.xs }}>
               <View style={styles.laneHead}>

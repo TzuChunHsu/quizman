@@ -190,7 +190,13 @@ async function process(
         sourceId: `${platform}:${e.environment}:${txId}`,
         transactionGroup: newId(),
       });
-      await reverseProductExtras(tx, opts.config, { platform, txId, environment: e.environment, userId: t.user_id, now: opts.now });
+      await reverseProductExtras(tx, opts.config, {
+        platform,
+        txId,
+        environment: e.environment,
+        userId: t.user_id,
+        now: opts.now,
+      });
       await tx`UPDATE economy.store_transactions SET status = 'REFUNDED' WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment}`;
       await tx`INSERT INTO economy.refund_adjustments (platform, store_transaction_id, environment, user_id, gems_reversed, debt_added)
                VALUES (${platform}, ${txId}, ${e.environment}, ${t.user_id}, ${r.reversed}, ${r.debtAdded})`;
@@ -233,10 +239,18 @@ async function grantProductExtras(
   let passId: string | null = null;
   if (!overLimit) {
     if (product.credits > 0)
-      await grantCredits(tx, k.userId, policyFrom(cfg), product.credits, { sourceType: 'IAP_BUNDLE', sourceId, lotSource: 'FREE_GRANT' }, k.now);
+      await grantCredits(
+        tx,
+        k.userId,
+        policyFrom(cfg),
+        product.credits,
+        { sourceType: 'IAP_BUNDLE', sourceId, lotSource: 'FREE_GRANT' },
+        k.now,
+      );
     for (const itemId of product.itemIds)
       await tx`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${k.userId}, ${itemId}, 'PURCHASE') ON CONFLICT DO NOTHING`;
-    if (product.kind === 'CLUB_PASS') passId = (await grantClubPass(tx, k.userId, sourceId, product.passDays, k.now)).passId;
+    if (product.kind === 'CLUB_PASS')
+      passId = (await grantClubPass(tx, k.userId, sourceId, product.passDays, k.now)).passId;
   }
   await tx`
     INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, credits, item_ids, pass_id, over_limit)
@@ -262,7 +276,11 @@ async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: G
       WHERE user_id = ${k.userId} AND currency = 'gems' AND source_type = 'PASS_DAILY' AND source_id LIKE ${`${g.pass_id}:%`}`;
     const claimed = Number(daily?.total ?? 0);
     if (claimed > 0)
-      await reverseWithDebt(tx, k.userId, 'gems', claimed, { sourceType: 'PASS_REFUND', sourceId, transactionGroup: newId() });
+      await reverseWithDebt(tx, k.userId, 'gems', claimed, {
+        sourceType: 'PASS_REFUND',
+        sourceId,
+        transactionGroup: newId(),
+      });
   }
   await tx`UPDATE economy.store_grants SET reversed_at = ${new Date(k.now)}
            WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;

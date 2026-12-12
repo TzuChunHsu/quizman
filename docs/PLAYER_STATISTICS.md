@@ -60,3 +60,9 @@ release that the player owns; bundles and default items are left out, and items 
 - `GET /v1/me/ranked`: one row per season × answer mode the player has played: rating, peak rating (highest held in
   that season, including the starting rating), W/L/D, win rate (`null` with no decided games), current and best win
   streak (draws and losses break a streak).
+
+## 2026Q4: PURE and revives
+
+A run with any revive (paid or rewarded ad) no longer enters the public classic leaderboard, but it still counts in
+personal history, `player_stats` and achievements exactly as before. Personal best stays split into PURE and
+non-PURE. Ad sessions, supply and daily-plays claims are economy records, not statistics.

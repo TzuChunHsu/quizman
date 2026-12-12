@@ -297,12 +297,10 @@ export const LEGACY_ICON_IDS: Readonly<Record<string, string>> = {
   'sticker-star': 'corgi-coin',
   'exam-100': 'woof-gem',
 };
-export function rebrandResources<
-  T extends { displayNames: Record<string, string>; iconIds: Record<string, string> },
->(r: T): T {
-  const names = Object.fromEntries(
-    Object.entries(r.displayNames).map(([k, v]) => [k, LEGACY_RESOURCE_NAMES[v] ?? v]),
-  );
+export function rebrandResources<T extends { displayNames: Record<string, string>; iconIds: Record<string, string> }>(
+  r: T,
+): T {
+  const names = Object.fromEntries(Object.entries(r.displayNames).map(([k, v]) => [k, LEGACY_RESOURCE_NAMES[v] ?? v]));
   const icons = Object.fromEntries(Object.entries(r.iconIds).map(([k, v]) => [k, LEGACY_ICON_IDS[v] ?? v]));
   return { ...r, displayNames: names, iconIds: icons };
 }
