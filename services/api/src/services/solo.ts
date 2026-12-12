@@ -36,7 +36,7 @@ import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from '.
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
 import { recordStats } from './stats';
-import { prefetchVariants } from './variant-cache';
+import { prefetchVariants, rememberRunVariants } from './variant-cache';
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
@@ -44,7 +44,7 @@ import { hasBlockingLock, lockPlayerActivity } from './activity-lock';
 
 type RunState = 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
 
-interface TopicEngineState {
+export interface TopicEngineState {
   answered: number;
   correct: number;
   questionCount: number;
@@ -80,7 +80,7 @@ export interface RunRow {
   settlement: Record<string, unknown> | null;
 }
 
-interface PlanRow {
+export interface PlanRow {
   run_id: string;
   question_index: number;
   variant_id: string;
@@ -191,9 +191,13 @@ async function insertPlan(
     tx,
     planned.map((q) => q.candidate.variantId),
   );
+  rememberRunVariants(
+    runId,
+    planned.map((q) => q.candidate.variantId),
+  );
 }
 
-function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
+export function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
   return run.mode === 'CLASSIC';
 }
 
@@ -413,7 +417,7 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
   return rewards;
 }
 
-interface Judged {
+export interface Judged {
   correct: boolean;
   kind: 'OPTION' | 'TEXT' | 'PASS' | 'TIMEOUT';
   elapsedMs?: number;

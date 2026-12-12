@@ -14,6 +14,16 @@ import { variantContent } from './variant-cache';
 const releaseConfigCache = new Map<string, GameConfig>();
 
 /** Rules for an in-progress run/match come from ITS release, never the current global config. */
+/** Release ids whose config this isolate has parsed (sent by hot-path reads so the config is returned only on a miss). */
+export function cachedReleaseIds(): string[] {
+  return [...releaseConfigCache.keys()];
+}
+
+/** Cache a release config that arrived inside another query. A published release's config never changes. */
+export function primeReleaseConfig(releaseId: string, config: unknown): void {
+  if (!releaseConfigCache.has(releaseId)) releaseConfigCache.set(releaseId, validateStoredConfig(config));
+}
+
 export async function releaseConfig(sql: AnySql, releaseId: string): Promise<GameConfig> {
   const hit = releaseConfigCache.get(releaseId);
   if (hit) return hit;

@@ -41,6 +41,7 @@ const cache = new Map<string, VariantContent>();
 
 export function clearVariantCache() {
   cache.clear();
+  runHints.clear();
 }
 
 function remember(v: VariantContent) {
@@ -74,11 +75,8 @@ interface Row {
   negatives: string[];
 }
 
-/** Load the variants not yet cached, in one round trip. */
-export async function prefetchVariants(sql: AnySql, variantIds: string[]): Promise<void> {
-  const missing = [...new Set(variantIds)].filter((id) => !cache.has(id));
-  if (!missing.length) return;
-  const rows = await sql<Row[]>`
+/** The select list and joins for one or more variants; append a WHERE on av.variant_id. */
+export const VARIANT_SELECT = (sql: AnySql) => sql`
     SELECT av.variant_id, av.answer_mode, av.canonical_answer, av.normalization_profile, av.category_label,
            av.length_hint_kind, av.length_min, av.length_max,
            pv.prompt_type, pv.prompt_text, pv.instruction_key,
@@ -91,39 +89,71 @@ export async function prefetchVariants(sql: AnySql, variantIds: string[]): Promi
     FROM content.answer_variants av
     JOIN content.prompt_versions pv ON pv.prompt_version_id = av.prompt_version_id
     JOIN content.question_versions qv ON qv.question_version_id = av.question_version_id
-    LEFT JOIN content.media_versions mv ON mv.media_version_id = pv.media_version_id
-    WHERE av.variant_id = ANY(${missing}::uuid[])`;
-  for (const r of rows) {
-    remember({
-      variantId: r.variant_id,
-      answerMode: r.answer_mode,
-      promptType: r.prompt_type,
-      promptText: r.prompt_text,
-      instructionKey: r.instruction_key,
-      categoryLabel: r.category_label,
-      lengthHintKind: r.length_hint_kind,
-      lengthMin: r.length_min,
-      lengthMax: r.length_max,
-      media:
-        r.object_key && r.media_version_id
-          ? {
-              objectKey: r.object_key,
-              width: r.width!,
-              height: r.height!,
-              alt: r.alt,
-              mediaVersionId: r.media_version_id,
-            }
-          : null,
-      options: r.options,
-      canonical: r.canonical_answer,
-      profile: r.normalization_profile,
-      aliases: r.aliases,
-      negatives: r.negatives,
-      explanation: r.explanation,
-      sourceText: r.source_text,
-      sourceUrl: r.source_url,
-    });
-  }
+    LEFT JOIN content.media_versions mv ON mv.media_version_id = pv.media_version_id`;
+
+export type VariantRow = Row;
+
+export function hasVariant(variantId: string): boolean {
+  return cache.has(variantId);
+}
+
+/**
+ * Variant ids this isolate prefetched for a run when it planned them (insertPlan). A hot-path query sends them so the
+ * database returns a planned variant's content inline only when this isolate has not cached it (another isolate
+ * planned the level). Bounded like the cache; losing an entry only costs those bytes inline, never a round trip.
+ */
+const runHints = new Map<string, string[]>();
+const RUN_HINTS_MAX = 2000;
+export function rememberRunVariants(runId: string, variantIds: string[]): void {
+  const prev = runHints.get(runId) ?? [];
+  runHints.delete(runId);
+  runHints.set(runId, [...new Set([...prev, ...variantIds])].slice(-120));
+  while (runHints.size > RUN_HINTS_MAX) runHints.delete(runHints.keys().next().value!);
+}
+/** Cached variant ids of the run (only those still in the cache). */
+export function cachedRunVariants(runId: string): string[] {
+  return (runHints.get(runId) ?? []).filter((id) => cache.has(id));
+}
+
+/** Load the variants not yet cached, in one round trip. */
+export async function prefetchVariants(sql: AnySql, variantIds: string[]): Promise<void> {
+  const missing = [...new Set(variantIds)].filter((id) => !cache.has(id));
+  if (!missing.length) return;
+  const rows = await sql<Row[]>`${VARIANT_SELECT(sql)} WHERE av.variant_id = ANY(${missing}::uuid[])`;
+  rows.forEach(rememberRow);
+}
+
+/** Cache one variant row as returned by VARIANT_SELECT (also used for rows that arrive inside a hot-path query). */
+export function rememberRow(r: Row): void {
+  remember({
+    variantId: r.variant_id,
+    answerMode: r.answer_mode,
+    promptType: r.prompt_type,
+    promptText: r.prompt_text,
+    instructionKey: r.instruction_key,
+    categoryLabel: r.category_label,
+    lengthHintKind: r.length_hint_kind,
+    lengthMin: r.length_min,
+    lengthMax: r.length_max,
+    media:
+      r.object_key && r.media_version_id
+        ? {
+            objectKey: r.object_key,
+            width: r.width!,
+            height: r.height!,
+            alt: r.alt,
+            mediaVersionId: r.media_version_id,
+          }
+        : null,
+    options: r.options,
+    canonical: r.canonical_answer,
+    profile: r.normalization_profile,
+    aliases: r.aliases,
+    negatives: r.negatives,
+    explanation: r.explanation,
+    sourceText: r.source_text,
+    sourceUrl: r.source_url,
+  });
 }
 
 export async function variantContent(sql: AnySql, variantId: string): Promise<VariantContent> {

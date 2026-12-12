@@ -30,7 +30,7 @@ import {
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { requireSession } from '../lib/auth';
-import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
+import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { networkKey, rateLimit } from '../lib/ratelimit';
@@ -58,6 +58,7 @@ import {
 import { equip, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as solo from '../services/solo';
+import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
 import { liveOpsAvailable } from '../services/schema-caps';
 import * as club from '../services/club';
@@ -76,6 +77,13 @@ export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
 export const GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR = 30;
 
 type C = Context<AppEnv>;
+
+/** POST /v1/solo/runs/:runId/next and /answers: the two requests every solo question makes. */
+const HOT_SOLO_PATH = /\/solo\/runs\/[0-9a-fA-F-]{36}\/(next|answers)$/;
+/** How old the cached config may be for the client-version gate on the hot path (kill switches are read fresh). */
+// Every open re-reads the active pointer and kill switches and refreshes this cache, so during play the gate is at most
+// one question old.
+const HOT_CONFIG_MAX_AGE_MS = 60_000;
 
 const AnswerModeQ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 
@@ -122,7 +130,12 @@ export function playerRoutes() {
     const user = await d.auth.verify(h.slice(7));
     if (!user) throw new ApiError('UNAUTHORIZED', 'invalid or expired token');
     const now = d.now();
-    const active = await loadActiveConfig(d.sql, now);
+    const path = new URL(c.req.url).pathname;
+    // Solo open/answer (the per-question hot path) read the active pointer, kill switches and the caller's ban and
+    // deletion state inside their own single read (services/solo-hot.ts), so here they only
+    // need a recent config for the client-version gate and no profile read (docs/PERFORMANCE_BENCHMARK.md §solo v3).
+    const hot = c.req.method === 'POST' && HOT_SOLO_PATH.test(path);
+    const active = await loadActiveConfig(d.sql, now, hot ? { maxAgeMs: HOT_CONFIG_MAX_AGE_MS } : {});
     const protoHeader = c.req.header('X-Protocol');
     // a protocol header that is not a whole number would compare as NaN and slip past the minimum
     if (protoHeader !== undefined && !/^\d{1,6}$/.test(protoHeader))
@@ -132,9 +145,10 @@ export function playerRoutes() {
       c.req.header('X-Client-Version'),
       protoHeader !== undefined ? Number(protoHeader) : undefined,
     );
+    c.set('user', user);
+    if (hot) return next();
     const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
     // reads and account deletion stay available to suspended players; everything else is blocked
-    const path = new URL(c.req.url).pathname;
     if (!(c.req.method === 'GET' || path.endsWith('/me/delete') || path.endsWith('/support')))
       assertActive(profile, now);
     c.set('user', user);
@@ -378,15 +392,21 @@ export function playerRoutes() {
   r.post('/solo/runs/:runId/next', async (c) => {
     const { expectedRevision } = await body(c, RevisionReqZ);
     const ctx = soloCtx(c);
-    assertNotMaintenance((await loadActiveConfig(ctx.sql, ctx.now)).config);
-    return ok(c, await solo.openNext(ctx.sql, ctx, c.get('user').userId, runIdParam(c), expectedRevision));
+    const runId = runIdParam(c);
+    const hot = await soloHot.openNextHot(ctx, c.get('user').userId, runId, expectedRevision);
+    if (hot) return ok(c, hot);
+    // not the common case: the locked path decides (the hot read already checked ban, deletion and maintenance)
+    return ok(c, await solo.openNext(ctx.sql, ctx, c.get('user').userId, runId, expectedRevision));
   });
 
   r.post('/solo/runs/:runId/answers', async (c) => {
     const sub = await body(c, AnswerSubmissionZ);
     const ctx = soloCtx(c);
-    await rateLimit(ctx.sql, c.get('user').userId, 'answer', 120, 60_000, ctx.now);
-    return ok(c, await solo.submitAnswer(ctx.sql, ctx, c.get('user').userId, runIdParam(c), sub));
+    const runId = runIdParam(c);
+    // the hot read counts the answer limiter (120 per minute per player) and checks ban and deletion first
+    const hot = await soloHot.submitAnswerHot(ctx, c.get('user').userId, runId, sub);
+    if (hot) return ok(c, hot);
+    return ok(c, await solo.submitAnswer(ctx.sql, ctx, c.get('user').userId, runId, sub));
   });
 
   r.post('/solo/runs/:runId/revive', async (c) => {

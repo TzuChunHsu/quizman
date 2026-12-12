@@ -18,6 +18,10 @@ export interface WireCounters {
   connections: number;
   /** first 160 characters of each statement, only while `capture` is on */
   log: string[];
+  /** bytes the server sent for each log entry, in the same order */
+  logBytes: number[];
+  /** bytes the server sent per message type (T RowDescription, D DataRow, C CommandComplete, ...) */
+  byType: Record<string, number>;
 }
 
 export interface WireProxy {
@@ -46,6 +50,8 @@ export async function startWireProxy(opts: {
     bytesToServer: 0,
     connections: 0,
     log: [],
+    logBytes: [],
+    byType: {},
   };
   let capturing = false;
   const sockets = new Set<net.Socket>();
@@ -56,6 +62,8 @@ export async function startWireProxy(opts: {
     sockets.add(upstream);
     let startup = true;
     let buf = Buffer.alloc(0);
+    // log entries waiting for their answer on this connection (answers come back in order, each ends with 'Z')
+    const pending: number[] = [];
     client.on('data', (chunk: Buffer) => {
       counters.bytesToServer += chunk.length;
       buf = Buffer.concat([buf, chunk]);
@@ -79,14 +87,38 @@ export async function startWireProxy(opts: {
         if (capturing && (type === 'P' || type === 'Q')) {
           const body = buf.subarray(5, len + 1).toString('utf8');
           const text = type === 'P' ? body.slice(body.indexOf('\0') + 1) : body;
+          pending.push(counters.log.length);
           counters.log.push(text.replace(/\s+/g, ' ').slice(0, 160));
+          counters.logBytes.push(0);
         }
         buf = buf.subarray(len + 1);
       }
       upstream.write(chunk);
     });
+    let sbuf = Buffer.alloc(0);
+    let sstartup = true;
     upstream.on('data', (chunk: Buffer) => {
       counters.bytesFromServer += chunk.length;
+      // per message type byte counts (T = RowDescription, D = DataRow, ...) for the benchmark's breakdown
+      sbuf = Buffer.concat([sbuf, chunk]);
+      for (;;) {
+        if (sstartup && sbuf.length >= 1 && (sbuf[0] === 0x53 || sbuf[0] === 0x4e) && sbuf.length === 1) {
+          sbuf = Buffer.alloc(0); // SSL/GSS answer byte
+          break;
+        }
+        if (sbuf.length < 5) break;
+        const t = String.fromCharCode(sbuf[0]!);
+        const l = sbuf.readInt32BE(1);
+        if (sbuf.length < l + 1) break;
+        sstartup = false;
+        counters.byType[t] = (counters.byType[t] ?? 0) + l + 1;
+        if (capturing && pending.length) {
+          const i = pending[0]!;
+          if (i < counters.logBytes.length) counters.logBytes[i]! += l + 1;
+          if (t === 'Z') pending.shift();
+        }
+        sbuf = sbuf.subarray(l + 1);
+      }
       if (opts.rttMs) setTimeout(() => client.write(chunk), opts.rttMs);
       else client.write(chunk);
     });
@@ -112,12 +144,19 @@ export async function startWireProxy(opts: {
       counters.bytesFromServer = 0;
       counters.bytesToServer = 0;
       counters.log = [];
+      counters.logBytes = [];
+      counters.byType = {};
     },
     capture(on: boolean) {
       capturing = on;
     },
     snapshot() {
-      return { ...counters, log: [...counters.log] };
+      return {
+        ...counters,
+        log: counters.log.map((l, i) => `[${counters.logBytes[i] ?? 0} B] ${l}`),
+        logBytes: [...counters.logBytes],
+        byType: { ...counters.byType },
+      };
     },
     close: () =>
       new Promise<void>((resolve) => {

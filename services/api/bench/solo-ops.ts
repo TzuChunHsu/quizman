@@ -77,7 +77,7 @@ async function main() {
     const r = await fn();
     const w = proxy.snapshot();
     samples.push({ op, ms: performance.now() - s, w });
-    if (process.env.BENCH_TRACE && !traces[op]) traces[op] = w.log;
+    if (process.env.BENCH_TRACE && !traces[`${op}#${w.roundTrips}`]) traces[`${op}#${w.roundTrips}`] = w.log;
     return r;
   }
 
@@ -146,6 +146,24 @@ async function main() {
     return a[Math.min(a.length - 1, Math.floor((p / 100) * a.length))]!;
   };
   const avg = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length;
+  // the most frequent round-trip count and what those requests cost (the hot path for openNext/submitAnswer)
+  const commonCase = (xs: Sample[]) => {
+    const counts = new Map<number, number>();
+    for (const x of xs) counts.set(x.w.roundTrips, (counts.get(x.w.roundTrips) ?? 0) + 1);
+    const [rt, n] = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+    const ys = xs.filter((x) => x.w.roundTrips === rt);
+    return {
+      roundTrips: rt,
+      share: +(n / xs.length).toFixed(2),
+      kbFromDbAvg: +(avg(ys.map((y) => y.w.bytesFromServer)) / 1024).toFixed(2),
+      bytesByTypeAvg: Object.fromEntries(
+        [...new Set(ys.flatMap((y) => Object.keys(y.w.byType)))].map((t) => [
+          t,
+          Math.round(avg(ys.map((y) => y.w.byType[t] ?? 0))),
+        ]),
+      ),
+    };
+  };
   const table = [...byOp].map(([op, xs]) => ({
     op,
     n: xs.length,
@@ -154,6 +172,18 @@ async function main() {
     statementsAvg: +avg(xs.map((x) => x.w.statements)).toFixed(1),
     kbFromDbAvg: +(avg(xs.map((x) => x.w.bytesFromServer)) / 1024).toFixed(2),
     kbFromDbMax: +(Math.max(...xs.map((x) => x.w.bytesFromServer)) / 1024).toFixed(2),
+    bytesByTypeAvg: Object.fromEntries(
+      [...new Set(xs.flatMap((x) => Object.keys(x.w.byType)))].map((t) => [
+        t,
+        Math.round(avg(xs.map((x) => x.w.byType[t] ?? 0))),
+      ]),
+    ),
+    roundTripsHistogram: Object.fromEntries(
+      [...new Set(xs.map((x) => x.w.roundTrips))]
+        .sort((a, b) => a - b)
+        .map((n) => [n, xs.filter((x) => x.w.roundTrips === n).length]),
+    ),
+    commonCase: commonCase(xs),
     msP50: +pct(
       xs.map((x) => x.ms),
       50,
