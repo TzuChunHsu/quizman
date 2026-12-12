@@ -21,7 +21,7 @@ import { stopReport } from './lifecycle';
 
 export interface ContainerLike {
   readonly running: boolean;
-  start(options?: { enableInternet?: boolean; env?: Record<string, string> }): void;
+  start(options?: { enableInternet?: boolean; env?: Record<string, string>; entrypoint?: string[] }): void;
   monitor(): Promise<void>;
   setInactivityTimeout(durationMs: number): Promise<void>;
   destroy(error?: unknown): Promise<void>;
@@ -63,7 +63,19 @@ export interface StarterDeps {
    * the setting changes, and a container started anyway only costs money and says less.
    */
   precheck?: () => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Command for start() in place of the image's entrypoint (the boot supervisor, container/boot.cjs). */
+  entrypoint?: string[];
+  /**
+   * Reads what the container itself reports while it boots (the boot supervisor's report). Polled in the background
+   * from start() until Directus answers; when it says the boot failed, the start counts as failed with that reason at
+   * once and the container is stopped, so the real error is kept even when no browser is waiting.
+   */
+  inspect?: () => Promise<BootInspection | null>;
+  /** How often inspect() is polled while booting. */
+  inspectEveryMs?: number;
 }
+
+export type BootInspection = { failed: true; reason: string } | { failed: false };
 
 export interface FailedRecord {
   at: number;
@@ -119,10 +131,10 @@ export function startBackoffMs(failures: number): number {
 }
 
 /** Error name and message for a log line, with every secret value replaced and the text cut to 200 characters. */
-export function safeError(e: unknown, secrets: string[] = []): string {
+export function safeError(e: unknown, secrets: string[] = [], max = 200): string {
   let text = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   for (const s of secrets) if (s && s.length >= 4) text = text.split(s).join('[redacted]');
-  return text.length > 200 ? `${text.slice(0, 200)}…` : text;
+  return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 export class ContainerStarter {
@@ -238,7 +250,12 @@ export class ContainerStarter {
     if (this.d.diagnose) this.d.waitUntil(this.d.diagnose().catch(() => undefined));
     try {
       // check and start in one synchronous step: start() sets running at once, and throws if it is already set
-      if (!c.running) c.start({ enableInternet: true, env: this.d.startEnv() });
+      if (!c.running)
+        c.start({
+          enableInternet: true,
+          env: this.d.startEnv(),
+          ...(this.d.entrypoint ? { entrypoint: this.d.entrypoint } : {}),
+        });
     } catch (e) {
       if (c.running) {
         // cannot happen while all starts go through this object; logged so the logs show it if it ever does
@@ -261,8 +278,36 @@ export class ContainerStarter {
       deadlineSeconds: Math.round(this.deadlineMs() / 1000),
     });
     this.watch(gen);
+    if (this.d.inspect) this.d.waitUntil(this.watchBoot(gen, this.d.inspect));
     await this.applyIdleTimeout();
     return true;
+  }
+
+  /** Polls the container's own boot report until Directus answers, the container stops or the report says failed. */
+  private async watchBoot(gen: number, inspect: () => Promise<BootInspection | null>): Promise<void> {
+    const c = this.d.container;
+    while (gen === this.generation && c.running && this.readySince === null && this.failedGen !== gen) {
+      let r: BootInspection | null = null;
+      try {
+        r = await inspect();
+      } catch (e) {
+        this.d.log({ event: 'cms_boot_report_unreadable', error: this.safe(e) });
+      }
+      if (gen !== this.generation || this.readySince !== null) return;
+      if (r?.failed) {
+        // the container's sentence runs longer than an error line, so it gets more room; secrets come out either way
+        const reason = safeError(r.reason, this.d.secrets?.() ?? [], 600);
+        this.d.log({ event: 'cms_boot_failed', reason });
+        this.markFailed(gen, reason);
+        try {
+          await c.destroy(new Error('the boot report says the boot failed'));
+        } catch (e) {
+          this.d.log({ event: 'cms_container_destroy_failed', error: this.safe(e) });
+        }
+        return;
+      }
+      await this.sleep(this.d.inspectEveryMs ?? 3_000);
+    }
   }
 
   private async applyIdleTimeout(): Promise<void> {
@@ -296,6 +341,7 @@ export class ContainerStarter {
       return;
     }
     const ran = now - (this.startedAt ?? now);
+    if (this.failedGen === gen) return; // already counted, with the container's own reason
     if (err !== undefined || ran < this.d.idleMinutes * 60_000) {
       const why = err ?? 'exited without an error';
       this.markFailed(gen, `container stopped after ${Math.round(ran / 1000)} s before Directus answered: ${why}`);

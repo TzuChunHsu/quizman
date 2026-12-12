@@ -13,6 +13,9 @@ export class FakeContainer implements ContainerLike {
   running = false;
   startCalls = 0;
   envs: Record<string, string>[] = [];
+  entrypoints: (string[] | undefined)[] = [];
+  /** What the boot supervisor serves on port 8056 (container/boot.cjs); null means nothing listens there yet. */
+  report: unknown = null;
   timeouts: number[] = [];
   pings = 0;
   forwarded: string[] = [];
@@ -27,7 +30,7 @@ export class FakeContainer implements ContainerLike {
     public bootMs = 0,
   ) {}
 
-  start(options?: { enableInternet?: boolean; env?: Record<string, string> }): void {
+  start(options?: { enableInternet?: boolean; env?: Record<string, string>; entrypoint?: string[] }): void {
     if (this.running) throw new Error(ALREADY_RUNNING);
     if (this.throwOnStart) {
       const e = this.throwOnStart;
@@ -36,6 +39,7 @@ export class FakeContainer implements ContainerLike {
     }
     this.startCalls += 1;
     this.envs.push(options?.env ?? {});
+    this.entrypoints.push(options?.entrypoint);
     this.running = true;
     this.readyAt = this.now() + this.bootMs;
     this.stopped = new Promise<void>((resolve, reject) => {
@@ -59,6 +63,7 @@ export class FakeContainer implements ContainerLike {
     this.start();
     this.startCalls = 0;
     this.envs = [];
+    this.entrypoints = [];
   }
 
   destroyCalls = 0;
@@ -83,6 +88,14 @@ export class FakeContainer implements ContainerLike {
   }
 
   getTcpPort(port: number) {
+    if (port === 8056)
+      return {
+        fetch: async (): Promise<Response> => {
+          await tick();
+          if (!this.running || this.report === null) throw new TypeError('Network connection lost.');
+          return Response.json(this.report);
+        },
+      };
     if (port !== 8055) throw new Error(`unexpected port ${port}`);
     return {
       fetch: async (input: string | Request): Promise<Response> => {

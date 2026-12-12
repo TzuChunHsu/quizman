@@ -23,6 +23,8 @@ interface SetupOptions {
   store?: FailedStore;
   fingerprint?: string;
   precheck?: StarterDeps['precheck'];
+  inspect?: StarterDeps['inspect'];
+  entrypoint?: string[];
 }
 
 /** ctx.storage for the FAILED record, shared between "instances" of the Durable Object in a test. */
@@ -70,6 +72,9 @@ function setup(opts: SetupOptions = {}) {
     fingerprint: async () => opts.fingerprint ?? 'settings-v1',
     diagnose: async () => void (diagnoses += 1),
     precheck: opts.precheck,
+    inspect: opts.inspect,
+    inspectEveryMs: 1_000,
+    entrypoint: opts.entrypoint,
   };
   const starter = new ContainerStarter(deps);
   const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -404,5 +409,58 @@ describe('the check before a start (2026-12-11 23:42 report: exit code 1 after 1
     expect(s.container.startCalls).toBe(1);
     const err = s.logs.find((l) => l.event === 'cms_precheck_error');
     expect(err?.error).toBe('Error: network down [redacted]');
+  });
+});
+
+describe("the container's own boot report (2026-12-12 00:28 RCA: 0 tables, exit code 1)", () => {
+  it('starts with the given entrypoint', async () => {
+    const s = setup({ entrypoint: ['node', '-e', 'boot'] });
+    await s.starter.ensureReady();
+    expect(s.container.entrypoints).toEqual([['node', '-e', 'boot']]);
+  });
+
+  it("stops the container once the report says the boot failed, and keeps the container's reason", async () => {
+    let reads = 0;
+    const s = setup({
+      bootMs: 600_000,
+      readyWaitMs: 2_000,
+      inspect: async () => {
+        reads += 1;
+        return reads < 3 ? { failed: false } : { failed: true, reason: `cms_db_auth 28P01 for ${DB_PASSWORD}` };
+      },
+    });
+    await s.starter.ensureReady();
+    for (let i = 0; i < 20 && s.container.running; i++) await s.flush();
+    expect(s.container.running).toBe(false);
+    expect(s.container.destroyCalls).toBe(1);
+    const r = await s.starter.ensureReady();
+    expect(r.ready).toBe(false);
+    if (!r.ready) expect(r.lastError).toBe('cms_db_auth 28P01 for [redacted]');
+    expect(s.events()).toContain('cms_boot_failed');
+    expect(JSON.stringify(s.logs)).not.toContain(DB_PASSWORD);
+  });
+
+  it('stops reading the report once Directus answers', async () => {
+    let reads = 0;
+    const s = setup({
+      bootMs: 1_500,
+      inspect: async () => (reads++, { failed: false }),
+    });
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+    const after = reads;
+    for (let i = 0; i < 10; i++) await s.flush();
+    expect(reads).toBe(after);
+    expect(s.container.destroyCalls).toBe(0);
+  });
+
+  it('carries on when the report cannot be read', async () => {
+    const s = setup({
+      bootMs: 1_500,
+      inspect: async () => {
+        throw new Error('port 8056 refused');
+      },
+    });
+    expect((await s.starter.ensureReady()).ready).toBe(true);
+    expect(s.container.destroyCalls).toBe(0);
   });
 });

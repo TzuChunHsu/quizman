@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { directusEnv, missingSettings, normalizePem, type CmsEnv } from '../src/directus-env';
 
 const long = (c: string) => c.repeat(40);
+const CA = `-----BEGIN CERTIFICATE-----\n${'QUJD'.repeat(16)}\n-----END CERTIFICATE-----\n`;
 const base: CmsEnv = {
   PUBLIC_URL: 'https://quizman-cms.example.workers.dev',
   R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
@@ -17,6 +18,7 @@ const base: CmsEnv = {
   CMS_R2_SECRET_ACCESS_KEY: 'r2-secret',
   KA_PUBLISH_SIGNING_SECRET: long('p'),
   DIRECTUS_LICENSE_KEY: 'licence-key',
+  CMS_DB_SSL_CA: CA,
 };
 
 describe('Directus container environment', () => {
@@ -30,7 +32,8 @@ describe('Directus container environment', () => {
       STORAGE_R2_ENDPOINT: 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com',
       EXTENSIONS_LOCATION: 'r2',
       KA_PUBLISH_REQUIRED_APPROVALS: '1',
-      DB_SSL__REJECT_UNAUTHORIZED: 'false',
+      DB_SSL__CA: CA,
+      DB_SSL__REJECT_UNAUTHORIZED: 'true',
       LICENSE_KEY: 'licence-key',
     });
     expect(e).not.toHaveProperty('ADMIN_PASSWORD');
@@ -53,10 +56,14 @@ describe('Directus container environment', () => {
     expect(directusEnv({ ...base, KA_ACCESS_REPAIR: 'all' }).KA_ACCESS_REPAIR).toBe('all');
   });
 
-  it('verifies the database certificate when the CA is provided', () => {
-    const e = directusEnv({ ...base, CMS_DB_SSL_CA: '-----BEGIN CERTIFICATE-----' });
-    expect(e.DB_SSL__REJECT_UNAUTHORIZED).toBe('true');
-    expect(e.DB_SSL__CA).toBe('-----BEGIN CERTIFICATE-----');
+  it('always verifies the database certificate, and does not start without a usable CA', () => {
+    expect(directusEnv(base).DB_SSL__REJECT_UNAUTHORIZED).toBe('true');
+    expect(missingSettings({ ...base, CMS_DB_SSL_CA: undefined })).toEqual(['CMS_DB_SSL_CA']);
+    expect(() => directusEnv({ ...base, CMS_DB_SSL_CA: '' })).toThrow(/CMS_DB_SSL_CA/);
+    expect(missingSettings({ ...base, CMS_DB_SSL_CA: '-----BEGIN CERTIFICATE-----' })[0]).toMatch(
+      /^CMS_DB_SSL_CA \(no PEM certificate/,
+    );
+    expect(missingSettings({ ...base, CMS_DB_SSL_CA: 'sb_secret_not_a_certificate' })[0]).toMatch(/^CMS_DB_SSL_CA \(/);
   });
 
   it('passes only the listed settings, never other Worker secrets', () => {

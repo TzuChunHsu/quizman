@@ -38,4 +38,9 @@ export default tseslint.config(
     files: ['**/*.test.ts', '**/test/**/*.ts', '**/simulate*.ts', 'tests/**'],
     rules: { 'no-restricted-properties': 'off', '@typescript-eslint/no-explicit-any': 'off' },
   },
+  {
+    // runs inside the Directus image as `node -e`, which is CommonJS: require() is the only way to load modules there
+    files: ['services/cms/container/**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 );

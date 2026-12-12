@@ -1,10 +1,13 @@
 /**
- * Checks, before a start, that R2 accepts the S3 key the container will use (CMS_R2_ACCESS_KEY_ID and
- * CMS_R2_SECRET_ACCESS_KEY). On a database Directus has already installed, the image's bootstrap reads the
- * extensions from R2 first and exits with code 1 if R2 refuses the key ("Failed to sync extensions",
- * SignatureDoesNotMatch; reproduced on the 12.7.0 image). The Worker's own R2 binding works whatever that key is, so
- * only a request signed with the same key shows it. The request is one ListObjectsV2 of at most one key under
- * extensions/, signed with AWS Signature Version 4 like the S3 client in Directus.
+ * Checks, at each start, what R2 lets the container's own S3 key do (CMS_R2_ACCESS_KEY_ID and
+ * CMS_R2_SECRET_ACCESS_KEY): list the extensions, then put, read back and delete one throwaway object under
+ * .quizman-preflight/. The Worker's R2 binding is a separate permission and works whatever that key is, so only
+ * requests signed with the same key show it. Directus needs all four: it lists and reads extensions/ before it listens
+ * (on an installed database a refusal ends the container with code 1, reproduced on the 12.7.0 image) and writes and
+ * deletes uploads. Requests are signed with AWS Signature Version 4 like the S3 client in Directus.
+ *
+ * The answer keeps three verdicts apart: accepted (all four succeeded), rejected (R2 refused one with an error that
+ * means the key, secret or bucket permission is wrong) and inconclusive (anything else: the key is not known to work).
  */
 
 const enc = new TextEncoder();
@@ -70,7 +73,7 @@ export async function signV4(i: SignInput): Promise<Record<string, string>> {
   };
 }
 
-/** S3 error codes that mean the key, its secret or its bucket permission is wrong: starting Directus cannot help. */
+/** S3 error codes that mean the key, its secret or its bucket permission is wrong. */
 const REJECTED = new Set([
   'InvalidAccessKeyId',
   'SignatureDoesNotMatch',
@@ -80,10 +83,23 @@ const REJECTED = new Set([
   'InvalidToken',
 ]);
 
+export type R2Op = 'list' | 'put' | 'get' | 'delete';
+
+export interface R2OpResult {
+  op: R2Op;
+  ok: boolean;
+  status: number | null;
+  /** The S3 error code, "HTTP n", "body differs" or the network error, when not ok. */
+  code?: string;
+  ms: number;
+}
+
 export type R2KeyCheck =
-  | { verdict: 'accepted'; status: number; ms: number }
-  | { verdict: 'rejected'; status: number; code: string; ms: number }
-  | { verdict: 'inconclusive'; status: number | null; detail: string; ms: number };
+  | { verdict: 'accepted'; ops: R2OpResult[]; ms: number }
+  | { verdict: 'rejected'; op: R2Op; status: number; code: string; ops: R2OpResult[]; ms: number }
+  | { verdict: 'inconclusive'; op: R2Op; status: number | null; detail: string; ops: R2OpResult[]; ms: number };
+
+export const PREFLIGHT_PREFIX = '.quizman-preflight/';
 
 export async function checkR2Key(
   opts: { accountId: string; bucket: string; accessKeyId: string; secretAccessKey: string },
@@ -92,39 +108,72 @@ export async function checkR2Key(
   timeoutMs = 5_000,
 ): Promise<R2KeyCheck> {
   const begun = Date.now();
-  const url = new URL(`https://${opts.accountId}.r2.cloudflarestorage.com/${opts.bucket}`);
-  url.searchParams.set('list-type', '2');
-  url.searchParams.set('max-keys', '1');
-  url.searchParams.set('prefix', 'extensions/');
-  const amzDate = now()
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace(/\.\d{3}/, '');
-  try {
-    const headers = await signV4({
-      method: 'GET',
-      url,
-      region: 'auto',
-      service: 's3',
-      accessKeyId: opts.accessKeyId,
-      secretAccessKey: opts.secretAccessKey,
-      amzDate,
-    });
-    delete headers.host;
-    const r = await fetcher(url.toString(), { headers, signal: AbortSignal.timeout(timeoutMs) });
-    const body = await r.text();
-    const ms = Date.now() - begun;
-    if (r.ok) return { verdict: 'accepted', status: r.status, ms };
-    const code = /<Code>([^<]{1,64})<\/Code>/.exec(body)?.[1] ?? '';
-    if (REJECTED.has(code) || r.status === 401)
-      return { verdict: 'rejected', status: r.status, code: code || 'HTTP 401', ms };
-    return { verdict: 'inconclusive', status: r.status, detail: code || `HTTP ${r.status}`, ms };
-  } catch (e) {
-    return {
-      verdict: 'inconclusive',
-      status: null,
-      detail: e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : 'error',
-      ms: Date.now() - begun,
-    };
+  const base = `https://${opts.accountId}.r2.cloudflarestorage.com/${opts.bucket}`;
+  const objectKey = `${PREFLIGHT_PREFIX}${now().getTime()}-${crypto.randomUUID()}.txt`;
+  const content = `quizman cms preflight ${objectKey}`;
+  const ops: R2OpResult[] = [];
+
+  const call = async (op: R2Op, method: string, url: URL, payload = ''): Promise<string | null> => {
+    const t = Date.now();
+    const amzDate = now()
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}/, '');
+    try {
+      const headers = await signV4({
+        method,
+        url,
+        region: 'auto',
+        service: 's3',
+        accessKeyId: opts.accessKeyId,
+        secretAccessKey: opts.secretAccessKey,
+        amzDate,
+        payloadHash: await sha256(payload),
+        headers: payload ? { 'content-type': 'text/plain' } : undefined,
+      });
+      delete headers.host;
+      const r = await fetcher(url.toString(), {
+        method,
+        headers,
+        body: payload || undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await r.text();
+      if (r.ok) {
+        ops.push({ op, ok: true, status: r.status, ms: Date.now() - t });
+        return text;
+      }
+      const code = /<Code>([^<]{1,64})<\/Code>/.exec(text)?.[1] || `HTTP ${r.status}`;
+      ops.push({ op, ok: false, status: r.status, code, ms: Date.now() - t });
+      return null;
+    } catch (e) {
+      const code = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : 'error';
+      ops.push({ op, ok: false, status: null, code, ms: Date.now() - t });
+      return null;
+    }
+  };
+
+  const list = new URL(base);
+  list.searchParams.set('list-type', '2');
+  list.searchParams.set('max-keys', '1');
+  list.searchParams.set('prefix', 'extensions/');
+  const object = new URL(`${base}/${objectKey}`);
+  let wrote = false;
+  if ((await call('list', 'GET', list)) !== null && (await call('put', 'PUT', object, content)) !== null) {
+    wrote = true;
+    const read = await call('get', 'GET', object);
+    if (read !== null && read !== content) {
+      const last = ops[ops.length - 1];
+      if (last) Object.assign(last, { ok: false, code: 'body differs' });
+    }
   }
+  // the throwaway object never stays, even when the read failed
+  if (wrote) await call('delete', 'DELETE', object);
+
+  const ms = Date.now() - begun;
+  const bad = ops.find((o) => !o.ok);
+  if (!bad) return { verdict: 'accepted', ops, ms };
+  if (bad.status !== null && (REJECTED.has(bad.code ?? '') || bad.status === 401))
+    return { verdict: 'rejected', op: bad.op, status: bad.status, code: bad.code ?? `HTTP ${bad.status}`, ops, ms };
+  return { verdict: 'inconclusive', op: bad.op, status: bad.status, detail: bad.code ?? 'error', ops, ms };
 }

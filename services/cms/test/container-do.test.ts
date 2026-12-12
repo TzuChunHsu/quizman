@@ -16,6 +16,7 @@ function env(extra: Partial<Env> = {}): Env {
     DIRECTUS_KEY: 'k'.repeat(48),
     DIRECTUS_SECRET: 's'.repeat(48),
     CMS_DB_PASSWORD: 'p'.repeat(48),
+    CMS_DB_SSL_CA: `-----BEGIN CERTIFICATE-----\n${'QUJD'.repeat(16)}\n-----END CERTIFICATE-----\n`,
     CMS_R2_ACCESS_KEY_ID: 'r'.repeat(32),
     CMS_R2_SECRET_ACCESS_KEY: 'x'.repeat(64),
     KA_PUBLISH_SIGNING_SECRET: 'h'.repeat(48),
@@ -207,6 +208,8 @@ describe('CMS after repeated failed starts', () => {
   });
 
   it('logs the database, R2 and licence checks at each start without a secret', async () => {
+    await settle(); // a check left running by the test before can still finish under load
+    fetched.length = 0;
     const container = new FakeContainer(Date.now);
     const d = durableObject(
       container,
@@ -256,7 +259,9 @@ describe('CMS Worker entry', () => {
 describe('CMS with an R2 key that R2 refuses', () => {
   const denied = `<?xml version="1.0" encoding="UTF-8"?><Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match the signature you provided.</Message></Error>`;
 
-  it('does not start the container and says which secret to fix, without the key', async () => {
+  // On an empty database Directus installs before it reads R2 (see docs/CMS_RUNTIME_ROOT_CAUSE.md, Case D), so a
+  // refused key is reported, never a reason to keep the container from starting.
+  it('still starts the container, and stores and logs the refusal without the key', async () => {
     vi.stubGlobal('fetch', async (input: string) => {
       fetched.push(String(input));
       return String(input).includes('r2.cloudflarestorage.com')
@@ -266,40 +271,133 @@ describe('CMS with an R2 key that R2 refuses', () => {
     const container = new FakeContainer(Date.now);
     const storage = memoryStorage();
     const d = durableObject(container, env(), storage);
-    const r = await d.fetch(page());
-    expect(r.status).toBe(503);
-    expect(r.headers.get('retry-after')).toBeNull();
-    const html = await r.text();
-    expect(html).toContain('R2 拒絕容器使用的 S3 金鑰（SignatureDoesNotMatch，HTTP 403）');
-    expect(html).toContain('CMS_R2_SECRET_ACCESS_KEY');
-    expect(html).toContain('<form method="post" action="/__cms/retry">');
-    expect(container.startCalls).toBe(0);
+    expect((await d.fetch(page())).status).toBe(200);
     await settle();
-    expect(storage.map.get('cms_failed')).toMatchObject({ fingerprint: await settingsFingerprint(env()) });
+    expect(container.startCalls).toBe(1);
+    const stored = { verdict: 'rejected', op: 'list', status: 403, code: 'SignatureDoesNotMatch' };
+    expect(storage.map.get('cms_r2_check')).toMatchObject(stored);
+    const json = await (await d.fetch(page('/__cms/boot-report'))).json();
+    expect(json).toMatchObject({ r2Check: stored });
     const lines = logged.map((l) => JSON.parse(l) as Record<string, unknown>);
-    expect(lines.find((l) => l.event === 'cms_preflight_r2_key')).toMatchObject({
-      verdict: 'rejected',
-      status: 403,
-      code: 'SignatureDoesNotMatch',
-    });
-    for (const secret of secretValues(env())) expect(logged.join('\n')).not.toContain(secret);
+    expect(lines.find((l) => l.event === 'cms_preflight_r2_key')).toMatchObject({ verdict: 'rejected' });
+    for (const secret of secretValues(env())) {
+      expect(logged.join('\n')).not.toContain(secret);
+      expect(JSON.stringify(json)).not.toContain(secret);
+    }
+  });
+});
+
+const goodStages = [
+  { stage: 'cms_db_ca', status: 'pass', certificates: 1 },
+  { stage: 'cms_db_dns', status: 'pass', addresses: 1 },
+  { stage: 'cms_db_tcp', status: 'pass' },
+  { stage: 'cms_db_tls', status: 'pass', authorized: true },
+];
+
+function bootReport(over: Record<string, unknown> = {}) {
+  return {
+    version: 1,
+    bootId: 'boot-1',
+    startedAt: '2026-12-12T00:00:00.000Z',
+    state: 'checking',
+    phase: 'cms_db_auth',
+    stages: goodStages,
+    bootstrap: { phase: null, exitCode: null, signal: null, seconds: null, error: null, errorCode: null, lines: [] },
+    directusTables: null,
+    ...over,
+  };
+}
+
+describe('CMS boot report', () => {
+  it('starts the container through the boot supervisor', async () => {
+    const container = new FakeContainer(Date.now);
+    await durableObject(container, env()).fetch(page());
+    const ep = container.entrypoints[0];
+    expect(ep?.slice(0, 2)).toEqual(['node', '-e']);
+    expect(ep?.[2]).toContain('/report');
+    expect(ep?.[2]).toContain('cli.js');
   });
 
-  it('starts after the R2 secrets change', async () => {
-    let refuse = true;
+  it("turns a failed boot into a stopped container with the container's own reason, and no secret", async () => {
     vi.stubGlobal('fetch', async (input: string) =>
-      refuse && String(input).includes('r2.cloudflarestorage.com')
-        ? new Response(denied, { status: 403 })
-        : new Response('<ListBucketResult/>', { status: 200 }),
+      String(input).includes('r2.cloudflarestorage.com')
+        ? new Response('<Error><Code>InvalidAccessKeyId</Code></Error>', { status: 403 })
+        : new Response(null, { status: 200 }),
     );
+    const container = new FakeContainer(Date.now, 60_000);
+    const pass = env().CMS_DB_PASSWORD;
+    container.report = bootReport({
+      state: 'failed',
+      phase: 'bootstrap',
+      stages: [
+        ...goodStages,
+        { stage: 'cms_db_auth', status: 'fail', code: '28P01', message: `password authentication failed (${pass})` },
+        { stage: 'cms_bootstrap', status: 'fail', code: '28P01' },
+      ],
+      bootstrap: {
+        phase: 'cli_init',
+        exitCode: 1,
+        signal: null,
+        seconds: 21.7,
+        error: 'error: password authentication failed for user "postgres"',
+        errorCode: '28P01',
+        lines: ['[redacted]', 'error: password authentication failed for user "postgres"'],
+      },
+      directusTables: 0,
+    });
     const storage = memoryStorage();
-    await durableObject(new FakeContainer(Date.now), env(), storage).fetch(page());
+    const d = durableObject(container, env(), storage);
+    await settle(); // blockConcurrencyWhile(adopt) holds requests back in the runtime; the stub does not
+    await d.fetch(page());
     await settle();
-    refuse = false;
+    expect(container.destroyCalls).toBe(1);
+    expect(container.running).toBe(false);
+    const r = await d.fetch(page());
+    expect(r.status).toBe(503);
+    const html = await r.text();
+    expect(html).toContain('資料庫檢查在「資料庫登入」失敗：28P01');
+    expect(html).toContain('Directus bootstrap 在「載入 CLI');
+    expect(html).toContain('以代碼 1 退出');
+    expect(html).toContain('<td>資料庫登入</td><td>失敗</td><td>28P01</td>');
+    expect(html).toContain('資料庫內 directus_ 資料表 0 張');
+    expect(html).toContain('/__cms/boot-report');
+    expect(html).toContain('R2 金鑰檢查：被拒絕：list InvalidAccessKeyId');
+    const lines = logged.map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(lines.filter((l) => l.event === 'cms_db_auth')).toHaveLength(1);
+    expect(lines.find((l) => l.event === 'cms_db_auth')).toMatchObject({ status: 'fail', code: '28P01' });
+    expect(lines.find((l) => l.event === 'cms_boot_failed')).toBeDefined();
+    const json = (await (await d.fetch(page('/__cms/boot-report'))).json()) as {
+      bootReport: { stages: { stage: string }[]; bootstrap: { exitCode: number } };
+    };
+    expect(json.bootReport.bootstrap.exitCode).toBe(1);
+    expect(json.bootReport.stages.map((s) => s.stage)).toContain('cms_db_auth');
+    for (const secret of secretValues(env())) {
+      expect(logged.join('\n')).not.toContain(secret);
+      expect(html).not.toContain(secret);
+      expect(JSON.stringify(json)).not.toContain(secret);
+    }
+  });
+
+  it('logs each stage of a boot once, however often the report is read', async () => {
     const container = new FakeContainer(Date.now);
-    const fixed = env({ CMS_R2_SECRET_ACCESS_KEY: 'y'.repeat(64) });
-    const r = await durableObject(container, fixed, storage).fetch(page());
-    expect(r.status).toBe(200);
-    expect(container.startCalls).toBe(1);
+    container.report = bootReport({ state: 'running', phase: 'running' });
+    const d = durableObject(container, env());
+    expect((await d.fetch(page())).status).toBe(200);
+    await settle();
+    container.stop(); // sleeps, and the next request starts it again while the same boot report is still served
+    expect((await d.fetch(page())).status).toBe(200);
+    await settle();
+    expect(container.startCalls).toBe(2);
+    expect(container.destroyCalls).toBe(0);
+    const lines = logged.map((l) => JSON.parse(l) as Record<string, unknown>);
+    for (const s of goodStages) expect(lines.filter((l) => l.event === s.stage)).toHaveLength(1);
+  });
+
+  it('answers the report path with nothing stored yet, without starting the container', async () => {
+    const container = new FakeContainer(Date.now);
+    const r = await durableObject(container, env()).fetch(page('/__cms/boot-report'));
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(await r.json()).toEqual({ bootReport: null, r2Check: null });
+    expect(container.startCalls).toBe(0);
   });
 });

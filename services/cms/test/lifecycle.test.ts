@@ -45,6 +45,7 @@ describe('Directus memory on a Basic instance', () => {
       CMS_R2_SECRET_ACCESS_KEY: 'x'.repeat(64),
       KA_PUBLISH_SIGNING_SECRET: 'h'.repeat(48),
       DIRECTUS_LICENSE_KEY: 'licence-key',
+      CMS_DB_SSL_CA: `-----BEGIN CERTIFICATE-----\n${'QUJD'.repeat(16)}\n-----END CERTIFICATE-----\n`,
     });
     expect(env.NODE_OPTIONS).toBe('--max-old-space-size=768');
   });

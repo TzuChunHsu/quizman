@@ -65,6 +65,17 @@ the signed `/internal` API.
   `InvalidAccessKeyId`, `AccessDenied`, `NoSuchBucket`, HTTP 401) makes the CMS FAILED with that reason and no
   container is started; anything else starts as before. `DB_SSL__CA` stays inline: Directus reads `DB_SSL__CA_FILE`
   into the same `ssl.ca`, and the stock image has no file to point it at.
+- Superseded in part on 2026-12-12 (report: empty database, 0 tables, exit code 1 after 10 s; analysis in
+  `docs/CMS_RUNTIME_ROOT_CAUSE.md`). In 12.7.0 the CLI's first database query (`isInstalled`) runs before bootstrap's
+  own retries, and on an empty database Directus does not read R2 until it has installed: a refused R2 key there
+  creates the tables and exits with code 2, so the R2 check no longer stops a start. It now lists, puts, reads back and
+  deletes a throwaway object and reports `accepted`, `rejected` or `inconclusive` on the status page. The container
+  starts through a boot supervisor (`services/cms/container/boot.cjs`, passed as `node -e` in place of the image's
+  entrypoint, so the image is unchanged) that checks the database stage by stage from inside the container (CA, DNS,
+  TCP, TLS with the CA and host name verified, login, a query, the right to create a table), runs bootstrap exactly as
+  the image would with its output kept, and serves a report on an internal port. The Worker reads it, logs each stage,
+  stops the container with the container's own reason when it says the boot failed, and shows it behind Access.
+  `CMS_DB_SSL_CA` is required and certificate verification has no fallback.
 - Directus 12 needs a licence key for this schema (29 collections, field and row permissions). The Owner applies for
   the Open Innovation Grant and sets `DIRECTUS_LICENSE_KEY`; the Worker will not start the container without it
   (DEPENDENCY_REVIEW.md, 2026-12-11).

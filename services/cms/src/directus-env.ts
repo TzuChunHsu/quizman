@@ -44,6 +44,7 @@ const REQUIRED = [
   'DIRECTUS_KEY',
   'DIRECTUS_SECRET',
   'CMS_DB_PASSWORD',
+  'CMS_DB_SSL_CA',
   'CMS_R2_ACCESS_KEY_ID',
   'CMS_R2_SECRET_ACCESS_KEY',
   'KA_PUBLISH_SIGNING_SECRET',
@@ -54,6 +55,10 @@ export function missingSettings(env: CmsEnv): string[] {
   const missing: string[] = REQUIRED.filter((k) => !env[k]);
   for (const k of ['DIRECTUS_KEY', 'DIRECTUS_SECRET', 'KA_PUBLISH_SIGNING_SECRET'] as const)
     if (env[k] && env[k].length < 32) missing.push(`${k} (at least 32 characters)`);
+  if (env.CMS_DB_SSL_CA && normalizePem(env.CMS_DB_SSL_CA).certificates === 0)
+    missing.push(
+      'CMS_DB_SSL_CA (no PEM certificate: paste the Supabase CA, from -----BEGIN CERTIFICATE----- to the END line)',
+    );
   return missing;
 }
 
@@ -105,13 +110,12 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     KA_PUBLISH_REQUIRED_APPROVALS: env.KA_PUBLISH_REQUIRED_APPROVALS || '1',
     KA_ACCESS_REPAIR: env.KA_ACCESS_REPAIR === 'all' ? 'all' : 'invariants',
   };
-  // TLS to Postgres: verified against the Supabase CA when the Owner pastes it, otherwise encrypted but unverified.
-  if (env.CMS_DB_SSL_CA) {
-    out.DB_SSL__CA = normalizePem(env.CMS_DB_SSL_CA).pem;
-    out.DB_SSL__REJECT_UNAUTHORIZED = 'true';
-  } else {
-    out.DB_SSL__REJECT_UNAUTHORIZED = 'false';
-  }
+  // TLS to Postgres, always verified against the Supabase CA (certificate chain and host name). There is no unverified
+  // fallback: without a usable CA the Worker does not start the container (missingSettings). Directus reads
+  // DB_SSL__CA_FILE into this same key (@directus/env resolveFileValue), so the inline PEM is what the official guide's
+  // file form ends up as; both were run on the 12.7.0 image with the same results (docs/CMS_RUNTIME_ROOT_CAUSE.md).
+  out.DB_SSL__CA = normalizePem(e.CMS_DB_SSL_CA).pem;
+  out.DB_SSL__REJECT_UNAUTHORIZED = 'true';
   // Only read by Directus's first start on an empty database, which creates the first administrator. Directus never
   // resets an existing administrator's password from these, so a restart, a wake from sleep or a new image is safe.
   if (env.DIRECTUS_ADMIN_EMAIL && env.DIRECTUS_ADMIN_PASSWORD) {

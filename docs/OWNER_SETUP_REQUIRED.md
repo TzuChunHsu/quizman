@@ -1,6 +1,6 @@
 # Owner 設定指南：QuizMan 主要雲端環境（OWNER ACTION REQUIRED）
 
-更新：2026-12-11，以 GitHub 上最新的 `main` 為準。每一步要開的檔案都在 `main`。
+更新：2026-12-12，以 GitHub 上最新的 `main` 為準。每一步要開的檔案都在 `main`。
 
 這份指南讓 Owner 只用瀏覽器（Supabase、Cloudflare、GitHub、expo.dev 的網頁後台）把 QuizMan 的**主要雲端環境**建起來，
 不需要本機 Windows。開發用 AI 沒有任何 Supabase 或 Cloudflare 權限、沒有付款、沒有部署，也沒有讀過任何 secret。
@@ -241,7 +241,8 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 | 會讓容器很快退出的情況                                                                                    | 資料庫主機錯、連線被拒、TLS 握手沒回應：3 到 33 秒內退出並寫出錯誤；CA 的換行被壓成空格或 `\n`：3 秒退出（`UNABLE_TO_VERIFY_LEAF_SIGNATURE`），已改成自動把 PEM 排回原格式，憑證驗證維持開啟，實測可正常連線                                                                                                                                                                                                                                                                                                                     |
 | 啟動的上限與 FAILED 狀態                                                                                  | 每次啟動最多 8 分鐘（跨所有請求計算），超過就停止容器並記為失敗；連續 3 次失敗進入 FAILED：頁面不再自動重新整理、不再喚醒容器、顯示失敗原因與「重新啟動 CMS」按鈕；改了任何 CMS 設定或 secret 後會自動再試一次                                                                                                                                                                                                                                                                                                                   |
 | 容器約 11 秒後以代碼 1 退出（2026-12-11 23:42 UTC 回報）的實際映像重現                                    | 映像的入口程式先跑 `directus bootstrap`，它失敗時容器以代碼 **1** 退出；Directus 本身啟動後才失敗會由 PM2 重試 3 次再以代碼 **2** 退出。用真正的 12.7.0 映像在本機重現代碼 1，都在 3 到 4 秒（1/4 vCPU 上約 11 秒）：資料庫已安裝時 R2 拒絕 S3 金鑰（`Failed to sync extensions` + `SignatureDoesNotMatch`）、資料庫密碼錯（`password authentication failed`，28P01）、CA 不符（`UNABLE_TO_VERIFY_LEAF_SIGNATURE`）、主機名稱錯（`ENOTFOUND`）。R2 沒回應要 25 秒以上，授權伺服器問題會在 bootstrap 之後才出現，都不是這次的情況 |
-| 啟動前的 R2 金鑰檢查                                                                                      | 已加：Worker 每次啟動容器前，用容器那組 `CMS_R2_ACCESS_KEY_ID`／`CMS_R2_SECRET_ACCESS_KEY` 對 `quizman-cms-media` 實際簽一個列出物件的請求（簽章和映像內的 AWS SDK 算出的一致）。R2 明確拒絕時不啟動容器，直接顯示 FAILED 與要修哪個 secret；R2 沒回應或其他錯誤時照常啟動。金鑰本身不會出現在 Log 或頁面                                                                                                                                                                                                                        |
+| 啟動前的 R2 金鑰檢查                                                                                      | 2026-12-12 改為不擋啟動：Worker 用容器那組 S3 金鑰對 `quizman-cms-media` 依序列出、寫入暫存物件、讀回、刪除，結果分成 `accepted`、`rejected`（寫出哪一步與 R2 的代碼）、`inconclusive`，顯示在啟動頁。空資料庫上 Directus 安裝前不讀 R2，所以不再因此不啟動。金鑰本身不會出現在 Log 或頁面                                                                                                                                                                                                                                       |
+| 空資料庫、0 張表、約 10 秒以代碼 1 退出（2026-12-12 00:03 UTC 回報）                                      | 原因分析見 [CMS_RUNTIME_ROOT_CAUSE.md](CMS_RUNTIME_ROOT_CAUSE.md)。已確認：這個組合只會在 Directus 第一次查詢資料庫（`isInstalled`，在 bootstrap 重試之前）就失敗時出現，R2 金鑰錯在空資料庫上會先建好 33 張表再以代碼 2 退出。雲端是哪一段失敗（DNS、TCP、TLS、登入或連到別的專案）要看新的容器啟動報告：**等你打開 CMS 一次**（C7 第 1 步）                                                                                                                                                                                    |
 
 ## C. CMS（Directus）
 
@@ -318,7 +319,7 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
    | `CMS_R2_SECRET_ACCESS_KEY`  | 第 3 步的 Secret Access Key                                           |
    | `DIRECTUS_ADMIN_EMAIL`      | 你自己的管理員 email（只在第一次啟動使用；登入成功後刪除這個 secret） |
    | `DIRECTUS_ADMIN_PASSWORD`   | 你自己的管理員密碼（同上；Directus 不會在重啟時用它重設密碼）         |
-   | `CMS_DB_SSL_CA`（建議）     | Supabase → Project Settings → Database → SSL 下載的 CA 憑證全文       |
+   | `CMS_DB_SSL_CA`（必要）     | Supabase → Project Settings → Database → SSL 下載的 CA 憑證全文       |
    | `DIRECTUS_LICENSE_KEY`      | C0 的 Directus 授權金鑰（2026-12-11 新增，第十個 secret）             |
 
 5. Cloudflare Access（C3）先做好，記下 Team domain 與 AUD。
@@ -389,19 +390,21 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 
 ### C7. CMS 一直停在啟動頁時要看的紀錄
 
-開發用 AI 沒有 Cloudflare 後台權限，看不到容器的實際輸出。CMS 停在啟動頁超過 8 分鐘，或頁面顯示「CMS 連續啟動失敗」時，請看這三個地方（**不要**把任何密碼、金鑰或憑證內容貼到聊天，只貼事件名稱與錯誤文字）：
+開發用 AI 沒有 Cloudflare 後台權限，看不到容器的實際輸出。CMS 停在啟動頁超過 8 分鐘，或頁面顯示「CMS 連續啟動失敗」時，請看這幾個地方（**不要**把任何密碼、金鑰或憑證內容貼到聊天，只貼事件名稱與錯誤文字）：
 
-1. **Workers & Pages → `quizman-cms` → Deployments**：最新一筆的 commit 要是 main 上最新的版本（包含 `Check the CMS R2 key before starting` 這次修正）。
-2. **Workers & Pages → `quizman-cms` → Observability → Logs**（或 Logs 分頁），時間選問題發生的那段，依序找：
+1. **CMS 的啟動頁本身**（2026-12-12 起）：容器會先逐段檢查資料庫（CA、DNS、TCP、TLS 與憑證驗證、資料庫登入、SELECT 與 schema、建立資料表的權限），再執行 Directus bootstrap，結果以「容器啟動報告」表格顯示在啟動頁，完整 JSON 在 `/__cms/boot-report`（都在 Access 後面，已移除秘密）。把第一個「失敗」那一行，以及「Directus bootstrap」那一行貼到聊天就夠了。Workers Logs 裡每個階段也各有一行，事件名稱就是 `cms_db_dns`、`cms_db_tls`、`cms_db_auth` 這些。
+   - `CMS_DB_SSL_CA` 現在是必要的：沒設或不是 PEM 憑證時，CMS 會直接回「CMS settings missing: CMS_DB_SSL_CA …」，不會啟動容器。
+2. **Workers & Pages → `quizman-cms` → Deployments**：最新一筆的 commit 要是 main 上最新的版本（包含 `Report why the CMS container stops` 這次修正）。
+3. **Workers & Pages → `quizman-cms` → Observability → Logs**（或 Logs 分頁），時間選問題發生的那段，依序找：
    - Worker 自己的事件：`cms_container_started`（第幾次、時限幾秒）、`cms_preflight_database`（`tcp`、`tls` 是否為 `ok`／`offered`）、`cms_preflight_db_ca`（`certificates` 應為 1 以上；`repaired: true` 代表貼上時換行不見了，已自動修回）、`cms_preflight_r2_key`（`verdict` 應為 `accepted`；`rejected` 時 `code` 會寫出 R2 的拒絕原因）、`cms_container_not_started`、`cms_preflight_http`（授權伺服器有沒有回應）、`cms_container_probe`（ping 看到什麼）、`cms_container_startup_deadline`、`cms_container_stopped`（`error` 欄位）、`cms_container_failed`（`lastError`）。
    - 容器的輸出（Directus 與 PM2 的原文）：`Initializing bootstrap`、`Running migrations`、`Done`、`PM2 log: App [directus:0] online`、`Extensions loaded`、`Server started at http://0.0.0.0:8055`。最後一行出現在哪一步之後就是卡在哪裡；`Failed to sync extensions`、`LicenseServerError`、`UNABLE_TO_VERIFY`、`password authentication failed`、`ENOTFOUND` 這類錯誤請整行貼上（不含任何秘密）。
    - 容器以代碼 1 退出時，在 `cms_container_stopped` 前幾秒找容器輸出的最後一行錯誤，對照：
-     - `Failed to sync extensions`，緊接一行含 `"err"` 的 JSON：R2 拒絕金鑰。`SignatureDoesNotMatch` 是 Secret Access Key 錯、`InvalidAccessKeyId` 是 Access Key ID 錯、`AccessDenied` 是 Token 沒有這個 bucket 的讀寫權限、`NoSuchBucket` 是 bucket 名稱或帳號不對。
+     - `Failed to sync extensions`，緊接一行含 `"err"` 的 JSON：R2 拒絕金鑰（只會在資料庫已安裝時以代碼 1 出現；空資料庫會先建好表，之後以代碼 2 退出）。`SignatureDoesNotMatch` 是 Secret Access Key 錯、`InvalidAccessKeyId` 是 Access Key ID 錯、`AccessDenied` 是 Token 沒有這個 bucket 的讀寫權限、`NoSuchBucket` 是 bucket 名稱或帳號不對。
      - `password authentication failed for user`（代碼 `28P01`）：`CMS_DB_PASSWORD` 不對。
      - `Tenant or user not found`：`CMS_DB_USER` 少了 `.<專案代碼>`，或連到別的區域的 pooler。
      - `UNABLE_TO_VERIFY_LEAF_SIGNATURE`、`self-signed certificate in certificate chain`：`CMS_DB_SSL_CA` 不是這個 Supabase 專案的 CA。
      - `ENOTFOUND`、`ECONNREFUSED`：`CMS_DB_HOST` 或 port 不對。
-3. **Workers & Pages → Containers → `quizman-cms-directuscontainer-main`**：實例的狀態、CPU 與記憶體曲線，以及停止時的結束代碼。
+4. **Workers & Pages → Containers → `quizman-cms-directuscontainer-main`**：實例的狀態、CPU 與記憶體曲線，以及停止時的結束代碼。
 
 也請確認 `CMS_DB_HOST` 用的是 Supabase 的 **Session pooler** 主機（`aws-0-…pooler.supabase.com`，port 5432），不是只有 IPv6 的直連主機 `db.<專案>.supabase.co`。修正設定或 secret 後，CMS 會自動再試一次；只想重試時，按啟動頁上的「重新啟動 CMS」。
 

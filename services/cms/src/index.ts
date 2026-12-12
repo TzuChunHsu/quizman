@@ -9,12 +9,21 @@ import { DurableObject } from 'cloudflare:workers';
 import { connect } from 'cloudflare:sockets';
 import { checkAccess } from './access';
 import { checkDatabase, checkHttp } from './diagnostics';
-import { checkR2Key } from './r2-check';
+import { checkR2Key, type R2KeyCheck } from './r2-check';
+import { BOOT_DIGEST, BOOT_SCRIPT } from './boot-script.generated';
+import { REPORT_PORT, phaseLabel, scrub, stageLabel, stageLogLines, summarize, type BootReport } from './boot-report';
 import { directusEnv, missingSettings, normalizePem, type CmsEnv } from './directus-env';
 import { idleMinutes } from './lifecycle';
 import { EXTENSION_DIGEST, EXTENSION_FILES } from './extension-files.generated';
 import { syncExtension } from './extension-sync';
-import { ContainerStarter, safeError, type FailedRecord, type FailedStore, type Readiness } from './startup';
+import {
+  ContainerStarter,
+  safeError,
+  type BootInspection,
+  type FailedRecord,
+  type FailedStore,
+  type Readiness,
+} from './startup';
 
 export interface Env extends CmsEnv {
   CMS: DurableObjectNamespace<DirectusContainer>;
@@ -29,7 +38,10 @@ const PORT = 8055;
 const SECRET_NAME = /KEY|SECRET|PASSWORD|TOKEN/;
 
 const RETRY_PATH = '/__cms/retry';
+const REPORT_PATH = '/__cms/boot-report';
 const FAILED_KEY = 'cms_failed';
+const REPORT_KEY = 'cms_boot_report';
+const R2_KEY = 'cms_r2_check';
 
 const escapeHtml = (t: string) =>
   t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -45,7 +57,7 @@ const HEADLINE: Record<Exclude<Readiness, { ready: true }>['reason'], string> = 
  * The page a browser gets while Directus is not answering. It refreshes itself only while a start is under way or
  * due; once FAILED it does not, so an open tab stops waking the container, and the button is the way to try again.
  */
-function statusPage(state: Exclude<Readiness, { ready: true }>): Response {
+function statusPage(state: Exclude<Readiness, { ready: true }>, details = ''): Response {
   const lines = [`<p>${HEADLINE[state.reason]}</p>`];
   if (state.reason === 'starting')
     lines.push(
@@ -56,9 +68,10 @@ function statusPage(state: Exclude<Readiness, { ready: true }>): Response {
   if (state.lastError) lines.push(`<p><small>上次失敗原因：${escapeHtml(state.lastError)}</small></p>`);
   if (state.reason === 'failed')
     lines.push(
-      '<p>請先到 Cloudflare 的 quizman-cms Logs 查看 cms_container_failed 與容器輸出，修正後再按下方按鈕。</p>' +
+      '<p>下面是容器自己回報的檢查結果與 Directus 的錯誤；修正對應的設定後再按下方按鈕。</p>' +
         `<form method="post" action="${RETRY_PATH}"><button type="submit">重新啟動 CMS</button></form>`,
     );
+  if (details) lines.push(details);
   const refresh = state.retryAfterSec === null ? '' : `<meta http-equiv="refresh" content="${state.retryAfterSec}">`;
   const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
   if (state.retryAfterSec !== null) headers['retry-after'] = String(state.retryAfterSec);
@@ -66,6 +79,43 @@ function statusPage(state: Exclude<Readiness, { ready: true }>): Response {
     status: 503,
     headers,
   });
+}
+
+const mark = (status: string) => (status === 'pass' ? '通過' : status === 'fail' ? '失敗' : '略過');
+
+/** The last boot report and R2 check as HTML, for the status page. Only shown behind Cloudflare Access. */
+function detailsHtml(report: BootReport | null, r2: R2KeyCheck | null): string {
+  const out: string[] = [];
+  if (report) {
+    const rows = report.stages
+      .map(
+        (s) =>
+          `<tr><td>${escapeHtml(stageLabel(s.stage))}</td><td>${mark(s.status)}</td><td>${escapeHtml(s.code ?? '')}</td>` +
+          `<td>${escapeHtml(s.message ?? '')}</td></tr>`,
+      )
+      .join('');
+    const b = report.bootstrap;
+    out.push(
+      `<h3>容器啟動報告（${escapeHtml(report.startedAt)}）</h3><table border="1" cellpadding="4">` +
+        `<tr><th>階段</th><th>結果</th><th>代碼</th><th>訊息</th></tr>${rows}</table>`,
+      `<p><small>Directus bootstrap：${escapeHtml(phaseLabel(b.phase))}；退出代碼 ${b.exitCode ?? '尚未結束'}` +
+        `${b.error ? `；錯誤：${escapeHtml([b.errorCode, b.error].filter(Boolean).join(' '))}` : ''}` +
+        `；資料庫內 directus_ 資料表 ${report.directusTables ?? '未知'} 張</small></p>`,
+    );
+    if (b.lines.length)
+      out.push(
+        `<details><summary>Directus 最後的輸出（已移除秘密）</summary><pre>${escapeHtml(b.lines.slice(-30).join('\n'))}</pre></details>`,
+      );
+  }
+  if (r2) {
+    const verdict = { accepted: '通過（列出、寫入、讀回、刪除）', rejected: '被拒絕', inconclusive: '未能驗證' }[
+      r2.verdict
+    ];
+    const why = r2.verdict === 'accepted' ? '' : `：${r2.op} ${r2.verdict === 'rejected' ? r2.code : r2.detail}`;
+    out.push(`<p><small>R2 金鑰檢查：${verdict}${escapeHtml(why)}</small></p>`);
+  }
+  if (out.length) out.push(`<p><small>完整報告（JSON）：<a href="${REPORT_PATH}">${REPORT_PATH}</a></small></p>`);
+  return out.join('');
 }
 
 const transient = (detail: string, retryAfterSec: number) =>
@@ -79,7 +129,8 @@ const transient = (detail: string, retryAfterSec: number) =>
 export async function settingsFingerprint(env: CmsEnv): Promise<string> {
   let text: string;
   try {
-    text = JSON.stringify(Object.entries(directusEnv(env)).sort(([a], [b]) => a.localeCompare(b)));
+    // the boot supervisor counts too: a deploy that changes how the container boots is a new attempt
+    text = JSON.stringify([BOOT_DIGEST, ...Object.entries(directusEnv(env)).sort(([a], [b]) => a.localeCompare(b))]);
   } catch {
     return 'incomplete';
   }
@@ -98,6 +149,8 @@ export function secretValues(env: object): string[] {
 
 export class DirectusContainer extends DurableObject<Env> {
   private lastRequestAt: number | null = null;
+  /** Stages of each boot report already logged, so each stage is logged once. */
+  private readonly reportSeen = new Map<string, number>();
   private readonly starter: ContainerStarter | null;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -117,7 +170,8 @@ export class DirectusContainer extends DurableObject<Env> {
           store: this.failedStore(),
           fingerprint: () => settingsFingerprint(this.env),
           diagnose: () => this.diagnose(),
-          precheck: () => this.precheck(),
+          entrypoint: ['node', '-e', BOOT_SCRIPT],
+          inspect: () => this.inspect(),
         })
       : null;
     // a container that outlived the previous Durable Object instance gets its idle timeout and monitor back
@@ -134,13 +188,15 @@ export class DirectusContainer extends DurableObject<Env> {
     };
   }
 
-  // What the container depends on, checked from the Worker at each start and logged one line each.
+  // What the container depends on, checked from the Worker at each start; each result is logged and none stops the
+  // start. The database is checked for real inside the container (container/boot.cjs), where the Supabase CA can be
+  // used: the Worker runtime cannot verify a certificate against a private CA.
   private async diagnose(): Promise<void> {
     const env = this.env;
     const ca = env.CMS_DB_SSL_CA ? normalizePem(env.CMS_DB_SSL_CA) : null;
     log({
       event: 'cms_preflight_db_ca',
-      verify: ca !== null,
+      verify: true,
       certificates: ca?.certificates ?? 0,
       repaired: ca?.repaired ?? false,
     });
@@ -148,37 +204,53 @@ export class DirectusContainer extends DurableObject<Env> {
       checkHttp('licensing.directus.com', 'https://licensing.directus.com/', fetch),
     ];
     if (env.CMS_DB_HOST) checks.push(checkDatabase(env.CMS_DB_HOST, Number(env.CMS_DB_PORT || '5432'), connect));
-    for (const line of await Promise.all(checks)) log(line);
+    const [r2] = await Promise.all([this.checkR2(), ...checks.map(async (c) => log(await c))]);
+    if (r2) await this.ctx.storage.put(R2_KEY, r2);
   }
 
-  // R2 must accept the container's own S3 key: on an installed database the image's bootstrap reads the extensions
-  // with it first and exits with code 1 when R2 refuses it. Only a definite refusal stops the start.
-  private async precheck(): Promise<{ ok: true } | { ok: false; reason: string }> {
+  // What R2 lets the container's own S3 key do. On an empty database Directus does not read R2 before it installs, so
+  // this never stops a start; the page shows the verdict as it is (accepted, rejected or inconclusive).
+  private async checkR2(): Promise<R2KeyCheck | null> {
     const env = this.env;
     if (!env.R2_ACCOUNT_ID || !env.CMS_BUCKET || !env.CMS_R2_ACCESS_KEY_ID || !env.CMS_R2_SECRET_ACCESS_KEY)
-      return { ok: true };
-    const r = await checkR2Key(
-      {
-        accountId: env.R2_ACCOUNT_ID,
-        bucket: env.CMS_BUCKET,
-        accessKeyId: env.CMS_R2_ACCESS_KEY_ID,
-        secretAccessKey: env.CMS_R2_SECRET_ACCESS_KEY,
-      },
-      fetch,
+      return null;
+    const r = scrub(
+      await checkR2Key(
+        {
+          accountId: env.R2_ACCOUNT_ID,
+          bucket: env.CMS_BUCKET,
+          accessKeyId: env.CMS_R2_ACCESS_KEY_ID,
+          secretAccessKey: env.CMS_R2_SECRET_ACCESS_KEY,
+        },
+        fetch,
+      ),
+      secretValues(env),
     );
-    log({
-      event: 'cms_preflight_r2_key',
-      ...r,
-      detail: 'detail' in r ? safeError(r.detail, secretValues(env)) : undefined,
-    });
-    if (r.verdict !== 'rejected') return { ok: true };
-    return {
-      ok: false,
-      reason:
-        `啟動前檢查：R2 拒絕容器使用的 S3 金鑰（${r.code}，HTTP ${r.status}），所以沒有啟動容器；` +
-        `啟動的話 Directus 同步擴充套件時會以代碼 1 退出。請確認 CMS_R2_ACCESS_KEY_ID 與 CMS_R2_SECRET_ACCESS_KEY ` +
-        `是 R2 API Token 的 Access Key ID 與 Secret Access Key（不是 Token 本身），且這組 Token 可以讀寫 ${env.CMS_BUCKET}。`,
-    };
+    log({ event: 'cms_preflight_r2_key', ...r });
+    return r;
+  }
+
+  // The container's own boot report (port 8056, inside the container only). Kept in storage for the page, logged one
+  // line per new stage, and turned into a failure with the container's own reason once it says the boot failed.
+  private async inspect(): Promise<BootInspection | null> {
+    const c = this.ctx.container;
+    if (!c) return null;
+    let report: BootReport;
+    try {
+      const r = await c.getTcpPort(REPORT_PORT).fetch('http://cms/report', { signal: AbortSignal.timeout(2_000) });
+      if (!r.ok) return null;
+      report = scrub((await r.json()) as BootReport, secretValues(this.env));
+    } catch {
+      return null; // not listening yet, or already gone
+    }
+    const seen = this.reportSeen.get(report.bootId) ?? 0;
+    for (const line of stageLogLines(report).slice(seen)) log(line);
+    this.reportSeen.set(report.bootId, report.stages.length);
+    await this.ctx.storage.put(REPORT_KEY, report);
+    if (report.state !== 'failed') return { failed: false };
+    const reason = summarize(report);
+    log({ event: 'cms_boot_report_failed', bootId: report.bootId, reason, directusTables: report.directusTables });
+    return { failed: true, reason };
   }
 
   // The hook and schema files that match this deploy, put in R2 before Directus reads them. A failure is logged and
@@ -215,6 +287,16 @@ export class DirectusContainer extends DurableObject<Env> {
       await this.starter.retry();
       return new Response(null, { status: 303, headers: { location: '/' } });
     }
+    if (url.pathname === REPORT_PATH && req.method === 'GET') {
+      const [report, r2] = await Promise.all([
+        this.ctx.storage.get<BootReport>(REPORT_KEY),
+        this.ctx.storage.get<R2KeyCheck>(R2_KEY),
+      ]);
+      return Response.json(
+        { bootReport: report ?? null, r2Check: r2 ?? null },
+        { headers: { 'cache-control': 'no-store' } },
+      );
+    }
     let state: Readiness;
     try {
       state = await this.starter.ensureReady();
@@ -223,7 +305,13 @@ export class DirectusContainer extends DurableObject<Env> {
       console.error(JSON.stringify({ event: 'cms_startup_error', error: safeError(e, secretValues(this.env)) }));
       return transient('startup error; see the quizman-cms logs', 10);
     }
-    if (!state.ready) return statusPage(state);
+    if (!state.ready) {
+      const [report, r2] = await Promise.all([
+        this.ctx.storage.get<BootReport>(REPORT_KEY),
+        this.ctx.storage.get<R2KeyCheck>(R2_KEY),
+      ]);
+      return statusPage(state, detailsHtml(report ?? null, r2 ?? null));
+    }
     try {
       return await c.getTcpPort(PORT).fetch(req);
     } catch (e) {
