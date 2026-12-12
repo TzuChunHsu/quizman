@@ -113,6 +113,28 @@
    `apply database migration 0026 first`，其他功能照常。
 4. 之後的新遷移都一樣：程式先上線也安全（新功能會等遷移），你依 A1 貼整份檔案即可，順序由檔案自己決定。
 
+### A8. 遷移 0027–0030（PR #10 合併後，先在 staging）
+
+開發端看不到雲端套用到哪一個遷移。請先在 SQL Editor 執行，確認目前狀態：
+
+```sql
+SELECT name, applied_at FROM public.schema_migrations ORDER BY name DESC LIMIT 6;
+```
+
+- `0027`：擴展用索引與排程紀錄 `ops.job_runs`。
+- `0028`：出題紀錄 30 天、UNLOGGED 限流、深層名次快照（作答封存部分已由 0030 停用）。
+- `0029`：單人題目計畫結算後 7 天刪除、保留標記 `ops.data_holds`。
+- `0030`：Owner 2026-12-12 資料最小化（`DATA_RETENTION_POLICY.md`）。會建立每題每日彙總並從現有明細回填一次，資料多時可能要幾分鐘，建議離峰時貼上。
+
+**部署順序**：
+
+1. 先部署 API 與即時 Worker（程式在 0030 套用前不刪任何資料，照舊運作）。
+2. 再部署 CMS（CMS 會呼叫 API 新增的投影確認端點）。
+3. 依 A1 貼整份 `apply_migrations.sql`（只會套用還沒套用的），再跑 A2，每一列都要是 `true`。
+4. 之後幾天看 `ops.job_runs`（`DATABASE_SCALABILITY_AUDIT.md`「清理後的資料庫健康」的查詢），`consecutive_failures` 應該是 0。第一次清理會逐步清掉積壓，不會一次刪完。
+
+**不要**直接在正式環境先套用；先在 staging 跑過一週。正式環境的資料清除需要你另外核准。
+
 ---
 
 ## B. Cloudflare：遊戲的三個 Worker
@@ -202,6 +224,20 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 
 - `quizman-media-staging`（已建立）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
 - CMS 的 `quizman-cms-media`：見 C2。
+
+#### R2 作答封存清理（0030 後，需要你核准才做）
+
+作答封存已停用（`DATA_RETENTION_POLICY.md`）。如果 0028 曾在雲端套用並執行過封存，`quizman-media-staging` 的 `archive/solo_answers/v1/` 前綴下會有檔案。**不要刪整個 bucket**：它還放著題目媒體與玩家頭像。
+
+1. 清冊：SQL Editor 執行
+   `SELECT status, count(*), sum(row_count), sum(object_bytes) FROM ops.archive_batches GROUP BY status;`
+   沒有任何列，代表從來沒有封存，下面都不用做。
+2. 有列時，再看有沒有保留標記指向這些局：
+   `SELECT count(*) FROM ops.data_holds WHERE released_at IS NULL;`
+   有未解除的保留，先告訴開發用 AI，不要清理。
+3. Cloudflare → R2 → `quizman-media-staging` → 搜尋前綴 `archive/solo_answers/`，確認物件數量與清冊的批次數相近。
+4. 你核准後，只刪這個前綴（R2 的 Object lifecycle rule：Prefix `archive/solo_answers/`、1 天後刪除；刪完再移除這條規則）。不要用沒有前綴的規則。
+5. `ops.archive_batches` 保留，作為「哪些資料曾離開資料庫、何時被刪」的紀錄。
 
 ### 雲端驗證報告（2026-12-11）
 
@@ -389,6 +425,12 @@ CMS：CMS 休眠、故障或重建都不影響玩家。
 
 ---
 
+### C6a. Directus 紀錄保存（CMS 執行環境修復完成後）
+
+Directus 12.7.0 官方提供紀錄保存設定（`DATA_RETENTION_POLICY.md` DBL-08）。設定值會由 CMS 執行環境的修復工作加入，不需要你手動改：`RETENTION_ENABLED=true`、`ACTIVITY_RETENTION=90d`、`REVISIONS_RETENTION=30d`、`FLOW_LOGS_RETENTION=30d`。
+
+啟用前，請在 `quizman-cms` 的 SQL Editor 貼上 `infra/directus/checks/retention_report.sql`（只讀不寫），把結果交給開發用 AI，用來決定第一次是否要手動分批清理，以及匯入暫存、分析報表與未被引用的媒體要不要清。
+
 ### C7. CMS 一直停在啟動頁時要看的紀錄
 
 開發用 AI 沒有 Cloudflare 後台權限，看不到容器的實際輸出。CMS 停在啟動頁超過 8 分鐘，或頁面顯示「CMS 連續啟動失敗」時，請看這幾個地方（**不要**把任何密碼、金鑰或憑證內容貼到聊天，只貼事件名稱與錯誤文字）：
@@ -435,7 +477,7 @@ R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、
 **不要**開 public access 或 r2.dev 網域，不需要 API token（Worker 直接綁定）。
 
 選擇性的保險：bucket → **Settings → Object lifecycle rules → Add rule** → Prefix `daily/` → 220 天後刪除。正常情況
-程式自己會清理（14 天＋6 個月），這條只防程式出錯時無限累積。
+程式自己會清理（每日 14 份、每週 8 份、每月 6 份；`KEEP_DAILY`、`KEEP_WEEKLY`、`KEEP_MONTHLY`），這條只防程式出錯時無限累積。
 
 ### E2. Worker 與雲端部署
 

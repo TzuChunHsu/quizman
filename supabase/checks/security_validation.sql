@@ -204,5 +204,97 @@ checks AS (
          NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'), false),
          coalesce('ka_api DELETE=' || has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'),
                   'not created yet (0028)')
+
+  UNION ALL
+  -- holds keep data past its normal end (disputes, security cases, legal requests); only the Owner adds or releases
+  -- them, so the runtime role may read them but never change them (0029)
+  SELECT 'data_holds.api_read_only',
+         NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'UPDATE')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'DELETE'), false),
+         coalesce('ka_api INSERT/UPDATE/DELETE=' ||
+                  (has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'UPDATE')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'DELETE')),
+                  'not created yet (0029)')
+
+  UNION ALL
+  -- 0030 (data minimization): the runtime role may delete only rows past their end. Every table it may now delete
+  -- from carries a RESTRICTIVE DELETE policy for ka_api, with row security on
+  SELECT 'lifecycle.restrictive_delete_policies',
+         count(*) FILTER (WHERE p.polname IS NULL OR NOT c.relrowsecurity) = 0,
+         coalesce('missing: ' || string_agg(t, ', ') FILTER (WHERE p.polname IS NULL OR NOT c.relrowsecurity), 'none')
+  FROM unnest(ARRAY['economy.entry_quotes', 'economy.price_quotes', 'economy.credit_exchange_quotes',
+                    'economy.daily_counters', 'game.stat_events', 'game.activity_lock_events']) AS t
+  JOIN pg_class c ON c.oid = to_regclass(t)
+  LEFT JOIN pg_policy p ON p.polrelid = c.oid AND p.polcmd = 'd' AND NOT p.polpermissive
+                       AND (SELECT oid FROM pg_roles WHERE rolname = 'ka_api') = ANY(p.polroles)
+  WHERE to_regclass('ops.projection_consumers') IS NOT NULL
+
+  UNION ALL
+  -- money, audit and correction records are never deleted by the runtime role, whatever a cleanup does. (game.* and
+  -- ops.* tables such as solo_runs, matches and settlement_inbox still carry the broad DELETE grant of 0006 that no
+  -- code uses; narrowing it is an Owner decision, docs/TASKS.md DBL-10)
+  SELECT 'lifecycle.never_deleted',
+         count(*) FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')) = 0,
+         coalesce('ka_api may delete: ' || string_agg(t, ', ') FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')), 'none')
+  FROM unnest(ARRAY['economy.ledger', 'economy.play_credit_ledger', 'economy.wallets', 'economy.store_transactions',
+                    'economy.store_event_inbox', 'economy.refund_adjustments', 'economy.early_refunds',
+                    'economy.entry_spends', 'economy.shop_orders', 'economy.credit_exchanges',
+                    'economy.play_credit_lots', 'analytics.question_daily_corrections']) AS t
+  WHERE to_regclass(t) IS NOT NULL
+
+  UNION ALL
+  -- per-question corrections are append-only: read by the API, written only by the Owner (0030)
+  SELECT 'question_daily_corrections.api_read_only',
+         NOT coalesce(has_table_privilege('ka_api', to_regclass('analytics.question_daily_corrections'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('analytics.question_daily_corrections'), 'UPDATE'), false)
+         AND (to_regclass('analytics.question_daily_corrections') IS NULL OR EXISTS (
+               SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('analytics.question_daily_corrections')
+                 AND tgname = 'question_daily_corrections_append_only')),
+         coalesce('ka_api INSERT/UPDATE=' ||
+                  (has_table_privilege('ka_api', to_regclass('analytics.question_daily_corrections'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('analytics.question_daily_corrections'), 'UPDATE')),
+                  'not created yet (0030)')
+
+  UNION ALL
+  -- the archive record is read-only to the API once the archive is retired (0030)
+  SELECT 'archive_batches.api_read_only',
+         to_regclass('ops.projection_consumers') IS NULL
+         OR NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'INSERT')
+                      OR has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'UPDATE'), false),
+         CASE WHEN to_regclass('ops.projection_consumers') IS NULL THEN 'not checked before 0030'
+              ELSE coalesce('ka_api INSERT/UPDATE=' ||
+                            (has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'INSERT')
+                             OR has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'UPDATE')),
+                            'not created yet (0028)') END
+
+  UNION ALL
+  -- the append-only guard on activity lock events stays; it allows only deletes of ordinary events past 90 days (0030)
+  SELECT 'activity_lock_events.guarded',
+         to_regclass('ops.projection_consumers') IS NULL OR EXISTS (
+           SELECT 1 FROM pg_trigger WHERE tgrelid = 'game.activity_lock_events'::regclass
+             AND tgname = 'activity_lock_events_append_only' AND tgenabled <> 'D'),
+         CASE WHEN to_regclass('ops.projection_consumers') IS NULL THEN 'not created yet (0030)' ELSE 'trigger present' END
+
+  UNION ALL
+  -- disputes filed while a cleanup decides must be seen by it: reports, support requests and holds take the purge lock
+  SELECT 'lifecycle.dispute_lock_triggers',
+         to_regclass('ops.projection_consumers') IS NULL OR (
+           SELECT count(*) FROM pg_trigger
+           WHERE tgname IN ('reports_lifecycle_lock', 'support_requests_lifecycle_lock', 'data_holds_lifecycle_lock')
+             AND tgenabled <> 'D') = 3,
+         CASE WHEN to_regclass('ops.projection_consumers') IS NULL THEN 'not created yet (0030)' ELSE '3 expected' END
+
+  UNION ALL
+  -- the aggregate rebuild is callable by the API only, with a fixed search_path
+  SELECT 'rebuild_question_daily.locked_down',
+         to_regprocedure('analytics.rebuild_question_daily(date[],uuid[])') IS NULL OR (
+           NOT has_function_privilege('public', 'analytics.rebuild_question_daily(date[],uuid[])', 'EXECUTE')
+           AND NOT (SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('analytics.rebuild_question_daily(date[],uuid[])'))
+           AND EXISTS (SELECT 1 FROM pg_proc WHERE oid = to_regprocedure('analytics.rebuild_question_daily(date[],uuid[])')
+                         AND proconfig @> ARRAY['search_path=pg_catalog, pg_temp'])),
+         coalesce((SELECT array_to_string(proconfig, ';') FROM pg_proc
+                   WHERE oid = to_regprocedure('analytics.rebuild_question_daily(date[],uuid[])')), 'not created yet (0030)')
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;

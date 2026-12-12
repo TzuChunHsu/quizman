@@ -1,0 +1,397 @@
+/**
+ * Data lifecycle (Owner decisions 2026-12-12, DBL-02..DBL-07; docs/DATA_RETENTION_POLICY.md,
+ * docs/adr/0022-bounded-solo-plan-lifecycle.md). Data with no lasting value is deleted once its purpose is done. It is
+ * not archived.
+ *
+ * Solo runs (purgeSoloRuns): a run's question plan (game.solo_question_plan) and its answer detail (game.solo_answers)
+ * are deleted together when all of these hold:
+ *  - the run is FINISHED with settlement stored (settled_at), or CANCELLED with its entry refunded. Settlement saves
+ *    the score, rewards, achievements and milestones, personal bests (which leaderboards read) and player statistics
+ *    in one transaction, so settled_at means all of them are done;
+ *  - settlement (or the cancel) is more than RUN_DETAIL_RETENTION_DAYS old;
+ *  - for a TOPIC run, its analytics facts exist (analytics.topic_runs and analytics.topic_answers are written in one
+ *    transaction; the per-question daily aggregate is built from topic_answers, which stays 30 days);
+ *  - nothing disputes it: no active hold on the run or its player (ops.data_holds), no OPEN or TRIAGED report that
+ *    names it, and no support request that names it and is not RESOLVED, CLOSED or REJECTED. An open dispute protects
+ *    the run for as long as it is open, however old it is.
+ * Results stay: game.solo_runs (score, stars, settlement, the final engine counters), player_stats, personal_bests,
+ * topic_progress, rewards, ledgers, analytics.topic_runs and the aggregates.
+ *
+ * Match plans (purgeMatchPlans): deleted 7 days after settlement, or 14 days after the plan was made if the match never
+ * settled (no settlement can arrive that late: the room retries for minutes), unless a hold, open report or open
+ * support request names the match or a hold names one of its players.
+ *
+ * Races: a purge transaction takes the exclusive purge lock, locks the runs it will delete (SKIP LOCKED, so a run that
+ * is being settled or played is skipped) and re-checks every condition after both locks are held. Reports, support
+ * requests and holds take the same lock in shared mode when they are written (migration 0030 triggers), so one filed
+ * while the purge decides is always seen by the re-check.
+ *
+ * Everything else with a fixed end is pruned by pruneLifecycle(). The database enforces those ends too: the runtime
+ * role may delete only rows that reached them (RESTRICTIVE policies in migration 0030).
+ *
+ * Every job is bounded (rows per statement, statements per tick, a time budget) so a backlog drains over several ticks
+ * and never becomes one long transaction. Nothing runs until migration 0030 is applied.
+ */
+import type { AnySql, Sql } from '@ka/db';
+
+const DAY = 86_400_000;
+/** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
+export const RUN_DETAIL_RETENTION_DAYS = 7;
+/** @deprecated name used by DBL-02; the plan and the answers now share one retention. */
+export const PLAN_RETENTION_DAYS = RUN_DETAIL_RETENTION_DAYS;
+export const MATCH_PLAN_RETENTION_DAYS = 7;
+export const UNSETTLED_MATCH_PLAN_DAYS = 14;
+export const CLOSED_ROOM_RETENTION_DAYS = 30;
+export const QUOTE_RETENTION_DAYS = 7;
+export const STAT_EVENT_RETENTION_DAYS = 30;
+export const ACTIVITY_EVENT_RETENTION_DAYS = 90;
+export const OUTBOX_ACKED_RETENTION_DAYS = 14;
+/** Support request statuses that end a dispute; any other status (OPEN by default) keeps protecting. */
+export const CLOSED_SUPPORT_STATUSES = ['RESOLVED', 'CLOSED', 'REJECTED'];
+export const OPEN_REPORT_STATUSES = ['OPEN', 'TRIAGED'];
+
+/** Runs looked at per page, pages per tick, runs per delete transaction, and the job's share of a tick. */
+export const RUN_PAGE = 1000;
+const RUN_MAX_PAGES = 10;
+const RUN_TX_CHUNK = 100;
+const RUN_BUDGET_MS = 6000;
+const PRUNE_ROWS = 5000;
+const PRUNE_MAX_BATCHES = 10;
+const CURSOR = 'purge.solo_plans';
+const FIRST_UUID = '00000000-0000-0000-0000-000000000000';
+
+/** Lock key shared with the dispute triggers of migration 0030. */
+const purgeLock = (sql: AnySql) => sql`hashtextextended('ka.lifecycle.purge', 0)`;
+type Frag = ReturnType<AnySql>;
+
+export async function lifecycleAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('ops.projection_consumers') IS NOT NULL AND to_regclass('ops.data_holds') IS NOT NULL
+      AND to_regclass('ops.job_cursors') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
+/** SQL: something open disputes `subject` (a run or match id), or a hold names it or one of `users`. */
+function disputed(sql: AnySql, kind: 'SOLO_RUN' | 'MATCH', subject: Frag, users: Frag) {
+  return sql`(
+    EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
+              AND ((h.subject_type = ${kind} AND h.subject_id = ${subject})
+                OR (h.subject_type = 'USER' AND h.subject_id = ANY(${users}))))
+    OR EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = ${subject}
+                 AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
+    OR EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[${subject}::text]
+                 AND s.status <> ALL(${CLOSED_SUPPORT_STATUSES}::text[])))`;
+}
+
+/** SQL over game.solo_runs aliased r: the run's detail may be deleted now. */
+function runPurgeable(sql: AnySql, cutoff: Date) {
+  return sql`
+    (r.state = 'CANCELLED' OR (r.state = 'FINISHED' AND r.settled_at IS NOT NULL))
+    AND COALESCE(r.settled_at, r.finished_at) < ${cutoff}
+    AND NOT EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
+                      AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0)
+    AND NOT ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)}
+    AND (r.mode <> 'TOPIC' OR EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id))`;
+}
+
+const isLockTimeout = (e: unknown) => (e as { code?: string })?.code === '55P03';
+
+export interface RunPurgeResult {
+  applied: boolean;
+  runsSeen: number;
+  runsPurged: number;
+  planRowsRemoved: number;
+  answerRowsRemoved: number;
+  /** ended classic runs whose in-play engine state was dropped */
+  runsCompacted: number;
+  /** kept past the window by a hold, an open report or an open support request */
+  held: number;
+  waitingForAnalytics: number;
+  waitingForRefund: number;
+  /** skipped because the run was locked (being played or settled) or the purge lock timed out */
+  busy: number;
+  pages: number;
+}
+
+/** Classic engine-state keys only needed while a run is being played (services/api/src/services/solo.ts runDto and
+ * settle read none of them). */
+export const ENDED_ENGINE_KEYS = ['segment', 'levelMultTenths', 'pendingLevelClear'];
+
+/** Deletes the plan and answers of runs that are still purgeable once both locks are held. */
+async function purgeRunChunk(sql: Sql, ids: string[], cutoff: Date) {
+  return sql.begin(async (tx) => {
+    await tx`SET LOCAL lock_timeout = '2s'`;
+    await tx`SELECT pg_advisory_xact_lock(${purgeLock(tx)})`;
+    const ok = (
+      await tx<{ run_id: string }[]>`
+        SELECT r.run_id::text FROM game.solo_runs r
+        WHERE r.run_id = ANY(${ids}::uuid[]) AND ${runPurgeable(tx, cutoff)}
+        FOR UPDATE OF r SKIP LOCKED`
+    ).map((r) => r.run_id);
+    if (!ok.length) return { runs: 0, plan: 0, answers: 0, compacted: 0 };
+    const plan = await tx`DELETE FROM game.solo_question_plan WHERE run_id = ANY(${ok}::uuid[])`;
+    const answers = await tx`DELETE FROM game.solo_answers WHERE run_id = ANY(${ok}::uuid[])`;
+    // COMPACT (§9): an ended classic run keeps what its history, stats and personal bests read; the in-play parts of
+    // its engine state (current segment, per-level multipliers, a pending level clear) have no use once settled
+    const compacted = await tx`
+      UPDATE game.solo_runs SET engine_state = engine_state - ${ENDED_ENGINE_KEYS}::text[]
+      WHERE run_id = ANY(${ok}::uuid[]) AND mode = 'CLASSIC' AND engine_state ?| ${ENDED_ENGINE_KEYS}::text[]`;
+    return { runs: ok.length, plan: plan.count, answers: answers.count, compacted: compacted.count };
+  });
+}
+
+export async function purgeSoloRuns(
+  sql: Sql,
+  now: number,
+  opts: { pageRuns?: number; maxPages?: number; budgetMs?: number; retentionDays?: number; clock?: () => number } = {},
+): Promise<RunPurgeResult> {
+  const out: RunPurgeResult = {
+    applied: false,
+    runsSeen: 0,
+    runsPurged: 0,
+    planRowsRemoved: 0,
+    answerRowsRemoved: 0,
+    runsCompacted: 0,
+    held: 0,
+    waitingForAnalytics: 0,
+    waitingForRefund: 0,
+    busy: 0,
+    pages: 0,
+  };
+  if (!(await lifecycleAvailable(sql))) return out;
+  out.applied = true;
+  const pageRuns = opts.pageRuns ?? RUN_PAGE;
+  const clock = opts.clock ?? Date.now;
+  const t0 = clock();
+  const cutoff = new Date(now - (opts.retentionDays ?? RUN_DETAIL_RETENTION_DAYS) * DAY);
+  const [cur] = await sql<{ position: string }[]>`SELECT position FROM ops.job_cursors WHERE name = ${CURSOR}`;
+  const start = cur?.position ?? FIRST_UUID;
+  let from = start;
+  // at most one lap per call: after wrapping to the start of the table, stop at the position the call began from
+  let wrapped = false;
+  let lapDone = false;
+  while (out.pages < (opts.maxPages ?? RUN_MAX_PAGES) && clock() - t0 < (opts.budgetMs ?? RUN_BUDGET_MS)) {
+    // next pageRuns distinct runs after the cursor, by skipping through the plan's (run_id, question_index) key. Every
+    // run has plan rows from its start until they are deleted together with its answers, so the plan table is the
+    // set of runs that still hold detail, and it shrinks as runs are purged.
+    const runs = await sql<{ run_id: string }[]>`
+      WITH RECURSIVE u(run_id, n) AS (
+        (SELECT run_id, 1 FROM game.solo_question_plan WHERE run_id > ${from}::uuid ORDER BY run_id LIMIT 1)
+        UNION ALL
+        SELECT (SELECT x.run_id FROM game.solo_question_plan x WHERE x.run_id > u.run_id ORDER BY x.run_id LIMIT 1),
+               n + 1
+        FROM u WHERE u.run_id IS NOT NULL AND n < ${pageRuns})
+      SELECT run_id::text FROM u WHERE run_id IS NOT NULL`;
+    out.pages++;
+    if (!runs.length) {
+      from = FIRST_UUID;
+      if (wrapped || start === FIRST_UUID) break;
+      wrapped = true;
+      continue;
+    }
+    let ids = runs.map((r) => r.run_id);
+    if (wrapped) {
+      const past = ids.findIndex((id) => id > start);
+      if (past >= 0) {
+        ids = ids.slice(0, past);
+        lapDone = true;
+      }
+      if (!ids.length) break;
+    }
+    out.runsSeen += ids.length;
+    // a first, lock-free look; purgeRunChunk checks again under the locks before anything is deleted
+    const verdicts = await sql<{ run_id: string; verdict: 'PURGE' | 'HELD' | 'ANALYTICS' | 'REFUND' | 'KEEP' }[]>`
+      SELECT r.run_id::text,
+        CASE
+          WHEN NOT (r.state = 'CANCELLED' OR (r.state = 'FINISHED' AND r.settled_at IS NOT NULL))
+            OR COALESCE(r.settled_at, r.finished_at) IS NULL
+            OR COALESCE(r.settled_at, r.finished_at) >= ${cutoff} THEN 'KEEP'
+          WHEN ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)} THEN 'HELD'
+          WHEN EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
+                         AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0) THEN 'REFUND'
+          WHEN r.mode = 'TOPIC' AND NOT EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id)
+            THEN 'ANALYTICS'
+          ELSE 'PURGE'
+        END AS verdict
+      FROM game.solo_runs r WHERE r.run_id = ANY(${ids}::uuid[])`;
+    out.held += verdicts.filter((v) => v.verdict === 'HELD').length;
+    out.waitingForAnalytics += verdicts.filter((v) => v.verdict === 'ANALYTICS').length;
+    out.waitingForRefund += verdicts.filter((v) => v.verdict === 'REFUND').length;
+    const purge = verdicts.filter((v) => v.verdict === 'PURGE').map((v) => v.run_id);
+    for (let i = 0; i < purge.length; i += RUN_TX_CHUNK) {
+      const chunk = purge.slice(i, i + RUN_TX_CHUNK);
+      try {
+        const r = await purgeRunChunk(sql, chunk, cutoff);
+        out.runsPurged += r.runs;
+        out.planRowsRemoved += r.plan;
+        out.answerRowsRemoved += r.answers;
+        out.runsCompacted += r.compacted;
+        out.busy += chunk.length - r.runs;
+      } catch (e) {
+        // a report or hold being written held the lock for over 2 s: these runs are looked at again next lap
+        if (!isLockTimeout(e)) throw e;
+        out.busy += chunk.length;
+      }
+    }
+    from = ids[ids.length - 1]!;
+    if (lapDone) break;
+    if (runs.length < pageRuns) {
+      from = FIRST_UUID;
+      if (wrapped || start === FIRST_UUID) break;
+      wrapped = true;
+    }
+  }
+  await sql`
+    INSERT INTO ops.job_cursors (name, position, updated_at) VALUES (${CURSOR}, ${from}, ${new Date(now)})
+    ON CONFLICT (name) DO UPDATE SET position = EXCLUDED.position, updated_at = EXCLUDED.updated_at`;
+  return out;
+}
+
+/** SQL over game.match_plans aliased m: the plan may be deleted now. */
+function matchPlanPurgeable(sql: AnySql, now: number) {
+  const settledBefore = new Date(now - MATCH_PLAN_RETENTION_DAYS * DAY);
+  const madeBefore = new Date(now - UNSETTLED_MATCH_PLAN_DAYS * DAY);
+  return sql`
+    m.created_at < ${settledBefore}
+    AND ((SELECT x.settled_at FROM game.matches x WHERE x.match_id = m.match_id) < ${settledBefore}
+         OR (NOT EXISTS (SELECT 1 FROM game.matches x WHERE x.match_id = m.match_id) AND m.created_at < ${madeBefore}))
+    AND NOT ${disputed(
+      sql,
+      'MATCH',
+      sql`m.match_id`,
+      sql`ARRAY(SELECT p.user_id FROM game.match_players p WHERE p.match_id = m.match_id)`,
+    )}`;
+}
+
+/** Match plans (question payloads and answer keys) of matches settled more than 7 days ago. */
+export async function purgeMatchPlans(sql: Sql, now: number, opts: { limit?: number } = {}) {
+  if (!(await lifecycleAvailable(sql))) return { applied: false, removed: 0 };
+  const limit = opts.limit ?? 500;
+  let removed = 0;
+  for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+    let n = 0;
+    try {
+      n = await sql.begin(async (tx) => {
+        await tx`SET LOCAL lock_timeout = '2s'`;
+        await tx`SELECT pg_advisory_xact_lock(${purgeLock(tx)})`;
+        // oldest first; a disputed plan is left out by the query itself, so it never blocks the ones after it
+        const ids = (
+          await tx<{ match_id: string }[]>`
+            SELECT m.match_id::text FROM game.match_plans m WHERE ${matchPlanPurgeable(tx, now)}
+            ORDER BY m.created_at LIMIT ${limit} FOR UPDATE OF m SKIP LOCKED`
+        ).map((r) => r.match_id);
+        if (!ids.length) return 0;
+        return (await tx`DELETE FROM game.match_plans WHERE match_id = ANY(${ids}::uuid[])`).count;
+      });
+    } catch (e) {
+      if (!isLockTimeout(e)) throw e;
+      break;
+    }
+    removed += n;
+    if (n < limit) break;
+  }
+  return { applied: true, removed };
+}
+
+/** Delete in short statements of at most PRUNE_ROWS rows; `stmt(n)` deletes up to n rows and returns the count. */
+async function drain(stmt: (n: number) => Promise<number>) {
+  let total = 0;
+  for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+    const n = await stmt(PRUNE_ROWS);
+    total += n;
+    if (n < PRUNE_ROWS) break;
+  }
+  return total;
+}
+
+/**
+ * Fixed-end data (DBL-05..DBL-07). Each statement repeats its condition in the outer WHERE, so a row that changed
+ * since the inner select is left alone; the RESTRICTIVE policies of migration 0030 enforce the same ends.
+ */
+export async function pruneLifecycle(sql: Sql, now: number) {
+  if (!(await lifecycleAvailable(sql))) return { applied: false };
+  const quoteCut = new Date(now - QUOTE_RETENTION_DAYS * DAY);
+  const quotes = async (table: 'entry_quotes' | 'price_quotes' | 'credit_exchange_quotes') =>
+    drain(
+      async (n) =>
+        (
+          await sql`
+          DELETE FROM ${sql('economy.' + table)} WHERE used_at IS NULL AND expires_at < ${quoteCut}
+            AND ctid = ANY(ARRAY(SELECT ctid FROM ${sql('economy.' + table)}
+              WHERE used_at IS NULL AND expires_at < ${quoteCut} LIMIT ${n}))`
+        ).count,
+    );
+  const entryQuotes = await quotes('entry_quotes');
+  const priceQuotes = await quotes('price_quotes');
+  const exchangeQuotes = await quotes('credit_exchange_quotes');
+  // dated counters only (day_key YYYY-MM-DD in the reward time zone); 'once' rows are permanent grant markers
+  const counterDay = new Date(now - 8 * DAY).toISOString().slice(0, 10);
+  const dated = sql`day_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND day_key < ${counterDay}`;
+  const counters = await drain(
+    async (n) =>
+      (
+        await sql`DELETE FROM economy.daily_counters WHERE ${dated} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM economy.daily_counters WHERE ${dated} LIMIT ${n}))`
+      ).count,
+  );
+  const statCut = new Date(now - STAT_EVENT_RETENTION_DAYS * DAY);
+  const statEvents = await drain(
+    async (n) =>
+      (
+        await sql`DELETE FROM game.stat_events WHERE applied_at < ${statCut} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM game.stat_events WHERE applied_at < ${statCut} LIMIT ${n}))`
+      ).count,
+  );
+  const roomCut = new Date(now - CLOSED_ROOM_RETENTION_DAYS * DAY);
+  const rooms = await drain(
+    async (n) =>
+      (
+        await sql`DELETE FROM game.rooms WHERE status = 'CLOSED' AND expires_at < ${roomCut} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM game.rooms WHERE status = 'CLOSED' AND expires_at < ${roomCut} LIMIT ${n}))`
+      ).count,
+  );
+  const eventCut = new Date(now - ACTIVITY_EVENT_RETENTION_DAYS * DAY);
+  const activityEvents = await drain(
+    async (n) =>
+      (
+        await sql`
+        DELETE FROM game.activity_lock_events d WHERE d.at < ${eventCut} AND d.actor <> 'admin' AND d.ctid = ANY(ARRAY(
+          SELECT e.ctid FROM game.activity_lock_events e
+          WHERE e.at < ${eventCut} AND e.actor <> 'admin'
+            AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL AND h.subject_type = 'USER'
+                              AND h.subject_id = e.user_id)
+          LIMIT ${n}))`
+      ).count,
+  );
+  const outbox = await pruneOutbox(sql, now);
+  return {
+    applied: true,
+    entryQuotes,
+    priceQuotes,
+    exchangeQuotes,
+    counters,
+    statEvents,
+    rooms,
+    activityEvents,
+    outbox,
+  };
+}
+
+/**
+ * Projection outbox rows the CMS has stored (cursor at or below every consumer's acknowledged cursor) are deleted 14
+ * days after they were written. With no consumer registered nothing is deleted.
+ */
+export async function pruneOutbox(sql: Sql, now: number) {
+  const [low] = await sql<{ n: number; cursor: string | null }[]>`
+    SELECT count(*)::int AS n, min(acked_cursor)::text AS cursor FROM ops.projection_consumers`;
+  if (!low || low.n === 0 || low.cursor === null) return 0;
+  const cut = new Date(now - OUTBOX_ACKED_RETENTION_DAYS * DAY);
+  return drain(
+    async (n) =>
+      (
+        await sql`DELETE FROM ops.projection_outbox WHERE cursor = ANY(ARRAY(
+          SELECT cursor FROM ops.projection_outbox WHERE cursor <= ${low.cursor}::bigint AND created_at < ${cut}
+          ORDER BY cursor LIMIT ${n}))`
+      ).count,
+  );
+}

@@ -514,9 +514,86 @@ export async function leaveQueue(sql: Sql, user: Omit<TicketUser, 'nickname'>, n
   });
 }
 
+/** What game.match_plans keeps (DBL-04): the choices, never the content the immutable variants already hold. */
+interface StoredMatchPlan {
+  v: 2;
+  matchId: string;
+  kind: 'RANKED' | 'ROOM';
+  answerMode: AnswerMode;
+  releaseId: string;
+  limitMs: number;
+  questions: {
+    variantId: string;
+    questionId: string;
+    optionOrder: string[] | null;
+    difficulty: string;
+    category: string;
+  }[];
+}
+
+/**
+ * Rebuilds the plan the room receives from what is stored: question payloads, answer keys and rules come from the
+ * immutable release and content versions, so a retry gets the same questions, options and keys. Media URLs are signed
+ * again, so they are fresh. Plans stored before DBL-04 (no `v`) are returned as they are.
+ */
+async function expandMatchPlan(
+  sql: Sql,
+  deps: { now: number; media: MediaSigner | null },
+  active: ActiveConfig,
+  stored: unknown,
+): Promise<unknown> {
+  const s = stored as Partial<StoredMatchPlan>;
+  if (s?.v !== 2) return stored;
+  const plan = s as StoredMatchPlan;
+  const config = plan.releaseId === active.releaseId ? active.config : await releaseConfig(sql, plan.releaseId);
+  const rules = plan.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
+  await prefetchVariants(
+    sql,
+    plan.questions.map((q) => q.variantId),
+  );
+  const questions = [];
+  for (const [i, q] of plan.questions.entries()) {
+    const pub = await publicQuestion(
+      sql,
+      config,
+      {
+        variant_id: q.variantId,
+        question_id: q.questionId,
+        question_index: i,
+        option_order: q.optionOrder,
+        opened_at: new Date(deps.now),
+        deadline_at: new Date(deps.now + plan.limitMs),
+        limit_ms: plan.limitMs,
+      },
+      deps.media,
+      deps.now,
+    );
+    const { opensAt: _o, deadlineAt: _d, ...stable } = pub;
+    questions.push({
+      index: i,
+      public: stable,
+      key: await loadVariantKey(sql, q.variantId),
+      difficulty: q.difficulty,
+      category: q.category,
+    });
+  }
+  return {
+    matchId: plan.matchId,
+    kind: plan.kind,
+    answerMode: plan.answerMode,
+    releaseId: plan.releaseId,
+    limitMs: plan.limitMs,
+    rules,
+    textProfiles: config.text.allowedProfiles,
+    textLimits: { maxScalars: config.text.maxScalars, maxBytes: config.text.maxBytes },
+    questions,
+  };
+}
+
 /**
  * Internal (signed, DO → API): freeze a match plan. Returns per-question public payloads + server-only keys.
  * Exposure is recorded for every player at plan time (conservative: a question shown in an aborted match still counts).
+ * Only the choices are stored (StoredMatchPlan); a retry rebuilds the same plan from them.
  */
 export async function createMatchPlan(
   sql: Sql,
@@ -535,7 +612,7 @@ export async function createMatchPlan(
   },
 ) {
   const [existing] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
-  if (existing) return existing.plan;
+  if (existing) return expandMatchPlan(sql, deps, active, existing.plan);
   const releaseId = p.releaseId ?? active.releaseId;
   const config = releaseId === active.releaseId ? active.config : await releaseConfig(sql, releaseId);
   const rules = p.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
@@ -585,6 +662,21 @@ export async function createMatchPlan(
     });
     i++;
   }
+  const stored: StoredMatchPlan = {
+    v: 2,
+    matchId: p.matchId,
+    kind: p.kind,
+    answerMode: p.answerMode,
+    releaseId,
+    limitMs,
+    questions: planned.map((q) => ({
+      variantId: q.candidate.variantId,
+      questionId: q.candidate.questionId,
+      optionOrder: q.optionOrder,
+      difficulty: q.candidate.difficulty,
+      category: q.candidate.category,
+    })),
+  };
   const plan = {
     matchId: p.matchId,
     kind: p.kind,
@@ -597,7 +689,7 @@ export async function createMatchPlan(
     questions,
   };
   await sql.begin(async (tx) => {
-    await tx`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan) VALUES (${p.matchId}, ${p.kind}, ${p.answerMode}, ${releaseId}, ${tx.json(plan as never)}) ON CONFLICT DO NOTHING`;
+    await tx`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan) VALUES (${p.matchId}, ${p.kind}, ${p.answerMode}, ${releaseId}, ${tx.json(stored as never)}) ON CONFLICT DO NOTHING`;
     // one multi-row INSERT for every player × question (it was one statement each: 12 players × 15 questions = 180)
     const exposures = p.userIds.flatMap((u) =>
       planned.map((q, idx) => ({
@@ -622,6 +714,8 @@ export async function createMatchPlan(
         'difficulty',
       )} ON CONFLICT DO NOTHING`;
   });
-  const [stored] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
-  return stored!.plan;
+  // a concurrent call for the same match may have stored its plan first: the room always gets the stored one
+  const [row] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
+  if (JSON.stringify(row!.plan) === JSON.stringify(stored)) return plan;
+  return expandMatchPlan(sql, deps, active, row!.plan);
 }
