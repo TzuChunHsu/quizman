@@ -3,7 +3,7 @@
  * no score, balance, reward or price is computed on the client.
  */
 
-/** One sticker cell on the 榮譽集點卡 stands for this many 好寶寶貼紙 earned from milestones today. */
+/** One sticker cell on the 榮譽集點卡 stands for this many 柯基幣 earned from milestones today. */
 export const STICKERS_PER_CELL = 10;
 
 export interface StickerGrid {

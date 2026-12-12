@@ -14,11 +14,13 @@ import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const MAX_TOPICS = 10;
 
 export default function Room() {
+  const palette = usePalette();
+  const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const opts = useDisplay((x) => x.display.room);
   const router = useRouter();
@@ -192,30 +194,32 @@ export async function shareInvite(code: string, url: string) {
   await Share.share({ message: `來 QuizMan 考考你一起比賽！房號 ${code}\n${url}` });
 }
 
-const styles = StyleSheet.create({
-  join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  code: {
-    flex: 1,
-    minHeight: 56,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    borderBottomWidth: 2 + lip.sm,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    backgroundColor: palette.white,
-    color: palette.navy,
-    fontSize: font.lead,
-  },
-  codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 8 },
-  panel: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    gap: space.md,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+    code: {
+      flex: 1,
+      minHeight: 56,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      borderBottomWidth: 2 + lip.sm,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      backgroundColor: palette.plaster,
+      color: palette.navy,
+      fontSize: font.lead,
+    },
+    codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 8 },
+    panel: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      gap: space.md,
+    },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+  }),
+);

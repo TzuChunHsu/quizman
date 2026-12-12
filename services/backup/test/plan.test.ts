@@ -12,6 +12,7 @@ import {
   publicKeyPem,
   redact,
   retentionPlan,
+  weekOf,
   targetsFor,
 } from '../src/plan';
 import { BACKUP_SCRIPT_BASE64, BACKUP_SCRIPT_SHA256 } from '../src/script.generated';
@@ -36,6 +37,22 @@ describe('retention', () => {
       '2026-12-01',
     ]);
     expect(removed.has('2026-06-01')).toBe(true);
+  });
+
+  it('keeps daily, weekly and monthly backups, and deletes the rest', () => {
+    const all = days('2026-03-01', 300); // 2026-03-01 … 2026-12-25
+    const today = all.at(-1)!;
+    const removed = new Set(retentionPlan(all, today, 14, 6, true, 8));
+    const kept = all.filter((d) => !removed.has(d));
+    expect(weekOf('2026-12-11')).toBe('2026-12-07'); // Friday → Monday
+    expect(weekOf('2026-12-07')).toBe('2026-12-07');
+    const daily = all.slice(-14);
+    const weekly = kept.filter((d) => !daily.includes(d) && !d.endsWith('-01'));
+    // the Mondays of the 8 newest weeks, less those still among the daily copies
+    expect(weekly).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(kept.length).toBe(14 + weekly.length + 6);
+    // without weekly copies nothing changes from before
+    expect(retentionPlan(all, today, 14, 6, true)).toEqual(retentionPlan(all, today, 14, 6, true, 0));
   });
 
   it('deletes nothing after a failed day, and never more than it has', () => {

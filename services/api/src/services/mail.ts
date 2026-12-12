@@ -3,7 +3,7 @@
  * through the admin action mail_publish (request → approval → execute → audit), and shown to players lazily.
  *
  * Money rules:
- * - Attachments are 好寶寶貼紙 (coins) through wallet.credit and 愛的小手 (play credits) through grantCredits. Never gems.
+ * - Attachments are 柯基幣 (coins) through wallet.credit and 靈感 (play credits) through grantCredits. Never gems.
  * - One claim per player per campaign: the mail_state row is locked, and both ledgers dedupe on
  *   (MAIL_REWARD, per-player source id), so even a lost response or a second device cannot pay twice.
  * - Credits over the caps wait in economy.pending_entitlements (the same rule as every other credit grant).
@@ -149,7 +149,11 @@ export async function eligibleAt(
     WHERE c.campaign_id = ${campaignId}::uuid
       AND ((c.audience = 'ALL_REGISTERED' AND NOT p.is_guest AND p.created_at <= ${cutoff})
            OR (c.audience = 'ALL_PLAYERS' AND p.created_at <= ${cutoff}
-               AND (NOT p.is_guest OR EXISTS (
+               AND (NOT p.is_guest
+                    -- first finished run, kept on the profile because runs are deleted after retention (0031,
+                    -- read through to_jsonb so this also works before the column exists)
+                    OR (to_jsonb(p)->>'first_finished_run_at')::timestamptz <= ${cutoff}
+                    OR EXISTS (
                  SELECT 1 FROM game.solo_runs sr
                  WHERE sr.user_id = p.user_id AND sr.state = 'FINISHED' AND sr.started_at <= ${cutoff})))
            OR (c.audience = 'USER_LIST' AND EXISTS (
@@ -218,7 +222,11 @@ async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId
            OR (c.audience = 'ALL_REGISTERED' AND NOT p.is_guest AND p.created_at <= c.audience_cutoff)
            -- guest policy rule 5: guests too, if they existed and finished a formal run by the cutoff (anti-farming)
            OR (c.audience = 'ALL_PLAYERS' AND p.created_at <= c.audience_cutoff
-               AND (NOT p.is_guest OR EXISTS (
+               AND (NOT p.is_guest
+                    -- first finished run, kept on the profile because runs are deleted after retention (0031,
+                    -- read through to_jsonb so this also works before the column exists)
+                    OR (to_jsonb(p)->>'first_finished_run_at')::timestamptz <= c.audience_cutoff
+                    OR EXISTS (
                  SELECT 1 FROM game.solo_runs sr
                  WHERE sr.user_id = p.user_id AND sr.state = 'FINISHED' AND sr.started_at <= c.audience_cutoff)))
            OR (c.audience = 'USER_LIST' AND EXISTS (

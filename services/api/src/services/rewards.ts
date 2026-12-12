@@ -6,7 +6,7 @@ import type { TxSql } from '@ka/db';
 import { cappedCheckpointAward, levelForXp, milestonesCrossed, type CheckpointBreakdown } from '@ka/game-engine';
 import { dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
-import { addCounter, readCounter, takeWithinCap } from './counters';
+import { addCounters, claimOnce, readCounters, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import { credit } from './wallet';
 
@@ -20,12 +20,11 @@ export async function grantXp(
 ): Promise<{ granted: number; level: number; milestones: number[] }> {
   const dk = dayKey(now, cfg.global.rewardTimezone);
   // de-duplicate XP per source via a 1-valued counter (source keys are unique per run/match/level)
-  const already = await readCounter(tx, userId, 'once', `xp:${sourceKey}`);
-  if (already > 0 || requested <= 0) {
+  // a zero request grants nothing and leaves the marker unclaimed (as before: the marker stayed 0)
+  if (requested <= 0 || !(await claimOnce(tx, userId, 'once', `xp:${sourceKey}`))) {
     const [p] = await tx<{ level: number }[]>`SELECT level FROM game.profiles WHERE user_id = ${userId}`;
     return { granted: 0, level: p?.level ?? 1, milestones: [] };
   }
-  await addCounter(tx, userId, 'once', `xp:${sourceKey}`, 1);
   const granted = await takeWithinCap(tx, userId, dk, 'xp', requested, cfg.xp.dailyCap);
   const [p] = await tx<
     { xp_total: number; level: number }[]
@@ -35,6 +34,21 @@ export async function grantXp(
   const { level } = levelForXp(cfg.xp, total);
   await tx`UPDATE game.profiles SET xp_total = ${total}, level = ${level} WHERE user_id = ${userId}`;
   const milestones = milestonesCrossed(cfg.xp, p.level, level);
+  // 升級 +靈感 (2026Q4): each level reached once (unique source per level)
+  const levelUpGrant = cfg.credits.levelUpGrant ?? 0;
+  if (levelUpGrant > 0 && level > p.level) {
+    const [state] = await tx`SELECT 1 FROM economy.play_credit_state WHERE user_id = ${userId}`;
+    if (state)
+      for (let l = p.level + 1; l <= level; l++)
+        await grantCredits(
+          tx,
+          userId,
+          policyFrom(cfg),
+          levelUpGrant,
+          { sourceType: 'LEVEL_UP', sourceId: `${userId}:${l}`, lotSource: 'FREE_GRANT' },
+          now,
+        );
+  }
   for (const m of milestones) {
     const ins =
       await tx`INSERT INTO game.level_claims (user_id, level, coins) VALUES (${userId}, ${m}, ${cfg.xp.milestoneCoins}) ON CONFLICT DO NOTHING RETURNING level`;
@@ -65,16 +79,17 @@ export async function awardCheckpoint(
   >`SELECT awarded FROM economy.chest_awards WHERE run_id = ${runId} AND checkpoint_index = ${checkpointIndex}`;
   if (prior) return { awarded: prior.awarded, replayed: true };
   const dk = dayKey(now, cfg.global.rewardTimezone);
-  const chests = await readCounter(tx, userId, dk, 'chests');
-  const coins = await readCounter(tx, userId, dk, 'chest_coins');
+  const used = await readCounters(tx, userId, dk, ['chests', 'chest_coins']);
   const awarded = cappedCheckpointAward(
     breakdown.raw,
-    { chests, coins },
+    { chests: used.get('chests') ?? 0, coins: used.get('chest_coins') ?? 0 },
     { dailyChests: cfg.rewards.dailyChests, dailyCoins: cfg.rewards.dailyChestCoins },
   );
-  await addCounter(tx, userId, dk, 'chests', 1);
+  await addCounters(tx, userId, dk, [
+    { counter: 'chests', delta: 1 },
+    ...(awarded > 0 ? [{ counter: 'chest_coins', delta: awarded }] : []),
+  ]);
   if (awarded > 0) {
-    await addCounter(tx, userId, dk, 'chest_coins', awarded);
     await credit(tx, userId, 'coins', awarded, {
       sourceType: 'CHECKPOINT',
       sourceId: runId,
@@ -118,7 +133,7 @@ export async function awardTopicFirst(
   return p.amount;
 }
 
-/** First-ever 3★ refill of 1 愛的小手 (plan §19.4): lifetime unique + shared daily cap; pending if full. */
+/** First-ever 3★ refill of 1 靈感 (plan §19.4): lifetime unique + shared daily cap; pending if full. */
 export async function awardThreeStarRefill(
   tx: TxSql,
   cfg: GameConfig,
@@ -128,9 +143,7 @@ export async function awardThreeStarRefill(
   const r = cfg.rewards.firstThreeStarCredit;
   if (!r.enabled) return null;
   const sourceId = `${p.userId}:${p.topicId}:${p.answerMode}:${p.difficulty}`;
-  const once = await readCounter(tx, p.userId, 'once', `3star:${sourceId}`);
-  if (once > 0) return null;
-  await addCounter(tx, p.userId, 'once', `3star:${sourceId}`, 1);
+  if (!(await claimOnce(tx, p.userId, 'once', `3star:${sourceId}`))) return null;
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const allowed = await takeWithinCap(tx, p.userId, dk, 'three_star_credit', r.amount, r.dailyCap);
   if (allowed <= 0) return { granted: 0, reason: 'DAILY_CAP' as const };

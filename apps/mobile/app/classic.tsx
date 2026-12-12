@@ -1,6 +1,6 @@
 /**
  * 經典闖關入口: choose the answer mode, see the rules and personal bests, then confirm the cost in a sheet before
- * anything is charged (handoff §15: 入場前正確顯示消耗 1 個愛的小手，不要在玩家不知情時扣除資源).
+ * anything is charged (handoff §15: 入場前正確顯示消耗 1 個靈感，不要在玩家不知情時扣除資源).
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -9,13 +9,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LivesBar } from '../src/components/campus';
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, type IconName } from '../src/components/icons';
+import { LowSparksSheet } from '../src/components/liveops';
 import { Banner, Body, Button, Display, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
+import { useLiveOps } from '../src/lib/liveops';
 import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
   { mode: 'MULTIPLE_CHOICE', icon: 'grid', blurb: '四個選項選一個，拚速度和連對' },
@@ -23,6 +25,8 @@ const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
 ];
 
 export default function Classic() {
+  const palette = usePalette();
+  const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const names = d.resources.displayNames;
@@ -36,6 +40,9 @@ export default function Classic() {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
   const best = stats.data?.scopes.find((s) => s.scope === `CLASSIC:${mode}`);
   const c = me.data?.credits;
+  const liveops = useLiveOps();
+  const [lowSparks, setLowSparks] = useState(false);
+  const out = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
 
   const ask = async () => {
     setBusy(true);
@@ -83,13 +90,12 @@ export default function Classic() {
           <Button
             label={`用${d.ui.answerModeLabels[mode]}開始`}
             icon="buzzer"
-            onPress={ask}
+            onPress={() => (out ? setLowSparks(true) : void ask())}
             busy={busy && !quote}
-            disabled={!!c && c.free + c.reserve < 1}
             accessibilityHint="下一步會先顯示消耗，確認後才開始"
           />
-          {c && c.free + c.reserve < 1 ? (
-            <Button label={`補充${names.play_credit}`} kind="quiet" onPress={() => router.push('/credits')} />
+          {out ? (
+            <Button label={`${names.play_credit}不夠時可以做什麼`} kind="quiet" onPress={() => setLowSparks(true)} />
           ) : null}
         </>
       }
@@ -128,7 +134,7 @@ export default function Classic() {
             accessibilityLabel={`${d.ui.answerModeLabels[m.mode]}：${m.blurb}`}
             style={({ pressed }) => [styles.mode, on && styles.modeOn, pressed && styles.modePressed]}
           >
-            <View style={[styles.modeIcon, on && { backgroundColor: palette.navy }]}>
+            <View style={[styles.modeIcon, on && { backgroundColor: palette.navyFill }]}>
               <Icon name={m.icon} size={26} color={on ? palette.white : palette.navy} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
@@ -184,63 +190,72 @@ export default function Classic() {
           </>
         ) : null}
       </Sheet>
+      <LowSparksSheet
+        visible={lowSparks}
+        onClose={() => setLowSparks(false)}
+        liveops={liveops.data}
+        freeModes={{ ranked: d.entryCost.RANKED === 0, room: d.entryCost.ROOM === 0 }}
+        onNavigate={(href) => router.push(href)}
+      />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  rules: {
-    backgroundColor: palette.board,
-    borderRadius: radius.tile,
-    borderWidth: 4,
-    borderColor: palette.navyDeep,
-    padding: space.lg,
-    gap: space.sm,
-  },
-  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
-  pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
-  mode: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.tile,
-    borderWidth: 2,
-    borderColor: palette.line,
-    borderBottomWidth: 2 + lip.sm,
-    backgroundColor: palette.plaster,
-  },
-  modeOn: { borderColor: palette.navy, backgroundColor: palette.navySoft },
-  modePressed: { borderBottomWidth: 2, marginTop: lip.sm },
-  modeIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    backgroundColor: palette.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: palette.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: palette.navy },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navy },
-  bests: {
-    flexDirection: 'row',
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    paddingVertical: space.md,
-  },
-  best: { flex: 1, alignItems: 'center', gap: 2 },
-  bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.navy, fontVariant: ['tabular-nums'] },
-  bestLabel: { color: palette.inkSoft, fontSize: font.small },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    rules: {
+      backgroundColor: palette.board,
+      borderRadius: radius.tile,
+      borderWidth: 4,
+      borderColor: palette.navyDeep,
+      padding: space.lg,
+      gap: space.sm,
+    },
+    ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
+    pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
+    mode: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      padding: space.md,
+      borderRadius: radius.tile,
+      borderWidth: 2,
+      borderColor: palette.line,
+      borderBottomWidth: 2 + lip.sm,
+      backgroundColor: palette.plaster,
+    },
+    modeOn: { borderColor: palette.navy, backgroundColor: palette.navySoft },
+    modePressed: { borderBottomWidth: 2, marginTop: lip.sm },
+    modeIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: radius.md,
+      backgroundColor: palette.navySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radio: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: palette.line,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOn: { borderColor: palette.navy },
+    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navyFill },
+    bests: {
+      flexDirection: 'row',
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      paddingVertical: space.md,
+    },
+    best: { flex: 1, alignItems: 'center', gap: 2 },
+    bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.navy, fontVariant: ['tabular-nums'] },
+    bestLabel: { color: palette.inkSoft, fontSize: font.small },
+  }),
+);

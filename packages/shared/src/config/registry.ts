@@ -140,7 +140,7 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
   {
     group: 'credits',
     directusCollection: 'ka_config#credits',
-    label: '愛的小手（入場／回復／補充）',
+    label: '靈感（入場／回復／補充）',
     effect: 'NEW_RULESET',
     approvers: ['Finance'],
     highRisk: true,

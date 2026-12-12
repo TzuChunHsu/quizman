@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     kind: 'choice',
     id: 't-shop',
     lesson: '答錯也沒關係，紅筆會圈出正解。',
-    prompt: '福利社買的造型，會讓分數變高嗎？',
+    prompt: '造型館買的造型，會讓分數變高嗎？',
     options: [
       { id: 'a', text: '會，越貴加越多' },
       { id: 'b', text: '只有稀有的會' },
@@ -52,7 +52,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       { id: 'd', text: '只在排位賽有效' },
     ],
     correctId: 'c',
-    explanation: '福利社只賣外觀，不影響分數、速度或配對，也沒有抽獎。',
+    explanation: '造型館只賣外觀，不影響分數、速度或配對，也沒有抽獎。',
   },
   {
     kind: 'choice',
@@ -63,7 +63,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       { id: 'a', text: '時間到之前都能改' },
       { id: 'b', text: '可以改一次' },
       { id: 'c', text: '不能改，送出就鎖定' },
-      { id: 'd', text: '花貼紙就能改' },
+      { id: 'd', text: '花柯基幣就能改' },
     ],
     correctId: 'c',
     explanation: '送出或跳過後答案就鎖定。網路重送同一個答案，不會算成第二次作答。',

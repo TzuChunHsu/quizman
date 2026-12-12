@@ -1,0 +1,19 @@
+import { describe, it, expect } from 'vitest';
+import { stageTime, cardCopy } from './stage.logic';
+describe('battle stage', () => {
+  it('clamps network skew, expiry and fractional seconds', () => {
+    expect(stageTime(15000, 10500)).toEqual({ fraction: 1, max: 11, seconds: 11, urgent: false });
+    expect(stageTime(-1, 10000).seconds).toBe(0);
+    expect(stageTime(1, 0).fraction).toBe(0);
+    expect(stageTime(5000, 10000)).toMatchObject({ fraction: 0.5, urgent: true });
+  });
+  it('shares only public result numbers and distinguishes revives and ties', () => {
+    const stats = { mode: 'classic' as const, score: 987, levels: 2, revives: 1, secret: 'PRIVATE' };
+    expect(JSON.stringify(cardCopy(stats))).not.toContain(stats.secret);
+    expect(cardCopy(stats).detail).toContain('使用復活');
+    expect(cardCopy({ ...stats, revives: 0 }).detail).toContain('零復活');
+    expect(cardCopy({ mode: 'topic', correct: 3, total: 8, stars: 1 }).value).toBe('3 / 8');
+    expect(cardCopy({ mode: 'friends', players: 4, tied: true, rank: 1, score: 50 }).detail).toContain('和局');
+    expect(cardCopy({ mode: 'ranked', players: 2, tied: false, rank: 2, score: 100 }).detail).toContain('第 2 名');
+  });
+});

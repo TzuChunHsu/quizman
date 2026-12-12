@@ -23,7 +23,7 @@ import {
 } from '../lib/record.logic';
 import { showcaseItems } from '../lib/achievements.logic';
 import { useDisplay } from '../state/display';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from './campus';
 import { StatTile } from './game';
 import { Icon } from './icons';
@@ -32,16 +32,11 @@ import { Body, Button } from './ui';
 /** The profile shows the first few (unlocked newest first, then closest to done); the rest are on /achievements. */
 const PREVIEW_COUNT = 4;
 
-export const RARITY_COLOR: Record<AchievementView['rarity'], string> = {
-  common: palette.navy,
-  rare: '#2563A6',
-  epic: '#A13E6C',
-  legendary: palette.gold,
-};
-
 const count = (n: number) => n.toLocaleString('zh-TW');
 
 export function PlayerRecord() {
+  const palette = usePalette();
+  const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [showAll, setShowAll] = useState(false);
   const router = useRouter();
@@ -163,6 +158,7 @@ export function PlayerRecord() {
 }
 
 function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boolean }) {
+  const styles = useStyles();
   const best =
     s.wins !== undefined
       ? `${s.wins} 勝 ${s.losses ?? 0} 敗`
@@ -191,7 +187,15 @@ function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boo
 
 /** A felt school badge: rarity sets the rim colour, locked badges are drawn as an empty outline. */
 export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: number; bare?: boolean }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const on = a.state === 'UNLOCKED';
+  const RARITY_COLOR: Record<AchievementView['rarity'], string> = {
+    common: palette.navy,
+    rare: '#2563A6',
+    epic: '#A13E6C',
+    legendary: palette.gold,
+  };
   const rim = RARITY_COLOR[a.rarity];
   const title = a.hidden && !on ? '隱藏成就' : a.title;
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
@@ -205,7 +209,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
         style={[
           styles.badgeDisc,
           { width: size, height: size, borderRadius: size / 2, borderColor: on ? rim : palette.line },
-          on ? { backgroundColor: palette.white } : styles.badgeOff,
+          on ? { backgroundColor: palette.plaster } : styles.badgeOff,
         ]}
       >
         <Icon
@@ -224,60 +228,62 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
   );
 }
 
-const styles = StyleSheet.create({
-  report: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    gap: space.md,
-  },
-  tiles: {
-    flexDirection: 'row',
-    borderBottomWidth: 2,
-    borderBottomColor: palette.buzzer,
-    paddingBottom: space.sm,
-  },
-  table: { gap: 0 },
-  tr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 36,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.line,
-    gap: space.xs,
-  },
-  th: { minHeight: 28 },
-  thText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '800' },
-  cName: { flex: 1.4 },
-  cNum: { flex: 0.8, textAlign: 'right' },
-  cBest: { flex: 1.3, textAlign: 'right' },
-  td: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
-  tdSub: { color: palette.inkSoft, fontWeight: '500', paddingLeft: space.sm },
-  tdNum: { color: palette.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-  reportFoot: { gap: 2 },
-  footText: { color: palette.inkSoft, fontSize: font.small },
-  count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  badgeBoard: {
-    backgroundColor: palette.wainscot,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.wainscotDeep,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    gap: space.sm,
-  },
-  boardNote: { color: palette.wainscotDeep, fontSize: font.small, fontWeight: '700' },
-  badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
-  badge: { flex: 1, alignItems: 'center', gap: 4 },
-  badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
-  badgeOff: { backgroundColor: 'transparent', borderStyle: 'dashed' },
-  badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
-  badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
-  boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
-  boardLinkText: { color: palette.navy, fontSize: font.small, fontWeight: '800' },
-  msTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
-  msValue: { color: palette.inkSoft, fontSize: font.small, fontFamily: DISPLAY_FONT },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    report: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      gap: space.md,
+    },
+    tiles: {
+      flexDirection: 'row',
+      borderBottomWidth: 2,
+      borderBottomColor: palette.buzzer,
+      paddingBottom: space.sm,
+    },
+    table: { gap: 0 },
+    tr: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 36,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: palette.line,
+      gap: space.xs,
+    },
+    th: { minHeight: 28 },
+    thText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '800' },
+    cName: { flex: 1.4 },
+    cNum: { flex: 0.8, textAlign: 'right' },
+    cBest: { flex: 1.3, textAlign: 'right' },
+    td: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
+    tdSub: { color: palette.inkSoft, fontWeight: '500', paddingLeft: space.sm },
+    tdNum: { color: palette.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    reportFoot: { gap: 2 },
+    footText: { color: palette.inkSoft, fontSize: font.small },
+    count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    badgeBoard: {
+      backgroundColor: palette.wainscot,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.wainscotDeep,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      gap: space.sm,
+    },
+    boardNote: { color: palette.wainscotDeep, fontSize: font.small, fontWeight: '700' },
+    badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
+    badge: { flex: 1, alignItems: 'center', gap: 4 },
+    badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
+    badgeOff: { backgroundColor: 'transparent', borderStyle: 'dashed' },
+    badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
+    badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
+    boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
+    boardLinkText: { color: palette.navy, fontSize: font.small, fontWeight: '800' },
+    msTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
+    msValue: { color: palette.inkSoft, fontSize: font.small, fontFamily: DISPLAY_FONT },
+  }),
+);

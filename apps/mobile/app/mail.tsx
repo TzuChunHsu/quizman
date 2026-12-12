@@ -26,7 +26,7 @@ import {
 } from '../src/lib/mail.logic';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { font, palette, radius, space } from '../src/theme';
+import { font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const KIND_TONE: Record<MailKind, 'navy' | 'corgi' | 'green'> = {
   NOTICE: 'navy',
@@ -35,6 +35,7 @@ const KIND_TONE: Record<MailKind, 'navy' | 'corgi' | 'green'> = {
 };
 
 export default function MailScreen() {
+  const styles = useStyles();
   const qc = useQueryClient();
   const names = useDisplay((x) => x.display.resources.displayNames);
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
@@ -202,6 +203,8 @@ export default function MailScreen() {
 }
 
 function Postmark({ iso, now, unread }: { iso: string; now: number; unread: boolean }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const when = sentText(iso, now);
   return (
     <View style={[styles.postmark, unread && styles.postmarkNew]} accessible={false}>
@@ -235,6 +238,8 @@ function Letter({
   onClaim: () => void;
   onArchive: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const parts = attachmentParts(m.attachments, names);
   const due = expiryText(m, now);
   const state = m.claimable ? '附件未領取' : m.claimed ? '附件已領取' : m.read ? '已讀' : '未讀';
@@ -302,61 +307,63 @@ function Letter({
   );
 }
 
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-  link: { color: palette.navy, fontSize: font.small, fontWeight: '800', textDecorationLine: 'underline' },
-  letter: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    padding: space.md,
-  },
-  letterReward: { borderColor: palette.corgi, borderWidth: 2 },
-  letterHead: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  postmark: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 2,
-    borderColor: palette.inkSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-8deg' }],
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
-  },
-  postmarkNew: { borderColor: palette.buzzer },
-  postmarkText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '900' },
-  postmarkBar: { width: 40, height: 2, backgroundColor: palette.inkSoft, marginVertical: 2 },
-  postmarkSub: { color: palette.inkSoft, fontSize: 10, fontWeight: '700' },
-  tagRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  due: { color: palette.buzzerDeep, fontSize: font.caption, fontWeight: '800' },
-  title: { color: palette.ink, fontSize: font.body, fontWeight: '600', lineHeight: 22 },
-  titleNew: { fontWeight: '900' },
-  attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' },
-  attach: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: palette.corgiSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  attachDone: { backgroundColor: palette.wainscot },
-  attachText: { color: palette.corgiDeep, fontSize: font.small, fontWeight: '800' },
-  claimed: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-  bodyWrap: {
-    marginTop: space.md,
-    paddingTop: space.md,
-    borderTopWidth: 1,
-    borderTopColor: palette.line,
-    borderStyle: 'dashed',
-    gap: space.sm,
-  },
-  body: { color: palette.ink, fontSize: font.body, lineHeight: 24 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    link: { color: palette.navy, fontSize: font.small, fontWeight: '800', textDecorationLine: 'underline' },
+    letter: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      padding: space.md,
+    },
+    letterReward: { borderColor: palette.corgi, borderWidth: 2 },
+    letterHead: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+    postmark: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      borderWidth: 2,
+      borderColor: palette.inkSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      transform: [{ rotate: '-8deg' }],
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 'auto',
+    },
+    postmarkNew: { borderColor: palette.buzzer },
+    postmarkText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '900' },
+    postmarkBar: { width: 40, height: 2, backgroundColor: palette.inkSoft, marginVertical: 2 },
+    postmarkSub: { color: palette.inkSoft, fontSize: 10, fontWeight: '700' },
+    tagRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+    due: { color: palette.buzzerDeep, fontSize: font.caption, fontWeight: '800' },
+    title: { color: palette.ink, fontSize: font.body, fontWeight: '600', lineHeight: 22 },
+    titleNew: { fontWeight: '900' },
+    attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' },
+    attach: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: palette.corgiSoft,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    attachDone: { backgroundColor: palette.wainscot },
+    attachText: { color: palette.corgiDeep, fontSize: font.small, fontWeight: '800' },
+    claimed: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    bodyWrap: {
+      marginTop: space.md,
+      paddingTop: space.md,
+      borderTopWidth: 1,
+      borderTopColor: palette.line,
+      borderStyle: 'dashed',
+      gap: space.sm,
+    },
+    body: { color: palette.ink, fontSize: font.body, lineHeight: 24 },
+    actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  }),
+);

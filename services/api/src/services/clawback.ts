@@ -223,8 +223,8 @@ async function notify(
   if (!players.length) return null;
   const what = g.action === 'mail_publish' ? `官方信件「${g.title}」` : g.title;
   const parts = [
-    g.perPlayer.coins ? `${g.perPlayer.coins} 個好寶寶貼紙` : '',
-    g.perPlayer.credits ? `${g.perPlayer.credits} 個愛的小手` : '',
+    g.perPlayer.coins ? `${g.perPlayer.coins} 個柯基幣` : '',
+    g.perPlayer.credits ? `${g.perPlayer.credits} 個靈感` : '',
   ].filter(Boolean);
   const body =
     `我們在${what}中誤發了獎勵（每人 ${parts.join('、')}），已依規則收回你還沒使用的部分。` +

@@ -24,6 +24,7 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
+import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
 import {
   checkFilter,
@@ -43,6 +44,7 @@ import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
+import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
@@ -251,6 +253,27 @@ export function internalRoutes() {
     const rows = await questionMetrics(c.get('deps').sql, { ...f, topicId: topicId.data });
     return send(c, rows, format, `questions-${topicId.data}-${f.from}-${f.to}`);
   });
+  // LIVEOPS-04. No player, session, transaction or receipt data crosses the HMAC boundary.
+  r.get('/analytics/liveops', async (c) => {
+    const d = c.get('deps');
+    const now = new Date(d.now());
+    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'live ops unavailable');
+    const from = new Date(now.getTime() - 30 * 86400000);
+    const rows = await d.sql`
+      SELECT 'ad:'||placement||':'||provider AS id, count(*)::int AS started,
+       count(verified_at)::int AS verified, count(claimed_at)::int AS granted, 0 AS refunded
+      FROM economy.ad_sessions WHERE created_at>=${from} AND created_at<${now}
+      GROUP BY placement,provider
+      UNION ALL
+      SELECT 'sku:'||platform||':'||product_id, count(*)::int, NULL, count(*) FILTER(WHERE status='GRANTED')::int,
+       count(*) FILTER(WHERE status='REFUNDED')::int
+      FROM economy.store_transactions WHERE environment=${d.storeEnvironment} AND created_at>=${from} AND created_at<${now}
+      GROUP BY platform,product_id
+      UNION ALL
+      SELECT 'club:active', NULL, NULL, count(DISTINCT user_id)::int, NULL FROM economy.club_passes
+      WHERE status='ACTIVE' AND starts_at<=${now} AND ends_at>${now}`;
+    return ok(c, { generatedAt: now.toISOString(), rows });
+  });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {
     const d = c.get('deps');
@@ -361,6 +384,23 @@ export function internalRoutes() {
     });
   });
 
+  // the CMS reports the cursor its pull stored up to; acknowledged rows are deleted 14 days later (DBL-06)
+  r.post('/ops/projection/ack', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.object({ consumer: z.string().min(2).max(32), cursor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }),
+    );
+    return ok(c, await ackProjection(d.sql, req.consumer, req.cursor, d.now()));
+  });
+
+  // full resync of one kind of entity, for a CMS projection that was lost or restored from an old backup
+  r.post('/ops/projection/resync', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.object({ entity: z.enum(RESYNC_ENTITIES), requestedBy: z.string().min(1).max(100) }));
+    return ok(c, await requestResync(d.sql, req.entity, req.requestedBy), 201);
+  });
+
   r.get('/ops/pool-health', async (c) => {
     const d = c.get('deps');
     const active = await loadActiveConfig(d.sql, d.now());
@@ -414,8 +454,13 @@ export function internalRoutes() {
     const [plan] = await d.sql<
       { release_id: string }[]
     >`SELECT release_id FROM game.match_plans WHERE match_id = ${req.matchId}`;
-    if (!plan) throw new ApiError('NOT_FOUND', 'unknown match');
-    const res = await settleMatch(d.sql, req, plan.release_id, d.now());
+    // A settled match keeps its receipt (ops.settlement_inbox) forever, but its plan is deleted 7 days after
+    // settlement (P0-02): a replay of a stored settlement is answered from the receipt and needs no plan.
+    if (!plan) {
+      const [receipt] = await d.sql`SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${req.matchId}`;
+      if (!receipt) throw new ApiError('NOT_FOUND', 'unknown match');
+    }
+    const res = await settleMatch(d.sql, req, plan?.release_id ?? null, d.now());
     return ok(c, res);
   });
 

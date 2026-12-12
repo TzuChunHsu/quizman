@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CLASSIC_RULES as R,
   applyClassicAnswer,
+  applyClassicAdRevive,
   applyClassicRevive,
+  canAdRevive,
   cappedCheckpointAward,
+  isPureRun,
   classicLevelScore,
   initClassicState,
   stageForLevel,
@@ -20,10 +23,10 @@ const ok = (elapsedMs = 1000, limitMs = 20_000): JudgedAnswer => ({
 const bad: JudgedAnswer = { correct: false, kind: 'OPTION', elapsedMs: 1000, limitMs: 20_000 };
 const timeout: JudgedAnswer = { correct: false, kind: 'TIMEOUT', limitMs: 20_000 };
 
-function play(s: ClassicState, answers: JudgedAnswer[]) {
+function play(s: ClassicState, answers: JudgedAnswer[], rules = R) {
   const events = [];
   for (const a of answers) {
-    const r = applyClassicAnswer(R, s, a);
+    const r = applyClassicAnswer(rules, s, a);
     s = r.state;
     events.push(...r.events);
   }
@@ -71,22 +74,70 @@ describe('classic golden fixtures (plan §02)', () => {
 });
 
 describe('lives, death and revive', () => {
-  it('third wrong offers revive with price 30, then 60, then dies', () => {
+  it('third wrong offers revive with price 30 (+2 lives), then 60 (full 3 lives), then dies', () => {
     let { s, events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, timeout]);
     expect(s.status).toBe('REVIVE_OFFER');
-    expect(events.at(-1)).toMatchObject({ type: 'REVIVE_OFFER', price: 30 });
+    expect(events.at(-1)).toMatchObject({ type: 'REVIVE_OFFER', price: 30, adAvailable: true });
     const r1 = applyClassicRevive(R, s);
     expect(r1.price).toBe(30);
     expect(r1.state.lives).toBe(2);
     expect(r1.state.streak).toBe(0);
     ({ s, events } = play(r1.state, [bad, bad]));
     expect(s.status).toBe('REVIVE_OFFER');
+    // the ad revive is for the first death only
+    expect(events.at(-1)).toMatchObject({ type: 'REVIVE_OFFER', price: 60, adAvailable: false });
     const r2 = applyClassicRevive(R, s);
     expect(r2.price).toBe(60);
-    ({ s, events } = play(r2.state, [bad, bad]));
+    expect(r2.state.lives).toBe(3);
+    ({ s, events } = play(r2.state, [bad, bad, bad]));
     expect(s.status).toBe('FINISHED');
     expect(s.finishReason).toBe('DIED');
     expect(() => applyClassicRevive(R, s)).toThrow();
+  });
+
+  it('paid revive keeps the streak from before the fatal miss; ad revive resets it', () => {
+    const start = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, ok(), ok(), ok(), ok()]).s;
+    expect(start.streak).toBe(4);
+    const dead = play(start, [bad]).s;
+    expect(dead.status).toBe('REVIVE_OFFER');
+    expect(dead.streak).toBe(0);
+    expect(applyClassicRevive(R, dead).state.streak).toBe(4);
+    const ad = applyClassicAdRevive(R, dead).state;
+    expect(ad.streak).toBe(0);
+    expect(ad.lives).toBe(1);
+    expect(ad.adRevivesUsed).toBe(1);
+    expect(ad.revivesUsed).toBe(0);
+  });
+
+  it('legacy rules (keepStreak false, one lives value) behave as before', () => {
+    const legacy = { ...R, revive: { ...R.revive, keepStreak: false, livesByUse: [] } };
+    const s = play(initClassicState(legacy, 'MULTIPLE_CHOICE'), [ok(), ok(), bad, bad, bad], legacy).s;
+    const r = applyClassicRevive(legacy, s);
+    expect(r.state.streak).toBe(0);
+    expect(r.state.lives).toBe(2);
+  });
+
+  it('ad revive only at the first death, and a revived run is never PURE', () => {
+    const s = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, bad]).s;
+    expect(isPureRun(s)).toBe(true);
+    expect(canAdRevive(R, s)).toBe(true);
+    const a = applyClassicAdRevive(R, s).state;
+    expect(isPureRun(a)).toBe(false);
+    const again = play(a, [bad]).s;
+    expect(again.status).toBe('REVIVE_OFFER');
+    expect(canAdRevive(R, again)).toBe(false);
+    expect(() => applyClassicAdRevive(R, again)).toThrow();
+    // the paid revive is still open after an ad revive
+    expect(applyClassicRevive(R, again).price).toBe(30);
+  });
+
+  it('with paid revives off, the ad revive alone still makes an offer', () => {
+    const adOnly = { ...R, revive: { ...R.revive, maxUses: 0 } };
+    const r = play(initClassicState(adOnly, 'MULTIPLE_CHOICE'), [bad, bad, bad], adOnly);
+    expect(r.s.status).toBe('REVIVE_OFFER');
+    expect(r.events.at(-1)).toMatchObject({ price: null, adAvailable: true });
+    const noAd = { ...adOnly, revive: { ...adOnly.revive, ad: { enabled: false, restoredLives: 1 } } };
+    expect(play(initClassicState(noAd, 'MULTIPLE_CHOICE'), [bad, bad, bad], noAd).s.status).toBe('FINISHED');
   });
 
   it('dying on the 5th question then reviving completes the level', () => {

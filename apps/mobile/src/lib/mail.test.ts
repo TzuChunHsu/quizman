@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attachmentParts, badgeText, claimAllText, expiryText, sentText, sortMail, type MailItem } from './mail.logic';
 
-const names = { coins: '好寶寶貼紙', play_credit: '愛的小手' };
+const names = { coins: '柯基幣', play_credit: '靈感' };
 const now = Date.parse('2026-12-11T12:00:00Z'); // 20:00 Taipei
 const mail = (o: Partial<MailItem>): MailItem => ({
   mailId: 'm',
@@ -37,8 +37,8 @@ describe('mail view logic', () => {
 
   it('names attachments with the configured resource names', () => {
     expect(attachmentParts({ coins: 1200, credits: 3 }, names)).toEqual([
-      { kind: 'coins', text: '好寶寶貼紙 ×1,200' },
-      { kind: 'play_credit', text: '愛的小手 ×3' },
+      { kind: 'coins', text: '柯基幣 ×1,200' },
+      { kind: 'play_credit', text: '靈感 ×3' },
     ]);
     expect(attachmentParts({ coins: 0, credits: 0 }, names)).toEqual([]);
   });
@@ -55,7 +55,7 @@ describe('mail view logic', () => {
 
   it('words claim-all results and the envelope badge', () => {
     expect(claimAllText({ claimed: [1], failed: [], totals: { coins: 300, credits: 2 } }, names)).toBe(
-      '領到 好寶寶貼紙 300、愛的小手 2。',
+      '領到 柯基幣 300、靈感 2。',
     );
     expect(
       claimAllText(

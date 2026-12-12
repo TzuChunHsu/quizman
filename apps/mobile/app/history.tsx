@@ -21,12 +21,13 @@ import {
   type RankedSeasonView,
 } from '../src/lib/history.logic';
 import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 type Tab = 'SOLO' | 'MATCH';
 const PAGE = 20;
 
 export default function History() {
+  const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [tab, setTab] = useState<Tab>('SOLO');
   const topics = useQuery({
@@ -136,6 +137,7 @@ export default function History() {
 
 /** One line in the record book: when on the margin, what was played, how it ended. */
 function Entry({ when, title, result, first }: { when: string; title: string; result: string; first: boolean }) {
+  const styles = useStyles();
   return (
     <View style={[styles.entry, !first && styles.rule]} accessible accessibilityLabel={`${when}，${title}，${result}`}>
       <Text style={styles.when}>{when}</Text>
@@ -147,40 +149,42 @@ function Entry({ when, title, result, first }: { when: string; title: string; re
   );
 }
 
-const styles = StyleSheet.create({
-  season: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-  },
-  seasonName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  seasonLine: { color: palette.inkSoft, fontSize: font.small },
-  seasonNum: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.title },
-  book: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    overflow: 'hidden',
-  },
-  entry: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2, paddingRight: space.md },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  when: {
-    width: 84,
-    paddingLeft: space.md,
-    color: palette.buzzerDeep,
-    fontSize: font.caption,
-    fontWeight: '700',
-    borderRightWidth: 1.5,
-    borderRightColor: palette.buzzerSoft,
-  },
-  title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  result: { color: palette.inkSoft, fontSize: font.small },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    season: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+    },
+    seasonName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    seasonLine: { color: palette.inkSoft, fontSize: font.small },
+    seasonNum: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.title },
+    book: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      overflow: 'hidden',
+    },
+    entry: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2, paddingRight: space.md },
+    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    when: {
+      width: 84,
+      paddingLeft: space.md,
+      color: palette.buzzerDeep,
+      fontSize: font.caption,
+      fontWeight: '700',
+      borderRightWidth: 1.5,
+      borderRightColor: palette.buzzerSoft,
+    },
+    title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    result: { color: palette.inkSoft, fontSize: font.small },
+  }),
+);

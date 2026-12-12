@@ -33,6 +33,12 @@ export const ERROR_CODES = [
   'SIGNATURE_INVALID',
   'INTERNAL',
   'TEMPORARY_UNAVAILABLE',
+  /** 2026Q4: a feature whose migration, provider or store setup is not in place yet */
+  'FEATURE_UNAVAILABLE',
+  /** 2026Q4: the topic public leaderboard was removed; old clients get this instead of a page */
+  'BOARD_REMOVED',
+  /** 2026Q4: a rewarded-ad placement is still cooling down */
+  'COOLDOWN',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -70,6 +76,9 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   SIGNATURE_INVALID: 401,
   INTERNAL: 500,
   TEMPORARY_UNAVAILABLE: 503,
+  FEATURE_UNAVAILABLE: 503,
+  BOARD_REMOVED: 410,
+  COOLDOWN: 429,
 };
 
 export class ApiError extends Error {

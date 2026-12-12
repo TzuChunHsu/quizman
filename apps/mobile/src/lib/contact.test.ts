@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { STUDIO_CONTACT as SHARED } from '../../../../packages/shared/src/contact';
+import { STUDIO_CONTACT, supportMailUrl } from './contact.logic';
+import { apiErrorText } from './errors.logic';
+
+describe('support by email (P0-06)', () => {
+  it('uses the same studio address as the server', () => {
+    expect(STUDIO_CONTACT).toEqual(SHARED);
+  });
+
+  it('builds a mail draft with the app version and the public id only', () => {
+    const url = supportMailUrl('1.2.3', 'p-ab12cd');
+    expect(url.startsWith(`mailto:${STUDIO_CONTACT.email}?subject=`)).toBe(true);
+    const body = decodeURIComponent(new URL(url).searchParams.get('body') ?? '');
+    expect(body).toContain('App 版本：1.2.3');
+    expect(body).toContain('公開代號：p-ab12cd');
+    expect(decodeURIComponent(supportMailUrl('1.2.3', null))).not.toContain('公開代號');
+  });
+
+  it('tells an old screen where support went', () => {
+    expect(apiErrorText('MODE_DISABLED', { reason: 'SUPPORT_MOVED', contactEmail: 'x@example.com' })).toBe(
+      '客服改用電子郵件，請寄信到 x@example.com。',
+    );
+  });
+});

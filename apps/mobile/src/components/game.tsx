@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
 import { Button, Display } from './ui';
@@ -22,6 +22,8 @@ export interface HudResource {
 
 /** One resource counter in the HUD: item mark, tabular number, and a small "+" when it leads somewhere to get more. */
 export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const f = useFont(font.body);
   const inner = (
     <>
@@ -82,6 +84,8 @@ export function PlayerHud({
   /** a small control at the right of the player row (the mailbox envelope) */
   trailing?: ReactNode;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.hud, { paddingTop: insets.top + space.sm }]}>
@@ -130,6 +134,8 @@ export function HudIconButton({
   badge: string | null;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -149,15 +155,10 @@ export function HudIconButton({
 }
 
 /** Round avatar with the level badge sewn on like a uniform patch. */
-export function AvatarRing({
-  level,
-  size = 48,
-  frame = palette.corgi,
-}: {
-  level?: number;
-  size?: number;
-  frame?: string;
-}) {
+export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: number; size?: number; frame?: string }) {
+  const palette = usePalette();
+  const frame = inputframe === undefined ? palette.corgi : inputframe;
+  const styles = useStyles();
   return (
     <View style={{ width: size, height: size }}>
       <View
@@ -203,6 +204,8 @@ export function DoorPlate({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const fCap = useFont(font.caption, 16);
   return (
     <Pressable
@@ -260,6 +263,8 @@ export function StudentId({
   tags?: ReactNode;
   onEdit?: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.sid}>
       <View style={styles.sidBody}>
@@ -297,6 +302,7 @@ export function StudentId({
 
 /** One figure on a report card: a big number with a small label under it. */
 export function StatTile({ value, label, accent }: { value: string; label: string; accent?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${label} ${value}`}>
       <Text style={[styles.tileValue, accent ? { color: accent } : null]} numberOfLines={1} adjustsFontSizeToFit>
@@ -309,6 +315,7 @@ export function StatTile({ value, label, accent }: { value: string; label: strin
 
 /** A list of navigation rows on one panel, separated by hairlines. */
 export function MenuGroup({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.menu}>{children}</View>;
 }
 
@@ -329,6 +336,8 @@ export function MenuRow({
   /** destructive actions (刪除帳號): red label, no chevron */
   danger?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -368,6 +377,8 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   first?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={[styles.switchRow, !first && styles.menuRule, disabled && { opacity: 0.5 }]}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -380,7 +391,7 @@ export function SwitchRow({
         onValueChange={onChange}
         accessibilityLabel={label}
         accessibilityHint={effect}
-        trackColor={{ false: palette.line, true: palette.navy }}
+        trackColor={{ false: palette.line, true: palette.navyFill }}
         thumbColor={palette.white}
         ios_backgroundColor={palette.line}
       />
@@ -402,6 +413,8 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   disabled?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={{ gap: space.xs }}>
       <Text style={styles.menuLabel}>{label}</Text>
@@ -456,6 +469,8 @@ export function PlayerCard({
   right?: ReactNode;
   side?: 'red' | 'white' | 'none';
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const stripe = side === 'red' ? palette.teamRed : side === 'white' ? palette.navy : palette.corgi;
   return (
     <View style={[styles.card, compact && { padding: space.sm }]}>
@@ -483,6 +498,8 @@ export function PlayerCard({
 }
 
 export function Tag({ text, tone = 'navy' }: { text: string; tone?: 'navy' | 'corgi' | 'green' | 'red' | 'gold' }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const map = {
     navy: [palette.navySoft, palette.navy],
     corgi: [palette.corgiSoft, palette.corgiDeep],
@@ -503,6 +520,8 @@ export function Tag({ text, tone = 'navy' }: { text: string; tone?: 'navy' | 'co
 
 /** 運動會紅白對抗: the VS banner for ranked and room matches. Red team left, white team right. */
 export function VsBanner({ left, right, caption }: { left: ReactNode; right: ReactNode; caption?: string }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.vs}>
       <View style={[styles.vsSide, { backgroundColor: palette.teamRed }]}>{left}</View>
@@ -531,6 +550,7 @@ export function Sheet({
   title: string;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -558,6 +578,7 @@ export function Dialog({
   children: ReactNode;
   onClose?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.dialogScrim}>
@@ -587,6 +608,7 @@ export function CostLine({
   /** what "left" means here: 開始後剩 for entries, 買完剩 for purchases */
   leftLabel?: string;
 }) {
+  const styles = useStyles();
   return (
     <View
       style={styles.cost}
@@ -607,257 +629,259 @@ export function CostLine({
 
 export { Button };
 
-const styles = StyleSheet.create({
-  hud: {
-    backgroundColor: palette.navy,
-    paddingHorizontal: space.lg,
-    paddingBottom: space.md,
-    gap: space.md,
-    borderBottomLeftRadius: radius.sheet,
-    borderBottomRightRadius: radius.sheet,
-  },
-  hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  hudPlayer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  hudIconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  hudBadge: {
-    position: 'absolute',
-    top: 2,
-    right: 0,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
-    backgroundColor: palette.buzzer,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hudBadgeText: { color: palette.white, fontSize: 11, fontWeight: '900' },
-  hudXp: { color: palette.navySoft, fontSize: font.caption },
-  hudRow: { flexDirection: 'row', gap: space.sm },
-  hudCounter: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: radius.pill,
-    paddingLeft: 6,
-    paddingRight: 6,
-    minHeight: 38,
-  },
-  hudCounterDark: { backgroundColor: palette.navyDeep },
-  hudCounterLight: { backgroundColor: palette.white, borderWidth: 1.5, borderColor: palette.line },
-  hudNum: { flex: 1, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-  hudPlus: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: palette.chalk,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatar: { backgroundColor: palette.corgiSoft, alignItems: 'center', justifyContent: 'center' },
-  levelPatch: {
-    position: 'absolute',
-    bottom: -4,
-    right: -6,
-    minWidth: 24,
-    height: 22,
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    backgroundColor: palette.chalk,
-    borderWidth: 2,
-    borderColor: palette.navyDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  levelText: { fontFamily: DISPLAY_FONT, color: palette.navyDeep, fontSize: 12 },
-  plate: {
-    flex: 1,
-    minHeight: 124,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.md,
-    overflow: 'hidden',
-  },
-  platePressed: { borderBottomWidth: 1, marginTop: lip.md },
-  plateStripe: { height: 5 },
-  plateTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: space.sm },
-  plateRoundel: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: palette.white,
-  },
-  plateBadge: {
-    backgroundColor: palette.chalk,
-    borderRadius: radius.pill,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-  },
-  plateBadgeText: { color: palette.navyDeep, fontSize: 11, fontWeight: '900' },
-  plateBody: { paddingHorizontal: space.sm, paddingBottom: space.sm, gap: 2 },
-  plateCaption: { color: palette.inkSoft },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.sm,
-    minHeight: touch + 8,
-  },
-  switchEffect: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.45 },
-  seg: {
-    flexDirection: 'row',
-    backgroundColor: palette.navySoft,
-    borderRadius: radius.md,
-    padding: 3,
-    gap: 3,
-  },
-  segItem: {
-    flex: 1,
-    minHeight: touch - 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md - 3,
-  },
-  segOn: { backgroundColor: palette.navy, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
-  segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
-  sid: {
-    backgroundColor: palette.navy,
-    borderRadius: radius.lg,
-    borderBottomWidth: lip.md,
-    borderBottomColor: palette.navyDeep,
-    overflow: 'hidden',
-  },
-  sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
-  sidEdit: {
-    width: touch,
-    height: touch,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    marginTop: -space.xs,
-    marginRight: -space.xs,
-  },
-  sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
-  sidXpText: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
-  embroideryDark: { color: palette.chalk, fontSize: font.small, fontWeight: '700', letterSpacing: 1 },
-  tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
-  tileValue: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.title,
-    color: palette.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  tileLabel: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-  menu: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: touch + 8,
-    paddingHorizontal: space.md,
-  },
-  menuRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  menuIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm + 4,
-    backgroundColor: palette.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  menuValue: { color: palette.inkSoft, fontSize: font.small },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    paddingLeft: space.md + 6,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    overflow: 'hidden',
-  },
-  cardStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
-  embroidery: {
-    color: palette.navy,
-    fontSize: font.small,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textDecorationLine: 'underline',
-    textDecorationStyle: 'dashed',
-    textDecorationColor: palette.navySoft,
-  },
-  tag: { borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
-  tagText: { fontSize: font.caption, fontWeight: '800' },
-  vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120 },
-  vsSide: {
-    flex: 1,
-    borderRadius: radius.tile,
-    padding: space.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-  },
-  vsMid: { width: 56, alignItems: 'center', justifyContent: 'center' },
-  vsCaption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
-  scrim: { flex: 1, backgroundColor: palette.scrim },
-  sheet: {
-    backgroundColor: palette.plaster,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    padding: space.xl,
-    paddingTop: space.md,
-    gap: space.md,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: palette.line,
-    marginBottom: space.xs,
-  },
-  dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
-  dialog: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.lg,
-    padding: space.xl,
-    gap: space.md,
-    borderBottomWidth: lip.lg,
-    borderBottomColor: palette.navy,
-  },
-  cost: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'center',
-    minHeight: touch - 8,
-  },
-  costText: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  costLeft: { color: palette.inkSoft, fontSize: font.small, marginLeft: space.sm },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    hud: {
+      backgroundColor: palette.navyFill,
+      paddingHorizontal: space.lg,
+      paddingBottom: space.md,
+      gap: space.md,
+      borderBottomLeftRadius: radius.sheet,
+      borderBottomRightRadius: radius.sheet,
+    },
+    hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    hudPlayer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    hudIconButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(255,255,255,0.12)',
+    },
+    hudBadge: {
+      position: 'absolute',
+      top: 2,
+      right: 0,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 10,
+      backgroundColor: palette.buzzer,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    hudBadgeText: { color: palette.white, fontSize: 11, fontWeight: '900' },
+    hudXp: { color: palette.navySoft, fontSize: font.caption },
+    hudRow: { flexDirection: 'row', gap: space.sm },
+    hudCounter: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: radius.pill,
+      paddingLeft: 6,
+      paddingRight: 6,
+      minHeight: 38,
+    },
+    hudCounterDark: { backgroundColor: palette.navyFill },
+    hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
+    hudNum: { flex: 1, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    hudPlus: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: palette.chalk,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatar: { backgroundColor: palette.corgiSoft, alignItems: 'center', justifyContent: 'center' },
+    levelPatch: {
+      position: 'absolute',
+      bottom: -4,
+      right: -6,
+      minWidth: 24,
+      height: 22,
+      paddingHorizontal: 4,
+      borderRadius: 6,
+      backgroundColor: palette.chalk,
+      borderWidth: 2,
+      borderColor: palette.navyDeep,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    levelText: { fontFamily: DISPLAY_FONT, color: palette.navyDeep, fontSize: 12 },
+    plate: {
+      flex: 1,
+      minHeight: 124,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.md,
+      overflow: 'hidden',
+    },
+    platePressed: { borderBottomWidth: 1, marginTop: lip.md },
+    plateStripe: { height: 5 },
+    plateTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: space.sm },
+    plateRoundel: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 3,
+      borderColor: palette.white,
+    },
+    plateBadge: {
+      backgroundColor: palette.chalk,
+      borderRadius: radius.pill,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    plateBadgeText: { color: palette.navyDeep, fontSize: 11, fontWeight: '900' },
+    plateBody: { paddingHorizontal: space.sm, paddingBottom: space.sm, gap: 2 },
+    plateCaption: { color: palette.inkSoft },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      paddingVertical: space.sm,
+      minHeight: touch + 8,
+    },
+    switchEffect: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.45 },
+    seg: {
+      flexDirection: 'row',
+      backgroundColor: palette.navySoft,
+      borderRadius: radius.md,
+      padding: 3,
+      gap: 3,
+    },
+    segItem: {
+      flex: 1,
+      minHeight: touch - 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md - 3,
+    },
+    segOn: { backgroundColor: palette.navyFill, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
+    segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
+    sid: {
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.lg,
+      borderBottomWidth: lip.md,
+      borderBottomColor: palette.navyDeep,
+      overflow: 'hidden',
+    },
+    sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
+    sidEdit: {
+      width: touch,
+      height: touch,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
+      marginTop: -space.xs,
+      marginRight: -space.xs,
+    },
+    sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
+    sidXpText: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
+    embroideryDark: { color: palette.chalk, fontSize: font.small, fontWeight: '700', letterSpacing: 1 },
+    tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
+    tileValue: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.title,
+      color: palette.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    tileLabel: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    menu: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      overflow: 'hidden',
+    },
+    menuRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      minHeight: touch + 8,
+      paddingHorizontal: space.md,
+    },
+    menuRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    menuIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: radius.sm + 4,
+      backgroundColor: palette.navySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    menuValue: { color: palette.inkSoft, fontSize: font.small },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      padding: space.md,
+      paddingLeft: space.md + 6,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      overflow: 'hidden',
+    },
+    cardStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
+    embroidery: {
+      color: palette.navy,
+      fontSize: font.small,
+      fontWeight: '700',
+      letterSpacing: 1,
+      textDecorationLine: 'underline',
+      textDecorationStyle: 'dashed',
+      textDecorationColor: palette.navySoft,
+    },
+    tag: { borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
+    tagText: { fontSize: font.caption, fontWeight: '800' },
+    vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120 },
+    vsSide: {
+      flex: 1,
+      borderRadius: radius.tile,
+      padding: space.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+    },
+    vsMid: { width: 56, alignItems: 'center', justifyContent: 'center' },
+    vsCaption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
+    scrim: { flex: 1, backgroundColor: palette.scrim },
+    sheet: {
+      backgroundColor: palette.plaster,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      padding: space.xl,
+      paddingTop: space.md,
+      gap: space.md,
+    },
+    grabber: {
+      alignSelf: 'center',
+      width: 44,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: palette.line,
+      marginBottom: space.xs,
+    },
+    dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
+    dialog: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      padding: space.xl,
+      gap: space.md,
+      borderBottomWidth: lip.lg,
+      borderBottomColor: palette.navy,
+    },
+    cost: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'center',
+      minHeight: touch - 8,
+    },
+    costText: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    costLeft: { color: palette.inkSoft, fontSize: font.small, marginLeft: space.sm },
+  }),
+);

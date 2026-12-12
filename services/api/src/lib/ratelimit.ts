@@ -20,7 +20,7 @@ export const EPHEMERAL_BUCKETS: ReadonlySet<string> = new Set(['answer', 'room.t
 let ephemeralTable: { ok: boolean; checkedAt: number } | null = null;
 const RECHECK_MS = 5 * 60_000;
 
-async function ephemeralAvailable(sql: AnySql, now: number): Promise<boolean> {
+export async function ephemeralLimiterAvailable(sql: AnySql, now: number): Promise<boolean> {
   if (ephemeralTable && now - ephemeralTable.checkedAt >= 0 && now - ephemeralTable.checkedAt < RECHECK_MS)
     return ephemeralTable.ok;
   // to_regclass never raises, so this is safe inside a caller's transaction.
@@ -43,7 +43,7 @@ export async function rateLimit(
   now: number,
 ): Promise<void> {
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
-  const ephemeral = EPHEMERAL_BUCKETS.has(bucket) && (await ephemeralAvailable(sql, now));
+  const ephemeral = EPHEMERAL_BUCKETS.has(bucket) && (await ephemeralLimiterAvailable(sql, now));
   const [row] = ephemeral
     ? await sql<{ hits: number }[]>`
     INSERT INTO ops.rate_limits_ephemeral (actor, bucket, window_start, hits) VALUES (${actor}, ${bucket}, ${windowStart}, 1)

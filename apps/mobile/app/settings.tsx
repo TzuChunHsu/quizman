@@ -1,3 +1,4 @@
+import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
  * shows the value the app actually uses, published defaults included. Switches for features the app does not have
@@ -7,13 +8,14 @@
 import Constants from 'expo-constants';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
 import { api, errorText } from '../src/lib/api';
+import { STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
 import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
@@ -21,17 +23,16 @@ import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, lip, palette, radius, space } from '../src/theme';
+import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 const GROUPS = visibleSettingGroups();
 
 export default function SettingsScreen() {
+  const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const { settings, patch } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
-  const [support, setSupport] = useState('');
-  const [sending, setSending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const soundOn = toggleValue(settings, display, 'sfx');
@@ -60,16 +61,13 @@ export default function SettingsScreen() {
     }
   };
 
-  const sendSupport = async () => {
-    setSending(true);
+  // P0-06: no in-app ticket form; the player's own mail app opens a draft to the studio's contact address
+  const writeToStudio = async () => {
+    const url = supportMailUrl(version, me && !me.isGuest ? me.publicAlias : null);
     try {
-      await api('/v1/support', { method: 'POST', body: { category: 'OTHER', message: support.trim() } });
-      setSupport('');
-      setMsg({ kind: 'success', text: '已送出給客服。' });
-    } catch (e) {
-      setMsg({ kind: 'error', text: errorText(e) });
-    } finally {
-      setSending(false);
+      await Linking.openURL(url);
+    } catch {
+      setMsg({ kind: 'error', text: `無法開啟郵件 App，請寄信到 ${STUDIO_CONTACT.email}。` });
     }
   };
 
@@ -89,6 +87,19 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      {hasAdConfig && (
+        <Button
+          kind="quiet"
+          label="廣告隱私選項"
+          onPress={() =>
+            void privacyOptions()
+              .then((shown) => {
+                if (!shown) setMsg({ kind: 'success', text: '目前沒有需要調整的廣告隱私選項。' });
+              })
+              .catch(() => setMsg({ kind: 'error', text: '目前無法載入隱私選項。' }))
+          }
+        />
+      )}
       {msg && <Banner kind={msg.kind} text={msg.text} />}
 
       {me?.isGuest && (
@@ -157,26 +168,12 @@ export default function SettingsScreen() {
       <SectionTitle>聯絡客服</SectionTitle>
       <View style={styles.panel}>
         <Body muted small>
-          遇到題目錯誤、扣款問題或帳號狀況，寫下發生的時間和畫面上的訊息，客服比較好查。
+          遇到題目錯誤、扣款問題或帳號狀況，請寄信給 {STUDIO_CONTACT.studio}，寫下發生的時間和畫面上的訊息，比較好查。
         </Body>
-        <TextInput
-          value={support}
-          onChangeText={setSupport}
-          maxLength={2000}
-          multiline
-          placeholder="發生了什麼事？"
-          placeholderTextColor={palette.inkSoft}
-          accessibilityLabel="客服問題描述"
-          style={styles.note}
-        />
-        <Button
-          label="送出給客服"
-          kind="secondary"
-          icon="chat"
-          busy={sending}
-          disabled={support.trim().length === 0}
-          onPress={() => void sendSupport()}
-        />
+        <Text style={styles.contact} selectable accessibilityLabel={`客服信箱 ${STUDIO_CONTACT.email}`}>
+          {STUDIO_CONTACT.email}
+        </Text>
+        <Button label="寫信給客服" kind="secondary" icon="chat" onPress={() => void writeToStudio()} />
       </View>
 
       <SectionTitle>帳號</SectionTitle>
@@ -195,28 +192,20 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    gap: space.sm,
-  },
-  ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
-  note: {
-    borderWidth: 1.5,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    padding: space.sm + 2,
-    minHeight: 96,
-    textAlignVertical: 'top',
-    backgroundColor: palette.white,
-    color: palette.ink,
-    fontSize: font.body,
-  },
-  version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    panel: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      gap: space.sm,
+    },
+    ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
+    contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
+  }),
+);

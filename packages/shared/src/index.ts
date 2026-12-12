@@ -8,3 +8,4 @@ export * from './time';
 export * from './crypto';
 export * from './tickets';
 export * from './achievements';
+export * from './contact';

@@ -5,6 +5,7 @@
 import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDeletions, pruneEphemeral, TYPED_ANSWER_RETENTION_DAYS } from '../src/jobs/tasks';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { awardCheckpoint } from '../src/services/rewards';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -13,7 +14,12 @@ let topicId: string;
 
 beforeAll(async () => {
   h = await setup('solo');
-  const r = await publishSynthetic(h, { releaseId: 'r-solo-1', seq: 1 });
+  // level-up 靈感 (+3) is covered in liveops.db.test.ts; off here so the refill arithmetic below stays exact
+  const r = await publishSynthetic(h, {
+    releaseId: 'r-solo-1',
+    seq: 1,
+    config: { ...TEST_CONFIG_LAYER, credits: { levelUpGrant: 0 } } as never,
+  });
   topicId = r.manifest.topics[0]!.topicId;
 });
 afterAll(async () => h?.close());
@@ -58,11 +64,11 @@ async function answer(tok: string, run: { runId: string; revision: number }, cor
 }
 
 describe('solo classic', () => {
-  it('creates a profile with 5 free credits and no answers in payloads', async () => {
+  it('creates a profile with 20 靈感 (credit-v2) and no answers in payloads', async () => {
     const tok = await token(h, uid());
     const me = await call(h, 'GET', '/v1/me', { token: tok });
     expect(me.status).toBe(200);
-    expect(me.body.data.credits.free).toBe(5);
+    expect(me.body.data.credits.free).toBe(20);
     expect(me.body.data.wallet).toEqual({ coins: 0, gems: 0, coinsDebt: 0, gemsDebt: 0 });
   });
 
@@ -90,7 +96,7 @@ describe('solo classic', () => {
     const conflict = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: uid() }, idem: key });
     expect(conflict.body.error?.code).toBe('IDEMPOTENCY_CONFLICT');
     const credits = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(credits.body.data.free).toBe(4);
+    expect(credits.body.data.free).toBe(19);
 
     let run = r1.body.data.run;
     for (let i = 0; i < 5; i++) {
@@ -202,7 +208,8 @@ describe('solo classic', () => {
     const c = await call(h, 'POST', `/v1/solo/runs/${run.runId}/cancel`, { token: tok, body: {}, idem: idemKey('c') });
     expect(c.status, JSON.stringify(c.body.error)).toBe(200);
     const after = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(after.body.data.free).toBe(before.body.data.free + 1);
+    // above the natural cap (start grant 20) the refunded credit goes to the reserve: nothing is lost
+    expect(after.body.data.free + after.body.data.reserve).toBe(before.body.data.free + before.body.data.reserve + 1);
   });
 
   it('a pool shortage between quote and start charges nothing and leaves no run (T03-V13-01)', async () => {
@@ -475,5 +482,65 @@ describe('typed answer retention (KI-SEC-04)', () => {
     // the achievement showcase (NEW-PROF-06) goes with the rest of the profile
     const [p] = await h.admin<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${goneUser}`;
     expect(p!.showcase).toEqual([]);
+  });
+});
+
+describe('committed open cache and locked fallback', () => {
+  async function fixture() {
+    const id = uid(),
+      tok = await token(h, id);
+    const run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' });
+    const path = '/v1/solo/runs/' + run.runId;
+    const open = await call(h, 'POST', path + '/next', { token: tok, body: { expectedRevision: run.revision } });
+    const { question: q, run: current } = open.body.data;
+    const body = {
+      expectedRevision: current.revision,
+      questionId: q.questionId,
+      variantId: q.variantId,
+      requestId: idemKey('same'),
+      answerMode: 'MULTIPLE_CHOICE',
+      optionId: 'a',
+    };
+    const send = () => call(h, 'POST', path + '/answers', { token: tok, body });
+    return { id, tok, run, send, q };
+  }
+  it('charges the limiter once per concurrent request and answers once', async () => {
+    const { id, run, send } = await fixture();
+    const pair = await Promise.all([send(), send()]);
+    expect(pair.map((r) => r.body.data?.replayed).sort()).toEqual([false, true]);
+    const [r] = await h.admin`SELECT count(*)::int AS n FROM game.solo_answers WHERE run_id=${run.runId}`;
+    expect(r!.n).toBe(1);
+    const [lim] = await h.admin`SELECT hits FROM ops.rate_limits_ephemeral WHERE actor=${id} AND bucket='answer'`;
+    expect(lim!.hits).toBe(2);
+  });
+  it('ban, deletion and rate limit all block cached submits without writing an answer', async () => {
+    const { id, run, send } = await fixture();
+    await h.admin`UPDATE game.profiles SET banned_until=${new Date(h.clock.now() + 3600000)} WHERE user_id=${id}`;
+    expect((await send()).body.error?.code).toBe('BANNED');
+    await h.admin`UPDATE game.profiles SET banned_until=NULL,deleted_at=now() WHERE user_id=${id}`;
+    expect((await send()).body.error?.code).toBe('UNAUTHORIZED');
+    await h.admin`UPDATE game.profiles SET deleted_at=NULL WHERE user_id=${id}`;
+    await h.admin`UPDATE ops.rate_limits_ephemeral SET hits=120 WHERE actor=${id} AND bucket='answer'`;
+    expect((await send()).body.error?.code).toBe('RATE_LIMITED');
+    expect(await h.admin`SELECT 1 FROM game.solo_answers WHERE run_id=${run.runId}`).toHaveLength(0);
+  });
+  it('uses locked timeout reconciliation once the server deadline passes', async () => {
+    const { send, q } = await fixture();
+    h.clock.advance(q.limitMs + 1);
+    expect((await send()).body.data).toMatchObject({ late: true, kind: 'TIMEOUT', correct: false });
+  });
+  it('checks the current maintenance switch before opening even when cached', async () => {
+    const { send, tok, run } = await fixture();
+    const answered = await send();
+    await h.admin`INSERT INTO ops.runtime_flags(flag,enabled,reason,set_by,expires_at) VALUES('maintenance',true,'test','test',${new Date(h.clock.now() + 30000)})`;
+    try {
+      const res = await call(h, 'POST', '/v1/solo/runs/' + run.runId + '/next', {
+        token: tok,
+        body: { expectedRevision: answered.body.data.run.revision },
+      });
+      expect(res.body.error?.code).toBe('MAINTENANCE');
+    } finally {
+      await h.admin`DELETE FROM ops.runtime_flags WHERE flag='maintenance'`;
+    }
   });
 });

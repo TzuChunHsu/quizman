@@ -15,7 +15,7 @@ import { judgeStep, TUTORIAL_LIMIT_MS, TUTORIAL_STEPS, type TutorialStep } from 
 import type { PublicQuestion, Reveal } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 interface Result {
   correct: boolean;
@@ -50,6 +50,7 @@ function toReveal(step: TutorialStep): Reveal {
 }
 
 export default function Tutorial() {
+  const styles = useStyles();
   const router = useRouter();
   const guest = useSession((x) => !!x.me?.isGuest);
   const credit = useDisplay((x) => x.display.resources.displayNames.play_credit);
@@ -175,53 +176,55 @@ export default function Tutorial() {
   );
 }
 
-const styles = StyleSheet.create({
-  intro: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },
-  introButtons: { gap: space.sm },
-  introTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-  introBody: { color: palette.ink, fontSize: font.body, lineHeight: font.body * 1.6, textAlign: 'center' },
-  steps: {
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    padding: space.md,
-    gap: space.sm,
-  },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  stepNo: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: palette.navy,
-    color: palette.white,
-    textAlign: 'center',
-    lineHeight: 28,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.body,
-    overflow: 'hidden',
-  },
-  stepText: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: palette.navy,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  stripText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  tip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: palette.corgiSoft,
-    borderRadius: radius.md,
-    padding: space.sm,
-    borderLeftWidth: 4,
-    borderLeftColor: palette.corgi,
-  },
-  tipText: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5, flex: 1, fontWeight: '700' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    intro: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },
+    introButtons: { gap: space.sm },
+    introTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
+    introBody: { color: palette.ink, fontSize: font.body, lineHeight: font.body * 1.6, textAlign: 'center' },
+    steps: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+      gap: space.sm,
+    },
+    stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    stepNo: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: palette.navyFill,
+      color: palette.white,
+      textAlign: 'center',
+      lineHeight: 28,
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.body,
+      overflow: 'hidden',
+    },
+    stepText: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
+    strip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    stripText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    tip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      backgroundColor: palette.corgiSoft,
+      borderRadius: radius.md,
+      padding: space.sm,
+      borderLeftWidth: 4,
+      borderLeftColor: palette.corgi,
+    },
+    tipText: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5, flex: 1, fontWeight: '700' },
+  }),
+);

@@ -5,9 +5,16 @@
  * - Ranked summary is per season × answer mode: current rating, peak rating, W/L/D, win rate, current and best
  *   win streak. Win rate is null when the player has no decided games ("no record"), never 0.
  * - Only the caller's own rows are read; other players' ids are never returned.
+ * - Retention (P0-04, docs/DATA_RETENTION_POLICY.md): a player keeps their newest HISTORY_KEEP solo runs and newest
+ *   HISTORY_KEEP matches, none older than HISTORY_MAX_DAYS. History shows exactly that window, so a row that is past
+ *   it but not yet deleted by the scheduler never appears and then disappears.
+ * - After migration 0031 the ranked summary is read from game.ratings (peak, streaks) and a match row carries its own
+ *   rating change; game.rating_history is no longer read or written.
  */
 import type { AnySql } from '@ka/db';
 import { fail } from '../lib/http';
+import { HISTORY_KEEP, HISTORY_MAX_DAYS } from '../jobs/lifecycle';
+import { minimizationV2Available } from './schema-caps';
 
 export interface HistoryQuery {
   type?: 'SOLO' | 'MATCH';
@@ -17,6 +24,8 @@ export interface HistoryQuery {
   limit: number;
   runsBefore?: string;
   matchesBefore?: string;
+  /** server time (ms) for the retention window; history() uses Date.now() when it is not given */
+  now?: number;
 }
 
 const encode = (at: Date, id: string) =>
@@ -41,6 +50,8 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
   const wantRuns = q.type !== 'MATCH' && !matchKind && !q.seasonId;
   const wantMatches = q.type !== 'SOLO' && !soloMode;
   const take = q.limit + 1;
+  const v31 = await minimizationV2Available(sql);
+  const since = new Date((q.now ?? Date.now()) - HISTORY_MAX_DAYS * 86_400_000);
 
   let runs: Record<string, unknown>[] = [];
   let nextRunsCursor: string | null = null;
@@ -67,6 +78,13 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
         ${soloMode ? sql`AND mode = ${soloMode}` : sql``}
         ${q.answerMode ? sql`AND answer_mode = ${q.answerMode}` : sql``}
         ${c ? sql`AND (started_at, run_id) < (${c.at}, ${c.id})` : sql``}
+        ${
+          v31
+            ? sql`AND started_at >= ${since} AND run_id IN (
+                SELECT k.run_id FROM game.solo_runs k WHERE k.user_id = ${userId}
+                ORDER BY k.started_at DESC, k.run_id DESC LIMIT ${HISTORY_KEEP})`
+            : sql``
+        }
       ORDER BY started_at DESC, run_id DESC LIMIT ${take}`;
     const page = rows.slice(0, q.limit);
     runs = page.map((r) => ({ ...r, score: r.score === null ? null : Number(r.score) }));
@@ -98,15 +116,23 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
       }[]
     >`
       SELECT m.match_id, m.kind, m.answer_mode, m.season_id, m.status, m.ended_at, mp.total, mp.correct, mp.rank,
-             mp.outcome, mp.abandoned, mp.coins_awarded, rh.delta AS rating_delta, rh.after AS rating_after,
+             mp.outcome, mp.abandoned, mp.coins_awarded,
+             ${v31 ? sql`mp.rating_delta, mp.rating_after,` : sql`rh.delta AS rating_delta, rh.after AS rating_after,`}
              (SELECT count(*)::int FROM game.match_players o WHERE o.match_id = m.match_id) AS players
       FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
-      LEFT JOIN game.rating_history rh ON rh.match_id = mp.match_id AND rh.user_id = mp.user_id
+      ${v31 ? sql`` : sql`LEFT JOIN game.rating_history rh ON rh.match_id = mp.match_id AND rh.user_id = mp.user_id`}
       WHERE mp.user_id = ${userId}
         ${matchKind ? sql`AND m.kind = ${matchKind}` : sql``}
         ${q.answerMode ? sql`AND m.answer_mode = ${q.answerMode}` : sql``}
         ${q.seasonId ? sql`AND m.season_id = ${q.seasonId}` : sql``}
         ${c ? sql`AND (m.ended_at, m.match_id) < (${c.at}, ${c.id})` : sql``}
+        ${
+          v31
+            ? sql`AND m.ended_at >= ${since} AND m.match_id IN (
+                SELECT k.match_id FROM game.match_players kp JOIN game.matches k ON k.match_id = kp.match_id
+                WHERE kp.user_id = ${userId} ORDER BY k.ended_at DESC, k.match_id DESC LIMIT ${HISTORY_KEEP})`
+            : sql``
+        }
       ORDER BY m.ended_at DESC, m.match_id DESC LIMIT ${take}`;
     const page = rows.slice(0, q.limit);
     matches = page.map((r) => ({ ...r, coins_awarded: Number(r.coins_awarded) }));
@@ -130,6 +156,49 @@ export function streaks(outcomesNewestFirst: string[]): { current: number; best:
 }
 
 export async function rankedSummary(sql: AnySql, userId: string) {
+  if (await minimizationV2Available(sql)) {
+    const rows = await sql<
+      {
+        season_id: string;
+        season_name: string;
+        season_status: string;
+        answer_mode: string;
+        rating: number;
+        wins: number;
+        losses: number;
+        draws: number;
+        games: number;
+        peak_rating: number | null;
+        current_win_streak: number;
+        best_win_streak: number;
+      }[]
+    >`
+      SELECT r.season_id, s.name AS season_name, s.status AS season_status, r.answer_mode, r.rating, r.wins, r.losses,
+             r.draws, r.games, r.peak_rating, r.current_win_streak, r.best_win_streak
+      FROM game.ratings r JOIN game.seasons s ON s.season_id = r.season_id
+      WHERE r.user_id = ${userId}
+      ORDER BY s.starts_at DESC, r.answer_mode`;
+    return {
+      seasons: rows.map((r) => {
+        const decided = r.wins + r.losses + r.draws;
+        return {
+          seasonId: r.season_id,
+          seasonName: r.season_name,
+          current: r.season_status === 'ACTIVE',
+          answerMode: r.answer_mode,
+          rating: r.rating,
+          peakRating: Math.max(r.rating, r.peak_rating ?? r.rating),
+          games: r.games,
+          wins: r.wins,
+          losses: r.losses,
+          draws: r.draws,
+          winRatePct: decided > 0 ? Math.round((r.wins / decided) * 1000) / 10 : null,
+          currentWinStreak: r.current_win_streak,
+          bestWinStreak: r.best_win_streak,
+        };
+      }),
+    };
+  }
   const ratings = await sql<
     {
       season_id: string;

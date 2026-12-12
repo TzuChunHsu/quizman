@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  DEFAULT_CREDIT_POLICY as P,
+  DEFAULT_CREDIT_POLICY as V2,
+  LEGACY_CREDIT_POLICY_V1 as P,
   InsufficientCreditError,
   accrue,
   migratePolicy,
@@ -147,5 +148,34 @@ describe('policy changes while the player is away (KI-REV-08)', () => {
     const small = { ...P, freeCap: 3, version: 'small' };
     const m = migrateThrough(P, small, [{ at: T0 + H, policy: small }], s, T0 + 5 * H);
     expect(accrue(small, m, T0 + 5 * H).state).toMatchObject({ freeBalance: 5, reserveBalance: 7 });
+  });
+});
+
+describe('靈感 (Sparks) policy v2, 2026Q4', () => {
+  const M = 60_000;
+  it('defaults: start 20, natural cap 10, +1 per 30 min, reserve 50', () => {
+    expect(V2).toMatchObject({ version: 'credit-v2', initial: 20, freeCap: 10, regenAmount: 1, reserveCap: 50 });
+    expect(V2.regenIntervalMs).toBe(30 * M);
+  });
+  it('a starting balance above the cap is kept and does not regenerate until it drops below 10', () => {
+    const s0: CreditState = { freeBalance: 20, reserveBalance: 0, regenAnchorAt: 0 };
+    expect(accrue(V2, s0, 10 * H).state.freeBalance).toBe(20);
+    let s = s0;
+    for (let i = 0; i < 11; i++) s = spend(V2, s, 1, 0).state;
+    expect(s.freeBalance).toBe(9);
+    expect(accrue(V2, s, 29 * M).state.freeBalance).toBe(9);
+    expect(accrue(V2, s, 30 * M).state.freeBalance).toBe(10);
+    expect(accrue(V2, s, 10 * H).state.freeBalance).toBe(10);
+  });
+  it('0 → 10 takes five hours at one per 30 minutes', () => {
+    const s0: CreditState = { freeBalance: 0, reserveBalance: 0, regenAnchorAt: 0 };
+    expect(accrue(V2, s0, 5 * H - 1).state.freeBalance).toBe(9);
+    expect(accrue(V2, s0, 5 * H).state.freeBalance).toBe(10);
+  });
+  it('moving a v1 player to v2 keeps every whole credit', () => {
+    const s: CreditState = { freeBalance: 3, reserveBalance: 7, regenAnchorAt: 0 };
+    const m = migratePolicy(P, V2, s, 10 * M);
+    expect(m.freeBalance).toBe(3);
+    expect(m.reserveBalance).toBe(7);
   });
 });

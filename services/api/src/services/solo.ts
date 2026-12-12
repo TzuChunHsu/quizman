@@ -6,8 +6,12 @@
 import type { Sql, TxSql } from '@ka/db';
 import {
   applyClassicAnswer,
+  applyClassicAdRevive,
   applyClassicRevive,
+  canAdRevive,
   canRevive,
+  isPureRun,
+  reviveLives,
   computeStars,
   finishClassic,
   initClassicState,
@@ -21,15 +25,19 @@ import {
   type Difficulty,
   type Rng,
 } from '@ka/game-engine';
-import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
+import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
+import { consumeReviveSession } from './ads';
+import { PLAYS_COUNTER } from './club';
 import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner } from './content';
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
+import { minimizationV2Available } from './schema-caps';
+import { snapshotOf } from './run-snapshots';
 import { recordStats } from './stats';
-import { prefetchVariants } from './variant-cache';
+import { prefetchVariants, rememberRunVariants } from './variant-cache';
 import { debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
@@ -37,7 +45,7 @@ import { hasBlockingLock, lockPlayerActivity } from './activity-lock';
 
 type RunState = 'NEXT_READY' | 'QUESTION_OPEN' | 'REVEAL' | 'REVIVE_OFFER' | 'FINISHED' | 'CANCELLED';
 
-interface TopicEngineState {
+export interface TopicEngineState {
   answered: number;
   correct: number;
   questionCount: number;
@@ -71,9 +79,11 @@ export interface RunRow {
   stars: number | null;
   /** reward breakdown written once by settle(); null before settlement and for runs settled before migration 0010 */
   settlement: Record<string, unknown> | null;
+  /** set once by settle(); read under the run's row lock (lockRun selects every column) */
+  settled_at?: Date | null;
 }
 
-interface PlanRow {
+export interface PlanRow {
   run_id: string;
   question_index: number;
   variant_id: string;
@@ -96,57 +106,152 @@ export interface SoloCtx {
 
 // ----------------------------------------------------------------- helpers
 
+/**
+ * Lock the run row and read it. When this isolate holds a snapshot of the run at the revision the database has (the
+ * hot path's last write), only the lock, the revision and the settlement columns come back and the rest is the snapshot
+ * (a copy, so the snapshot is never changed through this row).
+ */
+const RUN_TIMESTAMPS = [
+  'revive_deadline_at',
+  'last_activity_at',
+  'started_at',
+  'finished_at',
+  'settled_at',
+  'created_at',
+];
+
 async function lockRun(tx: TxSql, runId: string, userId: string): Promise<RunRow> {
+  const snap = snapshotOf(runId);
+  if (snap) {
+    const [r] = await tx<
+      { revision: number; settled_at: Date | null; settlement: Record<string, unknown> | null; full: RunRow | null }[]
+    >`
+      SELECT r.revision, r.settled_at, r.settlement,
+             CASE WHEN r.revision = ${snap.revision} AND r.user_id = ${snap.user_id} THEN NULL ELSE to_jsonb(r) END AS full
+      FROM game.solo_runs r WHERE r.run_id = ${runId} FOR UPDATE`;
+    if (!r) throw new ApiError('NOT_FOUND', 'run not found');
+    if (r.full === null) {
+      if (snap.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
+      return { ...structuredClone(snap), settled_at: r.settled_at, settlement: r.settlement };
+    }
+    const run = r.full as unknown as Record<string, unknown>;
+    for (const k of RUN_TIMESTAMPS) if (typeof run[k] === 'string') run[k] = new Date(run[k] as string);
+    if (run.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
+    return run as unknown as RunRow;
+  }
   const [run] = await tx<RunRow[]>`SELECT * FROM game.solo_runs WHERE run_id = ${runId} FOR UPDATE`;
   if (!run || run.user_id !== userId) throw new ApiError('NOT_FOUND', 'run not found');
   return run;
 }
 
+/**
+ * The plan's question_id, fact_family_id, difficulty and category are read through variant_id from the immutable
+ * content version (content.answer_variants and content.question_versions forbid UPDATE and DELETE, 0009), never from
+ * per-release rows that a later publish could change. After migration 0029 new plan rows no longer copy question_id,
+ * difficulty and category (DBL-02); reading them through the version gives the same values for old and new rows.
+ */
+const PLAN_COLUMNS = (tx: TxSql) => tx`
+  q.run_id, q.question_index, q.variant_id, qv.question_id, qv.fact_family_id, v.difficulty,
+  qv.primary_category AS category, q.option_order, q.limit_ms, q.opened_at, q.deadline_at`;
+const PLAN_FROM = (tx: TxSql) => tx`
+  game.solo_question_plan q
+  JOIN content.answer_variants v ON v.variant_id = q.variant_id
+  JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id`;
+
 async function planRow(tx: TxSql, runId: string, idx: number): Promise<PlanRow | undefined> {
-  const [p] = await tx<
-    PlanRow[]
-  >`SELECT * FROM game.solo_question_plan WHERE run_id = ${runId} AND question_index = ${idx}`;
+  const [p] = await tx<PlanRow[]>`
+    SELECT ${PLAN_COLUMNS(tx)} FROM ${PLAN_FROM(tx)} WHERE q.run_id = ${runId} AND q.question_index = ${idx}`;
   return p;
 }
 
-/** One multi-row INSERT per planned level (it was one statement per question). */
-async function insertPlan(tx: TxSql, runId: string, startIndex: number, planned: PlannedQuestion[], limitMs: number) {
+const SLIM_RECHECK_MS = 60_000;
+let slimPlan: { ok: boolean; checkedAt: number } | null = null;
+
+/** Migration 0029 applied: question_id, difficulty and category may be left out of new plan rows. */
+export async function slimPlanRows(tx: TxSql, now: number): Promise<boolean> {
+  // migrations are forward-only: once applied it stays applied, so only a negative answer is re-checked
+  if (slimPlan?.ok) return true;
+  if (slimPlan && now - slimPlan.checkedAt >= 0 && now - slimPlan.checkedAt < SLIM_RECHECK_MS) return slimPlan.ok;
+  // to_regclass never raises, so this is safe inside the caller's transaction
+  const [row] = await tx<{ ok: boolean }[]>`SELECT to_regclass('ops.data_holds') IS NOT NULL AS ok`;
+  slimPlan = { ok: !!row?.ok, checkedAt: now };
+  return slimPlan.ok;
+}
+
+/** Tests only: forget the cached migration check. */
+export function resetPlanSchemaCache(): void {
+  slimPlan = null;
+}
+
+/**
+ * One multi-row INSERT per planned level (it was one statement per question). The same statement sets the run's
+ * planned_count and returns the first new plan row read through the immutable content version (PLAN_COLUMNS), so the
+ * caller does not read it again: one round trip where there were three.
+ */
+async function insertPlan(
+  tx: TxSql,
+  runId: string,
+  startIndex: number,
+  planned: PlannedQuestion[],
+  limitMs: number,
+  now: number,
+): Promise<PlanRow | undefined> {
+  let first: PlanRow | undefined;
   if (planned.length) {
+    const slim = await slimPlanRows(tx, now);
     const rows = planned.map((q, k) => ({
       run_id: runId,
       question_index: startIndex + k,
       variant_id: q.candidate.variantId,
-      question_id: q.candidate.questionId,
+      // kept: UNIQUE (run_id, fact_family_id) stops a run from repeating a fact family at insert time
       fact_family_id: q.candidate.factFamilyId,
-      difficulty: q.candidate.difficulty,
-      category: q.candidate.category,
+      // before 0029 these three are NOT NULL copies of the content version; after it they are left out
+      question_id: slim ? null : q.candidate.questionId,
+      difficulty: slim ? null : q.candidate.difficulty,
+      category: slim ? null : q.candidate.category,
       option_order: q.optionOrder,
       limit_ms: limitMs,
       fallback_reason: q.fallbackReason,
     }));
-    await tx`INSERT INTO game.solo_question_plan ${tx(
-      rows,
-      'run_id',
-      'question_index',
-      'variant_id',
-      'question_id',
-      'fact_family_id',
-      'difficulty',
-      'category',
-      'option_order',
-      'limit_ms',
-      'fallback_reason',
-    )}`;
-  }
-  await tx`UPDATE game.solo_runs SET planned_count = ${startIndex + planned.length} WHERE run_id = ${runId}`;
+    const out = await tx`
+      WITH q AS (
+        INSERT INTO game.solo_question_plan ${tx(
+          rows,
+          'run_id',
+          'question_index',
+          'variant_id',
+          'question_id',
+          'fact_family_id',
+          'difficulty',
+          'category',
+          'option_order',
+          'limit_ms',
+          'fallback_reason',
+        )}
+        RETURNING run_id, question_index, variant_id, option_order, limit_ms, opened_at, deadline_at),
+      counted AS (
+        UPDATE game.solo_runs SET planned_count = ${startIndex + planned.length} WHERE run_id = ${runId})
+      SELECT q.run_id, q.question_index, q.variant_id, qv.question_id, qv.fact_family_id, v.difficulty,
+             qv.primary_category AS category, q.option_order, q.limit_ms, q.opened_at, q.deadline_at
+      FROM q
+      JOIN content.answer_variants v ON v.variant_id = q.variant_id
+      JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
+      WHERE q.question_index = ${startIndex}`;
+    first = out[0] as unknown as PlanRow | undefined;
+  } else await tx`UPDATE game.solo_runs SET planned_count = ${startIndex} WHERE run_id = ${runId}`;
   // warm the variant cache for the whole level in one round trip instead of one miss per question
   await prefetchVariants(
     tx,
     planned.map((q) => q.candidate.variantId),
   );
+  rememberRunVariants(
+    runId,
+    planned.map((q) => q.candidate.variantId),
+  );
+  return first;
 }
 
-function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
+export function isClassic(run: RunRow): run is RunRow & { engine_state: ClassicState } {
   return run.mode === 'CLASSIC';
 }
 
@@ -180,7 +285,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       lifeCap: cfg.classic.lifeCap,
       streak: classic.streak,
       levelsCleared: classic.levelsCleared,
-      revivesUsed: classic.revivesUsed,
+      revivesUsed: classic.revivesUsed + (classic.adRevivesUsed ?? 0),
       /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
       levelProgressCorrect: classic.levelCorrect ?? 0,
     },
@@ -193,11 +298,21 @@ export function runDto(cfg: GameConfig, run: RunRow) {
     revive:
       run.state === 'REVIVE_OFFER'
         ? {
+            /** paid revive (汪鑽); null when no paid revive is left */
             price: revivePriceFor(cfg, run),
             currency: 'gems' as const,
             deadlineAt: run.revive_deadline_at?.toISOString() ?? null,
-            restoresLives: cfg.classic.revive.restoredLives,
-            remaining: cfg.classic.revive.maxUses - run.revives_used,
+            restoresLives: classic ? reviveLives(cfg.classic, classic) : cfg.classic.revive.restoredLives,
+            keepsStreak: cfg.classic.revive.keepStreak,
+            remaining: Math.max(0, cfg.classic.revive.maxUses - (classic?.revivesUsed ?? run.revives_used)),
+            /** rewarded-ad (or club ad-free ticket) revive: first death only, +lives, streak resets; the daily quota is
+             *  checked by GET /v1/ads/status and again when it is used */
+            ad:
+              classic && cfg.flags.rewardedAds && canAdRevive(cfg.classic, classic)
+                ? { restoresLives: cfg.classic.revive.ad.restoredLives, keepsStreak: false }
+                : null,
+            /** any revive makes the run personal-only (never on the public classic board) */
+            countsForPublicBoard: false,
           }
         : null,
   };
@@ -218,27 +333,52 @@ async function saveRun(tx: TxSql, run: RunRow, patch: Partial<RunRow>, now: numb
 // ----------------------------------------------------------------- settlement
 
 async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Promise<Record<string, unknown>> {
+  // A run is settled once. The caller only settles on the transition to FINISHED, under the run's row lock; this
+  // durable check makes that hold on its own too, so no stored event (game.stat_events is pruned after 30 days,
+  // DBL-05) is needed to stop a second settlement from counting stats or granting rewards again.
+  // The row came from lockRun (SELECT * ... FOR UPDATE) in this transaction, so its settled_at is current; a row
+  // built any other way is re-read.
+  const done =
+    run.settled_at === undefined
+      ? (
+          await tx<{ settled_at: Date | null; settlement: Record<string, unknown> | null }[]>`
+            SELECT settled_at, settlement FROM game.solo_runs WHERE run_id = ${run.run_id}`
+        )[0]
+      : { settled_at: run.settled_at, settlement: run.settlement };
+  if (done?.settled_at) {
+    run.settlement = done.settlement ?? {};
+    return run.settlement;
+  }
   const out: Record<string, unknown> = {};
   if (isClassic(run)) {
     const s = run.engine_state;
-    for (const kind of s.revivesUsed === 0 ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
+    // PURE = no revive of any kind (paid or ad): only PURE runs reach the public classic board
+    const pure = isPureRun(s);
+    const revives = s.revivesUsed + (s.adRevivesUsed ?? 0);
+    for (const kind of pure ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
       await tx`
         INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
-        VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${s.revivesUsed}, ${run.run_id}, ${new Date(now)})
+        VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${revives}, ${run.run_id}, ${new Date(now)})
         ON CONFLICT (user_id, mode, answer_mode, ruleset, kind) DO UPDATE
           SET score = EXCLUDED.score, levels = EXCLUDED.levels, revives = EXCLUDED.revives, run_id = EXCLUDED.run_id, achieved_at = EXCLUDED.achieved_at
           WHERE game.personal_bests.score < EXCLUDED.score`;
     }
     out.score = s.score;
-    out.pure = s.revivesUsed === 0;
+    out.pure = pure;
   } else {
     const t = run.engine_state as TopicEngineState;
     const completed = t.answered === t.questionCount;
-    const [prev] = await tx<{ best_stars: 0 | 1 | 2 | 3; best_correct: number }[]>`
-      SELECT best_stars, best_correct FROM game.topic_progress
-      WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND ruleset = ${run.ruleset} FOR UPDATE`;
-    const awarded = await tx<{ reward_kind: string }[]>`
-      SELECT reward_kind FROM game.topic_rewards WHERE user_id = ${run.user_id} AND topic_id = ${run.topic_id} AND answer_mode = ${run.answer_mode} AND difficulty = ${run.difficulty} AND campaign_id = 'base'`;
+    // Keep the progress lock. Return earlier awards even if this ruleset has no progress yet.
+    const [prev] = await tx<{ best_stars: 0 | 1 | 2 | 3 | null; best_correct: number | null; awarded: string[] }[]>`
+      WITH progress AS (
+        SELECT best_stars,best_correct FROM game.topic_progress
+        WHERE user_id=${run.user_id} AND topic_id=${run.topic_id} AND answer_mode=${run.answer_mode}
+          AND difficulty=${run.difficulty} AND ruleset=${run.ruleset} FOR UPDATE)
+      SELECT best_stars,best_correct,ARRAY(
+        SELECT reward_kind FROM game.topic_rewards WHERE user_id=${run.user_id} AND topic_id=${run.topic_id}
+          AND answer_mode=${run.answer_mode} AND difficulty=${run.difficulty} AND campaign_id='base') AS awarded
+      FROM (SELECT 1) one LEFT JOIN progress ON true`;
+    const awarded = prev!.awarded;
     const r = resolveTopicResult(
       { ...cfg.topic, questionCount: t.questionCount as 10 | 20 | 30 },
       run.difficulty!,
@@ -246,8 +386,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       {
         bestStars: prev?.best_stars ?? 0,
         bestCorrect: prev?.best_correct ?? 0,
-        firstClearAwarded: awarded.some((a) => a.reward_kind === 'FIRST_CLEAR'),
-        firstThreeStarAwarded: awarded.some((a) => a.reward_kind === 'FIRST_THREE_STAR'),
+        firstClearAwarded: awarded.includes('FIRST_CLEAR'),
+        firstThreeStarAwarded: awarded.includes('FIRST_THREE_STAR'),
       },
       { completion: completed ? cfg.xp.topicCompletion : 0, firstThreeStar: cfg.xp.topicFirstThreeStar },
     );
@@ -310,9 +450,31 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     now,
   );
   if (unlocked.length) out.awardsUnlocked = unlocked;
-  await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
+  // A guest's first finished run makes them eligible for ALL_PLAYERS mail (docs/GUEST_POLICY.md rule 5). Runs are
+  // deleted after their retention (P0-05), so the fact is kept on the profile (migration 0031).
+  // 每日場次獎勵: every finished run counts (a cancelled run is never settled); same counter as club.countPlay().
+  // Both are written in the statement that marks the run settled.
+  const markGuest = await minimizationV2Available(tx);
+  const countsPlay = run.state === 'FINISHED' && !!cfg.flags.dailyPlays;
+  await tx`
+    WITH ${
+      markGuest
+        ? tx`guest AS (
+            UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
+            WHERE user_id = ${run.user_id} AND is_guest
+              AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})
+            RETURNING 1),`
+        : tx``
+    } play AS (
+      INSERT INTO economy.daily_counters AS t (user_id, day_key, counter, value)
+      SELECT ${run.user_id}::uuid, ${dayKey(now, cfg.global.rewardTimezone)}::text, ${PLAYS_COUNTER}::text, 1
+      WHERE ${countsPlay}::boolean
+      ON CONFLICT (user_id, day_key, counter) DO UPDATE SET value = t.value + 1
+      RETURNING 1)
+    UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
-  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
+  run.settled_at = new Date(now);
+  // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox
   return out;
 }
 
@@ -336,7 +498,7 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
   return rewards;
 }
 
-interface Judged {
+export interface Judged {
   correct: boolean;
   kind: 'OPTION' | 'TEXT' | 'PASS' | 'TIMEOUT';
   elapsedMs?: number;
@@ -603,7 +765,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
       answerMode: q.answer_mode,
       difficulty: q.difficulty!,
     });
-    await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!]);
+    await insertPlan(tx, runId, 0, planned, cfg.topic.timeMs[q.answer_mode][q.difficulty!], ctx.now);
   } else {
     const planned = await planClassicLevel(tx, cfg, rng, {
       at: now,
@@ -616,7 +778,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
       precedingCategories: [],
     });
     if (!planned) throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions to start');
-    await insertPlan(tx, runId, 0, planned, stageForLevel(cfg.classic, 1).timeMs[q.answer_mode]);
+    await insertPlan(tx, runId, 0, planned, stageForLevel(cfg.classic, 1).timeMs[q.answer_mode], ctx.now);
   }
   const spent = await spendForEntry(tx, userId, policyFrom(cfg), q.cost, runId, quoteId, now);
   await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
@@ -670,7 +832,8 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
     let p = await planRow(tx, run.run_id, run.question_index);
     if (!p && isClassic(run)) {
       const prior = await tx<{ question_id: string; fact_family_id: string; category: string }[]>`
-        SELECT question_id, fact_family_id, category FROM game.solo_question_plan WHERE run_id = ${run.run_id} ORDER BY question_index`;
+        SELECT qv.question_id, qv.fact_family_id, qv.primary_category AS category FROM ${PLAN_FROM(tx)}
+        WHERE q.run_id = ${run.run_id} ORDER BY q.question_index`;
       const planned = await planClassicLevel(tx, cfg, ctx.rng, {
         at: ctx.now,
         releaseId: run.release_id,
@@ -685,26 +848,28 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
         const f = await finishRun(tx, cfg, run, 'POOL_EXHAUSTED', ctx.now);
         return { run: runDto(cfg, f.run), question: null, settlement: f.settlement };
       }
-      await insertPlan(
+      p = await insertPlan(
         tx,
         run.run_id,
         run.question_index,
         planned,
         stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode],
+        ctx.now,
       );
-      p = await planRow(tx, run.run_id, run.question_index);
     }
     if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
     const opened = new Date(ctx.now);
     const deadline = new Date(ctx.now + p.limit_ms);
-    // open the question and record the exposure in one round trip (same rows and values as the two statements before)
+    // open the question and record the exposure in one round trip (same rows and values as the two statements before).
+    // The exposure's ids come from the plan row read above, which reads them through the immutable content version.
+    // nonce is no longer written: nothing ever read it (DBL-02).
     await tx`
       WITH opened AS (
-        UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}, nonce = ${newId()}
+        UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}
         WHERE run_id = ${run.run_id} AND question_index = ${p.question_index}
-        RETURNING question_index, question_id, fact_family_id, difficulty)
+        RETURNING question_index)
       INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, topic_id, answer_mode, difficulty)
-      SELECT ${run.user_id}, ${run.run_id}, o.question_index, o.question_id, o.fact_family_id, ${run.topic_id}, ${run.answer_mode}, o.difficulty
+      SELECT ${run.user_id}, ${run.run_id}, o.question_index, ${p.question_id}, ${p.fact_family_id}, ${run.topic_id}, ${run.answer_mode}, ${p.difficulty}
       FROM opened o
       ON CONFLICT DO NOTHING`;
     run = await saveRun(tx, run, { state: 'QUESTION_OPEN' }, ctx.now);
@@ -724,10 +889,10 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
     const [row] = await tx<
       (PlanRow & { a_request_id: string | null; a_is_correct: boolean | null; a_answer_kind: string | null })[]
     >`
-      SELECT q.*, a.request_id AS a_request_id, a.is_correct AS a_is_correct, a.answer_kind AS a_answer_kind
-      FROM game.solo_question_plan q
+      SELECT ${PLAN_COLUMNS(tx)}, a.request_id AS a_request_id, a.is_correct AS a_is_correct, a.answer_kind AS a_answer_kind
+      FROM ${PLAN_FROM(tx)}
       LEFT JOIN game.solo_answers a ON a.run_id = q.run_id AND a.question_index = q.question_index
-      WHERE q.run_id = ${runId} AND q.variant_id = ${sub.variantId} AND q.question_id = ${sub.questionId}`;
+      WHERE q.run_id = ${runId} AND q.variant_id = ${sub.variantId} AND qv.question_id = ${sub.questionId}`;
     if (!row) throw new ApiError('INVALID_STATE', 'question is not part of this run');
     const { a_request_id, a_is_correct, a_answer_kind, ...target } = row;
     const prior =
@@ -792,6 +957,16 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
   });
 }
 
+export type ReviveMethod = 'GEMS' | 'AD';
+
+/**
+ * Revive a classic run that is offering one.
+ * - GEMS: 1st 30 汪鑽 (+2 lives), 2nd 60 (full lives), streak kept. Debit and run change in ONE transaction; the
+ *   ledger source (REVIVE, runId, use index) is unique, so a retried request can never charge twice.
+ * - AD: a VERIFIED rewarded-ad session (or club ad-free ticket) for this run; first death only, once per day, +1 life,
+ *   streak resets. The session is consumed in the same transaction, so one ad can never revive twice.
+ * Any revive makes the run personal-only (isPureRun).
+ */
 export async function revive(
   tx: TxSql,
   ctx: SoloCtx,
@@ -799,6 +974,8 @@ export async function revive(
   userId: string,
   runId: string,
   expectedRevision: number,
+  method: ReviveMethod = 'GEMS',
+  adSessionId?: string,
 ) {
   assertFlag(flagsCfg, 'revive');
   let run = await lockRun(tx, runId, userId);
@@ -809,34 +986,51 @@ export async function revive(
       state: run.state,
     });
   if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
-  // price = f(pinned release, revivesUsed); the revision check above guarantees it equals the price shown
-  const r = applyClassicRevive(cfg.classic, run.engine_state);
-  // debit and run-state change in ONE transaction (plan §02)
-  await debit(tx, userId, 'gems', r.price, {
-    sourceType: 'REVIVE',
-    sourceId: runId,
-    componentId: String(run.engine_state.revivesUsed),
-    transactionGroup: newId(),
-  });
-  const events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
-  const finished = r.state.status === 'FINISHED';
+  let next: ClassicState;
+  let events: Record<string, unknown>[];
+  let charged: { currency: 'gems'; amount: number } | { currency: 'ad'; amount: 0 };
+  if (method === 'AD') {
+    if (!flagsCfg.flags.rewardedAds || !cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'ad revive is off');
+    if (!canAdRevive(cfg.classic, run.engine_state))
+      throw new ApiError('INVALID_STATE', 'the ad revive is only for the first time you run out of lives');
+    if (!adSessionId) throw new ApiError('VALIDATION_FAILED', 'adSessionId required');
+    await consumeReviveSession(tx, flagsCfg, userId, adSessionId, runId, ctx.now);
+    const r = applyClassicAdRevive(cfg.classic, run.engine_state);
+    next = r.state;
+    events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
+    charged = { currency: 'ad', amount: 0 };
+  } else {
+    if (!canRevive(cfg.classic, run.engine_state)) throw new ApiError('INVALID_STATE', 'no paid revive left');
+    // price = f(pinned release, paid revives used); the revision check above guarantees it equals the price shown
+    const r = applyClassicRevive(cfg.classic, run.engine_state);
+    await debit(tx, userId, 'gems', r.price, {
+      sourceType: 'REVIVE',
+      sourceId: runId,
+      componentId: String(run.engine_state.revivesUsed),
+      transactionGroup: newId(),
+    });
+    next = r.state;
+    events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
+    charged = { currency: 'gems', amount: r.price };
+  }
+  const finished = next.status === 'FINISHED';
   run = await saveRun(
     tx,
     run,
     {
-      engine_state: r.state,
+      engine_state: next,
       state: finished ? 'FINISHED' : 'NEXT_READY',
-      revives_used: r.state.revivesUsed,
+      revives_used: next.revivesUsed + (next.adRevivesUsed ?? 0),
       revive_deadline_at: null,
-      score: r.state.score,
-      levels_cleared: r.state.levelsCleared,
+      score: next.score,
+      levels_cleared: next.levelsCleared,
       finished_at: finished ? new Date(ctx.now) : null,
-      finish_reason: finished ? (r.state.finishReason ?? null) : null,
+      finish_reason: finished ? (next.finishReason ?? null) : null,
     },
     ctx.now,
   );
   const settlement = finished ? await settle(tx, cfg, run, ctx.now) : null;
-  return { run: runDto(cfg, run), events, settlement, charged: { currency: 'gems', amount: r.price } };
+  return { run: runDto(cfg, run), events, settlement, charged };
 }
 
 export async function finish(tx: TxSql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {

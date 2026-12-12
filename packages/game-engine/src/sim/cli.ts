@@ -98,7 +98,7 @@ w();
 w('## Economy (30 / 90 days, classic MC only, no revives, no IAP)');
 w();
 w(
-  '| Archetype | Days | Runs | Blocked by 愛的小手 | Checkpoint coins | Ranked coins | Coins→credits | Credits bought | End coins | Coins/day | Levels/run |',
+  '| Archetype | Days | Runs | Blocked by 靈感 | Checkpoint coins | Ranked coins | Coins→credits | Credits bought | End coins | Coins/day | Levels/run |',
 );
 w('|---|---|---|---|---|---|---|---|---|---|---|');
 for (const a of ARCHETYPES) {

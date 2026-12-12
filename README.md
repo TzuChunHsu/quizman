@@ -61,3 +61,16 @@ on start; `node infra/directus/scripts/bootstrap.mjs` does the same by hand (see
 See [AGENTS.md](AGENTS.md). In short: the server decides every score, balance and reward; ledgers are append-only;
 answers never leave the server before reveal; formal randomness uses Web Crypto; nothing deploys to production
 automatically; custom redemption codes are P1 and have no route at launch.
+
+## 2026Q4 rebrand and economy rework
+
+Player-facing names changed (柯基幣 / 汪鑽 / 靈感 / 造型館 / 每週補給 / 里程碑禮盒; internal keys `coins` / `gems` /
+`play_credit` are unchanged), the app UI moved to a warm-white editorial style with a dark-stage battle screen, and
+the economy gained rewarded-ad placements, a club pass, a starter pack and weekly supply. Rewarded ads and store
+products are built behind flags and are **not live** (no ad SDK, no store products yet).
+
+- [docs/ECONOMY_REWORK_2026Q4.md](docs/ECONOMY_REWORK_2026Q4.md): numbers and rules
+- [docs/UI_REBRAND_GUIDE.md](docs/UI_REBRAND_GUIDE.md): palette, dark mode, screens
+- [docs/MONETIZATION_PLAN.md](docs/MONETIZATION_PLAN.md): products and ad placements
+- [docs/ADS_AND_IAP_INTEGRATION_STATUS.md](docs/ADS_AND_IAP_INTEGRATION_STATUS.md): what is BLOCKED and the Owner steps
+- [docs/IMPLEMENTATION_REPORT_UI_REBRAND.md](docs/IMPLEMENTATION_REPORT_UI_REBRAND.md): what changed and how it was tested

@@ -20,6 +20,8 @@ import {
   retentionPlan,
   STATUS_KEY,
   targetsFor,
+  watchdogText,
+  type BackupStatus,
   type JobEnv,
   type Target,
   type TargetResult,
@@ -35,11 +37,14 @@ interface Manifest {
 }
 
 export interface Env extends JobEnv {
+  /** "local": the backup runs on the Owner's computer; the cron only checks status/latest.json (no container). */
+  BACKUP_MODE?: string;
   BACKUP: DurableObjectNamespace<BackupContainer>;
   BACKUPS: R2Bucket;
   ALERT_WEBHOOK_URL?: string;
   KEEP_DAILY?: string;
   KEEP_MONTHLY?: string;
+  KEEP_WEEKLY?: string;
 }
 
 const PORT = 8080;
@@ -161,6 +166,7 @@ export class BackupContainer extends DurableObject<Env> {
         Number(this.env.KEEP_DAILY ?? 14),
         Number(this.env.KEEP_MONTHLY ?? 6),
         allOk,
+        Number(this.env.KEEP_WEEKLY ?? 8),
       );
       for (const d of remove) {
         const objs = await this.env.BACKUPS.list({ prefix: `daily/${d}/` });
@@ -211,6 +217,21 @@ export default {
     return new Response('not found', { status: 404 });
   },
   async scheduled(event: ScheduledController, env: Env) {
+    if (env.BACKUP_MODE === 'local') {
+      // Supabase Free (Owner decision 2026-12-12): no container is started, so this costs nothing beyond the free
+      // Workers and R2 allowances. Alerts when the computer has not stored a good backup for 36 hours.
+      const obj = await env.BACKUPS.get(STATUS_KEY);
+      const status = obj ? ((await obj.json().catch(() => null)) as BackupStatus | null) : null;
+      const text = watchdogText(status, event.scheduledTime);
+      log(text ? 'backup_watchdog_alert' : 'backup_watchdog_ok', { at: status?.at ?? null });
+      if (text && env.ALERT_WEBHOOK_URL)
+        await fetch(env.ALERT_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: alertBody(text),
+        }).catch((e) => log('backup_alert_failed', { message: String(e?.message ?? e) }));
+      return;
+    }
     const stub = env.BACKUP.get(env.BACKUP.idFromName('backup'));
     await stub.runAll(event.scheduledTime);
   },

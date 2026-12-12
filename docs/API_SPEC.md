@@ -16,7 +16,8 @@ Implementation: `services/api/src/routes/*.ts`. Request/response schemas: `packa
   under; a quote from an earlier release → `QUOTE_EXPIRED`.
 - `POST /rooms/join`: 20 per user per minute and 60 per network address per minute (`CF-Connecting-IP`, stored only
   as a hash) → `RATE_LIMITED` with `details.retryAfterMs`.
-- Banned users can only use GET routes, `/me/delete` and `/support`.
+- Banned users can only use GET routes, `/me/delete` and `/support`. Since V2, `POST /support` always answers
+  `MODE_DISABLED` with `details.reason: SUPPORT_MOVED` and `details.contactEmail`; the app opens a mail instead.
 - Body size: `/v1/*` bodies over 16 KB and `/webhooks/*` bodies over 64 KB → `VALIDATION_FAILED` with
   `details.maxBytes`, before the body is parsed. Internal routes are HMAC-signed and use the platform limit.
 - Error codes (`packages/shared/src/contracts/errors.ts`): UNAUTHORIZED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED,
@@ -47,7 +48,7 @@ Implementation: `services/api/src/routes/*.ts`. Request/response schemas: `packa
 | Shop             | `GET /shop`, `POST /shop/quotes`, `POST /shop/purchases`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Rooms            | `POST /rooms` (10 per 10 min) → `{roomId, code, settings, inviteUrl, inviteExpiresAt, expiresAt, ws:{url, ticket, protocol}}`; `POST /rooms/join` `{code, inviteToken?}` (20/min; an expired link token → `FORBIDDEN` with `reason: INVITE_EXPIRED`, the bare code still works until `expiresAt`); `POST /rooms/:roomId/leave`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Ranked           | `POST /matchmaking/tickets` `{answerMode}` (30 per 10 min) → queue ticket; `DELETE /matchmaking`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Safety           | `POST /reports` (20/h), `POST /blocks`, `DELETE /blocks/:userId`, `POST /support` (10/day)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Safety           | `POST /reports` (20/h), `POST /blocks`, `DELETE /blocks/:userId`, `POST /support` (returns `MODE_DISABLED` / `SUPPORT_MOVED` with `contactEmail` since V2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Solo answer body (REST): `{questionId, variantId, requestId, answerMode, expectedRevision}` plus `optionId` (MC) or
 `action: "SUBMIT"|"PASS", answerText?` (TEXT). The response reveals correctness, the official answer and the
@@ -80,3 +81,21 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
   (`WS_LOCK_BATCH_MS`), and any that are still waiting go out just before `REVEAL`. The question's deadline is not
   affected. During a question the `SNAPSHOT` lists `lockedUserIds`. The app also reads the older `{userId}` form.
 - After reconnecting, the client sends `RESUME` with its last seq and receives a `SNAPSHOT` (private to that player).
+
+## 2026Q4 additions
+
+| Method | Path                                 | Notes                                                                                                                        |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/liveops`                        | ad placements (status, remaining, cooldown), club pass, weekly supply, daily plays; `available: false` before migration 0033 |
+| POST   | `/v1/ads/sessions`                   | `{placement, useTicket?, context?}`, Idempotency-Key; returns a session (VERIFIED at once when an ad-free ticket is used)    |
+| POST   | `/v1/ads/sessions/:id/mock-complete` | development only (`provider: mock`); 403 in staging and production                                                           |
+| POST   | `/v1/ads/sessions/:id/claim`         | Idempotency-Key; pays the configured reward for a VERIFIED session once                                                      |
+| POST   | `/v1/club/daily`                     | Idempotency-Key; 12 汪鑽 once per Taipei day while the pass is active                                                        |
+| POST   | `/v1/supply/claim`                   | Idempotency-Key; next 每週補給 day; linked accounts only                                                                     |
+| POST   | `/v1/daily-plays/claim`              | `{tier}`, Idempotency-Key; 1 / 3 / 5 plays                                                                                   |
+| POST   | `/webhooks/admob-ssv`                | AdMob server-side verification (ECDSA); marks a session VERIFIED once per provider transaction                               |
+
+Changed: `POST /v1/solo/runs/:runId/revive` takes `{method: "GEMS" \| "AD", adSessionId?}` (default `GEMS`);
+`GET /v1/leaderboards/topics/:topicId` and `GET /me/leaderboard-rank?board=topic` answer 410 `BOARD_REMOVED`;
+`/v1/leaderboards/classic` lists PURE runs only. New error codes: `FEATURE_UNAVAILABLE` (503), `BOARD_REMOVED` (410),
+`COOLDOWN` (429).

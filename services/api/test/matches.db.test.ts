@@ -210,6 +210,15 @@ describe('ranked', () => {
       SECRETS.serviceSigning,
     );
     expect(again.body.data).toEqual(plan.body.data);
+    // the stored plan keeps only the choices (DBL-04): no question text, options, answer keys or rules
+    const [stored] = await h.admin<{ plan: Record<string, unknown> }[]>`
+      SELECT plan FROM game.match_plans WHERE match_id = ${matchId}`;
+    expect(stored!.plan.v).toBe(2);
+    expect(Object.keys((stored!.plan.questions as object[])[0]!).sort()).toEqual(
+      ['category', 'difficulty', 'optionOrder', 'questionId', 'variantId'].sort(),
+    );
+    expect(JSON.stringify(stored!.plan)).not.toMatch(/"key"|"rules"|"public"/);
+    expect(JSON.stringify(stored!.plan).length).toBeLessThan(JSON.stringify(plan.body.data).length / 3);
     const fams = new Set(plan.body.data.questions.map((q: any) => q.public.questionId));
     expect(fams.size).toBe(10);
 

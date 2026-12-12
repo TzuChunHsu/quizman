@@ -18,6 +18,7 @@ Owner approves it and the repository is private, put the approved text in this f
 
 ## Change log
 
-| Date       | Change                                             | Approved by |
-| ---------- | -------------------------------------------------- | ----------- |
-| 2026-12-10 | Engineering baseline built from the v1.5 candidate | — (pending) |
+| Date       | Change                                                                                                                                                                                          | Approved by                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 2026-12-10 | Engineering baseline built from the v1.5 candidate                                                                                                                                              | — (pending)                     |
+| 2026-12-12 | 2026Q4 rebrand, UI redesign and economy rework ([ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md), [UI_REBRAND_GUIDE.md](UI_REBRAND_GUIDE.md), [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)) | Owner (task message 2026-12-12) |

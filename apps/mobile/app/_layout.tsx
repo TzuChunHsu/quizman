@@ -25,7 +25,7 @@ import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
-import { DISPLAY_FONT, palette } from '../src/theme';
+import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -124,6 +124,7 @@ function LinkReminder() {
 
 /** 停課公告: the published maintenance flag or a MAINTENANCE answer covers the app until the flag is lifted. */
 function MaintenanceScreen() {
+  const styles = useStyles();
   const on = useService((x) => x.maintenance);
   const setDisplay = useDisplay((d) => d.setFromServer);
   const [busy, setBusy] = useState(false);
@@ -156,6 +157,8 @@ function MaintenanceScreen() {
 
 /** A slim strip while requests fail for lack of network; the app keeps working with what it has loaded. */
 function OfflineStrip() {
+  const palette = usePalette();
+  const styles = useStyles();
   const offline = useService((x) => x.offline);
   const insets = useSafeAreaInsets();
   if (!offline) return null;
@@ -167,35 +170,38 @@ function OfflineStrip() {
   );
 }
 
-const styles = StyleSheet.create({
-  notice: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: palette.plaster,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderTopWidth: 8,
-    borderTopColor: palette.buzzer,
-    padding: 24,
-  },
-  noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.buzzerDeep, letterSpacing: 8 },
-  offline: {
-    position: 'absolute',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: palette.ink,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  offlineText: { color: palette.white, fontSize: 13, fontWeight: '700' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    notice: {
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: palette.plaster,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderTopWidth: 8,
+      borderTopColor: palette.buzzer,
+      padding: 24,
+    },
+    noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.buzzerDeep, letterSpacing: 8 },
+    offline: {
+      position: 'absolute',
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: palette.inkFill,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+    },
+    offlineText: { color: palette.white, fontSize: 13, fontWeight: '700' },
+  }),
+);
 
 export default function RootLayout() {
+  const palette = usePalette();
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
   useEffect(() => {
@@ -235,6 +241,7 @@ export default function RootLayout() {
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
             <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
+            <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
             <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />
             <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
           </Stack>

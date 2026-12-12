@@ -1,3 +1,4 @@
+import { rewardUnit } from '../../src/lib/rewarded';
 /**
  * Solo run: NEXT_READY → open → answer (server judges) → reveal → … → revive offer / report card.
  * Revision numbers guard every transition; answers carry a requestId so a retry never double-submits.
@@ -18,6 +19,8 @@ import {
   ReactionLine,
 } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
+import { AdRewardButton } from '../../src/components/liveops';
+import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, Button, Screen } from '../../src/components/ui';
@@ -27,10 +30,12 @@ import { cue } from '../../src/lib/feedback';
 import { answerCategory } from '../../src/lib/feedback-copy.logic';
 import { eventText, isFever } from '../../src/lib/remote-config.logic';
 import { useReaction } from '../../src/lib/use-reaction';
+import { startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
+import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
-import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface AnswerResult {
   correct: boolean;
@@ -49,6 +54,7 @@ interface Settlement {
 }
 
 export default function RunScreen() {
+  const styles = useStyles();
   const disp = useDisplay((x) => x.display);
   const reaction = useReaction();
   const { runId } = useLocalSearchParams<{ runId: string }>();
@@ -68,6 +74,8 @@ export default function RunScreen() {
   const finishKey = useRef(newKey());
   const reviveKey = useRef(newKey());
   const names = disp.resources.displayNames;
+  const liveops = useLiveOps();
+  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -195,19 +203,27 @@ export default function RunScreen() {
     }
   };
 
-  const revive = async () => {
-    if (!run?.revive?.price) return;
+  /** Paid (汪鑽) or ad / club-ticket revive. The server decides price, lives and streak; one key per attempt. */
+  const revive = async (method: 'GEMS' | 'AD' = 'GEMS', useTicket = false) => {
+    if (!run?.revive) return;
+    if (method === 'GEMS' && !run.revive.price) return;
     setBusy(true);
     try {
+      const adSessionId =
+        method === 'AD'
+          ? await startVerifiedAd('reviveClassic', { useTicket, context: { runId: run.runId } })
+          : undefined;
       const r = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}/revive`, {
         method: 'POST',
-        body: { expectedRevision: run.revision },
+        body: { expectedRevision: run.revision, method, adSessionId },
         idempotencyKey: reviveKey.current,
       });
       setRun(r.run);
       reviveKey.current = newKey();
+      void liveops.refetch();
     } catch (e) {
       setErr(errorText(e));
+      reviveKey.current = newKey();
     } finally {
       setBusy(false);
     }
@@ -313,6 +329,7 @@ export default function RunScreen() {
 
         {run.state === 'QUESTION_OPEN' && question && (
           <QuestionView
+            streak={run.classic?.streak}
             question={question}
             locked={!!result}
             reveal={result?.reveal ?? null}
@@ -327,34 +344,32 @@ export default function RunScreen() {
           />
         )}
         {run.state === 'REVIVE_OFFER' && run.revive && (
-          <View style={styles.revive}>
-            <Mascot size={64} mood="sad" />
-            <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
-            <Text style={styles.reviveBody}>
-              用 {run.revive.price ?? 0} 張{names.gems}換回 {run.revive.restoresLives} 條命，這局還能復活{' '}
-              {run.revive.remaining} 次。已經入帳的貼紙不會被收回。
-            </Text>
-            {run.revive.price ? (
-              <Button
-                label="復活繼續"
-                icon="heart"
-                onPress={revive}
-                busy={busy}
-                detail={
-                  <View style={styles.costChip}>
-                    <ResourceIcon kind="gems" size={18} />
-                    <Text style={styles.costChipText}>{run.revive.price}</Text>
-                  </View>
-                }
-              />
-            ) : null}
-            <Button label="結束看成績" kind="secondary" onPress={finish} busy={busy} />
-          </View>
+          <ReviveSheet
+            run={run}
+            names={names}
+            busy={busy}
+            adOption={(() => {
+              if (!run.revive?.ad) return null;
+              const b = adButton(
+                placement(liveops.data, 'reviveClassic'),
+                { ...names, credits: names.play_credit },
+                {
+                  canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit('reviveClassic')),
+                  now: Date.now(),
+                },
+              );
+              return b;
+            })()}
+            onGems={() => void revive('GEMS')}
+            onAd={(ticket) => void revive('AD', ticket)}
+            onFinish={() => void finish()}
+          />
         )}
 
         {result && question && !finished && (
           <>
             <QuestionView
+              streak={run.classic?.streak}
               question={question}
               locked
               reveal={result.reveal}
@@ -447,6 +462,33 @@ export default function RunScreen() {
                 現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
               </Text>
             ) : null}
+            {msg && <Banner kind={msg.kind} text={msg.text} />}
+            {run.mode === 'CLASSIC' && checkpointCoins > 0 && liveops.data?.ads ? (
+              <AdRewardButton
+                liveops={liveops.data}
+                which="resultCoinsDouble"
+                context={{ kind: 'run', id: run.runId }}
+                onMessage={setMsg}
+              />
+            ) : null}
+            <ProgressHook liveops={liveops.data} />
+            <ShareScore
+              result={
+                run.topic
+                  ? {
+                      mode: 'topic',
+                      correct: run.topic.correct,
+                      total: run.topic.questionCount,
+                      stars: run.topic.stars ?? 0,
+                    }
+                  : {
+                      mode: 'classic',
+                      score: run.score,
+                      levels: run.classic?.levelsCleared ?? 0,
+                      revives: run.classic?.revivesUsed ?? 0,
+                    }
+              }
+            />
             <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
           </Certificate>
         )}
@@ -462,41 +504,130 @@ export default function RunScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: palette.navy,
-    borderRadius: radius.tile,
-    padding: space.md,
-  },
-  where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.body },
-  score: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.title, fontVariant: ['tabular-nums'] },
-  scoreUnit: { fontSize: font.small, color: palette.navySoft },
-  ready: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
-  readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
-  readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },
-  revive: {
-    alignItems: 'stretch',
-    gap: space.md,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.lg,
-    padding: space.xl,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
-  reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
-  reviveBody: { color: palette.inkSoft, fontSize: font.body, lineHeight: 24, textAlign: 'center' },
-  costChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: palette.buzzerDeep,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-  },
-  costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
-});
+/**
+ * The revive sheet (2026Q4): paid revive keeps the streak (30 汪鑽 for +2 lives, then 60 汪鑽 for full lives); the
+ * ad / club-ticket revive gives +1 life at the first death and resets the streak. Any revive keeps the run off the
+ * PURE classic board. Every option says what it costs and what it gives; nothing is pre-selected.
+ */
+function ReviveSheet({
+  run,
+  names,
+  busy,
+  adOption,
+  onGems,
+  onAd,
+  onFinish,
+}: {
+  run: RunDto;
+  names: Record<'play_credit' | 'coins' | 'gems', string>;
+  busy: boolean;
+  adOption: ReturnType<typeof adButton> | null;
+  onGems: () => void;
+  onAd: (ticket: boolean) => void;
+  onFinish: () => void;
+}) {
+  const styles = useStyles();
+  const r = run.revive!;
+  return (
+    <View style={styles.revive}>
+      <Mascot size={64} mood="sad" />
+      <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
+      <Text style={styles.reviveBody}>已經拿到的{names.coins}不會被收回。復活後這局只算個人紀錄，不進經典公開榜。</Text>
+      {r.price ? (
+        <View style={{ gap: 4 }}>
+          <Button
+            label={`復活 +${r.restoresLives} 條命`}
+            icon="heart"
+            onPress={onGems}
+            busy={busy}
+            detail={
+              <View style={styles.costChip}>
+                <ResourceIcon kind="gems" size={18} />
+                <Text style={styles.costChipText}>{r.price}</Text>
+              </View>
+            }
+          />
+          <Text style={styles.note}>
+            {r.keepsStreak === false ? '連對會重新計算' : '保留連對'}，這局還能付費復活 {r.remaining} 次
+          </Text>
+        </View>
+      ) : null}
+      {r.ad && adOption ? (
+        <View style={{ gap: 4 }}>
+          <Button
+            label={
+              adOption.kind === 'ticket'
+                ? `用免廣告券 +${r.ad.restoresLives} 條命`
+                : adOption.kind === 'ad'
+                  ? `看廣告 +${r.ad.restoresLives} 條命`
+                  : `廣告復活 +${r.ad.restoresLives} 條命`
+            }
+            kind="secondary"
+            icon="play"
+            disabled={adOption.kind === 'off'}
+            busy={busy}
+            onPress={() => onAd(adOption.kind === 'ticket')}
+          />
+          <Text style={styles.note}>
+            {adOption.kind === 'off' ? adOption.caption : `連對會重新計算・${adOption.caption}`}
+          </Text>
+        </View>
+      ) : null}
+      <Button label="結束看成績" kind="secondary" onPress={onFinish} busy={busy} />
+    </View>
+  );
+}
+
+/** One real next step on the result screen: the nearest daily-plays reward. */
+function ProgressHook({ liveops }: { liveops: ReturnType<typeof useLiveOps>['data'] }) {
+  const styles = useStyles();
+  const t = nextPlaysTier(liveops?.dailyPlays ?? null);
+  if (!t || !liveops?.dailyPlays) return null;
+  const left = t.plays - liveops.dailyPlays.plays;
+  return (
+    <Text style={styles.note}>
+      {t.reached ? '今日進度的獎勵可以領了，回首頁就能領。' : `再玩 ${left} 局就能領今日進度獎勵。`}
+    </Text>
+  );
+}
+
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    strip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      backgroundColor: palette.navyFill,
+      borderRadius: radius.tile,
+      padding: space.md,
+    },
+    where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.body },
+    score: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.title, fontVariant: ['tabular-nums'] },
+    scoreUnit: { fontSize: font.small, color: palette.navySoft },
+    ready: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
+    readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
+    readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },
+    revive: {
+      alignItems: 'stretch',
+      gap: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      padding: space.xl,
+      borderWidth: 1,
+      borderColor: palette.line,
+    },
+    reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
+    reviveBody: { color: palette.inkSoft, fontSize: font.body, lineHeight: 24, textAlign: 'center' },
+    costChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: palette.buzzerFill,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.sm,
+      paddingVertical: 2,
+    },
+    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+  }),
+);

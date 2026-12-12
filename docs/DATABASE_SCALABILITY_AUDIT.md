@@ -21,8 +21,8 @@
 | 9   | 個人名次以泛用執行計畫掃描整個排行榜與所有玩家          | 高   | 已修復（先讀自己再計數）      |
 | 10  | 排位佇列的「上一個對手」表無上限，會讓佇列存檔超過 2 MB | 高   | 已修復（上限 1,000）          |
 | 11  | 配對每次 tick 兩兩比較，排隊人數平方成長                | 中   | 已修復（排序鏈結串列）        |
-| 12  | 每位在線玩家每分鐘在 `ops.rate_limits` 新增一列         | 中   | 提案（等待核准）              |
-| 13  | 多張表沒有保存期限                                      | 中   | 提案（等待核准）              |
+| 12  | 每位在線玩家每分鐘在 `ops.rate_limits` 新增一列         | 中   | 已修復（0028，UNLOGGED）      |
+| 13  | 多張表沒有保存期限                                      | 中   | 本 PR（0028–0030，見 §13）    |
 | 14  | 限量大額信件領取在活動列上排隊並每次 `count(*)`         | 中   | 提案（金錢路徑，需簽核）      |
 | 15  | 大額追回在單一交易內逐位玩家處理                        | 中   | 提案（金錢路徑，需簽核）      |
 | 16  | 中後段名次在百萬玩家時仍需 160–200 ms                   | 低   | 提案（快照，產品決定）        |
@@ -107,7 +107,9 @@
 
 ### 13. 保存期限
 
-`ops.projection_outbox`、`game.stat_events`、`economy.entry_quotes`、`credit_exchange_quotes`、`price_quotes`、`game.solo_question_plan`、`analytics.*` 沒有清理。本機負載測試中每答一題資料庫增加約 2 KB（含索引）。建議見 `DATA_RETENTION_POLICY.md`。
+原本 `ops.projection_outbox`、`game.stat_events`、`economy.entry_quotes`、`credit_exchange_quotes`、`price_quotes`、`game.solo_question_plan`、`analytics.*` 沒有清理，本機負載測試中每答一題資料庫增加約 2 KB（含索引）。
+
+2026-12-12 更新：0028（出題紀錄 30 天、限流 UNLOGGED）、0029（單人題目計畫 7 天）與 0030（Owner 最終資料最小化政策：作答明細 7 天且不封存、對戰計畫 7 天、暫存資料、`stat_events` 30 天、一般鎖定事件 90 天、outbox 確認後 14 天、分析明細 30 天後只留彙總）已實作在 PR #10，尚未合併、尚未套用到雲端。規則與保護在 `DATA_RETENTION_POLICY.md`；每張表的分類在 `DATABASE_INVENTORY.md`；四情境的容量與費用估算在 `CAPACITY_AND_COST_MODEL.md` §10（估算，不是量測）。
 
 ### 14. 限量大額信件領取
 
@@ -149,8 +151,40 @@
 - 會被大量更新或刪除的表：`ops.rate_limits`（每分鐘新增、每天刪除）、`game.solo_runs`（每題更新 revision）、`game.question_exposures`（每天刪除過期列）、`ops.idempotency_keys`。
 - 分批刪除讓 autovacuum 有機會在批次之間回收；建議上線後依 `PRODUCTION_MONITORING.md` §2 觀察 `n_dead_tup`。若 `solo_runs` 膨脹明顯，可考慮設定 `fillfactor`（讓 HOT 更新留在同一頁），這需要新 migration，先觀察再決定。
 
+## 清理後的資料庫健康（0030，Owner §10）
+
+0030 起有更多表進入「每天新增、每天刪除」的固定窗口：`solo_answers`、`solo_question_plan`、`match_plans`、`analytics.topic_answers`、`stat_events`、`activity_lock_events`、報價、`daily_counters`、`rooms`、`projection_outbox`。
+
+- **批次與鎖**：每句最多 5,000 列（單人局每交易最多 100 局），以 `ctid` 或主鍵選列並在外層重查條件；單人與對戰清理設 `lock_timeout = 2s`，遇到正在遊玩或結算的局以 `SKIP LOCKED` 跳過。排程租約 5 分鐘、預算 40 秒（`ops.job_runs`），不會形成長交易。
+- **索引**：0030 為每個清理條件加索引：三張報價表 `(expires_at) WHERE used_at IS NULL`、`daily_counters(day_key)`、`stat_events(applied_at)`、`activity_lock_events(at)`、`rooms(expires_at) WHERE status = 'CLOSED'`、`match_plans(created_at)`、`analytics.topic_answers(day)`，以及爭議檢查用的 `support_requests.context_ids` GIN 索引。
+- **WAL**：刪除每列另寫約 100 位元組到 650 位元組的 WAL（含每頁第一次修改的整頁寫入）；第 12 個月約比原始多一成（`CAPACITY_AND_COST_MODEL.md` §10 表 B）。Supabase 不直接依 WAL 計費。
+- **膨脹**：刪除留下的空間不會還給作業系統，但之後的寫入會重複使用，表大小停在「窗口內」的量。不建議定期 `VACUUM FULL`（會鎖表）；只有在大量積壓第一次清完後，如果表大小明顯超過窗口，才考慮在離峰時用 `pg_repack`（需要 Owner 同意）。
+- **監控**：`ops.job_runs.consecutive_failures` 大於 0 表示某個清理連續失敗（`PRODUCTION_MONITORING.md`）；清理不會在失敗時刪資料。
+
+Owner 可以在 Supabase SQL 編輯器執行以下唯讀查詢：
+
+```sql
+-- 清理的表：存活列、dead tuple、上次 autovacuum
+SELECT relname, n_live_tup, n_dead_tup, last_autovacuum, last_autoanalyze
+FROM pg_stat_user_tables
+WHERE relname IN ('solo_answers', 'solo_question_plan', 'match_plans', 'topic_answers', 'stat_events',
+                  'activity_lock_events', 'entry_quotes', 'price_quotes', 'credit_exchange_quotes',
+                  'daily_counters', 'rooms', 'projection_outbox', 'question_exposures')
+ORDER BY n_dead_tup DESC;
+
+-- 很少被使用的索引（上線一段時間後再看，避免誤判）
+SELECT schemaname, relname, indexrelname, idx_scan, pg_size_pretty(pg_relation_size(indexrelid)) AS size
+FROM pg_stat_user_indexes
+WHERE schemaname IN ('game', 'economy', 'ops', 'analytics')
+ORDER BY idx_scan, pg_relation_size(indexrelid) DESC
+LIMIT 30;
+
+-- 清理排程的狀態
+SELECT name, last_status, consecutive_failures, last_finished_at FROM ops.job_runs ORDER BY name;
+```
+
 ## 這次沒有做的事
 
 - 沒有修改已套用的 migration；沒有刪除或改寫任何玩家資料。
 - 沒有對 Cloudflare 或 Supabase 做壓測，沒有開通付費資源，沒有碰 Songla。
-- 金錢路徑（#14、#15）、保存期限（#13）、產品行為（#16）只寫方案。
+- 金錢路徑（#14、#15）、產品行為（#16）只寫方案。保存期限（#13）依 Owner 2026-12-11 與 2026-12-12 的決定實作在 PR #10，尚未合併，沒有執行正式資料清除。

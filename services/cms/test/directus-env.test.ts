@@ -116,4 +116,14 @@ describe('R2 timeouts for the extension read before Directus listens', () => {
     expect(e.STORAGE_R2_SOCKET_TIMEOUT).toBe('20000');
     expect(e.STORAGE_R2_CONNECTION_TIMEOUT).toBe('5000');
   });
+
+  it('turns on Directus log retention: activity 90 days, revisions and flow logs 30 days (DBL-08)', () => {
+    const e = directusEnv(base);
+    expect(e).toMatchObject({
+      RETENTION_ENABLED: 'true',
+      ACTIVITY_RETENTION: '90d',
+      REVISIONS_RETENTION: '30d',
+      FLOW_LOGS_RETENTION: '30d',
+    });
+  });
 });

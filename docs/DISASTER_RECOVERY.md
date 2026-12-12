@@ -18,6 +18,39 @@
 - **還沒有部署**：Worker 與容器是新的計費資源，要你核准後依 `OWNER_SETUP_REQUIRED.md` E 節建立。部署之前，正式
   資料仍然沒有任何備份。
 
+## 本機每日備份（Owner 2026-12-12：Free 方案用方案 A，不用付費容器）
+
+Owner 決定現在不升級 Supabase Pro，也不新增付費容器。所以同一份每日備份（同樣的快照、檢查碼、還原測試、加密）
+可以改在 Owner 自己的電腦執行，上傳到同一個私有 R2 bucket，格式與檔名和容器版相同，還原步驟完全一樣。
+**狀態：本機用 PostgreSQL 16 與模擬的 R2 完整跑過一次備份與還原；真正的 Supabase、R2 與 Windows 排程器還沒有試過。**
+
+### 一次性設定（Windows）
+
+1. 安裝 Node 22 與 PostgreSQL 17（只需要 `pg_dump`、`pg_restore`、`psql`、`initdb`、`pg_ctl`，用來做還原測試）。
+2. 建立資料夾 `%USERPROFILE%\.quizman-backup`，在裡面放 `backup.env`（**不要放進 repo**），內容：
+   `GAME_DB_URL`、`CMS_DB_URL`（Supabase 的 session pooler 連線字串）、`BACKUP_PUBLIC_KEY_FILE`（公開金鑰檔路徑）、
+   `PG_BIN`（PostgreSQL 17 的 bin 資料夾）、`CLOUDFLARE_API_TOKEN`（只給 `quizman-backups` 讀寫權限的 R2 token；
+   或先執行一次 `npx wrangler login`）。私密金鑰不要放在這台電腦的同一個資料夾。
+3. 在 repo 資料夾執行 `powershell -ExecutionPolicy Bypass -File services\backup\local\register-windows-task.ps1`。
+4. 立即測試一次：`powershell -ExecutionPolicy Bypass -File services\backup\local\run-backup.ps1 run`，
+   結果寫在 `%USERPROFILE%\.quizman-backup\backup.log`，R2 的 `status/latest.json` 會有 `"runner": "local"`。
+
+macOS 或 Linux 用 cron：`0 */2 * * *` 與 `@reboot` 兩行都執行 `node services/backup/local/local-backup.mjs if-due`。
+
+### 電腦關機或睡眠時
+
+- 排程每天 03:00 起每 2 小時啟動一次，登入時也啟動，錯過的啟動在開機後盡快補跑。`if-due` 只在上次成功超過
+  20 小時才真的備份，其他啟動什麼都不做；失敗後 1 小時再試。
+- 電腦整天沒開機，那天就沒有備份，下次開機補做一份（備份的是開機當下的資料，不能補回過去某一刻）。
+- **逾時警示（免費）**：`quizman-backup` Worker 設 `BACKUP_MODE=local` 時不啟動容器，只每天讀 R2 的
+  `status/latest.json`，超過 36 小時沒有成功或有失敗就發到 `ALERT_WEBHOOK_URL`。只用 Worker 排程與 R2，不需要付費容器。
+  Worker 部署仍要 Owner 核准。腳本本身在上次成功超過 36 小時時也會在記錄裡警告。
+- 本機另外保留最近 7 份加密檔，R2 的保留規則和容器版相同（每天 14、每週 8、每月 6）。
+
+### 之後升級 Pro
+
+升級後 Supabase 每天自己備份，這裡改成每週一次 R2 備份（方案 D），再評估是否加購 PITR。
+
 ## 每日備份做了什麼
 
 每個資料庫依序：

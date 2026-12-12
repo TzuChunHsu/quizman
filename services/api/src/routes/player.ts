@@ -20,15 +20,17 @@ import {
   ReportReqZ,
   RevisionReqZ,
   ReviveReqZ,
+  AD_PLACEMENTS,
   SettingsPatchZ,
   ShopPurchaseReqZ,
   ShopQuoteReqZ,
+  STUDIO_CONTACT,
   uuid,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { requireSession } from '../lib/auth';
-import { assertClientSupported, assertFlag, assertNotMaintenance } from '../lib/guards';
+import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
 import { withIdempotency } from '../lib/idempotency';
 import { networkKey, rateLimit } from '../lib/ratelimit';
@@ -37,7 +39,7 @@ import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { history, rankedSummary } from '../services/history';
-import { classicRank, rankedRank, topicRank } from '../services/leaderboards';
+import { classicRank, rankedRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
@@ -56,6 +58,10 @@ import {
 import { equip, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as solo from '../services/solo';
+import * as soloHot from '../services/solo-hot';
+import * as ads from '../services/ads';
+import { liveOpsAvailable } from '../services/schema-caps';
+import * as club from '../services/club';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
 export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
@@ -71,6 +77,13 @@ export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
 export const GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR = 30;
 
 type C = Context<AppEnv>;
+
+/** POST /v1/solo/runs/:runId/next and /answers: the two requests every solo question makes. */
+const HOT_SOLO_PATH = /\/solo\/runs\/[0-9a-fA-F-]{36}\/(next|answers)$/;
+/** How old the cached config may be for the client-version gate on the hot path (kill switches are read fresh). */
+// Every open re-reads the active pointer and kill switches and refreshes this cache, so during play the gate is at most
+// one question old.
+const HOT_CONFIG_MAX_AGE_MS = 60_000;
 
 const AnswerModeQ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 
@@ -117,7 +130,12 @@ export function playerRoutes() {
     const user = await d.auth.verify(h.slice(7));
     if (!user) throw new ApiError('UNAUTHORIZED', 'invalid or expired token');
     const now = d.now();
-    const active = await loadActiveConfig(d.sql, now);
+    const path = new URL(c.req.url).pathname;
+    // Solo open/answer (the per-question hot path) read the active pointer, kill switches and the caller's ban and
+    // deletion state inside their own single read (services/solo-hot.ts), so here they only
+    // need a recent config for the client-version gate and no profile read (docs/PERFORMANCE_BENCHMARK.md §solo v3).
+    const hot = c.req.method === 'POST' && HOT_SOLO_PATH.test(path);
+    const active = await loadActiveConfig(d.sql, now, hot ? { maxAgeMs: HOT_CONFIG_MAX_AGE_MS } : {});
     const protoHeader = c.req.header('X-Protocol');
     // a protocol header that is not a whole number would compare as NaN and slip past the minimum
     if (protoHeader !== undefined && !/^\d{1,6}$/.test(protoHeader))
@@ -127,9 +145,10 @@ export function playerRoutes() {
       c.req.header('X-Client-Version'),
       protoHeader !== undefined ? Number(protoHeader) : undefined,
     );
+    c.set('user', user);
+    if (hot) return next();
     const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
     // reads and account deletion stay available to suspended players; everything else is blocked
-    const path = new URL(c.req.url).pathname;
     if (!(c.req.method === 'GET' || path.endsWith('/me/delete') || path.endsWith('/support')))
       assertActive(profile, now);
     c.set('user', user);
@@ -269,7 +288,7 @@ export function playerRoutes() {
         matchesBefore: z.string().max(200).optional(),
       }),
     );
-    return ok(c, await history(c.get('deps').sql, c.get('user').userId, q));
+    return ok(c, await history(c.get('deps').sql, c.get('user').userId, { ...q, now: c.get('deps').now() }));
   });
 
   r.get('/me/ranked', async (c) => ok(c, await rankedSummary(c.get('deps').sql, c.get('user').userId)));
@@ -285,16 +304,15 @@ export function playerRoutes() {
         z.object({
           board: z.literal('classic'),
           answerMode: AnswerModeQ,
-          kind: z.enum(['ANY', 'PURE']).default('ANY'),
+          // accepted for old clients; the board is PURE only (2026Q4)
+          kind: z.enum(['ANY', 'PURE']).optional(),
         }),
-        z.object({
-          board: z.literal('topic'),
-          answerMode: AnswerModeQ,
-          topicId: z.string().uuid(),
-          difficulty: z.enum(['EASY', 'NORMAL', 'HARD']),
-        }),
+        // removed board (2026Q4): any topic query answers BOARD_REMOVED
+        z.object({ board: z.literal('topic') }).passthrough(),
       ]),
     );
+    if (q.board === 'topic')
+      throw new ApiError('BOARD_REMOVED', 'the topic leaderboard was removed; topic progress is personal');
     if (q.board === 'ranked') {
       const season = await activeSeason(d.sql, d.now());
       if (!season) return ok(c, { ...q, seasonId: null, entry: null });
@@ -305,18 +323,15 @@ export function playerRoutes() {
       });
     }
     const { config: cfg } = await loadActiveConfig(d.sql, d.now());
-    if (q.board === 'classic') {
-      const ruleset = await rulesetId('classic', q.answerMode, cfg);
-      return ok(c, {
-        ...q,
-        ruleset,
-        entry: await classicRank(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, userId, {
-          now: d.now(),
-        }),
-      });
-    }
-    const ruleset = await rulesetId('topic', q.answerMode, cfg);
-    return ok(c, { ...q, ruleset, entry: await topicRank(d.sql, { ...q, ruleset }, userId, { now: d.now() }) });
+    const ruleset = await rulesetId('classic', q.answerMode, cfg);
+    return ok(c, {
+      ...q,
+      kind: 'PURE' as const,
+      ruleset,
+      entry: await classicRank(d.sql, { answerMode: q.answerMode, ruleset, kind: 'PURE' }, userId, {
+        now: d.now(),
+      }),
+    });
   });
 
   r.post('/me/equipment', async (c) => {
@@ -377,15 +392,21 @@ export function playerRoutes() {
   r.post('/solo/runs/:runId/next', async (c) => {
     const { expectedRevision } = await body(c, RevisionReqZ);
     const ctx = soloCtx(c);
-    assertNotMaintenance((await loadActiveConfig(ctx.sql, ctx.now)).config);
-    return ok(c, await solo.openNext(ctx.sql, ctx, c.get('user').userId, runIdParam(c), expectedRevision));
+    const runId = runIdParam(c);
+    const hot = await soloHot.openNextHot(ctx, c.get('user').userId, runId, expectedRevision);
+    if (hot) return ok(c, hot);
+    // not the common case: the locked path decides (the hot read already checked ban, deletion and maintenance)
+    return ok(c, await solo.openNext(ctx.sql, ctx, c.get('user').userId, runId, expectedRevision));
   });
 
   r.post('/solo/runs/:runId/answers', async (c) => {
     const sub = await body(c, AnswerSubmissionZ);
     const ctx = soloCtx(c);
-    await rateLimit(ctx.sql, c.get('user').userId, 'answer', 120, 60_000, ctx.now);
-    return ok(c, await solo.submitAnswer(ctx.sql, ctx, c.get('user').userId, runIdParam(c), sub));
+    const runId = runIdParam(c);
+    // the hot read counts the answer limiter (120 per minute per player) and checks ban and deletion first
+    const hot = await soloHot.submitAnswerHot(ctx, c.get('user').userId, runId, sub);
+    if (hot) return ok(c, hot);
+    return ok(c, await solo.submitAnswer(ctx.sql, ctx, c.get('user').userId, runId, sub));
   });
 
   r.post('/solo/runs/:runId/revive', async (c) => {
@@ -395,7 +416,16 @@ export function playerRoutes() {
     assertFlag(active.config, 'revive');
     const runId = runIdParam(c);
     return idem(c, `solo.revive:${runId}`, req, async (tx) => ({
-      body: await solo.revive(tx, ctx, active.config, c.get('user').userId, runId, req.expectedRevision),
+      body: await solo.revive(
+        tx,
+        ctx,
+        active.config,
+        c.get('user').userId,
+        runId,
+        req.expectedRevision,
+        req.method,
+        req.adSessionId,
+      ),
     }));
   });
 
@@ -427,7 +457,7 @@ export function playerRoutes() {
     await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
     return ok(c, {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
-      // guests see the 好寶寶貼紙 offers only (guest policy rule 2, 2026-12-11)
+      // guests see the 柯基幣 offers only (guest policy rule 2, 2026-12-11)
       exchangeOffers: config.flags.creditExchange
         ? config.credits.exchangeOffers.filter((o) => !guest || o.currency === 'coins')
         : [],
@@ -474,6 +504,41 @@ export function playerRoutes() {
     const active = await loadActiveConfig(d.sql, now);
     const skus =
       await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
+    // 2026Q4 store page: mark the recommended pack and attach 破冰首儲包 / 月卡 extras; a sold-out starter pack is hidden
+    // (refunded purchases still count, Owner D2)
+    const withProductExtras = async (rows: readonly Record<string, unknown>[]) => {
+      const cfg = active.config;
+      const bought = new Map<string, number>();
+      const migrated = await liveOpsAvailable(d.sql);
+      if (migrated)
+        for (const g of await d.sql<{ product_id: string; n: number }[]>`
+          SELECT product_id, count(*)::int AS n FROM economy.store_grants
+          WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
+          bought.set(g.product_id, g.n);
+      return rows.flatMap((k) => {
+        const productId = String(k.product_id);
+        const product = cfg.shop.products.find((p) => p.productId === productId);
+        const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
+        if (product && (!live || !migrated)) return [];
+        if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
+          return [];
+        return [
+          {
+            ...k,
+            recommended: cfg.shop.recommendedProductIds.includes(productId),
+            extras: live
+              ? {
+                  kind: product.kind,
+                  label: product.label,
+                  credits: product.credits,
+                  itemIds: product.itemIds,
+                  passDays: product.passDays,
+                }
+              : null,
+          },
+        ];
+      });
+    };
     const offers = active.config.flags.officialOffers
       ? await d.sql`SELECT offer_id, platform, product_id, display_name, starts_at, ends_at FROM content.release_official_offers
                     WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`
@@ -481,12 +546,32 @@ export function playerRoutes() {
     return ok(c, {
       purchasesEnabled: active.config.flags.purchases,
       items: await listShop(d.sql, active.releaseId, c.get('user').userId, now),
-      // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 好寶寶貼紙
-      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? skus : [],
+      // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
+      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
     });
   });
 
+  // Read-only POST keeps store references out of request URLs and access logs. A foreign reference
+  // looks identical to a pending delivery. Only the authenticated webhook can change the status.
+  r.post('/shop/delivery', async (c) => {
+    const d = c.get('deps');
+    const input = await body(
+      c,
+      z.strictObject({
+        platform: z.enum(['app_store', 'play_store']),
+        transactionId: z.string().min(1).max(128),
+        productId: z.string().min(1).max(128),
+      }),
+    );
+    const userId = c.get('user').userId;
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
+    await rateLimit(d.sql, userId, 'shop.delivery', 40, 60000, d.now());
+    const [row] = await d.sql`SELECT status FROM economy.store_transactions WHERE platform=${input.platform}
+      AND store_transaction_id=${input.transactionId} AND environment=${d.storeEnvironment}
+      AND user_id=${userId} AND product_id=${input.productId}`;
+    return ok(c, { status: row?.status ?? 'PENDING' });
+  });
   r.post('/shop/quotes', async (c) => {
     const req = await body(c, ShopQuoteReqZ);
     const d = c.get('deps');
@@ -658,20 +743,117 @@ export function playerRoutes() {
     return ok(c, { blocked: false });
   });
 
-  r.post('/support', async (c) => {
-    const req = await body(
-      c,
-      z.strictObject({
-        category: z.enum(['PAYMENT', 'ACCOUNT', 'BUG', 'CONTENT', 'DELETION', 'OTHER']),
-        message: z.string().min(5).max(2000),
-        contextIds: z.array(z.string().max(64)).max(10).default([]),
-      }),
-    );
+  // P0-06: the in-app support ticket form is retired (migration 0031 revokes the insert). Apps still sending tickets get
+  // a refusal that names the studio's contact address; the text the player typed stays in their app.
+  r.post('/support', () => {
+    throw new ApiError('MODE_DISABLED', 'in-app support has moved to email', {
+      reason: 'SUPPORT_MOVED',
+      contactEmail: STUDIO_CONTACT.email,
+    });
+  });
+
+  // ---- 2026Q4 live ops: rewarded ads, QuizMan 俱樂部月卡, 每週補給, 每日場次獎勵 (docs/ECONOMY_REWORK_2026Q4.md)
+  const AdStartZ = z.strictObject({
+    placement: z.enum(AD_PLACEMENTS),
+    useTicket: z.boolean().optional(),
+    context: z.record(z.string(), z.union([z.string().max(64), z.number()])).optional(),
+  });
+  const sessionIdParam = (c: C) => {
+    const v = uuid.safeParse(c.req.param('sessionId'));
+    if (!v.success) throw new ApiError('VALIDATION_FAILED', 'invalid session id');
+    return v.data;
+  };
+  const userCtx = (c: C) => ({ userId: c.get('user').userId, isGuest: c.get('profile').is_guest });
+
+  r.get('/liveops', async (c) => {
     const d = c.get('deps');
-    await rateLimit(d.sql, c.get('user').userId, 'support', 10, 86_400_000, d.now());
-    const [row] = await d.sql<{ ticket_id: string }[]>`
-      INSERT INTO ops.support_requests (user_id, category, message, context_ids) VALUES (${c.get('user').userId}, ${req.category}, ${req.message}, ${req.contextIds}) RETURNING ticket_id`;
-    return ok(c, { ticketId: row!.ticket_id }, 201);
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    const u = userCtx(c);
+    return ok(c, {
+      ads: await ads.adStatus(d.sql, config, u.userId, u.isGuest, now),
+      clubPass: await club.clubStatus(d.sql, config, u.userId, now),
+      weeklySupply: await club.supplyStatus(d.sql, config, u.userId, now),
+      dailyPlays: await club.dailyPlaysStatus(d.sql, config, u.userId, now),
+    });
+  });
+
+  r.post('/ads/sessions', async (c) => {
+    const req = await body(c, AdStartZ);
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!req.useTicket && config.shop.ads.provider === 'admob' && !d.admobUnits?.[req.placement]?.length)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'no ad unit');
+    await rateLimit(d.sql, c.get('user').userId, 'ads.start', 20, 60000, now);
+    return idem(c, `ads.start:${req.placement}`, req, async (tx) => ({
+      status: 201,
+      body: {
+        ...(await ads.startAdSession(tx, config, userCtx(c), req, now)),
+        ...(!req.useTicket && config.shop.ads.provider === 'admob'
+          ? { allowedUnits: d.admobUnits?.[req.placement] }
+          : {}),
+      },
+    }));
+  });
+
+  r.get('/ads/sessions/:sessionId', async (c) => {
+    const d = c.get('deps');
+    const id = sessionIdParam(c);
+    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'ads unavailable');
+    const [row] =
+      await d.sql`SELECT CASE WHEN status<>'CLAIMED' AND expires_at<=${new Date(d.now())} THEN 'EXPIRED' ELSE status END AS status FROM economy.ad_sessions WHERE session_id=${id} AND user_id=${c.get('user').userId}`;
+    if (!row) throw new ApiError('NOT_FOUND', 'session not found');
+    return ok(c, { status: row.status });
+  });
+
+  /** Mock provider only (development and preview builds): marks the ad as watched. Refused in staging/production. */
+  r.post('/ads/sessions/:sessionId/mock-complete', async (c) => {
+    const d = c.get('deps');
+    if (d.environment === 'production' || d.environment === 'staging')
+      throw new ApiError('FORBIDDEN', 'the mock ad provider is not available here');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    if (config.shop.ads.provider !== 'mock') throw new ApiError('FORBIDDEN', 'the mock ad provider is not enabled');
+    const id = sessionIdParam(c);
+    const status = await d.sql.begin((tx) => ads.markVerified(tx, id, c.get('user').userId, `mock:${id}`, now, 'mock'));
+    return ok(c, { sessionId: id, status });
+  });
+
+  r.post('/ads/sessions/:sessionId/claim', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const id = sessionIdParam(c);
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    return idem(c, `ads.claim:${id}`, { id }, async (tx) => ({
+      body: await ads.claimAdSession(tx, config, c.get('user').userId, id, now),
+    }));
+  });
+
+  r.post('/club/daily', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    return idem(c, 'club.daily', {}, async (tx) => ({
+      body: await club.claimPassDaily(tx, config, c.get('user').userId, now),
+    }));
+  });
+
+  r.post('/supply/claim', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    return idem(c, 'supply.claim', {}, async (tx) => ({ body: await club.claimSupply(tx, config, userCtx(c), now) }));
+  });
+
+  r.post('/daily-plays/claim', async (c) => {
+    const req = await body(c, z.strictObject({ plays: z.number().int().min(1).max(20) }));
+    const d = c.get('deps');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    return idem(c, `daily-plays.claim:${req.plays}`, req, async (tx) => ({
+      body: await club.claimDailyPlays(tx, config, userCtx(c), req.plays, now),
+    }));
   });
 
   return r;

@@ -142,11 +142,12 @@ describe('quizman_api login role (what Hyperdrive connects as)', () => {
   beforeAll(async () => {
     db = await freshDb('ka_test_loginrole', async (sql) => {
       await migrate(sql);
-      // the Owner does this in the SQL editor with a generated value; a fixed one is fine for a local test cluster
-      await sql.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_local_test'`);
+      // the Owner does this in the SQL editor with a generated value; a fixed one is fine for a local test cluster.
+      // Roles are cluster-wide and other test files connect as quizman_api in parallel, so use the harness password.
+      await sql.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
     });
     api = connect({
-      url: withDb(ADMIN_URL, 'ka_test_loginrole', { name: 'quizman_api', password: 'quizman_api_local_test' }),
+      url: withDb(ADMIN_URL, 'ka_test_loginrole', { name: 'quizman_api', password: 'quizman_api_test' }),
       max: 2,
     });
   });

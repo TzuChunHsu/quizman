@@ -43,7 +43,14 @@ export async function lockWallet(tx: TxSql, userId: string, currency: Currency) 
   return w;
 }
 
-/** Credit (grant) an amount. amount must be > 0. */
+/**
+ * Credit (grant) an amount. amount must be > 0.
+ *
+ * One statement: a repeated source key returns the original entry; otherwise the wallet row is locked and updated
+ * (incoming value first pays down any refund debt) and the ledger row is written with the balance after. Same rows,
+ * same lock, same arithmetic and the same unique-key guard as the read, lock, update and insert it replaces; a missing
+ * wallet still answers NOT_FOUND and a concurrent duplicate still fails on the ledger's unique source key.
+ */
 export async function credit(
   tx: TxSql,
   userId: string,
@@ -52,20 +59,36 @@ export async function credit(
   src: LedgerSource,
 ): Promise<LedgerEntry> {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new RangeError('credit amount must be a positive integer');
-  const prior = await existing(tx, userId, currency, src);
-  if (prior) return prior;
-  const w = await lockWallet(tx, userId, currency);
-  // incoming value first pays down any refund debt
-  const payDebt = Math.min(w.debt, amount);
-  const newDebt = w.debt - payDebt;
-  const newBalance = w.balance + (amount - payDebt);
-  await tx`UPDATE economy.wallets SET balance = ${newBalance}, debt = ${newDebt}, revision = revision + 1, updated_at = now()
-           WHERE user_id = ${userId} AND currency = ${currency}`;
-  const [row] = await tx<{ id: number }[]>`
-    INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, component_id, transaction_group, day_key)
-    VALUES (${userId}, ${currency}, ${amount}, ${newBalance}, ${newDebt}, ${src.sourceType}, ${src.sourceId}, ${src.componentId ?? ''}, ${src.transactionGroup}, ${src.dayKey ?? null})
-    RETURNING id`;
-  return { id: row!.id, delta: amount, balanceAfter: newBalance, replayed: false };
+  const component = src.componentId ?? '';
+  const [row] = await tx<{ id: number; delta: number; balance_after: number; replayed: boolean }[]>`
+    WITH prior AS (
+      SELECT id, delta, balance_after FROM economy.ledger
+      WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId} AND user_id = ${userId}
+        AND currency = ${currency} AND component_id = ${component}
+    ), w AS (
+      UPDATE economy.wallets
+      SET balance = balance + (${amount}::bigint - least(debt, ${amount}::bigint)),
+          debt = debt - least(debt, ${amount}::bigint),
+          revision = revision + 1, updated_at = now()
+      WHERE user_id = ${userId} AND currency = ${currency} AND NOT EXISTS (SELECT 1 FROM prior)
+      RETURNING balance, debt
+    ), ins AS (
+      INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, component_id, transaction_group, day_key)
+      SELECT ${userId}::uuid, ${currency}::text, ${amount}::bigint, w.balance, w.debt, ${src.sourceType}::text, ${src.sourceId}::text,
+             ${component}::text, ${src.transactionGroup}::uuid, ${src.dayKey ?? null}::text
+      FROM w
+      RETURNING id, delta, balance_after
+    )
+    SELECT id, delta, balance_after, true AS replayed FROM prior
+    UNION ALL
+    SELECT id, delta, balance_after, false AS replayed FROM ins`;
+  if (!row) throw new ApiError('NOT_FOUND', 'wallet missing');
+  return {
+    id: Number(row.id),
+    delta: Number(row.delta),
+    balanceAfter: Number(row.balance_after),
+    replayed: row.replayed,
+  };
 }
 
 /** Debit (spend). Fails with INSUFFICIENT_FUNDS; outstanding refund debt blocks paid spending. */

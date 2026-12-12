@@ -13,10 +13,10 @@ import { shouldShowEmote } from './emote.logic';
 import { clampTextScale, scaleFont } from './text-scale.logic';
 
 describe('display config (resources.displayNames / ui / presentation)', () => {
-  it('falls back to the v1.5 names, never the retired ones', () => {
+  it('falls back to the 2026Q4 names, never the retired ones', () => {
     const d = mergeDisplayConfig(undefined);
-    expect(d.resources.displayNames).toEqual({ play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' });
-    expect(JSON.stringify(d)).not.toMatch(/入場券|金幣|鑽石|寶箱/);
+    expect(d.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
+    expect(JSON.stringify(d)).not.toMatch(/入場券|金幣|鑽石|寶箱|愛的小手|好寶寶貼紙|滿分考卷/);
   });
   it('applies server values (config effect) and ignores malformed ones', () => {
     const d = mergeDisplayConfig({
@@ -24,12 +24,22 @@ describe('display config (resources.displayNames / ui / presentation)', () => {
       ui: { answerModeLabels: { TEXT_ENTRY: '打字' }, stickerGridPerRow: 8 },
       presentation: { feverTiers: [4, 6] },
     });
-    expect(d.resources.displayNames).toEqual({ play_credit: '小手手', coins: '好寶寶貼紙', gems: '滿分考卷' });
-    expect(resourceLabel(d, 'coins')).toBe('⭐ 好寶寶貼紙'); // unknown icon id → default glyph
+    expect(d.resources.displayNames).toEqual({ play_credit: '小手手', coins: '柯基幣', gems: '汪鑽' });
+    expect(resourceLabel(d, 'coins')).toBe('🪙 柯基幣'); // unknown icon id → default glyph
     expect(d.ui.answerModeLabels.TEXT_ENTRY).toBe('打字');
     expect(d.presentation.feverTiers).toEqual([4, 6]);
     expect(resourceErrorText(d, 'INSUFFICIENT_PLAY_CREDIT')).toContain('小手手');
     expect(resourceErrorText(d, 'SOMETHING_ELSE')).toBeNull();
+  });
+  it('maps the old default names from an older release to the new ones (never mixed)', () => {
+    const d = mergeDisplayConfig({
+      resources: {
+        displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
+        iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
+      },
+    });
+    expect(d.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
+    expect(resourceLabel(d, 'gems')).toBe('💎 汪鑽');
   });
   it('checkpoint banner shows the deterministic breakdown and the capped amount', () => {
     const e = {
@@ -41,7 +51,7 @@ describe('display config (resources.displayNames / ui / presentation)', () => {
     const t = eventText(FALLBACK_DISPLAY, e)!;
     expect(t).toContain('基本 60');
     expect(t).toContain('無失誤 +30');
-    expect(t).toContain('60 好寶寶貼紙');
+    expect(t).toContain('60 柯基幣');
     expect(t).toContain('今日上限');
     expect(t).not.toMatch(/寶箱|隨機/);
     expect(eventText(FALLBACK_DISPLAY, { type: 'LIFE_LOST' })).toBeNull();
@@ -133,5 +143,16 @@ describe('entry cost per mode (credits.entryCost)', () => {
     expect(mergeDisplayConfig({}).entryCost).toEqual({ CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 });
     const c = mergeDisplayConfig({ credits: { entryCost: { ROOM: 1, RANKED: -1, CLASSIC: 2.5 } } }).entryCost;
     expect(c).toEqual({ CLASSIC: 1, TOPIC: 1, ROOM: 1, RANKED: 0 });
+  });
+  it('reads the club pass perks, and null when the pass is off', () => {
+    expect(
+      mergeDisplayConfig({ clubPass: { dailyGems: 10, sparksCapBonus: 4, adFreeTicketsPerDay: 2 } }).clubPass,
+    ).toEqual({
+      dailyGems: 10,
+      sparksCapBonus: 4,
+      adFreeTicketsPerDay: 2,
+    });
+    expect(mergeDisplayConfig({ clubPass: null }).clubPass).toBeNull();
+    expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(12);
   });
 });

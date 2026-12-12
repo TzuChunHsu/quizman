@@ -29,9 +29,11 @@ import {
 import type { AnswerMode, Difficulty } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, palette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function TopicScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const { topicId } = useLocalSearchParams<{ topicId: string }>();
   const router = useRouter();
   const disp = useDisplay((x) => x.display);
@@ -255,6 +257,8 @@ export default function TopicScreen() {
 }
 
 function Fact({ icon, text }: { icon: 'star' | 'medal' | 'users' | 'book'; text: string }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.fact}>
       <Icon name={icon} size={16} color={palette.navy} />
@@ -264,6 +268,8 @@ function Fact({ icon, text }: { icon: 'star' | 'medal' | 'users' | 'book'; text:
 }
 
 function Reward({ label, coins, done }: { label: string; coins: number; done: boolean }) {
+  const palette = usePalette();
+  const styles = useStyles();
   if (coins <= 0) return null;
   return (
     <View style={[styles.reward, done && styles.rewardDone]}>
@@ -275,74 +281,76 @@ function Reward({ label, coins, done }: { label: string; coins: number; done: bo
   );
 }
 
-const styles = StyleSheet.create({
-  cover: { borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
-  body: { padding: space.lg, gap: space.md },
-  category: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  fact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: palette.line,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  factText: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
-  formatRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  tabs: { flexDirection: 'row', gap: space.sm },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    minHeight: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: palette.navy,
-  },
-  tabOn: { backgroundColor: palette.navy },
-  tabText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
-  tier: {
-    flexDirection: 'row',
-    gap: space.md,
-    alignItems: 'flex-start',
-    backgroundColor: palette.plaster,
-    borderRadius: radius.tile,
-    borderWidth: 1.5,
-    borderColor: palette.line,
-    padding: space.md,
-  },
-  tierOn: { borderColor: palette.navy, borderWidth: 2.5 },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: palette.inkSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  radioOn: { borderColor: palette.navy },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.navy },
-  tierHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tierName: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-  best: { fontSize: font.small, color: palette.inkSoft },
-  rewards: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  reward: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: palette.corgiSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  rewardDone: { backgroundColor: palette.wainscot },
-  rewardText: { color: palette.corgiDeep, fontSize: font.caption, fontWeight: '800' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    cover: { borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+    body: { padding: space.lg, gap: space.md },
+    category: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800' },
+    facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    fact: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: palette.line,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    factText: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
+    formatRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    tabs: { flexDirection: 'row', gap: space.sm },
+    tab: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+      minHeight: 44,
+      borderRadius: radius.pill,
+      borderWidth: 1.5,
+      borderColor: palette.navy,
+    },
+    tabOn: { backgroundColor: palette.navyFill },
+    tabText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
+    tier: {
+      flexDirection: 'row',
+      gap: space.md,
+      alignItems: 'flex-start',
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1.5,
+      borderColor: palette.line,
+      padding: space.md,
+    },
+    tierOn: { borderColor: palette.navy, borderWidth: 2.5 },
+    radio: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: palette.inkSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    radioOn: { borderColor: palette.navy },
+    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.navyFill },
+    tierHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    tierName: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
+    best: { fontSize: font.small, color: palette.inkSoft },
+    rewards: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    reward: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: palette.corgiSoft,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    rewardDone: { backgroundColor: palette.wainscot },
+    rewardText: { color: palette.corgiDeep, fontSize: font.caption, fontWeight: '800' },
+  }),
+);

@@ -4,7 +4,7 @@
  * Presentation only: every name, mark and number comes from server envelopes.
  */
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DISPLAY_FONT, font, lip, palette, radius, space, touch } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
 
@@ -18,6 +18,7 @@ export interface SeatPlayer {
 
 /** The six-character room code, one letter per tile, big enough to read across a table. */
 export function RoomCode({ code }: { code: string }) {
+  const styles = useStyles();
   return (
     <View
       style={styles.code}
@@ -53,6 +54,8 @@ export function SeatChart({
   onToggleMute: (userId: string) => void;
   showReady: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.seats}>
       {players.map((p, i) => {
@@ -115,6 +118,8 @@ export function ScoreStrip({
   answered: ReadonlySet<string>;
   revealed: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   if (players.length === 2) {
     const [a, b] = players as [SeatPlayer, SeatPlayer];
     return (
@@ -156,6 +161,8 @@ export function ScoreStrip({
 }
 
 function DuelSide({ p, side, me, tick }: { p: SeatPlayer; side: 'red' | 'white'; me: boolean; tick: boolean }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const red = side === 'red';
   return (
     <View style={[styles.duelSide, red ? styles.duelRed : styles.duelWhite, !p.connected && { opacity: 0.6 }]}>
@@ -179,6 +186,8 @@ export function Standings({
   rows: { userId: string; nickname: string; total: number; rank: number }[];
   meId?: string;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={{ gap: 0 }}>
       {rows.map((s) => {
@@ -205,110 +214,112 @@ export function Standings({
   );
 }
 
-const styles = StyleSheet.create({
-  code: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  codeTile: {
-    width: 44,
-    height: 56,
-    borderRadius: radius.sm + 2,
-    backgroundColor: palette.white,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    borderBottomWidth: 2 + lip.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  codeChar: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-  seats: { gap: space.sm },
-  desk: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: touch + 16,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    backgroundColor: palette.plaster,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-  },
-  deskMe: { borderColor: palette.navy, backgroundColor: palette.navySoft },
-  seatNo: { width: 22, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.small, textAlign: 'center' },
-  deskName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-  mute: {
-    width: touch,
-    height: touch,
-    borderRadius: touch / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: palette.line,
-    backgroundColor: palette.white,
-  },
-  muteOn: { backgroundColor: palette.inkSoft, borderColor: palette.inkSoft },
-  duel: {
-    flexDirection: 'row',
-    borderRadius: radius.tile,
-    overflow: 'hidden',
-    borderBottomWidth: lip.md,
-    borderBottomColor: palette.navyDeep,
-  },
-  duelSide: { flex: 1, paddingVertical: space.sm, paddingHorizontal: space.md, gap: 0 },
-  duelRed: { backgroundColor: palette.teamRed },
-  duelWhite: { backgroundColor: palette.teamWhite, alignItems: 'flex-end' },
-  duelMid: { width: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.navy },
-  duelVs: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.body },
-  duelName: { fontSize: font.small, fontWeight: '800' },
-  duelScore: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, fontVariant: ['tabular-nums'] },
-  duelNote: { fontSize: font.caption, fontWeight: '700' },
-  plates: { gap: space.xs, paddingVertical: 2 },
-  plate: {
-    minWidth: 76,
-    maxWidth: 120,
-    paddingHorizontal: space.sm,
-    paddingVertical: 6,
-    borderRadius: radius.md,
-    backgroundColor: palette.plaster,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderBottomWidth: 1 + lip.sm,
-    alignItems: 'center',
-  },
-  plateMe: { backgroundColor: palette.navy, borderColor: palette.navyDeep },
-  plateName: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-  plateScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
-  tick: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: palette.correct,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingVertical: space.xs + 2,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.line,
-  },
-  standMe: { backgroundColor: palette.navy, borderBottomColor: palette.navy },
-  rankDisc: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: palette.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rankText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
-  standName: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-  standScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    code: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+    codeTile: {
+      width: 44,
+      height: 56,
+      borderRadius: radius.sm + 2,
+      backgroundColor: palette.plaster,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      borderBottomWidth: 2 + lip.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    codeChar: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
+    seats: { gap: space.sm },
+    desk: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      minHeight: touch + 16,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+    },
+    deskMe: { borderColor: palette.navy, backgroundColor: palette.navySoft },
+    seatNo: { width: 22, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.small, textAlign: 'center' },
+    deskName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    mute: {
+      width: touch,
+      height: touch,
+      borderRadius: touch / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: palette.line,
+      backgroundColor: palette.plaster,
+    },
+    muteOn: { backgroundColor: palette.inkSoft, borderColor: palette.inkSoft },
+    duel: {
+      flexDirection: 'row',
+      borderRadius: radius.tile,
+      overflow: 'hidden',
+      borderBottomWidth: lip.md,
+      borderBottomColor: palette.navyDeep,
+    },
+    duelSide: { flex: 1, paddingVertical: space.sm, paddingHorizontal: space.md, gap: 0 },
+    duelRed: { backgroundColor: palette.teamRed },
+    duelWhite: { backgroundColor: palette.teamWhite, alignItems: 'flex-end' },
+    duelMid: { width: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.navyFill },
+    duelVs: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.body },
+    duelName: { fontSize: font.small, fontWeight: '800' },
+    duelScore: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, fontVariant: ['tabular-nums'] },
+    duelNote: { fontSize: font.caption, fontWeight: '700' },
+    plates: { gap: space.xs, paddingVertical: 2 },
+    plate: {
+      minWidth: 76,
+      maxWidth: 120,
+      paddingHorizontal: space.sm,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+      backgroundColor: palette.plaster,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      alignItems: 'center',
+    },
+    plateMe: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
+    plateName: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    plateScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    tick: {
+      position: 'absolute',
+      top: -5,
+      right: -5,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: palette.correctFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      paddingVertical: space.xs + 2,
+      paddingHorizontal: space.sm,
+      borderRadius: radius.sm + 2,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: palette.line,
+    },
+    standMe: { backgroundColor: palette.navyFill, borderBottomColor: palette.navy },
+    rankDisc: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: palette.navySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rankText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
+    standName: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    standScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+  }),
+);

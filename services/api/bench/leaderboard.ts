@@ -1,18 +1,17 @@
 /**
- * LOCAL MEASUREMENT TOOL ONLY. Seeds synthetic players into a throwaway local database and times the classic and
- * topic leaderboard page and rank queries (services/leaderboards.ts) with the indexes of migration 0027 and with the
+ * LOCAL MEASUREMENT TOOL ONLY. Seeds synthetic players into a throwaway local database and times the classic
+ * leaderboard page and rank queries (the topic board was removed in the 2026Q4 rework) (services/leaderboards.ts) with the indexes of migration 0027 and with the
  * indexes they replaced. Never point it at a shared or hosted database.
  *
  *   BENCH_PLAYERS=1000000 pnpm --filter @ka/api bench:leaderboard
  */
-import { classicPage, classicRank, topicPage, topicRank } from '../src/services/leaderboards';
+import { classicPage, classicRank } from '../src/services/leaderboards';
 import { setup } from '../test/helpers';
 
 const N = Number(process.env.BENCH_PLAYERS ?? 100_000);
 const GUEST_SHARE = Number(process.env.BENCH_GUEST_SHARE ?? 0.3);
 const TOPIC = '11111111-1111-4111-8111-111111111111';
 const board = { answerMode: 'MULTIPLE_CHOICE' as const, ruleset: 'bench', kind: 'ANY' as const };
-const tboard = { topicId: TOPIC, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'NORMAL', ruleset: 'bench' };
 
 const uidSql = (g: string) => `('00000000-0000-4000-8000-' || lpad(${g}::text, 12, '0'))::uuid`;
 
@@ -58,8 +57,6 @@ async function main() {
   const cTop = await pick(order('score', 'achieved_at', 'game.personal_bests', 'DESC') + '10');
   const cMid = await pick(order('score', 'achieved_at', 'game.personal_bests', 'DESC') + Math.floor(N * 0.35));
   const cLow = await pick(order('score', 'achieved_at', 'game.personal_bests', 'ASC') + '10');
-  const tMid = await pick(order('best_correct', 'updated_at', 'game.topic_progress', 'DESC') + Math.floor(N * 0.35));
-  const tLow = await pick(order('best_correct', 'updated_at', 'game.topic_progress', 'ASC') + '10');
 
   const run = async () => ({
     classicPageTop: await time(() => classicPage(h.api, board, 50, 0)),
@@ -67,9 +64,6 @@ async function main() {
     classicRankTop: await time(() => classicRank(h.api, board, cTop)),
     classicRankMiddle: await time(() => classicRank(h.api, board, cMid)),
     classicRankBottom: await time(() => classicRank(h.api, board, cLow)),
-    topicPageTop: await time(() => topicPage(h.api, tboard, 50, 0)),
-    topicRankMiddle: await time(() => topicRank(h.api, tboard, tMid)),
-    topicRankBottom: await time(() => topicRank(h.api, tboard, tLow)),
   });
 
   const withNew = await run();

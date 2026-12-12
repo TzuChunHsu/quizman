@@ -8,6 +8,9 @@ describe('API error text', () => {
     );
     expect(apiErrorText('CONFLICT', { revision: 3 })).toBe('資料已更新，請重新整理後再試。');
     expect(apiErrorText('ROOM_FULL')).toBe('房間已滿。');
+    expect(apiErrorText('FEATURE_UNAVAILABLE')).toBe('這個功能還沒開放。');
+    expect(apiErrorText('BOARD_REMOVED')).toContain('主題進度');
+    expect(apiErrorText('COOLDOWN')).toContain('冷卻');
     expect(apiErrorText('FORBIDDEN', { reason: 'INVITE_EXPIRED' })).toMatch(/邀請連結已過期/);
     expect(apiErrorText('SOMETHING_NEW')).toBe('操作無法完成，請稍後再試（SOMETHING_NEW）。');
   });

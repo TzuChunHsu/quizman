@@ -5,12 +5,12 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  boardFromKey,
   classicRank,
   LIVE_RANK_LIMIT,
   RANK_SNAPSHOT_MAX_AGE_MS,
   rankedRank,
   rebuildRankSnapshots,
-  topicRank,
 } from '../src/services/leaderboards';
 import { call, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -171,7 +171,7 @@ describe('deep ranks', () => {
     }
   });
 
-  it('keeps seasons apart on ranked boards and handles topic boards', async () => {
+  it('keeps seasons apart on ranked boards and ignores keys of the removed topic board', async () => {
     const t = now + 10 * MIN;
     const exactRanked = async (season: string) =>
       (
@@ -188,20 +188,12 @@ describe('deep ranks', () => {
     // ask once per board so both get rebuilt, then compare
     await rankedRank(h.api, seasons[0]!, 'MULTIPLE_CHOICE', me, { now: t });
     await rankedRank(h.api, seasons[1]!, 'MULTIPLE_CHOICE', me, { now: t });
-    const tboard = { topicId, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'HARD', ruleset: 'deep-ranks' };
-    const torder = (
-      await h.admin<{ user_id: string }[]>`
-        SELECT x.user_id::text FROM game.topic_progress x JOIN game.profiles p USING (user_id)
-        WHERE x.ruleset = 'deep-ranks' AND p.deleted_at IS NULL AND NOT p.is_guest
-          AND (p.banned_until IS NULL OR p.banned_until < now())
-        ORDER BY x.best_correct DESC, x.updated_at, x.user_id`
-    ).map((r) => r.user_id);
-    await topicRank(h.api, tboard, torder[1900]!, { now: t });
-    expect((await rebuildRankSnapshots(h.api, t)).built).toBeGreaterThanOrEqual(3);
+    // a snapshot request left by an old API version for the removed topic board is skipped, never rebuilt
+    expect(boardFromKey(h.api, `topic|${topicId}|MULTIPLE_CHOICE|HARD|deep-ranks`)).toBeNull();
+    expect((await rebuildRankSnapshots(h.api, t)).built).toBeGreaterThanOrEqual(2);
     for (const i of [1000, 1001, 1234, 1600, 2100]) {
       expect((await rankedRank(h.api, seasons[1]!, 'MULTIPLE_CHOICE', s1[i]!, { now: t + MIN }))?.rank).toBe(i + 1);
       expect((await rankedRank(h.api, seasons[0]!, 'MULTIPLE_CHOICE', s0[i]!, { now: t + MIN }))?.rank).toBe(i + 1);
-      expect((await topicRank(h.api, tboard, torder[i]!, { now: t + MIN }))?.rank).toBe(i + 1);
     }
   });
 

@@ -77,7 +77,7 @@ async function main() {
     const r = await fn();
     const w = proxy.snapshot();
     samples.push({ op, ms: performance.now() - s, w });
-    if (process.env.BENCH_TRACE && !traces[op]) traces[op] = w.log;
+    if (process.env.BENCH_TRACE && !traces[`${op}#${w.roundTrips}`]) traces[`${op}#${w.roundTrips}`] = w.log;
     return r;
   }
 
@@ -94,7 +94,8 @@ async function main() {
       const n = await measure(`openNext:${body.answerMode}`, () =>
         call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, { token: tok, body: { expectedRevision: run.revision } }),
       );
-      if (n.status !== 200 || !n.body.data.question) break;
+      if (n.status !== 200 || !n.body.data.question)
+        throw new Error(`unexpected open failure at question ${i}: ${n.status}`);
       const qq = n.body.data.question;
       const code = /測試題 (\d+)/.exec(qq.promptText ?? '')?.[1];
       const sub =
@@ -146,6 +147,24 @@ async function main() {
     return a[Math.min(a.length - 1, Math.floor((p / 100) * a.length))]!;
   };
   const avg = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length;
+  // the most frequent round-trip count and what those requests cost (the hot path for openNext/submitAnswer)
+  const commonCase = (xs: Sample[]) => {
+    const counts = new Map<number, number>();
+    for (const x of xs) counts.set(x.w.roundTrips, (counts.get(x.w.roundTrips) ?? 0) + 1);
+    const [rt, n] = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+    const ys = xs.filter((x) => x.w.roundTrips === rt);
+    return {
+      roundTrips: rt,
+      share: +(n / xs.length).toFixed(2),
+      kbFromDbAvg: +(avg(ys.map((y) => y.w.bytesFromServer)) / 1024).toFixed(2),
+      bytesByTypeAvg: Object.fromEntries(
+        [...new Set(ys.flatMap((y) => Object.keys(y.w.byType)))].map((t) => [
+          t,
+          Math.round(avg(ys.map((y) => y.w.byType[t] ?? 0))),
+        ]),
+      ),
+    };
+  };
   const table = [...byOp].map(([op, xs]) => ({
     op,
     n: xs.length,
@@ -154,6 +173,19 @@ async function main() {
     statementsAvg: +avg(xs.map((x) => x.w.statements)).toFixed(1),
     kbFromDbAvg: +(avg(xs.map((x) => x.w.bytesFromServer)) / 1024).toFixed(2),
     kbFromDbMax: +(Math.max(...xs.map((x) => x.w.bytesFromServer)) / 1024).toFixed(2),
+    bytesByTypeAvg: Object.fromEntries(
+      [...new Set(xs.flatMap((x) => Object.keys(x.w.byType)))].map((t) => [
+        t,
+        Math.round(avg(xs.map((x) => x.w.byType[t] ?? 0))),
+      ]),
+    ),
+    roundTripsHistogram: Object.fromEntries(
+      [...new Set(xs.map((x) => x.w.roundTrips))]
+        .sort((a, b) => a - b)
+        .map((n) => [n, xs.filter((x) => x.w.roundTrips === n).length]),
+    ),
+    commonCase: commonCase(xs),
+    ...(xs.length <= 10 ? { kbEach: xs.map((x) => +(x.w.bytesFromServer / 1024).toFixed(2)) } : {}),
     msP50: +pct(
       xs.map((x) => x.ms),
       50,
@@ -167,7 +199,7 @@ async function main() {
     const o = byOp.get(`openNext:${mode}`) ?? [];
     const a = byOp.get(`submitAnswer:${mode}`) ?? [];
     return {
-      roundTrips: +(avg(o.map((x) => x.w.roundTrips)) + avg(a.map((x) => x.w.roundTrips))).toFixed(1),
+      roundTrips: +(avg(o.map((x) => x.w.roundTrips)) + avg(a.map((x) => x.w.roundTrips))).toFixed(3),
       kbFromDb: +((avg(o.map((x) => x.w.bytesFromServer)) + avg(a.map((x) => x.w.bytesFromServer))) / 1024).toFixed(2),
     };
   };

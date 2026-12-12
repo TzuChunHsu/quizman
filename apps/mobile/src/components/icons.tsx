@@ -5,7 +5,7 @@
  * one always carries its own label.
  */
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { palette } from '../theme';
+import { usePalette } from '../theme';
 
 export type IconName =
   | 'school'
@@ -115,7 +115,7 @@ const strokes: Record<IconName, string> = {
 export function Icon({
   name,
   size = 24,
-  color = palette.navy,
+  color: inputcolor,
   strokeWidth = 2,
   fill,
 }: {
@@ -126,6 +126,8 @@ export function Icon({
   /** solid fill (stars, hearts, flames) */
   fill?: string;
 }) {
+  const palette = usePalette();
+  const color = inputcolor === undefined ? palette.navy : inputcolor;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -143,11 +145,12 @@ export function Icon({
 export type ResourceKind = 'play_credit' | 'coins' | 'gems';
 
 /**
- * Resource marks. 愛的小手 = an open palm with a small heart (the classroom "hand of love" — here a token of
- * encouragement, never a punishment); 好寶寶貼紙 = a scalloped gold sticker with a star; 滿分考卷 = a test paper
+ * Resource marks. 靈感 = an open palm with a small heart (the classroom "hand of love" — here a token of
+ * encouragement, never a punishment); 柯基幣 = a scalloped gold sticker with a star; 汪鑽 = a test paper
  * with a red-pen 100.
  */
 export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: number }) {
+  const palette = usePalette();
   if (kind === 'play_credit')
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -199,6 +202,7 @@ export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: n
 
 /** Filled star used for ratings; `on=false` draws the empty outline. */
 export function StarMark({ on, size = 18 }: { on: boolean; size?: number }) {
+  const palette = usePalette();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -214,6 +218,7 @@ export function StarMark({ on, size = 18 }: { on: boolean; size?: number }) {
 
 /** Red-pen grading mark: ◯ for right, ✕ for wrong, drawn as a teacher would. */
 export function GradeMark({ ok, size = 40 }: { ok: boolean; size?: number }) {
+  const palette = usePalette();
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40">
       {ok ? (
@@ -235,7 +240,9 @@ export function GradeMark({ ok, size = 40 }: { ok: boolean; size?: number }) {
 }
 
 /** Small round avatar placeholder (the corgi's paw) until cosmetics art ships (KI-UX-05). */
-export function PawMark({ size = 24, color = palette.corgiDeep }: { size?: number; color?: string }) {
+export function PawMark({ size = 24, color: inputcolor }: { size?: number; color?: string }) {
+  const palette = usePalette();
+  const color = inputcolor === undefined ? palette.corgiDeep : inputcolor;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx={12} cy={15} r={4.6} fill={color} />

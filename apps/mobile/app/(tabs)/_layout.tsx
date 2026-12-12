@@ -1,5 +1,5 @@
 /**
- * Bottom tabs (plan §05 UI/UX: 首頁／主題／對戰／福利社／我的). Answering screens (run, match) live outside this group
+ * Bottom tabs (plan §05 UI/UX: 首頁／主題／對戰／造型館／我的). Answering screens (run, match) live outside this group
  * in the root stack, so the tab bar is hidden while a question is open. Icons are the app's own SVG set; the active
  * tab sits on a navy "name tag" so the state never depends on colour alone.
  */
@@ -7,7 +7,7 @@ import { Tabs, useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Icon, type IconName } from '../../src/components/icons';
 import { useTextScale } from '../../src/state/text-scale';
-import { DISPLAY_FONT, palette } from '../../src/theme';
+import { DISPLAY_FONT, usePalette } from '../../src/theme';
 
 const ICONS: Record<string, IconName> = {
   index: 'home',
@@ -18,6 +18,7 @@ const ICONS: Record<string, IconName> = {
 };
 
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
+  const palette = usePalette();
   return (
     <View
       style={{
@@ -26,7 +27,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
         borderRadius: 15,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: focused ? palette.navy : 'transparent',
+        backgroundColor: focused ? palette.navyFill : 'transparent',
       }}
     >
       <Icon name={ICONS[name] ?? 'grid'} size={22} color={focused ? palette.white : palette.inkSoft} />
@@ -36,6 +37,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
 
 /** 小齒輪 on 我的: opens the separate settings page (NEW-UI-03/04). */
 function SettingsGear() {
+  const palette = usePalette();
   const router = useRouter();
   return (
     <Pressable
@@ -51,6 +53,7 @@ function SettingsGear() {
 }
 
 export default function TabsLayout() {
+  const palette = usePalette();
   const k = useTextScale();
   return (
     <Tabs
@@ -74,7 +77,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: '首頁', headerShown: false }} />
       <Tabs.Screen name="topics" options={{ title: '主題', headerTitle: '主題挑戰' }} />
       <Tabs.Screen name="battle" options={{ title: '對戰', headerTitle: '對戰' }} />
-      <Tabs.Screen name="shop" options={{ title: '福利社', headerTitle: '福利社' }} />
+      <Tabs.Screen name="shop" options={{ title: '造型館', headerTitle: '造型館' }} />
       <Tabs.Screen
         name="profile"
         options={{ title: '我的', headerTitle: '我的', headerRight: () => <SettingsGear /> }}

@@ -2,8 +2,11 @@
  * Leaderboard pages and the caller's own place on them (NEW-UI-10 個人名次). Each board's page query and rank query
  * live side by side so their filters and tie order cannot drift apart:
  *  - ranked: current season × answer mode, games > 0, not deleted, not banned; rating DESC, user_id
- *  - classic: current ruleset × answer mode × kind, not deleted, not banned; score DESC, achieved_at, user_id
- *  - topic: topic × answer mode × difficulty × current ruleset, not deleted, not banned; best_correct DESC, updated_at, user_id
+ *  - classic: current ruleset × answer mode × kind, not deleted, not banned; score DESC, achieved_at, user_id. The
+ *    public board and the player's place on it are PURE only (no revive of any kind, 2026Q4); ANY bests stay as
+ *    personal records.
+ * The topic public board was removed in the 2026Q4 rework (OWNER_DECISIONS 2026-12-12): topic progress, stars,
+ * completion and mastery stay personal, and snapshot keys of the old `topic|…` form are ignored.
  * Every board leaves out guest accounts (AGENTS.md invariant 9; guest policy C keeps guests off official boards even
  * though they now play Classic and keep personal bests).
  * A rank is 1 + the number of rows that sort before the caller's row. Callers that are not on a board get null.
@@ -102,39 +105,6 @@ export async function classicRank(
   return { score, levels: me.levels, ...place };
 }
 
-export function topicPage(
-  sql: AnySql,
-  t: { topicId: string; answerMode: Mode; difficulty: string; ruleset: string },
-  limit: number,
-  offset: number,
-) {
-  return sql<(Named & { best_correct: number; best_stars: number })[]>`
-    SELECT p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, t.best_correct, t.best_stars
-    FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
-    WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())
-    ORDER BY t.best_correct DESC, t.updated_at, t.user_id LIMIT ${limit} OFFSET ${offset}`;
-}
-
-export async function topicRank(
-  sql: AnySql,
-  t: { topicId: string; answerMode: Mode; difficulty: string; ruleset: string },
-  userId: string,
-  opts: { now?: number } = {},
-) {
-  const [me] = await sql<{ user_id: string; best_correct: number; best_stars: number; updated_at: string }[]>`
-    SELECT t.user_id, t.best_correct, t.best_stars, t.updated_at::text AS updated_at FROM game.topic_progress t JOIN game.profiles p ON p.user_id = t.user_id
-    WHERE t.topic_id = ${t.topicId} AND t.answer_mode = ${t.answerMode} AND t.difficulty = ${t.difficulty} AND t.ruleset = ${t.ruleset}
-      AND t.user_id = ${userId} AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
-  if (!me) return null;
-  const place = await rankOn(
-    sql,
-    topicBoard(sql, t),
-    { s1: me.best_correct, t: me.updated_at, userId: me.user_id },
-    opts.now ?? Date.now(),
-  );
-  return { correct: me.best_correct, stars: me.best_stars, ...place };
-}
-
 // ---- deep ranks from snapshots -------------------------------------------------------------------------------------
 
 /** Ranks up to this are always counted live. */
@@ -180,29 +150,15 @@ export function classicBoard(sql: AnySql, b: { answerMode: Mode; ruleset: string
   };
 }
 
-export function topicBoard(
-  sql: AnySql,
-  t: { topicId: string; answerMode: Mode; difficulty: string; ruleset: string },
-): Board {
-  return {
-    key: `topic|${t.topicId}|${t.answerMode}|${t.difficulty}|${t.ruleset}`,
-    from: sql`game.topic_progress b`,
-    filter: sql`b.topic_id = ${t.topicId} AND b.answer_mode = ${t.answerMode} AND b.difficulty = ${t.difficulty} AND b.ruleset = ${t.ruleset}`,
-    s1: sql`b.best_correct::bigint`,
-    t: sql`b.updated_at`,
-  };
-}
-
 /** Rebuild a Board from its key (scheduler). null for a key this version does not know. */
 export function boardFromKey(sql: AnySql, key: string): Board | null {
   const p = key.split('|');
-  const mode = p[0] === 'ranked' ? p[2] : p[0] === 'classic' ? p[1] : p[2];
+  // a `topic|…` key (removed board) and any other unknown key come back null and are skipped
+  const mode = p[0] === 'ranked' ? p[2] : p[0] === 'classic' ? p[1] : undefined;
   if (mode !== 'MULTIPLE_CHOICE' && mode !== 'TEXT_ENTRY') return null;
   if (p[0] === 'ranked' && p.length === 3) return rankedBoard(sql, p[1]!, mode);
   if (p[0] === 'classic' && p.length === 4 && (p[3] === 'ANY' || p[3] === 'PURE'))
     return classicBoard(sql, { answerMode: mode, ruleset: p[2]!, kind: p[3] });
-  if (p[0] === 'topic' && p.length === 5)
-    return topicBoard(sql, { topicId: p[1]!, answerMode: mode, difficulty: p[3]!, ruleset: p[4]! });
   return null;
 }
 

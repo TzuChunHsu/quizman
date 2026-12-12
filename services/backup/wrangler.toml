@@ -60,3 +60,5 @@ RELEASE_STAGE = "closed-test"
 # keep the newest 14 days, plus the first backup of each of the last 6 months
 KEEP_DAILY = "14"
 KEEP_MONTHLY = "6"
+# first backup of each of the last 8 ISO weeks (DATA_RETENTION_POLICY §backups)
+KEEP_WEEKLY = "8"

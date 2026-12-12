@@ -834,6 +834,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await s.deleteByQuery({ filter: { synced_at: { _neq: syncedAt } }, limit: -1 }, { emitEvents: false });
   }
 
+  async function syncLiveOps() {
+    const r = await signedFetch(env, 'GET', '/internal/analytics/liveops');
+    if (!r.ok) throw new Error('live ops snapshot unavailable');
+    const { generatedAt, rows } = r.data;
+    await replaceRows(
+      'ana_liveops',
+      rows.map((row) => ({ ...row, synced_at: generatedAt })),
+      generatedAt,
+    );
+  }
+  schedule('3,13,23,33,43,53 * * * *', () => run('live ops sync', syncLiveOps()));
+  init('app.after', () => {
+    setTimeout(() => run('live ops sync', syncLiveOps()), 25000).unref?.();
+  });
+
   let lastSnapshot = null;
   async function syncAnalytics() {
     const r = await signedFetch(env, 'GET', `/internal/analytics/snapshot?v=1${synth()}`);
@@ -968,6 +983,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         else await s.createOne(item, { emitEvents: false });
       }
       after = r.data.nextCursor;
+    }
+    // Every row up to `after` is now stored here (or is a kind this projection does not keep). The API deletes rows
+    // at or below the acknowledged cursor 14 days later, so acknowledge only after the writes above (DBL-06).
+    if (after > 0) {
+      const ack = await signedFetch(env, 'POST', '/internal/ops/projection/ack', {
+        consumer: 'directus',
+        cursor: after,
+      });
+      if (!ack.ok) logger.warn(`ka-publish projection ack failed: ${ack.error?.message ?? ack.status}`);
     }
   }
 };

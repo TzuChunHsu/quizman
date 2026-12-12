@@ -24,9 +24,11 @@ import {
   type TopicCatalog,
 } from '../../src/lib/topics.logic';
 import { useSession } from '../../src/state/session';
-import { font, palette, radius, space } from '../../src/theme';
+import { font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function Topics() {
+  const palette = usePalette();
+  const styles = useStyles();
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
@@ -135,31 +137,33 @@ export default function Topics() {
   );
 }
 
-const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    borderWidth: 1.5,
-    borderColor: palette.line,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.md,
-    backgroundColor: palette.white,
-    minHeight: 48,
-  },
-  searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: palette.ink, paddingVertical: space.sm },
-  sortRow: {
-    flexDirection: 'row',
-    backgroundColor: palette.wainscot,
-    borderRadius: radius.pill,
-    padding: 4,
-  },
-  sort: { flex: 1, minHeight: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  sortOn: { backgroundColor: palette.navy },
-  sortText: { color: palette.navy, fontSize: font.body, fontWeight: '800' },
-  sortTextOn: { color: palette.white },
-  chips: { gap: space.sm, paddingRight: space.lg },
-  count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  cell: { flexBasis: '46%', flexGrow: 1, maxWidth: '49%' },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      borderWidth: 1.5,
+      borderColor: palette.line,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.md,
+      backgroundColor: palette.plaster,
+      minHeight: 48,
+    },
+    searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: palette.ink, paddingVertical: space.sm },
+    sortRow: {
+      flexDirection: 'row',
+      backgroundColor: palette.wainscot,
+      borderRadius: radius.pill,
+      padding: 4,
+    },
+    sort: { flex: 1, minHeight: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+    sortOn: { backgroundColor: palette.navyFill },
+    sortText: { color: palette.navy, fontSize: font.body, fontWeight: '800' },
+    sortTextOn: { color: palette.white },
+    chips: { gap: space.sm, paddingRight: space.lg },
+    count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+    cell: { flexBasis: '46%', flexGrow: 1, maxWidth: '49%' },
+  }),
+);

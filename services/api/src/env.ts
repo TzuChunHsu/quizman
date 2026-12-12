@@ -5,7 +5,6 @@
 import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient } from './deps';
-import type { ArchiveStore } from './jobs/archive';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { signRequest } from '@ka/shared';
@@ -30,11 +29,10 @@ export interface EnvBindings {
   PUBLIC_API_URL?: string;
   REALTIME_PUBLIC_URL?: string;
   INVITE_BASE_URL?: string;
+  ADMOB_REWARDED_UNITS?: string;
   STORE_ENVIRONMENT?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
-  /** optional separate private bucket for answer archives; without it they go under archive/ in MEDIA_BUCKET */
-  ARCHIVE_BUCKET?: R2Like;
 }
 
 interface R2Like {
@@ -146,21 +144,6 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         },
       }
     : null;
-  const archiveBucket = env.ARCHIVE_BUCKET ?? env.MEDIA_BUCKET;
-  const archiveStore: ArchiveStore | null = archiveBucket
-    ? {
-        async put(key, body, meta) {
-          await archiveBucket.put(key, body, {
-            httpMetadata: { contentType: 'application/x-ndjson+gzip' },
-            customMetadata: meta,
-          });
-        },
-        async get(key) {
-          const o = await archiveBucket.get(key);
-          return o ? new Uint8Array(await o.arrayBuffer()) : null;
-        },
-      }
-    : null;
   return {
     sql: connect({ url, max: 5, prepare: false }),
     now,
@@ -180,14 +163,39 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
     inviteBaseUrl: env.INVITE_BASE_URL ?? 'http://127.0.0.1:5173',
     storeEnvironment,
+    admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL
         ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
         : null,
     mediaStore,
-    archiveStore,
     log: (level, msg, fields) =>
       console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
     ...overrides,
   };
+}
+
+/** AdMob SSV sends numeric unit suffixes. No two rewards may share a unit. */
+export function parseAdUnits(raw?: string): Record<string, string[]> {
+  if (!raw) return {};
+  const result: Record<string, string[]> = {};
+  const used = new Set<string>();
+  try {
+    const map = JSON.parse(raw);
+    for (const [p, ids] of Object.entries(map)) {
+      if (
+        !['shopFreeCoins', 'shopDailyGems', 'resultCoinsDouble', 'sparksRecharge', 'reviveClassic'].includes(p) ||
+        !Array.isArray(ids)
+      )
+        throw new Error();
+      for (const id of ids) {
+        if (typeof id !== 'string' || !/^\d{10}$/.test(id) || used.has(id)) throw new Error();
+        used.add(id);
+      }
+      result[p] = ids;
+    }
+    return result;
+  } catch {
+    throw new ConfigError('invalid ADMOB_REWARDED_UNITS');
+  }
 }

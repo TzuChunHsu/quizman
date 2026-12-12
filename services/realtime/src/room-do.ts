@@ -10,6 +10,10 @@
  *   settlement is sent only after the outbox is empty, so it can complete the locks it ends.
  * - Settlement is retried from the alarm until the API acknowledges it (idempotent by match_id + summary hash).
  * - Connection tickets are single-use (TicketGuard) and refused after the player left or was removed.
+ * - An ended room (FINISHED / ABORTED) keeps its state only while it is useful: final snapshots for players who
+ *   reconnect, and the retries above. PURGE_AFTER_MS after it ended, with nothing left to retry, the state is deleted
+ *   and only a small tombstone (the time it ended) stays, so the room can never be opened again (DBL-04). The match
+ *   result lives in the API database.
  */
 import {
   canonicalJson,
@@ -32,6 +36,8 @@ interface Persisted {
   pendingPlan?: Extract<core.Effect, { kind: 'REQUEST_PLAN' }>;
   pendingRoomStatus?: Extract<core.Effect, { kind: 'ROOM_STATUS' }>['status'];
   retryAt?: number;
+  /** when the room reached FINISHED or ABORTED */
+  terminalAt?: number;
 }
 
 interface Attachment {
@@ -46,6 +52,10 @@ interface Frame {
 
 const RETRY_MS = 5_000;
 const LOCK_BATCH_SIZE = 50;
+/** How long an ended room keeps its state for reconnects and late retries before it is deleted. */
+export const PURGE_AFTER_MS = 24 * 3_600_000;
+const TOMBSTONE = 'purged';
+const terminal = (s: core.RoomState) => s.phase === 'FINISHED' || s.phase === 'ABORTED';
 
 export class RoomDO implements DurableObject {
   private data: Persisted | null = null;
@@ -79,6 +89,8 @@ export class RoomDO implements DurableObject {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (await this.load()) return Response.json({ ok: true, existing: true });
+      if (await this.ctx.storage.get<number>(TOMBSTONE))
+        return Response.json({ ok: true, existing: true, closed: true });
       const input = (await req.json()) as {
         roomId: string;
         code: string | null;
@@ -259,9 +271,31 @@ export class RoomDO implements DurableObject {
   alarm(): Promise<void> {
     return this.serial(async () => {
       await this.apply((cfg, s) => core.tick(cfg, s, Date.now()), undefined, true);
-      const phase = this.data?.state.phase;
-      if (phase === 'FINISHED' || phase === 'ABORTED') await this.guard.prune(Date.now());
+      const d = this.data;
+      if (d && terminal(d.state)) {
+        await this.guard.prune(Date.now());
+        if (!retriesPending(d) && d.terminalAt !== undefined && Date.now() >= d.terminalAt + PURGE_AFTER_MS)
+          await this.purge(d.terminalAt);
+      }
     });
+  }
+
+  /** Deletes an ended room's state; the tombstone keeps /init from opening it again. */
+  private async purge(terminalAt: number) {
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(1000, 'room closed');
+      } catch {
+        /* already closing */
+      }
+    }
+    await this.ctx.storage.transaction(async (tx) => {
+      await tx.delete('room');
+      await tx.put(TOMBSTONE, terminalAt);
+      await tx.deleteAlarm();
+    });
+    this.data = null;
+    await this.guard.prune(Date.now());
   }
 
   // ------------------------------------------------------------------ internals
@@ -349,11 +383,14 @@ export class RoomDO implements DurableObject {
   }
 
   private async save(cfg: GameConfig, data: Persisted) {
-    const retries = data.pendingPlan || data.pendingRoomStatus || data.pendingSettlement || data.lockOutbox?.length;
+    const retries = retriesPending(data);
     const retryAt = retries ? (data.retryAt ?? Date.now() + RETRY_MS) : undefined;
-    const next = { ...data, retryAt };
+    const terminalAt = terminal(data.state) ? (data.terminalAt ?? Date.now()) : undefined;
+    const next = { ...data, retryAt, terminalAt };
     const time = core.nextAlarm(cfg, next.state);
-    const alarm = Math.min(time ?? Infinity, retryAt ?? Infinity);
+    // an ended room with nothing to retry wakes once more, to delete its state
+    const purgeAt = terminalAt !== undefined && !retries ? terminalAt + PURGE_AFTER_MS : undefined;
+    const alarm = Math.min(time ?? Infinity, retryAt ?? Infinity, purgeAt ?? Infinity);
     await this.ctx.storage.transaction(async (tx) => {
       await tx.put('room', next);
       if (Number.isFinite(alarm)) await tx.setAlarm(alarm);
@@ -458,4 +495,8 @@ export class RoomDO implements DurableObject {
     }
     await this.save(cfg, { ...data, pendingSettlement: false });
   }
+}
+
+function retriesPending(d: Persisted): boolean {
+  return !!(d.pendingPlan || d.pendingRoomStatus || d.pendingSettlement || d.lockOutbox?.length);
 }

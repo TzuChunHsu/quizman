@@ -71,8 +71,8 @@ describe('fever and multiplier display', () => {
 
 describe('play again (§19.5)', () => {
   it('always shows the real cost and the balance left', () => {
-    expect(rematchLabel('愛的小手', 1, 4)).toBe('再來一局（愛的小手 ×1，現有 4）');
-    expect(rematchLabel('愛的小手', 2, null)).toBe('再來一局（愛的小手 ×2）');
+    expect(rematchLabel('靈感', 1, 4)).toBe('再來一局（靈感 ×1，現有 4）');
+    expect(rematchLabel('靈感', 2, null)).toBe('再來一局（靈感 ×2）');
   });
 });
 

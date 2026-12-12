@@ -136,3 +136,17 @@ The Owner applies (docs/OWNER_SETUP_REQUIRED.md C0) and sets the key as the `qui
 `DIRECTUS_LICENSE_KEY`; the Worker passes it to Directus as `LICENSE_KEY` and refuses to start the container without
 it (services/cms/src/directus-env.ts). Core also requires telemetry to Directus; whether the Grant changes that is not
 verified.
+
+## 2026-12-12 integration · ADR 0024
+
+| Mobile dependency              | Pinned version | Licence    | Purpose                    | Approved |
+| ------------------------------ | -------------- | ---------- | -------------------------- | -------- |
+| expo-system-ui                 | 58.0.7         | MIT        | Android appearance         | Pending  |
+| expo-sharing                   | 58.0.24        | MIT        | Native share sheet         | Pending  |
+| react-native-view-shot         | 6.1.1          | MIT        | Capture result PNG         | Pending  |
+| react-native-google-mobile-ads | 17.6.0         | Apache-2.0 | Rewarded video and consent | Pending  |
+
+Local pnpm audit reported zero findings. Mobile npm audit reported six moderate affected packages, zero high or critical.
+The five underlying advisory IDs for minimatch and css-what are already tracked in osv-scanner.toml.
+No new exceptions added. Review at the next compatible patch and before the exceptions expire.
+Native transitive binaries, Gitleaks and OSV CI results remain separate checks.

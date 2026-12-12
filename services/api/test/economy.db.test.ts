@@ -349,38 +349,27 @@ describe('concurrency', () => {
     );
     expect(runs.filter((r) => r.status === 201).length).toBe(1);
     const credits = await call(h, 'GET', '/v1/credits', { token: tok });
-    expect(credits.body.data.free).toBe(4);
+    expect(credits.body.data.free).toBe(19); // 靈感 v2 starts at 20
     const [{ n } = { n: -1 }] = await h.admin<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM economy.entry_spends WHERE user_id = ${userId}`;
     expect(n).toBe(1);
   });
 
-  it('play credits regenerate 1/h up to the free cap (lazy accrual)', async () => {
+  it('靈感 regenerate +1 every 30 minutes up to the natural cap of 10 (lazy accrual, credit-v2)', async () => {
     const userId = uid();
     const tok = await token(h, userId, { expInS: 86_400 });
     await call(h, 'GET', '/v1/me', { token: tok });
-    for (let i = 0; i < 2; i++) {
-      const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
-        token: tok,
-        body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
-      });
-      const r = await call(h, 'POST', '/v1/solo/runs', {
-        token: tok,
-        body: { quoteId: q.body.data.quoteId },
-        idem: idemKey('r'),
-      });
-      await call(h, 'POST', `/v1/solo/runs/${r.body.data.run.runId}/finish`, {
-        token: tok,
-        body: { expectedRevision: r.body.data.run.revision },
-        idem: idemKey('f'),
-      });
-    }
-    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(3);
-    h.clock.advance(3_600_000 + 1000);
-    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(4);
+    // the start grant (20) sits above the natural cap and does not regenerate
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(20);
+    h.clock.advance(3_600_000);
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(20);
+    // below the cap it regenerates from the moment it dropped (set directly; spending is covered elsewhere)
+    await h.admin`UPDATE economy.play_credit_state SET free_balance = 7, regen_anchor_at = ${new Date(h.clock.now())} WHERE user_id = ${userId}`;
+    h.clock.advance(1_800_000 + 1000);
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(8);
     h.clock.advance(10 * 3_600_000);
-    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(5);
+    expect((await call(h, 'GET', '/v1/credits', { token: tok })).body.data.free).toBe(10);
   });
 });
 
@@ -566,25 +555,25 @@ describe('credit policy changes while a player is away (KI-REV-08, B06)', () => 
       // the player has used every free credit at t0 (set directly; spending is covered elsewhere)
       await h.admin`UPDATE economy.play_credit_state SET free_balance = 0, regen_anchor_at = ${new Date(t0)} WHERE user_id = ${userId}`;
       await h.admin`INSERT INTO economy.play_credit_ledger (user_id, source_type, source_id, component_id, free_delta, reserve_delta, free_after, reserve_after, config_version, transaction_group)
-        VALUES (${userId}, 'TEST_SPEND', ${userId}, '', -5, 0, 0, 0, 'credit-v1', ${newId()})`;
+        VALUES (${userId}, 'TEST_SPEND', ${userId}, '', -20, 0, 0, 0, 'credit-v2', ${newId()})`;
 
-      // at t0+2h a release halves the regeneration interval
+      // at t0+2h a release halves the regeneration interval (credit-v2: 30 minutes → 15)
       h.clock.t = t0 + 2 * H;
       await publishSynthetic(
         h,
         {
           releaseId: 'r-eco-pol',
           seq: 2,
-          config: { ...TEST_CONFIG_LAYER, credits: { version: 'credit-v2-test', regenIntervalMs: H / 2 } },
+          config: { ...TEST_CONFIG_LAYER, credits: { version: 'credit-v2-test', regenIntervalMs: H / 4 } },
         },
         'r-eco-1',
       );
 
-      // the player comes back at t0+3h: 2 credits from the hourly policy, then 2 from the half-hourly one
+      // the player comes back at t0+3h: 4 credits from the half-hourly policy, then 4 from the quarter-hourly one
       h.clock.t = t0 + 3 * H;
       tok = await token(h, userId);
       const view = (await call(h, 'GET', '/v1/credits', { token: tok })).body.data;
-      expect(view.free).toBe(4);
+      expect(view.free).toBe(8);
       expect(view.configVersion).toBe('credit-v2-test');
 
       // a write locks the row and saves the same result, with the regeneration in the ledger
@@ -604,11 +593,11 @@ describe('credit policy changes while a player is away (KI-REV-08, B06)', () => 
       ).toBe(200);
       const [st] = await h.admin<{ free_balance: number; reserve_balance: number; regen_policy_version: string }[]>`
         SELECT free_balance, reserve_balance, regen_policy_version FROM economy.play_credit_state WHERE user_id = ${userId}`;
-      expect(st).toEqual({ free_balance: 4, reserve_balance: 1, regen_policy_version: 'credit-v2-test' });
+      expect(st).toEqual({ free_balance: 8, reserve_balance: 1, regen_policy_version: 'credit-v2-test' });
       const [sum] = await h.admin<{ free: number; reserve: number }[]>`
         SELECT coalesce(sum(free_delta), 0)::int AS free, coalesce(sum(reserve_delta), 0)::int AS reserve
         FROM economy.play_credit_ledger WHERE user_id = ${userId}`;
-      expect(sum).toEqual({ free: 4, reserve: 1 });
+      expect(sum).toEqual({ free: 8, reserve: 1 });
     } finally {
       await h.api.begin((tx) => activate(tx, 'r-eco-1', 'r-eco-pol', 'test', 'restore after policy test', h.clock.t));
       clearConfigCache();

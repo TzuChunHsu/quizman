@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rolloverSeason } from '../src/jobs/tasks';
-import { classicPage, classicRank, topicRank } from '../src/services/leaderboards';
+import { classicPage, classicRank } from '../src/services/leaderboards';
 import { call, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -66,8 +66,8 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     await h.admin`UPDATE game.profiles SET banned_until = NULL WHERE user_id = ${d}`;
   });
 
-  it('classic: score, then the earlier best wins a tie; PURE is its own board', async () => {
-    const { a, b, c } = users;
+  it('classic: PURE only; score, then the earlier best wins a tie; revived runs stay personal (2026Q4)', async () => {
+    const { a, b, c, d } = users;
     const ruleset = (await call(h, 'GET', '/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE')).body.data.ruleset;
     const at = (m: number) => new Date(Date.UTC(2026, 11, 1, 0, m));
     for (const [u, score, when] of [
@@ -75,10 +75,19 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
       [b, 900, at(1)],
       [c, 1500, at(9)],
     ] as const)
-      await h.admin`INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
-        VALUES (${u}, 'CLASSIC', 'MULTIPLE_CHOICE', ${ruleset}, 'ANY', ${score}, 4, 0, ${uid()}, ${when})`;
-    const page = await call(h, 'GET', '/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE');
-    expect(page.body.data.entries.map((e: { score: number }) => Number(e.score))).toEqual([1500, 900, 900]);
+      for (const kind of ['ANY', 'PURE'])
+        await h.admin`INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
+          VALUES (${u}, 'CLASSIC', 'MULTIPLE_CHOICE', ${ruleset}, ${kind}, ${score}, 4, 0, ${uid()}, ${when})`;
+    // d's best used a revive: it is a personal record (ANY) and never reaches the public board
+    await h.admin`INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
+      VALUES (${d}, 'CLASSIC', 'MULTIPLE_CHOICE', ${ruleset}, 'ANY', 99999, 30, 1, ${uid()}, ${at(2)})`;
+    for (const qs of ['', '&kind=ANY', '&kind=PURE']) {
+      const page = await call(h, 'GET', `/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE${qs}`);
+      expect(page.body.data.kind).toBe('PURE');
+      expect(page.body.data.entries.map((e: { score: number }) => Number(e.score))).toEqual([1500, 900, 900]);
+    }
+    expect((await rank(d, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry).toBeNull();
+    expect((await rank(d, 'board=classic&answerMode=MULTIPLE_CHOICE&kind=ANY')).entry).toBeNull();
     expect((await rank(c, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry).toEqual({
       rankAsOf: expect.any(String),
       rankRealtime: true,
@@ -88,7 +97,7 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     });
     expect((await rank(b, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry.rank).toBe(2);
     expect((await rank(a, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry.rank).toBe(3);
-    expect((await rank(a, 'board=classic&answerMode=MULTIPLE_CHOICE&kind=PURE')).entry).toBeNull();
+    expect((await rank(a, 'board=classic&answerMode=MULTIPLE_CHOICE&kind=PURE')).entry.rank).toBe(3);
 
     // a banned player drops off the classic board the same way as on ranked (KI-RULE-01)
     await h.admin`UPDATE game.profiles SET banned_until = now() + interval '1 day' WHERE user_id = ${c}`;
@@ -97,39 +106,18 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     await h.admin`UPDATE game.profiles SET banned_until = NULL WHERE user_id = ${c}`;
   });
 
-  it('topic: best correct, then the earlier update; banned and deleted players no longer count', async () => {
-    const { a, b, d } = users;
-    const ruleset = (await call(h, 'GET', `/v1/leaderboards/topics/${topicId}?answerMode=TEXT_ENTRY&difficulty=EASY`))
-      .body.data.ruleset;
-    for (const [u, correct, m] of [
-      [a, 7, 3],
-      [b, 9, 4],
-      [d, 9, 2],
-    ] as const)
-      await h.admin`INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays, updated_at)
-        VALUES (${u}, ${topicId}, 'TEXT_ENTRY', 'EASY', ${ruleset}, 10, 2, ${correct}, 1, ${new Date(Date.UTC(2026, 11, 1, 0, m))})`;
+  it('topic public board is removed: the page and the rank answer 410 BOARD_REMOVED (2026Q4)', async () => {
+    const page = await call(h, 'GET', `/v1/leaderboards/topics/${topicId}?answerMode=TEXT_ENTRY&difficulty=EASY`);
+    expect(page.status).toBe(410);
+    expect(page.body.error?.code).toBe('BOARD_REMOVED');
     const qs = `board=topic&answerMode=TEXT_ENTRY&topicId=${topicId}&difficulty=EASY`;
-    expect((await rank(d, qs)).entry).toEqual({
-      rank: 1,
-      correct: 9,
-      stars: 2,
-      rankAsOf: expect.any(String),
-      rankRealtime: true,
-    });
-    expect((await rank(b, qs)).entry.rank).toBe(2);
-    expect((await rank(a, qs)).entry.rank).toBe(3);
-    expect((await rank(a, qs.replace('EASY', 'HARD'))).entry).toBeNull();
-    await h.admin`UPDATE game.profiles SET banned_until = now() + interval '1 day' WHERE user_id = ${b}`;
-    expect((await rank(d, qs)).entry.rank).toBe(1);
-    expect((await rank(a, qs)).entry.rank).toBe(2);
-    expect((await rank(b, qs)).entry).toBeNull();
-    await h.admin`UPDATE game.profiles SET banned_until = NULL WHERE user_id = ${b}`;
-    await h.admin`UPDATE game.profiles SET deleted_at = now() WHERE user_id = ${d}`;
-    expect((await rank(a, qs)).entry.rank).toBe(2);
+    const mine = await call(h, 'GET', `/v1/me/leaderboard-rank?${qs}`, { token: await tok(users.a) });
+    expect(mine.status).toBe(410);
+    expect(mine.body.error?.code).toBe('BOARD_REMOVED');
   });
 
-  it('rejects a topic query without a topic and never returns other user ids', async () => {
-    const bad = await call(h, 'GET', '/v1/me/leaderboard-rank?board=topic&answerMode=TEXT_ENTRY', {
+  it('rejects an unknown board and never returns other user ids', async () => {
+    const bad = await call(h, 'GET', '/v1/me/leaderboard-rank?board=weekly&answerMode=TEXT_ENTRY', {
       token: await tok(users.a),
     });
     expect(bad.status).toBe(400);
@@ -141,7 +129,6 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
 describe('rank agrees with the public page order on every row', () => {
   it('handles ties down to the microsecond, guests, bans and deleted players', async () => {
     const board = { answerMode: 'MULTIPLE_CHOICE' as const, ruleset: 'rank-agreement', kind: 'ANY' as const };
-    const tboard = { topicId, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'HARD', ruleset: 'rank-agreement' };
     const n = 240;
     const ids = Array.from({ length: n }, () => uid());
     const base = '2026-12-01 10:00:00+00';
@@ -155,9 +142,6 @@ describe('rank agrees with the public page order on every row', () => {
       await h.admin`INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id,
         achieved_at) VALUES (${id}, 'CLASSIC', 'MULTIPLE_CHOICE', 'rank-agreement', 'ANY', ${(i % 4) * 100}, 1, 0, ${uid()},
         ${base}::text::timestamptz + ${micros} * interval '1 microsecond')`;
-      await h.admin`INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count,
-        best_correct, updated_at) VALUES (${id}, ${topicId}, 'MULTIPLE_CHOICE', 'HARD', 'rank-agreement', 10, ${i % 3},
-        ${base}::text::timestamptz + ${micros} * interval '1 microsecond')`;
     }
     const page = await classicPage(h.api, board, 1000, 0);
     const order = await h.admin<{ user_id: string }[]>`
@@ -167,14 +151,8 @@ describe('rank agrees with the public page order on every row', () => {
       ORDER BY b.score DESC, b.achieved_at, b.user_id`;
     expect(page).toHaveLength(order.length);
     for (const [i, r] of order.entries()) expect((await classicRank(h.api, board, r.user_id))?.rank).toBe(i + 1);
-    const torder = await h.admin<{ user_id: string }[]>`
-      SELECT t.user_id FROM game.topic_progress t JOIN game.profiles p USING (user_id)
-      WHERE t.ruleset = 'rank-agreement' AND p.deleted_at IS NULL AND NOT p.is_guest
-        AND (p.banned_until IS NULL OR p.banned_until < now())
-      ORDER BY t.best_correct DESC, t.updated_at, t.user_id`;
-    for (const [i, r] of torder.entries()) expect((await topicRank(h.api, tboard, r.user_id))?.rank).toBe(i + 1);
     // players that are not listed have no rank
     expect(await classicRank(h.api, board, ids[0]!)).toBeNull(); // guest
-    expect(await topicRank(h.api, tboard, ids[11]!)).toBeNull(); // banned
+    expect(await classicRank(h.api, board, ids[11]!)).toBeNull(); // banned
   });
 });

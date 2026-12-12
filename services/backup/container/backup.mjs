@@ -23,7 +23,7 @@ import {
   randomBytes,
 } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { chown, mkdtemp, open, rm, stat } from 'node:fs/promises';
+import { chown, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +34,7 @@ export const TARGETS = {
   game: {
     // Supabase Auth plus every QuizMan schema. Supabase's own internal schemas (storage, realtime, graphql, vault, …)
     // are recreated by Supabase in a new project and hold no QuizMan data.
-    schemas: ['auth', 'public', 'content', 'economy', 'game', 'ops', 'analytics'],
+    schemas: ['auth', 'public', 'content', 'economy', 'game', 'ops', 'analytics', 'cleanup'],
     // the restore test fails if any of these is missing: sign-in, players, wallets, transactions, question bank, audit
     required: [
       'auth.users',
@@ -93,21 +93,31 @@ export class PsqlSession {
       this.check();
     });
     this.p.stderr.on('data', (d) => (this.err += d));
-    this.exited = once(this.p, 'exit').then(([code]) => {
-      this.code = code;
-      this.waiting?.reject(new Error(`psql stopped (${code}): ${this.err.trim().slice(-500)}`));
-      this.waiting = null;
+    // A failed spawn emits error without exit. Drain stderr and resolve every pending request on close.
+    this.p.once('error', (e) => {
+      this.err += e.message;
     });
+    this.p.stdin.on('error', (e) => {
+      this.err += e.message;
+    });
+    this.exited = new Promise((resolve) =>
+      this.p.once('close', (code) => {
+        this.code = code ?? -1;
+        this.waiting?.reject(new Error(`psql stopped (${code}): ${this.err.trim().slice(-500)}`));
+        this.waiting = null;
+        resolve();
+      }),
+    );
   }
   check() {
     if (!this.waiting) return;
     const i = this.out.indexOf(this.waiting.marker);
     if (i < 0) return;
     const text = this.out.slice(0, i);
-    this.out = this.out.slice(i + this.waiting.marker.length).replace(/^\n/, '');
+    this.out = this.out.slice(i + this.waiting.marker.length).replace(/^\r?\n/, '');
     const w = this.waiting;
     this.waiting = null;
-    w.resolve(text.split('\n').filter((l) => l !== ''));
+    w.resolve(text.split(/\r?\n/).filter((l) => l !== ''));
   }
   /** Rows as arrays of strings. One statement batch at a time. */
   query(sql) {
@@ -194,6 +204,7 @@ export async function dumpDatabase({ bin, url, schemas, dir, name }) {
     const extensions = await s.query(
       'SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace ORDER BY 1;',
     );
+    const cleanup = schemas.includes('cleanup') ? await cleanupFunctions(s) : [];
     const file = join(dir, `${name}.dump`);
     await must(
       'pg_dump',
@@ -211,6 +222,7 @@ export async function dumpDatabase({ bin, url, schemas, dir, name }) {
     return {
       file,
       serverVersion,
+      cleanup,
       tables,
       sums,
       roles: roles.map((r) => r[0]),
@@ -223,27 +235,45 @@ export async function dumpDatabase({ bin, url, schemas, dir, name }) {
 
 // ------------------------------------------------------------------------------------------------ restore test
 /**
- * A fresh, empty Postgres cluster in dir (unix socket only), for the restore test. Postgres refuses to run as root,
+ * A fresh, empty Postgres cluster in dir (private socket, or SCRAM on loopback for Windows), for the restore test. Postgres refuses to run as root,
  * so when this process is root the cluster runs as `owner` ({uid, gid}; the container passes the "node" user).
  */
-export async function scratchCluster(bin, dir, { port = 54399, owner } = {}) {
+async function cleanupFunctions(s) {
+  const rows = await s.query(
+    "SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='cleanup' ORDER BY 1;",
+  );
+  return rows.map(([name]) => name);
+}
+export async function scratchCluster(bin, dir, { port = 54399, owner, tcp = process.platform === 'win32' } = {}) {
+  const password = tcp ? randomBytes(32).toString('hex') : null;
+  const pwfile = join(dir, 'init.pw');
+  const auth = tcp ? ['--auth=scram-sha-256', '--pwfile=' + pwfile] : ['--auth=trust'];
+  const options = tcp
+    ? `-p ${port} -h 127.0.0.1 -c unix_socket_directories=`
+    : `-k "${dir}" -p ${port} -c listen_addresses=''`;
   const data = join(dir, 'pgdata');
   if (owner) await chown(dir, owner.uid, owner.gid);
-  await must(
-    'initdb',
-    run(bin, 'initdb', ['-D', data, '-U', 'postgres', '--auth=trust', '-E', 'UTF8', '--locale=C'], { owner }),
-  );
+  try {
+    if (tcp) {
+      await writeFile(pwfile, password + '\n', { mode: 0o600, flag: 'wx' });
+      if (owner) await chown(pwfile, owner.uid, owner.gid);
+    }
+    await must(
+      'initdb',
+      run(bin, 'initdb', ['-D', data, '-U', 'postgres', ...auth, '-E', 'UTF8', '--locale=C'], { owner }),
+    );
+  } finally {
+    if (tcp) await rm(pwfile, { force: true });
+  }
   await must(
     'pg_ctl start',
-    run(
-      bin,
-      'pg_ctl',
-      ['-D', data, '-w', '-l', join(dir, 'pg.log'), '-o', `-k ${dir} -p ${port} -c listen_addresses=''`, 'start'],
-      { owner },
-    ),
+    run(bin, 'pg_ctl', ['-D', data, '-w', '-l', join(dir, 'pg.log'), '-o', options, 'start'], { owner }),
   );
   return {
-    url: `postgresql://postgres@/postgres?host=${encodeURIComponent(dir)}&port=${port}`,
+    env: tcp ? { PGPASSWORD: password } : {},
+    url: tcp
+      ? `postgresql://postgres@127.0.0.1:${port}/postgres`
+      : `postgresql://postgres@/postgres?host=${encodeURIComponent(dir)}&port=${port}`,
     stop: () => run(bin, 'pg_ctl', ['-D', data, '-m', 'immediate', 'stop'], { owner }),
   };
 }
@@ -256,7 +286,7 @@ export async function scratchCluster(bin, dir, { port = 54399, owner } = {}) {
  */
 export async function restoreTest({ bin, dump, scratch, required }) {
   const warnings = [];
-  const s = new PsqlSession(bin, scratch.url);
+  const s = new PsqlSession(bin, scratch.url, scratch.env);
   try {
     for (const role of dump.roles) {
       if (role === 'postgres') continue;
@@ -277,14 +307,25 @@ export async function restoreTest({ bin, dump, scratch, required }) {
   } finally {
     await s.close().catch(() => {});
   }
-  const r = await run(bin, 'pg_restore', ['--no-password', '-d', scratch.url, dump.file]);
+  // initdb already created public. Keep its ACL, owner comments and every object inside it,
+  // omitting just the redundant CREATE SCHEMA entry in the disposable restore.
+  const list = await must('pg_restore --list', run(bin, 'pg_restore', ['--list', dump.file]));
+  const selection = list.out
+    .split(/\r?\n/)
+    .filter((line) => !/^\d+; \d+ \d+ SCHEMA - public /.test(line))
+    .join('\n');
+  const toc = dump.file + '.toc';
+  await writeFile(toc, selection, { mode: 0o600 });
+  const r = await run(bin, 'pg_restore', ['--no-password', '--use-list', toc, '-d', scratch.url, dump.file], {
+    env: scratch.env,
+  });
   const errors = r.err
     .split('\n')
     .filter((l) => /error:/i.test(l))
     .map((l) => l.replace(/^pg_restore:\s*/, '').slice(0, 300));
   warnings.push(...errors.slice(0, 20));
   if (errors.length > 20) warnings.push(`… ${errors.length - 20} more restore errors`);
-  const v = new PsqlSession(bin, scratch.url);
+  const v = new PsqlSession(bin, scratch.url, scratch.env);
   try {
     await v.query(SESSION_SETUP);
     const restored = await listTables(v, [...new Set(dump.tables.map((t) => t.split('.')[0]))]);
@@ -293,6 +334,10 @@ export async function restoreTest({ bin, dump, scratch, required }) {
       restored.filter((t) => dump.tables.includes(t)),
     );
     const problems = compareSums(dump.sums, sums, required);
+    if (dump.cleanup?.length) {
+      const restoredFunctions = await cleanupFunctions(v);
+      for (const name of dump.cleanup) if (!restoredFunctions.includes(name)) problems.push('missing function ' + name);
+    }
     return { ok: problems.length === 0, problems, warnings, restoreExit: r.code, tables: Object.keys(sums).length };
   } finally {
     await v.close().catch(() => {});
@@ -416,7 +461,7 @@ export async function decryptFile(input, output, privateKeyPem) {
 
 // ------------------------------------------------------------------------------------------------ one job
 /** The whole job for one database. Returns the encrypted file and the manifest the Worker stores beside it. */
-export async function backupOne({ target, url, bin, publicKeyPem, workdir, owner, port, now = () => new Date() }) {
+export async function backupOne({ target, url, bin, publicKeyPem, workdir, owner, port, tcp, now = () => new Date() }) {
   const spec = TARGETS[target];
   if (!spec) throw new Error(`unknown target ${target}`);
   const startedAt = now().toISOString();
@@ -426,7 +471,7 @@ export async function backupOne({ target, url, bin, publicKeyPem, workdir, owner
   let scratch;
   try {
     const dump = await dumpDatabase({ bin, url, schemas: spec.schemas, dir, name: target });
-    scratch = await scratchCluster(bin, scratchDir, { owner, port });
+    scratch = await scratchCluster(bin, scratchDir, { owner, port, tcp });
     const test = await restoreTest({ bin, dump, scratch, required: spec.required });
     const plainSha256 = await sha256File(dump.file);
     const plainBytes = (await stat(dump.file)).size;

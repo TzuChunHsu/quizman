@@ -9,11 +9,12 @@ import { Banner, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import type { Me } from '../src/lib/types';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 const MAX = 16;
 
 export default function ProfileEdit() {
+  const styles = useStyles();
   const qc = useQueryClient();
   const router = useRouter();
   const { me, setMe } = useSession();
@@ -73,7 +74,7 @@ export default function ProfileEdit() {
           first
           icon="store"
           label="頭像、頭像框與稱號"
-          value="到福利社裝備"
+          value="到造型館裝備"
           onPress={() => router.push('/shop')}
         />
       </MenuGroup>
@@ -81,38 +82,40 @@ export default function ProfileEdit() {
   );
 }
 
-const styles = StyleSheet.create({
-  tag: {
-    backgroundColor: palette.white,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: palette.navy,
-    borderBottomWidth: 2 + lip.sm,
-    overflow: 'hidden',
-  },
-  tagLabel: {
-    backgroundColor: palette.navy,
-    color: palette.white,
-    fontSize: font.caption,
-    fontWeight: '800',
-    letterSpacing: 4,
-    paddingHorizontal: space.md,
-    paddingVertical: 4,
-  },
-  input: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.title,
-    color: palette.ink,
-    paddingHorizontal: space.md,
-    paddingTop: space.sm,
-    minHeight: 56,
-  },
-  counter: {
-    alignSelf: 'flex-end',
-    color: palette.inkSoft,
-    fontSize: font.caption,
-    paddingHorizontal: space.md,
-    paddingBottom: space.xs,
-  },
-  note: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
-});
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    tag: {
+      backgroundColor: palette.plaster,
+      borderRadius: radius.md,
+      borderWidth: 2,
+      borderColor: palette.navy,
+      borderBottomWidth: 2 + lip.sm,
+      overflow: 'hidden',
+    },
+    tagLabel: {
+      backgroundColor: palette.navyFill,
+      color: palette.white,
+      fontSize: font.caption,
+      fontWeight: '800',
+      letterSpacing: 4,
+      paddingHorizontal: space.md,
+      paddingVertical: 4,
+    },
+    input: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.title,
+      color: palette.ink,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm,
+      minHeight: 56,
+    },
+    counter: {
+      alignSelf: 'flex-end',
+      color: palette.inkSoft,
+      fontSize: font.caption,
+      paddingHorizontal: space.md,
+      paddingBottom: space.xs,
+    },
+    note: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+  }),
+);
