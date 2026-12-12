@@ -147,7 +147,7 @@
 - **步驟**：PR #13 已合併（內容到 `a151a97`），Workers Builds 應該已經部署那個版本；請在 Cloudflare → Workers & Pages → 各 Worker → Deployments 確認目前上線的 commit。之後的工作在草稿 PR #14：以上通過後把它改為可審，確認最新 commit 的檢查結果，然後合併。不要再合併 #10、#11、#12。
 - **預期結果**：Workers Builds 自動部署三個 Worker 與 CMS。
 - **驗證**：照 [PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md) 的上線後檢查。
-- **風險**：合併 main 就會部署到正式環境。目前 GitHub CI 因帳號計費問題沒有在跑，合併前請在本機或修好計費後跑一次完整檢查。
+- **風險**：合併 main 就會部署到正式環境。合併前確認 PR #14 最新 commit 的三項 GitHub 檢查（checks、security、mobile）都是綠色。
 - **費用**：依當時方案。
 
 ### 15. 商店送審

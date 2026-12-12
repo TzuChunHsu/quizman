@@ -57,25 +57,25 @@ PR #13 合併時的內容到 `a151a97`（merge commit `5d3e069`）；`11e4707` �
 
 ## 6. 完整測試結果（2026-12-12，本機重跑，不引用舊 CI）
 
-| 檢查                                                    | 結果                                                                                                                        |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`、`pnpm lint`、`pnpm typecheck`      | 通過（typecheck 先發現並修好排位探測型別錯誤）                                                                              |
-| `pnpm test`                                             | 通過：game-engine 82、cms 100（另 6 個啟動測試）、realtime 68、api 38、shared 33、backup 22、question-bank 20、invite-web 3 |
-| `pnpm test:db`（PostgreSQL 16）                         | 43 個檔案、313 項通過；之後新增的 0026 相容測試單獨跑通過                                                                   |
-| 升級路徑 `upgrade-paths.db.test.ts`                     | 8 項通過：五個起點、SQL Editor bundle、重複執行、舊資料庫上的新 API                                                         |
-| `pnpm config:coverage`                                  | 277 個設定鍵，通過                                                                                                          |
-| 行動端 `tsc --noEmit`、`vitest run`                     | 通過，25 個檔案、131 項                                                                                                     |
-| Directus 擴充 `node --test`                             | 78 項通過                                                                                                                   |
-| 容量模型 `model_q4.py --check`                          | 表格與程式一致                                                                                                              |
-| 模擬（`packages/game-engine` sim）                      | 600 ms：四選一 5.39 pp、打字 5.20 pp（門檻 5.00，未達標）                                                                   |
-| `pnpm audit --prod`                                     | 沒有已知漏洞                                                                                                                |
-| 行動端 `npm audit --omit=dev`                           | 6 個 moderate（minimatch、css-what），已在 `osv-scanner.toml` 設到期日                                                      |
-| `wrangler deploy --dry-run --env main`（api、realtime） | 通過，只在本機打包                                                                                                          |
-| `pnpm deploy:check`                                     | 6 項通過                                                                                                                    |
-| Expo Android 離線匯出                                   | 通過，Hermes bundle 7.5 MB；沒有建置安裝檔                                                                                  |
-| 備份還原演練（PostgreSQL 17、拋棄式金鑰）               | 107 個資料表筆數與摘要相同、解密後 SHA-256 相符（c4d60f5 記錄）                                                             |
-| Gitleaks、OSV、GitHub CI                                | **未執行**：GitHub CI 因帳號計費問題沒有在跑，本機沒有這兩個工具                                                            |
-| 壓力測試                                                | 只有本機 Benchmark，沒有對任何雲端環境做壓力測試                                                                            |
+| 檢查                                                    | 結果                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`、`pnpm lint`、`pnpm typecheck`      | 通過（typecheck 先發現並修好排位探測型別錯誤）                                                                                                    |
+| `pnpm test`                                             | 通過：game-engine 82、cms 100（另 6 個啟動測試）、realtime 68、api 38、shared 33、backup 22、question-bank 20、invite-web 3                       |
+| `pnpm test:db`（PostgreSQL 16）                         | 43 個檔案、313 項通過；之後新增的 0026 相容測試單獨跑通過                                                                                         |
+| 升級路徑 `upgrade-paths.db.test.ts`                     | 8 項通過：五個起點、SQL Editor bundle、重複執行、舊資料庫上的新 API                                                                               |
+| `pnpm config:coverage`                                  | 277 個設定鍵，通過                                                                                                                                |
+| 行動端 `tsc --noEmit`、`vitest run`                     | 通過，25 個檔案、131 項                                                                                                                           |
+| Directus 擴充 `node --test`                             | 78 項通過                                                                                                                                         |
+| 容量模型 `model_q4.py --check`                          | 表格與程式一致                                                                                                                                    |
+| 模擬（`packages/game-engine` sim）                      | 600 ms：四選一 5.39 pp、打字 5.20 pp（門檻 5.00，未達標）                                                                                         |
+| `pnpm audit --prod`                                     | 沒有已知漏洞                                                                                                                                      |
+| 行動端 `npm audit --omit=dev`                           | 6 個 moderate（minimatch、css-what），已在 `osv-scanner.toml` 設到期日                                                                            |
+| `wrangler deploy --dry-run --env main`（api、realtime） | 通過，只在本機打包                                                                                                                                |
+| `pnpm deploy:check`                                     | 6 項通過                                                                                                                                          |
+| Expo Android 離線匯出                                   | 通過，Hermes bundle 7.5 MB；沒有建置安裝檔                                                                                                        |
+| 備份還原演練（PostgreSQL 17、拋棄式金鑰）               | 107 個資料表筆數與摘要相同、解密後 SHA-256 相符（c4d60f5 記錄）                                                                                   |
+| GitHub CI（checks、security＝Gitleaks 加 OSV、mobile）  | 有在跑。`a151a97`（PR #13 合併的版本）三項都通過；PR #14 在 `9b6d89b` 時 security、mobile 通過，checks 寫這段時仍在跑，最新結果以 PR #14 頁面為準 |
+| 壓力測試                                                | 只有本機 Benchmark，沒有對任何雲端環境做壓力測試                                                                                                  |
 
 ## 7. 需求完成率
 
@@ -143,7 +143,6 @@ RevenueCat、隱私標籤與 Data safety、截圖與分級問卷。詳見 `STORE
 | 遷移 0027–0035 未在雲端套用       | 需要 Owner 在 SQL Editor 操作                                           |
 | 實機、廣告、內購未驗證            | 需要 Owner 的帳號、裝置與沙盒                                           |
 | CMS 雲端狀態未知                  | 開發端沒有 Cloudflare 後台權限                                          |
-| GitHub CI 沒有在跑                | GitHub 帳號計費問題                                                     |
 | 行動端 6 個 moderate 相依套件警告 | 上游尚未修正；已確認不可達或只在建置工具，設有到期日                    |
 
 ## 16. 正式部署順序
