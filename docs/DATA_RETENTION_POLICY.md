@@ -1,76 +1,116 @@
-# 資料保存期限政策（提案，2026-12-11）
+# 資料保存期限政策
 
-本文件列出每張會隨玩家數成長的資料表：目前保存多久、誰會讀它、建議保存多久、怎麼清理。
+最後更新：2026-12-12。
 
-**狀態：除了「已實作」欄寫明的項目，其餘都是提案，等 Owner 核准後才改程式。** 現行清理規則沒有因為這次審查而變長或變短；這次只把既有的清理改成分批執行（`services/api/src/jobs/tasks.ts`），避免一次刪幾百萬列鎖住資料表。
+本文件列出每張會隨玩家數成長的資料表：保存多久、誰會讀它、怎麼清理或封存。Owner 在 2026-12-11 核准了三項變更（下文「已實作」），程式從 commit `c8d1ed7` 起，資料表在 migration 0028。其餘項目維持原狀，列在最後一節當作提案，沒有改程式。
 
 ## 不得刪除的資料
 
-以下資料在任何方案中都不會被清理或封存後刪除，因為它們是金錢、退款、稽核或玩家紀錄的依據：
+以下資料在任何清理或封存中都不會被刪除，因為它們是金錢、退款、稽核或玩家紀錄的依據：
 
 - `economy.ledger`、`economy.play_credit_ledger`、`economy.wallets`、`economy.play_credit_lots`（AGENTS.md：只能附加）
 - `ops.audit_log`、`ops.action_approvals`、`ops.admin_action_requests`、`ops.owner_confirmations`、`ops.grant_clawbacks`、`economy.clawback_items`
 - `economy.store_transactions`、`economy.store_event_inbox`、`economy.refund_adjustments`、`economy.early_refunds`、`economy.shop_orders`、`economy.entry_spends`、`economy.credit_exchanges`
-- `game.solo_runs`、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.player_stats`、`game.player_awards`（玩家戰績與排行榜依據）
+- 玩家戰績摘要與排行榜依據：`game.solo_runs`（每局結果、分數、星數、結算明細）、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.topic_progress`、`game.topic_rewards`、`game.level_claims`、`game.player_stats`、`game.player_awards`（成就）
+- 長期統計：`analytics.topic_runs`、`analytics.topic_answers`、`analytics.topic_daily`（Owner 要求保留）
 - `game.mail_campaigns`、`game.mail_recipients`、`game.mail_state`（領取紀錄是發放與追回的依據）
 
 刪除帳號仍走既有的 `ops.account_deletion_jobs` 流程，不受本文件影響。
 
-## 會成長的資料表
+## 已實作（Owner 核准 2026-12-11）
 
-成長量以「每答一題」或「每玩一局」估算，數字來自本機負載測試（`docs/PERFORMANCE_BENCHMARK.md` §3）的資料庫成長量，包含索引。
+### 1. 出題紀錄 `game.question_exposures`：90 天 → 30 天
 
-| 資料表                           | 每次寫入                                | 誰會讀                                            | 現行保存                                                    | 建議                                                                                                | 狀態                                |
-| -------------------------------- | --------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `game.question_exposures`        | 每題 1 列                               | 出題避免重複（每人最近 ≤500 題、主題最近 N 題）   | 90 天，分批刪除                                             | 改為 30 天；出題只需要最近 500 題，30 天對每天玩 20 題的人已足夠                                    | 分批刪除已實作；天數待核准          |
-| `game.solo_answers`              | 每題 1 列                               | 玩家歷史、申訴、分析重建                          | 永久；打字原文 30 天後清空（`TYPED_ANSWER_RETENTION_DAYS`） | 結束超過 180 天的局：作答明細封存到私有 R2 後刪除，`solo_runs` 保留結果                             | 提案                                |
-| `game.solo_question_plan`        | 每局建立時一次寫入整局題目              | 進行中的局；結束後只供除錯                        | 永久                                                        | 結束超過 30 天即刪除（結果已在 `solo_answers` 與 `solo_runs`）                                      | 提案                                |
-| `game.solo_runs`                 | 每局 1 列                               | 戰績、歷史、排行榜重算、分析                      | 永久                                                        | 永久保留（玩家紀錄）；若 180 天後封存作答明細，此表仍保留                                           | 不變                                |
-| `analytics.topic_answers`        | 每題 1 列（主題模式）                   | 營運題目分析                                      | 永久                                                        | 保留 400 天明細，之後只留 `analytics.topic_daily` 彙總；明細可由 `game.solo_answers` 在保存期內重建 | 提案                                |
-| `analytics.topic_runs`           | 每局 1 列（主題模式）                   | 營運分析                                          | 永久                                                        | 同上，400 天                                                                                        | 提案                                |
-| `ops.projection_outbox`          | 每局、每場對戰、每筆購買、改暱稱各 1 列 | Directus 投影以游標讀取（`/internal/projection`） | 永久，沒有清理                                              | 刪除比「所有讀取端已確認的游標」更舊且超過 14 天的列；需要先記錄讀取端已讀到哪裡                    | 提案                                |
-| `game.stat_events`               | 每次結算每位玩家 1 列（統計冪等）       | 結算時檢查是否已統計過                            | 永久，沒有清理                                              | 刪除 30 天前的列；結算重送的時間窗遠小於 30 天（局最長數十分鐘，對戰收件匣重試以分鐘計）            | 提案                                |
-| `economy.entry_quotes`           | 每次開局前報價 1 列                     | 開局時核對報價                                    | 永久                                                        | 刪除「過期超過 7 天且沒有被 `entry_spends` 參照」的報價；被參照的保留（外鍵）                       | 提案                                |
-| `economy.credit_exchange_quotes` | 每次兌換報價 1 列                       | 兌換時核對                                        | 永久                                                        | 同上，沒有被 `credit_exchanges` 參照才刪                                                            | 提案                                |
-| `economy.price_quotes`           | 每次商店報價 1 列                       | 購買時核對                                        | 永久                                                        | 同上規則；先確認沒有外鍵參照                                                                        | 提案                                |
-| `ops.rate_limits`                | 每位玩家每分鐘每種動作 1 列（`answer`） | 限流                                              | 1 天，分批刪除                                              | 見下方「限流表寫入量」；保存期不變                                                                  | 分批刪除已實作                      |
-| `ops.idempotency_keys`           | 每個需要冪等的請求 1 列                 | 重送時回傳原結果                                  | 到 `expires_at`，分批刪除                                   | 不變                                                                                                | 分批刪除已實作（0027 補了到期索引） |
-| `game.activity_lock_events`      | 每次進出活動鎖                          | 除錯                                              | 永久                                                        | 90 天                                                                                               | 提案                                |
-| `ops.job_runs`                   | 每個排程步驟 1 列（覆寫，不成長）       | 監控                                              | 覆寫                                                        | 不變                                                                                                | 已實作（0027）                      |
+- **規則**：30 天內的紀錄全部保留。30 到 90 天之間的紀錄，只要出題程式還會讀到就保留，讀不到的才刪。超過 90 天的照舊刪除。
+- **為什麼不影響防重複抽題**：出題時只讀每位玩家最新的 `pool.recentGlobal` 筆（預設 50），以及同主題、同作答方式、同難度最新的 `pool.recentPerTopic` 筆（預設 30）（`services/api/src/services/plans.ts` 的 `recentExposure`）。清理只刪「比這些都舊」的列，同時間的列一律保留。所以出題程式讀到的內容，和舊的 90 天規則下完全相同；停玩超過 90 天的玩家，紀錄照舊全部清掉。
+- **做法**：`services/api/src/jobs/tasks.ts` 的 `pruneExposures`。依 user_id 順序每次處理 2,000 位玩家，用 `ops.job_cursors` 記住上次的位置，下一分鐘從那裡繼續，走到底再從頭開始。每批最多 5,000 列，每分鐘最多 10 頁、8 秒。90 天規則每分鐘照舊執行。
+- **套用前**：0028 還沒貼上時，只跑原本的 90 天規則，程式照常運作。
+- **測試**：`services/api/test/scheduler.db.test.ts`。清理前後 `recentExposure` 的結果逐筆相同；30 天內保留、出題還會讀的保留、超過 90 天的刪除；分頁游標與從頭開始；0028 套用前的退回行為。
 
-## 清理與封存的做法
+### 2. 詳細作答紀錄 `game.solo_answers`：結束超過 180 天的局，先封存到私有 R2，確認後才刪除
 
-- **分批**：每批最多 5,000 列，每次排程最多 10 批（`PRUNE_BATCH`、`PRUNE_MAX_BATCHES`），以 `ctid` 選列並在外層再檢查一次條件，排程有 5 分鐘租約與 40 秒預算（`ops.job_runs`）。積壓會在之後的排程逐步清完，不會一次鎖住資料表。測試：`services/api/test/scheduler.db.test.ts`（51,234 列積壓分兩次清完，保留未過期的列）。
-- **封存**：需要封存的表（`solo_answers`、`analytics.*`）先依「局結束日期」匯出成每日一個 NDJSON gzip 檔到私有 R2（與備份同一個 bucket 的 `archive/` 前綴），寫入成功並比對列數後才刪除。R2 寫入走現有的備份容器，不需要新的付費服務；R2 儲存費每 GB 每月 0.0185 美元。
-- **還原**：封存檔附上建表欄位版本號；還原時匯入到暫存表再查詢，不回寫正式表。
+- **範圍**：只封存「已結束（FINISHED／CANCELLED）且結束超過 180 天」的局的作答明細。`game.solo_runs` 的結果、分數、星數與結算明細不動，戰績、最高分、成就、排行榜都不受影響。
+- **順序（每批最多 200 局）**：
+  1. 在 `ops.archive_batches` 建一筆批次紀錄（局清單、狀態 PENDING）。
+  2. 把作答明細寫成 gzip 壓縮的 NDJSON，存到 R2 的 `archive/solo_answers/v1/年/月/批次編號.ndjson.gz`。檔案第一行是標頭（格式版本、資料表、批次、列數、局清單），之後每行一列。
+  3. **從 R2 讀回檔案**，檢查 SHA-256、標頭與列數。
+  4. 在同一個交易裡鎖住這些列，比對資料庫現在的內容和檔案內容是否完全相同（雙向比對加列數），相同才刪除；刪除的列數也要相符，否則整個交易取消。
+  5. 批次標記為 PURGED，記下列數、雜湊與檔案大小。
+- **失敗時**：任何一步出錯都不刪資料，批次記一次失敗，下一分鐘重試。同一批失敗 5 次就標記 FAILED，封存整個暫停，等人處理（排程紀錄會看到）。讀回不符、檔案被改、寫入後資料庫內容又變了，都屬於這種情況，測試都有涵蓋。
+- **存放位置**：API Worker 的 `MEDIA_BUCKET`（私有的 `quizman-media-staging`），前綴 `archive/`。若之後另綁一個 `ARCHIVE_BUCKET`，程式會改用它。公開的 `/v1/media/:key` 一律拒絕 `archive/` 開頭的路徑（測試涵蓋）。沒有新增任何付費服務；封存檔每列約 40 位元組（§「還原」下方的量測），在 R2 免費額度內（每月 10 GB，整個帳號共用）。
+- **打字答案原文**：維持 30 天後清空（`TYPED_ANSWER_RETENTION_DAYS`，沒有改）。封存時原文早已清空，封存檔不含原文。
+- **測試**：`services/api/test/archive.db.test.ts`（封存、讀回驗證、刪除、完整還原後逐列相同；讀回不符不刪且第 5 次後暫停；寫入後資料變動不刪、之後重試成功；排程步驟；公開路徑拒絕 `archive/`）。
 
-## 限流表寫入量（需要決定）
+### 3. 限流計數分成持久與 UNLOGGED 兩張表
 
-`services/api/src/lib/ratelimit.ts` 每次作答都對 `ops.rate_limits` 做一次 upsert（`services/api/src/routes/player.ts:385`，每人每分鐘 120 次）。每位在線玩家每分鐘產生一列新資料，加上同一列的多次更新。估算：10,000 位同時在線玩家約每分鐘 10,000 列新增、每天約 1,400 萬列新增與刪除，會讓資料表膨脹並佔用自動清理（autovacuum）的時間。
+不改保存期限，只改儲存方式。短期 API 限流計數放在 UNLOGGED 的 `ops.rate_limits_ephemeral`，每分鐘清掉超過 1 小時的列。下一節列出受影響的限流。
 
-選項（都不改限流規則本身）：
+## 限流：哪些是 UNLOGGED，哪些保持持久化
 
-1. **維持現狀**，靠每天的分批刪除。成本最低，但寫入量與膨脹最大。
-2. **把 `ops.rate_limits` 改成 UNLOGGED 表**（新 migration）。寫入不產生 WAL，Supabase 的備份與複寫量下降；資料庫當機重啟後限流計數歸零，這是可以接受的。
-3. **作答限流改在記憶體或 Durable Object 計數**，資料庫只保留低頻動作（改暱稱、建房間）。最省資料庫，但限流變成「每個 Worker 實例」或要多一次 DO 呼叫。
-4. **作答不另外限流**，因為每題已經有伺服器的作答時限與 revision 檢查，同一題不能重複作答。需要安全面同意。
+Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用 UNLOGGED。
 
-建議先做選項 2，因為不改行為、只改儲存方式。這是架構變更，等 Owner 核准。
+| 限流（bucket）      | 上限                 | 存放                                    | 理由                                                                                          |
+| ------------------- | -------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `answer`            | 每人每分鐘 120 次    | `ops.rate_limits_ephemeral`（UNLOGGED） | 每題已有伺服器判題、截止時間、Revision 與冪等；計數遺失最多多送一個時間窗的請求，全部照常判題 |
+| `room.ticket`       | 每人每分鐘 30 次     | UNLOGGED                                | 只發給已加入房間的玩家的即時連線票證                                                          |
+| `queue`             | 每人每 10 分鐘 30 次 | UNLOGGED                                | 排位排隊票證；配對與結算由伺服器處理                                                          |
+| `nickname`          | 每人每小時 10 次     | `ops.rate_limits`（持久）               | 防濫用                                                                                        |
+| `guest.mail`        | 每個網路位址每小時   | 持久                                    | 訪客領信件，涉及經濟                                                                          |
+| `guest.run`         | 每個網路位址每小時   | 持久                                    | 訪客開局，涉及經濟                                                                            |
+| `room.create`       | 每人每 10 分鐘 10 次 | 持久                                    | 防濫用                                                                                        |
+| `room.join`         | 每人與每位址每分鐘   | 持久                                    | 防止猜房間代碼                                                                                |
+| `report`、`support` | 每人每小時、每天     | 持久                                    | 防濫用                                                                                        |
 
-## 分區（partitioning）提案
+金幣、購買、獎勵、每日額度、冪等鍵與稽核紀錄完全不經過限流表，它們的資料表都保持持久化。`supabase/checks/security_validation.sql` 新增三項檢查：
 
-`game.question_exposures`、`game.solo_answers`、`analytics.topic_answers` 在玩家數很大時適合依月份分區，刪除舊資料變成卸下一個分區，而不是逐列刪除。目前不建議做，因為：
+- `tables.unlogged_only_flood_limits`：整個資料庫只有 `ops.rate_limits_ephemeral` 可以不是持久表。
+- `tables.critical_logged`：錢包、帳本、遊玩額度帳本與狀態、每日計數、商店交易、商店訂單、提前退款、退款調整、扣額度、冪等鍵、持久限流、稽核紀錄、審批紀錄、封存批次、單人局、主題獎勵、關卡領取，都必須存在且是持久表。
+- `archive_batches.no_delete`：API 角色不能刪除封存批次紀錄。
 
-- 依現有資料量（`docs/CAPACITY_AND_COST_MODEL.md`），在每日活躍玩家 1 萬人以下，分批刪除加 BRIN 索引已足夠。
-- 改成分區表需要重建表與主鍵（主鍵要包含分區欄位），既有的唯一約束與外鍵要改寫。
+資料庫異常重啟的測試見 `docs/RETENTION_RANK_LIMITS_TEST_REPORT.md` §3。
 
-如果之後要做，步驟是：新 migration 建立分區的新表 → 雙寫一段時間 → 回填 → 切換讀取 → 舊表改名保留一個版本週期作為回復手段。回復方式是切回舊表名稱。每一步都要在本機與 staging 先跑。
+## 還原封存的作答紀錄
 
-## 需要 Owner 核准的項目
+1. 在 `ops.archive_batches` 找到批次，取得 `object_key` 與 `content_sha256`。
+2. 從 R2 下載檔案，例如 `wrangler r2 object get quizman-media-staging/<object_key> --file batch.ndjson.gz`。
+3. 用 `services/api/src/jobs/archive.ts` 的 `restoreArchiveObject(sql, 檔案內容, content_sha256)` 寫回。它會先檢查雜湊、標頭與列數，再以 `ON CONFLICT DO NOTHING` 寫回 `game.solo_answers`，重複執行不會產生重複列。
+4. 只想查詢、不寫回時，用 `readArchiveObject` 解開即可。
 
-1. `question_exposures` 保存期 90 天 → 30 天。
-2. `solo_question_plan` 30 天、`stat_events` 30 天、過期報價 7 天的清理。
-3. `projection_outbox` 的清理規則（需要先記錄讀取端進度）。
-4. `solo_answers` 與 `analytics.*` 超過期限封存到私有 R2 後刪除（180 天、400 天）。
-5. 限流表的選項（建議選項 2）。
-6. 打字原文 30 天（已在 `OWNER_DECISIONS.md` #10 等待確認）。
+測試裡封存後完整還原，逐列內容與封存前相同。檔案大小（本機量測，負載測試產生的 17,333 列作答）：資料庫內每列約 171 位元組（含索引），gzip 後的封存檔每列約 40 位元組。
+
+## 會成長的資料表（現況）
+
+| 資料表                          | 每次寫入                  | 保存                                             | 狀態                 |
+| ------------------------------- | ------------------------- | ------------------------------------------------ | -------------------- |
+| `game.question_exposures`       | 每題 1 列                 | 30 天（出題還會讀的列最多 90 天）                | 已實作               |
+| `game.solo_answers`             | 每題 1 列                 | 180 天後封存到私有 R2 再刪；打字原文 30 天後清空 | 已實作               |
+| `game.solo_question_plan`       | 每局建立時寫入整局題目    | 永久                                             | 不變（提案 1）       |
+| `game.solo_runs`                | 每局 1 列                 | 永久（玩家紀錄）                                 | 不變                 |
+| `analytics.*`                   | 每題或每局 1 列           | 永久（Owner 要求保留長期統計）                   | 不變                 |
+| `game.stat_events`              | 每次結算每位玩家 1 列     | 永久                                             | 不變（提案 2）       |
+| `economy.entry_quotes` 等報價表 | 每次報價 1 列             | 永久                                             | 不變（提案 3）       |
+| `ops.projection_outbox`         | 每局、每場對戰、每筆購買  | 永久                                             | 不變（提案 4）       |
+| `ops.rate_limits`               | 低頻動作每人每時間窗 1 列 | 1 天，分批刪除                                   | 不變                 |
+| `ops.rate_limits_ephemeral`     | 作答、房間票證、排隊      | 1 小時，分批刪除；資料庫異常重啟會清空           | 已實作               |
+| `ops.idempotency_keys`          | 每個需要冪等的請求 1 列   | 到 `expires_at`，分批刪除                        | 不變                 |
+| `ops.archive_batches`           | 每 200 局 1 列            | 永久（封存的稽核紀錄，API 角色不能刪）           | 新增                 |
+| `game.leaderboard_rank_samples` | 每個排行榜每 100 名 1 列  | 每次重建時整批替換                               | 新增（深層名次快照） |
+
+## 清理與封存的共同做法
+
+- **分批**：每批最多 5,000 列，每次排程最多 10 批（`PRUNE_BATCH`、`PRUNE_MAX_BATCHES`），以 `ctid` 選列並在外層再檢查一次條件。排程有 5 分鐘租約與 40 秒預算（`ops.job_runs`），積壓會在之後的排程逐步清完，不會一次鎖住資料表。
+- **套用前後都能運作**：程式以 `to_regclass` 檢查 0028 的資料表是否存在，沒有就沿用原本的規則。
+
+## 尚未核准的提案（沒有改程式）
+
+依 `docs/CAPACITY_AND_COST_MODEL.md` §6，核准範圍內的變更讓 12 個月時的資料庫大小約少一成。剩下的成長主要來自第 1 項：
+
+1. **`game.solo_question_plan`**：每局整份題目計畫永久保留，約佔永久成長的一半（每題約 480 位元組）。局結束後只供除錯，結果已在 `solo_answers` 與 `solo_runs`。提案：結束超過 30 天即刪除，或併入作答封存。
+2. **`game.stat_events`**：30 天後刪除（結算重送的時間窗遠小於 30 天）。
+3. **過期報價**：刪除過期超過 7 天且沒有被扣額度、兌換或訂單參照的報價。
+4. **`ops.projection_outbox`**：先記錄讀取端已讀到哪裡，再刪除更舊且超過 14 天的列。
+5. **`game.activity_lock_events`**：90 天。
+
+## 分區（partitioning）
+
+目前不建議做：在每日活躍玩家 1 萬人以下，分批刪除已足夠；改成分區表需要重建主鍵與外鍵。之後要做時，依「新表 → 雙寫 → 回填 → 切換讀取 → 舊表保留一個版本週期」進行，每一步先在本機與 staging 跑過。

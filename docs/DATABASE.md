@@ -48,7 +48,11 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   arrived before their purchase, migration 0011).
 - **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
   `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
-  `support_requests`, `rate_limits`, `staff`.
+  `support_requests`, `rate_limits`, `staff`; `rate_limits_ephemeral` (UNLOGGED: short-lived answer, room ticket and
+  queue flood limits only, emptied by crash recovery), `job_cursors`, `archive_batches` (answer archive record, no
+  DELETE for the API role) from migration 0028.
+- **game** (migration 0028): `leaderboard_rank_snapshots` and `leaderboard_rank_samples` (every 100th place of a board,
+  rebuilt at most every 4–5 minutes for boards someone asked a deep rank of; the top 1,000 are always counted live).
 - **analytics** (migration 0023, see [ANALYTICS_METRICS.md](ANALYTICS_METRICS.md)): `topic_runs` (one fact per ended
   topic run, Asia/Taipei `day`), `topic_answers` (one per opened question), `topic_daily` (rollup without synthetic
   and excluded runs), `exclusions` (test, cheating and voided accounts or runs; revoked, never deleted) and
@@ -66,7 +70,9 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
 
 Account deletion: soft delete → `account_deletion_jobs` → profile anonymised, projection TOMBSTONE sent to the CMS;
 ledger and purchase rows stay (de-identified) for reconciliation. Ephemeral rows (idempotency keys, rate limits,
-expired quotes) are pruned by the cron job. Retention periods themselves are an Owner/legal decision (T07-05).
+expired quotes) are pruned by the cron job. Retention periods approved by the Owner on 2026-12-11 (question exposures
+30 days, answer detail archived to private R2 after 180 days, typed answer text 30 days) are in
+[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md).
 
 ## Backups
 
