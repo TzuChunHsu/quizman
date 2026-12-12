@@ -164,7 +164,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 | `RETENTION_SCHEDULE`                                        | 每天 00:00 | 不變 |
 
 - 社群回報第一次執行時，資料量很大的表可能逾時；建議先在 staging 試，必要時第一次手動分批清理。
-- 這些變數由 CMS 執行環境修復任務加入 `services/cms/src/directus-env.ts`（本 PR 不改那個檔案，避免衝突）。
+- 已加入 `services/cms/src/directus-env.ts`（整合 PR，2026-12-12 重新核對官方文件）：`RETENTION_ENABLED=true`、activity 90d、revisions 30d、flow logs 30d；批次與排程用預設。尚未在真實 Directus 執行，第一次清理請先在 staging 試。
 - `directus_sessions`：Directus 自己會清掉過期的 session。
 - 其他項目（投影表 `ops_*` 由 API resync 重建、匯入暫存 `ka_question_imports` 建議 30 天清空 CSV 內容、分析報表 `ana_reports` 及其 CSV 建議 90 天、未被引用的媒體與 R2 孤兒檔案）先用唯讀報告確認數量：`infra/directus/checks/retention_report.sql`。報告只讀不寫，尚未在真實 Directus 資料庫執行。是否清理由 Owner 依報告決定。
 
@@ -258,11 +258,21 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 
 ## 2026Q4 新增資料（0033）
 
-| 資料                      | 保存                                                             | 刪帳時                                                   |
-| ------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| `economy.ad_sessions`     | 目前不刪；建議 90 天後刪除（LIVEOPS-03，需要限制性 DELETE 政策） | 只存假名 user id，和帳本一樣保留                         |
-| `economy.club_passes`     | 和其他購買紀錄一樣保存（退款、對帳需要）                         | 只存假名 user id，和帳本一樣保留                         |
-| `economy.store_grants`    | 和購買紀錄一樣保存（退款要知道當初發了什麼）                     | 只存假名 user id，和帳本一樣保留                         |
-| `economy.supply_progress` | 每人一列，只存目前位置                                           | 只存假名 user id；目前保留（建議刪帳時刪除，LIVEOPS-03） |
+| 資料                      | 保存                                                                                       | 刪帳時                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `economy.ad_sessions`     | 90 天後刪除（0034 `cleanup.purge_ad_sessions`，排程每輪最多 5 萬列；有保留標記的玩家不刪） | 只存假名 user id；90 天後照常刪除                        |
+| `economy.club_passes`     | 和其他購買紀錄一樣保存（退款、對帳需要）                                                   | 只存假名 user id，和帳本一樣保留                         |
+| `economy.store_grants`    | 和購買紀錄一樣保存（退款要知道當初發了什麼）                                               | 只存假名 user id，和帳本一樣保留                         |
+| `economy.supply_progress` | 每人一列，只存目前位置                                                                     | 刪帳後由排程刪除（0035 `cleanup.forget_deleted_supply`） |
 
 廣告平台的回呼只存交易 id 與驗證結果，不存廣告 id 或裝置識別碼。
+
+## 2026Q4 清除（0034、0035）與預備移除（0036，未套用）
+
+- `supabase/migrations/0034_liveops_retention.sql`（廣告紀錄 90 天）與 `0035_deleted_supply_cleanup.sql`（刪帳玩家的
+  補給進度）：清除函式都由 `ka_cleanup` 擁有，API 只能呼叫、不能直接刪除；RESTRICTIVE 政策另外擋住 90 天內的廣告紀錄與
+  未刪帳玩家的補給進度。排程步驟在 `lifecycle.ts` 的 `pruneLifecycle`／`pruneDeletedSupply`；沒有 0035 時回報
+  `deletedSupply: null` 並不刪任何東西。測試：`liveops-retention.db.test.ts`。
+- `game.rating_history`、`ops.support_requests` 的移除 migration 已備妥但**不在 migrations 資料夾**：
+  `supabase/prepared/0036_retire_rating_history_and_support_requests.sql`，操作順序見
+  `docs/RETIRE_RATING_HISTORY_AND_SUPPORT_GUIDE.md`，唯讀檢查 `supabase/checks/retire_tables_precheck.sql`。

@@ -33,7 +33,13 @@
  * and never becomes one long transaction. Nothing runs until migration 0030 is applied.
  */
 import type { AnySql, Sql } from '@ka/db';
-import { cleanupRoleAvailable, minimizationV2Available } from '../services/schema-caps';
+import {
+  cleanupRoleAvailable,
+  deletedSupplyCleanupAvailable,
+  minimizationV2Available,
+  supportRequestsKnownPresent,
+  supportRequestsPresent,
+} from '../services/schema-caps';
 
 const DAY = 86_400_000;
 /** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
@@ -50,6 +56,8 @@ export const QUOTE_RETENTION_DAYS = 7;
 export const STAT_EVENT_RETENTION_DAYS = 30;
 export const ACTIVITY_EVENT_RETENTION_DAYS = 90;
 export const OUTBOX_ACKED_RETENTION_DAYS = 14;
+/** Rewarded-ad sessions (economy.ad_sessions, 0033) are deleted after 90 days through the 0034 cleanup function. */
+export const AD_SESSION_RETENTION_DAYS = 90;
 /** Support request statuses that end a dispute; any other status (OPEN by default) keeps protecting. */
 export const CLOSED_SUPPORT_STATUSES = ['RESOLVED', 'CLOSED', 'REJECTED'];
 export const OPEN_REPORT_STATUSES = ['OPEN', 'TRIAGED'];
@@ -69,6 +77,8 @@ const purgeLock = (sql: AnySql) => sql`hashtextextended('ka.lifecycle.purge', 0)
 type Frag = ReturnType<AnySql>;
 
 export async function lifecycleAvailable(sql: AnySql): Promise<boolean> {
+  // every purge starts here: refresh whether the old ticket table still exists before building dispute checks
+  await supportRequestsPresent(sql);
   const [row] = await sql<{ ok: boolean }[]>`
     SELECT to_regclass('ops.projection_consumers') IS NOT NULL AND to_regclass('ops.data_holds') IS NOT NULL
       AND to_regclass('ops.job_cursors') IS NOT NULL AS ok`;
@@ -83,8 +93,12 @@ function disputed(sql: AnySql, kind: 'SOLO_RUN' | 'MATCH', subject: Frag, users:
                 OR (h.subject_type = 'USER' AND h.subject_id = ANY(${users}))))
     OR EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = ${subject}
                  AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
-    OR EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[${subject}::text]
-                 AND s.status <> ALL(${CLOSED_SUPPORT_STATUSES}::text[])))`;
+    ${
+      supportRequestsKnownPresent()
+        ? sql`OR EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[${subject}::text]
+                 AND s.status <> ALL(${CLOSED_SUPPORT_STATUSES}::text[]))`
+        : sql``
+    })`;
 }
 
 /**
@@ -389,6 +403,7 @@ export async function pruneLifecycle(sql: Sql, now: number) {
       })
     : 0;
   const outbox = await pruneOutbox(sql, now);
+  const deletedSupply = await pruneDeletedSupply(sql);
   return {
     applied: true,
     entryQuotes,
@@ -399,8 +414,29 @@ export async function pruneLifecycle(sql: Sql, now: number) {
     rooms,
     activityEvents,
     adSessions,
+    deletedSupply,
     outbox,
   };
+}
+
+/**
+ * The 每週補給 progress of deleted accounts (LIVEOPS-03), only through the cleanup function of migration 0035; the API
+ * itself cannot delete it. Null when 0035 is not applied yet. Old ad sessions are purged above (migration 0034).
+ */
+export async function pruneDeletedSupply(sql: Sql): Promise<number | null> {
+  if (!(await deletedSupplyCleanupAvailable(sql))) return null;
+  let deletedSupply = 0;
+  for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+    const ids = (
+      await sql<{ user_id: string }[]>`
+        SELECT s.user_id FROM economy.supply_progress s JOIN game.profiles p USING (user_id)
+        WHERE p.deleted_at IS NOT NULL LIMIT 1000`
+    ).map((r) => r.user_id);
+    if (!ids.length) break;
+    deletedSupply += (await sql<{ n: number }[]>`SELECT cleanup.forget_deleted_supply(${ids}::uuid[]) AS n`)[0]?.n ?? 0;
+    if (ids.length < 1000) break;
+  }
+  return deletedSupply;
 }
 
 /**

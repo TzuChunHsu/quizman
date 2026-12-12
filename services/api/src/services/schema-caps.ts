@@ -40,8 +40,33 @@ export async function liveOpsAvailable(sql: AnySql): Promise<boolean> {
   return liveOpsSeen;
 }
 
+/** Migration 0035 applied: deleted players' supply progress goes through a cleanup function. */
+export async function deletedSupplyCleanupAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regprocedure('cleanup.forget_deleted_supply(uuid[])') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
+/**
+ * The old ticket table ops.support_requests (support moved to e-mail, P0-06) is still there. A prepared migration
+ * (supabase/prepared/0036_retire_rating_history_and_support_requests.sql) drops it once the Owner has handled the open
+ * tickets; until then the cleanup rules keep honouring open tickets. Once gone it stays gone for this isolate.
+ */
+let supportRequestsGone = false;
+export async function supportRequestsPresent(sql: AnySql): Promise<boolean> {
+  if (supportRequestsGone) return false;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.support_requests') IS NOT NULL AS ok`;
+  supportRequestsGone = !row?.ok;
+  return !supportRequestsGone;
+}
+/** The last answer of supportRequestsPresent, for SQL builders that cannot wait; true until a check saw it gone. */
+export function supportRequestsKnownPresent(): boolean {
+  return !supportRequestsGone;
+}
+
 /** Tests that drop and recreate the schema reset the cached answer. */
 export function resetSchemaCapsCache(): void {
   liveOpsSeen = false;
   minimizationV2Seen = false;
+  supportRequestsGone = false;
 }

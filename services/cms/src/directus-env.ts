@@ -116,6 +116,13 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     KA_PUBLISH_SIGNING_SECRET: e.KA_PUBLISH_SIGNING_SECRET,
     KA_PUBLISH_REQUIRED_APPROVALS: env.KA_PUBLISH_REQUIRED_APPROVALS || '1',
     KA_ACCESS_REPAIR: env.KA_ACCESS_REPAIR === 'all' ? 'all' : 'invariants',
+    // DBL-08 (docs/DATA_RETENTION_POLICY.md): Directus's own log retention, off by default. Official Configuration ›
+    // Logging › Log Retention (read 2026-12-12): activity 90 d, revisions 30 d, flow logs 30 d, daily at midnight in
+    // batches of 500. Only Directus system logs; no QuizMan content or game data is touched.
+    RETENTION_ENABLED: 'true',
+    ACTIVITY_RETENTION: '90d',
+    REVISIONS_RETENTION: '30d',
+    FLOW_LOGS_RETENTION: '30d',
   };
   // TLS to Postgres, always verified against the Supabase CA (certificate chain and host name). There is no unverified
   // fallback: without a usable CA the Worker does not start the container (missingSettings). Directus reads

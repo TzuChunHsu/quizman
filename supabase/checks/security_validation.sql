@@ -282,8 +282,10 @@ checks AS (
          to_regclass('ops.projection_consumers') IS NULL OR (
            SELECT count(*) FROM pg_trigger
            WHERE tgname IN ('reports_lifecycle_lock', 'support_requests_lifecycle_lock', 'data_holds_lifecycle_lock')
-             AND tgenabled <> 'D') = 3,
-         CASE WHEN to_regclass('ops.projection_consumers') IS NULL THEN 'not created yet (0030)' ELSE '3 expected' END
+             AND tgenabled <> 'D') = CASE WHEN to_regclass('ops.support_requests') IS NULL THEN 2 ELSE 3 END,
+         CASE WHEN to_regclass('ops.projection_consumers') IS NULL THEN 'not created yet (0030)'
+              WHEN to_regclass('ops.support_requests') IS NULL THEN '2 expected (ticket table retired)'
+              ELSE '3 expected' END
 
   UNION ALL
   -- the aggregate rebuild is callable by the API only, with a fixed search_path
@@ -309,7 +311,8 @@ checks AS (
 
   UNION ALL
   -- 0032 (DBL-10): the cleanup role cannot log in, bypass row security or be used by anyone; it may read what the
-  -- rules look at and delete only the four history tables and expired ad sessions (0034), never insert or change anything
+  -- rules look at and delete only the four history tables, expired ad sessions (0034) and deleted players' supply
+  -- progress (0035), never insert or change anything
   SELECT 'cleanup.role_locked',
          to_regrole('ka_cleanup') IS NULL OR (
            SELECT NOT r.rolcanlogin AND NOT r.rolbypassrls AND NOT r.rolsuper AND NOT r.rolcreaterole
@@ -320,7 +323,9 @@ checks AS (
                  AND NOT (pv = 'DELETE' AND t.name IN ('game.solo_runs', 'game.matches', 'game.match_players',
                                                        'game.rating_history'))
                  AND NOT (pv = 'DELETE' AND t.name = 'economy.ad_sessions'
-                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql')))
+                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql'))
+                 AND NOT (pv = 'DELETE' AND t.name = 'economy.supply_progress'
+                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0035_deleted_supply_cleanup.sql')))
              AND NOT has_schema_privilege('ka_cleanup', 'cleanup', 'CREATE')
            FROM pg_roles r WHERE r.rolname = 'ka_cleanup'),
          CASE WHEN to_regrole('ka_cleanup') IS NULL THEN 'not created yet (0032)'
@@ -334,10 +339,14 @@ checks AS (
   -- by the API only
   SELECT 'cleanup.functions_locked',
          to_regnamespace('cleanup') IS NULL OR (
-           SELECT count(*) = CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql')
-                                   THEN 3 ELSE 2 END
+           SELECT count(*) = 2
+                   + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql')
+                          THEN 1 ELSE 0 END
+                   + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0035_deleted_supply_cleanup.sql')
+                          THEN 1 ELSE 0 END
                  AND bool_and(p.oid::regprocedure::text IN ('cleanup.purge_solo_runs(uuid[])',
-                              'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)')
+                              'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)',
+                              'cleanup.forget_deleted_supply(uuid[])')
                               AND has_function_privilege('ka_api', p.oid, 'EXECUTE')
                               AND p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
                                             AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']

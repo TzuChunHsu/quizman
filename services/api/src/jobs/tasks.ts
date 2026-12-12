@@ -12,6 +12,7 @@ import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analy
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
+import { supportRequestsPresent } from '../services/schema-caps';
 import { pruneLifecycle, purgeHistory, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
 
 const DAY = 86_400_000;
@@ -254,7 +255,8 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
     await sql.begin(async (tx) => {
       await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
-      await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
+      if (await supportRequestsPresent(tx))
+        await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;
       await tx`UPDATE game.solo_answers SET private_text = NULL
                WHERE private_text IS NOT NULL AND run_id IN (SELECT run_id FROM game.solo_runs WHERE user_id = ${j.user_id})`;
