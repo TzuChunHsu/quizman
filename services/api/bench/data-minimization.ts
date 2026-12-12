@@ -123,6 +123,7 @@ try {
   }
   for (let i = 0; i < 200; i++) {
     const r = await purgeTopicAnswers(sql, now);
+    if (r.removed === undefined) break;
     totals.detailRows += r.removed;
     if (r.removed === 0 && r.daysAggregated === 0) break;
   }
