@@ -18,29 +18,29 @@ architecture. Owner-only steps go to `docs/OWNER_FINAL_CHECKLIST.md`.
 Checked against the Owner's 2026-12-12 brief (sections 0–20). Row-level evidence is in
 `REQUIREMENT_TRACEABILITY.md` (section "Owner spec 2026-12-12"); the overall review is `FINAL_PROJECT_AUDIT.md`.
 
-| §   | Item                                | Status                       | Notes                                                                                    |
-| --- | ----------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| 0   | Limits                              | Kept                         | No merge, deploy, prod DB, Songla change, paid service, real payment or store submission |
-| 1   | Full scan                           | Done                         | #12 ⊇ #11 ⊇ #10 ⊇ main; baseline gates green on 2535dc5                                  |
-| 2   | Integrate #10/#11/#12               | Done                         | Draft PR #13; old PRs and branches kept; `upgrade-paths.db.test.ts`                      |
-| 3   | Architecture                        | Kept                         | No new service or runtime package                                                        |
-| 4   | Data lifecycle                      | Done locally, staging needed | 0031–0035, cleanup role; 0036 prepared, not applied                                      |
-| 5   | DB optimization                     | Done locally                 | 4.97 RT / 1.98 KiB per answer; real cloud not measured                                   |
-| 6   | Free backup plan A                  | Done locally                 | Drill on PG 17 with a disposable key; Owner installs it on Windows                       |
-| 7   | UI and brand                        | Partial                      | Dark mode, brand copy, LiveOps screens; device review and native screenshots outstanding |
-| 8   | Economy and D1–D5                   | Done                         | D1–D5 each covered by a test                                                             |
-| 9   | AdMob                               | Code done                    | Needs the Owner's AdMob account and devices                                              |
-| 10  | RevenueCat                          | Code done                    | Needs the Owner's RevenueCat project and store products; frame seed is a draft           |
-| 11  | Multiplayer and fairness            | Partial, 1 FAIL              | 600 ms gap 5.39 pp; opt-in network limit built (ADR 0025), off                           |
-| 12  | CMS                                 | Code done                    | Licence and boot report wait on the Owner                                                |
-| 13  | Security and cost protection        | Done; Owner step listed      | `SECURITY_AUDIT.md` §7; Cloudflare WAF rule and usage alert are Owner steps              |
-| 14  | Capacity and cost model             | Done                         | `tools/capacity/model_q4.py`, `CAPACITY_AND_COST_MODEL.md` §11, checked in CI            |
-| 15  | Store preparation                   | Code ready                   | `STORE_LAUNCH_PREP.md`; accounts, legal texts and IDs are Owner items; nothing submitted |
-| 16  | Migration upgrade paths             | Done locally                 | Staging trial is an Owner step                                                           |
-| 17  | Requirement traceability            | Done                         | Totals recounted by script; not 100 %                                                    |
-| 18  | Docs                                | Done                         | This file, ADR 0025, known issues, security, capacity, store docs                        |
-| 19  | Final PR, audit and Owner checklist | Done                         | PR #13, `FINAL_PROJECT_AUDIT.md`, `OWNER_FINAL_CHECKLIST.md`                             |
-| 20  | Progress kept                       | Done                         | Commits on the branch and this file                                                      |
+| §   | Item                                | Status                       | Notes                                                                                                                                   |
+| --- | ----------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Limits                              | Kept                         | No merge, deploy, prod DB, Songla change, paid service, real payment or store submission                                                |
+| 1   | Full scan                           | Done                         | #12 ⊇ #11 ⊇ #10 ⊇ main; baseline gates green on 2535dc5                                                                                 |
+| 2   | Integrate #10/#11/#12               | Done                         | PR #13 merged to main by the repo owner at `a151a97`; later work in draft PR #14; old PRs and branches kept; `upgrade-paths.db.test.ts` |
+| 3   | Architecture                        | Kept                         | No new service or runtime package                                                                                                       |
+| 4   | Data lifecycle                      | Done locally, staging needed | 0031–0035, cleanup role; 0036 prepared, not applied                                                                                     |
+| 5   | DB optimization                     | Done locally                 | 4.97 RT / 1.98 KiB per answer; real cloud not measured                                                                                  |
+| 6   | Free backup plan A                  | Done locally                 | Drill on PG 17 with a disposable key; Owner installs it on Windows                                                                      |
+| 7   | UI and brand                        | Partial                      | Dark mode, brand copy, LiveOps screens; device review and native screenshots outstanding                                                |
+| 8   | Economy and D1–D5                   | Done                         | D1–D5 each covered by a test                                                                                                            |
+| 9   | AdMob                               | Code done                    | Needs the Owner's AdMob account and devices                                                                                             |
+| 10  | RevenueCat                          | Code done                    | Needs the Owner's RevenueCat project and store products; frame seed is a draft                                                          |
+| 11  | Multiplayer and fairness            | Partial, 1 FAIL              | 600 ms gap 5.39 pp; opt-in network limit built (ADR 0025), off                                                                          |
+| 12  | CMS                                 | Code done                    | Licence and boot report wait on the Owner                                                                                               |
+| 13  | Security and cost protection        | Done; Owner step listed      | `SECURITY_AUDIT.md` §7; Cloudflare WAF rule and usage alert are Owner steps                                                             |
+| 14  | Capacity and cost model             | Done                         | `tools/capacity/model_q4.py`, `CAPACITY_AND_COST_MODEL.md` §11, checked in CI                                                           |
+| 15  | Store preparation                   | Code ready                   | `STORE_LAUNCH_PREP.md`; accounts, legal texts and IDs are Owner items; nothing submitted                                                |
+| 16  | Migration upgrade paths             | Done locally                 | Staging trial is an Owner step                                                                                                          |
+| 17  | Requirement traceability            | Done                         | Totals recounted by script; not 100 %                                                                                                   |
+| 18  | Docs                                | Done                         | This file, ADR 0025, known issues, security, capacity, store docs                                                                       |
+| 19  | Final PR, audit and Owner checklist | Done                         | PR #13 (merged), PR #14 (draft), `FINAL_PROJECT_AUDIT.md`, `OWNER_FINAL_CHECKLIST.md`                                                   |
+| 20  | Progress kept                       | Done                         | Commits on the branch and this file                                                                                                     |
 
 ## Integration verification, 2026-12-12
 

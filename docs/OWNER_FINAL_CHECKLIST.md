@@ -1,12 +1,12 @@
 # QuizMan 整合驗收清單
 
-2026-12-12 · [Draft PR #13](https://github.com/TzuChunHsu/quizman/pull/13) · [本機測試與證據](INTEGRATION_PROGRESS.md)
+2026-12-12 · 已合併 [PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（到 `a151a97`）· 草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14) · [本機測試與證據](INTEGRATION_PROGRESS.md)
 
-**目前維持草稿。** 合併到 main 會觸發正式部署。請勿分別合併 #10、#11、#12。以下每一項都要有實際結果才能勾選。尚未連線到正式環境，也未變更方案或進行付款。
+**PR #13 已在 2026-12-12 18:17 UTC 由 repo 擁有者帳號合併到 main（內容到 `a151a97`）。** 之後的工作在草稿 PR #14，合併 main 會觸發正式部署。請勿分別合併 #10、#11、#12。以下每一項都要有實際結果才能勾選。尚未連線到正式環境，也未變更方案或進行付款。
 
 ## 只需要你本人做的事（逐項步驟）
 
-下面每一項都需要你的帳號、私密金鑰、裝置、付款資料或決定，開發端無法代做。其他工程工作已在 PR #13 完成並有測試，
+下面每一項都需要你的帳號、私密金鑰、裝置、付款資料或決定，開發端無法代做。其他工程工作已在 PR #13（已合併）與 PR #14（草稿）完成並有測試，
 證據見 [需求追溯表](REQUIREMENT_TRACEABILITY.md) 與 [最終稽核](FINAL_PROJECT_AUDIT.md)。費用欄是依官方價格頁的估算，
 以實際帳單為準。建議依編號順序做：1–3 先確認資料能復原，再做 4 之後。
 
@@ -144,7 +144,7 @@
 
 ### 14. 授權合併與部署
 
-- **步驟**：以上通過後，在 GitHub 把 PR #13 從草稿改為可審，確認最新 commit 的 CI 結果，然後合併。不要分別合併 #10、#11、#12。
+- **步驟**：PR #13 已合併（內容到 `a151a97`），Workers Builds 應該已經部署那個版本；請在 Cloudflare → Workers & Pages → 各 Worker → Deployments 確認目前上線的 commit。之後的工作在草稿 PR #14：以上通過後把它改為可審，確認最新 commit 的檢查結果，然後合併。不要再合併 #10、#11、#12。
 - **預期結果**：Workers Builds 自動部署三個 Worker 與 CMS。
 - **驗證**：照 [PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md) 的上線後檢查。
 - **風險**：合併 main 就會部署到正式環境。目前 GitHub CI 因帳號計費問題沒有在跑，合併前請在本機或修好計費後跑一次完整檢查。

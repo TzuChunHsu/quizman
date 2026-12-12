@@ -1,7 +1,7 @@
 # QuizMan 最終專案稽核（2026-12-12）
 
-對應 Owner 2026-12-12 整合指令 §19。分支 `integration/quizman-final-2026q4`，草稿
-[PR #13](https://github.com/TzuChunHsu/quizman/pull/13)。**沒有合併 main、沒有正式部署、沒有動正式資料庫、沒有動 Songla、
+對應 Owner 2026-12-12 整合指令 §19。分支 `integration/quizman-final-2026q4`。
+[PR #13](https://github.com/TzuChunHsu/quizman/pull/13) 已在 2026-12-12 18:17 UTC 由 repo 擁有者帳號合併到 main（內容到 `a151a97`）；之後的工作在草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14)。**我沒有合併 main、沒有部署、沒有動正式資料庫、沒有動 Songla、
 沒有新增付費服務、沒有真實付款、沒有送審。** 本文件不宣稱專案 100% 完成；每個數字都標明是本機量測、模擬、官方資料或假設。
 
 ## 1. 本次完成的全部工作
@@ -49,11 +49,11 @@
 分支 `integration/quizman-final-2026q4`，從 PR #12 head `2535dc5` 切出（已含 #11 `791995f`、#10 `9db4f70`、main
 `066c648`）。之後的 commit：`4f5b297`、`e4db622`、`778391c`、`b377f33`、`1153cde`、`583f11d`、`c4d60f5`、`a151a97`、
 `11e4707`、`68c78fc`、`26ffce4`、`72feb2d`、`674283d`、`8142ef1`、`5731d30`、`654c8b7`、`3129eda`，以及本文件的 commit。
-最新 SHA 以 PR #13 頁面為準。
+PR #13 合併時的內容到 `a151a97`（merge commit `5d3e069`）；`11e4707` 之後的 commit 在 PR #14，最新 SHA 以 PR #14 頁面為準。
 
 ## 5. 最終 Pull Request
 
-[PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（草稿）。#10、#11、#12 的有效內容都在這條分支裡；不要分別合併它們。
+[PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（已合併到 main，內容到 `a151a97`）與 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14)（草稿，`11e4707` 之後的 10 個 commit）。#10、#11、#12 的有效內容都在 #13 裡；不要再合併它們。
 
 ## 6. 完整測試結果（2026-12-12，本機重跑，不引用舊 CI）
 
@@ -149,8 +149,8 @@ RevenueCat、隱私標籤與 Data safety、截圖與分級問卷。詳見 `STORE
 ## 16. 正式部署順序
 
 1. Owner 清單 1–2：備份與還原演練先成功。
-2. 在 GitHub 把 PR #13 改為可審並合併。Workers Builds 會部署 Worker 與 CMS。新版 API 已測過可在 0026 資料庫上運作，
-   所以部署先於遷移是安全的。
+2. PR #13 已合併，Workers Builds 應已部署 `a151a97` 的版本（請在 Cloudflare Deployments 確認）。main 目前的 API 與本分支的 API
+   都已測過可在尚未升級的 0026 資料庫上完成登入資料、錢包與一局單人，所以先部署後遷移是安全的。PR #14 通過後再合併。
 3. 在 SQL Editor 貼 `supabase/bundle/apply_migrations.sql`，再貼 `supabase/checks/security_validation.sql`，每列都要是 `true`。
 4. 確認 CMS 授權與啟動報告（清單第 4 項），發佈內容與商品。
 5. 觀察 `ops.job_runs` 幾天，清理工作沒有連續失敗。
