@@ -33,7 +33,7 @@ Judging rules (deterministic, server only):
 - The bank and unused answers are never sent to clients. Clients receive only the canonical text of accepted answers,
   and banned text is never echoed to other players.
 - A room can use a category only when `bankPlayable` passes: `PUBLISHED`, `enabled`, `origin: HUMAN` with a named
-  reviewer, not test data, and enough answers for every player to answer the minimum number of turns. AI drafts can
+  reviewer, not test data, and a nonempty bank with complete closed sets. Every published, eligible category supports 2–8 players. AI drafts can
   never be played until a person has reviewed and taken over the list.
 - Cover and icon art ids follow `cs-cover-<id>` / `cs-icon-<id>` (art from the launch art workstream); a missing id
   falls back to `cs-cover-default`.

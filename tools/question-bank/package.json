@@ -11,11 +11,11 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "validate": "tsx src/cli.ts",
-    "import-csv": "tsx src/import-csv.ts",
-    "export-csv": "tsx src/export-csv.ts",
-    "drafts": "tsx src/drafts-cli.ts",
-    "categories": "tsx src/category-cli.ts"
+    "validate": "node --import tsx src/cli.ts",
+    "import-csv": "node --import tsx src/import-csv.ts",
+    "export-csv": "node --import tsx src/export-csv.ts",
+    "drafts": "node --import tsx src/drafts-cli.ts",
+    "categories": "node --import tsx src/category-cli.ts"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

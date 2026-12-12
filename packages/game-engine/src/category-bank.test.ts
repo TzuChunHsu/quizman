@@ -102,8 +102,10 @@ describe('bank playability', () => {
     expect(bankPlayable(bank({ ...approved, isTestData: true }), 2)).toEqual({ ok: false, reason: 'TEST_DATA' });
   });
 
-  it('needs enough answers for every player to answer the minimum number of turns', () => {
+  it('enforces integer room limits independently of answer count', () => {
+    for (const size of [1, 2.5, NaN]) expect(bankPlayable(bank(approved), size).ok).toBe(false);
+    expect(bankPlayable(bank({ ...approved, answers: [] }), 8).ok).toBe(false);
     expect(bankPlayable(bank(approved), 8)).toEqual({ ok: true });
-    expect(bankPlayable(bank(approved), 9)).toEqual({ ok: false, reason: 'TOO_FEW_ANSWERS' });
+    expect(bankPlayable(bank(approved), 9)).toEqual({ ok: false, reason: 'INVALID_PLAYERS' });
   });
 });

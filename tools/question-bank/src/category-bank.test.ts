@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { selectCategory, seededRng, startCs, createCsState, tickCs, submitCs, currentPlayerId } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
   buildBundle,
@@ -17,14 +18,10 @@ import {
 
 const policy: CapacityPolicy = {
   schemaVersion: 1,
-  roomMaxPlayers: 12,
-  minTurnsPerPlayer: 3,
   openSetMinimumByDifficulty: { EASY: 6, NORMAL: 4, HARD: 3 },
 };
 const small: CapacityPolicy = {
   ...policy,
-  roomMaxPlayers: 2,
-  minTurnsPerPlayer: 2,
   openSetMinimumByDifficulty: { EASY: 4, NORMAL: 4, HARD: 3 },
 };
 
@@ -135,15 +132,14 @@ describe('category answer bank validator', () => {
       canonical: `答案${i + 1}`,
     }));
     const closed = CategoryZ.parse(cat({ answers, closedSet: { expectedTotal: 22, asOf: '2026-12' } }));
-    expect(capacityOf(closed, policy)).toMatchObject({ status: 'CAPACITY_LIMITED', maxSupportedPlayers: 7 });
+    expect(capacityOf(closed, policy)).toMatchObject({ status: 'CAPACITY_OK', required: 22 });
     const incomplete = CategoryZ.parse(cat({ answers, closedSet: { expectedTotal: 23, asOf: '2026-12' } }));
     expect(capacityOf(incomplete, policy).status).toBe('INSUFFICIENT');
     const open = CategoryZ.parse(cat({ answers }));
-    expect(capacityOf(open, policy)).toMatchObject({ status: 'INSUFFICIENT', required: 36 });
-    expect(capacityOf(open, { ...policy, roomMaxPlayers: 6 })).toMatchObject({
-      status: 'CAPACITY_OK',
-      maxSupportedPlayers: 6,
-    });
+    expect(capacityOf(open, policy).status).toBe('CAPACITY_OK');
+    expect(capacityOf({ ...closed, closedSet: { expectedTotal: 21, asOf: '2026-12' } }, policy).status).toBe(
+      'INSUFFICIENT',
+    );
   });
 
   it('flags duplicate category ids across the bank', () => {
@@ -193,6 +189,44 @@ describe('committed category bank', () => {
   const files = readdirSync(join(root, 'categories')).filter((f) => f.endsWith('.json'));
   const raw = files.map((f) => JSON.parse(readFileSync(join(root, 'categories', f), 'utf8')) as { id: string });
 
+  it.each([2, 3, 4, 5, 6, 7, 8])(
+    'runs every bank with %i players in both outcomes without publishing drafts',
+    (size) => {
+      const rng = seededRng(size);
+      const ids = Array.from({ length: size }, (_, i) => String(i));
+      for (const item of raw) {
+        const draft = CategoryZ.parse(item);
+        expect(selectCategory([draft], 'random', size, rng)).toBeNull();
+        // In-memory fixture only. Do not modify the draft or persist review data.
+        const fixture = {
+          ...draft,
+          enabled: true,
+          origin: 'HUMAN',
+          publishStatus: 'PUBLISHED',
+          review: { status: 'APPROVED', reviewer: 'test-fixture', reviewedAt: '2026-12-12' },
+        } as const;
+        expect(selectCategory([draft, fixture], 'random', size, rng)).toBe(fixture);
+        expect(selectCategory([fixture], draft.id, size, rng)).toBe(fixture);
+        const index = buildCategoryIndex(draft);
+        for (const outcome of ['FIRST_OUT', 'LAST_SURVIVOR'] as const) {
+          const lobby = createCsState({
+            categoryId: draft.id,
+            outcome,
+            maxPlayers: size,
+            turnSeconds: 15,
+            allowSpectators: true,
+          });
+          let state = tickCs(startCs(lobby, ids, index, 0, rng).state, 3000).state;
+          let now = 3000;
+          for (const answer of draft.answers)
+            state = submitCs(state, currentPlayerId(state)!, answer.canonical, index, (now += 500)).state;
+          expect(state.settledReason).toBe('BANK_EXHAUSTED');
+          expect(state.players.filter((p) => p.alive)).toHaveLength(size);
+          expect(tickCs(state, now + 60000).events).toEqual([]);
+        }
+      }
+    },
+  );
   it('has at least 40 categories, each named after its id', () => {
     expect(files.length).toBeGreaterThanOrEqual(40);
     raw.forEach((c, i) => expect(`${c.id}.json`).toBe(files[i]));

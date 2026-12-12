@@ -45,13 +45,13 @@ for (const x of r.results) {
 
 let answers = 0;
 const counts: Record<string, number> = {};
-console.log('\ncategory                 zh-TW        diff   answers required capacity          max players');
+console.log('\ncategory                 zh-TW        diff   answers required quality');
 for (const x of r.results) {
   if (!x.category || !x.capacity) continue;
   answers += x.capacity.answers;
   counts[x.capacity.status] = (counts[x.capacity.status] ?? 0) + 1;
   console.log(
-    `${x.category.id.padEnd(24)} ${x.category.nameZhTW.padEnd(8, '　')} ${x.category.difficulty.padEnd(6)} ${String(x.capacity.answers).padStart(7)} ${String(x.capacity.required).padStart(8)} ${x.capacity.status.padEnd(17)} ${x.capacity.maxSupportedPlayers}`,
+    `${x.category.id.padEnd(24)} ${x.category.nameZhTW.padEnd(8, '　')} ${x.category.difficulty.padEnd(6)} ${String(x.capacity.answers).padStart(7)} ${String(x.capacity.required).padStart(8)} ${x.capacity.status}`,
   );
 }
 const misnamed = files.filter((f, i) => `${(raw[i] as { id?: string }).id}.json` !== f).length;
@@ -59,7 +59,7 @@ console.log(`\n${r.results.length} categories, ${answers} accepted answers, ${JS
 console.log(`${r.errors + misnamed + missingArt} errors, ${r.issues.length - r.errors} warnings`);
 
 const at = process.argv.indexOf('--bundle');
-if (at > 0) {
+if (at > 0 && !r.errors && !misnamed && !missingArt) {
   const out = process.argv[at + 1];
   if (!out) {
     console.error('usage: categories --bundle <out.json>');

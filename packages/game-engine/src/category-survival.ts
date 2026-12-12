@@ -172,6 +172,8 @@ export function startCs(
   limits: CsLimits = DEFAULT_CS_LIMITS,
 ): CsStep {
   if (prev.phase !== 'LOBBY') throw new Error('game already started');
+  if (!index.size || (prev.settings.categoryId !== 'random' && prev.settings.categoryId !== index.categoryId))
+    throw new Error('invalid category index');
   const unique = [...new Set(playerIds)];
   if (unique.length < limits.minPlayers || unique.length > Math.min(prev.settings.maxPlayers, limits.maxPlayers))
     throw new Error('player count out of range');
