@@ -2,7 +2,10 @@ import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig }
 import { describe, expect, it } from 'vitest';
 import {
   answer,
+  claimEntry,
   createRoomState,
+  entryRejected,
+  entryReserved,
   disconnect,
   canRenewTicket,
   effectiveRules,
@@ -11,6 +14,7 @@ import {
   join,
   leave,
   nextAlarm,
+  planFailed,
   planLoaded,
   RoomError,
   snapshotFor,
@@ -604,5 +608,128 @@ describe('lock marks (T04-10: 1v1 at once, larger rooms in short batches)', () =
     const r1 = answer(cfg, s0, A, ans(0, 'a'), s0.qDeadline - 10);
     const t = tick(cfg, r1.state, s0.qDeadline);
     expect(t.out.filter((o) => o.to === 'all').map((o) => o.type)).toEqual(['PLAYER_LOCKED', 'REVEAL']);
+  });
+});
+
+describe('friend room shared entry (Owner policy P3)', () => {
+  const entryCfg: GameConfig = structuredClone(DEFAULT_CONFIG);
+  entryCfg.flags.roomSharedEntry = true;
+  const Q = '00000000-0000-4000-8000-0000000000e1';
+  const R1 = '00000000-0000-4000-8000-0000000000f1';
+  const R2 = '00000000-0000-4000-8000-0000000000f2';
+  const lobby = (c: GameConfig = entryCfg) => {
+    let s = createRoomState({
+      roomId: 'r',
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings: {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: ['t'],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 3,
+        comboClimax: false,
+        speedEnabled: true,
+        pressureTrial: false,
+      },
+      releaseId: 'r1',
+      configHash: 'h',
+      now: 0,
+      cfg: c,
+    });
+    s = join(c, s, { userId: A, nickname: 'A' }, 0).state;
+    s = join(c, s, { userId: B, nickname: 'B' }, 0).state;
+    return setReady(s, B, true).state;
+  };
+
+  it('is absent when the flag is off, so rooms start as before', () => {
+    const s = lobby(cfg);
+    expect(s.entry).toBeUndefined();
+    expect(() => claimEntry(s, A, Q, R1)).toThrow(/no shared entry/);
+    expect(start(cfg, s, A, MATCH).state.phase).toBe('WAITING');
+  });
+
+  it('needs one consenting payer before start; the charge stays once the match starts', () => {
+    let s = lobby();
+    expect(s.entry).toMatchObject({ required: true, status: 'OPEN', cost: entryCfg.credits.entryCost.TOPIC });
+    expect(() => start(entryCfg, s, A, MATCH)).toThrow(RoomError);
+    const claim = claimEntry(s, B, Q, R1); // a guest may cover it; the host is never charged automatically
+    expect(claim.effects).toEqual([{ kind: 'ENTRY_RESERVE', userId: B, quoteId: Q, reservationId: R1 }]);
+    s = claim.state;
+    expect(() => claimEntry(s, A, Q, R2)).toThrow(/already covered/);
+    expect(() => start(entryCfg, s, A, MATCH)).toThrow(/cover the room entry/); // still CLAIMING
+    expect(entryReserved(s, R2).state).toBe(s); // unknown reservation: ignored
+    s = entryReserved(s, R1).state;
+    expect(s.entry!.status).toBe('HELD');
+    expect(snapshotFor(s, A)).toBeDefined();
+    const started = start(entryCfg, s, A, MATCH);
+    expect(started.effects.some((e) => e.kind === 'ENTRY_RELEASE')).toBe(false);
+    const loaded = planLoaded(entryCfg, started.state, plan(), 0);
+    expect(loaded.state.entry!.status).toBe('COMMITTED');
+    // leaving a started match forfeits but never refunds the room entry
+    expect(leave(entryCfg, loaded.state, B, 10).effects.some((e) => e.kind === 'ENTRY_RELEASE')).toBe(false);
+  });
+
+  it('a refused reservation reopens the entry and tells only the claimant', () => {
+    const s = claimEntry(lobby(), A, Q, R1).state;
+    const r = entryRejected(s, R1, 'INSUFFICIENT_PLAY_CREDIT', 'not enough');
+    expect(r.state.entry).toMatchObject({ status: 'OPEN', payerId: null, reservationId: null, round: 1 });
+    expect(r.out[0]).toMatchObject({ to: A, type: 'ERROR', payload: { code: 'INSUFFICIENT_PLAY_CREDIT' } });
+    expect(r.effects).toEqual([]);
+    expect(entryRejected(r.state, R1, 'X', 'late').state).toBe(r.state);
+  });
+
+  it('refunds when the payer leaves, the start fails or the room closes before the match starts', () => {
+    const held = entryReserved(claimEntry(lobby(), B, Q, R1).state, R1).state;
+    const left = leave(entryCfg, held, B, 10);
+    expect(left.effects).toContainEqual({ kind: 'ENTRY_RELEASE', userId: B, reservationId: R1, reason: 'PAYER_LEFT' });
+    expect(left.state.entry).toMatchObject({ status: 'OPEN', payerId: null });
+
+    const failed = planFailed(start(entryCfg, held, A, MATCH).state, 'no questions', 5);
+    expect(failed.state.phase).toBe('LOBBY');
+    expect(failed.effects).toContainEqual({
+      kind: 'ENTRY_RELEASE',
+      userId: B,
+      reservationId: R1,
+      reason: 'START_FAILED',
+    });
+    expect(() => start(entryCfg, failed.state, A, MATCH)).toThrow(/cover the room entry/); // a new payer is needed
+
+    const expired = tick(entryCfg, held, entryCfg.room.lobbyTtlMs);
+    expect(expired.state.phase).toBe('FINISHED');
+    expect(expired.effects).toContainEqual({
+      kind: 'ENTRY_RELEASE',
+      userId: B,
+      reservationId: R1,
+      reason: 'ROOM_EXPIRED',
+    });
+
+    // a claim still in flight is released too (the API answers NOT_CHARGED if the reservation never landed)
+    const claiming = claimEntry(lobby(), A, Q, R2).state;
+    const closed = leave(entryCfg, leave(entryCfg, claiming, B, 1).state, A, 2);
+    expect(closed.state.phase).toBe('FINISHED');
+    expect(closed.effects.filter((e) => e.kind === 'ENTRY_RELEASE')).toEqual([
+      { kind: 'ENTRY_RELEASE', userId: A, reservationId: R2, reason: 'PAYER_LEFT' },
+    ]);
+    expect(entryReserved(closed.state, R2).state).toBe(closed.state); // late success after release: ignored
+  });
+
+  it('refunds when a payer disconnects past the lobby grace, and when the match never starts', () => {
+    const held = entryReserved(claimEntry(lobby(), B, Q, R1).state, R1).state;
+    const gone = disconnect(held, B, 100).state;
+    const r = tick(entryCfg, gone, 100 + entryCfg.room.reconnectGraceMs);
+    expect(r.effects).toContainEqual({ kind: 'ENTRY_RELEASE', userId: B, reservationId: R1, reason: 'PAYER_LEFT' });
+
+    const waiting = start(entryCfg, held, A, MATCH).state;
+    const abandoned = leave(entryCfg, waiting, B, 50);
+    expect(abandoned.state.endStatus).toBe('NO_CONTEST');
+    expect(abandoned.effects).toContainEqual({
+      kind: 'ENTRY_RELEASE',
+      userId: B,
+      reservationId: R1,
+      reason: 'START_FAILED',
+    });
   });
 });

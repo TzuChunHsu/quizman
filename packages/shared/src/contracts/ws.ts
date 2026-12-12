@@ -21,6 +21,8 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
   env('JOIN', z.strictObject({})),
   env('READY', z.strictObject({ ready: z.boolean() })),
   env('START', z.strictObject({})),
+  // friend rooms with the shared entry: the sender consents to cover one entry for the whole room (Owner policy P3)
+  env('ENTRY_CLAIM', z.strictObject({ quoteId: z.string().uuid(), consent: z.literal(true) })),
   env(
     'ANSWER',
     z.discriminatedUnion('answerMode', [

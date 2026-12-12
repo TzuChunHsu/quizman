@@ -728,7 +728,9 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
     }[]
   >`
     SELECT * FROM economy.entry_quotes WHERE quote_id = ${quoteId} FOR UPDATE`;
-  if (!q || q.user_id !== userId) throw new ApiError('NOT_FOUND', 'quote not found');
+  // friend-room entry quotes (mode FRIEND_ROOM) share the table but can never start a solo run
+  if (!q || q.user_id !== userId || (q.mode !== 'CLASSIC' && q.mode !== 'TOPIC'))
+    throw new ApiError('NOT_FOUND', 'quote not found');
   if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
   if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
   if (q.config_hash !== active.configHash || q.release_id !== active.releaseId)

@@ -9,8 +9,14 @@ const B = '00000000-0000-4000-8000-00000000000b';
 const ROOM = '00000000-0000-4000-8000-00000000000c';
 const LOCK = '00000000-0000-4000-8000-00000000000d';
 
-function roomHarness() {
-  const cfg = DEFAULT_CONFIG;
+type EntryReply = (path: string, body: Record<string, unknown>) => Response;
+
+function roomHarness(opts: { sharedEntry?: boolean } = {}) {
+  const cfg = opts.sharedEntry
+    ? { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, roomSharedEntry: true } }
+    : DEFAULT_CONFIG;
+  const entryCalls: { path: string; body: Record<string, unknown> }[] = [];
+  let entryReply: EntryReply = () => Response.json({ data: { ok: true } });
   const now = Date.now();
   const lobby = createRoomState({
     roomId: ROOM,
@@ -91,6 +97,11 @@ function roomHarness() {
       async fetch(req: Request) {
         const { pathname } = new URL(req.url);
         if (pathname.startsWith('/internal/configs/')) return Response.json({ data: { config: cfg } });
+        if (pathname.startsWith('/internal/room-entries/')) {
+          const body = (await req.json()) as Record<string, unknown>;
+          entryCalls.push({ path: pathname, body });
+          return entryReply(pathname, body);
+        }
         if (pathname === '/internal/activity-locks/transitions') effects.push(await req.json());
         else if (pathname === `/internal/rooms/${ROOM}/status`) statuses.push(await req.json());
         else throw new Error(`unexpected API call ${pathname}`);
@@ -120,6 +131,10 @@ function roomHarness() {
     },
     bridgeOnline: (online: boolean) => {
       bridgeOnline = online;
+    },
+    entryCalls,
+    entryReply: (fn: EntryReply) => {
+      entryReply = fn;
     },
   };
 }
@@ -275,5 +290,62 @@ describe('durable room transitions', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('friend room shared entry', () => {
+  const QUOTE = '00000000-0000-4000-8000-0000000000e1';
+  const claim = JSON.stringify({
+    v: 1,
+    type: 'ENTRY_CLAIM',
+    requestId: 'entry-claim-1',
+    payload: { quoteId: QUOTE, consent: true },
+  });
+  const leaveMsg = JSON.stringify({ v: 1, type: 'LEAVE', requestId: 'leave-req-1', payload: {} });
+
+  it('refuses a claim without explicit consent', async () => {
+    const c = roomHarness({ sharedEntry: true });
+    const bad = JSON.stringify({ v: 1, type: 'ENTRY_CLAIM', requestId: 'entry-claim-2', payload: { quoteId: QUOTE } });
+    await c.object().webSocketMessage(c.current, bad);
+    expect(c.entryCalls).toEqual([]);
+    expect(c.state().entry!.status).toBe('OPEN');
+  });
+
+  it('reserves with a DO-generated id, retries the same id after an outage, then releases when the payer leaves', async () => {
+    const c = roomHarness({ sharedEntry: true });
+    const room = c.object();
+    c.entryReply(() => Response.json({}, { status: 503 }));
+    await room.webSocketMessage(c.current, claim);
+    expect(c.state().entry!.status).toBe('CLAIMING');
+    expect(c.stored()).toMatchObject({ entryOutbox: [{ kind: 'ENTRY_RESERVE', userId: B, quoteId: QUOTE }] });
+    expect(c.alarm()).not.toBeNull();
+    const reservationId = c.entryCalls[0]!.body.reservationId;
+    expect(c.entryCalls[0]).toEqual({
+      path: '/internal/room-entries/reserve',
+      body: { roomId: ROOM, userId: B, quoteId: QUOTE, reservationId },
+    });
+
+    c.entryReply(() => Response.json({ data: { ok: true } }));
+    await c.object().alarm(); // after hibernation
+    expect(c.entryCalls[1]!.body.reservationId).toBe(reservationId); // a replay, never a second charge
+    expect(c.state().entry!.status).toBe('HELD');
+    expect(c.stored()).toMatchObject({ entryOutbox: [] });
+
+    await c.object().webSocketMessage(c.current, leaveMsg);
+    expect(c.entryCalls[2]).toEqual({
+      path: '/internal/room-entries/release',
+      body: { userId: B, reservationId, reason: 'PAYER_LEFT' },
+    });
+    expect(c.state().entry).toMatchObject({ status: 'OPEN', payerId: null });
+  });
+
+  it('a refused reservation reopens the entry and reports the reason to the claimant', async () => {
+    const c = roomHarness({ sharedEntry: true });
+    c.entryReply(() =>
+      Response.json({ error: { code: 'INSUFFICIENT_PLAY_CREDIT', message: 'not enough' } }, { status: 409 }),
+    );
+    await c.object().webSocketMessage(c.current, claim);
+    expect(c.state().entry).toMatchObject({ status: 'OPEN', payerId: null });
+    expect(c.stored()).toMatchObject({ entryOutbox: [] });
   });
 });

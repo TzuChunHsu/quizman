@@ -46,6 +46,7 @@ import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matc
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
+import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
 import { settleMatch } from '../services/settlement';
 
 const CMS_PREFIXES = [
@@ -521,6 +522,30 @@ export function internalRoutes() {
       }
     });
     return ok(c, { ok: true });
+  });
+
+  // friend-room shared entry (Owner policy P3): the room takes and returns one player's entry for the whole room
+  r.post('/room-entries/reserve', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ roomId: uuid, userId: uuid, quoteId: uuid, reservationId: uuid }));
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    return ok(c, await d.sql.begin((tx) => reserveRoomEntry(tx, active, req, now)));
+  });
+
+  r.post('/room-entries/release', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.strictObject({
+        userId: uuid,
+        reservationId: uuid,
+        reason: z.enum(['CANCELLED', 'PAYER_LEFT', 'START_FAILED', 'ROOM_EXPIRED']),
+      }),
+    );
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    return ok(c, await d.sql.begin((tx) => releaseRoomEntry(tx, active, req, now)));
   });
 
   r.post('/rooms/:roomId/status', async (c) => {

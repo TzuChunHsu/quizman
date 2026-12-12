@@ -465,6 +465,10 @@ export const FlagsSchema = z.strictObject({
   weeklySupply: z.boolean(),
   /** 今日進度 1/3/5 plays (2026Q4). */
   dailyPlays: z.boolean(),
+  /** Friend rooms need one player to pay one Topic Challenge entry before start (Owner policy P3). */
+  roomSharedEntry: z.boolean(),
+  /** Category Survival (逛三園) friend-room mode (Owner policy P4). */
+  categorySurvival: z.boolean(),
   /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
   customRedeem: z.literal(false),
 });
@@ -739,6 +743,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     starterPack: true,
     weeklySupply: true,
     dailyPlays: true,
+    roomSharedEntry: false,
+    categorySurvival: false,
     customRedeem: false,
   },
   resources: {
