@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 1,
+  "id": "flowers",
+  "nameZhTW": "花卉",
+  "nameEn": "Flowers",
+  "boundaryZhTW": "以觀賞花朵聞名的植物通稱或常見品種名。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：農業部花卉產業資料"
+    },
+    {
+      "text": "待查證：教育部《重編國語辭典修訂本》"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "flowers.0001",
+      "canonical": "玫瑰",
+      "synonyms": ["玫瑰花"],
+      "aliases": ["rose"]
+    },
+    {
+      "id": "flowers.0002",
+      "canonical": "百合",
+      "synonyms": ["百合花"],
+      "aliases": ["lily"]
+    },
+    {
+      "id": "flowers.0003",
+      "canonical": "鬱金香",
+      "aliases": ["tulip"],
+      "variants": ["郁金香"]
+    },
+    {
+      "id": "flowers.0004",
+      "canonical": "向日葵",
+      "synonyms": ["太陽花"],
+      "aliases": ["sunflower"],
+      "variants": ["太阳花"]
+    },
+    {
+      "id": "flowers.0005",
+      "canonical": "康乃馨",
+      "synonyms": ["香石竹"],
+      "aliases": ["carnation"]
+    },
+    {
+      "id": "flowers.0006",
+      "canonical": "菊花",
+      "synonyms": ["菊"],
+      "aliases": ["chrysanthemum"]
+    },
+    {
+      "id": "flowers.0007",
+      "canonical": "梅花",
+      "aliases": ["plum blossom"]
+    },
+    {
+      "id": "flowers.0008",
+      "canonical": "櫻花",
+      "aliases": ["cherry blossom"],
+      "variants": ["樱花"]
+    },
+    {
+      "id": "flowers.0009",
+      "canonical": "桃花",
+      "aliases": ["peach blossom"]
+    },
+    {
+      "id": "flowers.0010",
+      "canonical": "杜鵑花",
+      "synonyms": ["杜鵑"],
+      "aliases": ["azalea"],
+      "variants": ["杜鹃花", "杜鹃"]
+    },
+    {
+      "id": "flowers.0011",
+      "canonical": "茉莉花",
+      "synonyms": ["茉莉"],
+      "aliases": ["jasmine"]
+    },
+    {
+      "id": "flowers.0012",
+      "canonical": "桂花",
+      "aliases": ["osmanthus"]
+    },
+    {
+      "id": "flowers.0013",
+      "canonical": "蘭花",
+      "synonyms": ["蘭"],
+      "aliases": ["orchid"],
+      "variants": ["兰花", "兰"]
+    },
+    {
+      "id": "flowers.0014",
+      "canonical": "蝴蝶蘭",
+      "aliases": ["phalaenopsis"],
+      "variants": ["蝴蝶兰"]
+    },
+    {
+      "id": "flowers.0015",
+      "canonical": "牡丹",
+      "aliases": ["peony"]
+    },
+    {
+      "id": "flowers.0016",
+      "canonical": "芍藥",
+      "aliases": ["chinese peony"],
+      "variants": ["芍药"]
+    },
+    {
+      "id": "flowers.0017",
+      "canonical": "荷花",
+      "synonyms": ["蓮花"],
+      "aliases": ["lotus"],
+      "variants": ["莲花"]
+    },
+    {
+      "id": "flowers.0018",
+      "canonical": "睡蓮",
+      "aliases": ["water lily"],
+      "variants": ["睡莲"]
+    },
+    {
+      "id": "flowers.0019",
+      "canonical": "油桐花",
+      "synonyms": ["桐花"],
+      "aliases": ["tung blossom"]
+    },
+    {
+      "id": "flowers.0020",
+      "canonical": "繡球花",
+      "synonyms": ["紫陽花"],
+      "aliases": ["hydrangea"],
+      "variants": ["绣球花", "紫阳花"]
+    },
+    {
+      "id": "flowers.0021",
+      "canonical": "薰衣草",
+      "aliases": ["lavender"]
+    },
+    {
+      "id": "flowers.0022",
+      "canonical": "滿天星",
+      "aliases": ["baby's breath"],
+      "variants": ["满天星"]
+    },
+    {
+      "id": "flowers.0023",
+      "canonical": "海芋",
+      "aliases": ["calla lily"]
+    },
+    {
+      "id": "flowers.0024",
+      "canonical": "水仙",
+      "synonyms": ["水仙花"],
+      "aliases": ["narcissus", "daffodil"]
+    },
+    {
+      "id": "flowers.0025",
+      "canonical": "風信子",
+      "aliases": ["hyacinth"],
+      "variants": ["风信子"]
+    },
+    {
+      "id": "flowers.0026",
+      "canonical": "鳶尾花",
+      "synonyms": ["鳶尾"],
+      "aliases": ["iris"],
+      "variants": ["鸢尾花", "鸢尾"]
+    },
+    {
+      "id": "flowers.0027",
+      "canonical": "紫羅蘭",
+      "aliases": ["violet"],
+      "variants": ["紫罗兰"]
+    },
+    {
+      "id": "flowers.0028",
+      "canonical": "三色堇",
+      "aliases": ["pansy"]
+    },
+    {
+      "id": "flowers.0029",
+      "canonical": "雛菊",
+      "aliases": ["daisy"],
+      "variants": ["雏菊"]
+    },
+    {
+      "id": "flowers.0030",
+      "canonical": "波斯菊",
+      "synonyms": ["大波斯菊"],
+      "aliases": ["cosmos"]
+    },
+    {
+      "id": "flowers.0031",
+      "canonical": "大理花",
+      "aliases": ["dahlia"]
+    },
+    {
+      "id": "flowers.0032",
+      "canonical": "牽牛花",
+      "synonyms": ["喇叭花"],
+      "aliases": ["morning glory"],
+      "variants": ["牵牛花"]
+    },
+    {
+      "id": "flowers.0033",
+      "canonical": "扶桑花",
+      "synonyms": ["朱槿"],
+      "aliases": ["hibiscus"]
+    },
+    {
+      "id": "flowers.0034",
+      "canonical": "九重葛",
+      "synonyms": ["三角梅"],
+      "aliases": ["bougainvillea"]
+    },
+    {
+      "id": "flowers.0035",
+      "canonical": "曇花",
+      "aliases": ["night-blooming cereus"],
+      "variants": ["昙花"]
+    },
+    {
+      "id": "flowers.0036",
+      "canonical": "蒲公英",
+      "aliases": ["dandelion"]
+    },
+    {
+      "id": "flowers.0037",
+      "canonical": "仙客來",
+      "aliases": ["cyclamen"],
+      "variants": ["仙客来"]
+    },
+    {
+      "id": "flowers.0038",
+      "canonical": "聖誕紅",
+      "synonyms": ["一品紅"],
+      "aliases": ["poinsettia"],
+      "variants": ["圣诞红", "一品红"]
+    },
+    {
+      "id": "flowers.0039",
+      "canonical": "金盞花",
+      "aliases": ["marigold"],
+      "variants": ["金盏花"]
+    },
+    {
+      "id": "flowers.0040",
+      "canonical": "萬壽菊",
+      "variants": ["万寿菊"]
+    },
+    {
+      "id": "flowers.0041",
+      "canonical": "鳳仙花",
+      "aliases": ["balsam"],
+      "variants": ["凤仙花"]
+    },
+    {
+      "id": "flowers.0042",
+      "canonical": "山茶花",
+      "synonyms": ["茶花"],
+      "aliases": ["camellia"]
+    },
+    {
+      "id": "flowers.0043",
+      "canonical": "梔子花",
+      "synonyms": ["梔子"],
+      "aliases": ["gardenia"],
+      "variants": ["栀子花", "栀子"]
+    },
+    {
+      "id": "flowers.0044",
+      "canonical": "夜來香",
+      "variants": ["夜来香"]
+    },
+    {
+      "id": "flowers.0045",
+      "canonical": "玉蘭花",
+      "synonyms": ["白玉蘭"],
+      "aliases": ["magnolia"],
+      "variants": ["玉兰花", "白玉兰"]
+    },
+    {
+      "id": "flowers.0046",
+      "canonical": "木棉花",
+      "synonyms": ["木棉"],
+      "aliases": ["kapok"]
+    },
+    {
+      "id": "flowers.0047",
+      "canonical": "阿勃勒",
+      "aliases": ["golden shower"]
+    },
+    {
+      "id": "flowers.0048",
+      "canonical": "鳳凰花",
+      "aliases": ["flame tree"],
+      "variants": ["凤凰花"]
+    },
+    {
+      "id": "flowers.0049",
+      "canonical": "紫藤",
+      "aliases": ["wisteria"]
+    },
+    {
+      "id": "flowers.0050",
+      "canonical": "金針花",
+      "synonyms": ["萱草"],
+      "aliases": ["daylily"],
+      "variants": ["金针花"]
+    },
+    {
+      "id": "flowers.0051",
+      "canonical": "罌粟花",
+      "synonyms": ["罌粟"],
+      "aliases": ["poppy"],
+      "variants": ["罂粟花", "罂粟"]
+    },
+    {
+      "id": "flowers.0052",
+      "canonical": "虞美人",
+      "aliases": ["corn poppy"]
+    },
+    {
+      "id": "flowers.0053",
+      "canonical": "石斛蘭",
+      "aliases": ["dendrobium"],
+      "variants": ["石斛兰"]
+    },
+    {
+      "id": "flowers.0054",
+      "canonical": "天堂鳥",
+      "synonyms": ["鶴望蘭"],
+      "aliases": ["bird of paradise"],
+      "variants": ["天堂鸟", "鹤望兰"]
+    },
+    {
+      "id": "flowers.0055",
+      "canonical": "非洲菊",
+      "synonyms": ["太陽菊"],
+      "aliases": ["gerbera"],
+      "variants": ["太阳菊"]
+    },
+    {
+      "id": "flowers.0056",
+      "canonical": "勿忘我",
+      "aliases": ["forget-me-not"]
+    },
+    {
+      "id": "flowers.0057",
+      "canonical": "油菜花",
+      "aliases": ["rapeseed flower"]
+    },
+    {
+      "id": "flowers.0058",
+      "canonical": "蕎麥花",
+      "aliases": ["buckwheat flower"],
+      "variants": ["荞麦花"]
+    },
+    {
+      "id": "flowers.0059",
+      "canonical": "野薑花",
+      "aliases": ["ginger lily"],
+      "variants": ["野姜花"]
+    },
+    {
+      "id": "flowers.0060",
+      "canonical": "繁星花",
+      "aliases": ["pentas"]
+    },
+    {
+      "id": "flowers.0061",
+      "canonical": "長春花",
+      "aliases": ["periwinkle"],
+      "variants": ["长春花"]
+    },
+    {
+      "id": "flowers.0062",
+      "canonical": "石竹",
+      "aliases": ["dianthus"]
+    },
+    {
+      "id": "flowers.0063",
+      "canonical": "洋桔梗",
+      "aliases": ["lisianthus"]
+    },
+    {
+      "id": "flowers.0064",
+      "canonical": "金魚草",
+      "aliases": ["snapdragon"],
+      "variants": ["金鱼草"]
+    },
+    {
+      "id": "flowers.0065",
+      "canonical": "劍蘭",
+      "aliases": ["gladiolus"],
+      "variants": ["剑兰"]
+    },
+    {
+      "id": "flowers.0066",
+      "canonical": "毛地黃",
+      "aliases": ["foxglove"],
+      "variants": ["毛地黄"]
+    },
+    {
+      "id": "flowers.0067",
+      "canonical": "鈴蘭",
+      "aliases": ["lily of the valley"],
+      "variants": ["铃兰"]
+    },
+    {
+      "id": "flowers.0068",
+      "canonical": "雞冠花",
+      "aliases": ["cockscomb"],
+      "variants": ["鸡冠花"]
+    },
+    {
+      "id": "flowers.0069",
+      "canonical": "千日紅",
+      "aliases": ["globe amaranth"],
+      "variants": ["千日红"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "草",
+      "reason": "不是花卉"
+    }
+  ],
+  "banned": []
+}

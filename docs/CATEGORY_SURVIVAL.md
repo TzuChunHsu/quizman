@@ -1,6 +1,6 @@
 # Category Survival (逛三園)
 
-Status: in development, behind `features.categorySurvival` (off). Owner policy P4 (docs/OWNER_DECISIONS.md) and the
+Status: in development, behind `flags.categorySurvival` (off, KI-CFG-13). Owner policy P4 (docs/OWNER_DECISIONS.md) and the
 Owner's 2026-12-12 spec, sections 23–26.
 
 This document grows with the feature. Section 1 (the answer-bank format) is fixed now so content can be drafted in
@@ -8,51 +8,32 @@ parallel; later sections describe the room flow, realtime protocol, data model a
 
 ## 1. Answer bank format
 
-One JSON file per category, `content/category-bank/categories/<categoryId>.json`, UTF-8, two-space indent. A complete
-example is `content/category-bank/example/fruits.json`. The TypeScript types and the validator live in
-`packages/game-engine/src/category-bank.ts`; validate with `pnpm cs:validate` (exit code 1 on any error).
+The format is defined in [content/category-bank/FORMAT.md](../content/category-bank/FORMAT.md): one JSON file per
+category under `content/category-bank/categories/<id>.json`, with accepted answers (canonical, synonyms, aliases,
+variants), confusables, banned values, provenance (`origin`, `sources`, `license`), human review state and the
+publication gate. The 40 launch categories (2,974 answers) are AI drafts: `origin: AI_DRAFT`, `review: UNREVIEWED`,
+`publishStatus: DRAFT`, `enabled: false`. Status and Owner steps: [QUESTION_BANK_STATUS.md](QUESTION_BANK_STATUS.md).
 
-| Field                         | Type                                                  | Rule                                                                                                                                              |
-| ----------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`               | number                                                | Always `1`.                                                                                                                                       |
-| `categoryId`                  | string                                                | Lower-case ASCII slug `^[a-z0-9][a-z0-9-]{0,47}$`; equals the file name.                                                                          |
-| `nameZh`, `nameEn`            | string                                                | Player-facing name (zh-TW) and English name.                                                                                                      |
-| `difficulty`                  | `easy` \| `medium` \| `hard`                          |                                                                                                                                                   |
-| `minAge`                      | 0 \| 7 \| 12 \| 15 \| 18                              | Lowest suitable player age.                                                                                                                       |
-| `status`                      | `AI_DRAFT` \| `IN_REVIEW` \| `APPROVED` \| `REJECTED` | AI output is always `AI_DRAFT`. Only `APPROVED` banks can be played.                                                                              |
-| `version`                     | integer ≥ 1                                           | Bump on every content change. A room pins the version it started with.                                                                            |
-| `source`                      | `{ kind, notes }`                                     | `kind` is `AI_DRAFT`, `HUMAN` or `MIXED`. Notes say how items were produced and checked.                                                          |
-| `reviewedBy`                  | string \| null                                        | A real reviewer only. Must be `null` for `AI_DRAFT`; required for `APPROVED`.                                                                     |
-| `coverAssetId`, `iconAssetId` | string                                                | Asset ids from the art catalog, e.g. `cs-cover-fruits`.                                                                                           |
-| `minPlayableAnswers`          | integer ≥ 20                                          | Below this the bank stays disabled.                                                                                                               |
-| `answers[]`                   | object                                                | See below.                                                                                                                                        |
-| `banned[]`                    | string[]                                              | Inputs never accepted in this category. Must not overlap an answer.                                                                               |
-| `disputed[]`                  | object                                                | `{ text, decision: ACCEPT \| REJECT, answerId?, reason }`. An `ACCEPT` must already be an alias of `answerId`; a `REJECT` must not be any answer. |
-
-Each answer:
-
-| Field       | Rule                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------ |
-| `id`        | Stable lower-case slug `^[a-z0-9][a-z0-9-]{0,63}$`, unique in the file, never reused for another item. |
-| `canonical` | zh-TW text shown to players once accepted.                                                             |
-| `aliases`   | Other accepted inputs: synonyms, regional names, simplified forms, English names, common variants.     |
-| `note`      | Optional reviewer note, never shown to players.                                                        |
+| Piece                                      | Where                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Authoring schema, capacity, gate, bundle   | `tools/question-bank/src/category-bank.ts`; run `pnpm cs:validate` (`--bundle <out.json>`) |
+| Runtime types, normalisation, index, judge | `packages/game-engine/src/category-bank.ts` (the tools re-export the same judge)           |
+| Capacity policy                            | `content/category-bank/capacity-policy.json`                                               |
 
 Judging rules (deterministic, server only):
 
-- Inputs are normalised with profile `category-v1`: NFKC, all whitespace removed, approved punctuation stripped,
-  Latin case folded, approved Taiwan variant characters mapped (same pipeline as typed quiz answers).
-- After normalisation every canonical and alias text must map to exactly one answer id. A collision is a validation
-  error, so synonyms can never count as two answers.
-- A submission is `VALID` if it maps to an unused id, `DUPLICATE` if the id was already used in this game, and
-  `INVALID` otherwise (`NOT_IN_CATEGORY`, `BANNED`, `EMPTY`, `MALFORMED`). There is no fuzzy, prefix or substring
-  matching and no live AI judgement.
+- A submission is normalised with the category's matcher `profile` (`default-v1` today, the same pipeline as typed
+  quiz answers: NFKC, whitespace and approved punctuation handling, Latin case folding, approved Taiwan variant map).
+- Every accepted value maps to exactly one answer id; collisions are a validation error and `buildCategoryIndex`
+  refuses an ambiguous bank, so 番茄 and 西紅柿 count as one answer.
+- Result: `VALID` (unused id), `DUPLICATE` (id already used in this game) or `INVALID` with reason
+  `NOT_IN_CATEGORY`, `CONFUSABLE`, `BANNED`, `EMPTY` or `MALFORMED`. No fuzzy, prefix or substring matching and no
+  live AI judgement. A rejection never resets the turn timer.
 - Input limits are the shared typed-answer limits (64 scalars, 256 bytes; control and invisible characters rejected).
-- The bank and unused answers are never sent to clients. Clients receive only the canonical text of accepted answers.
-
-Content guidance for drafters:
-
-- Prefer items most Taiwanese players would know; avoid brand names unless the category is about brands.
-- List simplified-character forms and common English names as aliases so they map to the same id.
-- Put plausible-but-wrong items (e.g. 番茄 in fruits) in `disputed` with a written decision.
-- Leave `reviewedBy` null and `status` `AI_DRAFT`. Never mark AI content as reviewed.
+- The bank and unused answers are never sent to clients. Clients receive only the canonical text of accepted answers,
+  and banned text is never echoed to other players.
+- A room can use a category only when `bankPlayable` passes: `PUBLISHED`, `enabled`, `origin: HUMAN` with a named
+  reviewer, not test data, and enough answers for every player to answer the minimum number of turns. AI drafts can
+  never be played until a person has reviewed and taken over the list.
+- Cover and icon art ids follow `cs-cover-<id>` / `cs-icon-<id>` (art from the launch art workstream); a missing id
+  falls back to `cs-cover-default`.

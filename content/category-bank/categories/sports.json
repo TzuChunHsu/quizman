@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 1,
+  "id": "sports",
+  "nameZhTW": "運動",
+  "nameEn": "Sports",
+  "boundaryZhTW": "體育運動項目（球類、田徑、水上、冬季、武術、極限運動等）；不含電子遊戲（電競另議）與一般動作。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：國際奧會運動項目"
+    },
+    {
+      "text": "待查證：教育部體育署運動分類"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "sports.0001",
+      "canonical": "籃球",
+      "aliases": ["basketball"],
+      "variants": ["篮球"]
+    },
+    {
+      "id": "sports.0002",
+      "canonical": "棒球",
+      "aliases": ["baseball"]
+    },
+    {
+      "id": "sports.0003",
+      "canonical": "壘球",
+      "aliases": ["softball"],
+      "variants": ["垒球"]
+    },
+    {
+      "id": "sports.0004",
+      "canonical": "足球",
+      "aliases": ["soccer", "football"]
+    },
+    {
+      "id": "sports.0005",
+      "canonical": "排球",
+      "aliases": ["volleyball"]
+    },
+    {
+      "id": "sports.0006",
+      "canonical": "沙灘排球",
+      "aliases": ["beach volleyball"],
+      "variants": ["沙滩排球"]
+    },
+    {
+      "id": "sports.0007",
+      "canonical": "羽毛球",
+      "aliases": ["badminton"]
+    },
+    {
+      "id": "sports.0008",
+      "canonical": "桌球",
+      "synonyms": ["乒乓球"],
+      "aliases": ["table tennis", "ping pong"]
+    },
+    {
+      "id": "sports.0009",
+      "canonical": "網球",
+      "aliases": ["tennis"],
+      "variants": ["网球"]
+    },
+    {
+      "id": "sports.0010",
+      "canonical": "高爾夫球",
+      "synonyms": ["高爾夫"],
+      "aliases": ["golf"],
+      "variants": ["高尔夫球", "高尔夫"]
+    },
+    {
+      "id": "sports.0011",
+      "canonical": "保齡球",
+      "aliases": ["bowling"],
+      "variants": ["保龄球"]
+    },
+    {
+      "id": "sports.0012",
+      "canonical": "撞球",
+      "aliases": ["billiards"]
+    },
+    {
+      "id": "sports.0013",
+      "canonical": "美式足球",
+      "aliases": ["american football"]
+    },
+    {
+      "id": "sports.0014",
+      "canonical": "橄欖球",
+      "aliases": ["rugby"],
+      "variants": ["橄榄球"]
+    },
+    {
+      "id": "sports.0015",
+      "canonical": "手球",
+      "aliases": ["handball"]
+    },
+    {
+      "id": "sports.0016",
+      "canonical": "曲棍球",
+      "aliases": ["hockey"]
+    },
+    {
+      "id": "sports.0017",
+      "canonical": "冰上曲棍球",
+      "synonyms": ["冰球"],
+      "aliases": ["ice hockey"]
+    },
+    {
+      "id": "sports.0018",
+      "canonical": "板球",
+      "aliases": ["cricket"]
+    },
+    {
+      "id": "sports.0019",
+      "canonical": "水球",
+      "aliases": ["water polo"]
+    },
+    {
+      "id": "sports.0020",
+      "canonical": "躲避球",
+      "aliases": ["dodgeball"]
+    },
+    {
+      "id": "sports.0021",
+      "canonical": "壁球",
+      "aliases": ["squash"]
+    },
+    {
+      "id": "sports.0022",
+      "canonical": "匹克球",
+      "aliases": ["pickleball"]
+    },
+    {
+      "id": "sports.0023",
+      "canonical": "槌球",
+      "aliases": ["croquet"]
+    },
+    {
+      "id": "sports.0024",
+      "canonical": "樂樂棒球",
+      "variants": ["乐乐棒球"]
+    },
+    {
+      "id": "sports.0025",
+      "canonical": "跑步",
+      "synonyms": ["慢跑"],
+      "aliases": ["running"]
+    },
+    {
+      "id": "sports.0026",
+      "canonical": "馬拉松",
+      "aliases": ["marathon"],
+      "variants": ["马拉松"]
+    },
+    {
+      "id": "sports.0027",
+      "canonical": "田徑",
+      "aliases": ["track and field"],
+      "variants": ["田径"]
+    },
+    {
+      "id": "sports.0028",
+      "canonical": "跳高",
+      "aliases": ["high jump"]
+    },
+    {
+      "id": "sports.0029",
+      "canonical": "跳遠",
+      "aliases": ["long jump"],
+      "variants": ["跳远"]
+    },
+    {
+      "id": "sports.0030",
+      "canonical": "撐竿跳",
+      "aliases": ["pole vault"],
+      "variants": ["撑竿跳"]
+    },
+    {
+      "id": "sports.0031",
+      "canonical": "鉛球",
+      "aliases": ["shot put"],
+      "variants": ["铅球"]
+    },
+    {
+      "id": "sports.0032",
+      "canonical": "標槍",
+      "aliases": ["javelin"],
+      "variants": ["标枪"]
+    },
+    {
+      "id": "sports.0033",
+      "canonical": "鐵餅",
+      "aliases": ["discus"],
+      "variants": ["铁饼"]
+    },
+    {
+      "id": "sports.0034",
+      "canonical": "鏈球",
+      "aliases": ["hammer throw"],
+      "variants": ["链球"]
+    },
+    {
+      "id": "sports.0035",
+      "canonical": "競走",
+      "aliases": ["race walking"],
+      "variants": ["竞走"]
+    },
+    {
+      "id": "sports.0036",
+      "canonical": "游泳",
+      "aliases": ["swimming"]
+    },
+    {
+      "id": "sports.0037",
+      "canonical": "跳水",
+      "aliases": ["diving"]
+    },
+    {
+      "id": "sports.0038",
+      "canonical": "衝浪",
+      "aliases": ["surfing"],
+      "variants": ["冲浪"]
+    },
+    {
+      "id": "sports.0039",
+      "canonical": "划船",
+      "synonyms": ["划槳"],
+      "aliases": ["rowing"],
+      "variants": ["划桨"]
+    },
+    {
+      "id": "sports.0040",
+      "canonical": "獨木舟",
+      "aliases": ["canoeing"],
+      "variants": ["独木舟"]
+    },
+    {
+      "id": "sports.0041",
+      "canonical": "帆船",
+      "aliases": ["sailing"]
+    },
+    {
+      "id": "sports.0042",
+      "canonical": "潛水",
+      "aliases": ["scuba diving"],
+      "variants": ["潜水"]
+    },
+    {
+      "id": "sports.0043",
+      "canonical": "滑雪",
+      "aliases": ["skiing"]
+    },
+    {
+      "id": "sports.0044",
+      "canonical": "滑冰",
+      "synonyms": ["溜冰"],
+      "aliases": ["skating"]
+    },
+    {
+      "id": "sports.0045",
+      "canonical": "花式滑冰",
+      "aliases": ["figure skating"]
+    },
+    {
+      "id": "sports.0046",
+      "canonical": "雪板",
+      "synonyms": ["單板滑雪"],
+      "aliases": ["snowboarding"],
+      "variants": ["单板滑雪"]
+    },
+    {
+      "id": "sports.0047",
+      "canonical": "冰壺",
+      "aliases": ["curling"],
+      "variants": ["冰壶"]
+    },
+    {
+      "id": "sports.0048",
+      "canonical": "體操",
+      "aliases": ["gymnastics"],
+      "variants": ["体操"]
+    },
+    {
+      "id": "sports.0049",
+      "canonical": "韻律體操",
+      "aliases": ["rhythmic gymnastics"],
+      "variants": ["韵律体操"]
+    },
+    {
+      "id": "sports.0050",
+      "canonical": "舉重",
+      "aliases": ["weightlifting"],
+      "variants": ["举重"]
+    },
+    {
+      "id": "sports.0051",
+      "canonical": "拳擊",
+      "aliases": ["boxing"],
+      "variants": ["拳击"]
+    },
+    {
+      "id": "sports.0052",
+      "canonical": "摔角",
+      "synonyms": ["摔跤"],
+      "aliases": ["wrestling"]
+    },
+    {
+      "id": "sports.0053",
+      "canonical": "柔道",
+      "aliases": ["judo"]
+    },
+    {
+      "id": "sports.0054",
+      "canonical": "跆拳道",
+      "aliases": ["taekwondo"]
+    },
+    {
+      "id": "sports.0055",
+      "canonical": "空手道",
+      "aliases": ["karate"]
+    },
+    {
+      "id": "sports.0056",
+      "canonical": "擊劍",
+      "aliases": ["fencing"],
+      "variants": ["击剑"]
+    },
+    {
+      "id": "sports.0057",
+      "canonical": "射箭",
+      "aliases": ["archery"]
+    },
+    {
+      "id": "sports.0058",
+      "canonical": "射擊",
+      "aliases": ["shooting"],
+      "variants": ["射击"]
+    },
+    {
+      "id": "sports.0059",
+      "canonical": "自行車",
+      "synonyms": ["單車"],
+      "aliases": ["cycling"],
+      "variants": ["自行车", "单车"]
+    },
+    {
+      "id": "sports.0060",
+      "canonical": "鐵人三項",
+      "aliases": ["triathlon"],
+      "variants": ["铁人三项"]
+    },
+    {
+      "id": "sports.0061",
+      "canonical": "攀岩",
+      "aliases": ["rock climbing"]
+    },
+    {
+      "id": "sports.0062",
+      "canonical": "滑板",
+      "aliases": ["skateboarding"]
+    },
+    {
+      "id": "sports.0063",
+      "canonical": "騎馬",
+      "synonyms": ["馬術"],
+      "aliases": ["equestrian"],
+      "variants": ["骑马", "马术"]
+    },
+    {
+      "id": "sports.0064",
+      "canonical": "瑜珈",
+      "synonyms": ["瑜伽"],
+      "aliases": ["yoga"]
+    },
+    {
+      "id": "sports.0065",
+      "canonical": "太極拳",
+      "aliases": ["tai chi"],
+      "variants": ["太极拳"]
+    },
+    {
+      "id": "sports.0066",
+      "canonical": "登山",
+      "aliases": ["hiking", "mountaineering"]
+    },
+    {
+      "id": "sports.0067",
+      "canonical": "跳繩",
+      "aliases": ["jump rope"],
+      "variants": ["跳绳"]
+    },
+    {
+      "id": "sports.0068",
+      "canonical": "飛盤",
+      "aliases": ["frisbee", "ultimate"],
+      "variants": ["飞盘"]
+    },
+    {
+      "id": "sports.0069",
+      "canonical": "龍舟",
+      "synonyms": ["划龍舟"],
+      "aliases": ["dragon boat"],
+      "variants": ["龙舟", "划龙舟"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "電競",
+      "reason": "是否列為運動需營運決定"
+    }
+  ],
+  "banned": []
+}

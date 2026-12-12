@@ -1,0 +1,582 @@
+[
+  {
+    "key": "ai-tech-001",
+    "factFamily": "tech-www",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "全球資訊網的英文縮寫是什麼？",
+    "explanation": "WWW 是 World Wide Web 的縮寫。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：W3C"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["WWW", "HTTP", "URL", "HTML"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "WWW",
+      "aliases": [],
+      "negatives": ["HTTP", "URL", "HTML"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-002",
+    "factFamily": "tech-cpu",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "電腦中負責運算與執行指令的核心元件通常簡稱為什麼？",
+    "explanation": "CPU 是中央處理器。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機概論"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["GPU", "RAM", "SSD", "CPU"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "CPU",
+      "aliases": ["中央處理器"],
+      "negatives": ["GPU", "RAM", "SSD"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-003",
+    "factFamily": "tech-ram",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "下列哪一種記憶體在斷電後資料會消失？",
+    "explanation": "RAM 是揮發性記憶體，斷電後資料會消失。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機概論"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["RAM", "SSD", "硬碟", "隨身碟"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "RAM",
+      "aliases": ["隨機存取記憶體"],
+      "negatives": ["SSD", "硬碟", "隨身碟"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-004",
+    "factFamily": "tech-www-inventor",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "發明全球資訊網的科學家是誰？",
+    "explanation": "提姆·柏納-李於 1989 年在 CERN 提出全球資訊網構想。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：W3C"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["比爾·蓋茲", "提姆·柏納-李", "史蒂夫·賈伯斯", "林納斯·托瓦茲"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "提姆·柏納-李",
+      "aliases": ["提姆柏納李", "Tim Berners-Lee"],
+      "negatives": ["比爾·蓋茲", "史蒂夫·賈伯斯", "林納斯·托瓦茲"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-005",
+    "factFamily": "tech-binary",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "二進位制中只使用哪兩個數字？",
+    "explanation": "二進位只使用 0 與 1。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機概論"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["0 和 1", "1 和 2", "0 和 9", "0 和 2"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "0 和 1",
+      "aliases": ["0與1", "0跟1"],
+      "negatives": ["1 和 2", "0 和 9", "0 和 2"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-006",
+    "factFamily": "tech-byte",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "一個位元組（Byte）等於幾個位元（bit）？",
+    "explanation": "1 Byte = 8 bits。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機概論"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["4", "8", "16", "2"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "8",
+      "aliases": ["8個", "八"],
+      "negatives": ["4", "16", "2"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-007",
+    "factFamily": "tech-kilobyte-binary",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "在二進位制單位中，1 KiB 等於多少位元組？",
+    "explanation": "KiB 是二進位單位，等於 1024 位元組；KB 依 SI 為 1000。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：IEC 單位標準"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["1000", "512", "1024", "2048"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "1024",
+      "aliases": [],
+      "negatives": ["1000", "512", "2048"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-008",
+    "factFamily": "tech-url-https",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "網址開頭的「https」中的「s」代表什麼？",
+    "explanation": "HTTPS 的 S 代表 Secure，即以 TLS 加密的 HTTP。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：IETF 標準"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["簡單", "伺服器", "安全", "速度"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "安全",
+      "aliases": ["secure", "加密"],
+      "negatives": ["簡單", "伺服器", "速度"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-009",
+    "factFamily": "tech-wifi",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "無線區域網路最常見的俗稱是什麼？",
+    "explanation": "Wi-Fi 是無線區域網路的常見稱呼。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：Wi-Fi Alliance"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["藍牙", "NFC", "4G", "Wi-Fi"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "Wi-Fi",
+      "aliases": ["wifi", "無線網路"],
+      "negatives": ["藍牙", "NFC", "4G"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-010",
+    "factFamily": "tech-bluetooth-name",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "藍牙技術的名稱來自哪一位歷史人物的綽號？",
+    "explanation": "藍牙之名來自 10 世紀丹麥國王哈拉爾一世的綽號。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：Bluetooth SIG"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["丹麥國王", "英國女王", "維京海盜", "瑞典發明家"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "丹麥國王",
+      "aliases": ["哈拉爾一世", "藍牙王"],
+      "negatives": ["英國女王", "維京海盜", "瑞典發明家"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-011",
+    "factFamily": "tech-first-programmer",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "常被稱為世界上第一位程式設計師的是誰？",
+    "explanation": "愛達·勒芙蕾絲為分析機寫下被視為最早的演算法。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機史"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["葛麗絲·霍普", "艾倫·圖靈", "愛達·勒芙蕾絲", "約翰·馮紐曼"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "愛達·勒芙蕾絲",
+      "aliases": ["愛達", "Ada Lovelace"],
+      "negatives": ["葛麗絲·霍普", "艾倫·圖靈", "約翰·馮紐曼"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-012",
+    "factFamily": "tech-turing-test",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "用來判斷機器是否能表現出與人類無法區分之智慧的測試叫什麼？",
+    "explanation": "圖靈測試由艾倫·圖靈於 1950 年提出。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機史"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["圖靈測試", "摩爾測試", "馮紐曼測試", "巴貝奇測試"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "圖靈測試",
+      "aliases": ["圖靈試驗"],
+      "negatives": ["摩爾測試", "馮紐曼測試", "巴貝奇測試"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-013",
+    "factFamily": "tech-moores-law",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "「積體電路上的電晶體數量約每兩年倍增」被稱為什麼定律？",
+    "explanation": "摩爾定律由英特爾共同創辦人高登·摩爾提出。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機史"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["牛頓定律", "墨菲定律", "梅特卡夫定律", "摩爾定律"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "摩爾定律",
+      "aliases": [],
+      "negatives": ["牛頓定律", "墨菲定律", "梅特卡夫定律"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-014",
+    "factFamily": "tech-qr",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "可用手機鏡頭掃描、由黑白方格組成的二維條碼叫什麼？",
+    "explanation": "QR Code 由日本電裝公司於 1994 年發明。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般科技資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["QR Code", "條碼", "NFC", "RFID"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "QR Code",
+      "aliases": ["QR碼"],
+      "negatives": ["條碼", "NFC", "RFID"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-015",
+    "factFamily": "tech-http-404",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "網頁出現 HTTP 狀態碼「404」代表什麼？",
+    "explanation": "404 表示伺服器找不到請求的資源。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：IETF HTTP 標準"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["伺服器錯誤", "找不到頁面", "沒有權限", "重新導向"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "找不到頁面",
+      "aliases": ["找不到", "not found"],
+      "negatives": ["伺服器錯誤", "沒有權限", "重新導向"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-016",
+    "factFamily": "tech-open-source-linux",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "Linux 作業系統核心最初是由誰開發的？",
+    "explanation": "Linux 核心由林納斯·托瓦茲於 1991 年發表。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：Linux Foundation"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["比爾·蓋茲", "史蒂夫·沃茲尼克", "理查·斯托曼", "林納斯·托瓦茲"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "林納斯·托瓦茲",
+      "aliases": ["托瓦茲", "Linus Torvalds"],
+      "negatives": ["比爾·蓋茲", "史蒂夫·沃茲尼克", "理查·斯托曼"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-017",
+    "factFamily": "tech-ascii-bits",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "標準 ASCII 碼使用幾個位元表示一個字元？",
+    "explanation": "標準 ASCII 為 7 位元編碼，共 128 個字元。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般計算機概論"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["8 個", "7 個", "16 個", "4 個"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "7 個",
+      "aliases": ["7", "七個", "七"],
+      "negatives": ["8 個", "16 個", "4 個"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-018",
+    "factFamily": "tech-gps",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "NORMAL",
+    "prompt": "GPS 是一種什麼系統？",
+    "explanation": "GPS 全名為全球定位系統，依靠衛星訊號定位。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般科技資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["行動通訊系統", "雷達導航系統", "衛星定位系統", "氣象觀測系統"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "衛星定位系統",
+      "aliases": ["全球定位系統"],
+      "negatives": ["行動通訊系統", "雷達導航系統", "氣象觀測系統"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-019",
+    "factFamily": "tech-tsmc-founder",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "HARD",
+    "prompt": "台灣積體電路製造公司的創辦人是誰？",
+    "explanation": "台積電由張忠謀於 1987 年創辦。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：台積電官方網站"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["張忠謀", "施振榮", "郭台銘", "黃仁勳"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "張忠謀",
+      "aliases": ["Morris Chang"],
+      "negatives": ["施振榮", "郭台銘", "黃仁勳"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tech-020",
+    "factFamily": "tech-usb",
+    "category": "technology",
+    "topics": ["technology"],
+    "difficulty": "EASY",
+    "prompt": "電腦常見的連接埠「USB」中的「U」代表什麼？",
+    "explanation": "USB 為 Universal Serial Bus，通用序列匯流排。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：USB-IF"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["超級", "通用", "統一", "使用者"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "通用",
+      "aliases": ["Universal", "通用的"],
+      "negatives": ["超級", "統一", "使用者"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]

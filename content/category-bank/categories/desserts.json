@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "id": "desserts",
+  "nameZhTW": "甜點",
+  "nameEn": "Desserts",
+  "boundaryZhTW": "常見的中西式甜點、糕點與甜湯；不含品牌與冰品類（冰品另立類別，但霜淇淋等也可接受）。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：一般甜點分類參考"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "desserts.0001",
+      "canonical": "蛋糕",
+      "aliases": ["cake"]
+    },
+    {
+      "id": "desserts.0002",
+      "canonical": "起司蛋糕",
+      "synonyms": ["乳酪蛋糕"],
+      "aliases": ["cheesecake"],
+      "variants": ["奶酪蛋糕"]
+    },
+    {
+      "id": "desserts.0003",
+      "canonical": "巧克力蛋糕",
+      "aliases": ["chocolate cake"]
+    },
+    {
+      "id": "desserts.0004",
+      "canonical": "戚風蛋糕",
+      "aliases": ["chiffon cake"],
+      "variants": ["戚风蛋糕"]
+    },
+    {
+      "id": "desserts.0005",
+      "canonical": "海綿蛋糕",
+      "aliases": ["sponge cake"],
+      "variants": ["海绵蛋糕"]
+    },
+    {
+      "id": "desserts.0006",
+      "canonical": "蜂蜜蛋糕",
+      "synonyms": ["長崎蛋糕", "卡斯特拉"],
+      "aliases": ["castella"],
+      "variants": ["长崎蛋糕"]
+    },
+    {
+      "id": "desserts.0007",
+      "canonical": "千層蛋糕",
+      "aliases": ["mille crepe"],
+      "variants": ["千层蛋糕"]
+    },
+    {
+      "id": "desserts.0008",
+      "canonical": "千層派",
+      "synonyms": ["拿破崙派"],
+      "aliases": ["mille-feuille"],
+      "variants": ["千层派", "拿破仑派"]
+    },
+    {
+      "id": "desserts.0009",
+      "canonical": "提拉米蘇",
+      "aliases": ["tiramisu"],
+      "variants": ["提拉米苏"]
+    },
+    {
+      "id": "desserts.0010",
+      "canonical": "黑森林蛋糕",
+      "aliases": ["black forest cake"]
+    },
+    {
+      "id": "desserts.0011",
+      "canonical": "瑞士捲",
+      "synonyms": ["蛋糕捲"],
+      "aliases": ["swiss roll"],
+      "variants": ["瑞士卷", "蛋糕卷"]
+    },
+    {
+      "id": "desserts.0012",
+      "canonical": "磅蛋糕",
+      "aliases": ["pound cake"]
+    },
+    {
+      "id": "desserts.0013",
+      "canonical": "杯子蛋糕",
+      "aliases": ["cupcake"]
+    },
+    {
+      "id": "desserts.0014",
+      "canonical": "布朗尼",
+      "aliases": ["brownie"]
+    },
+    {
+      "id": "desserts.0015",
+      "canonical": "馬卡龍",
+      "aliases": ["macaron"],
+      "variants": ["马卡龙"]
+    },
+    {
+      "id": "desserts.0016",
+      "canonical": "泡芙",
+      "aliases": ["cream puff"]
+    },
+    {
+      "id": "desserts.0017",
+      "canonical": "閃電泡芙",
+      "aliases": ["eclair"],
+      "variants": ["闪电泡芙"]
+    },
+    {
+      "id": "desserts.0018",
+      "canonical": "可麗露",
+      "aliases": ["canele"],
+      "variants": ["可丽露"]
+    },
+    {
+      "id": "desserts.0019",
+      "canonical": "瑪德蓮",
+      "aliases": ["madeleine"],
+      "variants": ["玛德莲"]
+    },
+    {
+      "id": "desserts.0020",
+      "canonical": "費南雪",
+      "aliases": ["financier"],
+      "variants": ["费南雪"]
+    },
+    {
+      "id": "desserts.0021",
+      "canonical": "司康",
+      "aliases": ["scone"]
+    },
+    {
+      "id": "desserts.0022",
+      "canonical": "塔",
+      "aliases": ["tart"]
+    },
+    {
+      "id": "desserts.0023",
+      "canonical": "蛋塔",
+      "aliases": ["egg tart"]
+    },
+    {
+      "id": "desserts.0024",
+      "canonical": "葡式蛋塔",
+      "aliases": ["portuguese tart"]
+    },
+    {
+      "id": "desserts.0025",
+      "canonical": "檸檬塔",
+      "aliases": ["lemon tart"],
+      "variants": ["柠檬塔"]
+    },
+    {
+      "id": "desserts.0026",
+      "canonical": "水果塔",
+      "aliases": ["fruit tart"]
+    },
+    {
+      "id": "desserts.0027",
+      "canonical": "派",
+      "aliases": ["pie"]
+    },
+    {
+      "id": "desserts.0028",
+      "canonical": "蘋果派",
+      "aliases": ["apple pie"],
+      "variants": ["苹果派"]
+    },
+    {
+      "id": "desserts.0029",
+      "canonical": "布丁",
+      "aliases": ["pudding"]
+    },
+    {
+      "id": "desserts.0030",
+      "canonical": "焦糖布丁",
+      "aliases": ["creme caramel"]
+    },
+    {
+      "id": "desserts.0031",
+      "canonical": "烤布蕾",
+      "synonyms": ["焦糖烤布蕾"],
+      "aliases": ["creme brulee"]
+    },
+    {
+      "id": "desserts.0032",
+      "canonical": "奶酪",
+      "synonyms": ["義式奶酪"],
+      "aliases": ["panna cotta"],
+      "variants": ["义式奶酪"]
+    },
+    {
+      "id": "desserts.0033",
+      "canonical": "果凍",
+      "aliases": ["jelly"],
+      "variants": ["果冻"]
+    },
+    {
+      "id": "desserts.0034",
+      "canonical": "慕斯",
+      "aliases": ["mousse"]
+    },
+    {
+      "id": "desserts.0035",
+      "canonical": "舒芙蕾",
+      "aliases": ["souffle"]
+    },
+    {
+      "id": "desserts.0036",
+      "canonical": "可麗餅",
+      "aliases": ["crepe"],
+      "variants": ["可丽饼"]
+    },
+    {
+      "id": "desserts.0037",
+      "canonical": "鬆餅",
+      "aliases": ["pancake"],
+      "variants": ["松饼"]
+    },
+    {
+      "id": "desserts.0038",
+      "canonical": "格子鬆餅",
+      "aliases": ["waffle"],
+      "variants": ["格子松饼"]
+    },
+    {
+      "id": "desserts.0039",
+      "canonical": "甜甜圈",
+      "aliases": ["donut"]
+    },
+    {
+      "id": "desserts.0040",
+      "canonical": "餅乾",
+      "synonyms": ["曲奇"],
+      "aliases": ["cookie"],
+      "variants": ["饼干"]
+    },
+    {
+      "id": "desserts.0041",
+      "canonical": "蛋捲",
+      "aliases": ["egg roll"],
+      "variants": ["蛋卷"]
+    },
+    {
+      "id": "desserts.0042",
+      "canonical": "馬芬",
+      "aliases": ["muffin"],
+      "variants": ["马芬"]
+    },
+    {
+      "id": "desserts.0043",
+      "canonical": "巧克力",
+      "aliases": ["chocolate"]
+    },
+    {
+      "id": "desserts.0044",
+      "canonical": "牛軋糖",
+      "aliases": ["nougat"],
+      "variants": ["牛轧糖"]
+    },
+    {
+      "id": "desserts.0045",
+      "canonical": "棉花糖",
+      "aliases": ["marshmallow"]
+    },
+    {
+      "id": "desserts.0046",
+      "canonical": "麻糬",
+      "aliases": ["mochi"]
+    },
+    {
+      "id": "desserts.0047",
+      "canonical": "大福",
+      "aliases": ["daifuku"]
+    },
+    {
+      "id": "desserts.0048",
+      "canonical": "銅鑼燒",
+      "aliases": ["dorayaki"],
+      "variants": ["铜锣烧"]
+    },
+    {
+      "id": "desserts.0049",
+      "canonical": "羊羹",
+      "aliases": ["yokan"]
+    },
+    {
+      "id": "desserts.0050",
+      "canonical": "綠豆糕",
+      "variants": ["绿豆糕"]
+    },
+    {
+      "id": "desserts.0051",
+      "canonical": "鳳梨酥",
+      "aliases": ["pineapple cake"],
+      "variants": ["凤梨酥"]
+    },
+    {
+      "id": "desserts.0052",
+      "canonical": "月餅",
+      "aliases": ["mooncake"],
+      "variants": ["月饼"]
+    },
+    {
+      "id": "desserts.0053",
+      "canonical": "蛋黃酥",
+      "variants": ["蛋黄酥"]
+    },
+    {
+      "id": "desserts.0054",
+      "canonical": "太陽餅",
+      "variants": ["太阳饼"]
+    },
+    {
+      "id": "desserts.0055",
+      "canonical": "老婆餅",
+      "variants": ["老婆饼"]
+    },
+    {
+      "id": "desserts.0056",
+      "canonical": "桂花糕"
+    },
+    {
+      "id": "desserts.0057",
+      "canonical": "年糕"
+    },
+    {
+      "id": "desserts.0058",
+      "canonical": "發糕",
+      "variants": ["发糕"]
+    },
+    {
+      "id": "desserts.0059",
+      "canonical": "湯圓",
+      "aliases": ["tangyuan"],
+      "variants": ["汤圆"]
+    },
+    {
+      "id": "desserts.0060",
+      "canonical": "豆花",
+      "aliases": ["douhua"]
+    },
+    {
+      "id": "desserts.0061",
+      "canonical": "紅豆湯",
+      "variants": ["红豆汤"]
+    },
+    {
+      "id": "desserts.0062",
+      "canonical": "綠豆湯",
+      "variants": ["绿豆汤"]
+    },
+    {
+      "id": "desserts.0063",
+      "canonical": "花生湯",
+      "variants": ["花生汤"]
+    },
+    {
+      "id": "desserts.0064",
+      "canonical": "芋圓",
+      "variants": ["芋圆"]
+    },
+    {
+      "id": "desserts.0065",
+      "canonical": "仙草"
+    },
+    {
+      "id": "desserts.0066",
+      "canonical": "愛玉",
+      "variants": ["爱玉"]
+    },
+    {
+      "id": "desserts.0067",
+      "canonical": "楊枝甘露",
+      "variants": ["杨枝甘露"]
+    },
+    {
+      "id": "desserts.0068",
+      "canonical": "芝麻糊"
+    },
+    {
+      "id": "desserts.0069",
+      "canonical": "雙皮奶",
+      "variants": ["双皮奶"]
+    },
+    {
+      "id": "desserts.0070",
+      "canonical": "糖葫蘆",
+      "variants": ["糖葫芦"]
+    },
+    {
+      "id": "desserts.0071",
+      "canonical": "冰淇淋",
+      "aliases": ["ice cream"]
+    },
+    {
+      "id": "desserts.0072",
+      "canonical": "霜淇淋",
+      "aliases": ["soft serve"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "糖果",
+      "reason": "零食，不是甜點"
+    }
+  ],
+  "banned": []
+}

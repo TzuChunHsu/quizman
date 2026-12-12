@@ -1,0 +1,582 @@
+[
+  {
+    "key": "ai-sci-001",
+    "factFamily": "sci-water-formula",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "水的化學式是什麼？",
+    "explanation": "一個水分子由兩個氫原子與一個氧原子組成。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中理化課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["H2O", "CO2", "O2", "NaCl"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "H2O",
+      "aliases": [],
+      "negatives": ["CO2", "O2", "NaCl"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-002",
+    "factFamily": "sci-largest-planet",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "太陽系中最大的行星是哪一顆？",
+    "explanation": "木星是太陽系最大的行星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：NASA 太陽系資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["土星", "木星", "地球", "海王星"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "木星",
+      "aliases": [],
+      "negatives": ["土星", "地球", "海王星"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-003",
+    "factFamily": "sci-red-planet",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "被稱為「紅色星球」的是哪一顆行星？",
+    "explanation": "火星表面富含氧化鐵，呈紅色。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：NASA 太陽系資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["金星", "水星", "火星", "木星"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "火星",
+      "aliases": [],
+      "negatives": ["金星", "水星", "木星"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-004",
+    "factFamily": "sci-photosynthesis-gas",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "植物行光合作用時主要吸收哪一種氣體？",
+    "explanation": "光合作用吸收二氧化碳並釋放氧氣。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["氧氣", "氮氣", "氫氣", "二氧化碳"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "二氧化碳",
+      "aliases": ["CO2"],
+      "negatives": ["氧氣", "氮氣", "氫氣"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-005",
+    "factFamily": "sci-boiling-point",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "在一大氣壓下，純水的沸點是攝氏幾度？",
+    "explanation": "一大氣壓下純水沸點約為攝氏 100 度。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中理化課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["100 度", "90 度", "80 度", "120 度"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "100 度",
+      "aliases": ["100", "一百度"],
+      "negatives": ["90 度", "80 度", "120 度"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-006",
+    "factFamily": "sci-closest-planet",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "距離太陽最近的行星是哪一顆？",
+    "explanation": "水星是最靠近太陽的行星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：NASA 太陽系資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["水星", "金星", "火星", "地球"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "水星",
+      "aliases": [],
+      "negatives": ["金星", "火星", "地球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-007",
+    "factFamily": "sci-hardest-mineral",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "摩氏硬度表中硬度最高的礦物是什麼？",
+    "explanation": "鑽石的摩氏硬度為 10。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：礦物學教材"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["剛玉", "鑽石", "石英", "黃玉"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "鑽石",
+      "aliases": ["金剛石"],
+      "negatives": ["剛玉", "石英", "黃玉"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-008",
+    "factFamily": "sci-blood-oxygen",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "血液中負責攜帶氧氣的細胞是哪一種？",
+    "explanation": "紅血球內的血紅素可與氧結合。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["白血球", "血小板", "紅血球", "淋巴球"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "紅血球",
+      "aliases": ["紅血細胞"],
+      "negatives": ["白血球", "血小板", "淋巴球"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-009",
+    "factFamily": "sci-human-bones-heart",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "人體負責輸送血液到全身的器官是什麼？",
+    "explanation": "心臟收縮推動血液循環。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["肝臟", "心臟", "肺臟", "腎臟"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "心臟",
+      "aliases": ["心"],
+      "negatives": ["肝臟", "肺臟", "腎臟"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-010",
+    "factFamily": "sci-light-speed",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "光在真空中的速度約為每秒多少公里？",
+    "explanation": "光速約為每秒 299,792 公里。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：物理教材"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["3 萬公里", "300 萬公里", "30 萬公里", "3,000 公里"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "30 萬公里",
+      "aliases": ["30萬", "三十萬公里"],
+      "negatives": ["3 萬公里", "300 萬公里", "3,000 公里"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-011",
+    "factFamily": "sci-gold-symbol",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "元素符號「Au」代表哪一種元素？",
+    "explanation": "Au 來自拉丁文 aurum，代表金。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：IUPAC 週期表"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["銀", "鋁", "銅", "金"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "金",
+      "aliases": ["黃金"],
+      "negatives": ["銀", "鋁", "銅"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-012",
+    "factFamily": "sci-noble-gas",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "下列哪一種是惰性氣體（稀有氣體）？",
+    "explanation": "氖屬於第 18 族的稀有氣體。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：IUPAC 週期表"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["氮", "氖", "氯", "氫"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "氖",
+      "aliases": ["氖氣"],
+      "negatives": ["氮", "氯", "氫"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-013",
+    "factFamily": "sci-dna-shape",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "DNA 分子的結構通常被描述為什麼形狀？",
+    "explanation": "DNA 是由兩股互相纏繞的雙股螺旋結構。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：高中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["單股直線", "三股螺旋", "雙股螺旋", "環狀網格"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "雙股螺旋",
+      "aliases": ["雙螺旋"],
+      "negatives": ["單股直線", "三股螺旋", "環狀網格"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-014",
+    "factFamily": "sci-newton-third",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "「作用力與反作用力大小相等、方向相反」是牛頓第幾運動定律？",
+    "explanation": "牛頓第三定律描述作用力與反作用力。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中理化課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["第一定律", "第二定律", "第三定律", "第零定律"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "第三定律",
+      "aliases": ["第三運動定律", "三"],
+      "negatives": ["第一定律", "第二定律", "第零定律"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-015",
+    "factFamily": "sci-moon",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "EASY",
+    "prompt": "地球唯一的天然衛星叫什麼？",
+    "explanation": "月球是地球唯一的天然衛星。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：NASA 太陽系資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["火衛一", "月球", "太陽", "泰坦"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "月球",
+      "aliases": ["月亮"],
+      "negatives": ["火衛一", "太陽", "泰坦"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-016",
+    "factFamily": "sci-bird-flightless",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "下列哪一種鳥不會飛？",
+    "explanation": "企鵝的翅膀演化成鰭狀肢，適合游泳。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["老鷹", "企鵝", "麻雀", "燕子"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "企鵝",
+      "aliases": [],
+      "negatives": ["老鷹", "麻雀", "燕子"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-017",
+    "factFamily": "sci-ph-neutral",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "在攝氏 25 度時，中性溶液的 pH 值是多少？",
+    "explanation": "25°C 時中性溶液的 pH 為 7。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：高中化學課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["7", "0", "14", "1"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "7",
+      "aliases": ["七"],
+      "negatives": ["0", "14", "1"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-018",
+    "factFamily": "sci-mammal-sea",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "下列哪一種海洋動物屬於哺乳類？",
+    "explanation": "海豚用肺呼吸、胎生哺乳，屬於哺乳類。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["鯊魚", "海豚", "鮪魚", "魟魚"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "海豚",
+      "aliases": [],
+      "negatives": ["鯊魚", "鮪魚", "魟魚"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-019",
+    "factFamily": "sci-sound-medium",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "NORMAL",
+    "prompt": "聲音無法在下列哪一種環境中傳播？",
+    "explanation": "聲音需要介質傳播，真空中沒有介質。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中理化課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["水中", "空氣中", "真空", "鋼鐵中"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "真空",
+      "aliases": [],
+      "negatives": ["水中", "空氣中", "鋼鐵中"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-sci-020",
+    "factFamily": "sci-insect-legs",
+    "category": "science",
+    "topics": ["natural-science"],
+    "difficulty": "HARD",
+    "prompt": "昆蟲成蟲通常有幾隻腳？",
+    "explanation": "昆蟲有三對足，共六隻腳；蜘蛛有八隻腳但不是昆蟲。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國中生物課本"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["6 隻", "8 隻", "4 隻", "10 隻"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "6 隻",
+      "aliases": ["6", "六隻", "六"],
+      "negatives": ["8 隻", "4 隻", "10 隻"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]

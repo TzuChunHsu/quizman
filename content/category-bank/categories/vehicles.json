@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "id": "vehicles",
+  "nameZhTW": "交通工具",
+  "nameEn": "Vehicles",
+  "boundaryZhTW": "載人或載貨的交通工具（陸、海、空）；不含品牌、車款名稱與玩具。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：一般交通工具分類參考"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "vehicles.0001",
+      "canonical": "汽車",
+      "synonyms": ["車", "轎車"],
+      "aliases": ["car"],
+      "variants": ["汽车", "车", "轿车"]
+    },
+    {
+      "id": "vehicles.0002",
+      "canonical": "機車",
+      "synonyms": ["摩托車", "機器腳踏車"],
+      "aliases": ["motorcycle", "scooter"],
+      "variants": ["机车", "摩托车", "机器脚踏车", "机器自行车"]
+    },
+    {
+      "id": "vehicles.0003",
+      "canonical": "腳踏車",
+      "synonyms": ["自行車", "單車"],
+      "aliases": ["bicycle", "bike"],
+      "variants": ["脚踏车", "自行车", "单车"]
+    },
+    {
+      "id": "vehicles.0004",
+      "canonical": "電動自行車",
+      "synonyms": ["電動腳踏車"],
+      "aliases": ["e-bike"],
+      "variants": ["电动自行车", "电动脚踏车"]
+    },
+    {
+      "id": "vehicles.0005",
+      "canonical": "滑板車",
+      "aliases": ["kick scooter"],
+      "variants": ["滑板车"]
+    },
+    {
+      "id": "vehicles.0006",
+      "canonical": "公車",
+      "synonyms": ["公共汽車", "巴士"],
+      "aliases": ["bus"],
+      "variants": ["公车", "公共汽车"]
+    },
+    {
+      "id": "vehicles.0007",
+      "canonical": "遊覽車",
+      "synonyms": ["觀光巴士"],
+      "aliases": ["coach"],
+      "variants": ["游览车", "观光巴士"]
+    },
+    {
+      "id": "vehicles.0008",
+      "canonical": "雙層巴士",
+      "aliases": ["double-decker bus"],
+      "variants": ["双层巴士"]
+    },
+    {
+      "id": "vehicles.0009",
+      "canonical": "計程車",
+      "synonyms": ["小黃"],
+      "aliases": ["taxi"],
+      "variants": ["计程车", "出租车", "小黄"]
+    },
+    {
+      "id": "vehicles.0010",
+      "canonical": "卡車",
+      "synonyms": ["貨車"],
+      "aliases": ["truck"],
+      "variants": ["卡车", "货车"]
+    },
+    {
+      "id": "vehicles.0011",
+      "canonical": "砂石車",
+      "aliases": ["dump truck"],
+      "variants": ["砂石车"]
+    },
+    {
+      "id": "vehicles.0012",
+      "canonical": "垃圾車",
+      "aliases": ["garbage truck"],
+      "variants": ["垃圾车"]
+    },
+    {
+      "id": "vehicles.0013",
+      "canonical": "消防車",
+      "aliases": ["fire truck"],
+      "variants": ["消防车"]
+    },
+    {
+      "id": "vehicles.0014",
+      "canonical": "救護車",
+      "aliases": ["ambulance"],
+      "variants": ["救护车"]
+    },
+    {
+      "id": "vehicles.0015",
+      "canonical": "警車",
+      "aliases": ["police car"],
+      "variants": ["警车"]
+    },
+    {
+      "id": "vehicles.0016",
+      "canonical": "油罐車",
+      "aliases": ["tanker truck"],
+      "variants": ["油罐车"]
+    },
+    {
+      "id": "vehicles.0017",
+      "canonical": "吉普車",
+      "aliases": ["jeep"],
+      "variants": ["吉普车"]
+    },
+    {
+      "id": "vehicles.0018",
+      "canonical": "休旅車",
+      "aliases": ["suv"],
+      "variants": ["休旅车"]
+    },
+    {
+      "id": "vehicles.0019",
+      "canonical": "跑車",
+      "aliases": ["sports car"],
+      "variants": ["跑车"]
+    },
+    {
+      "id": "vehicles.0020",
+      "canonical": "房車",
+      "synonyms": ["露營車"],
+      "aliases": ["rv", "camper"],
+      "variants": ["房车", "露营车"]
+    },
+    {
+      "id": "vehicles.0021",
+      "canonical": "拖車",
+      "aliases": ["trailer"],
+      "variants": ["拖车"]
+    },
+    {
+      "id": "vehicles.0022",
+      "canonical": "推土機",
+      "aliases": ["bulldozer"],
+      "variants": ["推土机"]
+    },
+    {
+      "id": "vehicles.0023",
+      "canonical": "挖土機",
+      "synonyms": ["怪手"],
+      "aliases": ["excavator"],
+      "variants": ["挖土机"]
+    },
+    {
+      "id": "vehicles.0024",
+      "canonical": "堆高機",
+      "aliases": ["forklift"],
+      "variants": ["堆高机"]
+    },
+    {
+      "id": "vehicles.0025",
+      "canonical": "拖拉機",
+      "synonyms": ["耕耘機"],
+      "aliases": ["tractor"],
+      "variants": ["拖拉机", "耕耘机"]
+    },
+    {
+      "id": "vehicles.0026",
+      "canonical": "坦克",
+      "synonyms": ["戰車"],
+      "aliases": ["tank"],
+      "variants": ["战车"]
+    },
+    {
+      "id": "vehicles.0027",
+      "canonical": "火車",
+      "aliases": ["train"],
+      "variants": ["火车"]
+    },
+    {
+      "id": "vehicles.0028",
+      "canonical": "高鐵",
+      "synonyms": ["高速鐵路"],
+      "aliases": ["high-speed rail"],
+      "variants": ["高铁", "高速铁路"]
+    },
+    {
+      "id": "vehicles.0029",
+      "canonical": "捷運",
+      "synonyms": ["地鐵"],
+      "aliases": ["mrt", "metro", "subway"],
+      "variants": ["捷运", "地铁"]
+    },
+    {
+      "id": "vehicles.0030",
+      "canonical": "輕軌",
+      "aliases": ["light rail"],
+      "variants": ["轻轨"]
+    },
+    {
+      "id": "vehicles.0031",
+      "canonical": "電車",
+      "synonyms": ["路面電車"],
+      "aliases": ["tram"],
+      "variants": ["电车", "路面电车"]
+    },
+    {
+      "id": "vehicles.0032",
+      "canonical": "纜車",
+      "synonyms": ["空中纜車"],
+      "aliases": ["cable car"],
+      "variants": ["缆车", "空中缆车"]
+    },
+    {
+      "id": "vehicles.0033",
+      "canonical": "蒸汽火車",
+      "aliases": ["steam train"],
+      "variants": ["蒸汽火车"]
+    },
+    {
+      "id": "vehicles.0034",
+      "canonical": "磁浮列車",
+      "aliases": ["maglev"],
+      "variants": ["磁浮列车"]
+    },
+    {
+      "id": "vehicles.0035",
+      "canonical": "飛機",
+      "aliases": ["airplane", "plane"],
+      "variants": ["飞机"]
+    },
+    {
+      "id": "vehicles.0036",
+      "canonical": "直升機",
+      "aliases": ["helicopter"],
+      "variants": ["直升机"]
+    },
+    {
+      "id": "vehicles.0037",
+      "canonical": "噴射機",
+      "aliases": ["jet"],
+      "variants": ["喷射机"]
+    },
+    {
+      "id": "vehicles.0038",
+      "canonical": "滑翔機",
+      "aliases": ["glider"],
+      "variants": ["滑翔机"]
+    },
+    {
+      "id": "vehicles.0039",
+      "canonical": "熱氣球",
+      "aliases": ["hot air balloon"],
+      "variants": ["热气球"]
+    },
+    {
+      "id": "vehicles.0040",
+      "canonical": "飛艇",
+      "aliases": ["airship"],
+      "variants": ["飞艇"]
+    },
+    {
+      "id": "vehicles.0041",
+      "canonical": "火箭",
+      "aliases": ["rocket"]
+    },
+    {
+      "id": "vehicles.0042",
+      "canonical": "太空梭",
+      "aliases": ["space shuttle"],
+      "variants": ["航天飞机"]
+    },
+    {
+      "id": "vehicles.0043",
+      "canonical": "船",
+      "aliases": ["boat", "ship"]
+    },
+    {
+      "id": "vehicles.0044",
+      "canonical": "輪船",
+      "aliases": ["steamship"],
+      "variants": ["轮船"]
+    },
+    {
+      "id": "vehicles.0045",
+      "canonical": "郵輪",
+      "aliases": ["cruise ship"],
+      "variants": ["邮轮"]
+    },
+    {
+      "id": "vehicles.0046",
+      "canonical": "渡輪",
+      "aliases": ["ferry"],
+      "variants": ["渡轮"]
+    },
+    {
+      "id": "vehicles.0047",
+      "canonical": "帆船",
+      "aliases": ["sailboat"]
+    },
+    {
+      "id": "vehicles.0048",
+      "canonical": "遊艇",
+      "aliases": ["yacht"],
+      "variants": ["游艇"]
+    },
+    {
+      "id": "vehicles.0049",
+      "canonical": "快艇",
+      "aliases": ["speedboat"]
+    },
+    {
+      "id": "vehicles.0050",
+      "canonical": "獨木舟",
+      "aliases": ["canoe"],
+      "variants": ["独木舟"]
+    },
+    {
+      "id": "vehicles.0051",
+      "canonical": "皮艇",
+      "aliases": ["kayak"]
+    },
+    {
+      "id": "vehicles.0052",
+      "canonical": "竹筏",
+      "aliases": ["bamboo raft"]
+    },
+    {
+      "id": "vehicles.0053",
+      "canonical": "潛水艇",
+      "synonyms": ["潛艇"],
+      "aliases": ["submarine"],
+      "variants": ["潜水艇", "潜艇"]
+    },
+    {
+      "id": "vehicles.0054",
+      "canonical": "航空母艦",
+      "synonyms": ["航母"],
+      "aliases": ["aircraft carrier"],
+      "variants": ["航空母舰"]
+    },
+    {
+      "id": "vehicles.0055",
+      "canonical": "貨櫃船",
+      "aliases": ["container ship"],
+      "variants": ["货柜船"]
+    },
+    {
+      "id": "vehicles.0056",
+      "canonical": "漁船",
+      "aliases": ["fishing boat"],
+      "variants": ["渔船"]
+    },
+    {
+      "id": "vehicles.0057",
+      "canonical": "氣墊船",
+      "aliases": ["hovercraft"],
+      "variants": ["气垫船"]
+    },
+    {
+      "id": "vehicles.0058",
+      "canonical": "三輪車",
+      "aliases": ["tricycle"],
+      "variants": ["三轮车"]
+    },
+    {
+      "id": "vehicles.0059",
+      "canonical": "人力車",
+      "aliases": ["rickshaw"],
+      "variants": ["人力车"]
+    },
+    {
+      "id": "vehicles.0060",
+      "canonical": "馬車",
+      "aliases": ["carriage"],
+      "variants": ["马车"]
+    },
+    {
+      "id": "vehicles.0061",
+      "canonical": "雪橇",
+      "aliases": ["sled"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "飛碟",
+      "reason": "不是交通工具"
+    }
+  ],
+  "banned": []
+}

@@ -1,0 +1,543 @@
+{
+  "schemaVersion": 1,
+  "id": "taiwan-attractions",
+  "nameZhTW": "台灣景點",
+  "nameEn": "Taiwan attractions",
+  "boundaryZhTW": "台灣具代表性的觀光景點、自然景觀、古蹟、博物館與老街；以景點本身名稱為準，不含一般店家與單一餐廳。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：交通部觀光署景點資料"
+    },
+    {
+      "text": "待查證：各國家公園管理處網站"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "taiwan-attractions.0001",
+      "canonical": "日月潭",
+      "aliases": ["sun moon lake"]
+    },
+    {
+      "id": "taiwan-attractions.0002",
+      "canonical": "阿里山",
+      "aliases": ["alishan"]
+    },
+    {
+      "id": "taiwan-attractions.0003",
+      "canonical": "太魯閣",
+      "synonyms": ["太魯閣國家公園", "太魯閣峽谷"],
+      "aliases": ["taroko"],
+      "variants": ["太鲁阁", "太鲁阁国家公园", "太鲁阁峡谷"]
+    },
+    {
+      "id": "taiwan-attractions.0004",
+      "canonical": "墾丁",
+      "synonyms": ["墾丁國家公園"],
+      "aliases": ["kenting"],
+      "variants": ["垦丁", "垦丁国家公园"]
+    },
+    {
+      "id": "taiwan-attractions.0005",
+      "canonical": "台北101",
+      "synonyms": ["101"],
+      "aliases": ["taipei 101"]
+    },
+    {
+      "id": "taiwan-attractions.0006",
+      "canonical": "九份",
+      "synonyms": ["九份老街"],
+      "aliases": ["jiufen"]
+    },
+    {
+      "id": "taiwan-attractions.0007",
+      "canonical": "淡水老街",
+      "synonyms": ["淡水"],
+      "aliases": ["tamsui"]
+    },
+    {
+      "id": "taiwan-attractions.0008",
+      "canonical": "淡水漁人碼頭",
+      "synonyms": ["漁人碼頭"],
+      "variants": ["淡水渔人码头", "渔人码头"]
+    },
+    {
+      "id": "taiwan-attractions.0009",
+      "canonical": "野柳",
+      "synonyms": ["野柳地質公園", "女王頭"],
+      "aliases": ["yehliu"],
+      "variants": ["野柳地质公园", "女王头"]
+    },
+    {
+      "id": "taiwan-attractions.0010",
+      "canonical": "故宮",
+      "synonyms": ["故宮博物院", "國立故宮博物院"],
+      "aliases": ["national palace museum"],
+      "variants": ["故宫", "故宫博物院", "国立故宫博物院"]
+    },
+    {
+      "id": "taiwan-attractions.0011",
+      "canonical": "中正紀念堂",
+      "variants": ["中正纪念堂"]
+    },
+    {
+      "id": "taiwan-attractions.0012",
+      "canonical": "國父紀念館",
+      "variants": ["国父纪念馆"]
+    },
+    {
+      "id": "taiwan-attractions.0013",
+      "canonical": "龍山寺",
+      "synonyms": ["艋舺龍山寺"],
+      "variants": ["龙山寺", "艋舺龙山寺"]
+    },
+    {
+      "id": "taiwan-attractions.0014",
+      "canonical": "西門町",
+      "aliases": ["ximending"],
+      "variants": ["西门町"]
+    },
+    {
+      "id": "taiwan-attractions.0015",
+      "canonical": "士林夜市",
+      "aliases": ["shilin night market"]
+    },
+    {
+      "id": "taiwan-attractions.0016",
+      "canonical": "陽明山",
+      "synonyms": ["陽明山國家公園"],
+      "aliases": ["yangmingshan"],
+      "variants": ["阳明山", "阳明山国家公园"]
+    },
+    {
+      "id": "taiwan-attractions.0017",
+      "canonical": "北投溫泉",
+      "synonyms": ["北投"],
+      "aliases": ["beitou"],
+      "variants": ["北投温泉"]
+    },
+    {
+      "id": "taiwan-attractions.0018",
+      "canonical": "貓空",
+      "aliases": ["maokong"],
+      "variants": ["猫空"]
+    },
+    {
+      "id": "taiwan-attractions.0019",
+      "canonical": "平溪",
+      "synonyms": ["平溪天燈"],
+      "variants": ["平溪天灯"]
+    },
+    {
+      "id": "taiwan-attractions.0020",
+      "canonical": "十分瀑布",
+      "aliases": ["shifen waterfall"]
+    },
+    {
+      "id": "taiwan-attractions.0021",
+      "canonical": "十分老街"
+    },
+    {
+      "id": "taiwan-attractions.0022",
+      "canonical": "猴硐",
+      "synonyms": ["猴硐貓村"],
+      "aliases": ["houtong"],
+      "variants": ["猴硐猫村"]
+    },
+    {
+      "id": "taiwan-attractions.0023",
+      "canonical": "金瓜石",
+      "synonyms": ["黃金博物館"],
+      "variants": ["黄金博物馆"]
+    },
+    {
+      "id": "taiwan-attractions.0024",
+      "canonical": "鼻頭角",
+      "variants": ["鼻头角"]
+    },
+    {
+      "id": "taiwan-attractions.0025",
+      "canonical": "三貂角燈塔",
+      "synonyms": ["三貂角"],
+      "variants": ["三貂角灯塔"]
+    },
+    {
+      "id": "taiwan-attractions.0026",
+      "canonical": "福隆海水浴場",
+      "synonyms": ["福隆"],
+      "variants": ["福隆海水浴场"]
+    },
+    {
+      "id": "taiwan-attractions.0027",
+      "canonical": "礁溪溫泉",
+      "synonyms": ["礁溪"],
+      "aliases": ["jiaoxi"],
+      "variants": ["礁溪温泉"]
+    },
+    {
+      "id": "taiwan-attractions.0028",
+      "canonical": "龜山島",
+      "variants": ["龟山岛"]
+    },
+    {
+      "id": "taiwan-attractions.0029",
+      "canonical": "蘭陽博物館",
+      "variants": ["兰阳博物馆"]
+    },
+    {
+      "id": "taiwan-attractions.0030",
+      "canonical": "清水斷崖",
+      "variants": ["清水断崖"]
+    },
+    {
+      "id": "taiwan-attractions.0031",
+      "canonical": "七星潭"
+    },
+    {
+      "id": "taiwan-attractions.0032",
+      "canonical": "花東縱谷",
+      "variants": ["花东纵谷"]
+    },
+    {
+      "id": "taiwan-attractions.0033",
+      "canonical": "伯朗大道",
+      "synonyms": ["池上"]
+    },
+    {
+      "id": "taiwan-attractions.0034",
+      "canonical": "三仙台"
+    },
+    {
+      "id": "taiwan-attractions.0035",
+      "canonical": "綠島",
+      "aliases": ["green island"],
+      "variants": ["绿岛"]
+    },
+    {
+      "id": "taiwan-attractions.0036",
+      "canonical": "蘭嶼",
+      "aliases": ["orchid island"],
+      "variants": ["兰屿"]
+    },
+    {
+      "id": "taiwan-attractions.0037",
+      "canonical": "知本溫泉",
+      "synonyms": ["知本"],
+      "variants": ["知本温泉"]
+    },
+    {
+      "id": "taiwan-attractions.0038",
+      "canonical": "鹿野高台"
+    },
+    {
+      "id": "taiwan-attractions.0039",
+      "canonical": "佛光山"
+    },
+    {
+      "id": "taiwan-attractions.0040",
+      "canonical": "蓮池潭",
+      "variants": ["莲池潭"]
+    },
+    {
+      "id": "taiwan-attractions.0041",
+      "canonical": "駁二藝術特區",
+      "synonyms": ["駁二"],
+      "variants": ["驳二艺术特区", "驳二"]
+    },
+    {
+      "id": "taiwan-attractions.0042",
+      "canonical": "旗津",
+      "aliases": ["cijin"]
+    },
+    {
+      "id": "taiwan-attractions.0043",
+      "canonical": "西子灣",
+      "variants": ["西子湾"]
+    },
+    {
+      "id": "taiwan-attractions.0044",
+      "canonical": "愛河",
+      "aliases": ["love river"],
+      "variants": ["爱河"]
+    },
+    {
+      "id": "taiwan-attractions.0045",
+      "canonical": "美濃",
+      "aliases": ["meinong"],
+      "variants": ["美浓"]
+    },
+    {
+      "id": "taiwan-attractions.0046",
+      "canonical": "赤崁樓",
+      "variants": ["赤崁楼"]
+    },
+    {
+      "id": "taiwan-attractions.0047",
+      "canonical": "安平古堡",
+      "aliases": ["anping"]
+    },
+    {
+      "id": "taiwan-attractions.0048",
+      "canonical": "億載金城",
+      "variants": ["亿载金城"]
+    },
+    {
+      "id": "taiwan-attractions.0049",
+      "canonical": "奇美博物館",
+      "aliases": ["chimei museum"],
+      "variants": ["奇美博物馆"]
+    },
+    {
+      "id": "taiwan-attractions.0050",
+      "canonical": "七股鹽山",
+      "variants": ["七股盐山"]
+    },
+    {
+      "id": "taiwan-attractions.0051",
+      "canonical": "四草綠色隧道",
+      "variants": ["四草绿色隧道"]
+    },
+    {
+      "id": "taiwan-attractions.0052",
+      "canonical": "關子嶺",
+      "variants": ["关子岭"]
+    },
+    {
+      "id": "taiwan-attractions.0053",
+      "canonical": "合歡山",
+      "aliases": ["hehuanshan"],
+      "variants": ["合欢山"]
+    },
+    {
+      "id": "taiwan-attractions.0054",
+      "canonical": "清境農場",
+      "synonyms": ["清境"],
+      "aliases": ["cingjing"],
+      "variants": ["清境农场"]
+    },
+    {
+      "id": "taiwan-attractions.0055",
+      "canonical": "武陵農場",
+      "variants": ["武陵农场"]
+    },
+    {
+      "id": "taiwan-attractions.0056",
+      "canonical": "雪霸國家公園",
+      "synonyms": ["雪霸"],
+      "variants": ["雪霸国家公园"]
+    },
+    {
+      "id": "taiwan-attractions.0057",
+      "canonical": "玉山",
+      "synonyms": ["玉山國家公園"],
+      "aliases": ["yushan", "jade mountain"],
+      "variants": ["玉山国家公园"]
+    },
+    {
+      "id": "taiwan-attractions.0058",
+      "canonical": "溪頭",
+      "aliases": ["xitou"],
+      "variants": ["溪头"]
+    },
+    {
+      "id": "taiwan-attractions.0059",
+      "canonical": "集集",
+      "aliases": ["jiji"]
+    },
+    {
+      "id": "taiwan-attractions.0060",
+      "canonical": "鹿港老街",
+      "synonyms": ["鹿港"],
+      "aliases": ["lukang"]
+    },
+    {
+      "id": "taiwan-attractions.0061",
+      "canonical": "八卦山大佛",
+      "synonyms": ["八卦山"]
+    },
+    {
+      "id": "taiwan-attractions.0062",
+      "canonical": "高美濕地",
+      "aliases": ["gaomei wetlands"],
+      "variants": ["高美湿地"]
+    },
+    {
+      "id": "taiwan-attractions.0063",
+      "canonical": "彩虹眷村",
+      "aliases": ["rainbow village"]
+    },
+    {
+      "id": "taiwan-attractions.0064",
+      "canonical": "逢甲夜市",
+      "aliases": ["fengjia night market"]
+    },
+    {
+      "id": "taiwan-attractions.0065",
+      "canonical": "大溪老街",
+      "aliases": ["daxi"]
+    },
+    {
+      "id": "taiwan-attractions.0066",
+      "canonical": "小人國",
+      "variants": ["小人国"]
+    },
+    {
+      "id": "taiwan-attractions.0067",
+      "canonical": "六福村"
+    },
+    {
+      "id": "taiwan-attractions.0068",
+      "canonical": "劍湖山",
+      "variants": ["剑湖山"]
+    },
+    {
+      "id": "taiwan-attractions.0069",
+      "canonical": "內灣老街",
+      "synonyms": ["內灣"],
+      "variants": ["内湾老街", "内湾"]
+    },
+    {
+      "id": "taiwan-attractions.0070",
+      "canonical": "司馬庫斯",
+      "aliases": ["smangus"],
+      "variants": ["司马库斯"]
+    },
+    {
+      "id": "taiwan-attractions.0071",
+      "canonical": "南庄老街",
+      "synonyms": ["南庄"]
+    },
+    {
+      "id": "taiwan-attractions.0072",
+      "canonical": "勝興車站",
+      "variants": ["胜兴车站"]
+    },
+    {
+      "id": "taiwan-attractions.0073",
+      "canonical": "龍騰斷橋",
+      "variants": ["龙腾断桥"]
+    },
+    {
+      "id": "taiwan-attractions.0074",
+      "canonical": "澎湖跨海大橋",
+      "variants": ["澎湖跨海大桥"]
+    },
+    {
+      "id": "taiwan-attractions.0075",
+      "canonical": "雙心石滬",
+      "variants": ["双心石沪"]
+    },
+    {
+      "id": "taiwan-attractions.0076",
+      "canonical": "莒光樓",
+      "variants": ["莒光楼"]
+    },
+    {
+      "id": "taiwan-attractions.0077",
+      "canonical": "鶯歌老街",
+      "synonyms": ["鶯歌"],
+      "aliases": ["yingge"],
+      "variants": ["莺歌老街", "莺歌"]
+    },
+    {
+      "id": "taiwan-attractions.0078",
+      "canonical": "三峽老街",
+      "synonyms": ["三峽祖師廟"],
+      "aliases": ["sanxia"],
+      "variants": ["三峡老街", "三峡祖师庙"]
+    },
+    {
+      "id": "taiwan-attractions.0079",
+      "canonical": "烏來",
+      "aliases": ["wulai"],
+      "variants": ["乌来"]
+    },
+    {
+      "id": "taiwan-attractions.0080",
+      "canonical": "拉拉山"
+    },
+    {
+      "id": "taiwan-attractions.0081",
+      "canonical": "小琉球",
+      "aliases": ["xiaoliuqiu"]
+    },
+    {
+      "id": "taiwan-attractions.0082",
+      "canonical": "恆春古城",
+      "variants": ["恒春古城"]
+    },
+    {
+      "id": "taiwan-attractions.0083",
+      "canonical": "鵝鑾鼻燈塔",
+      "synonyms": ["鵝鑾鼻"],
+      "aliases": ["eluanbi"],
+      "variants": ["鹅銮鼻灯塔", "鹅銮鼻"]
+    },
+    {
+      "id": "taiwan-attractions.0084",
+      "canonical": "貓鼻頭",
+      "variants": ["猫鼻头"]
+    },
+    {
+      "id": "taiwan-attractions.0085",
+      "canonical": "北港朝天宮",
+      "variants": ["北港朝天宫"]
+    },
+    {
+      "id": "taiwan-attractions.0086",
+      "canonical": "大甲鎮瀾宮",
+      "variants": ["大甲镇澜宫"]
+    },
+    {
+      "id": "taiwan-attractions.0087",
+      "canonical": "國立自然科學博物館",
+      "synonyms": ["科博館"],
+      "variants": ["国立自然科学博物馆", "科博馆"]
+    },
+    {
+      "id": "taiwan-attractions.0088",
+      "canonical": "國立海洋生物博物館",
+      "synonyms": ["海生館"],
+      "variants": ["国立海洋生物博物馆", "海生馆"]
+    },
+    {
+      "id": "taiwan-attractions.0089",
+      "canonical": "淡水紅毛城",
+      "synonyms": ["紅毛城"],
+      "variants": ["淡水红毛城", "红毛城"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "台灣",
+      "reason": "國名，不是景點"
+    },
+    {
+      "value": "台北",
+      "reason": "城市，不是單一景點"
+    },
+    {
+      "value": "花蓮",
+      "reason": "縣名，不是單一景點"
+    }
+  ],
+  "banned": []
+}

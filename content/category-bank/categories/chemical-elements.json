@@ -1,0 +1,759 @@
+{
+  "schemaVersion": 1,
+  "id": "chemical-elements",
+  "nameZhTW": "化學元素",
+  "nameEn": "Chemical elements",
+  "boundaryZhTW": "週期表上已命名的 118 個元素，以中文名稱或元素符號作答；不含化合物與合金。113 號以後元素的中文用字需審核（部分罕用字可能無法輸入）。",
+  "difficulty": "HARD",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": {
+    "expectedTotal": 118,
+    "asOf": "2026-12"
+  },
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：國家教育研究院化學元素名稱"
+    },
+    {
+      "text": "待查證：IUPAC 週期表"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "chemical-elements.0001",
+      "canonical": "氫",
+      "aliases": ["h"],
+      "variants": ["氢"]
+    },
+    {
+      "id": "chemical-elements.0002",
+      "canonical": "氦",
+      "aliases": ["he"]
+    },
+    {
+      "id": "chemical-elements.0003",
+      "canonical": "鋰",
+      "aliases": ["li"],
+      "variants": ["锂"]
+    },
+    {
+      "id": "chemical-elements.0004",
+      "canonical": "鈹",
+      "aliases": ["be"],
+      "variants": ["铍"]
+    },
+    {
+      "id": "chemical-elements.0005",
+      "canonical": "硼",
+      "aliases": ["b"]
+    },
+    {
+      "id": "chemical-elements.0006",
+      "canonical": "碳",
+      "aliases": ["c"]
+    },
+    {
+      "id": "chemical-elements.0007",
+      "canonical": "氮",
+      "aliases": ["n"]
+    },
+    {
+      "id": "chemical-elements.0008",
+      "canonical": "氧",
+      "aliases": ["o"]
+    },
+    {
+      "id": "chemical-elements.0009",
+      "canonical": "氟",
+      "aliases": ["f"]
+    },
+    {
+      "id": "chemical-elements.0010",
+      "canonical": "氖",
+      "aliases": ["ne"]
+    },
+    {
+      "id": "chemical-elements.0011",
+      "canonical": "鈉",
+      "aliases": ["na"],
+      "variants": ["钠"]
+    },
+    {
+      "id": "chemical-elements.0012",
+      "canonical": "鎂",
+      "aliases": ["mg"],
+      "variants": ["镁"]
+    },
+    {
+      "id": "chemical-elements.0013",
+      "canonical": "鋁",
+      "aliases": ["al"],
+      "variants": ["铝"]
+    },
+    {
+      "id": "chemical-elements.0014",
+      "canonical": "矽",
+      "aliases": ["si"],
+      "variants": ["硅"]
+    },
+    {
+      "id": "chemical-elements.0015",
+      "canonical": "磷",
+      "aliases": ["p"]
+    },
+    {
+      "id": "chemical-elements.0016",
+      "canonical": "硫",
+      "aliases": ["s"]
+    },
+    {
+      "id": "chemical-elements.0017",
+      "canonical": "氯",
+      "aliases": ["cl"]
+    },
+    {
+      "id": "chemical-elements.0018",
+      "canonical": "氬",
+      "aliases": ["ar"],
+      "variants": ["氩"]
+    },
+    {
+      "id": "chemical-elements.0019",
+      "canonical": "鉀",
+      "aliases": ["k"],
+      "variants": ["钾"]
+    },
+    {
+      "id": "chemical-elements.0020",
+      "canonical": "鈣",
+      "aliases": ["ca"],
+      "variants": ["钙"]
+    },
+    {
+      "id": "chemical-elements.0021",
+      "canonical": "鈧",
+      "aliases": ["sc"],
+      "variants": ["钪"]
+    },
+    {
+      "id": "chemical-elements.0022",
+      "canonical": "鈦",
+      "aliases": ["ti"],
+      "variants": ["钛"]
+    },
+    {
+      "id": "chemical-elements.0023",
+      "canonical": "釩",
+      "aliases": ["v"],
+      "variants": ["钒"]
+    },
+    {
+      "id": "chemical-elements.0024",
+      "canonical": "鉻",
+      "aliases": ["cr"],
+      "variants": ["铬"]
+    },
+    {
+      "id": "chemical-elements.0025",
+      "canonical": "錳",
+      "aliases": ["mn"],
+      "variants": ["锰"]
+    },
+    {
+      "id": "chemical-elements.0026",
+      "canonical": "鐵",
+      "aliases": ["fe"],
+      "variants": ["铁"]
+    },
+    {
+      "id": "chemical-elements.0027",
+      "canonical": "鈷",
+      "aliases": ["co"],
+      "variants": ["钴"]
+    },
+    {
+      "id": "chemical-elements.0028",
+      "canonical": "鎳",
+      "aliases": ["ni"],
+      "variants": ["镍"]
+    },
+    {
+      "id": "chemical-elements.0029",
+      "canonical": "銅",
+      "aliases": ["cu"],
+      "variants": ["铜"]
+    },
+    {
+      "id": "chemical-elements.0030",
+      "canonical": "鋅",
+      "aliases": ["zn"],
+      "variants": ["锌"]
+    },
+    {
+      "id": "chemical-elements.0031",
+      "canonical": "鎵",
+      "aliases": ["ga"],
+      "variants": ["镓"]
+    },
+    {
+      "id": "chemical-elements.0032",
+      "canonical": "鍺",
+      "aliases": ["ge"],
+      "variants": ["锗"]
+    },
+    {
+      "id": "chemical-elements.0033",
+      "canonical": "砷",
+      "aliases": ["as"]
+    },
+    {
+      "id": "chemical-elements.0034",
+      "canonical": "硒",
+      "aliases": ["se"]
+    },
+    {
+      "id": "chemical-elements.0035",
+      "canonical": "溴",
+      "aliases": ["br"]
+    },
+    {
+      "id": "chemical-elements.0036",
+      "canonical": "氪",
+      "aliases": ["kr"]
+    },
+    {
+      "id": "chemical-elements.0037",
+      "canonical": "銣",
+      "aliases": ["rb"],
+      "variants": ["铷"]
+    },
+    {
+      "id": "chemical-elements.0038",
+      "canonical": "鍶",
+      "aliases": ["sr"],
+      "variants": ["锶"]
+    },
+    {
+      "id": "chemical-elements.0039",
+      "canonical": "釔",
+      "aliases": ["y"],
+      "variants": ["钇"]
+    },
+    {
+      "id": "chemical-elements.0040",
+      "canonical": "鋯",
+      "aliases": ["zr"],
+      "variants": ["锆"]
+    },
+    {
+      "id": "chemical-elements.0041",
+      "canonical": "鈮",
+      "aliases": ["nb"],
+      "variants": ["铌"]
+    },
+    {
+      "id": "chemical-elements.0042",
+      "canonical": "鉬",
+      "aliases": ["mo"],
+      "variants": ["钼"]
+    },
+    {
+      "id": "chemical-elements.0043",
+      "canonical": "鎝",
+      "aliases": ["tc"],
+      "variants": ["𨱏", "锝"]
+    },
+    {
+      "id": "chemical-elements.0044",
+      "canonical": "釕",
+      "aliases": ["ru"],
+      "variants": ["钌"]
+    },
+    {
+      "id": "chemical-elements.0045",
+      "canonical": "銠",
+      "aliases": ["rh"],
+      "variants": ["铑"]
+    },
+    {
+      "id": "chemical-elements.0046",
+      "canonical": "鈀",
+      "aliases": ["pd"],
+      "variants": ["钯"]
+    },
+    {
+      "id": "chemical-elements.0047",
+      "canonical": "銀",
+      "synonyms": ["白銀"],
+      "aliases": ["ag"],
+      "variants": ["银", "白银"]
+    },
+    {
+      "id": "chemical-elements.0048",
+      "canonical": "鎘",
+      "aliases": ["cd"],
+      "variants": ["镉"]
+    },
+    {
+      "id": "chemical-elements.0049",
+      "canonical": "銦",
+      "aliases": ["in"],
+      "variants": ["铟"]
+    },
+    {
+      "id": "chemical-elements.0050",
+      "canonical": "錫",
+      "aliases": ["sn"],
+      "variants": ["锡"]
+    },
+    {
+      "id": "chemical-elements.0051",
+      "canonical": "銻",
+      "aliases": ["sb"],
+      "variants": ["锑"]
+    },
+    {
+      "id": "chemical-elements.0052",
+      "canonical": "碲",
+      "aliases": ["te"]
+    },
+    {
+      "id": "chemical-elements.0053",
+      "canonical": "碘",
+      "aliases": ["i"]
+    },
+    {
+      "id": "chemical-elements.0054",
+      "canonical": "氙",
+      "aliases": ["xe"]
+    },
+    {
+      "id": "chemical-elements.0055",
+      "canonical": "銫",
+      "aliases": ["cs"],
+      "variants": ["铯"]
+    },
+    {
+      "id": "chemical-elements.0056",
+      "canonical": "鋇",
+      "aliases": ["ba"],
+      "variants": ["钡"]
+    },
+    {
+      "id": "chemical-elements.0057",
+      "canonical": "鑭",
+      "aliases": ["la"],
+      "variants": ["镧"]
+    },
+    {
+      "id": "chemical-elements.0058",
+      "canonical": "鈰",
+      "aliases": ["ce"],
+      "variants": ["铈"]
+    },
+    {
+      "id": "chemical-elements.0059",
+      "canonical": "鐠",
+      "aliases": ["pr"],
+      "variants": ["镨"]
+    },
+    {
+      "id": "chemical-elements.0060",
+      "canonical": "釹",
+      "aliases": ["nd"],
+      "variants": ["钕"]
+    },
+    {
+      "id": "chemical-elements.0061",
+      "canonical": "鉕",
+      "aliases": ["pm"],
+      "variants": ["钷"]
+    },
+    {
+      "id": "chemical-elements.0062",
+      "canonical": "釤",
+      "aliases": ["sm"],
+      "variants": ["钐"]
+    },
+    {
+      "id": "chemical-elements.0063",
+      "canonical": "銪",
+      "aliases": ["eu"],
+      "variants": ["铕"]
+    },
+    {
+      "id": "chemical-elements.0064",
+      "canonical": "釓",
+      "aliases": ["gd"],
+      "variants": ["钆"]
+    },
+    {
+      "id": "chemical-elements.0065",
+      "canonical": "鋱",
+      "aliases": ["tb"],
+      "variants": ["铽"]
+    },
+    {
+      "id": "chemical-elements.0066",
+      "canonical": "鏑",
+      "aliases": ["dy"],
+      "variants": ["镝"]
+    },
+    {
+      "id": "chemical-elements.0067",
+      "canonical": "鈥",
+      "aliases": ["ho"],
+      "variants": ["钬"]
+    },
+    {
+      "id": "chemical-elements.0068",
+      "canonical": "鉺",
+      "aliases": ["er"],
+      "variants": ["铒"]
+    },
+    {
+      "id": "chemical-elements.0069",
+      "canonical": "銩",
+      "aliases": ["tm"],
+      "variants": ["铥"]
+    },
+    {
+      "id": "chemical-elements.0070",
+      "canonical": "鐿",
+      "aliases": ["yb"],
+      "variants": ["镱"]
+    },
+    {
+      "id": "chemical-elements.0071",
+      "canonical": "鎦",
+      "aliases": ["lu"],
+      "variants": ["镏", "镥"]
+    },
+    {
+      "id": "chemical-elements.0072",
+      "canonical": "鉿",
+      "aliases": ["hf"],
+      "variants": ["铪"]
+    },
+    {
+      "id": "chemical-elements.0073",
+      "canonical": "鉭",
+      "aliases": ["ta"],
+      "variants": ["钽"]
+    },
+    {
+      "id": "chemical-elements.0074",
+      "canonical": "鎢",
+      "aliases": ["w"],
+      "variants": ["钨"]
+    },
+    {
+      "id": "chemical-elements.0075",
+      "canonical": "錸",
+      "aliases": ["re"],
+      "variants": ["铼"]
+    },
+    {
+      "id": "chemical-elements.0076",
+      "canonical": "鋨",
+      "aliases": ["os"],
+      "variants": ["锇"]
+    },
+    {
+      "id": "chemical-elements.0077",
+      "canonical": "銥",
+      "aliases": ["ir"],
+      "variants": ["铱"]
+    },
+    {
+      "id": "chemical-elements.0078",
+      "canonical": "鉑",
+      "synonyms": ["白金"],
+      "aliases": ["pt"],
+      "variants": ["铂"]
+    },
+    {
+      "id": "chemical-elements.0079",
+      "canonical": "金",
+      "synonyms": ["黃金"],
+      "aliases": ["au"],
+      "variants": ["黄金"]
+    },
+    {
+      "id": "chemical-elements.0080",
+      "canonical": "汞",
+      "synonyms": ["水銀"],
+      "aliases": ["hg"],
+      "variants": ["水银"]
+    },
+    {
+      "id": "chemical-elements.0081",
+      "canonical": "鉈",
+      "aliases": ["tl"],
+      "variants": ["铊"]
+    },
+    {
+      "id": "chemical-elements.0082",
+      "canonical": "鉛",
+      "aliases": ["pb"],
+      "variants": ["铅"]
+    },
+    {
+      "id": "chemical-elements.0083",
+      "canonical": "鉍",
+      "aliases": ["bi"],
+      "variants": ["铋"]
+    },
+    {
+      "id": "chemical-elements.0084",
+      "canonical": "釙",
+      "aliases": ["po"],
+      "variants": ["钋"]
+    },
+    {
+      "id": "chemical-elements.0085",
+      "canonical": "砈",
+      "aliases": ["at"],
+      "variants": ["砹"]
+    },
+    {
+      "id": "chemical-elements.0086",
+      "canonical": "氡",
+      "aliases": ["rn"]
+    },
+    {
+      "id": "chemical-elements.0087",
+      "canonical": "鍅",
+      "aliases": ["fr"],
+      "variants": ["钫"]
+    },
+    {
+      "id": "chemical-elements.0088",
+      "canonical": "鐳",
+      "aliases": ["ra"],
+      "variants": ["镭"]
+    },
+    {
+      "id": "chemical-elements.0089",
+      "canonical": "錒",
+      "aliases": ["ac"],
+      "variants": ["锕"]
+    },
+    {
+      "id": "chemical-elements.0090",
+      "canonical": "釷",
+      "aliases": ["th"],
+      "variants": ["钍"]
+    },
+    {
+      "id": "chemical-elements.0091",
+      "canonical": "鏷",
+      "aliases": ["pa"],
+      "variants": ["镤"]
+    },
+    {
+      "id": "chemical-elements.0092",
+      "canonical": "鈾",
+      "aliases": ["u"],
+      "variants": ["铀"]
+    },
+    {
+      "id": "chemical-elements.0093",
+      "canonical": "錼",
+      "aliases": ["np"],
+      "variants": ["镎"]
+    },
+    {
+      "id": "chemical-elements.0094",
+      "canonical": "鈽",
+      "aliases": ["pu"],
+      "variants": ["钸", "钚"]
+    },
+    {
+      "id": "chemical-elements.0095",
+      "canonical": "鋂",
+      "aliases": ["am"],
+      "variants": ["𰾄", "镅"]
+    },
+    {
+      "id": "chemical-elements.0096",
+      "canonical": "鋦",
+      "aliases": ["cm"],
+      "variants": ["锔"]
+    },
+    {
+      "id": "chemical-elements.0097",
+      "canonical": "鉳",
+      "aliases": ["bk"],
+      "variants": ["锫"]
+    },
+    {
+      "id": "chemical-elements.0098",
+      "canonical": "鉲",
+      "aliases": ["cf"],
+      "variants": ["锎"]
+    },
+    {
+      "id": "chemical-elements.0099",
+      "canonical": "鑀",
+      "aliases": ["es"],
+      "variants": ["𰾭", "锿"]
+    },
+    {
+      "id": "chemical-elements.0100",
+      "canonical": "鐨",
+      "aliases": ["fm"],
+      "variants": ["镄"]
+    },
+    {
+      "id": "chemical-elements.0101",
+      "canonical": "鍆",
+      "aliases": ["md"],
+      "variants": ["钔"]
+    },
+    {
+      "id": "chemical-elements.0102",
+      "canonical": "鍩",
+      "aliases": ["no"],
+      "variants": ["锘"]
+    },
+    {
+      "id": "chemical-elements.0103",
+      "canonical": "鐒",
+      "aliases": ["lr"],
+      "variants": ["铹"]
+    },
+    {
+      "id": "chemical-elements.0104",
+      "canonical": "鑪",
+      "aliases": ["rf"],
+      "variants": ["𬬻"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0105",
+      "canonical": "𨧀",
+      "aliases": ["db"],
+      "variants": ["𬭊"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0106",
+      "canonical": "𨭎",
+      "aliases": ["sg"],
+      "variants": ["𬭳"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0107",
+      "canonical": "𨨏",
+      "aliases": ["bh"],
+      "variants": ["𬭛"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0108",
+      "canonical": "𨭆",
+      "aliases": ["hs"],
+      "variants": ["𬭶"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0109",
+      "canonical": "䥑",
+      "aliases": ["mt"],
+      "variants": ["鿏"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0110",
+      "canonical": "鐽",
+      "aliases": ["ds"],
+      "variants": ["𫟼"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0111",
+      "canonical": "錀",
+      "aliases": ["rg"],
+      "variants": ["𬬭"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0112",
+      "canonical": "鎶",
+      "aliases": ["cn"],
+      "variants": ["鿔"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0113",
+      "canonical": "鉨",
+      "aliases": ["nh"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0114",
+      "canonical": "鈇",
+      "aliases": ["fl"],
+      "variants": ["𫓧"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0115",
+      "canonical": "鏌",
+      "aliases": ["mc"],
+      "variants": ["镆"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0116",
+      "canonical": "鉝",
+      "aliases": ["lv"],
+      "variants": ["𫟷"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0117",
+      "canonical": "鿬",
+      "aliases": ["ts"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    },
+    {
+      "id": "chemical-elements.0118",
+      "canonical": "鿫",
+      "aliases": ["og"],
+      "note": "罕用字，需確認輸入法與字型支援"
+    }
+  ],
+  "confusables": [
+    {
+      "value": "水",
+      "reason": "化合物，不是元素"
+    },
+    {
+      "value": "鋼",
+      "reason": "合金，不是元素"
+    },
+    {
+      "value": "青銅",
+      "reason": "合金，不是元素"
+    }
+  ],
+  "banned": []
+}
