@@ -6,6 +6,7 @@ docs/CONFIGURATION_MATRIX.md
 services/cms/src/extension-files.generated.ts
 services/cms/src/boot-script.generated.ts
 services/backup/src/script.generated.ts
+services/api/src/content/category-banks.generated.ts
 reports/
 .local-dev/
 

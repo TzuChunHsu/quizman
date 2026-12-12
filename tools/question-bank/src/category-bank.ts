@@ -86,7 +86,7 @@ export type Category = z.infer<typeof CategoryZ>;
 
 export const CapacityPolicyZ = z.strictObject({
   schemaVersion: z.literal(1),
-  /** mirrors room.maxPlayers in packages/shared/src/config/schema.ts; the server should read the live value */
+  /** mirrors config.survival.maxPlayers (packages/shared/src/config/schema.ts); the server reads the live value */
   roomMaxPlayers: z.number().int().min(2).max(12),
   /** a category must hold enough answers for every player to answer this many times */
   minTurnsPerPlayer: z.number().int().min(1).max(20),

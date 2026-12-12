@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
-  "roomMaxPlayers": 12,
+  "roomMaxPlayers": 8,
   "minTurnsPerPlayer": 3,
-  "openSetMinimumByDifficulty": { "EASY": 100, "NORMAL": 60, "HARD": 40 }
+  "openSetMinimumByDifficulty": {
+    "EASY": 100,
+    "NORMAL": 60,
+    "HARD": 40
+  }
 }

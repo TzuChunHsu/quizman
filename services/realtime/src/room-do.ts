@@ -27,6 +27,7 @@ import {
   type GameConfig,
   type ServerEnvelope,
 } from '@ka/shared';
+import { buildCategoryIndex, cryptoRng, type CategoryBank, type CategoryIndex } from '@ka/game-engine';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
 import { doTicketStore, TicketGuard } from './ticket-guard';
@@ -61,6 +62,15 @@ const LOCK_BATCH_SIZE = 50;
 /** How long an ended room keeps its state for reconnects and late retries before it is deleted. */
 export const PURGE_AFTER_MS = 24 * 3_600_000;
 const TOMBSTONE = 'purged';
+/** Category Survival: the bank pinned for this room's game (never sent to clients; kept out of the room state). */
+const CS_BANK = 'csBank';
+
+interface PinnedBank {
+  matchId: string;
+  categoryId: string;
+  version: number;
+  bank: CategoryBank;
+}
 const terminal = (s: core.RoomState) => s.phase === 'FINISHED' || s.phase === 'ABORTED';
 
 export class RoomDO implements DurableObject {
@@ -68,6 +78,8 @@ export class RoomDO implements DurableObject {
   private readonly guard: TicketGuard;
   private queue: Promise<unknown> = Promise.resolve();
   private flushingEntries = false;
+  /** judge index for the pinned Category Survival bank, rebuilt from storage after hibernation */
+  private csIndex: { matchId: string; index: CategoryIndex } | null = null;
 
   constructor(
     private readonly ctx: DurableObjectState,
@@ -253,6 +265,13 @@ export class RoomDO implements DurableObject {
           return await this.apply((cfg, s) => core.answer(cfg, s, userId, msg, now));
         case 'EMOTE':
           return await this.apply((cfg, s) => core.emote(cfg, s, userId, msg.payload.emoteId, now));
+        case 'CS_SUBMIT': {
+          const index = await this.survivalIndex();
+          if (!index) return this.sendError(ws, 'INVALID_STATE', 'no game is running', msg.requestId);
+          return await this.apply((cfg, s) => core.survivalSubmit(cfg, s, userId, msg.payload.text, index, now));
+        }
+        case 'CS_PASS':
+          return await this.apply((cfg, s) => core.survivalPass(cfg, s, userId, now));
         case 'LEAVE':
           await this.apply((cfg, s) => core.leave(cfg, s, userId, now));
           ws.close(1000, 'left');
@@ -300,10 +319,12 @@ export class RoomDO implements DurableObject {
     }
     await this.ctx.storage.transaction(async (tx) => {
       await tx.delete('room');
+      await tx.delete(CS_BANK);
       await tx.put(TOMBSTONE, terminalAt);
       await tx.deleteAlarm();
     });
     this.data = null;
+    this.csIndex = null;
     await this.guard.prune(Date.now());
   }
 
@@ -433,8 +454,52 @@ export class RoomDO implements DurableObject {
     await this.save(cfg, { ...d, pendingRoomStatus: undefined });
   }
 
+  /** The judge index for the running survival game (null when the room has no pinned bank for its match). */
+  private async survivalIndex(): Promise<CategoryIndex | null> {
+    const data = await this.load();
+    const matchId = data?.state.matchId;
+    if (!data?.state.cs || !matchId) return null;
+    if (this.csIndex?.matchId === matchId) return this.csIndex.index;
+    const pinned = await this.ctx.storage.get<PinnedBank>(CS_BANK);
+    if (!pinned || pinned.matchId !== matchId) return null;
+    this.csIndex = { matchId, index: buildCategoryIndex(pinned.bank) };
+    return this.csIndex.index;
+  }
+
+  /**
+   * Category Survival start: the API pins one published bank (or picks one for "random") for the players present.
+   * The bank stays in this DO's storage; clients only ever see the public view. A refusal (4xx) refunds the entry
+   * and returns the room to the lobby, as a failed quiz plan does; anything else is retried from the alarm.
+   */
+  private async requestSurvivalBank(request: NonNullable<Persisted['pendingPlan']>) {
+    const s = this.data!.state;
+    let pinned: Omit<PinnedBank, 'matchId'>;
+    let index: CategoryIndex;
+    try {
+      pinned = await apiCall<Omit<PinnedBank, 'matchId'>>(this.env, 'POST', '/internal/category-banks/pin', {
+        matchId: request.matchId,
+        categoryId: s.settings.survival!.categoryId,
+        playerCount: request.userIds.length,
+        releaseId: s.releaseId,
+      });
+      index = buildCategoryIndex(pinned.bank);
+    } catch (err) {
+      if (err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429)
+        await this.apply((_cfg, st) => core.planFailed(st, err.message, Date.now()));
+      else
+        console.error(
+          JSON.stringify({ level: 'error', msg: 'category bank request failed', matchId: request.matchId }),
+        );
+      return;
+    }
+    await this.ctx.storage.put<PinnedBank>(CS_BANK, { ...pinned, matchId: request.matchId });
+    this.csIndex = { matchId: request.matchId, index };
+    await this.apply((cfg, st) => core.survivalLoaded(cfg, st, request.matchId, index, Date.now(), cryptoRng()));
+  }
+
   private async requestPlan(request: NonNullable<Persisted['pendingPlan']>) {
     const s = this.data!.state;
+    if (core.isSurvival(s)) return this.requestSurvivalBank(request);
     let plan: core.MatchPlan;
     try {
       plan = await apiCall<core.MatchPlan>(this.env, 'POST', '/internal/match-plans', {

@@ -42,6 +42,7 @@ import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
+import { survivalCatalog } from '../services/category-banks';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
 import { awardsView, setShowcase, statsView } from '../services/stats';
@@ -349,6 +350,13 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     return ok(c, await topicCatalog(d.sql, active.config, active.releaseId, d.media, c.get('user').userId, now));
+  });
+
+  // ---------------------------------------------------------------- Category Survival (逛三園) category picker
+  r.get('/survival/categories', async (c) => {
+    const d = c.get('deps');
+    const active = await loadActiveConfig(d.sql, d.now());
+    return ok(c, survivalCatalog(active.config));
   });
 
   // ---------------------------------------------------------------- solo

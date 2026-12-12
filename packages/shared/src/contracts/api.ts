@@ -150,7 +150,8 @@ export const ReportReqZ = z.strictObject({
 });
 
 // ---------- rooms / matchmaking ----------
-export const CreateRoomReqZ = z.strictObject({
+export const CreateQuizRoomReqZ = z.strictObject({
+  mode: z.literal('QUIZ').optional(),
   answerMode: AnswerModeZ,
   topicIds: z.array(uuid).min(1).max(10),
   difficulty: z.union([DifficultyZ, z.literal('MIXED')]),
@@ -161,6 +162,18 @@ export const CreateRoomReqZ = z.strictObject({
   speedEnabled: z.boolean().optional(),
   pressureTrial: z.boolean().optional(),
 });
+/** Category Survival (逛三園, spec §23): typed answers in turn; the API checks the values against config.survival. */
+export const CreateSurvivalRoomReqZ = z.strictObject({
+  mode: z.literal('CATEGORY_SURVIVAL'),
+  /** a category id from the published answer banks, or 'random' to let the server pick one at start */
+  categoryId: z.string().regex(/^(random|[a-z0-9][a-z0-9-]{0,47})$/),
+  outcome: z.enum(['FIRST_OUT', 'LAST_SURVIVOR']),
+  turnSeconds: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]).optional(),
+  maxPlayers: z.number().int().min(2).max(12),
+  allowSpectators: z.boolean().optional(),
+});
+/** Old clients send the quiz shape without `mode`; it still parses as a quiz room. */
+export const CreateRoomReqZ = z.union([CreateSurvivalRoomReqZ, CreateQuizRoomReqZ]);
 export const JoinRoomReqZ = z.strictObject({
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
   inviteToken: z.string().max(128).optional(),
