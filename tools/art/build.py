@@ -4,7 +4,7 @@
     # install the jf open 粉圓 2.1 font (family "jf-openhuninn-2.1", SIL OFL 1.1) so baked labels render
     python3 tools/art/build.py
 
-The script deletes and rebuilds art/source and art/dist, so the manifest always matches the files on disk.
+The script deletes and rebuilds art/source and art/output, so the manifest always matches the files on disk.
 Output is deterministic for a given font and library version (seeded randomness only).
 """
 

@@ -18,7 +18,7 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[2]
 ART = REPO / "art"
 SRC = ART / "source"
-DIST = ART / "dist"
+DIST = ART / "output"  # not "dist": the root .gitignore ignores every dist/ folder
 
 # Palette: UI_REBRAND_GUIDE.md tokens first, then a small set of art-only accents.
 FLOOR = "#F6F4EF"
@@ -121,7 +121,7 @@ def rng(seed: str) -> random.Random:
 
 
 class Writer:
-    """Saves the SVG master under art/source and app-ready WebP/PNG under art/dist, and records each file."""
+    """Saves the SVG master under art/source and app-ready WebP/PNG under art/output, and records each file."""
 
     def __init__(self) -> None:
         self.records: list[dict] = []
