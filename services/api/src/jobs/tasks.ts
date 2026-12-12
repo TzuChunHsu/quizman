@@ -12,6 +12,7 @@ import { reconcile, runAnalyticsJob } from '../services/analytics';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { sweepRuns } from '../services/solo';
 import { archiveSoloAnswers, type ArchiveStore } from './archive';
+import { purgeSoloPlans } from './plan-lifecycle';
 
 const DAY = 86_400_000;
 /**
@@ -351,6 +352,7 @@ export async function runScheduled(
     ['deletions', () => processDeletions(sql, now)],
     ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],
+    ['planPurge', () => purgeSoloPlans(sql, now)],
     ['archive', () => archiveSoloAnswers(sql, opts.archiveStore, now, log)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)

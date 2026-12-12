@@ -75,17 +75,20 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
       three_star = EXCLUDED.three_star, duration_ms = EXCLUDED.duration_ms, answer_ms_sum = EXCLUDED.answer_ms_sum,
       answer_ms_n = EXCLUDED.answer_ms_n, credits_spent = EXCLUDED.credits_spent, reward_coins = EXCLUDED.reward_coins,
       guest = EXCLUDED.guest, attempt_no = EXCLUDED.attempt_no, topic_attempt_no = EXCLUDED.topic_attempt_no,
-      synthetic = EXCLUDED.synthetic, built_at = now()`;
+      -- a run's plan is deleted 7 days after settlement (DBL-02), after which the placeholder check above finds no
+      -- rows; the run's content versions are immutable, so a flag found once stays true on a later rebuild
+      synthetic = f.synthetic OR EXCLUDED.synthetic, built_at = now()`;
   await tx`
     INSERT INTO analytics.topic_answers (
       run_id, question_index, user_id, topic_id, answer_mode, difficulty, day, question_id, question_version_id,
       variant_id, prompt_type, answer_kind, option_id, is_correct, elapsed_ms)
     SELECT q.run_id, q.question_index, r.user_id, r.topic_id, r.answer_mode, r.difficulty,
-      (r.started_at AT TIME ZONE ${TZ})::date, q.question_id, v.question_version_id, q.variant_id, pv.prompt_type,
+      (r.started_at AT TIME ZONE ${TZ})::date, qv.question_id, v.question_version_id, q.variant_id, pv.prompt_type,
       x.answer_kind, x.option_id, COALESCE(x.is_correct, false), x.elapsed_ms
     FROM game.solo_question_plan q
     JOIN game.solo_runs r ON r.run_id = q.run_id
     JOIN content.answer_variants v ON v.variant_id = q.variant_id
+    JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
     JOIN content.prompt_versions pv ON pv.prompt_version_id = v.prompt_version_id
     LEFT JOIN game.solo_answers x ON x.run_id = q.run_id AND x.question_index = q.question_index
     WHERE q.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND q.opened_at IS NOT NULL
@@ -240,15 +243,17 @@ export async function reconcile(sql: Sql, fromDay: string, toDay: string, repair
   if (repair && bad.length)
     await sql.begin(async (tx) => {
       for (const b of bad) {
-        await tx`DELETE FROM analytics.topic_answers WHERE day = ${b.day}::date`;
-        await tx`DELETE FROM analytics.topic_runs WHERE day = ${b.day}::date`;
-        const ids = await tx<{ run_id: string }[]>`
+        const ids = (
+          await tx<{ run_id: string }[]>`
           SELECT run_id FROM game.solo_runs WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')
-            AND (started_at AT TIME ZONE ${TZ})::date = ${b.day}::date`;
-        await buildFacts(
-          tx,
-          ids.map((r) => r.run_id),
-        );
+            AND (started_at AT TIME ZONE ${TZ})::date = ${b.day}::date`
+        ).map((r) => r.run_id);
+        // Remove only facts whose run is no longer an ended topic run of that day, then rebuild the rest in place.
+        // A run's per-question facts cannot be rebuilt once its plan is deleted (7 days after settlement, DBL-02), so
+        // they are updated where the plan still exists and otherwise kept as they are.
+        await tx`DELETE FROM analytics.topic_answers WHERE day = ${b.day}::date AND run_id <> ALL(${ids}::uuid[])`;
+        await tx`DELETE FROM analytics.topic_runs WHERE day = ${b.day}::date AND run_id <> ALL(${ids}::uuid[])`;
+        await buildFacts(tx, ids);
         const topics = await tx<{ topic_id: string }[]>`
           SELECT DISTINCT topic_id FROM analytics.topic_daily WHERE day = ${b.day}::date
           UNION SELECT DISTINCT topic_id FROM analytics.topic_runs WHERE day = ${b.day}::date`;

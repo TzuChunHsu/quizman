@@ -204,5 +204,18 @@ checks AS (
          NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'), false),
          coalesce('ka_api DELETE=' || has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'),
                   'not created yet (0028)')
+
+  UNION ALL
+  -- holds keep data past its normal end (disputes, security cases, legal requests); only the Owner adds or releases
+  -- them, so the runtime role may read them but never change them (0029)
+  SELECT 'data_holds.api_read_only',
+         NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'UPDATE')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'DELETE'), false),
+         coalesce('ka_api INSERT/UPDATE/DELETE=' ||
+                  (has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'INSERT')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'UPDATE')
+                   OR has_table_privilege('ka_api', to_regclass('ops.data_holds'), 'DELETE')),
+                  'not created yet (0029)')
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;
