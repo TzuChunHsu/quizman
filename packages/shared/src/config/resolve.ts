@@ -72,7 +72,54 @@ export function validateConfig(candidate: unknown): GameConfig {
 export const ADDITIVE_DISPLAY_GROUPS = ['copy'] as const satisfies readonly (keyof GameConfig)[];
 
 /** Flags added after releases were already stored; a stored release without one reads it as false. */
-export const FLAGS_ADDED_OFF = ['officialMail'] as const satisfies readonly (keyof GameConfig['flags'])[];
+export const FLAGS_ADDED_OFF = [
+  'officialMail',
+  'rewardedAds',
+  'clubPass',
+  'starterPack',
+  'weeklySupply',
+  'dailyPlays',
+] as const satisfies readonly (keyof GameConfig['flags'])[];
+
+/**
+ * Keys added inside existing rule groups by the 2026Q4 economy rework. A release stored before them is read with
+ * the value that keeps its old behaviour (legacy), never the new default: an upgrade must not change a published
+ * ruleset. Features with their own flag in {@link FLAGS_ADDED_OFF} get the new default, because the flag keeps
+ * them off for that release.
+ */
+const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, unknown>) => unknown }[] = [
+  {
+    path: ['classic', 'revive', 'livesByUse'],
+    legacy: (c) => {
+      const lives = (c.classic as { revive?: { restoredLives?: unknown } } | undefined)?.revive?.restoredLives;
+      return typeof lives === 'number' ? [lives, lives] : [];
+    },
+  },
+  { path: ['classic', 'revive', 'keepStreak'], legacy: () => false },
+  { path: ['classic', 'revive', 'ad'], legacy: () => ({ enabled: false, restoredLives: 1 }) },
+  { path: ['credits', 'levelUpGrant'], legacy: () => 0 },
+  { path: ['rewards', 'streakBreaker'], legacy: () => ({ minOpponentStreak: 3, coins: 0 }) },
+  { path: ['rewards', 'weeklySupply'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.weeklySupply) },
+  { path: ['rewards', 'dailyPlays'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.dailyPlays) },
+  { path: ['shop', 'ads'], legacy: () => ({ ...structuredClone(DEFAULT_CONFIG.shop.ads), provider: 'none' }) },
+  { path: ['shop', 'clubPass'], legacy: () => structuredClone(DEFAULT_CONFIG.shop.clubPass) },
+  // no bundle products for an old release: its SKUs grant 汪鑽 only, as they did
+  { path: ['shop', 'products'], legacy: () => [] },
+  { path: ['shop', 'recommendedProductIds'], legacy: () => [] },
+];
+
+function fillMissing(root: Record<string, unknown>, path: readonly string[], value: () => unknown): void {
+  let node: Record<string, unknown> = root;
+  for (let i = 0; i < path.length - 1; i++) {
+    const next = node[path[i]!];
+    if (!isPlainObject(next)) return; // the group itself is missing or malformed: let validation report it
+    const copy = { ...next };
+    node[path[i]!] = copy;
+    node = copy;
+  }
+  const leaf = path[path.length - 1]!;
+  if (node[leaf] === undefined) node[leaf] = value();
+}
 
 /** Validate a config snapshot read back from a stored release (see {@link ADDITIVE_DISPLAY_GROUPS}). */
 export function validateStoredConfig(candidate: unknown): GameConfig {
@@ -85,6 +132,8 @@ export function validateStoredConfig(candidate: unknown): GameConfig {
     for (const f of FLAGS_ADDED_OFF) if (flags[f] === undefined) flags[f] = false;
     filled.flags = flags;
   }
+  const original = candidate;
+  for (const f of LEGACY_FILLS) fillMissing(filled, f.path, () => f.legacy(original));
   return validateConfig(filled);
 }
 
@@ -157,6 +206,13 @@ export function publicConfig(c: GameConfig, version: string) {
         maxUses: c.classic.revive.maxUses,
         prices: c.classic.revive.prices,
         restoredLives: c.classic.revive.restoredLives,
+        livesByUse: c.classic.revive.livesByUse,
+        keepStreak: c.classic.revive.keepStreak,
+        ad: {
+          enabled: c.classic.revive.ad.enabled && c.flags.rewardedAds,
+          restoredLives: c.classic.revive.ad.restoredLives,
+          perDay: c.shop.ads.placements.reviveClassic.perDay,
+        },
         windowMs: c.classic.revive.windowMs,
       },
       checkpoint: c.classic.checkpoint,
@@ -181,12 +237,28 @@ export function publicConfig(c: GameConfig, version: string) {
       reserveCap: c.credits.reserveCap,
       regenIntervalMs: c.credits.regenIntervalMs,
       entryCost: c.credits.entryCost,
+      levelUpGrant: c.credits.levelUpGrant,
     },
+    ads: {
+      enabled: c.flags.rewardedAds && c.shop.ads.provider !== 'none',
+      provider: c.shop.ads.provider,
+      placements: c.shop.ads.placements,
+    },
+    clubPass: c.flags.clubPass
+      ? {
+          dailyGems: c.shop.clubPass.dailyGems,
+          sparksCapBonus: c.shop.clubPass.sparksCapBonus,
+          adFreeTicketsPerDay: c.shop.clubPass.adFreeTicketsPerDay,
+        }
+      : null,
     rewards: {
       dailyChests: c.rewards.dailyChests,
       dailyChestCoins: c.rewards.dailyChestCoins,
       rankedWDL: [c.rewards.rankedWin, c.rewards.rankedDraw, c.rewards.rankedLoss],
       friendMatch: c.rewards.friendMatch,
+      weeklySupply: c.flags.weeklySupply ? c.rewards.weeklySupply.days : null,
+      dailyPlays: c.flags.dailyPlays ? c.rewards.dailyPlays.tiers : null,
+      streakBreaker: c.rewards.streakBreaker,
     },
     user: c.user,
     leaderboard: { pageSize: c.leaderboard.pageSize },

@@ -7,11 +7,18 @@
  * - Webhooks are not ordered: a refund that arrives first is kept (economy.early_refunds) and the late purchase is
  *   recorded as REFUNDED without a grant (KI-REV-05). Both paths take the same per-transaction advisory lock.
  * - Sandbox events are accepted only where the deployment's storeEnvironment is SANDBOX.
+ * - Store products with extras (破冰首儲包, QuizMan 俱樂部月卡; config shop.products, 2026Q4 rework): the gems still
+ *   come from the SKU history; the extras (靈感, items, the 30-day pass) are recorded once per transaction in
+ *   economy.store_grants and reversed from that record on refund. Over a product's purchase limit only the gems are
+ *   granted. A refunded item stays in the inventory (ka_api has no DELETE there; documented in ECONOMY_REWORK_2026Q4).
  */
-import type { Sql } from '@ka/db';
-import { ApiError, timingSafeEqualHex, sha256 } from '@ka/shared';
+import type { Sql, TxSql } from '@ka/db';
+import { ApiError, timingSafeEqualHex, sha256, type GameConfig } from '@ka/shared';
 import { z } from 'zod';
 import { newId } from '../lib/ids';
+import { grantClubPass, refundClubPass } from './club';
+import { clawbackCredits, grantCredits, policyFrom } from './credits';
+import { liveOpsAvailable } from './schema-caps';
 import { credit, ensureWallets, reverseWithDebt } from './wallet';
 
 const RcEventZ = z.object({
@@ -47,7 +54,7 @@ export type WebhookOutcome = { status: 'PROCESSED' | 'IGNORED' | 'DUPLICATE'; de
 export async function handleRevenueCatEvent(
   sql: Sql,
   raw: unknown,
-  opts: { storeEnvironment: 'SANDBOX' | 'PRODUCTION'; now: number },
+  opts: { storeEnvironment: 'SANDBOX' | 'PRODUCTION'; now: number; config?: GameConfig },
 ): Promise<WebhookOutcome> {
   const parsed = RcEventZ.safeParse(raw);
   if (!parsed.success) throw new ApiError('VALIDATION_FAILED', 'unrecognised webhook payload');
@@ -88,7 +95,7 @@ export async function handleRevenueCatEvent(
 async function process(
   sql: Sql,
   e: z.infer<typeof RcEventZ>['event'],
-  opts: { storeEnvironment: 'SANDBOX' | 'PRODUCTION'; now: number },
+  opts: { storeEnvironment: 'SANDBOX' | 'PRODUCTION'; now: number; config?: GameConfig },
 ): Promise<WebhookOutcome> {
   if (e.type === 'TEST') return { status: 'IGNORED', detail: 'test event' };
   if (e.environment !== opts.storeEnvironment)
@@ -147,8 +154,16 @@ async function process(
         sourceId: `${platform}:${e.environment}:${txId}`,
         transactionGroup: newId(),
       });
+      const extras = await grantProductExtras(tx, opts.config, {
+        platform,
+        txId,
+        environment: e.environment,
+        userId,
+        productId,
+        now: opts.now,
+      });
       await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('purchase', ${txId}, 'UPSERT', ${tx.json({ userId, productId, gems: sku.gems, platform })})`;
-      return { status: 'PROCESSED' as const };
+      return { status: 'PROCESSED' as const, detail: extras };
     });
   }
 
@@ -175,6 +190,7 @@ async function process(
         sourceId: `${platform}:${e.environment}:${txId}`,
         transactionGroup: newId(),
       });
+      await reverseProductExtras(tx, opts.config, { platform, txId, environment: e.environment, userId: t.user_id, now: opts.now });
       await tx`UPDATE economy.store_transactions SET status = 'REFUNDED' WHERE platform = ${platform} AND store_transaction_id = ${txId} AND environment = ${e.environment}`;
       await tx`INSERT INTO economy.refund_adjustments (platform, store_transaction_id, environment, user_id, gems_reversed, debt_added)
                VALUES (${platform}, ${txId}, ${e.environment}, ${t.user_id}, ${r.reversed}, ${r.debtAdded})`;
@@ -182,4 +198,72 @@ async function process(
     });
   }
   return { status: 'IGNORED', detail: `event type ${e.type} not used` };
+}
+
+interface GrantKey {
+  platform: string;
+  txId: string;
+  environment: string;
+  userId: string;
+  now: number;
+}
+
+/** Extras of a configured store product, once per store transaction. Returns a short detail for the inbox. */
+async function grantProductExtras(
+  tx: TxSql,
+  cfg: GameConfig | undefined,
+  k: GrantKey & { productId: string },
+): Promise<string | undefined> {
+  const product = cfg?.shop.products.find((p) => p.productId === k.productId);
+  if (!product || !cfg) return undefined;
+  if (product.kind === 'STARTER' && !cfg.flags.starterPack) return 'starter pack off: gems only';
+  if (product.kind === 'CLUB_PASS' && !cfg.flags.clubPass) return 'club pass off: gems only';
+  if (!(await liveOpsAvailable(tx))) return 'extras need migration 0032: gems only';
+  const [prior] = await tx`
+    SELECT 1 FROM economy.store_grants WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;
+  if (prior) return 'extras already granted';
+  let overLimit = false;
+  if (product.purchaseLimit > 0) {
+    const [n] = await tx<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.store_grants
+      WHERE user_id = ${k.userId} AND product_id = ${k.productId} AND NOT over_limit AND reversed_at IS NULL`;
+    overLimit = (n?.n ?? 0) >= product.purchaseLimit;
+  }
+  const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
+  let passId: string | null = null;
+  if (!overLimit) {
+    if (product.credits > 0)
+      await grantCredits(tx, k.userId, policyFrom(cfg), product.credits, { sourceType: 'IAP_BUNDLE', sourceId, lotSource: 'FREE_GRANT' }, k.now);
+    for (const itemId of product.itemIds)
+      await tx`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${k.userId}, ${itemId}, 'PURCHASE') ON CONFLICT DO NOTHING`;
+    if (product.kind === 'CLUB_PASS') passId = (await grantClubPass(tx, k.userId, sourceId, product.passDays, k.now)).passId;
+  }
+  await tx`
+    INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, credits, item_ids, pass_id, over_limit)
+    VALUES (${k.platform}, ${k.txId}, ${k.environment}, ${k.userId}, ${k.productId}, ${product.kind},
+            ${overLimit ? 0 : product.credits}, ${overLimit ? [] : product.itemIds}, ${passId}, ${overLimit})`;
+  return overLimit ? 'over purchase limit: gems only' : undefined;
+}
+
+/** Undo what grantProductExtras gave: 靈感 back (never below zero), the pass ends, gems claimed from it reversed. */
+async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: GrantKey): Promise<void> {
+  if (!(await liveOpsAvailable(tx))) return;
+  const [g] = await tx<{ credits: number; pass_id: string | null; reversed_at: Date | null }[]>`
+    SELECT credits, pass_id, reversed_at FROM economy.store_grants
+    WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment} FOR UPDATE`;
+  if (!g || g.reversed_at) return;
+  const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
+  if (g.credits > 0 && cfg)
+    await clawbackCredits(tx, k.userId, policyFrom(cfg), { sourceType: 'IAP_BUNDLE', sourceId }, k.now);
+  if (g.pass_id) {
+    await refundClubPass(tx, g.pass_id, k.now);
+    const [daily] = await tx<{ total: string | null }[]>`
+      SELECT sum(delta)::text AS total FROM economy.ledger
+      WHERE user_id = ${k.userId} AND currency = 'gems' AND source_type = 'PASS_DAILY' AND source_id LIKE ${`${g.pass_id}:%`}`;
+    const claimed = Number(daily?.total ?? 0);
+    if (claimed > 0)
+      await reverseWithDebt(tx, k.userId, 'gems', claimed, { sourceType: 'PASS_REFUND', sourceId, transactionGroup: newId() });
+  }
+  await tx`UPDATE economy.store_grants SET reversed_at = ${new Date(k.now)}
+           WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;
 }

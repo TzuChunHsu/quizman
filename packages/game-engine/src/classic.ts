@@ -19,12 +19,26 @@ export interface ClassicStage {
   timeMs: Record<AnswerMode, number>;
 }
 
+export interface AdReviveRules {
+  /** offered only at the run's first death; the per-day quota and the ad itself are checked by the server */
+  enabled: boolean;
+  restoredLives: number;
+}
+
 export interface ReviveRules {
   enabled: boolean;
+  /** paid revives per run */
   maxUses: number;
-  /** gems price per use, index = revives already used */
+  /** gems price per paid use, index = paid revives already used */
   prices: number[];
+  /** lives restored by a paid revive when `livesByUse` has no entry for that use (legacy single value) */
   restoredLives: number;
+  /** lives restored per paid use (index = paid revives already used); 2026Q4: [2, 3] = +2, then full */
+  livesByUse: number[];
+  /** a paid revive puts back the streak from before the fatal miss (2026Q4); false = streak resets (legacy) */
+  keepStreak: boolean;
+  /** rewarded-ad revive (+1 life, streak resets, once per day, first death only) */
+  ad: AdReviveRules;
   windowMs: number;
 }
 
@@ -82,7 +96,16 @@ export const DEFAULT_CLASSIC_RULES: ClassicRules = {
   maxQuestions: 300,
   maxSessionMs: 4 * 3600_000,
   idleTimeoutMs: 600_000,
-  revive: { enabled: true, maxUses: 2, prices: [30, 60], restoredLives: 2, windowMs: 120_000 },
+  revive: {
+    enabled: true,
+    maxUses: 2,
+    prices: [30, 60],
+    restoredLives: 2,
+    livesByUse: [2, 3],
+    keepStreak: true,
+    ad: { enabled: true, restoredLives: 1 },
+    windowMs: 120_000,
+  },
   checkpoint: {
     everyLevels: 3,
     base: 60,
@@ -141,7 +164,12 @@ export interface ClassicState {
   levelsCleared: number;
   questionsAnswered: number;
   correctAnswers: number;
+  /** paid (gems) revives used */
   revivesUsed: number;
+  /** rewarded-ad revives used; optional for states stored before 2026Q4 (undefined = 0) */
+  adRevivesUsed?: number;
+  /** streak just before the miss that cost the last life; restored by a paid revive when rules keep it */
+  streakBeforeDeath?: number;
   pendingLevelClear: boolean;
   segment: SegmentState;
 }
@@ -158,7 +186,7 @@ export type ClassicEvent =
   | { type: 'LIFE_LOST'; lives: number }
   | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number }
   | { type: 'CHECKPOINT'; checkpointIndex: number; throughLevel: number; breakdown: CheckpointBreakdown }
-  | { type: 'REVIVE_OFFER'; reviveIndex: number; price: number }
+  | { type: 'REVIVE_OFFER'; reviveIndex: number; price: number | null; adAvailable: boolean }
   | { type: 'FINISHED'; reason: ClassicFinishReason; score: number; levelsCleared: number };
 
 function freshSegment(index: number): SegmentState {
@@ -248,14 +276,30 @@ function finish(s: ClassicState, reason: ClassicFinishReason, events: ClassicEve
   events.push({ type: 'FINISHED', reason, score: s.score, levelsCleared: s.levelsCleared });
 }
 
+/** Paid revive still possible (gems). */
 export function canRevive(rules: ClassicRules, s: ClassicState): boolean {
   return rules.revive.enabled && s.revivesUsed < rules.revive.maxUses && s.revivesUsed < rules.revive.prices.length;
+}
+
+/** Ad revive possible by the rules: first death of the run only. The server adds the daily quota and the flag. */
+export function canAdRevive(rules: ClassicRules, s: ClassicState): boolean {
+  return rules.revive.enabled && rules.revive.ad.enabled && s.revivesUsed === 0 && (s.adRevivesUsed ?? 0) === 0;
 }
 
 export function revivePrice(rules: ClassicRules, s: ClassicState): number {
   const p = rules.revive.prices[s.revivesUsed];
   if (p === undefined) throw new Error('no revive price');
   return p;
+}
+
+/** Lives a paid revive restores for the next use. */
+export function reviveLives(rules: ClassicRules, s: ClassicState): number {
+  return rules.revive.livesByUse[s.revivesUsed] ?? rules.revive.restoredLives;
+}
+
+/** A run that used any revive (paid or ad) is not PURE and never enters the public classic board. */
+export function isPureRun(s: ClassicState): boolean {
+  return s.revivesUsed === 0 && (s.adRevivesUsed ?? 0) === 0;
 }
 
 export function applyClassicAnswer(
@@ -279,6 +323,7 @@ export function applyClassicAnswer(
       s.segment.allFastCorrect = false;
     }
   } else {
+    s.streakBeforeDeath = s.streak;
     s.streak = 0;
     s.segment.streak = 0;
     s.segment.damaged = true;
@@ -295,9 +340,16 @@ export function applyClassicAnswer(
   const levelComplete = s.indexInLevel >= rules.questionsPerLevel;
   if (s.lives <= 0) {
     s.pendingLevelClear = levelComplete;
-    if (canRevive(rules, s)) {
+    const paid = canRevive(rules, s);
+    const ad = canAdRevive(rules, s);
+    if (paid || ad) {
       s.status = 'REVIVE_OFFER';
-      events.push({ type: 'REVIVE_OFFER', reviveIndex: s.revivesUsed, price: revivePrice(rules, s) });
+      events.push({
+        type: 'REVIVE_OFFER',
+        reviveIndex: s.revivesUsed,
+        price: paid ? revivePrice(rules, s) : null,
+        adAvailable: ad,
+      });
     } else {
       finish(s, 'DIED', events);
     }
@@ -316,15 +368,39 @@ export function applyClassicRevive(
   if (prev.status !== 'REVIVE_OFFER') throw new Error('classic: no revive offer');
   if (!canRevive(rules, prev)) throw new Error('classic: revive not available');
   const price = revivePrice(rules, prev);
+  const lives = reviveLives(rules, prev);
   const s = clone(prev);
   const events: ClassicEvent[] = [];
   s.revivesUsed += 1;
-  s.lives = Math.min(rules.lifeCap, s.lives + rules.revive.restoredLives);
+  s.lives = Math.min(rules.lifeCap, s.lives + lives);
+  if (rules.revive.keepStreak) {
+    // the fatal miss is forgiven for the combo: score multipliers continue from the streak before it
+    s.streak = prev.streakBeforeDeath ?? 0;
+  } else {
+    s.streak = 0;
+    s.segment.streak = 0;
+  }
+  s.status = 'PLAYING';
+  if (s.pendingLevelClear) clearLevel(rules, s, events);
+  return { state: s, events, price };
+}
+
+/** Rewarded-ad revive: +ad.restoredLives, streak resets, first death only. No gems move. */
+export function applyClassicAdRevive(
+  rules: ClassicRules,
+  prev: ClassicState,
+): { state: ClassicState; events: ClassicEvent[] } {
+  if (prev.status !== 'REVIVE_OFFER') throw new Error('classic: no revive offer');
+  if (!canAdRevive(rules, prev)) throw new Error('classic: ad revive not available');
+  const s = clone(prev);
+  const events: ClassicEvent[] = [];
+  s.adRevivesUsed = (prev.adRevivesUsed ?? 0) + 1;
+  s.lives = Math.min(rules.lifeCap, s.lives + rules.revive.ad.restoredLives);
   s.streak = 0;
   s.segment.streak = 0;
   s.status = 'PLAYING';
   if (s.pendingLevelClear) clearLevel(rules, s, events);
-  return { state: s, events, price };
+  return { state: s, events };
 }
 
 export function finishClassic(

@@ -6,8 +6,12 @@
 import type { Sql, TxSql } from '@ka/db';
 import {
   applyClassicAnswer,
+  applyClassicAdRevive,
   applyClassicRevive,
+  canAdRevive,
   canRevive,
+  isPureRun,
+  reviveLives,
   computeStars,
   finishClassic,
   initClassicState,
@@ -23,6 +27,8 @@ import {
 } from '@ka/game-engine';
 import { ApiError, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
+import { consumeReviveSession } from './ads';
+import { countPlay } from './club';
 import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner } from './content';
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
@@ -234,11 +240,21 @@ export function runDto(cfg: GameConfig, run: RunRow) {
     revive:
       run.state === 'REVIVE_OFFER'
         ? {
+            /** paid revive (汪鑽); null when no paid revive is left */
             price: revivePriceFor(cfg, run),
             currency: 'gems' as const,
             deadlineAt: run.revive_deadline_at?.toISOString() ?? null,
-            restoresLives: cfg.classic.revive.restoredLives,
-            remaining: cfg.classic.revive.maxUses - run.revives_used,
+            restoresLives: classic ? reviveLives(cfg.classic, classic) : cfg.classic.revive.restoredLives,
+            keepsStreak: cfg.classic.revive.keepStreak,
+            remaining: Math.max(0, cfg.classic.revive.maxUses - (classic?.revivesUsed ?? run.revives_used)),
+            /** rewarded-ad (or club ad-free ticket) revive: first death only, +lives, streak resets; the daily quota is
+             *  checked by GET /v1/ads/status and again when it is used */
+            ad:
+              classic && cfg.flags.rewardedAds && canAdRevive(cfg.classic, classic)
+                ? { restoresLives: cfg.classic.revive.ad.restoredLives, keepsStreak: false }
+                : null,
+            /** any revive makes the run personal-only (never on the public classic board) */
+            countsForPublicBoard: false,
           }
         : null,
   };
@@ -271,16 +287,19 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   const out: Record<string, unknown> = {};
   if (isClassic(run)) {
     const s = run.engine_state;
-    for (const kind of s.revivesUsed === 0 ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
+    // PURE = no revive of any kind (paid or ad): only PURE runs reach the public classic board
+    const pure = isPureRun(s);
+    const revives = s.revivesUsed + (s.adRevivesUsed ?? 0);
+    for (const kind of pure ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
       await tx`
         INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
-        VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${s.revivesUsed}, ${run.run_id}, ${new Date(now)})
+        VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${revives}, ${run.run_id}, ${new Date(now)})
         ON CONFLICT (user_id, mode, answer_mode, ruleset, kind) DO UPDATE
           SET score = EXCLUDED.score, levels = EXCLUDED.levels, revives = EXCLUDED.revives, run_id = EXCLUDED.run_id, achieved_at = EXCLUDED.achieved_at
           WHERE game.personal_bests.score < EXCLUDED.score`;
     }
     out.score = s.score;
-    out.pure = s.revivesUsed === 0;
+    out.pure = pure;
   } else {
     const t = run.engine_state as TopicEngineState;
     const completed = t.answered === t.questionCount;
@@ -366,6 +385,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     await tx`UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
              WHERE user_id = ${run.user_id} AND is_guest
                AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})`;
+  // 每日場次獎勵: every finished run counts (a cancelled run is never settled)
+  if (run.state === 'FINISHED') await countPlay(tx, cfg, run.user_id, now);
   await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
   // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox
@@ -852,6 +873,16 @@ export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId
   });
 }
 
+export type ReviveMethod = 'GEMS' | 'AD';
+
+/**
+ * Revive a classic run that is offering one.
+ * - GEMS: 1st 30 汪鑽 (+2 lives), 2nd 60 (full lives), streak kept. Debit and run change in ONE transaction; the
+ *   ledger source (REVIVE, runId, use index) is unique, so a retried request can never charge twice.
+ * - AD: a VERIFIED rewarded-ad session (or club ad-free ticket) for this run; first death only, once per day, +1 life,
+ *   streak resets. The session is consumed in the same transaction, so one ad can never revive twice.
+ * Any revive makes the run personal-only (isPureRun).
+ */
 export async function revive(
   tx: TxSql,
   ctx: SoloCtx,
@@ -859,6 +890,8 @@ export async function revive(
   userId: string,
   runId: string,
   expectedRevision: number,
+  method: ReviveMethod = 'GEMS',
+  adSessionId?: string,
 ) {
   assertFlag(flagsCfg, 'revive');
   let run = await lockRun(tx, runId, userId);
@@ -869,34 +902,51 @@ export async function revive(
       state: run.state,
     });
   if (run.revision !== expectedRevision) throw new ApiError('CONFLICT', 'stale revision', { revision: run.revision });
-  // price = f(pinned release, revivesUsed); the revision check above guarantees it equals the price shown
-  const r = applyClassicRevive(cfg.classic, run.engine_state);
-  // debit and run-state change in ONE transaction (plan §02)
-  await debit(tx, userId, 'gems', r.price, {
-    sourceType: 'REVIVE',
-    sourceId: runId,
-    componentId: String(run.engine_state.revivesUsed),
-    transactionGroup: newId(),
-  });
-  const events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
-  const finished = r.state.status === 'FINISHED';
+  let next: ClassicState;
+  let events: Record<string, unknown>[];
+  let charged: { currency: 'gems'; amount: number } | { currency: 'ad'; amount: 0 };
+  if (method === 'AD') {
+    if (!flagsCfg.flags.rewardedAds || !cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'ad revive is off');
+    if (!canAdRevive(cfg.classic, run.engine_state))
+      throw new ApiError('INVALID_STATE', 'the ad revive is only for the first time you run out of lives');
+    if (!adSessionId) throw new ApiError('VALIDATION_FAILED', 'adSessionId required');
+    await consumeReviveSession(tx, flagsCfg, userId, adSessionId, runId, ctx.now);
+    const r = applyClassicAdRevive(cfg.classic, run.engine_state);
+    next = r.state;
+    events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
+    charged = { currency: 'ad', amount: 0 };
+  } else {
+    if (!canRevive(cfg.classic, run.engine_state)) throw new ApiError('INVALID_STATE', 'no paid revive left');
+    // price = f(pinned release, paid revives used); the revision check above guarantees it equals the price shown
+    const r = applyClassicRevive(cfg.classic, run.engine_state);
+    await debit(tx, userId, 'gems', r.price, {
+      sourceType: 'REVIVE',
+      sourceId: runId,
+      componentId: String(run.engine_state.revivesUsed),
+      transactionGroup: newId(),
+    });
+    next = r.state;
+    events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
+    charged = { currency: 'gems', amount: r.price };
+  }
+  const finished = next.status === 'FINISHED';
   run = await saveRun(
     tx,
     run,
     {
-      engine_state: r.state,
+      engine_state: next,
       state: finished ? 'FINISHED' : 'NEXT_READY',
-      revives_used: r.state.revivesUsed,
+      revives_used: next.revivesUsed + (next.adRevivesUsed ?? 0),
       revive_deadline_at: null,
-      score: r.state.score,
-      levels_cleared: r.state.levelsCleared,
+      score: next.score,
+      levels_cleared: next.levelsCleared,
       finished_at: finished ? new Date(ctx.now) : null,
-      finish_reason: finished ? (r.state.finishReason ?? null) : null,
+      finish_reason: finished ? (next.finishReason ?? null) : null,
     },
     ctx.now,
   );
   const settlement = finished ? await settle(tx, cfg, run, ctx.now) : null;
-  return { run: runDto(cfg, run), events, settlement, charged: { currency: 'gems', amount: r.price } };
+  return { run: runDto(cfg, run), events, settlement, charged };
 }
 
 export async function finish(tx: TxSql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {

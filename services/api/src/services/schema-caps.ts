@@ -14,3 +14,21 @@ export async function minimizationV2Available(sql: AnySql): Promise<boolean> {
                      AND attname = 'rating_delta' AND NOT attisdropped) AS ok`;
   return !!row?.ok;
 }
+
+/**
+ * Migration 0032 applied (2026Q4 economy rework): rewarded-ad sessions, club passes, store bundle grants and the
+ * weekly supply. Without it those features answer FEATURE_UNAVAILABLE and nothing else changes.
+ */
+let liveOpsSeen = false;
+export async function liveOpsAvailable(sql: AnySql): Promise<boolean> {
+  // migrations are forward-only, so once seen it stays applied for the life of this isolate
+  if (liveOpsSeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('economy.ad_sessions') IS NOT NULL AS ok`;
+  liveOpsSeen = !!row?.ok;
+  return liveOpsSeen;
+}
+
+/** Tests that drop and recreate the schema reset the cached answer. */
+export function resetSchemaCapsCache(): void {
+  liveOpsSeen = false;
+}

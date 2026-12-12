@@ -11,7 +11,22 @@ export interface CreditPolicy {
   reserveCap: number;
 }
 
+/**
+ * 靈感 (Sparks) policy, 2026Q4 rework (docs/ECONOMY_REWORK_2026Q4.md): new players start with 20, natural regen
+ * refills to 10 at +1 per 30 min, the reserve (purchased, exchanged, rewarded) holds up to 50. A balance above the
+ * free cap (the starting 20) is kept and simply stops regenerating until it falls below the cap.
+ */
 export const DEFAULT_CREDIT_POLICY: CreditPolicy = {
+  version: 'credit-v2',
+  freeCap: 10,
+  initial: 20,
+  regenAmount: 1,
+  regenIntervalMs: 1_800_000,
+  reserveCap: 50,
+};
+
+/** The first policy, kept so tests and the economy simulation can compare against it. */
+export const LEGACY_CREDIT_POLICY_V1: CreditPolicy = {
   version: 'credit-v1',
   freeCap: 5,
   initial: 5,

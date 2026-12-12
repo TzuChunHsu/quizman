@@ -1,5 +1,5 @@
 /**
- * 愛的小手 transactions (plan §04.3, §19.4; T02B-V13-01/02, T03-V141-01).
+ * 靈感 (Sparks, internal: play credits) transactions (plan §04.3, §19.4; T02B-V13-01/02, T03-V141-01).
  * Consumer of config.credits. All math is in @ka/game-engine/credits (pure); this module locks rows,
  * persists state, and writes the play-credit ledger + lots in the SAME transaction.
  */
@@ -19,9 +19,13 @@ import {
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { addCounter, readCounter } from './counters';
+import { liveOpsAvailable } from './schema-caps';
 import { debit } from './wallet';
 
-export function policyFrom(cfg: GameConfig): CreditPolicy {
+/** A policy as read from config, plus the club-pass cap bonus that applies to pass holders only. */
+export type ServerCreditPolicy = CreditPolicy & { clubCapBonus?: number };
+
+export function policyFrom(cfg: GameConfig): ServerCreditPolicy {
   const c = cfg.credits;
   return {
     version: c.version,
@@ -30,7 +34,35 @@ export function policyFrom(cfg: GameConfig): CreditPolicy {
     regenAmount: c.regenAmount,
     regenIntervalMs: c.regenIntervalMs,
     reserveCap: c.reserveCap,
+    // policy history rows (policyChangesSince) carry only the credits group, hence the optional reads
+    clubCapBonus: cfg.flags?.clubPass ? (cfg.shop?.clubPass?.sparksCapBonus ?? 0) : 0,
   };
+}
+
+/** The pass-holder variant: natural cap raised by the bonus, its own version so moving in and out is a migration. */
+export function clubPolicy(base: CreditPolicy, bonus: number): CreditPolicy {
+  return { ...base, version: `${base.version}+club${bonus}`, freeCap: base.freeCap + bonus };
+}
+
+/**
+ * The policy in force for this player now: the club variant while they hold an active QuizMan 俱樂部月卡, otherwise the
+ * base policy. Every exported function resolves it first, so all callers agree and a player never flips between
+ * versions within one request. Idempotent: the result carries no bonus, so resolving it again changes nothing.
+ */
+export async function effectivePolicy(
+  sql: Sql | TxSql,
+  userId: string,
+  policy: ServerCreditPolicy,
+  now: number,
+): Promise<CreditPolicy> {
+  const { clubCapBonus, ...base } = policy;
+  if (!clubCapBonus) return base;
+  if (!(await liveOpsAvailable(sql))) return base;
+  const [p] = await sql`
+    SELECT 1 FROM economy.club_passes
+    WHERE user_id = ${userId} AND status = 'ACTIVE' AND starts_at <= ${new Date(now)} AND ends_at > ${new Date(now)}
+    LIMIT 1`;
+  return p ? clubPolicy(base, clubCapBonus) : base;
 }
 
 interface Row {
@@ -76,8 +108,9 @@ async function persist(tx: TxSql, userId: string, s: CreditState, policy: Credit
     WHERE user_id = ${userId}`;
 }
 
-/** Initial 5 only for a real (non-guest) account, exactly once (unique ledger source). */
+/** The policy's initial grant (20 under credit-v2) only for a real (non-guest) account, exactly once (unique ledger source). */
 export async function ensureCreditState(tx: TxSql, userId: string, policy: CreditPolicy, now: number): Promise<void> {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const inserted = await tx`
     INSERT INTO economy.play_credit_state (user_id, free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy)
     VALUES (${userId}, ${policy.initial}, 0, ${new Date(now)}, ${policy.version}, ${tx.json(policy as never)})
@@ -126,6 +159,7 @@ export async function lockAndAccrue(
   policy: CreditPolicy,
   now: number,
 ): Promise<CreditState> {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const [row] = await tx<
     Row[]
   >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId} FOR UPDATE`;
@@ -188,6 +222,7 @@ export async function spendForEntry(
   quoteId: string,
   now: number,
 ) {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const s = await lockAndAccrue(tx, userId, policy, now);
   let r;
   try {
@@ -229,6 +264,7 @@ export async function refundEntry(
   reason: string,
   now: number,
 ) {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const [spendRow] = await tx<
     {
       free_spent: number;
@@ -273,6 +309,7 @@ export async function grantCredits(
   src: { sourceType: string; sourceId: string; lotSource: 'COMPENSATION' | 'THREE_STAR_REFILL' | 'FREE_GRANT' },
   now: number,
 ): Promise<{ toFree: number; toReserve: number; pending: number }> {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const dup =
     await tx`SELECT 1 FROM economy.play_credit_ledger WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId} AND user_id = ${userId}
                        UNION ALL SELECT 1 FROM economy.pending_entitlements WHERE source_type = ${src.sourceType} AND source_id = ${src.sourceId}`;
@@ -307,6 +344,7 @@ export async function grantCredits(
 
 /** Claim pending entitlements when space exists (called on credit reads/opens). */
 export async function claimPending(tx: TxSql, userId: string, policy: CreditPolicy, now: number) {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const pend = await tx<{ entitlement_id: string; amount: number; source_type: string; source_id: string }[]>`
     SELECT entitlement_id, amount, source_type, source_id FROM economy.pending_entitlements
     WHERE user_id = ${userId} AND claimed_at IS NULL ORDER BY created_at FOR UPDATE`;
@@ -331,6 +369,7 @@ export async function claimPending(tx: TxSql, userId: string, policy: CreditPoli
 }
 
 export async function creditProjection(sql: Sql, userId: string, policy: CreditPolicy, now: number, entryCost = 1) {
+  policy = await effectivePolicy(sql, userId, policy, now);
   const [row] = await sql<
     Row[]
   >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId}`;
@@ -410,7 +449,7 @@ export async function executeExchange(tx: TxSql, cfg: GameConfig, userId: string
   const offer = cfg.credits.exchangeOffers.find((o) => o.id === q.offer_id);
   if (!offer || offer.price !== q.price || offer.currency !== q.currency || offer.credits !== q.credits)
     throw new ApiError('PRICE_CHANGED', 'offer changed; request a new quote');
-  const policy = policyFrom(cfg);
+  const policy = await effectivePolicy(tx, userId, policyFrom(cfg), now);
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const used = await readCounter(tx, userId, dk, `exchange:${offer.id}`);
   if (used + 1 > offer.perDay) throw new ApiError('DAILY_LIMIT', 'daily exchange limit reached');
@@ -457,6 +496,7 @@ export async function clawbackCredits(
   grant: { sourceType: string; sourceId: string },
   now: number,
 ): Promise<{ granted: number; withdrawn: number; recovered: number }> {
+  policy = await effectivePolicy(tx, userId, policy, now);
   const [done] = await tx`
     SELECT 1 FROM economy.play_credit_ledger
     WHERE source_type = 'CLAWBACK' AND source_id = ${grant.sourceId} AND user_id = ${userId}`;
