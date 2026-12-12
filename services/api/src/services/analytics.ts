@@ -78,12 +78,24 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
       CASE WHEN s.refunded_at IS NULL THEN COALESCE(s.free_spent + s.reserve_spent, 0) ELSE 0 END,
       COALESCE(rw.coins, 0),
       p.is_guest,
-      (SELECT count(*)::int + 1 FROM game.solo_runs o
-        WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id AND o.answer_mode = r.answer_mode
-          AND o.difficulty = r.difficulty AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)),
-      (SELECT count(*)::int + 1 FROM game.solo_runs o
-        WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id
-          AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)),
+      -- earlier non-cancelled runs of the topic: those still in game.solo_runs and those whose run was deleted after
+      -- its retention (P0-05) but whose fact is kept; UNION counts a run that is in both once
+      (SELECT count(*)::int + 1 FROM (
+         SELECT o.run_id FROM game.solo_runs o
+         WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id AND o.answer_mode = r.answer_mode
+           AND o.difficulty = r.difficulty AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)
+         UNION
+         SELECT o.run_id FROM analytics.topic_runs o
+         WHERE o.user_id = r.user_id AND o.topic_id = r.topic_id AND o.answer_mode = r.answer_mode
+           AND o.difficulty = r.difficulty AND o.outcome <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)) e),
+      (SELECT count(*)::int + 1 FROM (
+         SELECT o.run_id FROM game.solo_runs o
+         WHERE o.mode = 'TOPIC' AND o.user_id = r.user_id AND o.topic_id = r.topic_id
+           AND o.state <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)
+         UNION
+         SELECT o.run_id FROM analytics.topic_runs o
+         WHERE o.user_id = r.user_id AND o.topic_id = r.topic_id
+           AND o.outcome <> 'CANCELLED' AND (o.started_at, o.run_id) < (r.started_at, r.run_id)) e),
       EXISTS (SELECT 1 FROM game.solo_question_plan q
         JOIN content.answer_variants v ON v.variant_id = q.variant_id
         JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
@@ -316,7 +328,10 @@ export async function reconcile(sql: Sql, fromDay: string, toDay: string, repair
       WHERE mode = 'TOPIC' AND state IN ('FINISHED', 'CANCELLED')
         AND started_at >= ${`${fromDay}T00:00:00+08:00`}::timestamptz AND started_at < (${toDay}::date + 1)::timestamp AT TIME ZONE ${TZ}
       GROUP BY 1),
-    fct AS (SELECT day, count(*)::int AS n FROM analytics.topic_runs WHERE day BETWEEN ${fromDay}::date AND ${toDay}::date GROUP BY 1)
+    -- a fact whose run was deleted after its retention (P0-05) has no source row left to compare with: it is kept
+    fct AS (SELECT f.day, count(*)::int AS n FROM analytics.topic_runs f
+            WHERE f.day BETWEEN ${fromDay}::date AND ${toDay}::date
+              AND EXISTS (SELECT 1 FROM game.solo_runs r WHERE r.run_id = f.run_id) GROUP BY 1)
     SELECT COALESCE(src.day, fct.day)::text AS day, COALESCE(src.n, 0) AS source, COALESCE(fct.n, 0) AS facts
     FROM src FULL JOIN fct ON fct.day = src.day ORDER BY 1`;
   const bad = rows.filter((r) => r.source !== r.facts);
@@ -331,8 +346,10 @@ export async function reconcile(sql: Sql, fromDay: string, toDay: string, repair
         // Remove only facts whose run is no longer an ended topic run of that day, then rebuild the rest in place.
         // A run's per-question facts cannot be rebuilt once its plan is deleted (7 days after settlement, DBL-02), so
         // they are updated where the plan still exists and otherwise kept as they are.
-        await tx`DELETE FROM analytics.topic_answers WHERE day = ${b.day}::date AND run_id <> ALL(${ids}::uuid[])`;
-        await tx`DELETE FROM analytics.topic_runs WHERE day = ${b.day}::date AND run_id <> ALL(${ids}::uuid[])`;
+        // A fact whose run is gone entirely was deleted after retention (P0-05), not double counted: it stays.
+        const stale = tx`run_id <> ALL(${ids}::uuid[]) AND EXISTS (SELECT 1 FROM game.solo_runs r WHERE r.run_id = x.run_id)`;
+        await tx`DELETE FROM analytics.topic_answers x WHERE day = ${b.day}::date AND ${stale}`;
+        await tx`DELETE FROM analytics.topic_runs x WHERE day = ${b.day}::date AND ${stale}`;
         await buildFacts(tx, ids);
         const topics = await tx<{ topic_id: string }[]>`
           SELECT DISTINCT topic_id FROM analytics.topic_daily WHERE day = ${b.day}::date

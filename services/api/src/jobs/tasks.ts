@@ -12,7 +12,7 @@ import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analy
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
-import { pruneLifecycle, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
+import { pruneLifecycle, purgeHistory, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
 
 const DAY = 86_400_000;
 /**
@@ -36,14 +36,24 @@ export async function expireReservationsAndRooms(sql: Sql, now: number) {
 export const PRUNE_BATCH = 5000;
 export const PRUNE_MAX_BATCHES = 10;
 /**
- * Exposure history (game.question_exposures). Owner decision 2026-12-11: 30 days, without changing question selection.
- * Selection reads each player's newest cfg.pool.recentGlobal rows and newest cfg.pool.recentPerTopic rows per topic,
- * answer mode and difficulty (services/plans.ts recentExposure). Rows between 30 and 90 days old are kept only while
- * selection can still read them; every row older than 90 days is removed, as before. So selection sees exactly what it
- * saw under the old flat 90-day rule, and a player who stops playing keeps no history past 90 days. Until migration
- * 0028 (ops.job_cursors) is applied only the 90-day rule runs.
+ * Exposure history (game.question_exposures), without changing question selection. Selection reads each player's
+ * newest cfg.pool.recentGlobal rows and newest cfg.pool.recentPerTopic rows per topic, answer mode and difficulty
+ * (services/plans.ts recentExposure). V2 (P0-08) replaces the 30-day rule of 2026-12-11 with a fixed count, below: rows
+ * selection can never read are removed whatever their age, and every row older than 90 days is removed, as before. A
+ * player who stops playing keeps no history past 90 days. Until migration 0028 (ops.job_cursors) is applied only the
+ * 90-day rule runs.
  */
+/** @deprecated the 2026-12-11 age floor; the walk no longer uses it (P0-08). */
 export const EXPOSURE_RETENTION_DAYS = 30;
+/**
+ * P0-08: fixed-count bound. Each player keeps their newest EXPOSURE_KEEP_GLOBAL rows, and in each topic, answer mode and
+ * difficulty their newest EXPOSURE_KEEP_TOPIC rows; every other row is removed whatever its age (and every row is
+ * removed at 90 days, as before). The config schema caps pool.recentGlobal and pool.recentPerTopic at these values
+ * (packages/shared/src/config/schema.ts), so any valid config reads exactly the rows it would read with no pruning at
+ * all, even after the config is raised: the bound never depends on the config in force when a row was pruned.
+ */
+export const EXPOSURE_KEEP_GLOBAL = 200;
+export const EXPOSURE_KEEP_TOPIC = 100;
 export const EXPOSURE_FALLBACK_RETENTION_DAYS = 90;
 /** Players visited per page of the exposure walk, pages per tick at most, and the walk's share of a tick. */
 export const EXPOSURE_PAGE_USERS = 2000;
@@ -73,21 +83,20 @@ async function tableExists(sql: Sql, name: string) {
 }
 
 /**
- * Remove exposure rows older than EXPOSURE_RETENTION_DAYS that question selection can no longer read. Walks players
- * in user_id order, EXPOSURE_PAGE_USERS at a time, from the cursor in ops.job_cursors, and wraps around at the end.
- * A row is removed only if it is older than the cutoff, older than the player's recentGlobal-th newest row, and (for a
- * topic row) older than the recentPerTopic-th newest row of its topic, answer mode and difficulty. Ties are kept, so
- * the rows recentExposure returns are exactly the same before and after.
+ * Remove exposure rows that question selection can never read (P0-08 fixed-count bound). Walks players in user_id
+ * order, EXPOSURE_PAGE_USERS at a time, from the cursor in ops.job_cursors, and wraps around at the end. A row is removed
+ * only if it is older than the player's EXPOSURE_KEEP_GLOBAL-th newest row and (for a topic row) older than the
+ * EXPOSURE_KEEP_TOPIC-th newest row of its topic, answer mode and difficulty. Ties are kept, so for every valid config
+ * (recentGlobal <= EXPOSURE_KEEP_GLOBAL, recentPerTopic <= EXPOSURE_KEEP_TOPIC) the rows recentExposure returns are
+ * exactly the same before and after.
  */
 export async function pruneExposures(
   sql: Sql,
   now: number,
   opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number } = {},
 ) {
-  const { config } = await loadActiveConfig(sql, now);
-  const keepGlobal = config.pool.recentGlobal;
-  const keepTopic = config.pool.recentPerTopic;
-  const cutoff = new Date(now - EXPOSURE_RETENTION_DAYS * DAY);
+  const keepGlobal = EXPOSURE_KEEP_GLOBAL;
+  const keepTopic = EXPOSURE_KEEP_TOPIC;
   const pageUsers = opts.pageUsers ?? EXPOSURE_PAGE_USERS;
   const clock = opts.clock ?? Date.now;
   const t0 = clock();
@@ -122,23 +131,15 @@ export async function pruneExposures(
           DELETE FROM game.question_exposures d WHERE d.ctid = ANY(ARRAY(
             SELECT e.ctid
             FROM unnest(${ids}::uuid[]) AS u(user_id)
-            ${
-              keepGlobal > 0
-                ? sql`CROSS JOIN LATERAL (
+            CROSS JOIN LATERAL (
               SELECT x.exposed_at AS floor_at FROM game.question_exposures x WHERE x.user_id = u.user_id
               ORDER BY x.exposed_at DESC OFFSET ${keepGlobal - 1} LIMIT 1) f
-            JOIN game.question_exposures e ON e.user_id = u.user_id AND e.exposed_at < LEAST(f.floor_at, ${cutoff})`
-                : sql`JOIN game.question_exposures e ON e.user_id = u.user_id AND e.exposed_at < ${cutoff}`
-            }
-            ${
-              keepTopic > 0
-                ? sql`WHERE e.topic_id IS NULL OR e.exposed_at < (
+            JOIN game.question_exposures e ON e.user_id = u.user_id AND e.exposed_at < f.floor_at
+            WHERE e.topic_id IS NULL OR e.exposed_at < (
               SELECT y.exposed_at FROM game.question_exposures y
               WHERE y.user_id = e.user_id AND y.topic_id = e.topic_id AND y.answer_mode = e.answer_mode
                 AND y.difficulty = e.difficulty
-              ORDER BY y.exposed_at DESC OFFSET ${keepTopic - 1} LIMIT 1)`
-                : sql``
-            }
+              ORDER BY y.exposed_at DESC OFFSET ${keepTopic - 1} LIMIT 1)
             LIMIT ${n}))`
         ).count,
       // a page whose backlog is larger than this finishes on a later visit
@@ -356,6 +357,7 @@ export async function runScheduled(
     ['runPurge', () => purgeSoloRuns(sql, now)],
     ['matchPlanPurge', () => purgeMatchPlans(sql, now)],
     ['lifecycle', () => pruneLifecycle(sql, now)],
+    ['historyPurge', () => purgeHistory(sql, now)],
     ['projectionResync', () => runResyncs(sql, now)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)

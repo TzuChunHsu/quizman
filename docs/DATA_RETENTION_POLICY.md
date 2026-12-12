@@ -168,6 +168,21 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 - **套用前**：0028 還沒貼上時，只跑原本的 90 天規則，程式照常運作。
 - **測試**：`services/api/test/scheduler.db.test.ts`。清理前後 `recentExposure` 的結果逐筆相同；30 天內保留、出題還會讀的保留、超過 90 天的刪除；分頁游標與從頭開始；0028 套用前的退回行為。
 
+## V2 補充規則（0031，P0 資料庫最小化）
+
+決策與證明見 [ADR 0023](adr/0023-p0-database-minimization-v2.md) 與 [DB_MINIMIZATION_AUDIT.md](DB_MINIMIZATION_AUDIT.md)。0031 套用前，下列規則都不會執行，程式照 0030 運作。
+
+| 資料                                                                  | 保存                                   | 條件與保護                                                                                                                                                                      |
+| --------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 單人局 `game.solo_runs`                                               | 每位玩家 30 天內最新 20 局             | 只刪已結算或已取消、結算超過 7 天、計畫與作答明細已清掉的局；未退款的取消局、主題挑戰還沒寫進分析的局、有申訴或保留標記的局都不刪。最佳成績、戰績統計、帳本都在別的表，不受影響 |
+| 對戰 `game.matches`、`game.match_players`、舊的 `game.rating_history` | 每位玩家 30 天內最新 20 場             | 一場對戰要等**所有參賽者**都不再保留它才刪；計畫還在、結算未滿 7 天、有檢舉或保留標記都不刪。永久的結算收據 `ops.settlement_inbox` 不刪，結算重播改讀它                         |
+| 排位摘要                                                              | 永久                                   | 最高分、目前連勝、最佳連勝改存在 `game.ratings`，每場評分變化存在 `game.match_players`；0031 由舊的 `rating_history` 回填並逐列驗證，之後不再寫 `rating_history`                |
+| 過期且未使用的報價                                                    | 過期後 24 小時（原 7 天）              | 已被 `entry_spends` 引用的入場報價保留                                                                                                                                          |
+| 出題紀錄 `game.question_exposures`                                    | 每位玩家最新 200 筆，同主題最新 100 筆 | 出題設定 `pool.recentGlobal`、`pool.recentPerTopic` 的上限改為 200、100，所以清理後出題結果和清理前相同（`scheduler.db.test.ts` 逐筆比對）；超過 90 天的照舊刪除                |
+| 客服單 `ops.support_requests`                                         | 不再新增                               | `POST /v1/support` 回 `SUPPORT_MOVED`，App 改開電子郵件；舊單保留到 Owner 決定（V2-OD-05）                                                                                      |
+
+資料庫另有限制政策：API 角色只能刪除結算超過 7 天的 `solo_runs`、`matches`、`match_players`、`rating_history`，就算程式出錯也刪不到最近的結果。
+
 ## 限流：哪些是 UNLOGGED，哪些保持持久化
 
 Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用 UNLOGGED。

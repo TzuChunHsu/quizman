@@ -73,7 +73,8 @@ describe('fixed-end tables', () => {
       used: used ? ago(expiredDaysAgo + 1) : null,
       exp: ago(expiredDaysAgo),
     });
-    const quotes = { gone: q(false, 8), young: q(false, 6), used: q(true, 30) };
+    // P0-11 (migration 0031): an unused quote goes 24 hours after it expires
+    const quotes = { gone: q(false, 2), young: q(false, 0.5), used: q(true, 30) };
     for (const x of Object.values(quotes)) {
       await h.admin`INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, release_id, config_hash, cost,
                                                       expires_at, used_at)

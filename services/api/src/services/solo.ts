@@ -28,6 +28,7 @@ import { creditProjection, policyFrom, refundEntry, spendForEntry } from './cred
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
+import { minimizationV2Available } from './schema-caps';
 import { recordStats } from './stats';
 import { prefetchVariants } from './variant-cache';
 import { debit } from './wallet';
@@ -359,6 +360,12 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     now,
   );
   if (unlocked.length) out.awardsUnlocked = unlocked;
+  // A guest's first finished run makes them eligible for ALL_PLAYERS mail (docs/GUEST_POLICY.md rule 5). Runs are
+  // deleted after their retention (P0-05), so the fact is kept on the profile (migration 0031).
+  if (await minimizationV2Available(tx))
+    await tx`UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
+             WHERE user_id = ${run.user_id} AND is_guest
+               AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})`;
   await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
   // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox

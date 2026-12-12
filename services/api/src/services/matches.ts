@@ -428,7 +428,8 @@ export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => nu
       row.season_id === p.seasonId;
     if (members.every((m) => pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH')) return;
     const [used] =
-      await tx`SELECT 1 FROM game.activity_reservations WHERE match_id = ${p.matchId} UNION ALL SELECT 1 FROM game.matches WHERE match_id = ${p.matchId} LIMIT 1`;
+      await tx`SELECT 1 FROM game.activity_reservations WHERE match_id = ${p.matchId} UNION ALL SELECT 1 FROM game.matches WHERE match_id = ${p.matchId}
+               UNION ALL SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${p.matchId} LIMIT 1`;
     if (used) throw new ApiError('CONFLICT', 'match id already assigned');
 
     await tx`SELECT 1 FROM content.active_release WHERE id = 1 FOR SHARE`;

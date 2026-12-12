@@ -33,6 +33,7 @@
  * and never becomes one long transaction. Nothing runs until migration 0030 is applied.
  */
 import type { AnySql, Sql } from '@ka/db';
+import { minimizationV2Available } from '../services/schema-caps';
 
 const DAY = 86_400_000;
 /** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
@@ -42,6 +43,9 @@ export const PLAN_RETENTION_DAYS = RUN_DETAIL_RETENTION_DAYS;
 export const MATCH_PLAN_RETENTION_DAYS = 7;
 export const UNSETTLED_MATCH_PLAN_DAYS = 14;
 export const CLOSED_ROOM_RETENTION_DAYS = 30;
+/** Unused quotes are deleted this long after they expire (P0-11: 24 hours; 7 days before migration 0031). */
+export const QUOTE_RETENTION_HOURS = 24;
+/** @deprecated DBL-05's 7-day value, still used until migration 0031 is applied. */
 export const QUOTE_RETENTION_DAYS = 7;
 export const STAT_EVENT_RETENTION_DAYS = 30;
 export const ACTIVITY_EVENT_RETENTION_DAYS = 90;
@@ -310,7 +314,10 @@ async function drain(stmt: (n: number) => Promise<number>) {
  */
 export async function pruneLifecycle(sql: Sql, now: number) {
   if (!(await lifecycleAvailable(sql))) return { applied: false };
-  const quoteCut = new Date(now - QUOTE_RETENTION_DAYS * DAY);
+  // the database policy allows 24 hours from migration 0031 on and 7 days before it
+  const quoteCut = new Date(
+    now - ((await minimizationV2Available(sql)) ? QUOTE_RETENTION_HOURS * 3_600_000 : QUOTE_RETENTION_DAYS * DAY),
+  );
   const quotes = async (table: 'entry_quotes' | 'price_quotes' | 'credit_exchange_quotes') =>
     drain(
       async (n) =>
@@ -394,4 +401,192 @@ export async function pruneOutbox(sql: Sql, now: number) {
           ORDER BY cursor LIMIT ${n}))`
       ).count,
   );
+}
+
+// ------------------------------------------------------------------------------------------------ history (P0-04)
+
+/** Each player keeps their newest HISTORY_KEEP solo runs and matches (each), none older than HISTORY_MAX_DAYS. */
+export const HISTORY_KEEP = 20;
+export const HISTORY_MAX_DAYS = 30;
+/** Nothing settled more recently than this is deleted, whatever the count (the database enforces it too, 0031). */
+export const HISTORY_MIN_SETTLED_DAYS = 7;
+const HISTORY_CURSOR = 'purge.history';
+const HISTORY_PAGE_USERS = 500;
+const HISTORY_MAX_PAGES = 10;
+const HISTORY_BUDGET_MS = 6000;
+const HISTORY_TX_CHUNK = 200;
+
+export interface HistoryPurgeResult {
+  applied: boolean;
+  playersSeen: number;
+  runsDeleted: number;
+  matchesDeleted: number;
+  matchPlayerRowsDeleted: number;
+  ratingHistoryRowsDeleted: number;
+  /** skipped because a row was locked or the purge lock timed out; looked at again next lap */
+  busy: number;
+  pages: number;
+}
+
+/** SQL over game.solo_runs aliased r: the whole run row may be deleted (its detail is already gone). */
+function runRowPurgeable(sql: AnySql, settledBefore: Date) {
+  return sql`
+    (r.state = 'CANCELLED' OR (r.state = 'FINISHED' AND r.settled_at IS NOT NULL))
+    AND COALESCE(r.settled_at, r.finished_at) < ${settledBefore}
+    AND NOT EXISTS (SELECT 1 FROM game.solo_question_plan q WHERE q.run_id = r.run_id)
+    AND NOT EXISTS (SELECT 1 FROM game.solo_answers a WHERE a.run_id = r.run_id)
+    AND NOT EXISTS (SELECT 1 FROM economy.entry_spends s WHERE s.run_id = r.run_id AND r.state = 'CANCELLED'
+                      AND s.refunded_at IS NULL AND s.free_spent + s.reserve_spent > 0)
+    AND NOT ${disputed(sql, 'SOLO_RUN', sql`r.run_id`, sql`ARRAY[r.user_id]`)}
+    AND (r.mode <> 'TOPIC' OR EXISTS (SELECT 1 FROM analytics.topic_runs f WHERE f.run_id = r.run_id))`;
+}
+
+/**
+ * SQL over game.matches aliased m: no participant keeps the match any more (for each one it is older than
+ * HISTORY_MAX_DAYS or has HISTORY_KEEP newer matches of theirs), it settled long enough ago, its plan is gone and
+ * nothing disputes it.
+ */
+function matchRowPurgeable(sql: AnySql, since: Date, settledBefore: Date) {
+  return sql`
+    m.settled_at < ${settledBefore}
+    AND NOT EXISTS (SELECT 1 FROM game.match_plans p WHERE p.match_id = m.match_id)
+    AND NOT ${disputed(
+      sql,
+      'MATCH',
+      sql`m.match_id`,
+      sql`ARRAY(SELECT o.user_id FROM game.match_players o WHERE o.match_id = m.match_id)`,
+    )}
+    AND NOT EXISTS (
+      SELECT 1 FROM game.match_players o
+      WHERE o.match_id = m.match_id AND m.ended_at >= ${since}
+        AND (SELECT count(*) FROM (
+               SELECT 1 FROM game.match_players q JOIN game.matches qm ON qm.match_id = q.match_id
+               WHERE q.user_id = o.user_id AND (qm.ended_at, qm.match_id) > (m.ended_at, m.match_id)
+               LIMIT ${HISTORY_KEEP}) newer) < ${HISTORY_KEEP})`;
+}
+
+/**
+ * History past its retention (P0-04, docs/DATA_RETENTION_POLICY.md): whole solo run rows and whole matches (with
+ * their player rows and any rating_history rows) that no player keeps any more. Walks players in user_id order from a
+ * cursor, a page at a time, and wraps around at the end. Settlement receipts (ops.settlement_inbox), ratings and their
+ * summary, player_stats, personal bests, topic progress, rewards, ledgers and analytics facts stay. A deleted match
+ * leaves a tombstone in the projection so the CMS stops showing it. Nothing runs before migration 0031.
+ */
+export async function purgeHistory(
+  sql: Sql,
+  now: number,
+  opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number } = {},
+): Promise<HistoryPurgeResult> {
+  const out: HistoryPurgeResult = {
+    applied: false,
+    playersSeen: 0,
+    runsDeleted: 0,
+    matchesDeleted: 0,
+    matchPlayerRowsDeleted: 0,
+    ratingHistoryRowsDeleted: 0,
+    busy: 0,
+    pages: 0,
+  };
+  if (!(await lifecycleAvailable(sql)) || !(await minimizationV2Available(sql))) return out;
+  out.applied = true;
+  const clock = opts.clock ?? Date.now;
+  const t0 = clock();
+  const since = new Date(now - HISTORY_MAX_DAYS * DAY);
+  const settledBefore = new Date(now - HISTORY_MIN_SETTLED_DAYS * DAY);
+  const pageUsers = opts.pageUsers ?? HISTORY_PAGE_USERS;
+  const [cur] = await sql<{ position: string }[]>`SELECT position FROM ops.job_cursors WHERE name = ${HISTORY_CURSOR}`;
+  let from = cur?.position ?? FIRST_UUID;
+  let wrapped = false;
+  while (out.pages < (opts.maxPages ?? HISTORY_MAX_PAGES) && clock() - t0 < (opts.budgetMs ?? HISTORY_BUDGET_MS)) {
+    const users = (
+      await sql<{ user_id: string }[]>`
+        SELECT user_id::text FROM game.profiles WHERE user_id > ${from}::uuid ORDER BY user_id LIMIT ${pageUsers}`
+    ).map((u) => u.user_id);
+    out.pages++;
+    if (!users.length) {
+      from = FIRST_UUID;
+      if (wrapped) break;
+      wrapped = true;
+      continue;
+    }
+    out.playersSeen += users.length;
+    // a first, lock-free look; each delete transaction checks again under the locks
+    const runs = (
+      await sql<{ run_id: string }[]>`
+        SELECT k.run_id::text FROM (
+          SELECT x.run_id, x.started_at,
+                 row_number() OVER (PARTITION BY x.user_id ORDER BY x.started_at DESC, x.run_id DESC) AS rn
+          FROM game.solo_runs x WHERE x.user_id = ANY(${users}::uuid[])) k
+        JOIN game.solo_runs r ON r.run_id = k.run_id
+        WHERE (k.rn > ${HISTORY_KEEP} OR k.started_at < ${since}) AND ${runRowPurgeable(sql, settledBefore)}`
+    ).map((r) => r.run_id);
+    for (let i = 0; i < runs.length; i += HISTORY_TX_CHUNK) {
+      const chunk = runs.slice(i, i + HISTORY_TX_CHUNK);
+      try {
+        out.runsDeleted += await sql.begin(async (tx) => {
+          await tx`SET LOCAL lock_timeout = '2s'`;
+          await tx`SELECT pg_advisory_xact_lock(${purgeLock(tx)})`;
+          const ok = (
+            await tx<{ run_id: string }[]>`
+              SELECT r.run_id::text FROM game.solo_runs r
+              WHERE r.run_id = ANY(${chunk}::uuid[]) AND ${runRowPurgeable(tx, settledBefore)}
+              FOR UPDATE OF r SKIP LOCKED`
+          ).map((r) => r.run_id);
+          if (!ok.length) return 0;
+          return (await tx`DELETE FROM game.solo_runs WHERE run_id = ANY(${ok}::uuid[])`).count;
+        });
+      } catch (e) {
+        if (!isLockTimeout(e)) throw e;
+        out.busy += chunk.length;
+      }
+    }
+    const matches = (
+      await sql<{ match_id: string }[]>`
+        SELECT DISTINCT k.match_id::text FROM (
+          SELECT mp.match_id, x.ended_at,
+                 row_number() OVER (PARTITION BY mp.user_id ORDER BY x.ended_at DESC, x.match_id DESC) AS rn
+          FROM game.match_players mp JOIN game.matches x ON x.match_id = mp.match_id
+          WHERE mp.user_id = ANY(${users}::uuid[])) k
+        JOIN game.matches m ON m.match_id = k.match_id
+        WHERE (k.rn > ${HISTORY_KEEP} OR k.ended_at < ${since}) AND ${matchRowPurgeable(sql, since, settledBefore)}`
+    ).map((r) => r.match_id);
+    for (let i = 0; i < matches.length; i += HISTORY_TX_CHUNK) {
+      const chunk = matches.slice(i, i + HISTORY_TX_CHUNK);
+      try {
+        const r = await sql.begin(async (tx) => {
+          await tx`SET LOCAL lock_timeout = '2s'`;
+          await tx`SELECT pg_advisory_xact_lock(${purgeLock(tx)})`;
+          const ok = (
+            await tx<{ match_id: string }[]>`
+              SELECT m.match_id::text FROM game.matches m
+              WHERE m.match_id = ANY(${chunk}::uuid[]) AND ${matchRowPurgeable(tx, since, settledBefore)}
+              FOR UPDATE OF m SKIP LOCKED`
+          ).map((m) => m.match_id);
+          if (!ok.length) return { matches: 0, players: 0, history: 0 };
+          const history = await tx`DELETE FROM game.rating_history WHERE match_id = ANY(${ok}::uuid[])`;
+          const players = await tx`DELETE FROM game.match_players WHERE match_id = ANY(${ok}::uuid[])`;
+          const gone = await tx`DELETE FROM game.matches WHERE match_id = ANY(${ok}::uuid[])`;
+          await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op)
+                   SELECT 'match', id, 'TOMBSTONE' FROM unnest(${ok}::text[]) AS id`;
+          return { matches: gone.count, players: players.count, history: history.count };
+        });
+        out.matchesDeleted += r.matches;
+        out.matchPlayerRowsDeleted += r.players;
+        out.ratingHistoryRowsDeleted += r.history;
+      } catch (e) {
+        if (!isLockTimeout(e)) throw e;
+        out.busy += chunk.length;
+      }
+    }
+    from = users[users.length - 1]!;
+    if (users.length < pageUsers) {
+      from = FIRST_UUID;
+      if (wrapped) break;
+      wrapped = true;
+    }
+  }
+  await sql`
+    INSERT INTO ops.job_cursors (name, position, updated_at) VALUES (${HISTORY_CURSOR}, ${from}, ${new Date(now)})
+    ON CONFLICT (name) DO UPDATE SET position = EXCLUDED.position, updated_at = EXCLUDED.updated_at`;
+  return out;
 }

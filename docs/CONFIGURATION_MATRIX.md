@@ -185,8 +185,8 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `credits.entryCost.RANKED` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.entryCost.TUTORIAL` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.exchangeOffers` | `[{"id":"credit-coins-100","currency":"coins","price":100,"cr` | array len 0…10 of object | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, credits.ts, credits.tsx | READ |
-| `pool.recentGlobal` | `50` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
-| `pool.recentPerTopic` | `30` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
+| `pool.recentGlobal` | `50` | integer 0…200 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
+| `pool.recentPerTopic` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
 | `pool.minPerTierFloor` | `60` | integer 10…1000 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.minPerTierFactor` | `3` | integer 3…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.classicCategoryCap` | `2` | integer 1…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |

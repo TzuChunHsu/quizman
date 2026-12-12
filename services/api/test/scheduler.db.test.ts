@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { softReset } from '@ka/game-engine';
+import { DEFAULT_CONFIG, GameConfigSchema } from '@ka/shared';
 import { loadActiveConfig } from '../src/services/config-provider';
 import { recentExposure } from '../src/services/plans';
 import { resetRateLimitTableCache, rateLimit } from '../src/lib/ratelimit';
 import {
   EXPOSURE_FALLBACK_RETENTION_DAYS,
   EXPOSURE_RETENTION_DAYS,
+  EXPOSURE_KEEP_GLOBAL,
+  EXPOSURE_KEEP_TOPIC,
   PRUNE_BATCH,
   PRUNE_MAX_BATCHES,
   pruneEphemeral,
@@ -127,25 +130,24 @@ const exposureRows = (user: string, rows: { at: number; topic?: string }[]) =>
     exposed_at: new Date(r.at),
   }));
 
-it('keeps 30 days of exposures plus every row question selection still reads, never past 90 days', async () => {
+it('keeps a fixed count of exposures per player and per topic cell, whatever their age, never past 90 days', async () => {
   const now = h.clock.now();
   const { config } = await loadActiveConfig(h.api, now);
   expect(config.pool.recentGlobal).toBe(50);
   expect(config.pool.recentPerTopic).toBe(30);
   const HOUR = 3_600_000;
-  const old = now - (EXPOSURE_RETENTION_DAYS + 1) * DAY;
   const topic = crypto.randomUUID();
   const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(() => crypto.randomUUID()) as [string, string, string, string, string];
   const rows = [
-    // a: 20 recent rows and 60 old ones; the newest 50 are 20 recent + 30 old, so 30 old rows go
-    ...exposureRows(a, [
-      ...Array.from({ length: 20 }, (_, i) => ({ at: now - i * HOUR })),
-      ...Array.from({ length: 60 }, (_, i) => ({ at: old - i * 60_000 })),
-    ]),
-    // b: 100 old untopiced rows (newest 50 kept) and 40 even older rows of one topic cell (newest 30 kept)
+    // a: 250 rows inside one day: the newest 200 stay, 50 go even though they are recent (fixed count, not age)
+    ...exposureRows(
+      a,
+      Array.from({ length: 250 }, (_, i) => ({ at: now - i * 60_000 })),
+    ),
+    // b: 210 untopiced rows (newest 200 kept) and 120 older rows of one topic cell (newest 100 kept)
     ...exposureRows(b, [
-      ...Array.from({ length: 100 }, (_, i) => ({ at: old - i * 60_000 })),
-      ...Array.from({ length: 40 }, (_, i) => ({ at: old - 10 * DAY - i * 60_000, topic })),
+      ...Array.from({ length: 210 }, (_, i) => ({ at: now - i * HOUR })),
+      ...Array.from({ length: 120 }, (_, i) => ({ at: now - 20 * DAY - i * 60_000, topic })),
     ]),
     // c: a player who stopped 60 days ago with 5 rows: all of them are still read, all kept
     ...exposureRows(
@@ -157,7 +159,7 @@ it('keeps 30 days of exposures plus every row question selection still reads, ne
       e,
       Array.from({ length: 5 }, (_, i) => ({ at: now - 100 * DAY - i * 60_000 })),
     ),
-    // d: 70 rows inside 30 days: kept
+    // d: 70 rows: under every bound, kept
     ...exposureRows(
       d,
       Array.from({ length: 70 }, (_, i) => ({ at: now - i * HOUR })),
@@ -165,31 +167,54 @@ it('keeps 30 days of exposures plus every row question selection still reads, ne
   ];
   await h.admin`INSERT INTO game.question_exposures ${h.admin(rows)}`;
   const scope = { topicId: topic, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'EASY' as const };
+  // equivalence for the config in force AND for the largest config the schema allows (an Owner may raise it later)
+  const widest = {
+    ...config,
+    pool: { ...config.pool, recentGlobal: EXPOSURE_KEEP_GLOBAL, recentPerTopic: EXPOSURE_KEEP_TOPIC },
+  };
   const before = await recentExposure(h.api, config, [a, b, c, d], scope);
+  const beforeWide = await recentExposure(h.api, widest, [a, b, c, d], scope);
   const res = await pruneEphemeral(h.api, now);
-  expect(res.exposures).toBe(30 + 50 + 10 + 5);
+  // a: 50; b: 10 untopiced + 20 topic rows (the topic rows are also past b's newest 200); e: 5 past 90 days
+  expect(res.exposures).toBe(50 + 10 + 20 + 5);
   const after = await recentExposure(h.api, config, [a, b, c, d], scope);
+  const afterWide = await recentExposure(h.api, widest, [a, b, c, d], scope);
   expect([...after.entries()].sort()).toEqual([...before.entries()].sort());
+  expect([...afterWide.entries()].sort()).toEqual([...beforeWide.entries()].sort());
   const counts = await h.admin<{ user_id: string; n: number }[]>`
     SELECT user_id::text, count(*)::int AS n FROM game.question_exposures WHERE user_id IN ${h.admin([a, b, c, d, e])}
     GROUP BY user_id`;
   const n = Object.fromEntries(counts.map((r) => [r.user_id, r.n]));
-  expect(n).toEqual({ [a]: 50, [b]: 80, [c]: 5, [d]: 70 });
+  expect(n).toEqual({ [a]: 200, [b]: 300, [c]: 5, [d]: 70 });
   // a second pass finds nothing more to remove
   expect((await pruneEphemeral(h.api, now)).exposures).toBe(0);
 });
 
+it('rejects a config that reads more exposure rows than the prune keeps', () => {
+  const ok = GameConfigSchema.shape.pool.safeParse({
+    ...DEFAULT_CONFIG.pool,
+    recentGlobal: EXPOSURE_KEEP_GLOBAL,
+    recentPerTopic: EXPOSURE_KEEP_TOPIC,
+  });
+  expect(ok.success).toBe(true);
+  expect(
+    GameConfigSchema.shape.pool.safeParse({ ...DEFAULT_CONFIG.pool, recentGlobal: EXPOSURE_KEEP_GLOBAL + 1 }).success,
+  ).toBe(false);
+  expect(
+    GameConfigSchema.shape.pool.safeParse({ ...DEFAULT_CONFIG.pool, recentPerTopic: EXPOSURE_KEEP_TOPIC + 1 }).success,
+  ).toBe(false);
+});
+
 it('walks players a page at a time and remembers where it stopped', async () => {
   const now = h.clock.now();
-  const old = now - (EXPOSURE_RETENTION_DAYS + 1) * DAY;
   await h.admin`DELETE FROM game.question_exposures`;
   await h.admin`DELETE FROM ops.job_cursors`;
   const users = Array.from({ length: 5 }, () => crypto.randomUUID()).sort();
-  // each player has 51 old rows, so exactly one (the oldest) can go
+  // each player has one row more than the fixed count, so exactly one (the oldest) can go
   const rows = users.flatMap((u) =>
     exposureRows(
       u,
-      Array.from({ length: 51 }, (_, i) => ({ at: old - i * 60_000 })),
+      Array.from({ length: EXPOSURE_KEEP_GLOBAL + 1 }, (_, i) => ({ at: now - i * 60_000 })),
     ),
   );
   await h.admin`INSERT INTO game.question_exposures ${h.admin(rows)}`;
@@ -208,7 +233,7 @@ it('walks players a page at a time and remembers where it stopped', async () => 
   >`SELECT position FROM ops.job_cursors WHERE name = 'prune.exposures'`;
   expect(wrapped!.position).toBe('00000000-0000-0000-0000-000000000000');
   const [left] = await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM game.question_exposures`;
-  expect(left!.n).toBe(5 * 50);
+  expect(left!.n).toBe(5 * EXPOSURE_KEEP_GLOBAL);
 });
 
 it('counts answer, room ticket and queue limits in the crash-safe-optional table, everything else in the logged one', async () => {

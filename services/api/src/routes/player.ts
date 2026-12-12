@@ -23,6 +23,7 @@ import {
   SettingsPatchZ,
   ShopPurchaseReqZ,
   ShopQuoteReqZ,
+  STUDIO_CONTACT,
   uuid,
 } from '@ka/shared';
 import { z } from 'zod';
@@ -269,7 +270,7 @@ export function playerRoutes() {
         matchesBefore: z.string().max(200).optional(),
       }),
     );
-    return ok(c, await history(c.get('deps').sql, c.get('user').userId, q));
+    return ok(c, await history(c.get('deps').sql, c.get('user').userId, { ...q, now: c.get('deps').now() }));
   });
 
   r.get('/me/ranked', async (c) => ok(c, await rankedSummary(c.get('deps').sql, c.get('user').userId)));
@@ -658,20 +659,13 @@ export function playerRoutes() {
     return ok(c, { blocked: false });
   });
 
-  r.post('/support', async (c) => {
-    const req = await body(
-      c,
-      z.strictObject({
-        category: z.enum(['PAYMENT', 'ACCOUNT', 'BUG', 'CONTENT', 'DELETION', 'OTHER']),
-        message: z.string().min(5).max(2000),
-        contextIds: z.array(z.string().max(64)).max(10).default([]),
-      }),
-    );
-    const d = c.get('deps');
-    await rateLimit(d.sql, c.get('user').userId, 'support', 10, 86_400_000, d.now());
-    const [row] = await d.sql<{ ticket_id: string }[]>`
-      INSERT INTO ops.support_requests (user_id, category, message, context_ids) VALUES (${c.get('user').userId}, ${req.category}, ${req.message}, ${req.contextIds}) RETURNING ticket_id`;
-    return ok(c, { ticketId: row!.ticket_id }, 201);
+  // P0-06: the in-app support ticket form is retired (migration 0031 revokes the insert). Apps still sending tickets get
+  // a refusal that names the studio's contact address; the text the player typed stays in their app.
+  r.post('/support', () => {
+    throw new ApiError('MODE_DISABLED', 'in-app support has moved to email', {
+      reason: 'SUPPORT_MOVED',
+      contactEmail: STUDIO_CONTACT.email,
+    });
   });
 
   return r;

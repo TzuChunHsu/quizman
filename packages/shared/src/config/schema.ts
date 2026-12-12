@@ -300,8 +300,10 @@ export const CreditsSchema = z
 
 export const PoolSchema = z
   .strictObject({
-    recentGlobal: int(0, 500),
-    recentPerTopic: int(0, 500),
+    // capped at what the exposure prune keeps (services/api/src/jobs/tasks.ts EXPOSURE_KEEP_*), so any valid value
+    // is served in full (P0-08)
+    recentGlobal: int(0, 200),
+    recentPerTopic: int(0, 100),
     minPerTierFloor: int(10, 1000),
     minPerTierFactor: int(3, 10),
     classicCategoryCap: int(1, 10),

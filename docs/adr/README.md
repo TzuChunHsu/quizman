@@ -28,3 +28,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0020](0020-operating-modes.md)                    | Operating modes: SINGLE_OWNER and MULTI_APPROVER                 | accepted (Owner)             |
 | [0021](0021-daily-backups-in-r2.md)                | Daily encrypted backups in private R2 from a scheduled container | proposed, **needs approval** |
 | [0022](0022-bounded-solo-plan-lifecycle.md)        | Solo question plans kept only while needed (bounded lifecycle)   | accepted (Owner), in review  |
+| [0023](0023-p0-database-minimization-v2.md)        | P0 database minimization V2: bounded history, rating summary     | proposed, in review          |

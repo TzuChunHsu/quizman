@@ -432,8 +432,13 @@ export function internalRoutes() {
     const [plan] = await d.sql<
       { release_id: string }[]
     >`SELECT release_id FROM game.match_plans WHERE match_id = ${req.matchId}`;
-    if (!plan) throw new ApiError('NOT_FOUND', 'unknown match');
-    const res = await settleMatch(d.sql, req, plan.release_id, d.now());
+    // A settled match keeps its receipt (ops.settlement_inbox) forever, but its plan is deleted 7 days after
+    // settlement (P0-02): a replay of a stored settlement is answered from the receipt and needs no plan.
+    if (!plan) {
+      const [receipt] = await d.sql`SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${req.matchId}`;
+      if (!receipt) throw new ApiError('NOT_FOUND', 'unknown match');
+    }
+    const res = await settleMatch(d.sql, req, plan?.release_id ?? null, d.now());
     return ok(c, res);
   });
 

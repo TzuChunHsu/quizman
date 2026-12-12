@@ -401,6 +401,35 @@ describe('topic analytics', () => {
     expect((await reconcile(h.api, DAY, DAY, false)).mismatched).toEqual([]);
   });
 
+  it('keeps attempt numbers and facts after the run rows are purged by history retention (P0-04)', async () => {
+    const E = uid();
+    const first = await play(E, 'EASY', 4);
+    const second = await play(E, 'EASY', 4);
+    await runAnalyticsJob(h.api, h.clock.now());
+    // history retention deletes the whole run row once its detail is gone; the fact stays
+    for (const t of ['game.solo_answers', 'game.solo_question_plan', 'game.solo_runs'])
+      await h.admin`DELETE FROM ${h.admin(t)} WHERE run_id = ${first}`;
+    const third = await play(E, 'EASY', 4);
+    await runAnalyticsJob(h.api, h.clock.now());
+    await buildFacts(h.api, [second]); // a rebuild of a later run still counts the purged one
+    const facts = await h.admin<{ run_id: string; attempt_no: number; topic_attempt_no: number; day: string }[]>`
+      SELECT run_id::text, attempt_no, topic_attempt_no, day::text FROM analytics.topic_runs
+      WHERE user_id = ${E} ORDER BY started_at`;
+    expect(facts.map((f) => [f.run_id, f.attempt_no, f.topic_attempt_no])).toEqual([
+      [first, 1, 1],
+      [second, 2, 2],
+      [third, 3, 3],
+    ]);
+    // reconciliation compares only facts whose run row still exists, and never deletes a purged run's fact
+    const day = facts[0]!.day;
+    expect((await reconcile(h.api, day, day, false)).mismatched).toEqual([]);
+    await reconcile(h.api, day, day);
+    expect(
+      (await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics.topic_runs WHERE run_id = ${first}`)[0]!
+        .n,
+    ).toBe(1);
+  });
+
   it('answers a 90-day dashboard query over a large history quickly', async () => {
     // 60,000 synthetic fact rows over 90 days and 40 topics (facts only; the game tables are untouched)
     await h.admin`

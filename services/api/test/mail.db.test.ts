@@ -321,9 +321,13 @@ describe('players', () => {
     const active = await player({ guest: true });
     const idle = await player({ guest: true });
     const member = await player();
-    for (const u of [active, idle, member])
+    // P0-04/P0-05: this guest finished a run before the cutoff, and the run row was later purged; the profile keeps
+    // the first finished run's time (migration 0031), so the guest stays in the audience
+    const purged = await player({ guest: true });
+    for (const u of [active, idle, member, purged])
       await h.admin`UPDATE game.profiles SET created_at = now() - interval '1 day' WHERE user_id = ${u.id}`;
     await finishedRun(active.id, new Date(Date.now() - 3_600_000).toISOString());
+    await h.admin`UPDATE game.profiles SET first_finished_run_at = now() - interval '2 hours' WHERE user_id = ${purged.id}`;
     const reward = await send({
       kind: 'MAINTENANCE_COMPENSATION',
       title: '維修補償',
@@ -339,6 +343,7 @@ describe('players', () => {
     const sees = async (tok: string) => (await list(tok)).items.map((i: { mailId: string }) => i.mailId);
     expect(await sees(active.tok)).toContain(reward);
     expect(await sees(member.tok)).toContain(reward);
+    expect(await sees(purged.tok)).toContain(reward);
     expect(await sees(idle.tok)).not.toContain(reward);
     expect(await sees(fresh.tok)).not.toContain(reward);
     expect((await claim(idle.tok, reward)).body.error?.code).toBe('NOT_FOUND');
