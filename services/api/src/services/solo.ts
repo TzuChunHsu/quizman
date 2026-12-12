@@ -361,7 +361,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   if (unlocked.length) out.awardsUnlocked = unlocked;
   await tx`UPDATE game.solo_runs SET settled_at = ${new Date(now)}, settlement = ${tx.json(out as never)} WHERE run_id = ${run.run_id}`;
   run.settlement = out;
-  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('run', ${run.run_id}, 'UPSERT', ${tx.json({ mode: run.mode, answerMode: run.answer_mode, score: run.score, reason: run.finish_reason } as never)})`;
+  // no ops projection row for solo runs: the CMS never stored them (DBL-06 review), so they only grew the outbox
   return out;
 }
 

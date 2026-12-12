@@ -10,6 +10,7 @@ import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { reconcile, runAnalyticsJob } from '../services/analytics';
 import { rebuildRankSnapshots } from '../services/leaderboards';
+import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
 import { pruneLifecycle, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
 
@@ -355,6 +356,7 @@ export async function runScheduled(
     ['runPurge', () => purgeSoloRuns(sql, now)],
     ['matchPlanPurge', () => purgeMatchPlans(sql, now)],
     ['lifecycle', () => pruneLifecycle(sql, now)],
+    ['projectionResync', () => runResyncs(sql, now)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
       ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])

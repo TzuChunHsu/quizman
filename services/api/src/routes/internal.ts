@@ -43,6 +43,7 @@ import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { poolHealth } from '../services/plans';
+import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
 import { settleMatch } from '../services/settlement';
 
@@ -359,6 +360,23 @@ export function internalRoutes() {
       nextCursor: rows.length ? rows[rows.length - 1]!.cursor : q.after,
       pollIntervalS: config.ops.projectionIntervalS,
     });
+  });
+
+  // the CMS reports the cursor its pull stored up to; acknowledged rows are deleted 14 days later (DBL-06)
+  r.post('/ops/projection/ack', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.object({ consumer: z.string().min(2).max(32), cursor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }),
+    );
+    return ok(c, await ackProjection(d.sql, req.consumer, req.cursor, d.now()));
+  });
+
+  // full resync of one kind of entity, for a CMS projection that was lost or restored from an old backup
+  r.post('/ops/projection/resync', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.object({ entity: z.enum(RESYNC_ENTITIES), requestedBy: z.string().min(1).max(100) }));
+    return ok(c, await requestResync(d.sql, req.entity, req.requestedBy), 201);
   });
 
   r.get('/ops/pool-health', async (c) => {
