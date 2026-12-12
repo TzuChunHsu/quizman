@@ -1,669 +1,567 @@
 {
   "schemaVersion": 1,
-  "id": "vegetables",
-  "nameZhTW": "蔬菜",
+  "categoryId": "vegetables",
+  "nameZh": "蔬菜",
   "nameEn": "Vegetables",
-  "boundaryZhTW": "一般當作蔬菜食用的植物部位，含葉菜、根莖、瓜果、豆莢、菇類與芽菜。番茄依烹調習慣可算蔬菜。",
-  "difficulty": "EASY",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：農業部農產品批發市場蔬菜交易品項"
-    },
-    {
-      "text": "待查證：衛福部食品營養成分資料庫"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "easy",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 一般當作蔬菜食用的植物部位，含葉菜、根莖、瓜果、豆莢、菇類與芽菜。番茄依烹調習慣可算蔬菜。 Sources to check: 待查證：農業部農產品批發市場蔬菜交易品項; 待查證：衛福部食品營養成分資料庫. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-vegetables",
+  "iconAssetId": "cs-icon-vegetables",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "vegetables.0001",
+      "id": "cabbage",
       "canonical": "高麗菜",
-      "synonyms": ["甘藍", "包心菜", "捲心菜"],
-      "aliases": ["cabbage"],
-      "variants": ["高丽菜", "甘蓝", "卷心菜"]
+      "aliases": ["甘藍", "包心菜", "捲心菜", "cabbage", "高丽菜", "甘蓝", "卷心菜"]
     },
     {
-      "id": "vegetables.0002",
+      "id": "napa-cabbage",
       "canonical": "大白菜",
-      "synonyms": ["白菜", "山東白菜"],
-      "aliases": ["napa cabbage"],
-      "variants": ["山东白菜"]
+      "aliases": ["白菜", "山東白菜", "napa cabbage", "山东白菜"]
     },
     {
-      "id": "vegetables.0003",
+      "id": "bok-choy",
       "canonical": "小白菜",
       "aliases": ["bok choy"]
     },
     {
-      "id": "vegetables.0004",
+      "id": "qingjiangcai",
       "canonical": "青江菜",
-      "synonyms": ["湯匙菜"],
-      "variants": ["汤匙菜"]
+      "aliases": ["湯匙菜", "汤匙菜"]
     },
     {
-      "id": "vegetables.0005",
+      "id": "spinach",
       "canonical": "菠菜",
       "aliases": ["spinach"]
     },
     {
-      "id": "vegetables.0006",
+      "id": "water-spinach",
       "canonical": "空心菜",
-      "synonyms": ["蕹菜"],
-      "aliases": ["water spinach"]
+      "aliases": ["蕹菜", "water spinach"]
     },
     {
-      "id": "vegetables.0007",
+      "id": "sweet-potato-leaves",
       "canonical": "地瓜葉",
-      "synonyms": ["番薯葉"],
-      "aliases": ["sweet potato leaves"],
-      "variants": ["地瓜叶", "番薯叶"]
+      "aliases": ["番薯葉", "sweet potato leaves", "地瓜叶", "番薯叶"]
     },
     {
-      "id": "vegetables.0008",
+      "id": "acai",
       "canonical": "A菜",
-      "synonyms": ["萵仔菜"],
-      "variants": ["莴仔菜"]
+      "aliases": ["萵仔菜", "莴仔菜"]
     },
     {
-      "id": "vegetables.0009",
+      "id": "lettuce",
       "canonical": "萵苣",
-      "synonyms": ["生菜"],
-      "aliases": ["lettuce"],
-      "variants": ["莴苣"]
+      "aliases": ["生菜", "lettuce", "莴苣"]
     },
     {
-      "id": "vegetables.0010",
+      "id": "romaine",
       "canonical": "蘿蔓",
-      "synonyms": ["羅蔓"],
-      "aliases": ["romaine"],
-      "variants": ["萝蔓", "罗蔓"]
+      "aliases": ["羅蔓", "romaine", "萝蔓", "罗蔓"]
     },
     {
-      "id": "vegetables.0011",
+      "id": "chinese-kale",
       "canonical": "芥藍菜",
-      "synonyms": ["芥藍"],
-      "aliases": ["chinese kale"],
-      "variants": ["芥蓝菜", "芥蓝"]
+      "aliases": ["芥藍", "chinese kale", "芥蓝菜", "芥蓝"]
     },
     {
-      "id": "vegetables.0012",
+      "id": "mustard-greens",
       "canonical": "芥菜",
-      "synonyms": ["刈菜"],
-      "aliases": ["mustard greens"]
+      "aliases": ["刈菜", "mustard greens"]
     },
     {
-      "id": "vegetables.0013",
-      "canonical": "油菜"
+      "id": "youcai",
+      "canonical": "油菜",
+      "aliases": []
     },
     {
-      "id": "vegetables.0014",
+      "id": "amaranth",
       "canonical": "莧菜",
-      "aliases": ["amaranth"],
-      "variants": ["苋菜"]
+      "aliases": ["amaranth", "苋菜"]
     },
     {
-      "id": "vegetables.0015",
+      "id": "crown-daisy",
       "canonical": "茼蒿",
-      "synonyms": ["打某菜"],
-      "aliases": ["crown daisy"]
+      "aliases": ["打某菜", "crown daisy"]
     },
     {
-      "id": "vegetables.0016",
+      "id": "chinese-chives",
       "canonical": "韭菜",
       "aliases": ["chinese chives"]
     },
     {
-      "id": "vegetables.0017",
+      "id": "jiuhuang",
       "canonical": "韭黃",
-      "variants": ["韭黄"]
+      "aliases": ["韭黄"]
     },
     {
-      "id": "vegetables.0018",
+      "id": "celery",
       "canonical": "芹菜",
-      "synonyms": ["西洋芹", "西芹"],
-      "aliases": ["celery"]
+      "aliases": ["西洋芹", "西芹", "celery"]
     },
     {
-      "id": "vegetables.0019",
+      "id": "cilantro",
       "canonical": "香菜",
-      "synonyms": ["芫荽"],
-      "aliases": ["cilantro", "coriander"]
+      "aliases": ["芫荽", "cilantro", "coriander"]
     },
     {
-      "id": "vegetables.0020",
+      "id": "basil",
       "canonical": "九層塔",
-      "synonyms": ["羅勒"],
-      "aliases": ["basil"],
-      "variants": ["九层塔", "罗勒"]
+      "aliases": ["羅勒", "basil", "九层塔", "罗勒"]
     },
     {
-      "id": "vegetables.0021",
+      "id": "scallion",
       "canonical": "蔥",
-      "synonyms": ["青蔥"],
-      "aliases": ["scallion", "green onion"],
-      "variants": ["葱", "青葱"]
+      "aliases": ["青蔥", "scallion", "green onion", "葱", "青葱"]
     },
     {
-      "id": "vegetables.0022",
+      "id": "onion",
       "canonical": "洋蔥",
-      "aliases": ["onion"],
-      "variants": ["洋葱"]
+      "aliases": ["onion", "洋葱"]
     },
     {
-      "id": "vegetables.0023",
+      "id": "garlic",
       "canonical": "大蒜",
-      "synonyms": ["蒜頭", "蒜"],
-      "aliases": ["garlic"],
-      "variants": ["蒜头"]
+      "aliases": ["蒜頭", "蒜", "garlic", "蒜头"]
     },
     {
-      "id": "vegetables.0024",
+      "id": "ginger",
       "canonical": "薑",
-      "synonyms": ["生薑"],
-      "aliases": ["ginger"],
-      "variants": ["姜", "生姜"]
+      "aliases": ["生薑", "ginger", "姜", "生姜"]
     },
     {
-      "id": "vegetables.0025",
+      "id": "carrot",
       "canonical": "紅蘿蔔",
-      "synonyms": ["胡蘿蔔"],
-      "aliases": ["carrot"],
-      "variants": ["红萝卜", "胡萝卜"]
+      "aliases": ["胡蘿蔔", "carrot", "红萝卜", "胡萝卜"]
     },
     {
-      "id": "vegetables.0026",
+      "id": "daikon",
       "canonical": "白蘿蔔",
-      "synonyms": ["蘿蔔", "菜頭"],
-      "aliases": ["daikon", "radish"],
-      "variants": ["白萝卜", "萝卜", "菜头"]
+      "aliases": ["蘿蔔", "菜頭", "daikon", "radish", "白萝卜", "萝卜", "菜头"]
     },
     {
-      "id": "vegetables.0027",
+      "id": "potato",
       "canonical": "馬鈴薯",
-      "synonyms": ["洋芋"],
-      "aliases": ["potato"],
-      "variants": ["马铃薯"]
+      "aliases": ["洋芋", "potato", "马铃薯"]
     },
     {
-      "id": "vegetables.0028",
+      "id": "sweet-potato",
       "canonical": "地瓜",
-      "synonyms": ["番薯", "甘薯", "紅薯"],
-      "aliases": ["sweet potato"],
-      "variants": ["红薯"]
+      "aliases": ["番薯", "甘薯", "紅薯", "sweet potato", "红薯"]
     },
     {
-      "id": "vegetables.0029",
+      "id": "taro",
       "canonical": "芋頭",
-      "synonyms": ["芋"],
-      "aliases": ["taro"],
-      "variants": ["芋头"]
+      "aliases": ["芋", "taro", "芋头"]
     },
     {
-      "id": "vegetables.0030",
+      "id": "yam",
       "canonical": "山藥",
-      "synonyms": ["淮山"],
-      "aliases": ["yam"],
-      "variants": ["山药"]
+      "aliases": ["淮山", "yam", "山药"]
     },
     {
-      "id": "vegetables.0031",
+      "id": "burdock",
       "canonical": "牛蒡",
       "aliases": ["burdock"]
     },
     {
-      "id": "vegetables.0032",
+      "id": "lotus-root",
       "canonical": "蓮藕",
-      "synonyms": ["藕"],
-      "aliases": ["lotus root"],
-      "variants": ["莲藕"]
+      "aliases": ["藕", "lotus root", "莲藕"]
     },
     {
-      "id": "vegetables.0033",
+      "id": "bamboo-shoot",
       "canonical": "竹筍",
-      "synonyms": ["筍"],
-      "aliases": ["bamboo shoot"],
-      "variants": ["竹笋", "笋"]
+      "aliases": ["筍", "bamboo shoot", "竹笋", "笋"]
     },
     {
-      "id": "vegetables.0034",
+      "id": "asparagus",
       "canonical": "蘆筍",
-      "aliases": ["asparagus"],
-      "variants": ["芦笋"]
+      "aliases": ["asparagus", "芦笋"]
     },
     {
-      "id": "vegetables.0035",
+      "id": "water-bamboo",
       "canonical": "茭白筍",
-      "synonyms": ["美人腿"],
-      "aliases": ["water bamboo"],
-      "variants": ["茭白笋"]
+      "aliases": ["美人腿", "water bamboo", "茭白笋"]
     },
     {
-      "id": "vegetables.0036",
+      "id": "corn",
       "canonical": "玉米",
-      "synonyms": ["玉蜀黍"],
-      "aliases": ["corn"]
+      "aliases": ["玉蜀黍", "corn"]
     },
     {
-      "id": "vegetables.0037",
+      "id": "baby-corn",
       "canonical": "玉米筍",
-      "aliases": ["baby corn"],
-      "variants": ["玉米笋"]
+      "aliases": ["baby corn", "玉米笋"]
     },
     {
-      "id": "vegetables.0038",
+      "id": "cauliflower",
       "canonical": "花椰菜",
-      "synonyms": ["白花椰菜", "菜花"],
-      "aliases": ["cauliflower"]
+      "aliases": ["白花椰菜", "菜花", "cauliflower"]
     },
     {
-      "id": "vegetables.0039",
+      "id": "broccoli",
       "canonical": "青花菜",
-      "synonyms": ["綠花椰菜", "西蘭花"],
-      "aliases": ["broccoli"],
-      "variants": ["绿花椰菜", "西兰花"]
+      "aliases": ["綠花椰菜", "西蘭花", "broccoli", "绿花椰菜", "西兰花"]
     },
     {
-      "id": "vegetables.0040",
+      "id": "eggplant",
       "canonical": "茄子",
       "aliases": ["eggplant"]
     },
     {
-      "id": "vegetables.0041",
+      "id": "tomato",
       "canonical": "番茄",
-      "synonyms": ["西紅柿"],
-      "aliases": ["tomato"],
-      "variants": ["西红柿"]
+      "aliases": ["西紅柿", "tomato", "西红柿"]
     },
     {
-      "id": "vegetables.0042",
+      "id": "bell-pepper",
       "canonical": "甜椒",
-      "synonyms": ["彩椒"],
-      "aliases": ["bell pepper"]
+      "aliases": ["彩椒", "bell pepper"]
     },
     {
-      "id": "vegetables.0043",
+      "id": "green-pepper",
       "canonical": "青椒",
       "aliases": ["green pepper"]
     },
     {
-      "id": "vegetables.0044",
+      "id": "chili",
       "canonical": "辣椒",
       "aliases": ["chili"]
     },
     {
-      "id": "vegetables.0045",
+      "id": "okra",
       "canonical": "秋葵",
       "aliases": ["okra"]
     },
     {
-      "id": "vegetables.0046",
+      "id": "cucumber",
       "canonical": "小黃瓜",
-      "synonyms": ["黃瓜"],
-      "aliases": ["cucumber"],
-      "variants": ["小黄瓜", "黄瓜"]
+      "aliases": ["黃瓜", "cucumber", "小黄瓜", "黄瓜"]
     },
     {
-      "id": "vegetables.0047",
+      "id": "luffa",
       "canonical": "絲瓜",
-      "aliases": ["luffa"],
-      "variants": ["丝瓜"]
+      "aliases": ["luffa", "丝瓜"]
     },
     {
-      "id": "vegetables.0048",
+      "id": "bitter-melon",
       "canonical": "苦瓜",
       "aliases": ["bitter melon"]
     },
     {
-      "id": "vegetables.0049",
+      "id": "winter-melon",
       "canonical": "冬瓜",
       "aliases": ["winter melon"]
     },
     {
-      "id": "vegetables.0050",
+      "id": "pumpkin",
       "canonical": "南瓜",
       "aliases": ["pumpkin"]
     },
     {
-      "id": "vegetables.0051",
+      "id": "zucchini",
       "canonical": "櫛瓜",
-      "aliases": ["zucchini"],
-      "variants": ["栉瓜"]
+      "aliases": ["zucchini", "栉瓜"]
     },
     {
-      "id": "vegetables.0052",
+      "id": "chayote",
       "canonical": "佛手瓜",
-      "synonyms": ["龍鬚菜"],
-      "aliases": ["chayote"],
-      "variants": ["龙须菜"],
+      "aliases": ["龍鬚菜", "chayote", "龙须菜"],
       "note": "龍鬚菜為佛手瓜嫩梢，審核者決定是否分開"
     },
     {
-      "id": "vegetables.0053",
+      "id": "bottle-gourd",
       "canonical": "瓠瓜",
-      "synonyms": ["蒲仔"],
-      "aliases": ["bottle gourd"]
+      "aliases": ["蒲仔", "bottle gourd"]
     },
     {
-      "id": "vegetables.0054",
+      "id": "green-bean",
       "canonical": "四季豆",
       "aliases": ["green bean"]
     },
     {
-      "id": "vegetables.0055",
+      "id": "pea",
       "canonical": "豌豆",
-      "synonyms": ["荷蘭豆"],
-      "aliases": ["pea"],
-      "variants": ["荷兰豆"],
+      "aliases": ["荷蘭豆", "pea", "荷兰豆"],
       "note": "荷蘭豆為豌豆莢，審核者決定是否分開"
     },
     {
-      "id": "vegetables.0056",
+      "id": "edamame",
       "canonical": "毛豆",
       "aliases": ["edamame"]
     },
     {
-      "id": "vegetables.0057",
+      "id": "yardlong-bean",
       "canonical": "豇豆",
-      "synonyms": ["菜豆"],
-      "aliases": ["yardlong bean"]
+      "aliases": ["菜豆", "yardlong bean"]
     },
     {
-      "id": "vegetables.0058",
+      "id": "huanggongcai",
       "canonical": "皇宮菜",
-      "variants": ["皇宫菜"]
+      "aliases": ["皇宫菜"]
     },
     {
-      "id": "vegetables.0059",
+      "id": "shuilian",
       "canonical": "水蓮",
-      "variants": ["水莲"]
+      "aliases": ["水莲"]
     },
     {
-      "id": "vegetables.0060",
-      "canonical": "川七"
+      "id": "chuanqi",
+      "canonical": "川七",
+      "aliases": []
     },
     {
-      "id": "vegetables.0061",
+      "id": "guomao",
       "canonical": "過貓",
-      "variants": ["过猫"]
+      "aliases": ["过猫"]
     },
     {
-      "id": "vegetables.0062",
+      "id": "bird-s-nest-fern",
       "canonical": "山蘇",
-      "aliases": ["bird's nest fern"],
-      "variants": ["山苏"]
+      "aliases": ["bird's nest fern", "山苏"]
     },
     {
-      "id": "vegetables.0063",
+      "id": "longkui",
       "canonical": "龍葵",
-      "variants": ["龙葵"]
+      "aliases": ["龙葵"]
     },
     {
-      "id": "vegetables.0064",
+      "id": "red-cabbage",
       "canonical": "紫高麗菜",
-      "synonyms": ["紫甘藍"],
-      "aliases": ["red cabbage"],
-      "variants": ["紫高丽菜", "紫甘蓝"]
+      "aliases": ["紫甘藍", "red cabbage", "紫高丽菜", "紫甘蓝"]
     },
     {
-      "id": "vegetables.0065",
+      "id": "brussels-sprouts",
       "canonical": "球芽甘藍",
-      "synonyms": ["芽甘藍", "小包心菜"],
-      "aliases": ["brussels sprouts"],
-      "variants": ["球芽甘蓝", "芽甘蓝"]
+      "aliases": ["芽甘藍", "小包心菜", "brussels sprouts", "球芽甘蓝", "芽甘蓝"]
     },
     {
-      "id": "vegetables.0066",
+      "id": "kale",
       "canonical": "羽衣甘藍",
-      "aliases": ["kale"],
-      "variants": ["羽衣甘蓝"]
+      "aliases": ["kale", "羽衣甘蓝"]
     },
     {
-      "id": "vegetables.0067",
+      "id": "kohlrabi",
       "canonical": "大頭菜",
-      "synonyms": ["球莖甘藍"],
-      "aliases": ["kohlrabi"],
-      "variants": ["大头菜", "球茎甘蓝"]
+      "aliases": ["球莖甘藍", "kohlrabi", "大头菜", "球茎甘蓝"]
     },
     {
-      "id": "vegetables.0068",
+      "id": "beetroot",
       "canonical": "甜菜根",
       "aliases": ["beetroot"]
     },
     {
-      "id": "vegetables.0069",
+      "id": "yingtaoluobo",
       "canonical": "櫻桃蘿蔔",
-      "variants": ["樱桃萝卜"]
+      "aliases": ["樱桃萝卜"]
     },
     {
-      "id": "vegetables.0070",
+      "id": "bean-sprouts",
       "canonical": "豆芽菜",
-      "synonyms": ["綠豆芽"],
-      "aliases": ["bean sprouts"],
-      "variants": ["绿豆芽"]
+      "aliases": ["綠豆芽", "bean sprouts", "绿豆芽"]
     },
     {
-      "id": "vegetables.0071",
+      "id": "soybean-sprouts",
       "canonical": "黃豆芽",
-      "aliases": ["soybean sprouts"],
-      "variants": ["黄豆芽"]
+      "aliases": ["soybean sprouts", "黄豆芽"]
     },
     {
-      "id": "vegetables.0072",
+      "id": "alfalfa-sprouts",
       "canonical": "苜蓿芽",
       "aliases": ["alfalfa sprouts"]
     },
     {
-      "id": "vegetables.0073",
+      "id": "pea-shoots",
       "canonical": "豌豆苗",
-      "synonyms": ["豆苗"],
-      "aliases": ["pea shoots"]
+      "aliases": ["豆苗", "pea shoots"]
     },
     {
-      "id": "vegetables.0074",
+      "id": "shiitake",
       "canonical": "香菇",
       "aliases": ["shiitake"]
     },
     {
-      "id": "vegetables.0075",
+      "id": "king-oyster-mushroom",
       "canonical": "杏鮑菇",
-      "aliases": ["king oyster mushroom"],
-      "variants": ["杏鲍菇"]
+      "aliases": ["king oyster mushroom", "杏鲍菇"]
     },
     {
-      "id": "vegetables.0076",
+      "id": "enoki",
       "canonical": "金針菇",
-      "aliases": ["enoki"],
-      "variants": ["金针菇"]
+      "aliases": ["enoki", "金针菇"]
     },
     {
-      "id": "vegetables.0077",
+      "id": "oyster-mushroom",
       "canonical": "秀珍菇",
       "aliases": ["oyster mushroom"]
     },
     {
-      "id": "vegetables.0078",
+      "id": "hongxigu",
       "canonical": "鴻喜菇",
-      "variants": ["鸿喜菇"]
+      "aliases": ["鸿喜菇"]
     },
     {
-      "id": "vegetables.0079",
+      "id": "button-mushroom",
       "canonical": "洋菇",
-      "synonyms": ["蘑菇"],
-      "aliases": ["button mushroom"]
+      "aliases": ["蘑菇", "button mushroom"]
     },
     {
-      "id": "vegetables.0080",
+      "id": "wood-ear",
       "canonical": "木耳",
-      "synonyms": ["黑木耳"],
-      "aliases": ["wood ear"]
+      "aliases": ["黑木耳", "wood ear"]
     },
     {
-      "id": "vegetables.0081",
+      "id": "baimuer",
       "canonical": "白木耳",
-      "synonyms": ["銀耳"],
-      "variants": ["银耳"]
+      "aliases": ["銀耳", "银耳"]
     },
     {
-      "id": "vegetables.0082",
+      "id": "daylily",
       "canonical": "金針花",
-      "synonyms": ["金針"],
-      "aliases": ["daylily"],
-      "variants": ["金针花", "金针"]
+      "aliases": ["金針", "daylily", "金针花", "金针"]
     },
     {
-      "id": "vegetables.0083",
+      "id": "water-caltrop",
       "canonical": "菱角",
       "aliases": ["water caltrop"]
     },
     {
-      "id": "vegetables.0084",
+      "id": "water-chestnut",
       "canonical": "荸薺",
-      "synonyms": ["馬蹄"],
-      "aliases": ["water chestnut"],
-      "variants": ["荸荠", "马蹄"]
+      "aliases": ["馬蹄", "water chestnut", "荸荠", "马蹄"]
     },
     {
-      "id": "vegetables.0085",
-      "canonical": "慈菇"
+      "id": "cigu",
+      "canonical": "慈菇",
+      "aliases": []
     },
     {
-      "id": "vegetables.0086",
+      "id": "hongfengcai",
       "canonical": "紅鳳菜",
-      "variants": ["红凤菜"]
+      "aliases": ["红凤菜"]
     },
     {
-      "id": "vegetables.0087",
-      "canonical": "山苦瓜"
+      "id": "shankugua",
+      "canonical": "山苦瓜",
+      "aliases": []
     },
     {
-      "id": "vegetables.0088",
+      "id": "roselle",
       "canonical": "洛神",
       "aliases": ["roselle"],
       "note": "審核者決定是否算蔬菜"
     },
     {
-      "id": "vegetables.0089",
+      "id": "suanmiao",
       "canonical": "蒜苗",
-      "synonyms": ["青蒜"]
+      "aliases": ["青蒜"]
     },
     {
-      "id": "vegetables.0090",
+      "id": "luqiao",
       "canonical": "蕗蕎",
-      "variants": ["蕗荞"]
+      "aliases": ["蕗荞"]
     },
     {
-      "id": "vegetables.0091",
+      "id": "artichoke",
       "canonical": "朝鮮薊",
-      "aliases": ["artichoke"],
-      "variants": ["朝鲜蓟"]
+      "aliases": ["artichoke", "朝鲜蓟"]
     },
     {
-      "id": "vegetables.0092",
+      "id": "shallot",
       "canonical": "紅蔥頭",
-      "aliases": ["shallot"],
-      "variants": ["红葱头"]
+      "aliases": ["shallot", "红葱头"]
     },
     {
-      "id": "vegetables.0093",
+      "id": "zhucong",
       "canonical": "珠蔥",
-      "variants": ["珠葱"]
+      "aliases": ["珠葱"]
     },
     {
-      "id": "vegetables.0094",
-      "canonical": "韭菜花"
+      "id": "jiucaihua",
+      "canonical": "韭菜花",
+      "aliases": []
     },
     {
-      "id": "vegetables.0095",
+      "id": "watercress",
       "canonical": "西洋菜",
-      "synonyms": ["豆瓣菜"],
-      "aliases": ["watercress"]
+      "aliases": ["豆瓣菜", "watercress"]
     },
     {
-      "id": "vegetables.0096",
+      "id": "dalumei",
       "canonical": "大陸妹",
-      "variants": ["大陆妹"]
+      "aliases": ["大陆妹"]
     },
     {
-      "id": "vegetables.0097",
+      "id": "iceberg-lettuce",
       "canonical": "美生菜",
-      "synonyms": ["結球萵苣"],
-      "aliases": ["iceberg lettuce"],
-      "variants": ["结球莴苣"]
+      "aliases": ["結球萵苣", "iceberg lettuce", "结球莴苣"]
     },
     {
-      "id": "vegetables.0098",
+      "id": "winged-bean",
       "canonical": "四角豆",
-      "synonyms": ["翼豆"],
-      "aliases": ["winged bean"]
+      "aliases": ["翼豆", "winged bean"]
     },
     {
-      "id": "vegetables.0099",
+      "id": "lima-bean",
       "canonical": "皇帝豆",
-      "synonyms": ["萊豆"],
-      "aliases": ["lima bean"],
-      "variants": ["莱豆"]
+      "aliases": ["萊豆", "lima bean", "莱豆"]
     },
     {
-      "id": "vegetables.0100",
+      "id": "fava-bean",
       "canonical": "蠶豆",
-      "aliases": ["fava bean"],
-      "variants": ["蚕豆"]
+      "aliases": ["fava bean", "蚕豆"]
     },
     {
-      "id": "vegetables.0101",
+      "id": "jicama",
       "canonical": "豆薯",
-      "synonyms": ["涼薯"],
-      "aliases": ["jicama"],
-      "variants": ["凉薯"]
+      "aliases": ["涼薯", "jicama", "凉薯"]
     },
     {
-      "id": "vegetables.0102",
-      "canonical": "山芹菜"
+      "id": "shanqincai",
+      "canonical": "山芹菜",
+      "aliases": []
     },
     {
-      "id": "vegetables.0103",
+      "id": "avocado",
       "canonical": "酪梨",
       "aliases": ["avocado"],
       "note": "審核者決定是否算蔬菜"
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "香蕉",
+      "text": "香蕉",
+      "decision": "REJECT",
       "reason": "水果"
     },
     {
-      "value": "蘋果",
+      "text": "蘋果",
+      "decision": "REJECT",
       "reason": "水果"
     },
     {
-      "value": "豆腐",
+      "text": "豆腐",
+      "decision": "REJECT",
       "reason": "豆製品，不是蔬菜"
     },
     {
-      "value": "花生",
+      "text": "花生",
+      "decision": "REJECT",
       "reason": "堅果與豆類，不算蔬菜"
     },
     {
-      "value": "土豆",
+      "text": "土豆",
+      "decision": "REJECT",
       "reason": "台灣多指花生，請寫馬鈴薯或花生"
     }
-  ],
-  "banned": []
+  ]
 }

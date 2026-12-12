@@ -1,334 +1,283 @@
 {
   "schemaVersion": 1,
-  "id": "movies",
-  "nameZhTW": "電影",
+  "categoryId": "movies",
+  "nameZh": "電影",
   "nameEn": "Movies",
-  "boundaryZhTW": "院線電影作品名稱，以台灣上映譯名為準，可接受原文與常見譯名；不含電視劇、演員名與系列總稱以外的角色名。年齡分級依作品個別審核。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：台灣片商官方譯名"
-    },
-    {
-      "text": "待查證：國家電影及視聽文化中心資料庫"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 院線電影作品名稱，以台灣上映譯名為準，可接受原文與常見譯名；不含電視劇、演員名與系列總稱以外的角色名。年齡分級依作品個別審核。 Sources to check: 待查證：台灣片商官方譯名; 待查證：國家電影及視聽文化中心資料庫. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-movies",
+  "iconAssetId": "cs-icon-movies",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "movies.0001",
+      "id": "titanic",
       "canonical": "鐵達尼號",
-      "aliases": ["titanic"],
-      "variants": ["铁达尼号"]
+      "aliases": ["titanic", "铁达尼号"]
     },
     {
-      "id": "movies.0002",
+      "id": "avatar",
       "canonical": "阿凡達",
-      "aliases": ["avatar"],
-      "variants": ["阿凡达"]
+      "aliases": ["avatar", "阿凡达"]
     },
     {
-      "id": "movies.0003",
+      "id": "avengers",
       "canonical": "復仇者聯盟",
-      "aliases": ["avengers"],
-      "variants": ["复仇者联盟"]
+      "aliases": ["avengers", "复仇者联盟"]
     },
     {
-      "id": "movies.0004",
+      "id": "iron-man",
       "canonical": "鋼鐵人",
-      "aliases": ["iron man"],
-      "variants": ["钢铁人"]
+      "aliases": ["iron man", "钢铁人"]
     },
     {
-      "id": "movies.0005",
+      "id": "spider-man",
       "canonical": "蜘蛛人",
       "aliases": ["spider-man"]
     },
     {
-      "id": "movies.0006",
+      "id": "batman",
       "canonical": "蝙蝠俠",
-      "aliases": ["batman"],
-      "variants": ["蝙蝠侠"]
+      "aliases": ["batman", "蝙蝠侠"]
     },
     {
-      "id": "movies.0007",
+      "id": "superman",
       "canonical": "超人",
       "aliases": ["superman"]
     },
     {
-      "id": "movies.0008",
+      "id": "star-wars",
       "canonical": "星際大戰",
-      "aliases": ["star wars"],
-      "variants": ["星际大战"]
+      "aliases": ["star wars", "星际大战"]
     },
     {
-      "id": "movies.0009",
+      "id": "jurassic-park",
       "canonical": "侏羅紀公園",
-      "aliases": ["jurassic park"],
-      "variants": ["侏罗纪公园"]
+      "aliases": ["jurassic park", "侏罗纪公园"]
     },
     {
-      "id": "movies.0010",
+      "id": "harry-potter",
       "canonical": "哈利波特",
       "aliases": ["harry potter"]
     },
     {
-      "id": "movies.0011",
+      "id": "the-lord-of-the-rings",
       "canonical": "魔戒",
       "aliases": ["the lord of the rings"]
     },
     {
-      "id": "movies.0012",
+      "id": "pirates-of-the-caribbean",
       "canonical": "神鬼奇航",
       "aliases": ["pirates of the caribbean"]
     },
     {
-      "id": "movies.0013",
+      "id": "toy-story",
       "canonical": "玩具總動員",
-      "aliases": ["toy story"],
-      "variants": ["玩具总动员"]
+      "aliases": ["toy story", "玩具总动员"]
     },
     {
-      "id": "movies.0014",
+      "id": "frozen",
       "canonical": "冰雪奇緣",
-      "aliases": ["frozen"],
-      "variants": ["冰雪奇缘"]
+      "aliases": ["frozen", "冰雪奇缘"]
     },
     {
-      "id": "movies.0015",
+      "id": "the-lion-king",
       "canonical": "獅子王",
-      "aliases": ["the lion king"],
-      "variants": ["狮子王"]
+      "aliases": ["the lion king", "狮子王"]
     },
     {
-      "id": "movies.0016",
+      "id": "finding-nemo",
       "canonical": "海底總動員",
-      "aliases": ["finding nemo"],
-      "variants": ["海底总动员"]
+      "aliases": ["finding nemo", "海底总动员"]
     },
     {
-      "id": "movies.0017",
+      "id": "inside-out",
       "canonical": "腦筋急轉彎",
-      "aliases": ["inside out"],
-      "variants": ["脑筋急转弯"]
+      "aliases": ["inside out", "脑筋急转弯"]
     },
     {
-      "id": "movies.0018",
+      "id": "coco",
       "canonical": "可可夜總會",
-      "aliases": ["coco"],
-      "variants": ["可可夜总会"]
+      "aliases": ["coco", "可可夜总会"]
     },
     {
-      "id": "movies.0019",
+      "id": "zootopia",
       "canonical": "動物方城市",
-      "aliases": ["zootopia"],
-      "variants": ["动物方城市"]
+      "aliases": ["zootopia", "动物方城市"]
     },
     {
-      "id": "movies.0020",
+      "id": "up",
       "canonical": "天外奇蹟",
-      "aliases": ["up"],
-      "variants": ["天外奇迹"]
+      "aliases": ["up", "天外奇迹"]
     },
     {
-      "id": "movies.0021",
+      "id": "monsters-inc",
       "canonical": "怪獸電力公司",
-      "aliases": ["monsters inc"],
-      "variants": ["怪兽电力公司"]
+      "aliases": ["monsters inc", "怪兽电力公司"]
     },
     {
-      "id": "movies.0022",
+      "id": "inception",
       "canonical": "全面啟動",
-      "aliases": ["inception"],
-      "variants": ["全面启动"]
+      "aliases": ["inception", "全面启动"]
     },
     {
-      "id": "movies.0023",
+      "id": "interstellar",
       "canonical": "星際效應",
-      "aliases": ["interstellar"],
-      "variants": ["星际效应"]
+      "aliases": ["interstellar", "星际效应"]
     },
     {
-      "id": "movies.0024",
+      "id": "the-dark-knight",
       "canonical": "黑暗騎士",
-      "aliases": ["the dark knight"],
-      "variants": ["黑暗骑士"]
+      "aliases": ["the dark knight", "黑暗骑士"]
     },
     {
-      "id": "movies.0025",
+      "id": "the-matrix",
       "canonical": "駭客任務",
-      "aliases": ["the matrix"],
-      "variants": ["骇客任务", "黑客任务"]
+      "aliases": ["the matrix", "骇客任务", "黑客任务"]
     },
     {
-      "id": "movies.0026",
+      "id": "forrest-gump",
       "canonical": "阿甘正傳",
-      "aliases": ["forrest gump"],
-      "variants": ["阿甘正传"]
+      "aliases": ["forrest gump", "阿甘正传"]
     },
     {
-      "id": "movies.0027",
+      "id": "the-shawshank-redemption",
       "canonical": "刺激1995",
       "aliases": ["the shawshank redemption"]
     },
     {
-      "id": "movies.0028",
+      "id": "the-godfather",
       "canonical": "教父",
       "aliases": ["the godfather"]
     },
     {
-      "id": "movies.0029",
+      "id": "jaws",
       "canonical": "大白鯊",
-      "aliases": ["jaws"],
-      "variants": ["大白鲨"]
+      "aliases": ["jaws", "大白鲨"]
     },
     {
-      "id": "movies.0030",
+      "id": "etwaixingren",
       "canonical": "ET外星人",
-      "synonyms": ["E.T."]
+      "aliases": ["E.T."]
     },
     {
-      "id": "movies.0031",
+      "id": "back-to-the-future",
       "canonical": "回到未來",
-      "aliases": ["back to the future"],
-      "variants": ["回到未来"]
+      "aliases": ["back to the future", "回到未来"]
     },
     {
-      "id": "movies.0032",
+      "id": "jurassic-world",
       "canonical": "侏羅紀世界",
-      "aliases": ["jurassic world"],
-      "variants": ["侏罗纪世界"]
+      "aliases": ["jurassic world", "侏罗纪世界"]
     },
     {
-      "id": "movies.0033",
+      "id": "mission-impossible",
       "canonical": "不可能的任務",
-      "aliases": ["mission impossible"],
-      "variants": ["不可能的任务"]
+      "aliases": ["mission impossible", "不可能的任务"]
     },
     {
-      "id": "movies.0034",
+      "id": "fast-and-furious",
       "canonical": "玩命關頭",
-      "aliases": ["fast and furious"],
-      "variants": ["玩命关头"]
+      "aliases": ["fast and furious", "玩命关头"]
     },
     {
-      "id": "movies.0035",
+      "id": "transformers",
       "canonical": "變形金剛",
-      "aliases": ["transformers"],
-      "variants": ["变形金刚"]
+      "aliases": ["transformers", "变形金刚"]
     },
     {
-      "id": "movies.0036",
+      "id": "james-bond",
       "canonical": "007",
       "aliases": ["james bond"]
     },
     {
-      "id": "movies.0037",
+      "id": "parasite",
       "canonical": "寄生上流",
       "aliases": ["parasite"]
     },
     {
-      "id": "movies.0038",
+      "id": "crouching-tiger-hidden-dragon",
       "canonical": "臥虎藏龍",
-      "aliases": ["crouching tiger hidden dragon"],
-      "variants": ["卧虎藏龙"]
+      "aliases": ["crouching tiger hidden dragon", "卧虎藏龙"]
     },
     {
-      "id": "movies.0039",
+      "id": "life-of-pi",
       "canonical": "少年Pi的奇幻漂流",
-      "synonyms": ["少年Pi"],
-      "aliases": ["life of pi"]
+      "aliases": ["少年Pi", "life of pi"]
     },
     {
-      "id": "movies.0040",
+      "id": "cape-no-7",
       "canonical": "海角七號",
-      "aliases": ["cape no. 7"],
-      "variants": ["海角七号"]
+      "aliases": ["cape no. 7", "海角七号"]
     },
     {
-      "id": "movies.0041",
+      "id": "you-are-the-apple-of-my-eye",
       "canonical": "那些年，我們一起追的女孩",
-      "synonyms": ["那些年"],
-      "aliases": ["you are the apple of my eye"],
-      "variants": ["那些年，我们一起追的女孩"]
+      "aliases": ["那些年", "you are the apple of my eye", "那些年，我们一起追的女孩"]
     },
     {
-      "id": "movies.0042",
+      "id": "seediq-bale",
       "canonical": "賽德克·巴萊",
-      "aliases": ["seediq bale"],
-      "variants": ["赛德克·巴莱"]
+      "aliases": ["seediq bale", "赛德克·巴莱"]
     },
     {
-      "id": "movies.0043",
+      "id": "a-city-of-sadness",
       "canonical": "悲情城市",
       "aliases": ["a city of sadness"]
     },
     {
-      "id": "movies.0044",
+      "id": "monga",
       "canonical": "艋舺",
       "aliases": ["monga"]
     },
     {
-      "id": "movies.0045",
+      "id": "kung-fu-hustle",
       "canonical": "功夫",
       "aliases": ["kung fu hustle"]
     },
     {
-      "id": "movies.0046",
+      "id": "shaolin-soccer",
       "canonical": "少林足球",
       "aliases": ["shaolin soccer"]
     },
     {
-      "id": "movies.0047",
+      "id": "infernal-affairs",
       "canonical": "無間道",
-      "aliases": ["infernal affairs"],
-      "variants": ["无间道"]
+      "aliases": ["infernal affairs", "无间道"]
     },
     {
-      "id": "movies.0048",
+      "id": "la-la-land",
       "canonical": "樂來越愛你",
-      "aliases": ["la la land"],
-      "variants": ["乐来越爱你"]
+      "aliases": ["la la land", "乐来越爱你"]
     },
     {
-      "id": "movies.0049",
+      "id": "oppenheimer",
       "canonical": "奧本海默",
-      "aliases": ["oppenheimer"],
-      "variants": ["奥本海默"]
+      "aliases": ["oppenheimer", "奥本海默"]
     },
     {
-      "id": "movies.0050",
+      "id": "barbie",
       "canonical": "芭比",
       "aliases": ["barbie"]
     },
     {
-      "id": "movies.0051",
+      "id": "top-gun",
       "canonical": "捍衛戰士",
-      "aliases": ["top gun"],
-      "variants": ["捍卫战士"]
+      "aliases": ["top gun", "捍卫战士"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "六人行",
+      "text": "六人行",
+      "decision": "REJECT",
       "reason": "電視劇，不是電影"
     }
-  ],
-  "banned": []
+  ]
 }

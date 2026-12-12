@@ -1,408 +1,348 @@
 {
   "schemaVersion": 1,
-  "id": "musical-instruments",
-  "nameZhTW": "樂器",
+  "categoryId": "musical-instruments",
+  "nameZh": "樂器",
   "nameEn": "Musical instruments",
-  "boundaryZhTW": "中西方傳統與現代樂器（弦樂、管樂、打擊、鍵盤、電子樂器）；不含音響設備與品牌名。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般樂器分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 中西方傳統與現代樂器（弦樂、管樂、打擊、鍵盤、電子樂器）；不含音響設備與品牌名。 Sources to check: 待查證：一般樂器分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-musical-instruments",
+  "iconAssetId": "cs-icon-musical-instruments",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "musical-instruments.0001",
+      "id": "piano",
       "canonical": "鋼琴",
-      "aliases": ["piano"],
-      "variants": ["钢琴"]
+      "aliases": ["piano", "钢琴"]
     },
     {
-      "id": "musical-instruments.0002",
+      "id": "keyboard",
       "canonical": "電子琴",
-      "aliases": ["keyboard"],
-      "variants": ["电子琴"]
+      "aliases": ["keyboard", "电子琴"]
     },
     {
-      "id": "musical-instruments.0003",
+      "id": "organ",
       "canonical": "風琴",
-      "aliases": ["organ"],
-      "variants": ["风琴"]
+      "aliases": ["organ", "风琴"]
     },
     {
-      "id": "musical-instruments.0004",
+      "id": "pipe-organ",
       "canonical": "管風琴",
-      "aliases": ["pipe organ"],
-      "variants": ["管风琴"]
+      "aliases": ["pipe organ", "管风琴"]
     },
     {
-      "id": "musical-instruments.0005",
+      "id": "accordion",
       "canonical": "手風琴",
-      "aliases": ["accordion"],
-      "variants": ["手风琴"]
+      "aliases": ["accordion", "手风琴"]
     },
     {
-      "id": "musical-instruments.0006",
+      "id": "harmonica",
       "canonical": "口琴",
       "aliases": ["harmonica"]
     },
     {
-      "id": "musical-instruments.0007",
+      "id": "guitar",
       "canonical": "吉他",
       "aliases": ["guitar"]
     },
     {
-      "id": "musical-instruments.0008",
+      "id": "electric-guitar",
       "canonical": "電吉他",
-      "aliases": ["electric guitar"],
-      "variants": ["电吉他"]
+      "aliases": ["electric guitar", "电吉他"]
     },
     {
-      "id": "musical-instruments.0009",
+      "id": "bass",
       "canonical": "貝斯",
-      "synonyms": ["電貝斯"],
-      "aliases": ["bass"],
-      "variants": ["贝斯", "电贝斯"]
+      "aliases": ["電貝斯", "bass", "贝斯", "电贝斯"]
     },
     {
-      "id": "musical-instruments.0010",
+      "id": "ukulele",
       "canonical": "烏克麗麗",
-      "aliases": ["ukulele"],
-      "variants": ["乌克丽丽"]
+      "aliases": ["ukulele", "乌克丽丽"]
     },
     {
-      "id": "musical-instruments.0011",
+      "id": "violin",
       "canonical": "小提琴",
       "aliases": ["violin"]
     },
     {
-      "id": "musical-instruments.0012",
+      "id": "viola",
       "canonical": "中提琴",
       "aliases": ["viola"]
     },
     {
-      "id": "musical-instruments.0013",
+      "id": "cello",
       "canonical": "大提琴",
       "aliases": ["cello"]
     },
     {
-      "id": "musical-instruments.0014",
+      "id": "double-bass",
       "canonical": "低音提琴",
-      "synonyms": ["倍大提琴"],
-      "aliases": ["double bass"]
+      "aliases": ["倍大提琴", "double bass"]
     },
     {
-      "id": "musical-instruments.0015",
+      "id": "harp",
       "canonical": "豎琴",
-      "aliases": ["harp"],
-      "variants": ["竖琴"]
+      "aliases": ["harp", "竖琴"]
     },
     {
-      "id": "musical-instruments.0016",
+      "id": "mandolin",
       "canonical": "曼陀林",
       "aliases": ["mandolin"]
     },
     {
-      "id": "musical-instruments.0017",
+      "id": "banjo",
       "canonical": "班鳩琴",
-      "synonyms": ["斑鳩琴"],
-      "aliases": ["banjo"],
-      "variants": ["班鸠琴", "斑鸠琴"]
+      "aliases": ["斑鳩琴", "banjo", "班鸠琴", "斑鸠琴"]
     },
     {
-      "id": "musical-instruments.0018",
+      "id": "flute",
       "canonical": "長笛",
-      "aliases": ["flute"],
-      "variants": ["长笛"]
+      "aliases": ["flute", "长笛"]
     },
     {
-      "id": "musical-instruments.0019",
+      "id": "piccolo",
       "canonical": "短笛",
       "aliases": ["piccolo"]
     },
     {
-      "id": "musical-instruments.0020",
+      "id": "recorder",
       "canonical": "直笛",
-      "synonyms": ["豎笛"],
-      "aliases": ["recorder"],
-      "variants": ["竖笛"]
+      "aliases": ["豎笛", "recorder", "竖笛"]
     },
     {
-      "id": "musical-instruments.0021",
+      "id": "clarinet",
       "canonical": "單簧管",
-      "synonyms": ["黑管"],
-      "aliases": ["clarinet"],
-      "variants": ["单簧管"]
+      "aliases": ["黑管", "clarinet", "单簧管"]
     },
     {
-      "id": "musical-instruments.0022",
+      "id": "oboe",
       "canonical": "雙簧管",
-      "aliases": ["oboe"],
-      "variants": ["双簧管"]
+      "aliases": ["oboe", "双簧管"]
     },
     {
-      "id": "musical-instruments.0023",
+      "id": "bassoon",
       "canonical": "低音管",
-      "synonyms": ["巴松管"],
-      "aliases": ["bassoon"]
+      "aliases": ["巴松管", "bassoon"]
     },
     {
-      "id": "musical-instruments.0024",
+      "id": "saxophone",
       "canonical": "薩克斯風",
-      "aliases": ["saxophone"],
-      "variants": ["萨克斯风"]
+      "aliases": ["saxophone", "萨克斯风"]
     },
     {
-      "id": "musical-instruments.0025",
+      "id": "trumpet",
       "canonical": "小號",
-      "synonyms": ["小喇叭"],
-      "aliases": ["trumpet"],
-      "variants": ["小号"]
+      "aliases": ["小喇叭", "trumpet", "小号"]
     },
     {
-      "id": "musical-instruments.0026",
+      "id": "trombone",
       "canonical": "長號",
-      "synonyms": ["伸縮號"],
-      "aliases": ["trombone"],
-      "variants": ["长号", "伸缩号"]
+      "aliases": ["伸縮號", "trombone", "长号", "伸缩号"]
     },
     {
-      "id": "musical-instruments.0027",
+      "id": "french-horn",
       "canonical": "法國號",
-      "aliases": ["french horn"],
-      "variants": ["法国号"]
+      "aliases": ["french horn", "法国号"]
     },
     {
-      "id": "musical-instruments.0028",
+      "id": "tuba",
       "canonical": "低音號",
-      "synonyms": ["土巴號"],
-      "aliases": ["tuba"],
-      "variants": ["低音号", "土巴号"]
+      "aliases": ["土巴號", "tuba", "低音号", "土巴号"]
     },
     {
-      "id": "musical-instruments.0029",
+      "id": "cornet",
       "canonical": "短號",
-      "aliases": ["cornet"],
-      "variants": ["短号"]
+      "aliases": ["cornet", "短号"]
     },
     {
-      "id": "musical-instruments.0030",
+      "id": "drum",
       "canonical": "鼓",
       "aliases": ["drum"]
     },
     {
-      "id": "musical-instruments.0031",
+      "id": "drum-kit",
       "canonical": "爵士鼓",
-      "synonyms": ["套鼓"],
-      "aliases": ["drum kit"]
+      "aliases": ["套鼓", "drum kit"]
     },
     {
-      "id": "musical-instruments.0032",
+      "id": "snare-drum",
       "canonical": "小鼓",
       "aliases": ["snare drum"]
     },
     {
-      "id": "musical-instruments.0033",
+      "id": "bass-drum",
       "canonical": "大鼓",
       "aliases": ["bass drum"]
     },
     {
-      "id": "musical-instruments.0034",
+      "id": "timpani",
       "canonical": "定音鼓",
       "aliases": ["timpani"]
     },
     {
-      "id": "musical-instruments.0035",
+      "id": "cymbal",
       "canonical": "鈸",
-      "aliases": ["cymbal"],
-      "variants": ["钹"]
+      "aliases": ["cymbal", "钹"]
     },
     {
-      "id": "musical-instruments.0036",
+      "id": "triangle",
       "canonical": "三角鐵",
-      "aliases": ["triangle"],
-      "variants": ["三角铁"]
+      "aliases": ["triangle", "三角铁"]
     },
     {
-      "id": "musical-instruments.0037",
+      "id": "xylophone",
       "canonical": "木琴",
       "aliases": ["xylophone"]
     },
     {
-      "id": "musical-instruments.0038",
+      "id": "glockenspiel",
       "canonical": "鐵琴",
-      "aliases": ["glockenspiel"],
-      "variants": ["铁琴"]
+      "aliases": ["glockenspiel", "铁琴"]
     },
     {
-      "id": "musical-instruments.0039",
+      "id": "castanets",
       "canonical": "響板",
-      "aliases": ["castanets"],
-      "variants": ["响板"]
+      "aliases": ["castanets", "响板"]
     },
     {
-      "id": "musical-instruments.0040",
+      "id": "tambourine",
       "canonical": "鈴鼓",
-      "aliases": ["tambourine"],
-      "variants": ["铃鼓"]
+      "aliases": ["tambourine", "铃鼓"]
     },
     {
-      "id": "musical-instruments.0041",
+      "id": "maracas",
       "canonical": "沙鈴",
-      "aliases": ["maracas"],
-      "variants": ["沙铃"]
+      "aliases": ["maracas", "沙铃"]
     },
     {
-      "id": "musical-instruments.0042",
+      "id": "muyu",
       "canonical": "木魚",
-      "variants": ["木鱼"]
+      "aliases": ["木鱼"]
     },
     {
-      "id": "musical-instruments.0043",
+      "id": "djembe",
       "canonical": "非洲鼓",
       "aliases": ["djembe"]
     },
     {
-      "id": "musical-instruments.0044",
+      "id": "steelpan",
       "canonical": "鐵鼓",
-      "synonyms": ["鋼鼓"],
-      "aliases": ["steelpan"],
-      "variants": ["铁鼓", "钢鼓"]
+      "aliases": ["鋼鼓", "steelpan", "铁鼓", "钢鼓"]
     },
     {
-      "id": "musical-instruments.0045",
+      "id": "erhu",
       "canonical": "二胡",
-      "synonyms": ["胡琴"],
-      "aliases": ["erhu"]
+      "aliases": ["胡琴", "erhu"]
     },
     {
-      "id": "musical-instruments.0046",
+      "id": "guzheng",
       "canonical": "古箏",
-      "synonyms": ["箏"],
-      "aliases": ["guzheng"],
-      "variants": ["古筝", "筝"]
+      "aliases": ["箏", "guzheng", "古筝", "筝"]
     },
     {
-      "id": "musical-instruments.0047",
+      "id": "pipa",
       "canonical": "琵琶",
       "aliases": ["pipa"]
     },
     {
-      "id": "musical-instruments.0048",
+      "id": "yangqin",
       "canonical": "揚琴",
-      "aliases": ["yangqin"],
-      "variants": ["扬琴"]
+      "aliases": ["yangqin", "扬琴"]
     },
     {
-      "id": "musical-instruments.0049",
-      "canonical": "柳琴"
+      "id": "liuqin",
+      "canonical": "柳琴",
+      "aliases": []
     },
     {
-      "id": "musical-instruments.0050",
+      "id": "ruan",
       "canonical": "阮",
       "aliases": ["ruan"]
     },
     {
-      "id": "musical-instruments.0051",
+      "id": "dizi",
       "canonical": "笛子",
-      "synonyms": ["竹笛"],
-      "aliases": ["dizi"]
+      "aliases": ["竹笛", "dizi"]
     },
     {
-      "id": "musical-instruments.0052",
+      "id": "xiao",
       "canonical": "簫",
-      "synonyms": ["洞簫"],
-      "aliases": ["xiao"],
-      "variants": ["箫", "洞箫"]
+      "aliases": ["洞簫", "xiao", "箫", "洞箫"]
     },
     {
-      "id": "musical-instruments.0053",
+      "id": "suona",
       "canonical": "嗩吶",
-      "aliases": ["suona"],
-      "variants": ["唢呐"]
+      "aliases": ["suona", "唢呐"]
     },
     {
-      "id": "musical-instruments.0054",
+      "id": "sheng",
       "canonical": "笙",
       "aliases": ["sheng"]
     },
     {
-      "id": "musical-instruments.0055",
+      "id": "guqin",
       "canonical": "古琴",
       "aliases": ["guqin"]
     },
     {
-      "id": "musical-instruments.0056",
+      "id": "gong",
       "canonical": "鑼",
-      "aliases": ["gong"],
-      "variants": ["锣"]
+      "aliases": ["gong", "锣"]
     },
     {
-      "id": "musical-instruments.0057",
+      "id": "bianzhong",
       "canonical": "編鐘",
-      "variants": ["编钟"]
+      "aliases": ["编钟"]
     },
     {
-      "id": "musical-instruments.0058",
+      "id": "shamisen",
       "canonical": "三味線",
-      "aliases": ["shamisen"],
-      "variants": ["三味线"]
+      "aliases": ["shamisen", "三味线"]
     },
     {
-      "id": "musical-instruments.0059",
+      "id": "shakuhachi",
       "canonical": "尺八",
       "aliases": ["shakuhachi"]
     },
     {
-      "id": "musical-instruments.0060",
+      "id": "sitar",
       "canonical": "西塔琴",
       "aliases": ["sitar"]
     },
     {
-      "id": "musical-instruments.0061",
+      "id": "bagpipes",
       "canonical": "風笛",
-      "aliases": ["bagpipes"],
-      "variants": ["风笛"]
+      "aliases": ["bagpipes", "风笛"]
     },
     {
-      "id": "musical-instruments.0062",
+      "id": "ocarina",
       "canonical": "陶笛",
       "aliases": ["ocarina"]
     },
     {
-      "id": "musical-instruments.0063",
+      "id": "kalimba",
       "canonical": "卡林巴",
-      "synonyms": ["拇指琴"],
-      "aliases": ["kalimba"]
+      "aliases": ["拇指琴", "kalimba"]
     },
     {
-      "id": "musical-instruments.0064",
+      "id": "synthesizer",
       "canonical": "合成器",
       "aliases": ["synthesizer"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "麥克風",
+      "text": "麥克風",
+      "decision": "REJECT",
       "reason": "音響設備，不是樂器"
     }
-  ],
-  "banned": []
+  ]
 }

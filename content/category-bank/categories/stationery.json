@@ -1,423 +1,348 @@
 {
   "schemaVersion": 1,
-  "id": "stationery",
-  "nameZhTW": "文具",
+  "categoryId": "stationery",
+  "nameZh": "文具",
   "nameEn": "Stationery",
-  "boundaryZhTW": "書寫、紙製品、修正、裁切、黏貼與收納等學校及辦公室文具；不含電子產品與品牌名。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般文具分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 書寫、紙製品、修正、裁切、黏貼與收納等學校及辦公室文具；不含電子產品與品牌名。 Sources to check: 待查證：一般文具分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-stationery",
+  "iconAssetId": "cs-icon-stationery",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "stationery.0001",
+      "id": "pencil",
       "canonical": "鉛筆",
-      "aliases": ["pencil"],
-      "variants": ["铅笔"]
+      "aliases": ["pencil", "铅笔"]
     },
     {
-      "id": "stationery.0002",
+      "id": "mechanical-pencil",
       "canonical": "自動鉛筆",
-      "synonyms": ["自動筆"],
-      "aliases": ["mechanical pencil"],
-      "variants": ["自动铅笔", "自动笔"]
+      "aliases": ["自動筆", "mechanical pencil", "自动铅笔", "自动笔"]
     },
     {
-      "id": "stationery.0003",
+      "id": "pencil-lead",
       "canonical": "筆芯",
-      "synonyms": ["鉛筆芯"],
-      "aliases": ["pencil lead"],
-      "variants": ["笔芯", "铅笔芯"]
+      "aliases": ["鉛筆芯", "pencil lead", "笔芯", "铅笔芯"]
     },
     {
-      "id": "stationery.0004",
+      "id": "ballpoint-pen",
       "canonical": "原子筆",
-      "synonyms": ["圓珠筆"],
-      "aliases": ["ballpoint pen"],
-      "variants": ["原子笔", "圆珠笔"]
+      "aliases": ["圓珠筆", "ballpoint pen", "原子笔", "圆珠笔"]
     },
     {
-      "id": "stationery.0005",
+      "id": "gel-pen",
       "canonical": "中性筆",
-      "synonyms": ["鋼珠筆"],
-      "aliases": ["gel pen"],
-      "variants": ["中性笔", "钢珠笔"]
+      "aliases": ["鋼珠筆", "gel pen", "中性笔", "钢珠笔"]
     },
     {
-      "id": "stationery.0006",
+      "id": "fountain-pen",
       "canonical": "鋼筆",
-      "aliases": ["fountain pen"],
-      "variants": ["钢笔"]
+      "aliases": ["fountain pen", "钢笔"]
     },
     {
-      "id": "stationery.0007",
+      "id": "qianzibi",
       "canonical": "簽字筆",
-      "variants": ["签字笔"]
+      "aliases": ["签字笔"]
     },
     {
-      "id": "stationery.0008",
+      "id": "marker",
       "canonical": "麥克筆",
-      "synonyms": ["馬克筆"],
-      "aliases": ["marker"],
-      "variants": ["麦克笔", "马克笔"]
+      "aliases": ["馬克筆", "marker", "麦克笔", "马克笔"]
     },
     {
-      "id": "stationery.0009",
+      "id": "highlighter",
       "canonical": "螢光筆",
-      "aliases": ["highlighter"],
-      "variants": ["萤光笔"]
+      "aliases": ["highlighter", "萤光笔"]
     },
     {
-      "id": "stationery.0010",
+      "id": "colored-pencil",
       "canonical": "色鉛筆",
-      "aliases": ["colored pencil"],
-      "variants": ["色铅笔"]
+      "aliases": ["colored pencil", "色铅笔"]
     },
     {
-      "id": "stationery.0011",
+      "id": "crayon",
       "canonical": "蠟筆",
-      "aliases": ["crayon"],
-      "variants": ["蜡笔"]
+      "aliases": ["crayon", "蜡笔"]
     },
     {
-      "id": "stationery.0012",
+      "id": "chalk",
       "canonical": "粉筆",
-      "aliases": ["chalk"],
-      "variants": ["粉笔"]
+      "aliases": ["chalk", "粉笔"]
     },
     {
-      "id": "stationery.0013",
+      "id": "whiteboard-marker",
       "canonical": "白板筆",
-      "aliases": ["whiteboard marker"],
-      "variants": ["白板笔"]
+      "aliases": ["whiteboard marker", "白板笔"]
     },
     {
-      "id": "stationery.0014",
+      "id": "brush-pen",
       "canonical": "毛筆",
-      "aliases": ["brush pen"],
-      "variants": ["毛笔"]
+      "aliases": ["brush pen", "毛笔"]
     },
     {
-      "id": "stationery.0015",
+      "id": "ink",
       "canonical": "墨水",
       "aliases": ["ink"]
     },
     {
-      "id": "stationery.0016",
+      "id": "eraser",
       "canonical": "橡皮擦",
-      "synonyms": ["橡皮"],
-      "aliases": ["eraser"]
+      "aliases": ["橡皮", "eraser"]
     },
     {
-      "id": "stationery.0017",
+      "id": "correction-tape",
       "canonical": "修正帶",
-      "synonyms": ["立可帶"],
-      "aliases": ["correction tape"],
-      "variants": ["修正带", "立可带"]
+      "aliases": ["立可帶", "correction tape", "修正带", "立可带"]
     },
     {
-      "id": "stationery.0018",
+      "id": "correction-fluid",
       "canonical": "修正液",
-      "synonyms": ["立可白"],
-      "aliases": ["correction fluid"]
+      "aliases": ["立可白", "correction fluid"]
     },
     {
-      "id": "stationery.0019",
+      "id": "ruler",
       "canonical": "尺",
-      "synonyms": ["直尺"],
-      "aliases": ["ruler"]
+      "aliases": ["直尺", "ruler"]
     },
     {
-      "id": "stationery.0020",
+      "id": "set-square",
       "canonical": "三角板",
       "aliases": ["set square"]
     },
     {
-      "id": "stationery.0021",
+      "id": "protractor",
       "canonical": "量角器",
       "aliases": ["protractor"]
     },
     {
-      "id": "stationery.0022",
+      "id": "compass",
       "canonical": "圓規",
-      "aliases": ["compass"],
-      "variants": ["圆规"]
+      "aliases": ["compass", "圆规"]
     },
     {
-      "id": "stationery.0023",
+      "id": "pencil-sharpener",
       "canonical": "削鉛筆機",
-      "synonyms": ["削筆器", "削鉛筆器"],
-      "aliases": ["pencil sharpener"],
-      "variants": ["削铅笔机", "削笔器", "削铅笔器"]
+      "aliases": ["削筆器", "削鉛筆器", "pencil sharpener", "削铅笔机", "削笔器", "削铅笔器"]
     },
     {
-      "id": "stationery.0024",
+      "id": "scissors",
       "canonical": "剪刀",
       "aliases": ["scissors"]
     },
     {
-      "id": "stationery.0025",
+      "id": "utility-knife",
       "canonical": "美工刀",
       "aliases": ["utility knife"]
     },
     {
-      "id": "stationery.0026",
+      "id": "glue",
       "canonical": "膠水",
-      "aliases": ["glue"],
-      "variants": ["胶水"]
+      "aliases": ["glue", "胶水"]
     },
     {
-      "id": "stationery.0027",
+      "id": "glue-stick",
       "canonical": "口紅膠",
-      "synonyms": ["膠棒"],
-      "aliases": ["glue stick"],
-      "variants": ["口红胶", "胶棒"]
+      "aliases": ["膠棒", "glue stick", "口红胶", "胶棒"]
     },
     {
-      "id": "stationery.0028",
+      "id": "tape",
       "canonical": "膠帶",
-      "synonyms": ["透明膠帶"],
-      "aliases": ["tape"],
-      "variants": ["胶带", "透明胶带"]
+      "aliases": ["透明膠帶", "tape", "胶带", "透明胶带"]
     },
     {
-      "id": "stationery.0029",
+      "id": "double-sided-tape",
       "canonical": "雙面膠",
-      "aliases": ["double-sided tape"],
-      "variants": ["双面胶"]
+      "aliases": ["double-sided tape", "双面胶"]
     },
     {
-      "id": "stationery.0030",
+      "id": "washi-tape",
       "canonical": "紙膠帶",
-      "aliases": ["washi tape"],
-      "variants": ["纸胶带"]
+      "aliases": ["washi tape", "纸胶带"]
     },
     {
-      "id": "stationery.0031",
+      "id": "stapler",
       "canonical": "釘書機",
-      "synonyms": ["訂書機"],
-      "aliases": ["stapler"],
-      "variants": ["钉书机", "订书机"]
+      "aliases": ["訂書機", "stapler", "钉书机", "订书机"]
     },
     {
-      "id": "stationery.0032",
+      "id": "staples",
       "canonical": "釘書針",
-      "synonyms": ["訂書針"],
-      "aliases": ["staples"],
-      "variants": ["钉书针", "订书针"]
+      "aliases": ["訂書針", "staples", "钉书针", "订书针"]
     },
     {
-      "id": "stationery.0033",
+      "id": "staple-remover",
       "canonical": "除針器",
-      "aliases": ["staple remover"],
-      "variants": ["除针器"]
+      "aliases": ["staple remover", "除针器"]
     },
     {
-      "id": "stationery.0034",
+      "id": "paper-clip",
       "canonical": "迴紋針",
-      "synonyms": ["回紋針"],
-      "aliases": ["paper clip"],
-      "variants": ["回纹针"]
+      "aliases": ["回紋針", "paper clip", "回纹针"]
     },
     {
-      "id": "stationery.0035",
+      "id": "binder-clip",
       "canonical": "長尾夾",
-      "aliases": ["binder clip"],
-      "variants": ["长尾夹"]
+      "aliases": ["binder clip", "长尾夹"]
     },
     {
-      "id": "stationery.0036",
+      "id": "pin",
       "canonical": "大頭針",
-      "aliases": ["pin"],
-      "variants": ["大头针"]
+      "aliases": ["pin", "大头针"]
     },
     {
-      "id": "stationery.0037",
+      "id": "thumbtack",
       "canonical": "圖釘",
-      "aliases": ["thumbtack"],
-      "variants": ["图钉"]
+      "aliases": ["thumbtack", "图钉"]
     },
     {
-      "id": "stationery.0038",
+      "id": "notebook",
       "canonical": "筆記本",
-      "aliases": ["notebook"],
-      "variants": ["笔记本"]
+      "aliases": ["notebook", "笔记本"]
     },
     {
-      "id": "stationery.0039",
+      "id": "memo-pad",
       "canonical": "便條紙",
-      "aliases": ["memo pad"],
-      "variants": ["便条纸"]
+      "aliases": ["memo pad", "便条纸"]
     },
     {
-      "id": "stationery.0040",
+      "id": "sticky-note",
       "canonical": "便利貼",
-      "aliases": ["sticky note"],
-      "variants": ["便利贴"]
+      "aliases": ["sticky note", "便利贴"]
     },
     {
-      "id": "stationery.0041",
+      "id": "loose-leaf-paper",
       "canonical": "活頁紙",
-      "aliases": ["loose-leaf paper"],
-      "variants": ["活页纸"]
+      "aliases": ["loose-leaf paper", "活页纸"]
     },
     {
-      "id": "stationery.0042",
+      "id": "exercise-book",
       "canonical": "作業簿",
-      "aliases": ["exercise book"],
-      "variants": ["作业簿"]
+      "aliases": ["exercise book", "作业簿"]
     },
     {
-      "id": "stationery.0043",
+      "id": "envelope",
       "canonical": "信封",
       "aliases": ["envelope"]
     },
     {
-      "id": "stationery.0044",
+      "id": "folder",
       "canonical": "資料夾",
-      "synonyms": ["文件夾"],
-      "aliases": ["folder"],
-      "variants": ["资料夹", "文件夹", "文档夹"]
+      "aliases": ["文件夾", "folder", "资料夹", "文件夹", "文档夹"]
     },
     {
-      "id": "stationery.0045",
+      "id": "ljia",
       "canonical": "L夾",
-      "variants": ["L夹"]
+      "aliases": ["L夹"]
     },
     {
-      "id": "stationery.0046",
+      "id": "file-folder",
       "canonical": "檔案夾",
-      "aliases": ["file folder"],
-      "variants": ["档案夹"]
+      "aliases": ["file folder", "档案夹"]
     },
     {
-      "id": "stationery.0047",
+      "id": "pencil-case",
       "canonical": "筆袋",
-      "synonyms": ["鉛筆盒"],
-      "aliases": ["pencil case"],
-      "variants": ["笔袋", "铅笔盒"]
+      "aliases": ["鉛筆盒", "pencil case", "笔袋", "铅笔盒"]
     },
     {
-      "id": "stationery.0048",
+      "id": "pen-holder",
       "canonical": "筆筒",
-      "aliases": ["pen holder"],
-      "variants": ["笔筒"]
+      "aliases": ["pen holder", "笔筒"]
     },
     {
-      "id": "stationery.0049",
+      "id": "dianban",
       "canonical": "墊板",
-      "variants": ["垫板"]
+      "aliases": ["垫板"]
     },
     {
-      "id": "stationery.0050",
+      "id": "hole-punch",
       "canonical": "打洞機",
-      "aliases": ["hole punch"],
-      "variants": ["打洞机"]
+      "aliases": ["hole punch", "打洞机"]
     },
     {
-      "id": "stationery.0051",
+      "id": "calculator",
       "canonical": "計算機",
-      "aliases": ["calculator"],
-      "variants": ["计算机"]
+      "aliases": ["calculator", "计算机"]
     },
     {
-      "id": "stationery.0052",
+      "id": "suoyintie",
       "canonical": "索引貼",
-      "variants": ["索引贴"]
+      "aliases": ["索引贴"]
     },
     {
-      "id": "stationery.0053",
+      "id": "stamp",
       "canonical": "印章",
       "aliases": ["stamp"]
     },
     {
-      "id": "stationery.0054",
+      "id": "ink-pad",
       "canonical": "印泥",
       "aliases": ["ink pad"]
     },
     {
-      "id": "stationery.0055",
+      "id": "bookmark",
       "canonical": "書籤",
-      "aliases": ["bookmark"],
-      "variants": ["书签"]
+      "aliases": ["bookmark", "书签"]
     },
     {
-      "id": "stationery.0056",
+      "id": "label",
       "canonical": "標籤貼紙",
-      "aliases": ["label"],
-      "variants": ["标签贴纸"]
+      "aliases": ["label", "标签贴纸"]
     },
     {
-      "id": "stationery.0057",
+      "id": "letter-paper",
       "canonical": "信紙",
-      "aliases": ["letter paper"],
-      "variants": ["信纸"]
+      "aliases": ["letter paper", "信纸"]
     },
     {
-      "id": "stationery.0058",
+      "id": "cardstock",
       "canonical": "卡紙",
-      "aliases": ["cardstock"],
-      "variants": ["卡纸"]
+      "aliases": ["cardstock", "卡纸"]
     },
     {
-      "id": "stationery.0059",
+      "id": "document-bag",
       "canonical": "文件袋",
-      "aliases": ["document bag"],
-      "variants": ["文档袋"]
+      "aliases": ["document bag", "文档袋"]
     },
     {
-      "id": "stationery.0060",
+      "id": "graph-paper",
       "canonical": "方格紙",
-      "aliases": ["graph paper"],
-      "variants": ["方格纸"]
+      "aliases": ["graph paper", "方格纸"]
     },
     {
-      "id": "stationery.0061",
+      "id": "sketchbook",
       "canonical": "素描本",
       "aliases": ["sketchbook"]
     },
     {
-      "id": "stationery.0062",
+      "id": "watercolor",
       "canonical": "水彩",
-      "synonyms": ["水彩顏料"],
-      "aliases": ["watercolor"],
-      "variants": ["水彩颜料"]
+      "aliases": ["水彩顏料", "watercolor", "水彩颜料"]
     },
     {
-      "id": "stationery.0063",
+      "id": "palette",
       "canonical": "調色盤",
-      "aliases": ["palette"],
-      "variants": ["调色盘", "调色板"]
+      "aliases": ["palette", "调色盘", "调色板"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "電腦",
+      "text": "電腦",
+      "decision": "REJECT",
       "reason": "電子產品，不是文具"
     },
     {
-      "value": "書包",
+      "text": "書包",
+      "decision": "REJECT",
       "reason": "包袋，不是文具"
     }
-  ],
-  "banned": []
+  ]
 }

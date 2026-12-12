@@ -21,7 +21,7 @@ export const fieldBody = ({ relation: _relation, ...f }) => f;
  *   dashboards: string[] (names); userFields: string[].
  * Returns an ordered list of operations; an empty list means the CMS is already set up.
  */
-export function planSetup({ collections, dashboards }, current) {
+export function planSetup({ collections, dashboards, seeds }, current) {
   const ops = [];
   const have = new Set(current.collections);
   for (const c of collections) {
@@ -80,6 +80,12 @@ export function planSetup({ collections, dashboards }, current) {
     const { panels, ...board } = d;
     ops.push({ op: 'createDashboard', name: d.name, board, panels: panels ?? [] });
   }
+  // seed rows (schema/seed-items.json): created once when missing, never changed afterwards
+  for (const s of seeds?.items ?? []) {
+    if (!collections.some((c) => c.collection === s.collection)) continue;
+    const ids = current.items?.[s.collection] ?? [];
+    if (!ids.includes(String(s.item.id))) ops.push({ op: 'createItem', collection: s.collection, body: s.item });
+  }
   if (!current.userFields.includes(STAFF_FIELD.field))
     ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
   return ops;
@@ -99,6 +105,8 @@ export function describeOp(o) {
       return `~ relation ${o.collection}.${o.field} ${Object.keys(o.patch).join(', ')}`;
     case 'createDashboard':
       return `+ dashboard ${o.name} (${o.panels.length} panels)`;
+    case 'createItem':
+      return `+ ${o.collection} ${o.body.id} (draft)`;
     default:
       return `? ${o.op}`;
   }
@@ -114,7 +122,7 @@ export async function applySetup(ops, run, log = () => {}) {
 }
 
 /** Read what Directus has now through its services (inside the hook). */
-export async function readCurrentWithServices(services, getSchema, collections) {
+export async function readCurrentWithServices(services, getSchema, collections, seeds) {
   const schema = await getSchema();
   const cs = new services.CollectionsService({ schema });
   const fs = new services.FieldsService({ schema });
@@ -130,7 +138,26 @@ export async function readCurrentWithServices(services, getSchema, collections) 
     relations: await rs.readAll(),
     dashboards: (await ds.readByQuery({ fields: ['name'], limit: -1 })).map((d) => d.name),
     userFields: (await fs.readAll('directus_users')).map((f) => f.field),
+    items: await readSeedIds(seeds, existing, (collection, ids) =>
+      new services.ItemsService(collection, { schema }).readByQuery({
+        fields: ['id'],
+        filter: { id: { _in: ids } },
+        limit: -1,
+      }),
+    ),
   };
+}
+
+/** Which seed rows exist already, per collection; a collection that is not there yet has none. */
+export async function readSeedIds(seeds, existingCollections, read) {
+  const want = {};
+  for (const s of seeds?.items ?? []) (want[s.collection] ??= []).push(String(s.item.id));
+  const out = {};
+  for (const [collection, ids] of Object.entries(want))
+    out[collection] = existingCollections.includes(collection)
+      ? (await read(collection, ids)).map((r) => String(r.id))
+      : [];
+  return out;
 }
 
 /** Apply one operation through Directus services; a fresh schema each time, since every step changes it. */
@@ -148,6 +175,8 @@ export function serviceRunner(services, getSchema) {
         return new services.RelationsService({ schema }).createOne(o.body);
       case 'patchRelation':
         return new services.RelationsService({ schema }).updateOne(o.collection, o.field, o.patch);
+      case 'createItem':
+        return new services.ItemsService(o.collection, { schema }).createOne(o.body);
       case 'createDashboard': {
         const id = await new services.DashboardsService({ schema }).createOne(o.board);
         const panels = new services.PanelsService({ schema: await getSchema() });

@@ -13,10 +13,11 @@
 //   node services/backup/local/local-backup.mjs run      back up now
 //   node services/backup/local/local-backup.mjs if-due   back up only if the last success is older than DUE_HOURS
 //   node services/backup/local/local-backup.mjs status   print the local state
+//   node services/backup/local/local-backup.mjs keygen <path>   make the key pair (private key to <path>, outside the state folder)
 //
 // Settings come from the environment, never from this repository (docs/DISASTER_RECOVERY.md "本機每日備份"):
 //   GAME_DB_URL, CMS_DB_URL   Session pooler connection strings (a missing CMS_DB_URL skips the CMS database)
-//   BACKUP_PUBLIC_KEY         the one-line public key from /keygen (or BACKUP_PUBLIC_KEY_FILE, a PEM file)
+//   BACKUP_PUBLIC_KEY         the one-line public key from /keygen (or BACKUP_PUBLIC_KEY_FILE, a PEM file, e.g. from `keygen`)
 //   PG_BIN                    folder with PostgreSQL 17 pg_dump, psql, initdb, pg_ctl (the restore test needs them)
 //   CLOUDFLARE_API_TOKEN      an API token limited to R2 edit on this account (or a prior `wrangler login`)
 //   BACKUP_STATE_DIR          where the state, the lock and the local encrypted copies live (default ~/.quizman-backup)
@@ -24,7 +25,7 @@
 // Node built-ins only. The connection strings never reach a log line (redact()).
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -36,9 +37,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backupOne } from '../container/backup.mjs';
+import { backupOne, keyId } from '../container/backup.mjs';
 
 // ------------------------------------------------------------------------------------------------ pure rules
 // The same keys and retention rule as the Worker (src/plan.ts); test/local.test.ts checks they agree.
@@ -291,9 +292,48 @@ export async function runLocal({ env = process.env, now = () => Date.now(), log 
   }
 }
 
+// ------------------------------------------------------------------------------------------------ key pair
+/**
+ * Makes the backup key pair on the Owner's computer, the same RSA-OAEP 4096 / SHA-256 key as the /keygen page, so
+ * plan A does not need the backup Worker. The public key goes to the state folder; the private key goes only to the
+ * path the Owner names, which must be outside the state folder. Never overwrites a file.
+ */
+export function makeKeyPair(stateDir, privatePath) {
+  if (!privatePath) throw new Error('請指定私密金鑰要存的位置，例如隨身碟：keygen E:\\quizman-backup-private-key.pem');
+  const priv = resolve(privatePath);
+  const state = resolve(stateDir);
+  if (priv === state || priv.startsWith(state + sep))
+    throw new Error('私密金鑰不能放在備份資料夾裡，請存到別的地方（例如加密隨身碟或密碼管理器）。');
+  const pub = join(state, 'backup-public-key.pem');
+  for (const f of [priv, pub]) if (existsSync(f)) throw new Error(`${f} 已經存在，不會覆蓋。`);
+  const k = generateKeyPairSync('rsa', {
+    modulusLength: 4096,
+    publicExponent: 0x10001,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  mkdirSync(state, { recursive: true });
+  mkdirSync(dirname(priv), { recursive: true });
+  writeFileSync(priv, k.privateKey, { mode: 0o600, flag: 'wx' });
+  writeFileSync(pub, k.publicKey, { flag: 'wx' });
+  return { publicKeyFile: pub, privateKeyFile: priv, keyId: keyId(k.publicKey) };
+}
+
 // ------------------------------------------------------------------------------------------------ command line
-async function main(cmd) {
+async function main(cmd, arg) {
   const dir = process.env.BACKUP_STATE_DIR ?? join(homedir(), '.quizman-backup');
+  if (cmd === 'keygen') {
+    try {
+      const r = makeKeyPair(dir, arg);
+      console.log(`公開金鑰：${r.publicKeyFile}（在 backup.env 設 BACKUP_PUBLIC_KEY_FILE=${r.publicKeyFile}）`);
+      console.log(`私密金鑰：${r.privateKeyFile}（離線保存，遺失就無法還原任何備份）`);
+      console.log(`金鑰識別碼：${r.keyId}`);
+      return 0;
+    } catch (e) {
+      console.log(String(e.message ?? e));
+      return 2;
+    }
+  }
   const state = loadState(dir);
   const now = Date.now();
   const since = hoursSinceSuccess(state, now);
@@ -309,7 +349,7 @@ async function main(cmd) {
       return 0;
     }
   } else if (cmd !== 'run') {
-    console.log('用法：local-backup.mjs run | if-due | status');
+    console.log('用法：local-backup.mjs run | if-due | status | keygen <私密金鑰存放路徑>');
     return 2;
   }
   const r = await runLocal();
@@ -317,4 +357,4 @@ async function main(cmd) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
-  main(process.argv[2]).then((code) => process.exit(code));
+  main(process.argv[2], process.argv[3]).then((code) => process.exit(code));

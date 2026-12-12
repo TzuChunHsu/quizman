@@ -1,498 +1,403 @@
 {
   "schemaVersion": 1,
-  "id": "sea-creatures",
-  "nameZhTW": "海洋生物",
+  "categoryId": "sea-creatures",
+  "nameZh": "海洋生物",
   "nameEn": "Sea creatures",
-  "boundaryZhTW": "主要生活在海洋中的動物與藻類；不含只在淡水生活的物種。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：國立海洋生物博物館物種介紹"
-    },
-    {
-      "text": "待查證：海洋委員會海洋保育署資料"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 主要生活在海洋中的動物與藻類；不含只在淡水生活的物種。 Sources to check: 待查證：國立海洋生物博物館物種介紹; 待查證：海洋委員會海洋保育署資料. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-sea-creatures",
+  "iconAssetId": "cs-icon-sea-creatures",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "sea-creatures.0001",
+      "id": "whale",
       "canonical": "鯨魚",
-      "synonyms": ["鯨"],
-      "aliases": ["whale"],
-      "variants": ["鲸鱼", "鲸"]
+      "aliases": ["鯨", "whale", "鲸鱼", "鲸"]
     },
     {
-      "id": "sea-creatures.0002",
+      "id": "blue-whale",
       "canonical": "藍鯨",
-      "aliases": ["blue whale"],
-      "variants": ["蓝鲸"]
+      "aliases": ["blue whale", "蓝鲸"]
     },
     {
-      "id": "sea-creatures.0003",
+      "id": "humpback-whale",
       "canonical": "座頭鯨",
-      "synonyms": ["大翅鯨"],
-      "aliases": ["humpback whale"],
-      "variants": ["座头鲸", "大翅鲸"]
+      "aliases": ["大翅鯨", "humpback whale", "座头鲸", "大翅鲸"]
     },
     {
-      "id": "sea-creatures.0004",
+      "id": "sperm-whale",
       "canonical": "抹香鯨",
-      "aliases": ["sperm whale"],
-      "variants": ["抹香鲸"]
+      "aliases": ["sperm whale", "抹香鲸"]
     },
     {
-      "id": "sea-creatures.0005",
+      "id": "orca",
       "canonical": "虎鯨",
-      "synonyms": ["殺人鯨"],
-      "aliases": ["orca"],
-      "variants": ["虎鲸", "杀人鲸"]
+      "aliases": ["殺人鯨", "orca", "虎鲸", "杀人鲸"]
     },
     {
-      "id": "sea-creatures.0006",
+      "id": "beluga",
       "canonical": "白鯨",
-      "aliases": ["beluga"],
-      "variants": ["白鲸"]
+      "aliases": ["beluga", "白鲸"]
     },
     {
-      "id": "sea-creatures.0007",
+      "id": "dolphin",
       "canonical": "海豚",
       "aliases": ["dolphin"]
     },
     {
-      "id": "sea-creatures.0008",
+      "id": "shark",
       "canonical": "鯊魚",
-      "synonyms": ["鯊"],
-      "aliases": ["shark"],
-      "variants": ["鲨鱼", "鲨"]
+      "aliases": ["鯊", "shark", "鲨鱼", "鲨"]
     },
     {
-      "id": "sea-creatures.0009",
+      "id": "whale-shark",
       "canonical": "鯨鯊",
-      "synonyms": ["豆腐鯊"],
-      "aliases": ["whale shark"],
-      "variants": ["鲸鲨", "豆腐鲨"]
+      "aliases": ["豆腐鯊", "whale shark", "鲸鲨", "豆腐鲨"]
     },
     {
-      "id": "sea-creatures.0010",
+      "id": "great-white-shark",
       "canonical": "大白鯊",
-      "aliases": ["great white shark"],
-      "variants": ["大白鲨"]
+      "aliases": ["great white shark", "大白鲨"]
     },
     {
-      "id": "sea-creatures.0011",
+      "id": "hammerhead-shark",
       "canonical": "鎚頭鯊",
-      "synonyms": ["雙髻鯊"],
-      "aliases": ["hammerhead shark"],
-      "variants": ["锤头鲨", "双髻鲨"]
+      "aliases": ["雙髻鯊", "hammerhead shark", "锤头鲨", "双髻鲨"]
     },
     {
-      "id": "sea-creatures.0012",
+      "id": "stingray",
       "canonical": "魟魚",
-      "synonyms": ["鰩魚"],
-      "aliases": ["stingray"],
-      "variants": ["𫚉鱼", "鳐鱼"]
+      "aliases": ["鰩魚", "stingray", "𫚉鱼", "鳐鱼"]
     },
     {
-      "id": "sea-creatures.0013",
+      "id": "manta-ray",
       "canonical": "鬼蝠魟",
-      "synonyms": ["蝠鱝"],
-      "aliases": ["manta ray"],
-      "variants": ["鬼蝠𫚉", "蝠鲼"]
+      "aliases": ["蝠鱝", "manta ray", "鬼蝠𫚉", "蝠鲼"]
     },
     {
-      "id": "sea-creatures.0014",
+      "id": "seal",
       "canonical": "海豹",
       "aliases": ["seal"]
     },
     {
-      "id": "sea-creatures.0015",
+      "id": "sea-lion",
       "canonical": "海獅",
-      "aliases": ["sea lion"],
-      "variants": ["海狮"]
+      "aliases": ["sea lion", "海狮"]
     },
     {
-      "id": "sea-creatures.0016",
+      "id": "walrus",
       "canonical": "海象",
       "aliases": ["walrus"]
     },
     {
-      "id": "sea-creatures.0017",
+      "id": "sea-otter",
       "canonical": "海獺",
-      "aliases": ["sea otter"],
-      "variants": ["海獭"]
+      "aliases": ["sea otter", "海獭"]
     },
     {
-      "id": "sea-creatures.0018",
+      "id": "dugong",
       "canonical": "儒艮",
       "aliases": ["dugong"]
     },
     {
-      "id": "sea-creatures.0019",
+      "id": "penguin",
       "canonical": "企鵝",
-      "aliases": ["penguin"],
-      "variants": ["企鹅"]
+      "aliases": ["penguin", "企鹅"]
     },
     {
-      "id": "sea-creatures.0020",
+      "id": "sea-turtle",
       "canonical": "海龜",
-      "aliases": ["sea turtle"],
-      "variants": ["海龟"]
+      "aliases": ["sea turtle", "海龟"]
     },
     {
-      "id": "sea-creatures.0021",
+      "id": "green-sea-turtle",
       "canonical": "綠蠵龜",
-      "aliases": ["green sea turtle"],
-      "variants": ["绿蠵龟"]
+      "aliases": ["green sea turtle", "绿蠵龟"]
     },
     {
-      "id": "sea-creatures.0022",
+      "id": "hawksbill-turtle",
       "canonical": "玳瑁",
       "aliases": ["hawksbill turtle"]
     },
     {
-      "id": "sea-creatures.0023",
+      "id": "octopus",
       "canonical": "章魚",
-      "aliases": ["octopus"],
-      "variants": ["章鱼"]
+      "aliases": ["octopus", "章鱼"]
     },
     {
-      "id": "sea-creatures.0024",
+      "id": "cuttlefish",
       "canonical": "烏賊",
-      "synonyms": ["花枝", "墨魚"],
-      "aliases": ["cuttlefish"],
-      "variants": ["乌贼", "墨鱼"]
+      "aliases": ["花枝", "墨魚", "cuttlefish", "乌贼", "墨鱼"]
     },
     {
-      "id": "sea-creatures.0025",
+      "id": "squid",
       "canonical": "魷魚",
-      "aliases": ["squid"],
-      "variants": ["鱿鱼"]
+      "aliases": ["squid", "鱿鱼"]
     },
     {
-      "id": "sea-creatures.0026",
+      "id": "nautilus",
       "canonical": "鸚鵡螺",
-      "aliases": ["nautilus"],
-      "variants": ["鹦鹉螺"]
+      "aliases": ["nautilus", "鹦鹉螺"]
     },
     {
-      "id": "sea-creatures.0027",
+      "id": "crab",
       "canonical": "螃蟹",
-      "synonyms": ["蟹"],
-      "aliases": ["crab"]
+      "aliases": ["蟹", "crab"]
     },
     {
-      "id": "sea-creatures.0028",
+      "id": "hermit-crab",
       "canonical": "寄居蟹",
       "aliases": ["hermit crab"]
     },
     {
-      "id": "sea-creatures.0029",
+      "id": "lobster",
       "canonical": "龍蝦",
-      "aliases": ["lobster"],
-      "variants": ["龙虾"]
+      "aliases": ["lobster", "龙虾"]
     },
     {
-      "id": "sea-creatures.0030",
+      "id": "shrimp",
       "canonical": "蝦子",
-      "synonyms": ["蝦"],
-      "aliases": ["shrimp"],
-      "variants": ["虾子", "虾"]
+      "aliases": ["蝦", "shrimp", "虾子", "虾"]
     },
     {
-      "id": "sea-creatures.0031",
+      "id": "mantis-shrimp",
       "canonical": "螳螂蝦",
-      "synonyms": ["蝦蛄", "瀨尿蝦"],
-      "aliases": ["mantis shrimp"],
-      "variants": ["螳螂虾", "虾蛄", "濑尿虾"]
+      "aliases": ["蝦蛄", "瀨尿蝦", "mantis shrimp", "螳螂虾", "虾蛄", "濑尿虾"]
     },
     {
-      "id": "sea-creatures.0032",
+      "id": "jellyfish",
       "canonical": "水母",
-      "synonyms": ["海蜇"],
-      "aliases": ["jellyfish"]
+      "aliases": ["海蜇", "jellyfish"]
     },
     {
-      "id": "sea-creatures.0033",
+      "id": "starfish",
       "canonical": "海星",
       "aliases": ["starfish"]
     },
     {
-      "id": "sea-creatures.0034",
+      "id": "sea-urchin",
       "canonical": "海膽",
-      "aliases": ["sea urchin"],
-      "variants": ["海胆"]
+      "aliases": ["sea urchin", "海胆"]
     },
     {
-      "id": "sea-creatures.0035",
+      "id": "sea-cucumber",
       "canonical": "海參",
-      "aliases": ["sea cucumber"],
-      "variants": ["海参"]
+      "aliases": ["sea cucumber", "海参"]
     },
     {
-      "id": "sea-creatures.0036",
+      "id": "sea-anemone",
       "canonical": "海葵",
       "aliases": ["sea anemone"]
     },
     {
-      "id": "sea-creatures.0037",
+      "id": "coral",
       "canonical": "珊瑚",
       "aliases": ["coral"]
     },
     {
-      "id": "sea-creatures.0038",
+      "id": "sponge",
       "canonical": "海綿",
-      "aliases": ["sponge"],
-      "variants": ["海绵"]
+      "aliases": ["sponge", "海绵"]
     },
     {
-      "id": "sea-creatures.0039",
+      "id": "seahorse",
       "canonical": "海馬",
-      "aliases": ["seahorse"],
-      "variants": ["海马"]
+      "aliases": ["seahorse", "海马"]
     },
     {
-      "id": "sea-creatures.0040",
+      "id": "clownfish",
       "canonical": "小丑魚",
-      "aliases": ["clownfish"],
-      "variants": ["小丑鱼"]
+      "aliases": ["clownfish", "小丑鱼"]
     },
     {
-      "id": "sea-creatures.0041",
+      "id": "pufferfish",
       "canonical": "河豚",
-      "synonyms": ["河魨"],
-      "aliases": ["pufferfish"],
-      "variants": ["河鲀"]
+      "aliases": ["河魨", "pufferfish", "河鲀"]
     },
     {
-      "id": "sea-creatures.0042",
+      "id": "tuna",
       "canonical": "鮪魚",
-      "synonyms": ["金槍魚"],
-      "aliases": ["tuna"],
-      "variants": ["鲔鱼", "金枪鱼"]
+      "aliases": ["金槍魚", "tuna", "鲔鱼", "金枪鱼"]
     },
     {
-      "id": "sea-creatures.0043",
+      "id": "marlin",
       "canonical": "旗魚",
-      "aliases": ["marlin", "swordfish"],
-      "variants": ["旗鱼"]
+      "aliases": ["marlin", "swordfish", "旗鱼"]
     },
     {
-      "id": "sea-creatures.0044",
+      "id": "salmon",
       "canonical": "鮭魚",
-      "synonyms": ["三文魚"],
-      "aliases": ["salmon"],
-      "variants": ["鲑鱼", "三文鱼"]
+      "aliases": ["三文魚", "salmon", "鲑鱼", "三文鱼"]
     },
     {
-      "id": "sea-creatures.0045",
+      "id": "cod",
       "canonical": "鱈魚",
-      "aliases": ["cod"],
-      "variants": ["鳕鱼"]
+      "aliases": ["cod", "鳕鱼"]
     },
     {
-      "id": "sea-creatures.0046",
+      "id": "saury",
       "canonical": "秋刀魚",
-      "aliases": ["saury"],
-      "variants": ["秋刀鱼"]
+      "aliases": ["saury", "秋刀鱼"]
     },
     {
-      "id": "sea-creatures.0047",
+      "id": "sardine",
       "canonical": "沙丁魚",
-      "aliases": ["sardine"],
-      "variants": ["沙丁鱼"]
+      "aliases": ["sardine", "沙丁鱼"]
     },
     {
-      "id": "sea-creatures.0048",
+      "id": "mackerel",
       "canonical": "鯖魚",
-      "synonyms": ["青花魚"],
-      "aliases": ["mackerel"],
-      "variants": ["鲭鱼", "青花鱼"]
+      "aliases": ["青花魚", "mackerel", "鲭鱼", "青花鱼"]
     },
     {
-      "id": "sea-creatures.0049",
+      "id": "mahi-mahi",
       "canonical": "鬼頭刀",
-      "synonyms": ["鱰魚"],
-      "aliases": ["mahi-mahi"],
-      "variants": ["鬼头刀", "鱰鱼"]
+      "aliases": ["鱰魚", "mahi-mahi", "鬼头刀", "鱰鱼"]
     },
     {
-      "id": "sea-creatures.0050",
+      "id": "grouper",
       "canonical": "石斑魚",
-      "synonyms": ["石斑"],
-      "aliases": ["grouper"],
-      "variants": ["石斑鱼"]
+      "aliases": ["石斑", "grouper", "石斑鱼"]
     },
     {
-      "id": "sea-creatures.0051",
+      "id": "sea-bream",
       "canonical": "鯛魚",
-      "aliases": ["sea bream"],
-      "variants": ["鲷鱼"]
+      "aliases": ["sea bream", "鲷鱼"]
     },
     {
-      "id": "sea-creatures.0052",
+      "id": "flying-fish",
       "canonical": "飛魚",
-      "aliases": ["flying fish"],
-      "variants": ["飞鱼"]
+      "aliases": ["flying fish", "飞鱼"]
     },
     {
-      "id": "sea-creatures.0053",
+      "id": "eel",
       "canonical": "鰻魚",
-      "synonyms": ["鰻"],
-      "aliases": ["eel"],
-      "variants": ["鳗鱼", "鳗"]
+      "aliases": ["鰻", "eel", "鳗鱼", "鳗"]
     },
     {
-      "id": "sea-creatures.0054",
+      "id": "haiman",
       "canonical": "海鰻",
-      "variants": ["海鳗"]
+      "aliases": ["海鳗"]
     },
     {
-      "id": "sea-creatures.0055",
+      "id": "sunfish",
       "canonical": "翻車魚",
-      "synonyms": ["曼波魚"],
-      "aliases": ["sunfish"],
-      "variants": ["翻车鱼", "曼波鱼"]
+      "aliases": ["曼波魚", "sunfish", "翻车鱼", "曼波鱼"]
     },
     {
-      "id": "sea-creatures.0056",
+      "id": "flatfish",
       "canonical": "比目魚",
-      "aliases": ["flatfish"],
-      "variants": ["比目鱼"]
+      "aliases": ["flatfish", "比目鱼"]
     },
     {
-      "id": "sea-creatures.0057",
+      "id": "anglerfish",
       "canonical": "鮟鱇魚",
-      "synonyms": ["鮟鱇"],
-      "aliases": ["anglerfish"],
-      "variants": ["𩽾𩾌鱼", "𩽾𩾌"]
+      "aliases": ["鮟鱇", "anglerfish", "𩽾𩾌鱼", "𩽾𩾌"]
     },
     {
-      "id": "sea-creatures.0058",
+      "id": "butterflyfish",
       "canonical": "蝴蝶魚",
-      "aliases": ["butterflyfish"],
-      "variants": ["蝴蝶鱼"]
+      "aliases": ["butterflyfish", "蝴蝶鱼"]
     },
     {
-      "id": "sea-creatures.0059",
+      "id": "parrotfish",
       "canonical": "隆頭鸚哥魚",
-      "synonyms": ["鸚哥魚"],
-      "aliases": ["parrotfish"],
-      "variants": ["隆头鹦哥鱼", "鹦哥鱼"]
+      "aliases": ["鸚哥魚", "parrotfish", "隆头鹦哥鱼", "鹦哥鱼"]
     },
     {
-      "id": "sea-creatures.0060",
+      "id": "lionfish",
       "canonical": "獅子魚",
-      "synonyms": ["蓑鮋"],
-      "aliases": ["lionfish"],
-      "variants": ["狮子鱼", "蓑鲉"]
+      "aliases": ["蓑鮋", "lionfish", "狮子鱼", "蓑鲉"]
     },
     {
-      "id": "sea-creatures.0061",
+      "id": "oyster",
       "canonical": "牡蠣",
-      "synonyms": ["蚵仔", "生蠔"],
-      "aliases": ["oyster"],
-      "variants": ["牡蛎", "生蚝"]
+      "aliases": ["蚵仔", "生蠔", "oyster", "牡蛎", "生蚝"]
     },
     {
-      "id": "sea-creatures.0062",
+      "id": "clam",
       "canonical": "蛤蜊",
-      "synonyms": ["文蛤"],
-      "aliases": ["clam"]
+      "aliases": ["文蛤", "clam"]
     },
     {
-      "id": "sea-creatures.0063",
+      "id": "scallop",
       "canonical": "扇貝",
-      "synonyms": ["干貝"],
-      "aliases": ["scallop"],
-      "variants": ["扇贝", "干贝"]
+      "aliases": ["干貝", "scallop", "扇贝", "干贝"]
     },
     {
-      "id": "sea-creatures.0064",
+      "id": "mussel",
       "canonical": "淡菜",
-      "synonyms": ["貽貝"],
-      "aliases": ["mussel"],
-      "variants": ["贻贝"]
+      "aliases": ["貽貝", "mussel", "贻贝"]
     },
     {
-      "id": "sea-creatures.0065",
+      "id": "abalone",
       "canonical": "鮑魚",
-      "aliases": ["abalone"],
-      "variants": ["鲍鱼"]
+      "aliases": ["abalone", "鲍鱼"]
     },
     {
-      "id": "sea-creatures.0066",
+      "id": "sea-snail",
       "canonical": "海螺",
       "aliases": ["sea snail"]
     },
     {
-      "id": "sea-creatures.0067",
+      "id": "horseshoe-crab",
       "canonical": "鱟",
-      "aliases": ["horseshoe crab"],
-      "variants": ["鲎"]
+      "aliases": ["horseshoe crab", "鲎"]
     },
     {
-      "id": "sea-creatures.0068",
+      "id": "sea-snake",
       "canonical": "海蛇",
       "aliases": ["sea snake"]
     },
     {
-      "id": "sea-creatures.0069",
+      "id": "kelp",
       "canonical": "海帶",
-      "synonyms": ["昆布"],
-      "aliases": ["kelp"],
-      "variants": ["海带"]
+      "aliases": ["昆布", "kelp", "海带"]
     },
     {
-      "id": "sea-creatures.0070",
+      "id": "nori",
       "canonical": "紫菜",
       "aliases": ["nori"]
     },
     {
-      "id": "sea-creatures.0071",
+      "id": "seaweed",
       "canonical": "海藻",
       "aliases": ["seaweed"]
     },
     {
-      "id": "sea-creatures.0072",
+      "id": "krill",
       "canonical": "磷蝦",
-      "aliases": ["krill"],
-      "variants": ["磷虾"]
+      "aliases": ["krill", "磷虾"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "吳郭魚",
+      "text": "吳郭魚",
+      "decision": "REJECT",
       "reason": "主要為淡水魚"
     },
     {
-      "value": "金魚",
+      "text": "金魚",
+      "decision": "REJECT",
       "reason": "淡水魚"
     },
     {
-      "value": "鯉魚",
+      "text": "鯉魚",
+      "decision": "REJECT",
       "reason": "淡水魚"
     },
     {
-      "value": "青蛙",
+      "text": "青蛙",
+      "decision": "REJECT",
       "reason": "不是海洋生物"
     }
-  ],
-  "banned": []
+  ]
 }

@@ -1,1307 +1,1066 @@
 {
   "schemaVersion": 1,
-  "id": "countries",
-  "nameZhTW": "國家",
+  "categoryId": "countries",
+  "nameZh": "國家",
   "nameEn": "Countries",
-  "boundaryZhTW": "現存國家，以聯合國會員國、觀察員國與台灣為準；不含屬地、特別行政區、已不存在的國家與洲名。政治敏感名稱依營運政策審核。",
-  "difficulty": "EASY",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：外交部國家與地區名稱"
-    },
-    {
-      "text": "待查證：聯合國會員國名單"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "easy",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 現存國家，以聯合國會員國、觀察員國與台灣為準；不含屬地、特別行政區、已不存在的國家與洲名。政治敏感名稱依營運政策審核。 Sources to check: 待查證：外交部國家與地區名稱; 待查證：聯合國會員國名單. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-countries",
+  "iconAssetId": "cs-icon-countries",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "countries.0001",
+      "id": "taiwan",
       "canonical": "台灣",
-      "synonyms": ["中華民國"],
-      "aliases": ["taiwan", "roc"],
-      "variants": ["台湾", "中华民国"],
+      "aliases": ["中華民國", "taiwan", "roc", "台湾", "中华民国"],
       "note": "政治用語；審核者依營運政策決定"
     },
     {
-      "id": "countries.0002",
+      "id": "china",
       "canonical": "中國",
-      "synonyms": ["中華人民共和國"],
-      "aliases": ["china", "prc"],
-      "variants": ["中国", "中华人民共和国"],
+      "aliases": ["中華人民共和國", "china", "prc", "中国", "中华人民共和国"],
       "note": "政治用語；審核者依營運政策決定"
     },
     {
-      "id": "countries.0003",
+      "id": "japan",
       "canonical": "日本",
       "aliases": ["japan"]
     },
     {
-      "id": "countries.0004",
+      "id": "south-korea",
       "canonical": "韓國",
-      "synonyms": ["南韓", "大韓民國"],
-      "aliases": ["south korea", "korea"],
-      "variants": ["韩国", "南韩", "大韩民国"]
+      "aliases": ["南韓", "大韓民國", "south korea", "korea", "韩国", "南韩", "大韩民国"]
     },
     {
-      "id": "countries.0005",
+      "id": "north-korea",
       "canonical": "北韓",
-      "synonyms": ["北朝鮮"],
-      "aliases": ["north korea"],
-      "variants": ["北韩", "北朝鲜"]
+      "aliases": ["北朝鮮", "north korea", "北韩", "北朝鲜"]
     },
     {
-      "id": "countries.0006",
+      "id": "mongolia",
       "canonical": "蒙古",
       "aliases": ["mongolia"]
     },
     {
-      "id": "countries.0007",
+      "id": "vietnam",
       "canonical": "越南",
       "aliases": ["vietnam"]
     },
     {
-      "id": "countries.0008",
+      "id": "thailand",
       "canonical": "泰國",
-      "aliases": ["thailand"],
-      "variants": ["泰国"]
+      "aliases": ["thailand", "泰国"]
     },
     {
-      "id": "countries.0009",
+      "id": "philippines",
       "canonical": "菲律賓",
-      "aliases": ["philippines"],
-      "variants": ["菲律宾"]
+      "aliases": ["philippines", "菲律宾"]
     },
     {
-      "id": "countries.0010",
+      "id": "indonesia",
       "canonical": "印尼",
-      "synonyms": ["印度尼西亞"],
-      "aliases": ["indonesia"],
-      "variants": ["印度尼西亚"]
+      "aliases": ["印度尼西亞", "indonesia", "印度尼西亚"]
     },
     {
-      "id": "countries.0011",
+      "id": "malaysia",
       "canonical": "馬來西亞",
-      "synonyms": ["大馬"],
-      "aliases": ["malaysia"],
-      "variants": ["马来西亚", "大马"]
+      "aliases": ["大馬", "malaysia", "马来西亚", "大马"]
     },
     {
-      "id": "countries.0012",
+      "id": "singapore",
       "canonical": "新加坡",
       "aliases": ["singapore"]
     },
     {
-      "id": "countries.0013",
+      "id": "brunei",
       "canonical": "汶萊",
-      "synonyms": ["文萊"],
-      "aliases": ["brunei"],
-      "variants": ["汶莱", "文莱"]
+      "aliases": ["文萊", "brunei", "汶莱", "文莱"]
     },
     {
-      "id": "countries.0014",
+      "id": "cambodia",
       "canonical": "柬埔寨",
       "aliases": ["cambodia"]
     },
     {
-      "id": "countries.0015",
+      "id": "laos",
       "canonical": "寮國",
-      "synonyms": ["老撾"],
-      "aliases": ["laos"],
-      "variants": ["寮国", "老挝"]
+      "aliases": ["老撾", "laos", "寮国", "老挝"]
     },
     {
-      "id": "countries.0016",
+      "id": "myanmar",
       "canonical": "緬甸",
-      "aliases": ["myanmar", "burma"],
-      "variants": ["缅甸"]
+      "aliases": ["myanmar", "burma", "缅甸"]
     },
     {
-      "id": "countries.0017",
+      "id": "india",
       "canonical": "印度",
       "aliases": ["india"]
     },
     {
-      "id": "countries.0018",
+      "id": "pakistan",
       "canonical": "巴基斯坦",
       "aliases": ["pakistan"]
     },
     {
-      "id": "countries.0019",
+      "id": "bangladesh",
       "canonical": "孟加拉",
       "aliases": ["bangladesh"]
     },
     {
-      "id": "countries.0020",
+      "id": "sri-lanka",
       "canonical": "斯里蘭卡",
-      "aliases": ["sri lanka"],
-      "variants": ["斯里兰卡"]
+      "aliases": ["sri lanka", "斯里兰卡"]
     },
     {
-      "id": "countries.0021",
+      "id": "nepal",
       "canonical": "尼泊爾",
-      "aliases": ["nepal"],
-      "variants": ["尼泊尔"]
+      "aliases": ["nepal", "尼泊尔"]
     },
     {
-      "id": "countries.0022",
+      "id": "bhutan",
       "canonical": "不丹",
       "aliases": ["bhutan"]
     },
     {
-      "id": "countries.0023",
+      "id": "maldives",
       "canonical": "馬爾地夫",
-      "synonyms": ["馬爾代夫"],
-      "aliases": ["maldives"],
-      "variants": ["马尔地夫", "马尔代夫"]
+      "aliases": ["馬爾代夫", "maldives", "马尔地夫", "马尔代夫"]
     },
     {
-      "id": "countries.0024",
+      "id": "afghanistan",
       "canonical": "阿富汗",
       "aliases": ["afghanistan"]
     },
     {
-      "id": "countries.0025",
+      "id": "iran",
       "canonical": "伊朗",
       "aliases": ["iran"]
     },
     {
-      "id": "countries.0026",
+      "id": "iraq",
       "canonical": "伊拉克",
       "aliases": ["iraq"]
     },
     {
-      "id": "countries.0027",
+      "id": "saudi-arabia",
       "canonical": "沙烏地阿拉伯",
-      "synonyms": ["沙烏地", "沙特阿拉伯", "沙特"],
-      "aliases": ["saudi arabia"],
-      "variants": ["沙乌地阿拉伯", "沙乌地"]
+      "aliases": ["沙烏地", "沙特阿拉伯", "沙特", "saudi arabia", "沙乌地阿拉伯", "沙乌地"]
     },
     {
-      "id": "countries.0028",
+      "id": "uae",
       "canonical": "阿拉伯聯合大公國",
-      "synonyms": ["阿聯酋", "阿聯"],
-      "aliases": ["uae"],
-      "variants": ["阿拉伯联合大公国", "阿拉伯联合酋长国", "阿联酋", "阿联"]
+      "aliases": ["阿聯酋", "阿聯", "uae", "阿拉伯联合大公国", "阿拉伯联合酋长国", "阿联酋", "阿联"]
     },
     {
-      "id": "countries.0029",
+      "id": "qatar",
       "canonical": "卡達",
-      "synonyms": ["卡塔爾"],
-      "aliases": ["qatar"],
-      "variants": ["卡达", "卡塔尔"]
+      "aliases": ["卡塔爾", "qatar", "卡达", "卡塔尔"]
     },
     {
-      "id": "countries.0030",
+      "id": "kuwait",
       "canonical": "科威特",
       "aliases": ["kuwait"]
     },
     {
-      "id": "countries.0031",
+      "id": "bahrain",
       "canonical": "巴林",
       "aliases": ["bahrain"]
     },
     {
-      "id": "countries.0032",
+      "id": "oman",
       "canonical": "阿曼",
       "aliases": ["oman"]
     },
     {
-      "id": "countries.0033",
+      "id": "yemen",
       "canonical": "葉門",
-      "synonyms": ["也門"],
-      "aliases": ["yemen"],
-      "variants": ["叶门", "也门"]
+      "aliases": ["也門", "yemen", "叶门", "也门"]
     },
     {
-      "id": "countries.0034",
+      "id": "jordan",
       "canonical": "約旦",
-      "aliases": ["jordan"],
-      "variants": ["约旦"]
+      "aliases": ["jordan", "约旦"]
     },
     {
-      "id": "countries.0035",
+      "id": "israel",
       "canonical": "以色列",
       "aliases": ["israel"]
     },
     {
-      "id": "countries.0036",
+      "id": "palestine",
       "canonical": "巴勒斯坦",
       "aliases": ["palestine"],
       "note": "政治用語；審核者依營運政策決定"
     },
     {
-      "id": "countries.0037",
+      "id": "lebanon",
       "canonical": "黎巴嫩",
       "aliases": ["lebanon"]
     },
     {
-      "id": "countries.0038",
+      "id": "syria",
       "canonical": "敘利亞",
-      "aliases": ["syria"],
-      "variants": ["叙利亚"]
+      "aliases": ["syria", "叙利亚"]
     },
     {
-      "id": "countries.0039",
+      "id": "turkey",
       "canonical": "土耳其",
       "aliases": ["turkey", "turkiye"]
     },
     {
-      "id": "countries.0040",
+      "id": "kazakhstan",
       "canonical": "哈薩克",
-      "synonyms": ["哈薩克斯坦"],
-      "aliases": ["kazakhstan"],
-      "variants": ["哈萨克", "哈萨克斯坦", "哈萨克斯坦斯坦"]
+      "aliases": ["哈薩克斯坦", "kazakhstan", "哈萨克", "哈萨克斯坦", "哈萨克斯坦斯坦"]
     },
     {
-      "id": "countries.0041",
+      "id": "uzbekistan",
       "canonical": "烏茲別克",
-      "synonyms": ["烏茲別克斯坦"],
-      "aliases": ["uzbekistan"],
-      "variants": ["乌兹别克", "乌兹别克斯坦", "乌兹别克斯坦斯坦"]
+      "aliases": ["烏茲別克斯坦", "uzbekistan", "乌兹别克", "乌兹别克斯坦", "乌兹别克斯坦斯坦"]
     },
     {
-      "id": "countries.0042",
+      "id": "kyrgyzstan",
       "canonical": "吉爾吉斯",
-      "synonyms": ["吉爾吉斯斯坦"],
-      "aliases": ["kyrgyzstan"],
-      "variants": ["吉尔吉斯", "吉尔吉斯斯坦"]
+      "aliases": ["吉爾吉斯斯坦", "kyrgyzstan", "吉尔吉斯", "吉尔吉斯斯坦"]
     },
     {
-      "id": "countries.0043",
+      "id": "tajikistan",
       "canonical": "塔吉克",
-      "synonyms": ["塔吉克斯坦"],
-      "aliases": ["tajikistan"],
-      "variants": ["塔吉克斯坦斯坦"]
+      "aliases": ["塔吉克斯坦", "tajikistan", "塔吉克斯坦斯坦"]
     },
     {
-      "id": "countries.0044",
+      "id": "turkmenistan",
       "canonical": "土庫曼",
-      "synonyms": ["土庫曼斯坦"],
-      "aliases": ["turkmenistan"],
-      "variants": ["土库曼", "土库曼斯坦", "土库曼斯坦斯坦"]
+      "aliases": ["土庫曼斯坦", "turkmenistan", "土库曼", "土库曼斯坦", "土库曼斯坦斯坦"]
     },
     {
-      "id": "countries.0045",
+      "id": "azerbaijan",
       "canonical": "亞塞拜然",
-      "synonyms": ["阿塞拜疆"],
-      "aliases": ["azerbaijan"],
-      "variants": ["亚塞拜然"]
+      "aliases": ["阿塞拜疆", "azerbaijan", "亚塞拜然"]
     },
     {
-      "id": "countries.0046",
+      "id": "armenia",
       "canonical": "亞美尼亞",
-      "aliases": ["armenia"],
-      "variants": ["亚美尼亚"]
+      "aliases": ["armenia", "亚美尼亚"]
     },
     {
-      "id": "countries.0047",
+      "id": "georgia",
       "canonical": "喬治亞",
-      "synonyms": ["格魯吉亞"],
-      "aliases": ["georgia"],
-      "variants": ["乔治亚", "格鲁吉亚"]
+      "aliases": ["格魯吉亞", "georgia", "乔治亚", "格鲁吉亚"]
     },
     {
-      "id": "countries.0048",
+      "id": "russia",
       "canonical": "俄羅斯",
-      "synonyms": ["俄國"],
-      "aliases": ["russia"],
-      "variants": ["俄罗斯", "俄国"]
+      "aliases": ["俄國", "russia", "俄罗斯", "俄国"]
     },
     {
-      "id": "countries.0049",
+      "id": "ukraine",
       "canonical": "烏克蘭",
-      "aliases": ["ukraine"],
-      "variants": ["乌克兰"]
+      "aliases": ["ukraine", "乌克兰"]
     },
     {
-      "id": "countries.0050",
+      "id": "belarus",
       "canonical": "白俄羅斯",
-      "aliases": ["belarus"],
-      "variants": ["白俄罗斯"]
+      "aliases": ["belarus", "白俄罗斯"]
     },
     {
-      "id": "countries.0051",
+      "id": "poland",
       "canonical": "波蘭",
-      "aliases": ["poland"],
-      "variants": ["波兰"]
+      "aliases": ["poland", "波兰"]
     },
     {
-      "id": "countries.0052",
+      "id": "czechia",
       "canonical": "捷克",
       "aliases": ["czechia", "czech republic"]
     },
     {
-      "id": "countries.0053",
+      "id": "slovakia",
       "canonical": "斯洛伐克",
       "aliases": ["slovakia"]
     },
     {
-      "id": "countries.0054",
+      "id": "hungary",
       "canonical": "匈牙利",
       "aliases": ["hungary"]
     },
     {
-      "id": "countries.0055",
+      "id": "romania",
       "canonical": "羅馬尼亞",
-      "aliases": ["romania"],
-      "variants": ["罗马尼亚"]
+      "aliases": ["romania", "罗马尼亚"]
     },
     {
-      "id": "countries.0056",
+      "id": "bulgaria",
       "canonical": "保加利亞",
-      "aliases": ["bulgaria"],
-      "variants": ["保加利亚"]
+      "aliases": ["bulgaria", "保加利亚"]
     },
     {
-      "id": "countries.0057",
+      "id": "serbia",
       "canonical": "塞爾維亞",
-      "aliases": ["serbia"],
-      "variants": ["塞尔维亚"]
+      "aliases": ["serbia", "塞尔维亚"]
     },
     {
-      "id": "countries.0058",
+      "id": "croatia",
       "canonical": "克羅埃西亞",
-      "synonyms": ["克羅地亞"],
-      "aliases": ["croatia"],
-      "variants": ["克罗埃西亚", "克罗地亚"]
+      "aliases": ["克羅地亞", "croatia", "克罗埃西亚", "克罗地亚"]
     },
     {
-      "id": "countries.0059",
+      "id": "slovenia",
       "canonical": "斯洛維尼亞",
-      "synonyms": ["斯洛文尼亞"],
-      "aliases": ["slovenia"],
-      "variants": ["斯洛维尼亚", "斯洛文尼亚"]
+      "aliases": ["斯洛文尼亞", "slovenia", "斯洛维尼亚", "斯洛文尼亚"]
     },
     {
-      "id": "countries.0060",
+      "id": "bosnia-and-herzegovina",
       "canonical": "波士尼亞與赫塞哥維納",
-      "synonyms": ["波赫", "波黑", "波士尼亞"],
-      "aliases": ["bosnia and herzegovina"],
-      "variants": ["波士尼亚与赫塞哥维纳", "波士尼亚"]
+      "aliases": ["波赫", "波黑", "波士尼亞", "bosnia and herzegovina", "波士尼亚与赫塞哥维纳", "波士尼亚"]
     },
     {
-      "id": "countries.0061",
+      "id": "montenegro",
       "canonical": "蒙特內哥羅",
-      "synonyms": ["黑山"],
-      "aliases": ["montenegro"],
-      "variants": ["蒙特内哥罗"]
+      "aliases": ["黑山", "montenegro", "蒙特内哥罗"]
     },
     {
-      "id": "countries.0062",
+      "id": "north-macedonia",
       "canonical": "北馬其頓",
-      "synonyms": ["馬其頓"],
-      "aliases": ["north macedonia"],
-      "variants": ["北马其顿", "马其顿"]
+      "aliases": ["馬其頓", "north macedonia", "北马其顿", "马其顿"]
     },
     {
-      "id": "countries.0063",
+      "id": "albania",
       "canonical": "阿爾巴尼亞",
-      "aliases": ["albania"],
-      "variants": ["阿尔巴尼亚"]
+      "aliases": ["albania", "阿尔巴尼亚"]
     },
     {
-      "id": "countries.0064",
+      "id": "greece",
       "canonical": "希臘",
-      "aliases": ["greece"],
-      "variants": ["希腊"]
+      "aliases": ["greece", "希腊"]
     },
     {
-      "id": "countries.0065",
+      "id": "italy",
       "canonical": "義大利",
-      "synonyms": ["意大利"],
-      "aliases": ["italy"],
-      "variants": ["义大利"]
+      "aliases": ["意大利", "italy", "义大利"]
     },
     {
-      "id": "countries.0066",
+      "id": "vatican",
       "canonical": "梵蒂岡",
-      "synonyms": ["教廷"],
-      "aliases": ["vatican"],
-      "variants": ["梵蒂冈"]
+      "aliases": ["教廷", "vatican", "梵蒂冈"]
     },
     {
-      "id": "countries.0067",
+      "id": "san-marino",
       "canonical": "聖馬利諾",
-      "synonyms": ["聖馬力諾"],
-      "aliases": ["san marino"],
-      "variants": ["圣马利诺", "圣马力诺"]
+      "aliases": ["聖馬力諾", "san marino", "圣马利诺", "圣马力诺"]
     },
     {
-      "id": "countries.0068",
+      "id": "malta",
       "canonical": "馬爾他",
-      "synonyms": ["馬耳他"],
-      "aliases": ["malta"],
-      "variants": ["马尔他", "马耳他"]
+      "aliases": ["馬耳他", "malta", "马尔他", "马耳他"]
     },
     {
-      "id": "countries.0069",
+      "id": "spain",
       "canonical": "西班牙",
       "aliases": ["spain"]
     },
     {
-      "id": "countries.0070",
+      "id": "portugal",
       "canonical": "葡萄牙",
       "aliases": ["portugal"]
     },
     {
-      "id": "countries.0071",
+      "id": "andorra",
       "canonical": "安道爾",
-      "aliases": ["andorra"],
-      "variants": ["安道尔"]
+      "aliases": ["andorra", "安道尔"]
     },
     {
-      "id": "countries.0072",
+      "id": "france",
       "canonical": "法國",
-      "aliases": ["france"],
-      "variants": ["法国"]
+      "aliases": ["france", "法国"]
     },
     {
-      "id": "countries.0073",
+      "id": "monaco",
       "canonical": "摩納哥",
-      "aliases": ["monaco"],
-      "variants": ["摩纳哥"]
+      "aliases": ["monaco", "摩纳哥"]
     },
     {
-      "id": "countries.0074",
+      "id": "germany",
       "canonical": "德國",
-      "aliases": ["germany"],
-      "variants": ["德国"]
+      "aliases": ["germany", "德国"]
     },
     {
-      "id": "countries.0075",
+      "id": "austria",
       "canonical": "奧地利",
-      "aliases": ["austria"],
-      "variants": ["奥地利"]
+      "aliases": ["austria", "奥地利"]
     },
     {
-      "id": "countries.0076",
+      "id": "switzerland",
       "canonical": "瑞士",
       "aliases": ["switzerland"]
     },
     {
-      "id": "countries.0077",
+      "id": "liechtenstein",
       "canonical": "列支敦斯登",
-      "synonyms": ["列支敦士登"],
-      "aliases": ["liechtenstein"]
+      "aliases": ["列支敦士登", "liechtenstein"]
     },
     {
-      "id": "countries.0078",
+      "id": "belgium",
       "canonical": "比利時",
-      "aliases": ["belgium"],
-      "variants": ["比利时"]
+      "aliases": ["belgium", "比利时"]
     },
     {
-      "id": "countries.0079",
+      "id": "netherlands",
       "canonical": "荷蘭",
-      "aliases": ["netherlands", "holland"],
-      "variants": ["荷兰"]
+      "aliases": ["netherlands", "holland", "荷兰"]
     },
     {
-      "id": "countries.0080",
+      "id": "luxembourg",
       "canonical": "盧森堡",
-      "aliases": ["luxembourg"],
-      "variants": ["卢森堡"]
+      "aliases": ["luxembourg", "卢森堡"]
     },
     {
-      "id": "countries.0081",
+      "id": "uk",
       "canonical": "英國",
-      "synonyms": ["聯合王國"],
-      "aliases": ["uk", "united kingdom", "britain"],
-      "variants": ["英国", "联合王国"]
+      "aliases": ["聯合王國", "uk", "united kingdom", "britain", "英国", "联合王国"]
     },
     {
-      "id": "countries.0082",
+      "id": "ireland",
       "canonical": "愛爾蘭",
-      "aliases": ["ireland"],
-      "variants": ["爱尔兰"]
+      "aliases": ["ireland", "爱尔兰"]
     },
     {
-      "id": "countries.0083",
+      "id": "iceland",
       "canonical": "冰島",
-      "aliases": ["iceland"],
-      "variants": ["冰岛"]
+      "aliases": ["iceland", "冰岛"]
     },
     {
-      "id": "countries.0084",
+      "id": "norway",
       "canonical": "挪威",
       "aliases": ["norway"]
     },
     {
-      "id": "countries.0085",
+      "id": "sweden",
       "canonical": "瑞典",
       "aliases": ["sweden"]
     },
     {
-      "id": "countries.0086",
+      "id": "finland",
       "canonical": "芬蘭",
-      "aliases": ["finland"],
-      "variants": ["芬兰"]
+      "aliases": ["finland", "芬兰"]
     },
     {
-      "id": "countries.0087",
+      "id": "denmark",
       "canonical": "丹麥",
-      "aliases": ["denmark"],
-      "variants": ["丹麦"]
+      "aliases": ["denmark", "丹麦"]
     },
     {
-      "id": "countries.0088",
+      "id": "estonia",
       "canonical": "愛沙尼亞",
-      "aliases": ["estonia"],
-      "variants": ["爱沙尼亚"]
+      "aliases": ["estonia", "爱沙尼亚"]
     },
     {
-      "id": "countries.0089",
+      "id": "latvia",
       "canonical": "拉脫維亞",
-      "aliases": ["latvia"],
-      "variants": ["拉脱维亚"]
+      "aliases": ["latvia", "拉脱维亚"]
     },
     {
-      "id": "countries.0090",
+      "id": "lithuania",
       "canonical": "立陶宛",
       "aliases": ["lithuania"]
     },
     {
-      "id": "countries.0091",
+      "id": "moldova",
       "canonical": "摩爾多瓦",
-      "aliases": ["moldova"],
-      "variants": ["摩尔多瓦"]
+      "aliases": ["moldova", "摩尔多瓦"]
     },
     {
-      "id": "countries.0092",
+      "id": "cyprus",
       "canonical": "賽普勒斯",
-      "synonyms": ["塞浦路斯"],
-      "aliases": ["cyprus"],
-      "variants": ["赛普勒斯"]
+      "aliases": ["塞浦路斯", "cyprus", "赛普勒斯"]
     },
     {
-      "id": "countries.0093",
+      "id": "usa",
       "canonical": "美國",
-      "synonyms": ["美利堅合眾國"],
-      "aliases": ["usa", "united states", "america"],
-      "variants": ["美国", "美利坚合众国"]
+      "aliases": ["美利堅合眾國", "usa", "united states", "america", "美国", "美利坚合众国"]
     },
     {
-      "id": "countries.0094",
+      "id": "canada",
       "canonical": "加拿大",
       "aliases": ["canada"]
     },
     {
-      "id": "countries.0095",
+      "id": "mexico",
       "canonical": "墨西哥",
       "aliases": ["mexico"]
     },
     {
-      "id": "countries.0096",
+      "id": "guatemala",
       "canonical": "瓜地馬拉",
-      "synonyms": ["危地馬拉"],
-      "aliases": ["guatemala"],
-      "variants": ["瓜地马拉", "危地马拉"]
+      "aliases": ["危地馬拉", "guatemala", "瓜地马拉", "危地马拉"]
     },
     {
-      "id": "countries.0097",
+      "id": "belize",
       "canonical": "貝里斯",
-      "synonyms": ["伯利茲"],
-      "aliases": ["belize"],
-      "variants": ["贝里斯", "伯利兹"]
+      "aliases": ["伯利茲", "belize", "贝里斯", "伯利兹"]
     },
     {
-      "id": "countries.0098",
+      "id": "honduras",
       "canonical": "宏都拉斯",
-      "synonyms": ["洪都拉斯"],
-      "aliases": ["honduras"]
+      "aliases": ["洪都拉斯", "honduras"]
     },
     {
-      "id": "countries.0099",
+      "id": "el-salvador",
       "canonical": "薩爾瓦多",
-      "aliases": ["el salvador"],
-      "variants": ["萨尔瓦多"]
+      "aliases": ["el salvador", "萨尔瓦多"]
     },
     {
-      "id": "countries.0100",
+      "id": "nicaragua",
       "canonical": "尼加拉瓜",
       "aliases": ["nicaragua"]
     },
     {
-      "id": "countries.0101",
+      "id": "costa-rica",
       "canonical": "哥斯大黎加",
-      "synonyms": ["哥斯達黎加"],
-      "aliases": ["costa rica"],
-      "variants": ["哥斯达黎加"]
+      "aliases": ["哥斯達黎加", "costa rica", "哥斯达黎加"]
     },
     {
-      "id": "countries.0102",
+      "id": "panama",
       "canonical": "巴拿馬",
-      "aliases": ["panama"],
-      "variants": ["巴拿马"]
+      "aliases": ["panama", "巴拿马"]
     },
     {
-      "id": "countries.0103",
+      "id": "cuba",
       "canonical": "古巴",
       "aliases": ["cuba"]
     },
     {
-      "id": "countries.0104",
+      "id": "jamaica",
       "canonical": "牙買加",
-      "aliases": ["jamaica"],
-      "variants": ["牙买加"]
+      "aliases": ["jamaica", "牙买加"]
     },
     {
-      "id": "countries.0105",
+      "id": "haiti",
       "canonical": "海地",
       "aliases": ["haiti"]
     },
     {
-      "id": "countries.0106",
+      "id": "dominican-republic",
       "canonical": "多明尼加",
-      "synonyms": ["多明尼加共和國"],
-      "aliases": ["dominican republic"],
-      "variants": ["多米尼加", "多明尼加共和国", "多米尼加共和国"]
+      "aliases": ["多明尼加共和國", "dominican republic", "多米尼加", "多明尼加共和国", "多米尼加共和国"]
     },
     {
-      "id": "countries.0107",
+      "id": "dominica",
       "canonical": "多米尼克",
       "aliases": ["dominica"]
     },
     {
-      "id": "countries.0108",
+      "id": "bahamas",
       "canonical": "巴哈馬",
-      "aliases": ["bahamas"],
-      "variants": ["巴哈马"]
+      "aliases": ["bahamas", "巴哈马"]
     },
     {
-      "id": "countries.0109",
+      "id": "barbados",
       "canonical": "巴貝多",
-      "synonyms": ["巴巴多斯"],
-      "aliases": ["barbados"],
-      "variants": ["巴贝多"]
+      "aliases": ["巴巴多斯", "barbados", "巴贝多"]
     },
     {
-      "id": "countries.0110",
+      "id": "trinidad-and-tobago",
       "canonical": "千里達及托巴哥",
-      "synonyms": ["千里達", "特立尼達和多巴哥"],
-      "aliases": ["trinidad and tobago"],
-      "variants": ["千里达及托巴哥", "特立尼达和多巴哥", "千里达"]
+      "aliases": ["千里達", "特立尼達和多巴哥", "trinidad and tobago", "千里达及托巴哥", "特立尼达和多巴哥", "千里达"]
     },
     {
-      "id": "countries.0111",
+      "id": "saint-kitts-and-nevis",
       "canonical": "聖克里斯多福及尼維斯",
-      "synonyms": ["聖克里斯多福"],
-      "aliases": ["saint kitts and nevis"],
-      "variants": ["圣克里斯多福及尼维斯", "圣基茨和尼维斯", "圣克里斯多福"]
+      "aliases": ["聖克里斯多福", "saint kitts and nevis", "圣克里斯多福及尼维斯", "圣基茨和尼维斯", "圣克里斯多福"]
     },
     {
-      "id": "countries.0112",
+      "id": "saint-lucia",
       "canonical": "聖露西亞",
-      "synonyms": ["聖盧西亞"],
-      "aliases": ["saint lucia"],
-      "variants": ["圣露西亚", "圣卢西亚"]
+      "aliases": ["聖盧西亞", "saint lucia", "圣露西亚", "圣卢西亚"]
     },
     {
-      "id": "countries.0113",
+      "id": "saint-vincent-and-the-grenadines",
       "canonical": "聖文森及格瑞那丁",
-      "synonyms": ["聖文森"],
-      "aliases": ["saint vincent and the grenadines"],
-      "variants": ["圣文森及格瑞那丁", "圣文森特和格林纳丁斯", "圣文森"]
+      "aliases": ["聖文森", "saint vincent and the grenadines", "圣文森及格瑞那丁", "圣文森特和格林纳丁斯", "圣文森"]
     },
     {
-      "id": "countries.0114",
+      "id": "grenada",
       "canonical": "格瑞那達",
-      "synonyms": ["格林納達"],
-      "aliases": ["grenada"],
-      "variants": ["格瑞那达", "格林纳达"]
+      "aliases": ["格林納達", "grenada", "格瑞那达", "格林纳达"]
     },
     {
-      "id": "countries.0115",
+      "id": "antigua-and-barbuda",
       "canonical": "安地卡及巴布達",
-      "synonyms": ["安提瓜和巴布達"],
-      "aliases": ["antigua and barbuda"],
-      "variants": ["安地卡及巴布达", "安提瓜和巴布达"]
+      "aliases": ["安提瓜和巴布達", "antigua and barbuda", "安地卡及巴布达", "安提瓜和巴布达"]
     },
     {
-      "id": "countries.0116",
+      "id": "brazil",
       "canonical": "巴西",
       "aliases": ["brazil"]
     },
     {
-      "id": "countries.0117",
+      "id": "argentina",
       "canonical": "阿根廷",
       "aliases": ["argentina"]
     },
     {
-      "id": "countries.0118",
+      "id": "chile",
       "canonical": "智利",
       "aliases": ["chile"]
     },
     {
-      "id": "countries.0119",
+      "id": "peru",
       "canonical": "秘魯",
-      "aliases": ["peru"],
-      "variants": ["秘鲁"]
+      "aliases": ["peru", "秘鲁"]
     },
     {
-      "id": "countries.0120",
+      "id": "colombia",
       "canonical": "哥倫比亞",
-      "aliases": ["colombia"],
-      "variants": ["哥伦比亚"]
+      "aliases": ["colombia", "哥伦比亚"]
     },
     {
-      "id": "countries.0121",
+      "id": "venezuela",
       "canonical": "委內瑞拉",
-      "aliases": ["venezuela"],
-      "variants": ["委内瑞拉"]
+      "aliases": ["venezuela", "委内瑞拉"]
     },
     {
-      "id": "countries.0122",
+      "id": "ecuador",
       "canonical": "厄瓜多",
-      "synonyms": ["厄瓜多爾"],
-      "aliases": ["ecuador"],
-      "variants": ["厄瓜多尔", "厄瓜多尔尔"]
+      "aliases": ["厄瓜多爾", "ecuador", "厄瓜多尔", "厄瓜多尔尔"]
     },
     {
-      "id": "countries.0123",
+      "id": "bolivia",
       "canonical": "玻利維亞",
-      "aliases": ["bolivia"],
-      "variants": ["玻利维亚"]
+      "aliases": ["bolivia", "玻利维亚"]
     },
     {
-      "id": "countries.0124",
+      "id": "paraguay",
       "canonical": "巴拉圭",
       "aliases": ["paraguay"]
     },
     {
-      "id": "countries.0125",
+      "id": "uruguay",
       "canonical": "烏拉圭",
-      "aliases": ["uruguay"],
-      "variants": ["乌拉圭"]
+      "aliases": ["uruguay", "乌拉圭"]
     },
     {
-      "id": "countries.0126",
+      "id": "guyana",
       "canonical": "蓋亞那",
-      "synonyms": ["圭亞那"],
-      "aliases": ["guyana"],
-      "variants": ["盖亚那", "圭亚那"]
+      "aliases": ["圭亞那", "guyana", "盖亚那", "圭亚那"]
     },
     {
-      "id": "countries.0127",
+      "id": "suriname",
       "canonical": "蘇利南",
-      "synonyms": ["蘇里南"],
-      "aliases": ["suriname"],
-      "variants": ["苏利南", "苏里南"]
+      "aliases": ["蘇里南", "suriname", "苏利南", "苏里南"]
     },
     {
-      "id": "countries.0128",
+      "id": "egypt",
       "canonical": "埃及",
       "aliases": ["egypt"]
     },
     {
-      "id": "countries.0129",
+      "id": "libya",
       "canonical": "利比亞",
-      "aliases": ["libya"],
-      "variants": ["利比亚"]
+      "aliases": ["libya", "利比亚"]
     },
     {
-      "id": "countries.0130",
+      "id": "tunisia",
       "canonical": "突尼西亞",
-      "synonyms": ["突尼斯"],
-      "aliases": ["tunisia"],
-      "variants": ["突尼西亚"]
+      "aliases": ["突尼斯", "tunisia", "突尼西亚"]
     },
     {
-      "id": "countries.0131",
+      "id": "algeria",
       "canonical": "阿爾及利亞",
-      "aliases": ["algeria"],
-      "variants": ["阿尔及利亚"]
+      "aliases": ["algeria", "阿尔及利亚"]
     },
     {
-      "id": "countries.0132",
+      "id": "morocco",
       "canonical": "摩洛哥",
       "aliases": ["morocco"]
     },
     {
-      "id": "countries.0133",
+      "id": "sudan",
       "canonical": "蘇丹",
-      "aliases": ["sudan"],
-      "variants": ["苏丹"]
+      "aliases": ["sudan", "苏丹"]
     },
     {
-      "id": "countries.0134",
+      "id": "south-sudan",
       "canonical": "南蘇丹",
-      "aliases": ["south sudan"],
-      "variants": ["南苏丹"]
+      "aliases": ["south sudan", "南苏丹"]
     },
     {
-      "id": "countries.0135",
+      "id": "ethiopia",
       "canonical": "衣索比亞",
-      "synonyms": ["埃塞俄比亞"],
-      "aliases": ["ethiopia"],
-      "variants": ["衣索比亚", "埃塞俄比亚"]
+      "aliases": ["埃塞俄比亞", "ethiopia", "衣索比亚", "埃塞俄比亚"]
     },
     {
-      "id": "countries.0136",
+      "id": "eritrea",
       "canonical": "厄利垂亞",
-      "synonyms": ["厄立特里亞"],
-      "aliases": ["eritrea"],
-      "variants": ["厄利垂亚", "厄立特里亚"]
+      "aliases": ["厄立特里亞", "eritrea", "厄利垂亚", "厄立特里亚"]
     },
     {
-      "id": "countries.0137",
+      "id": "djibouti",
       "canonical": "吉布地",
-      "synonyms": ["吉布提"],
-      "aliases": ["djibouti"],
-      "variants": ["吉布堤"]
+      "aliases": ["吉布提", "djibouti", "吉布堤"]
     },
     {
-      "id": "countries.0138",
+      "id": "somalia",
       "canonical": "索馬利亞",
-      "synonyms": ["索馬里"],
-      "aliases": ["somalia"],
-      "variants": ["索马利亚", "索马里"]
+      "aliases": ["索馬里", "somalia", "索马利亚", "索马里"]
     },
     {
-      "id": "countries.0139",
+      "id": "kenya",
       "canonical": "肯亞",
-      "synonyms": ["肯尼亞"],
-      "aliases": ["kenya"],
-      "variants": ["肯亚", "肯尼亚"]
+      "aliases": ["肯尼亞", "kenya", "肯亚", "肯尼亚"]
     },
     {
-      "id": "countries.0140",
+      "id": "tanzania",
       "canonical": "坦尚尼亞",
-      "synonyms": ["坦桑尼亞"],
-      "aliases": ["tanzania"],
-      "variants": ["坦尚尼亚", "坦桑尼亚"]
+      "aliases": ["坦桑尼亞", "tanzania", "坦尚尼亚", "坦桑尼亚"]
     },
     {
-      "id": "countries.0141",
+      "id": "uganda",
       "canonical": "烏干達",
-      "aliases": ["uganda"],
-      "variants": ["乌干达"]
+      "aliases": ["uganda", "乌干达"]
     },
     {
-      "id": "countries.0142",
+      "id": "rwanda",
       "canonical": "盧安達",
-      "synonyms": ["盧旺達"],
-      "aliases": ["rwanda"],
-      "variants": ["卢安达", "卢旺达"]
+      "aliases": ["盧旺達", "rwanda", "卢安达", "卢旺达"]
     },
     {
-      "id": "countries.0143",
+      "id": "burundi",
       "canonical": "蒲隆地",
-      "synonyms": ["布隆迪"],
-      "aliases": ["burundi"]
+      "aliases": ["布隆迪", "burundi"]
     },
     {
-      "id": "countries.0144",
+      "id": "nigeria",
       "canonical": "奈及利亞",
-      "synonyms": ["尼日利亞"],
-      "aliases": ["nigeria"],
-      "variants": ["奈及利亚", "尼日利亚", "尼日尔利亚"]
+      "aliases": ["尼日利亞", "nigeria", "奈及利亚", "尼日利亚", "尼日尔利亚"]
     },
     {
-      "id": "countries.0145",
+      "id": "niger",
       "canonical": "尼日",
-      "aliases": ["niger"],
-      "variants": ["尼日尔"]
+      "aliases": ["niger", "尼日尔"]
     },
     {
-      "id": "countries.0146",
+      "id": "ghana",
       "canonical": "迦納",
-      "synonyms": ["加納"],
-      "aliases": ["ghana"],
-      "variants": ["迦纳", "加纳"]
+      "aliases": ["加納", "ghana", "迦纳", "加纳"]
     },
     {
-      "id": "countries.0147",
+      "id": "ivory-coast",
       "canonical": "象牙海岸",
-      "synonyms": ["科特迪瓦"],
-      "aliases": ["ivory coast"]
+      "aliases": ["科特迪瓦", "ivory coast"]
     },
     {
-      "id": "countries.0148",
+      "id": "senegal",
       "canonical": "塞內加爾",
-      "aliases": ["senegal"],
-      "variants": ["塞内加尔"]
+      "aliases": ["senegal", "塞内加尔"]
     },
     {
-      "id": "countries.0149",
+      "id": "mali",
       "canonical": "馬利",
-      "synonyms": ["馬里"],
-      "aliases": ["mali"],
-      "variants": ["马利", "马里"]
+      "aliases": ["馬里", "mali", "马利", "马里"]
     },
     {
-      "id": "countries.0150",
+      "id": "burkina-faso",
       "canonical": "布吉納法索",
-      "synonyms": ["布基納法索"],
-      "aliases": ["burkina faso"],
-      "variants": ["布吉纳法索", "布基纳法索"]
+      "aliases": ["布基納法索", "burkina faso", "布吉纳法索", "布基纳法索"]
     },
     {
-      "id": "countries.0151",
+      "id": "guinea",
       "canonical": "幾內亞",
-      "aliases": ["guinea"],
-      "variants": ["几内亚"]
+      "aliases": ["guinea", "几内亚"]
     },
     {
-      "id": "countries.0152",
+      "id": "sierra-leone",
       "canonical": "獅子山",
-      "synonyms": ["塞拉利昂"],
-      "aliases": ["sierra leone"],
-      "variants": ["狮子山"]
+      "aliases": ["塞拉利昂", "sierra leone", "狮子山"]
     },
     {
-      "id": "countries.0153",
+      "id": "liberia",
       "canonical": "賴比瑞亞",
-      "synonyms": ["利比里亞"],
-      "aliases": ["liberia"],
-      "variants": ["赖比瑞亚", "利比里亚"]
+      "aliases": ["利比里亞", "liberia", "赖比瑞亚", "利比里亚"]
     },
     {
-      "id": "countries.0154",
+      "id": "cameroon",
       "canonical": "喀麥隆",
-      "aliases": ["cameroon"],
-      "variants": ["喀麦隆"]
+      "aliases": ["cameroon", "喀麦隆"]
     },
     {
-      "id": "countries.0155",
+      "id": "gabon",
       "canonical": "加彭",
-      "synonyms": ["加蓬"],
-      "aliases": ["gabon"]
+      "aliases": ["加蓬", "gabon"]
     },
     {
-      "id": "countries.0156",
+      "id": "republic-of-the-congo",
       "canonical": "剛果共和國",
-      "synonyms": ["剛果布"],
-      "aliases": ["republic of the congo"],
-      "variants": ["刚果共和国", "刚果布"]
+      "aliases": ["剛果布", "republic of the congo", "刚果共和国", "刚果布"]
     },
     {
-      "id": "countries.0157",
+      "id": "dr-congo",
       "canonical": "剛果民主共和國",
-      "synonyms": ["剛果金"],
-      "aliases": ["dr congo"],
-      "variants": ["刚果民主共和国", "刚果金"]
+      "aliases": ["剛果金", "dr congo", "刚果民主共和国", "刚果金"]
     },
     {
-      "id": "countries.0158",
+      "id": "central-african-republic",
       "canonical": "中非共和國",
-      "synonyms": ["中非"],
-      "aliases": ["central african republic"],
-      "variants": ["中非共和国"]
+      "aliases": ["中非", "central african republic", "中非共和国"]
     },
     {
-      "id": "countries.0159",
+      "id": "chad",
       "canonical": "查德",
-      "synonyms": ["乍得"],
-      "aliases": ["chad"]
+      "aliases": ["乍得", "chad"]
     },
     {
-      "id": "countries.0160",
+      "id": "angola",
       "canonical": "安哥拉",
       "aliases": ["angola"]
     },
     {
-      "id": "countries.0161",
+      "id": "zambia",
       "canonical": "尚比亞",
-      "synonyms": ["贊比亞"],
-      "aliases": ["zambia"],
-      "variants": ["尚比亚", "赞比亚"]
+      "aliases": ["贊比亞", "zambia", "尚比亚", "赞比亚"]
     },
     {
-      "id": "countries.0162",
+      "id": "zimbabwe",
       "canonical": "辛巴威",
-      "synonyms": ["津巴布韋"],
-      "aliases": ["zimbabwe"],
-      "variants": ["津巴布韦"]
+      "aliases": ["津巴布韋", "zimbabwe", "津巴布韦"]
     },
     {
-      "id": "countries.0163",
+      "id": "mozambique",
       "canonical": "莫三比克",
-      "synonyms": ["莫桑比克"],
-      "aliases": ["mozambique"]
+      "aliases": ["莫桑比克", "mozambique"]
     },
     {
-      "id": "countries.0164",
+      "id": "malawi",
       "canonical": "馬拉威",
-      "synonyms": ["馬拉維"],
-      "aliases": ["malawi"],
-      "variants": ["马拉威", "马拉维"]
+      "aliases": ["馬拉維", "malawi", "马拉威", "马拉维"]
     },
     {
-      "id": "countries.0165",
+      "id": "botswana",
       "canonical": "波札那",
-      "synonyms": ["博茨瓦納"],
-      "aliases": ["botswana"],
-      "variants": ["博茨瓦纳"]
+      "aliases": ["博茨瓦納", "botswana", "博茨瓦纳"]
     },
     {
-      "id": "countries.0166",
+      "id": "namibia",
       "canonical": "納米比亞",
-      "aliases": ["namibia"],
-      "variants": ["纳米比亚"]
+      "aliases": ["namibia", "纳米比亚"]
     },
     {
-      "id": "countries.0167",
+      "id": "south-africa",
       "canonical": "南非",
       "aliases": ["south africa"]
     },
     {
-      "id": "countries.0168",
+      "id": "eswatini",
       "canonical": "史瓦帝尼",
-      "synonyms": ["史瓦濟蘭"],
-      "aliases": ["eswatini"],
-      "variants": ["史瓦济兰", "斯威士兰"]
+      "aliases": ["史瓦濟蘭", "eswatini", "史瓦济兰", "斯威士兰"]
     },
     {
-      "id": "countries.0169",
+      "id": "lesotho",
       "canonical": "賴索托",
-      "synonyms": ["萊索托"],
-      "aliases": ["lesotho"],
-      "variants": ["赖索托", "莱索托"]
+      "aliases": ["萊索托", "lesotho", "赖索托", "莱索托"]
     },
     {
-      "id": "countries.0170",
+      "id": "madagascar",
       "canonical": "馬達加斯加",
-      "aliases": ["madagascar"],
-      "variants": ["马达加斯加"]
+      "aliases": ["madagascar", "马达加斯加"]
     },
     {
-      "id": "countries.0171",
+      "id": "mauritius",
       "canonical": "模里西斯",
-      "synonyms": ["毛里求斯"],
-      "aliases": ["mauritius"]
+      "aliases": ["毛里求斯", "mauritius"]
     },
     {
-      "id": "countries.0172",
+      "id": "seychelles",
       "canonical": "塞席爾",
-      "synonyms": ["塞舌爾"],
-      "aliases": ["seychelles"],
-      "variants": ["塞席尔", "塞舌尔"]
+      "aliases": ["塞舌爾", "seychelles", "塞席尔", "塞舌尔"]
     },
     {
-      "id": "countries.0173",
+      "id": "cape-verde",
       "canonical": "維德角",
-      "synonyms": ["佛得角"],
-      "aliases": ["cape verde"],
-      "variants": ["维德角"]
+      "aliases": ["佛得角", "cape verde", "维德角"]
     },
     {
-      "id": "countries.0174",
+      "id": "gambia",
       "canonical": "甘比亞",
-      "synonyms": ["岡比亞"],
-      "aliases": ["gambia"],
-      "variants": ["甘比亚", "冈比亚"]
+      "aliases": ["岡比亞", "gambia", "甘比亚", "冈比亚"]
     },
     {
-      "id": "countries.0175",
+      "id": "togo",
       "canonical": "多哥",
       "aliases": ["togo"]
     },
     {
-      "id": "countries.0176",
+      "id": "benin",
       "canonical": "貝南",
-      "synonyms": ["貝寧"],
-      "aliases": ["benin"],
-      "variants": ["贝南", "贝宁"]
+      "aliases": ["貝寧", "benin", "贝南", "贝宁"]
     },
     {
-      "id": "countries.0177",
+      "id": "mauritania",
       "canonical": "茅利塔尼亞",
-      "synonyms": ["毛里塔尼亞"],
-      "aliases": ["mauritania"],
-      "variants": ["茅利塔尼亚", "毛里塔尼亚"]
+      "aliases": ["毛里塔尼亞", "mauritania", "茅利塔尼亚", "毛里塔尼亚"]
     },
     {
-      "id": "countries.0178",
+      "id": "equatorial-guinea",
       "canonical": "赤道幾內亞",
-      "aliases": ["equatorial guinea"],
-      "variants": ["赤道几内亚"]
+      "aliases": ["equatorial guinea", "赤道几内亚"]
     },
     {
-      "id": "countries.0179",
+      "id": "guinea-bissau",
       "canonical": "幾內亞比索",
-      "aliases": ["guinea-bissau"],
-      "variants": ["几内亚比索", "几内亚比绍"]
+      "aliases": ["guinea-bissau", "几内亚比索", "几内亚比绍"]
     },
     {
-      "id": "countries.0180",
+      "id": "sao-tome-and-principe",
       "canonical": "聖多美普林西比",
-      "aliases": ["sao tome and principe"],
-      "variants": ["圣多美普林西比"]
+      "aliases": ["sao tome and principe", "圣多美普林西比"]
     },
     {
-      "id": "countries.0181",
+      "id": "comoros",
       "canonical": "葛摩",
-      "synonyms": ["科摩羅"],
-      "aliases": ["comoros"],
-      "variants": ["科摩罗"]
+      "aliases": ["科摩羅", "comoros", "科摩罗"]
     },
     {
-      "id": "countries.0182",
+      "id": "australia",
       "canonical": "澳洲",
-      "synonyms": ["澳大利亞"],
-      "aliases": ["australia"],
-      "variants": ["澳大利亚"]
+      "aliases": ["澳大利亞", "australia", "澳大利亚"]
     },
     {
-      "id": "countries.0183",
+      "id": "new-zealand",
       "canonical": "紐西蘭",
-      "synonyms": ["新西蘭"],
-      "aliases": ["new zealand"],
-      "variants": ["纽西兰", "新西兰"]
+      "aliases": ["新西蘭", "new zealand", "纽西兰", "新西兰"]
     },
     {
-      "id": "countries.0184",
+      "id": "papua-new-guinea",
       "canonical": "巴布亞紐幾內亞",
-      "synonyms": ["巴布亞新幾內亞"],
-      "aliases": ["papua new guinea"],
-      "variants": ["巴布亚纽几内亚", "巴布亚新几内亚"]
+      "aliases": ["巴布亞新幾內亞", "papua new guinea", "巴布亚纽几内亚", "巴布亚新几内亚"]
     },
     {
-      "id": "countries.0185",
+      "id": "fiji",
       "canonical": "斐濟",
-      "aliases": ["fiji"],
-      "variants": ["斐济"]
+      "aliases": ["fiji", "斐济"]
     },
     {
-      "id": "countries.0186",
+      "id": "solomon-islands",
       "canonical": "索羅門群島",
-      "synonyms": ["所羅門群島"],
-      "aliases": ["solomon islands"],
-      "variants": ["索罗门群岛", "所罗门群岛"]
+      "aliases": ["所羅門群島", "solomon islands", "索罗门群岛", "所罗门群岛"]
     },
     {
-      "id": "countries.0187",
+      "id": "vanuatu",
       "canonical": "萬那杜",
-      "synonyms": ["瓦努阿圖"],
-      "aliases": ["vanuatu"],
-      "variants": ["万那杜", "瓦努阿图"]
+      "aliases": ["瓦努阿圖", "vanuatu", "万那杜", "瓦努阿图"]
     },
     {
-      "id": "countries.0188",
+      "id": "samoa",
       "canonical": "薩摩亞",
-      "aliases": ["samoa"],
-      "variants": ["萨摩亚"]
+      "aliases": ["samoa", "萨摩亚"]
     },
     {
-      "id": "countries.0189",
+      "id": "tonga",
       "canonical": "東加",
-      "synonyms": ["湯加"],
-      "aliases": ["tonga"],
-      "variants": ["东加", "汤加"]
+      "aliases": ["湯加", "tonga", "东加", "汤加"]
     },
     {
-      "id": "countries.0190",
+      "id": "tuvalu",
       "canonical": "吐瓦魯",
-      "synonyms": ["圖瓦盧"],
-      "aliases": ["tuvalu"],
-      "variants": ["吐瓦鲁", "图瓦卢"]
+      "aliases": ["圖瓦盧", "tuvalu", "吐瓦鲁", "图瓦卢"]
     },
     {
-      "id": "countries.0191",
+      "id": "kiribati",
       "canonical": "吉里巴斯",
-      "synonyms": ["基里巴斯"],
-      "aliases": ["kiribati"]
+      "aliases": ["基里巴斯", "kiribati"]
     },
     {
-      "id": "countries.0192",
+      "id": "nauru",
       "canonical": "諾魯",
-      "synonyms": ["瑙魯"],
-      "aliases": ["nauru"],
-      "variants": ["诺鲁", "瑙鲁"]
+      "aliases": ["瑙魯", "nauru", "诺鲁", "瑙鲁"]
     },
     {
-      "id": "countries.0193",
+      "id": "marshall-islands",
       "canonical": "馬紹爾群島",
-      "aliases": ["marshall islands"],
-      "variants": ["马绍尔群岛"]
+      "aliases": ["marshall islands", "马绍尔群岛"]
     },
     {
-      "id": "countries.0194",
+      "id": "palau",
       "canonical": "帛琉",
-      "synonyms": ["帕勞"],
-      "aliases": ["palau"],
-      "variants": ["帕劳"]
+      "aliases": ["帕勞", "palau", "帕劳"]
     },
     {
-      "id": "countries.0195",
+      "id": "micronesia",
       "canonical": "密克羅尼西亞",
-      "aliases": ["micronesia"],
-      "variants": ["密克罗尼西亚"]
+      "aliases": ["micronesia", "密克罗尼西亚"]
     },
     {
-      "id": "countries.0196",
+      "id": "timor-leste",
       "canonical": "東帝汶",
-      "aliases": ["timor-leste", "east timor"],
-      "variants": ["东帝汶"]
+      "aliases": ["timor-leste", "east timor", "东帝汶"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "香港",
+      "text": "香港",
+      "decision": "REJECT",
       "reason": "特別行政區，不是國家"
     },
     {
-      "value": "澳門",
+      "text": "澳門",
+      "decision": "REJECT",
       "reason": "特別行政區，不是國家"
     },
     {
-      "value": "格陵蘭",
+      "text": "格陵蘭",
+      "decision": "REJECT",
       "reason": "丹麥自治領土"
     },
     {
-      "value": "波多黎各",
+      "text": "波多黎各",
+      "decision": "REJECT",
       "reason": "美國屬地"
     },
     {
-      "value": "關島",
+      "text": "關島",
+      "decision": "REJECT",
       "reason": "美國屬地"
     },
     {
-      "value": "剛果",
+      "text": "剛果",
+      "decision": "REJECT",
       "reason": "有兩個剛果，請寫完整名稱"
     },
     {
-      "value": "蘇聯",
+      "text": "蘇聯",
+      "decision": "REJECT",
       "reason": "已不存在"
     },
     {
-      "value": "南斯拉夫",
+      "text": "南斯拉夫",
+      "decision": "REJECT",
       "reason": "已不存在"
     },
     {
-      "value": "歐洲",
+      "text": "歐洲",
+      "decision": "REJECT",
       "reason": "洲名"
     },
     {
-      "value": "非洲",
+      "text": "非洲",
+      "decision": "REJECT",
       "reason": "洲名"
     },
     {
-      "value": "南極",
+      "text": "南極",
+      "decision": "REJECT",
       "reason": "不是國家"
     },
     {
-      "value": "夏威夷",
+      "text": "夏威夷",
+      "decision": "REJECT",
       "reason": "美國的州"
     }
-  ],
-  "banned": []
+  ]
 }

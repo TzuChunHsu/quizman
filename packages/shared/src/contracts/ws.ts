@@ -40,7 +40,17 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
-  env('PING', z.strictObject({ clientTime: z.number() })),
+  // probe: echo of a server nonce from QUEUE_STATUS, so the queue can time the round trip itself (ADR 0025)
+  env(
+    'PING',
+    z.strictObject({
+      clientTime: z.number(),
+      probe: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{8,32}$/)
+        .optional(),
+    }),
+  ),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageZ>;
 

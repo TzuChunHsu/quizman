@@ -1,309 +1,248 @@
 {
   "schemaVersion": 1,
-  "id": "human-organs",
-  "nameZhTW": "人體器官",
+  "categoryId": "human-organs",
+  "nameZh": "人體器官",
   "nameEn": "Human organs",
-  "boundaryZhTW": "人體的器官與主要身體構造（內臟、感覺器官、腺體、主要骨骼肌肉系統構造）；不含疾病名稱與細胞層級構造。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：國家教育研究院醫學名詞"
-    },
-    {
-      "text": "待查證：國中生物課本"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 人體的器官與主要身體構造（內臟、感覺器官、腺體、主要骨骼肌肉系統構造）；不含疾病名稱與細胞層級構造。 Sources to check: 待查證：國家教育研究院醫學名詞; 待查證：國中生物課本. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-human-organs",
+  "iconAssetId": "cs-icon-human-organs",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "human-organs.0001",
+      "id": "heart",
       "canonical": "心臟",
-      "synonyms": ["心"],
-      "aliases": ["heart"],
-      "variants": ["心脏"]
+      "aliases": ["心", "heart", "心脏"]
     },
     {
-      "id": "human-organs.0002",
+      "id": "lung",
       "canonical": "肺",
-      "synonyms": ["肺臟"],
-      "aliases": ["lung"],
-      "variants": ["肺脏"]
+      "aliases": ["肺臟", "lung", "肺脏"]
     },
     {
-      "id": "human-organs.0003",
+      "id": "liver",
       "canonical": "肝",
-      "synonyms": ["肝臟"],
-      "aliases": ["liver"],
-      "variants": ["肝脏"]
+      "aliases": ["肝臟", "liver", "肝脏"]
     },
     {
-      "id": "human-organs.0004",
+      "id": "stomach",
       "canonical": "胃",
       "aliases": ["stomach"]
     },
     {
-      "id": "human-organs.0005",
+      "id": "kidney",
       "canonical": "腎臟",
-      "synonyms": ["腎"],
-      "aliases": ["kidney"],
-      "variants": ["肾脏", "肾"]
+      "aliases": ["腎", "kidney", "肾脏", "肾"]
     },
     {
-      "id": "human-organs.0006",
+      "id": "spleen",
       "canonical": "脾臟",
-      "synonyms": ["脾"],
-      "aliases": ["spleen"],
-      "variants": ["脾脏"]
+      "aliases": ["脾", "spleen", "脾脏"]
     },
     {
-      "id": "human-organs.0007",
+      "id": "pancreas",
       "canonical": "胰臟",
-      "synonyms": ["胰"],
-      "aliases": ["pancreas"],
-      "variants": ["胰脏"]
+      "aliases": ["胰", "pancreas", "胰脏"]
     },
     {
-      "id": "human-organs.0008",
+      "id": "gallbladder",
       "canonical": "膽囊",
-      "aliases": ["gallbladder"],
-      "variants": ["胆囊"]
+      "aliases": ["gallbladder", "胆囊"]
     },
     {
-      "id": "human-organs.0009",
+      "id": "large-intestine",
       "canonical": "大腸",
-      "aliases": ["large intestine"],
-      "variants": ["大肠"]
+      "aliases": ["large intestine", "大肠"]
     },
     {
-      "id": "human-organs.0010",
+      "id": "small-intestine",
       "canonical": "小腸",
-      "aliases": ["small intestine"],
-      "variants": ["小肠"]
+      "aliases": ["small intestine", "小肠"]
     },
     {
-      "id": "human-organs.0011",
+      "id": "duodenum",
       "canonical": "十二指腸",
-      "aliases": ["duodenum"],
-      "variants": ["十二指肠"]
+      "aliases": ["duodenum", "十二指肠"]
     },
     {
-      "id": "human-organs.0012",
+      "id": "appendix",
       "canonical": "盲腸",
-      "synonyms": ["闌尾"],
-      "aliases": ["appendix"],
-      "variants": ["盲肠", "阑尾"]
+      "aliases": ["闌尾", "appendix", "盲肠", "阑尾"]
     },
     {
-      "id": "human-organs.0013",
+      "id": "rectum",
       "canonical": "直腸",
-      "aliases": ["rectum"],
-      "variants": ["直肠"]
+      "aliases": ["rectum", "直肠"]
     },
     {
-      "id": "human-organs.0014",
+      "id": "esophagus",
       "canonical": "食道",
       "aliases": ["esophagus"]
     },
     {
-      "id": "human-organs.0015",
+      "id": "bladder",
       "canonical": "膀胱",
       "aliases": ["bladder"]
     },
     {
-      "id": "human-organs.0016",
+      "id": "uterus",
       "canonical": "子宮",
-      "aliases": ["uterus"],
-      "variants": ["子宫"]
+      "aliases": ["uterus", "子宫"]
     },
     {
-      "id": "human-organs.0017",
+      "id": "ovary",
       "canonical": "卵巢",
       "aliases": ["ovary"]
     },
     {
-      "id": "human-organs.0018",
+      "id": "testis",
       "canonical": "睪丸",
-      "aliases": ["testis"],
-      "variants": ["睾丸"]
+      "aliases": ["testis", "睾丸"]
     },
     {
-      "id": "human-organs.0019",
+      "id": "prostate",
       "canonical": "攝護腺",
-      "synonyms": ["前列腺"],
-      "aliases": ["prostate"],
-      "variants": ["摄护腺"]
+      "aliases": ["前列腺", "prostate", "摄护腺"]
     },
     {
-      "id": "human-organs.0020",
+      "id": "brain",
       "canonical": "大腦",
-      "synonyms": ["腦"],
-      "aliases": ["brain"],
-      "variants": ["大脑", "脑"]
+      "aliases": ["腦", "brain", "大脑", "脑"]
     },
     {
-      "id": "human-organs.0021",
+      "id": "cerebellum",
       "canonical": "小腦",
-      "aliases": ["cerebellum"],
-      "variants": ["小脑"]
+      "aliases": ["cerebellum", "小脑"]
     },
     {
-      "id": "human-organs.0022",
+      "id": "spinal-cord",
       "canonical": "脊髓",
       "aliases": ["spinal cord"]
     },
     {
-      "id": "human-organs.0023",
+      "id": "eye",
       "canonical": "眼睛",
-      "synonyms": ["眼"],
-      "aliases": ["eye"]
+      "aliases": ["眼", "eye"]
     },
     {
-      "id": "human-organs.0024",
+      "id": "ear",
       "canonical": "耳朵",
-      "synonyms": ["耳"],
-      "aliases": ["ear"]
+      "aliases": ["耳", "ear"]
     },
     {
-      "id": "human-organs.0025",
+      "id": "nose",
       "canonical": "鼻子",
-      "synonyms": ["鼻"],
-      "aliases": ["nose"]
+      "aliases": ["鼻", "nose"]
     },
     {
-      "id": "human-organs.0026",
+      "id": "tongue",
       "canonical": "舌頭",
-      "synonyms": ["舌"],
-      "aliases": ["tongue"],
-      "variants": ["舌头"]
+      "aliases": ["舌", "tongue", "舌头"]
     },
     {
-      "id": "human-organs.0027",
+      "id": "skin",
       "canonical": "皮膚",
-      "aliases": ["skin"],
-      "variants": ["皮肤"]
+      "aliases": ["skin", "皮肤"]
     },
     {
-      "id": "human-organs.0028",
+      "id": "tooth",
       "canonical": "牙齒",
-      "synonyms": ["牙"],
-      "aliases": ["tooth"],
-      "variants": ["牙齿"]
+      "aliases": ["牙", "tooth", "牙齿"]
     },
     {
-      "id": "human-organs.0029",
+      "id": "thyroid",
       "canonical": "甲狀腺",
-      "aliases": ["thyroid"],
-      "variants": ["甲状腺"]
+      "aliases": ["thyroid", "甲状腺"]
     },
     {
-      "id": "human-organs.0030",
+      "id": "adrenal-gland",
       "canonical": "腎上腺",
-      "aliases": ["adrenal gland"],
-      "variants": ["肾上腺"]
+      "aliases": ["adrenal gland", "肾上腺"]
     },
     {
-      "id": "human-organs.0031",
+      "id": "pituitary-gland",
       "canonical": "腦下垂體",
-      "synonyms": ["垂體"],
-      "aliases": ["pituitary gland"],
-      "variants": ["脑下垂体", "垂体"]
+      "aliases": ["垂體", "pituitary gland", "脑下垂体", "垂体"]
     },
     {
-      "id": "human-organs.0032",
+      "id": "thymus",
       "canonical": "胸腺",
       "aliases": ["thymus"]
     },
     {
-      "id": "human-organs.0033",
+      "id": "tonsil",
       "canonical": "扁桃腺",
       "aliases": ["tonsil"]
     },
     {
-      "id": "human-organs.0034",
+      "id": "trachea",
       "canonical": "氣管",
-      "aliases": ["trachea"],
-      "variants": ["气管"]
+      "aliases": ["trachea", "气管"]
     },
     {
-      "id": "human-organs.0035",
+      "id": "bronchus",
       "canonical": "支氣管",
-      "aliases": ["bronchus"],
-      "variants": ["支气管"]
+      "aliases": ["bronchus", "支气管"]
     },
     {
-      "id": "human-organs.0036",
+      "id": "throat",
       "canonical": "喉嚨",
-      "synonyms": ["咽喉"],
-      "aliases": ["throat"],
-      "variants": ["喉咙"]
+      "aliases": ["咽喉", "throat", "喉咙"]
     },
     {
-      "id": "human-organs.0037",
+      "id": "vocal-cords",
       "canonical": "聲帶",
-      "aliases": ["vocal cords"],
-      "variants": ["声带"]
+      "aliases": ["vocal cords", "声带"]
     },
     {
-      "id": "human-organs.0038",
+      "id": "diaphragm",
       "canonical": "橫膈膜",
-      "aliases": ["diaphragm"],
-      "variants": ["横膈膜"]
+      "aliases": ["diaphragm", "横膈膜"]
     },
     {
-      "id": "human-organs.0039",
+      "id": "skeleton",
       "canonical": "骨骼",
-      "synonyms": ["骨頭"],
-      "aliases": ["skeleton", "bone"],
-      "variants": ["骨头"]
+      "aliases": ["骨頭", "skeleton", "bone", "骨头"]
     },
     {
-      "id": "human-organs.0040",
+      "id": "muscle",
       "canonical": "肌肉",
       "aliases": ["muscle"]
     },
     {
-      "id": "human-organs.0041",
+      "id": "blood-vessel",
       "canonical": "血管",
       "aliases": ["blood vessel"]
     },
     {
-      "id": "human-organs.0042",
+      "id": "lymph-node",
       "canonical": "淋巴結",
-      "aliases": ["lymph node"],
-      "variants": ["淋巴结"]
+      "aliases": ["lymph node", "淋巴结"]
     },
     {
-      "id": "human-organs.0043",
+      "id": "retina",
       "canonical": "視網膜",
-      "aliases": ["retina"],
-      "variants": ["视网膜"]
+      "aliases": ["retina", "视网膜"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "血液",
+      "text": "血液",
+      "decision": "REJECT",
       "reason": "組織，不是器官"
     },
     {
-      "value": "細胞",
+      "text": "細胞",
+      "decision": "REJECT",
       "reason": "不是器官"
     }
-  ],
-  "banned": []
+  ]
 }

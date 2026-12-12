@@ -1,0 +1,20 @@
+{
+  "note": "Rows the CMS creates once when they are missing. Never updated or deleted by setup; editors own them after that. Each is created as a draft, so nothing reaches the game until an editor approves it.",
+  "items": [
+    {
+      "collection": "ka_shop_items",
+      "item": {
+        "id": "frame-geo-neon-corgi",
+        "type": "frame",
+        "name": "幾何霓虹柯基",
+        "description": "破冰首儲包附贈的頭像框，不單獨販售。核准前請確認美術素材與授權（docs/ASSET_RIGHTS.md）。",
+        "rarity": "epic",
+        "currency": "gems",
+        "price": 300,
+        "asset_id": "frame-geo-neon-corgi",
+        "available_to": "2026-01-01T00:00:00Z",
+        "status": "draft"
+      }
+    }
+  ]
+}

@@ -1,451 +1,373 @@
 {
   "schemaVersion": 1,
-  "id": "flowers",
-  "nameZhTW": "花卉",
+  "categoryId": "flowers",
+  "nameZh": "花卉",
   "nameEn": "Flowers",
-  "boundaryZhTW": "以觀賞花朵聞名的植物通稱或常見品種名。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：農業部花卉產業資料"
-    },
-    {
-      "text": "待查證：教育部《重編國語辭典修訂本》"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 以觀賞花朵聞名的植物通稱或常見品種名。 Sources to check: 待查證：農業部花卉產業資料; 待查證：教育部《重編國語辭典修訂本》. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-flowers",
+  "iconAssetId": "cs-icon-flowers",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "flowers.0001",
+      "id": "rose",
       "canonical": "玫瑰",
-      "synonyms": ["玫瑰花"],
-      "aliases": ["rose"]
+      "aliases": ["玫瑰花", "rose"]
     },
     {
-      "id": "flowers.0002",
+      "id": "lily",
       "canonical": "百合",
-      "synonyms": ["百合花"],
-      "aliases": ["lily"]
+      "aliases": ["百合花", "lily"]
     },
     {
-      "id": "flowers.0003",
+      "id": "tulip",
       "canonical": "鬱金香",
-      "aliases": ["tulip"],
-      "variants": ["郁金香"]
+      "aliases": ["tulip", "郁金香"]
     },
     {
-      "id": "flowers.0004",
+      "id": "sunflower",
       "canonical": "向日葵",
-      "synonyms": ["太陽花"],
-      "aliases": ["sunflower"],
-      "variants": ["太阳花"]
+      "aliases": ["太陽花", "sunflower", "太阳花"]
     },
     {
-      "id": "flowers.0005",
+      "id": "carnation",
       "canonical": "康乃馨",
-      "synonyms": ["香石竹"],
-      "aliases": ["carnation"]
+      "aliases": ["香石竹", "carnation"]
     },
     {
-      "id": "flowers.0006",
+      "id": "chrysanthemum",
       "canonical": "菊花",
-      "synonyms": ["菊"],
-      "aliases": ["chrysanthemum"]
+      "aliases": ["菊", "chrysanthemum"]
     },
     {
-      "id": "flowers.0007",
+      "id": "plum-blossom",
       "canonical": "梅花",
       "aliases": ["plum blossom"]
     },
     {
-      "id": "flowers.0008",
+      "id": "cherry-blossom",
       "canonical": "櫻花",
-      "aliases": ["cherry blossom"],
-      "variants": ["樱花"]
+      "aliases": ["cherry blossom", "樱花"]
     },
     {
-      "id": "flowers.0009",
+      "id": "peach-blossom",
       "canonical": "桃花",
       "aliases": ["peach blossom"]
     },
     {
-      "id": "flowers.0010",
+      "id": "azalea",
       "canonical": "杜鵑花",
-      "synonyms": ["杜鵑"],
-      "aliases": ["azalea"],
-      "variants": ["杜鹃花", "杜鹃"]
+      "aliases": ["杜鵑", "azalea", "杜鹃花", "杜鹃"]
     },
     {
-      "id": "flowers.0011",
+      "id": "jasmine",
       "canonical": "茉莉花",
-      "synonyms": ["茉莉"],
-      "aliases": ["jasmine"]
+      "aliases": ["茉莉", "jasmine"]
     },
     {
-      "id": "flowers.0012",
+      "id": "osmanthus",
       "canonical": "桂花",
       "aliases": ["osmanthus"]
     },
     {
-      "id": "flowers.0013",
+      "id": "orchid",
       "canonical": "蘭花",
-      "synonyms": ["蘭"],
-      "aliases": ["orchid"],
-      "variants": ["兰花", "兰"]
+      "aliases": ["蘭", "orchid", "兰花", "兰"]
     },
     {
-      "id": "flowers.0014",
+      "id": "phalaenopsis",
       "canonical": "蝴蝶蘭",
-      "aliases": ["phalaenopsis"],
-      "variants": ["蝴蝶兰"]
+      "aliases": ["phalaenopsis", "蝴蝶兰"]
     },
     {
-      "id": "flowers.0015",
+      "id": "peony",
       "canonical": "牡丹",
       "aliases": ["peony"]
     },
     {
-      "id": "flowers.0016",
+      "id": "chinese-peony",
       "canonical": "芍藥",
-      "aliases": ["chinese peony"],
-      "variants": ["芍药"]
+      "aliases": ["chinese peony", "芍药"]
     },
     {
-      "id": "flowers.0017",
+      "id": "lotus",
       "canonical": "荷花",
-      "synonyms": ["蓮花"],
-      "aliases": ["lotus"],
-      "variants": ["莲花"]
+      "aliases": ["蓮花", "lotus", "莲花"]
     },
     {
-      "id": "flowers.0018",
+      "id": "water-lily",
       "canonical": "睡蓮",
-      "aliases": ["water lily"],
-      "variants": ["睡莲"]
+      "aliases": ["water lily", "睡莲"]
     },
     {
-      "id": "flowers.0019",
+      "id": "tung-blossom",
       "canonical": "油桐花",
-      "synonyms": ["桐花"],
-      "aliases": ["tung blossom"]
+      "aliases": ["桐花", "tung blossom"]
     },
     {
-      "id": "flowers.0020",
+      "id": "hydrangea",
       "canonical": "繡球花",
-      "synonyms": ["紫陽花"],
-      "aliases": ["hydrangea"],
-      "variants": ["绣球花", "紫阳花"]
+      "aliases": ["紫陽花", "hydrangea", "绣球花", "紫阳花"]
     },
     {
-      "id": "flowers.0021",
+      "id": "lavender",
       "canonical": "薰衣草",
       "aliases": ["lavender"]
     },
     {
-      "id": "flowers.0022",
+      "id": "baby-s-breath",
       "canonical": "滿天星",
-      "aliases": ["baby's breath"],
-      "variants": ["满天星"]
+      "aliases": ["baby's breath", "满天星"]
     },
     {
-      "id": "flowers.0023",
+      "id": "calla-lily",
       "canonical": "海芋",
       "aliases": ["calla lily"]
     },
     {
-      "id": "flowers.0024",
+      "id": "narcissus",
       "canonical": "水仙",
-      "synonyms": ["水仙花"],
-      "aliases": ["narcissus", "daffodil"]
+      "aliases": ["水仙花", "narcissus", "daffodil"]
     },
     {
-      "id": "flowers.0025",
+      "id": "hyacinth",
       "canonical": "風信子",
-      "aliases": ["hyacinth"],
-      "variants": ["风信子"]
+      "aliases": ["hyacinth", "风信子"]
     },
     {
-      "id": "flowers.0026",
+      "id": "iris",
       "canonical": "鳶尾花",
-      "synonyms": ["鳶尾"],
-      "aliases": ["iris"],
-      "variants": ["鸢尾花", "鸢尾"]
+      "aliases": ["鳶尾", "iris", "鸢尾花", "鸢尾"]
     },
     {
-      "id": "flowers.0027",
+      "id": "violet",
       "canonical": "紫羅蘭",
-      "aliases": ["violet"],
-      "variants": ["紫罗兰"]
+      "aliases": ["violet", "紫罗兰"]
     },
     {
-      "id": "flowers.0028",
+      "id": "pansy",
       "canonical": "三色堇",
       "aliases": ["pansy"]
     },
     {
-      "id": "flowers.0029",
+      "id": "daisy",
       "canonical": "雛菊",
-      "aliases": ["daisy"],
-      "variants": ["雏菊"]
+      "aliases": ["daisy", "雏菊"]
     },
     {
-      "id": "flowers.0030",
+      "id": "cosmos",
       "canonical": "波斯菊",
-      "synonyms": ["大波斯菊"],
-      "aliases": ["cosmos"]
+      "aliases": ["大波斯菊", "cosmos"]
     },
     {
-      "id": "flowers.0031",
+      "id": "dahlia",
       "canonical": "大理花",
       "aliases": ["dahlia"]
     },
     {
-      "id": "flowers.0032",
+      "id": "morning-glory",
       "canonical": "牽牛花",
-      "synonyms": ["喇叭花"],
-      "aliases": ["morning glory"],
-      "variants": ["牵牛花"]
+      "aliases": ["喇叭花", "morning glory", "牵牛花"]
     },
     {
-      "id": "flowers.0033",
+      "id": "hibiscus",
       "canonical": "扶桑花",
-      "synonyms": ["朱槿"],
-      "aliases": ["hibiscus"]
+      "aliases": ["朱槿", "hibiscus"]
     },
     {
-      "id": "flowers.0034",
+      "id": "bougainvillea",
       "canonical": "九重葛",
-      "synonyms": ["三角梅"],
-      "aliases": ["bougainvillea"]
+      "aliases": ["三角梅", "bougainvillea"]
     },
     {
-      "id": "flowers.0035",
+      "id": "night-blooming-cereus",
       "canonical": "曇花",
-      "aliases": ["night-blooming cereus"],
-      "variants": ["昙花"]
+      "aliases": ["night-blooming cereus", "昙花"]
     },
     {
-      "id": "flowers.0036",
+      "id": "dandelion",
       "canonical": "蒲公英",
       "aliases": ["dandelion"]
     },
     {
-      "id": "flowers.0037",
+      "id": "cyclamen",
       "canonical": "仙客來",
-      "aliases": ["cyclamen"],
-      "variants": ["仙客来"]
+      "aliases": ["cyclamen", "仙客来"]
     },
     {
-      "id": "flowers.0038",
+      "id": "poinsettia",
       "canonical": "聖誕紅",
-      "synonyms": ["一品紅"],
-      "aliases": ["poinsettia"],
-      "variants": ["圣诞红", "一品红"]
+      "aliases": ["一品紅", "poinsettia", "圣诞红", "一品红"]
     },
     {
-      "id": "flowers.0039",
+      "id": "marigold",
       "canonical": "金盞花",
-      "aliases": ["marigold"],
-      "variants": ["金盏花"]
+      "aliases": ["marigold", "金盏花"]
     },
     {
-      "id": "flowers.0040",
+      "id": "wanshouju",
       "canonical": "萬壽菊",
-      "variants": ["万寿菊"]
+      "aliases": ["万寿菊"]
     },
     {
-      "id": "flowers.0041",
+      "id": "balsam",
       "canonical": "鳳仙花",
-      "aliases": ["balsam"],
-      "variants": ["凤仙花"]
+      "aliases": ["balsam", "凤仙花"]
     },
     {
-      "id": "flowers.0042",
+      "id": "camellia",
       "canonical": "山茶花",
-      "synonyms": ["茶花"],
-      "aliases": ["camellia"]
+      "aliases": ["茶花", "camellia"]
     },
     {
-      "id": "flowers.0043",
+      "id": "gardenia",
       "canonical": "梔子花",
-      "synonyms": ["梔子"],
-      "aliases": ["gardenia"],
-      "variants": ["栀子花", "栀子"]
+      "aliases": ["梔子", "gardenia", "栀子花", "栀子"]
     },
     {
-      "id": "flowers.0044",
+      "id": "yelaixiang",
       "canonical": "夜來香",
-      "variants": ["夜来香"]
+      "aliases": ["夜来香"]
     },
     {
-      "id": "flowers.0045",
+      "id": "magnolia",
       "canonical": "玉蘭花",
-      "synonyms": ["白玉蘭"],
-      "aliases": ["magnolia"],
-      "variants": ["玉兰花", "白玉兰"]
+      "aliases": ["白玉蘭", "magnolia", "玉兰花", "白玉兰"]
     },
     {
-      "id": "flowers.0046",
+      "id": "kapok",
       "canonical": "木棉花",
-      "synonyms": ["木棉"],
-      "aliases": ["kapok"]
+      "aliases": ["木棉", "kapok"]
     },
     {
-      "id": "flowers.0047",
+      "id": "golden-shower",
       "canonical": "阿勃勒",
       "aliases": ["golden shower"]
     },
     {
-      "id": "flowers.0048",
+      "id": "flame-tree",
       "canonical": "鳳凰花",
-      "aliases": ["flame tree"],
-      "variants": ["凤凰花"]
+      "aliases": ["flame tree", "凤凰花"]
     },
     {
-      "id": "flowers.0049",
+      "id": "wisteria",
       "canonical": "紫藤",
       "aliases": ["wisteria"]
     },
     {
-      "id": "flowers.0050",
+      "id": "daylily",
       "canonical": "金針花",
-      "synonyms": ["萱草"],
-      "aliases": ["daylily"],
-      "variants": ["金针花"]
+      "aliases": ["萱草", "daylily", "金针花"]
     },
     {
-      "id": "flowers.0051",
+      "id": "poppy",
       "canonical": "罌粟花",
-      "synonyms": ["罌粟"],
-      "aliases": ["poppy"],
-      "variants": ["罂粟花", "罂粟"]
+      "aliases": ["罌粟", "poppy", "罂粟花", "罂粟"]
     },
     {
-      "id": "flowers.0052",
+      "id": "corn-poppy",
       "canonical": "虞美人",
       "aliases": ["corn poppy"]
     },
     {
-      "id": "flowers.0053",
+      "id": "dendrobium",
       "canonical": "石斛蘭",
-      "aliases": ["dendrobium"],
-      "variants": ["石斛兰"]
+      "aliases": ["dendrobium", "石斛兰"]
     },
     {
-      "id": "flowers.0054",
+      "id": "bird-of-paradise",
       "canonical": "天堂鳥",
-      "synonyms": ["鶴望蘭"],
-      "aliases": ["bird of paradise"],
-      "variants": ["天堂鸟", "鹤望兰"]
+      "aliases": ["鶴望蘭", "bird of paradise", "天堂鸟", "鹤望兰"]
     },
     {
-      "id": "flowers.0055",
+      "id": "gerbera",
       "canonical": "非洲菊",
-      "synonyms": ["太陽菊"],
-      "aliases": ["gerbera"],
-      "variants": ["太阳菊"]
+      "aliases": ["太陽菊", "gerbera", "太阳菊"]
     },
     {
-      "id": "flowers.0056",
+      "id": "forget-me-not",
       "canonical": "勿忘我",
       "aliases": ["forget-me-not"]
     },
     {
-      "id": "flowers.0057",
+      "id": "rapeseed-flower",
       "canonical": "油菜花",
       "aliases": ["rapeseed flower"]
     },
     {
-      "id": "flowers.0058",
+      "id": "buckwheat-flower",
       "canonical": "蕎麥花",
-      "aliases": ["buckwheat flower"],
-      "variants": ["荞麦花"]
+      "aliases": ["buckwheat flower", "荞麦花"]
     },
     {
-      "id": "flowers.0059",
+      "id": "ginger-lily",
       "canonical": "野薑花",
-      "aliases": ["ginger lily"],
-      "variants": ["野姜花"]
+      "aliases": ["ginger lily", "野姜花"]
     },
     {
-      "id": "flowers.0060",
+      "id": "pentas",
       "canonical": "繁星花",
       "aliases": ["pentas"]
     },
     {
-      "id": "flowers.0061",
+      "id": "periwinkle",
       "canonical": "長春花",
-      "aliases": ["periwinkle"],
-      "variants": ["长春花"]
+      "aliases": ["periwinkle", "长春花"]
     },
     {
-      "id": "flowers.0062",
+      "id": "dianthus",
       "canonical": "石竹",
       "aliases": ["dianthus"]
     },
     {
-      "id": "flowers.0063",
+      "id": "lisianthus",
       "canonical": "洋桔梗",
       "aliases": ["lisianthus"]
     },
     {
-      "id": "flowers.0064",
+      "id": "snapdragon",
       "canonical": "金魚草",
-      "aliases": ["snapdragon"],
-      "variants": ["金鱼草"]
+      "aliases": ["snapdragon", "金鱼草"]
     },
     {
-      "id": "flowers.0065",
+      "id": "gladiolus",
       "canonical": "劍蘭",
-      "aliases": ["gladiolus"],
-      "variants": ["剑兰"]
+      "aliases": ["gladiolus", "剑兰"]
     },
     {
-      "id": "flowers.0066",
+      "id": "foxglove",
       "canonical": "毛地黃",
-      "aliases": ["foxglove"],
-      "variants": ["毛地黄"]
+      "aliases": ["foxglove", "毛地黄"]
     },
     {
-      "id": "flowers.0067",
+      "id": "lily-of-the-valley",
       "canonical": "鈴蘭",
-      "aliases": ["lily of the valley"],
-      "variants": ["铃兰"]
+      "aliases": ["lily of the valley", "铃兰"]
     },
     {
-      "id": "flowers.0068",
+      "id": "cockscomb",
       "canonical": "雞冠花",
-      "aliases": ["cockscomb"],
-      "variants": ["鸡冠花"]
+      "aliases": ["cockscomb", "鸡冠花"]
     },
     {
-      "id": "flowers.0069",
+      "id": "globe-amaranth",
       "canonical": "千日紅",
-      "aliases": ["globe amaranth"],
-      "variants": ["千日红"]
+      "aliases": ["globe amaranth", "千日红"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "草",
+      "text": "草",
+      "decision": "REJECT",
       "reason": "不是花卉"
     }
-  ],
-  "banned": []
+  ]
 }

@@ -2,6 +2,8 @@
 
 Status: proposed, **decision required** · Date: 2026-12-10 · Plan refs: §03, T00-04, T05-07
 
+Update 2026-12-12: option 1 now exists as a config switch, off by default ([ADR 0025](0025-ranked-network-quality-limit.md)). The gate is still missed at 600 ms; the decision is whether and when to turn the limit on.
+
 ## Context
 
 `reports/simulation.md` (seed 20261209, 20,000 matches per cell; a model, not player data) compares equal-skill

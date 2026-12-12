@@ -1,400 +1,304 @@
 {
   "schemaVersion": 1,
-  "id": "us-states",
-  "nameZhTW": "美國州",
+  "categoryId": "us-states",
+  "nameZh": "美國州",
   "nameEn": "U.S. states",
-  "boundaryZhTW": "美國 50 州；華盛頓特區、波多黎各等不算州。可寫「州」字或常見簡稱（加州、德州）。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": {
-    "expectedTotal": 50,
-    "asOf": "2026-12"
-  },
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：美國在台協會或外交部美國州名中譯"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 美國 50 州；華盛頓特區、波多黎各等不算州。可寫「州」字或常見簡稱（加州、德州）。 Sources to check: 待查證：美國在台協會或外交部美國州名中譯. Closed set: 50 items as of 2026-12. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-us-states",
+  "iconAssetId": "cs-icon-us-states",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "us-states.0001",
+      "id": "alabama",
       "canonical": "阿拉巴馬",
-      "synonyms": ["阿拉巴馬州"],
-      "aliases": ["alabama"],
-      "variants": ["阿拉巴马", "阿拉巴马州"]
+      "aliases": ["阿拉巴馬州", "alabama", "阿拉巴马", "阿拉巴马州"]
     },
     {
-      "id": "us-states.0002",
+      "id": "alaska",
       "canonical": "阿拉斯加",
-      "synonyms": ["阿拉斯加州"],
-      "aliases": ["alaska"]
+      "aliases": ["阿拉斯加州", "alaska"]
     },
     {
-      "id": "us-states.0003",
+      "id": "arizona",
       "canonical": "亞利桑那",
-      "synonyms": ["亞利桑那州", "亞利桑納"],
-      "aliases": ["arizona"],
-      "variants": ["亚利桑那", "亚利桑那州", "亚利桑纳"]
+      "aliases": ["亞利桑那州", "亞利桑納", "arizona", "亚利桑那", "亚利桑那州", "亚利桑纳"]
     },
     {
-      "id": "us-states.0004",
+      "id": "arkansas",
       "canonical": "阿肯色",
-      "synonyms": ["阿肯色州"],
-      "aliases": ["arkansas"]
+      "aliases": ["阿肯色州", "arkansas"]
     },
     {
-      "id": "us-states.0005",
+      "id": "california",
       "canonical": "加利福尼亞",
-      "synonyms": ["加州", "加利福尼亞州"],
-      "aliases": ["california"],
-      "variants": ["加利福尼亚", "加利福尼亚州"]
+      "aliases": ["加州", "加利福尼亞州", "california", "加利福尼亚", "加利福尼亚州"]
     },
     {
-      "id": "us-states.0006",
+      "id": "colorado",
       "canonical": "科羅拉多",
-      "synonyms": ["科羅拉多州"],
-      "aliases": ["colorado"],
-      "variants": ["科罗拉多", "科罗拉多州"]
+      "aliases": ["科羅拉多州", "colorado", "科罗拉多", "科罗拉多州"]
     },
     {
-      "id": "us-states.0007",
+      "id": "connecticut",
       "canonical": "康乃狄克",
-      "synonyms": ["康乃狄克州", "康涅狄格"],
-      "aliases": ["connecticut"]
+      "aliases": ["康乃狄克州", "康涅狄格", "connecticut"]
     },
     {
-      "id": "us-states.0008",
+      "id": "delaware",
       "canonical": "德拉瓦",
-      "synonyms": ["德拉瓦州", "特拉華"],
-      "aliases": ["delaware"],
-      "variants": ["特拉华"]
+      "aliases": ["德拉瓦州", "特拉華", "delaware", "特拉华"]
     },
     {
-      "id": "us-states.0009",
+      "id": "florida",
       "canonical": "佛羅里達",
-      "synonyms": ["佛州", "佛羅里達州"],
-      "aliases": ["florida"],
-      "variants": ["佛罗里达", "佛罗里达州"]
+      "aliases": ["佛州", "佛羅里達州", "florida", "佛罗里达", "佛罗里达州"]
     },
     {
-      "id": "us-states.0010",
+      "id": "georgia",
       "canonical": "喬治亞",
-      "synonyms": ["喬治亞州", "佐治亞"],
-      "aliases": ["georgia"],
-      "variants": ["乔治亚", "格鲁吉亚", "乔治亚州", "格鲁吉亚州", "佐治亚"]
+      "aliases": ["喬治亞州", "佐治亞", "georgia", "乔治亚", "格鲁吉亚", "乔治亚州", "格鲁吉亚州", "佐治亚"]
     },
     {
-      "id": "us-states.0011",
+      "id": "hawaii",
       "canonical": "夏威夷",
-      "synonyms": ["夏威夷州"],
-      "aliases": ["hawaii"]
+      "aliases": ["夏威夷州", "hawaii"]
     },
     {
-      "id": "us-states.0012",
+      "id": "idaho",
       "canonical": "愛達荷",
-      "synonyms": ["愛達荷州"],
-      "aliases": ["idaho"],
-      "variants": ["爱达荷", "爱达荷州"]
+      "aliases": ["愛達荷州", "idaho", "爱达荷", "爱达荷州"]
     },
     {
-      "id": "us-states.0013",
+      "id": "illinois",
       "canonical": "伊利諾",
-      "synonyms": ["伊利諾州", "伊利諾伊"],
-      "aliases": ["illinois"],
-      "variants": ["伊利诺", "伊利诺州", "伊利诺伊"]
+      "aliases": ["伊利諾州", "伊利諾伊", "illinois", "伊利诺", "伊利诺州", "伊利诺伊"]
     },
     {
-      "id": "us-states.0014",
+      "id": "indiana",
       "canonical": "印第安納",
-      "synonyms": ["印第安納州"],
-      "aliases": ["indiana"],
-      "variants": ["印第安纳", "印第安纳州"]
+      "aliases": ["印第安納州", "indiana", "印第安纳", "印第安纳州"]
     },
     {
-      "id": "us-states.0015",
+      "id": "iowa",
       "canonical": "愛荷華",
-      "synonyms": ["愛荷華州", "艾奧瓦"],
-      "aliases": ["iowa"],
-      "variants": ["爱荷华", "爱荷华州", "艾奥瓦"]
+      "aliases": ["愛荷華州", "艾奧瓦", "iowa", "爱荷华", "爱荷华州", "艾奥瓦"]
     },
     {
-      "id": "us-states.0016",
+      "id": "kansas",
       "canonical": "堪薩斯",
-      "synonyms": ["堪薩斯州"],
-      "aliases": ["kansas"],
-      "variants": ["堪萨斯", "堪萨斯州"]
+      "aliases": ["堪薩斯州", "kansas", "堪萨斯", "堪萨斯州"]
     },
     {
-      "id": "us-states.0017",
+      "id": "kentucky",
       "canonical": "肯塔基",
-      "synonyms": ["肯塔基州"],
-      "aliases": ["kentucky"]
+      "aliases": ["肯塔基州", "kentucky"]
     },
     {
-      "id": "us-states.0018",
+      "id": "louisiana",
       "canonical": "路易斯安那",
-      "synonyms": ["路易斯安那州", "路易斯安納"],
-      "aliases": ["louisiana"],
-      "variants": ["路易斯安纳"]
+      "aliases": ["路易斯安那州", "路易斯安納", "louisiana", "路易斯安纳"]
     },
     {
-      "id": "us-states.0019",
+      "id": "maine",
       "canonical": "緬因",
-      "synonyms": ["緬因州"],
-      "aliases": ["maine"],
-      "variants": ["缅因", "缅因州"]
+      "aliases": ["緬因州", "maine", "缅因", "缅因州"]
     },
     {
-      "id": "us-states.0020",
+      "id": "maryland",
       "canonical": "馬里蘭",
-      "synonyms": ["馬里蘭州"],
-      "aliases": ["maryland"],
-      "variants": ["马里兰", "马里兰州"]
+      "aliases": ["馬里蘭州", "maryland", "马里兰", "马里兰州"]
     },
     {
-      "id": "us-states.0021",
+      "id": "massachusetts",
       "canonical": "麻薩諸塞",
-      "synonyms": ["麻州", "麻薩諸塞州", "馬薩諸塞"],
-      "aliases": ["massachusetts"],
-      "variants": ["麻萨诸塞", "麻萨诸塞州", "马萨诸塞"]
+      "aliases": ["麻州", "麻薩諸塞州", "馬薩諸塞", "massachusetts", "麻萨诸塞", "麻萨诸塞州", "马萨诸塞"]
     },
     {
-      "id": "us-states.0022",
+      "id": "michigan",
       "canonical": "密西根",
-      "synonyms": ["密西根州", "密歇根"],
-      "aliases": ["michigan"]
+      "aliases": ["密西根州", "密歇根", "michigan"]
     },
     {
-      "id": "us-states.0023",
+      "id": "minnesota",
       "canonical": "明尼蘇達",
-      "synonyms": ["明尼蘇達州"],
-      "aliases": ["minnesota"],
-      "variants": ["明尼苏达", "明尼苏达州"]
+      "aliases": ["明尼蘇達州", "minnesota", "明尼苏达", "明尼苏达州"]
     },
     {
-      "id": "us-states.0024",
+      "id": "mississippi",
       "canonical": "密西西比",
-      "synonyms": ["密西西比州"],
-      "aliases": ["mississippi"]
+      "aliases": ["密西西比州", "mississippi"]
     },
     {
-      "id": "us-states.0025",
+      "id": "missouri",
       "canonical": "密蘇里",
-      "synonyms": ["密蘇里州"],
-      "aliases": ["missouri"],
-      "variants": ["密苏里", "密苏里州"]
+      "aliases": ["密蘇里州", "missouri", "密苏里", "密苏里州"]
     },
     {
-      "id": "us-states.0026",
+      "id": "montana",
       "canonical": "蒙大拿",
-      "synonyms": ["蒙大拿州"],
-      "aliases": ["montana"]
+      "aliases": ["蒙大拿州", "montana"]
     },
     {
-      "id": "us-states.0027",
+      "id": "nebraska",
       "canonical": "內布拉斯加",
-      "synonyms": ["內布拉斯加州"],
-      "aliases": ["nebraska"],
-      "variants": ["内布拉斯加", "内布拉斯加州"]
+      "aliases": ["內布拉斯加州", "nebraska", "内布拉斯加", "内布拉斯加州"]
     },
     {
-      "id": "us-states.0028",
+      "id": "nevada",
       "canonical": "內華達",
-      "synonyms": ["內華達州"],
-      "aliases": ["nevada"],
-      "variants": ["内华达", "内华达州"]
+      "aliases": ["內華達州", "nevada", "内华达", "内华达州"]
     },
     {
-      "id": "us-states.0029",
+      "id": "new-hampshire",
       "canonical": "新罕布夏",
-      "synonyms": ["新罕布夏州", "新罕布什爾"],
-      "aliases": ["new hampshire"],
-      "variants": ["新罕布什尔"]
+      "aliases": ["新罕布夏州", "新罕布什爾", "new hampshire", "新罕布什尔"]
     },
     {
-      "id": "us-states.0030",
+      "id": "new-jersey",
       "canonical": "紐澤西",
-      "synonyms": ["紐澤西州", "新澤西"],
-      "aliases": ["new jersey"],
-      "variants": ["纽泽西", "纽泽西州", "新泽西"]
+      "aliases": ["紐澤西州", "新澤西", "new jersey", "纽泽西", "纽泽西州", "新泽西"]
     },
     {
-      "id": "us-states.0031",
+      "id": "new-mexico",
       "canonical": "新墨西哥",
-      "synonyms": ["新墨西哥州"],
-      "aliases": ["new mexico"]
+      "aliases": ["新墨西哥州", "new mexico"]
     },
     {
-      "id": "us-states.0032",
+      "id": "new-york",
       "canonical": "紐約",
-      "synonyms": ["紐約州"],
-      "aliases": ["new york"],
-      "variants": ["纽约", "纽约州"]
+      "aliases": ["紐約州", "new york", "纽约", "纽约州"]
     },
     {
-      "id": "us-states.0033",
+      "id": "north-carolina",
       "canonical": "北卡羅來納",
-      "synonyms": ["北卡", "北卡羅來納州", "北卡羅萊納"],
-      "aliases": ["north carolina"],
-      "variants": ["北卡罗来纳", "北卡罗来纳州", "北卡罗莱纳"]
+      "aliases": ["北卡", "北卡羅來納州", "北卡羅萊納", "north carolina", "北卡罗来纳", "北卡罗来纳州", "北卡罗莱纳"]
     },
     {
-      "id": "us-states.0034",
+      "id": "north-dakota",
       "canonical": "北達科他",
-      "synonyms": ["北達科他州", "北達科塔"],
-      "aliases": ["north dakota"],
-      "variants": ["北达科他", "北达科他州", "北达科塔"]
+      "aliases": ["北達科他州", "北達科塔", "north dakota", "北达科他", "北达科他州", "北达科塔"]
     },
     {
-      "id": "us-states.0035",
+      "id": "ohio",
       "canonical": "俄亥俄",
-      "synonyms": ["俄亥俄州"],
-      "aliases": ["ohio"]
+      "aliases": ["俄亥俄州", "ohio"]
     },
     {
-      "id": "us-states.0036",
+      "id": "oklahoma",
       "canonical": "奧克拉荷馬",
-      "synonyms": ["奧克拉荷馬州", "俄克拉何馬"],
-      "aliases": ["oklahoma"],
-      "variants": ["奥克拉荷马", "奥克拉荷马州", "俄克拉何马"]
+      "aliases": ["奧克拉荷馬州", "俄克拉何馬", "oklahoma", "奥克拉荷马", "奥克拉荷马州", "俄克拉何马"]
     },
     {
-      "id": "us-states.0037",
+      "id": "oregon",
       "canonical": "奧勒岡",
-      "synonyms": ["奧勒岡州", "俄勒岡"],
-      "aliases": ["oregon"],
-      "variants": ["奥勒冈", "奥勒冈州", "俄勒冈"]
+      "aliases": ["奧勒岡州", "俄勒岡", "oregon", "奥勒冈", "奥勒冈州", "俄勒冈"]
     },
     {
-      "id": "us-states.0038",
+      "id": "pennsylvania",
       "canonical": "賓夕法尼亞",
-      "synonyms": ["賓州", "賓夕法尼亞州"],
-      "aliases": ["pennsylvania"],
-      "variants": ["宾夕法尼亚", "宾州", "宾夕法尼亚州"]
+      "aliases": ["賓州", "賓夕法尼亞州", "pennsylvania", "宾夕法尼亚", "宾州", "宾夕法尼亚州"]
     },
     {
-      "id": "us-states.0039",
+      "id": "rhode-island",
       "canonical": "羅德島",
-      "synonyms": ["羅德島州", "羅得島"],
-      "aliases": ["rhode island"],
-      "variants": ["罗德岛", "罗德岛州", "罗得岛"]
+      "aliases": ["羅德島州", "羅得島", "rhode island", "罗德岛", "罗德岛州", "罗得岛"]
     },
     {
-      "id": "us-states.0040",
+      "id": "south-carolina",
       "canonical": "南卡羅來納",
-      "synonyms": ["南卡", "南卡羅來納州", "南卡羅萊納"],
-      "aliases": ["south carolina"],
-      "variants": ["南卡罗来纳", "南卡罗来纳州", "南卡罗莱纳"]
+      "aliases": ["南卡", "南卡羅來納州", "南卡羅萊納", "south carolina", "南卡罗来纳", "南卡罗来纳州", "南卡罗莱纳"]
     },
     {
-      "id": "us-states.0041",
+      "id": "south-dakota",
       "canonical": "南達科他",
-      "synonyms": ["南達科他州", "南達科塔"],
-      "aliases": ["south dakota"],
-      "variants": ["南达科他", "南达科他州", "南达科塔"]
+      "aliases": ["南達科他州", "南達科塔", "south dakota", "南达科他", "南达科他州", "南达科塔"]
     },
     {
-      "id": "us-states.0042",
+      "id": "tennessee",
       "canonical": "田納西",
-      "synonyms": ["田納西州"],
-      "aliases": ["tennessee"],
-      "variants": ["田纳西", "田纳西州"]
+      "aliases": ["田納西州", "tennessee", "田纳西", "田纳西州"]
     },
     {
-      "id": "us-states.0043",
+      "id": "texas",
       "canonical": "德克薩斯",
-      "synonyms": ["德州", "德克薩斯州", "得克薩斯"],
-      "aliases": ["texas"],
-      "variants": ["德克萨斯", "德克萨斯州", "得克萨斯"]
+      "aliases": ["德州", "德克薩斯州", "得克薩斯", "texas", "德克萨斯", "德克萨斯州", "得克萨斯"]
     },
     {
-      "id": "us-states.0044",
+      "id": "utah",
       "canonical": "猶他",
-      "synonyms": ["猶他州"],
-      "aliases": ["utah"],
-      "variants": ["犹他", "犹他州"]
+      "aliases": ["猶他州", "utah", "犹他", "犹他州"]
     },
     {
-      "id": "us-states.0045",
+      "id": "vermont",
       "canonical": "佛蒙特",
-      "synonyms": ["佛蒙特州"],
-      "aliases": ["vermont"]
+      "aliases": ["佛蒙特州", "vermont"]
     },
     {
-      "id": "us-states.0046",
+      "id": "virginia",
       "canonical": "維吉尼亞",
-      "synonyms": ["維吉尼亞州", "弗吉尼亞"],
-      "aliases": ["virginia"],
-      "variants": ["维吉尼亚", "维吉尼亚州", "弗吉尼亚"]
+      "aliases": ["維吉尼亞州", "弗吉尼亞", "virginia", "维吉尼亚", "维吉尼亚州", "弗吉尼亚"]
     },
     {
-      "id": "us-states.0047",
+      "id": "washington-state",
       "canonical": "華盛頓州",
-      "aliases": ["washington state"],
-      "variants": ["华盛顿州"],
+      "aliases": ["washington state", "华盛顿州"],
       "note": "「華盛頓」可能指首都，請寫華盛頓州"
     },
     {
-      "id": "us-states.0048",
+      "id": "west-virginia",
       "canonical": "西維吉尼亞",
-      "synonyms": ["西維吉尼亞州", "西弗吉尼亞"],
-      "aliases": ["west virginia"],
-      "variants": ["西维吉尼亚", "西维吉尼亚州", "西弗吉尼亚"]
+      "aliases": ["西維吉尼亞州", "西弗吉尼亞", "west virginia", "西维吉尼亚", "西维吉尼亚州", "西弗吉尼亚"]
     },
     {
-      "id": "us-states.0049",
+      "id": "wisconsin",
       "canonical": "威斯康辛",
-      "synonyms": ["威斯康辛州", "威斯康星"],
-      "aliases": ["wisconsin"]
+      "aliases": ["威斯康辛州", "威斯康星", "wisconsin"]
     },
     {
-      "id": "us-states.0050",
+      "id": "wyoming",
       "canonical": "懷俄明",
-      "synonyms": ["懷俄明州"],
-      "aliases": ["wyoming"],
-      "variants": ["怀俄明", "怀俄明州"]
+      "aliases": ["懷俄明州", "wyoming", "怀俄明", "怀俄明州"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "華盛頓",
+      "text": "華盛頓",
+      "decision": "REJECT",
       "reason": "可能指首都華盛頓特區，請寫華盛頓州"
     },
     {
-      "value": "華盛頓特區",
+      "text": "華盛頓特區",
+      "decision": "REJECT",
       "reason": "首都特區，不是州"
     },
     {
-      "value": "波多黎各",
+      "text": "波多黎各",
+      "decision": "REJECT",
       "reason": "屬地，不是州"
     },
     {
-      "value": "關島",
+      "text": "關島",
+      "decision": "REJECT",
       "reason": "屬地，不是州"
     },
     {
-      "value": "洛杉磯",
+      "text": "洛杉磯",
+      "decision": "REJECT",
       "reason": "城市，不是州"
     },
     {
-      "value": "舊金山",
+      "text": "舊金山",
+      "decision": "REJECT",
       "reason": "城市，不是州"
     }
-  ],
-  "banned": []
+  ]
 }

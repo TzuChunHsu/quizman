@@ -21,3 +21,22 @@ export function supportMailUrl(appVersion: string, publicAlias: string | null): 
   ].join('\n');
   return `mailto:${STUDIO_CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+
+/**
+ * Privacy policy and terms of service pages (store requirement: the privacy policy is reachable inside the app). The
+ * texts are the Owner's; a build without an address shows no row. Only an https address with a host is accepted.
+ */
+export function legalLinks(privacy: string, terms: string): { label: string; url: string }[] {
+  const ok = (u: string) => {
+    try {
+      const url = new URL(u);
+      return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  };
+  return [
+    { label: '隱私權政策', url: privacy.trim() },
+    { label: '服務條款', url: terms.trim() },
+  ].filter((l) => ok(l.url));
+}

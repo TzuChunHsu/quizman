@@ -4,7 +4,7 @@
  * each other's current window. Oldest ticket is served first; ties broken by smallest rating gap then join order.
  * After promptAfterMs a waiting player gets a QUEUE_STATUS prompt (e.g. suggest the other answer mode / a room).
  */
-import { searchRange, type MatchmakingRules } from '@ka/game-engine';
+import { medianRtt, networkVerdict, searchRange, type MatchmakingRules } from '@ka/game-engine';
 
 export interface QueueTicket {
   userId: string;
@@ -16,7 +16,29 @@ export interface QueueTicket {
   sessionId: string;
   joinedAt: number;
   prompted: boolean;
+  /** Recent round trips the queue measured itself (newest last, at most RTT_SAMPLES); never a client-reported value. */
+  rttMs?: number[];
+  /** The player was told once that their network is over the ranked limit. */
+  slowNotified?: boolean;
 }
+
+export const RTT_SAMPLES = 3;
+
+/** Record one measured round trip on a ticket, keeping the newest RTT_SAMPLES. */
+export function recordRtt(s: QueueState, lockId: string, rttMs: number): QueueState {
+  return {
+    ...s,
+    tickets: s.tickets.map((t) =>
+      t.lockId === lockId
+        ? { ...t, rttMs: [...(t.rttMs ?? []), Math.max(0, Math.round(rttMs))].slice(-RTT_SAMPLES) }
+        : t,
+    ),
+  };
+}
+
+/** True while the ticket still needs more round-trip samples (the limit is on and fewer than RTT_SAMPLES exist). */
+export const needsRttSample = (rules: MatchmakingRules, t: Pick<QueueTicket, 'rttMs'>) =>
+  rules.maxRttMs > 0 && (t.rttMs?.length ?? 0) < RTT_SAMPLES;
 
 export interface QueueState {
   answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
@@ -151,9 +173,18 @@ export function matchTick(
   rules: MatchmakingRules,
   s: QueueState,
   now: number,
-): { state: QueueState; pairs: Pairing[]; prompts: { userId: string; waitedMs: number; range: number }[] } {
-  const pool = [...s.tickets].sort((x, y) => x.joinedAt - y.joinedAt);
+): {
+  state: QueueState;
+  pairs: Pairing[];
+  prompts: { userId: string; waitedMs: number; range: number }[];
+  slow: { userId: string; rttMs: number; limitMs: number }[];
+} {
+  // Network-quality limit (ADR 0025): off by default; when on, only measured tickets within the limit can pair.
+  const pool = [...s.tickets]
+    .filter((t) => networkVerdict(rules, t.rttMs) === 'ok')
+    .sort((x, y) => x.joinedAt - y.joinedAt);
   const { pairs, used } = findPairs(rules, pool, s.lastOpponent, now);
+  const slow: { userId: string; rttMs: number; limitMs: number }[] = [];
   const lastOpponent = { ...s.lastOpponent };
   rememberPairs(
     lastOpponent,
@@ -164,13 +195,19 @@ export function matchTick(
     .filter((t) => !used.has(t.userId))
     .map((t) => {
       const waited = now - t.joinedAt;
-      if (!t.prompted && waited >= rules.promptAfterMs) {
-        prompts.push({ userId: t.userId, waitedMs: waited, range: searchRange(rules, waited) });
-        return { ...t, prompted: true };
+      const verdict = networkVerdict(rules, t.rttMs);
+      if (verdict === 'slow' && !t.slowNotified) {
+        slow.push({ userId: t.userId, rttMs: medianRtt(t.rttMs)!, limitMs: rules.maxRttMs });
+        return { ...t, slowNotified: true };
       }
-      return t;
+      const current = verdict === 'ok' && t.slowNotified ? { ...t, slowNotified: false } : t;
+      if (!current.prompted && waited >= rules.promptAfterMs) {
+        prompts.push({ userId: t.userId, waitedMs: waited, range: searchRange(rules, waited) });
+        return { ...current, prompted: true };
+      }
+      return current;
     });
-  return { state: { ...s, tickets, lastOpponent }, pairs, prompts };
+  return { state: { ...s, tickets, lastOpponent }, pairs, prompts, slow };
 }
 
 /** Next instant the queue should be re-evaluated (window widening / prompt). */

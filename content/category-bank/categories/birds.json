@@ -1,437 +1,353 @@
 {
   "schemaVersion": 1,
-  "id": "birds",
-  "nameZhTW": "鳥類",
+  "categoryId": "birds",
+  "nameZh": "鳥類",
   "nameEn": "Birds",
-  "boundaryZhTW": "真實存在的鳥類（通稱或常見物種名）；不含神話鳥類。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：中華民國野鳥學會台灣鳥類名錄"
-    },
-    {
-      "text": "待查證：農業部林業及自然保育署資料"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 真實存在的鳥類（通稱或常見物種名）；不含神話鳥類。 Sources to check: 待查證：中華民國野鳥學會台灣鳥類名錄; 待查證：農業部林業及自然保育署資料. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-birds",
+  "iconAssetId": "cs-icon-birds",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "birds.0001",
+      "id": "sparrow",
       "canonical": "麻雀",
       "aliases": ["sparrow"]
     },
     {
-      "id": "birds.0002",
+      "id": "pigeon",
       "canonical": "鴿子",
-      "synonyms": ["鴿"],
-      "aliases": ["pigeon"],
-      "variants": ["鸽子", "鸽"]
+      "aliases": ["鴿", "pigeon", "鸽子", "鸽"]
     },
     {
-      "id": "birds.0003",
+      "id": "crow",
       "canonical": "烏鴉",
-      "aliases": ["crow"],
-      "variants": ["乌鸦"]
+      "aliases": ["crow", "乌鸦"]
     },
     {
-      "id": "birds.0004",
+      "id": "magpie",
       "canonical": "喜鵲",
-      "aliases": ["magpie"],
-      "variants": ["喜鹊"]
+      "aliases": ["magpie", "喜鹊"]
     },
     {
-      "id": "birds.0005",
+      "id": "parrot",
       "canonical": "鸚鵡",
-      "aliases": ["parrot"],
-      "variants": ["鹦鹉"]
+      "aliases": ["parrot", "鹦鹉"]
     },
     {
-      "id": "birds.0006",
+      "id": "budgerigar",
       "canonical": "虎皮鸚鵡",
-      "aliases": ["budgerigar"],
-      "variants": ["虎皮鹦鹉"]
+      "aliases": ["budgerigar", "虎皮鹦鹉"]
     },
     {
-      "id": "birds.0007",
+      "id": "macaw",
       "canonical": "金剛鸚鵡",
-      "aliases": ["macaw"],
-      "variants": ["金刚鹦鹉"]
+      "aliases": ["macaw", "金刚鹦鹉"]
     },
     {
-      "id": "birds.0008",
+      "id": "owl",
       "canonical": "貓頭鷹",
-      "synonyms": ["鴞"],
-      "aliases": ["owl"],
-      "variants": ["猫头鹰", "鸮"]
+      "aliases": ["鴞", "owl", "猫头鹰", "鸮"]
     },
     {
-      "id": "birds.0009",
+      "id": "woodpecker",
       "canonical": "啄木鳥",
-      "aliases": ["woodpecker"],
-      "variants": ["啄木鸟"]
+      "aliases": ["woodpecker", "啄木鸟"]
     },
     {
-      "id": "birds.0010",
+      "id": "peacock",
       "canonical": "孔雀",
       "aliases": ["peacock"]
     },
     {
-      "id": "birds.0011",
+      "id": "swan",
       "canonical": "天鵝",
-      "aliases": ["swan"],
-      "variants": ["天鹅"]
+      "aliases": ["swan", "天鹅"]
     },
     {
-      "id": "birds.0012",
+      "id": "ostrich",
       "canonical": "鴕鳥",
-      "aliases": ["ostrich"],
-      "variants": ["鸵鸟"]
+      "aliases": ["ostrich", "鸵鸟"]
     },
     {
-      "id": "birds.0013",
+      "id": "emu",
       "canonical": "鴯鶓",
-      "aliases": ["emu"],
-      "variants": ["鸸鹋"]
+      "aliases": ["emu", "鸸鹋"]
     },
     {
-      "id": "birds.0014",
+      "id": "kiwi-bird",
       "canonical": "奇異鳥",
-      "synonyms": ["鷸鴕"],
-      "aliases": ["kiwi bird"],
-      "variants": ["奇异鸟", "鹬鸵"]
+      "aliases": ["鷸鴕", "kiwi bird", "奇异鸟", "鹬鸵"]
     },
     {
-      "id": "birds.0015",
+      "id": "flamingo",
       "canonical": "火鶴",
-      "synonyms": ["紅鶴", "火烈鳥"],
-      "aliases": ["flamingo"],
-      "variants": ["火鹤", "红鹤", "火烈鸟"]
+      "aliases": ["紅鶴", "火烈鳥", "flamingo", "火鹤", "红鹤", "火烈鸟"]
     },
     {
-      "id": "birds.0016",
+      "id": "egret",
       "canonical": "白鷺鷥",
-      "synonyms": ["白鷺"],
-      "aliases": ["egret"],
-      "variants": ["白鹭鸶", "白鹭"]
+      "aliases": ["白鷺", "egret", "白鹭鸶", "白鹭"]
     },
     {
-      "id": "birds.0017",
+      "id": "heron",
       "canonical": "蒼鷺",
-      "aliases": ["heron"],
-      "variants": ["苍鹭"]
+      "aliases": ["heron", "苍鹭"]
     },
     {
-      "id": "birds.0018",
+      "id": "swallow",
       "canonical": "燕子",
-      "synonyms": ["燕"],
-      "aliases": ["swallow"]
+      "aliases": ["燕", "swallow"]
     },
     {
-      "id": "birds.0019",
+      "id": "seagull",
       "canonical": "海鷗",
-      "aliases": ["seagull"],
-      "variants": ["海鸥"]
+      "aliases": ["seagull", "海鸥"]
     },
     {
-      "id": "birds.0020",
+      "id": "albatross",
       "canonical": "信天翁",
       "aliases": ["albatross"]
     },
     {
-      "id": "birds.0021",
+      "id": "pelican",
       "canonical": "鵜鶘",
-      "aliases": ["pelican"],
-      "variants": ["鹈鹕"]
+      "aliases": ["pelican", "鹈鹕"]
     },
     {
-      "id": "birds.0022",
+      "id": "cormorant",
       "canonical": "鸕鶿",
-      "aliases": ["cormorant"],
-      "variants": ["鸬鹚"]
+      "aliases": ["cormorant", "鸬鹚"]
     },
     {
-      "id": "birds.0023",
+      "id": "penguin",
       "canonical": "企鵝",
-      "aliases": ["penguin"],
-      "variants": ["企鹅"]
+      "aliases": ["penguin", "企鹅"]
     },
     {
-      "id": "birds.0024",
+      "id": "eagle",
       "canonical": "老鷹",
-      "synonyms": ["鷹"],
-      "aliases": ["eagle"],
-      "variants": ["老鹰", "鹰"]
+      "aliases": ["鷹", "eagle", "老鹰", "鹰"]
     },
     {
-      "id": "birds.0025",
+      "id": "bald-eagle",
       "canonical": "禿鷹",
-      "synonyms": ["白頭海鵰"],
-      "aliases": ["bald eagle"],
-      "variants": ["秃鹰", "白头海雕"]
+      "aliases": ["白頭海鵰", "bald eagle", "秃鹰", "白头海雕"]
     },
     {
-      "id": "birds.0026",
+      "id": "vulture",
       "canonical": "禿鷲",
-      "aliases": ["vulture"],
-      "variants": ["秃鹫"]
+      "aliases": ["vulture", "秃鹫"]
     },
     {
-      "id": "birds.0027",
+      "id": "falcon",
       "canonical": "隼",
-      "synonyms": ["遊隼"],
-      "aliases": ["falcon"],
-      "variants": ["游隼"]
+      "aliases": ["遊隼", "falcon", "游隼"]
     },
     {
-      "id": "birds.0028",
+      "id": "crane",
       "canonical": "鶴",
-      "aliases": ["crane"],
-      "variants": ["鹤"]
+      "aliases": ["crane", "鹤"]
     },
     {
-      "id": "birds.0029",
+      "id": "red-crowned-crane",
       "canonical": "丹頂鶴",
-      "aliases": ["red-crowned crane"],
-      "variants": ["丹顶鹤"]
+      "aliases": ["red-crowned crane", "丹顶鹤"]
     },
     {
-      "id": "birds.0030",
+      "id": "taiwanlanque",
       "canonical": "台灣藍鵲",
-      "synonyms": ["藍鵲"],
-      "variants": ["台湾蓝鹊", "蓝鹊"]
+      "aliases": ["藍鵲", "台湾蓝鹊", "蓝鹊"]
     },
     {
-      "id": "birds.0031",
+      "id": "heimianpilu",
       "canonical": "黑面琵鷺",
-      "variants": ["黑面琵鹭"]
+      "aliases": ["黑面琵鹭"]
     },
     {
-      "id": "birds.0032",
+      "id": "mikado-pheasant",
       "canonical": "帝雉",
-      "synonyms": ["黑長尾雉"],
-      "aliases": ["mikado pheasant"],
-      "variants": ["黑长尾雉"]
+      "aliases": ["黑長尾雉", "mikado pheasant", "黑长尾雉"]
     },
     {
-      "id": "birds.0033",
+      "id": "swinhoe-s-pheasant",
       "canonical": "藍腹鷴",
-      "aliases": ["swinhoe's pheasant"],
-      "variants": ["蓝腹鹇"]
+      "aliases": ["swinhoe's pheasant", "蓝腹鹇"]
     },
     {
-      "id": "birds.0034",
+      "id": "hummingbird",
       "canonical": "蜂鳥",
-      "aliases": ["hummingbird"],
-      "variants": ["蜂鸟"]
+      "aliases": ["hummingbird", "蜂鸟"]
     },
     {
-      "id": "birds.0035",
+      "id": "kingfisher",
       "canonical": "翠鳥",
-      "aliases": ["kingfisher"],
-      "variants": ["翠鸟"]
+      "aliases": ["kingfisher", "翠鸟"]
     },
     {
-      "id": "birds.0036",
+      "id": "hornbill",
       "canonical": "犀鳥",
-      "aliases": ["hornbill"],
-      "variants": ["犀鸟"]
+      "aliases": ["hornbill", "犀鸟"]
     },
     {
-      "id": "birds.0037",
+      "id": "toucan",
       "canonical": "巨嘴鳥",
-      "synonyms": ["鵎鵼"],
-      "aliases": ["toucan"],
-      "variants": ["巨嘴鸟"]
+      "aliases": ["鵎鵼", "toucan", "巨嘴鸟"]
     },
     {
-      "id": "birds.0038",
+      "id": "mandarin-duck",
       "canonical": "鴛鴦",
-      "aliases": ["mandarin duck"],
-      "variants": ["鸳鸯"]
+      "aliases": ["mandarin duck", "鸳鸯"]
     },
     {
-      "id": "birds.0039",
+      "id": "duck",
       "canonical": "鴨子",
-      "synonyms": ["鴨"],
-      "aliases": ["duck"],
-      "variants": ["鸭子", "鸭"]
+      "aliases": ["鴨", "duck", "鸭子", "鸭"]
     },
     {
-      "id": "birds.0040",
+      "id": "goose",
       "canonical": "鵝",
-      "aliases": ["goose"],
-      "variants": ["鹅"]
+      "aliases": ["goose", "鹅"]
     },
     {
-      "id": "birds.0041",
+      "id": "chicken",
       "canonical": "雞",
-      "aliases": ["chicken"],
-      "variants": ["鸡"]
+      "aliases": ["chicken", "鸡"]
     },
     {
-      "id": "birds.0042",
+      "id": "turkey",
       "canonical": "火雞",
-      "aliases": ["turkey"],
-      "variants": ["火鸡"]
+      "aliases": ["turkey", "火鸡"]
     },
     {
-      "id": "birds.0043",
+      "id": "pheasant",
       "canonical": "雉雞",
-      "synonyms": ["野雞"],
-      "aliases": ["pheasant"],
-      "variants": ["雉鸡", "野鸡"]
+      "aliases": ["野雞", "pheasant", "雉鸡", "野鸡"]
     },
     {
-      "id": "birds.0044",
+      "id": "quail",
       "canonical": "鵪鶉",
-      "aliases": ["quail"],
-      "variants": ["鹌鹑"]
+      "aliases": ["quail", "鹌鹑"]
     },
     {
-      "id": "birds.0045",
+      "id": "white-eye",
       "canonical": "綠繡眼",
-      "synonyms": ["青笛仔"],
-      "aliases": ["white-eye"],
-      "variants": ["绿绣眼"]
+      "aliases": ["青笛仔", "white-eye", "绿绣眼"]
     },
     {
-      "id": "birds.0046",
+      "id": "light-vented-bulbul",
       "canonical": "白頭翁",
-      "aliases": ["light-vented bulbul"],
-      "variants": ["白头翁"]
+      "aliases": ["light-vented bulbul", "白头翁"]
     },
     {
-      "id": "birds.0047",
+      "id": "myna",
       "canonical": "八哥",
       "aliases": ["myna"]
     },
     {
-      "id": "birds.0048",
+      "id": "hwamei",
       "canonical": "畫眉",
-      "aliases": ["hwamei"],
-      "variants": ["画眉"]
+      "aliases": ["hwamei", "画眉"]
     },
     {
-      "id": "birds.0049",
+      "id": "oriole",
       "canonical": "黃鸝",
-      "aliases": ["oriole"],
-      "variants": ["黄鹂"]
+      "aliases": ["oriole", "黄鹂"]
     },
     {
-      "id": "birds.0050",
+      "id": "cuckoo",
       "canonical": "杜鵑鳥",
-      "synonyms": ["布穀鳥"],
-      "aliases": ["cuckoo"],
-      "variants": ["杜鹃鸟", "布谷鸟"]
+      "aliases": ["布穀鳥", "cuckoo", "杜鹃鸟", "布谷鸟"]
     },
     {
-      "id": "birds.0051",
+      "id": "nightjar",
       "canonical": "夜鷹",
-      "aliases": ["nightjar"],
-      "variants": ["夜鹰"]
+      "aliases": ["nightjar", "夜鹰"]
     },
     {
-      "id": "birds.0052",
+      "id": "shrike",
       "canonical": "伯勞",
-      "aliases": ["shrike"],
-      "variants": ["伯劳"]
+      "aliases": ["shrike", "伯劳"]
     },
     {
-      "id": "birds.0053",
+      "id": "hoopoe",
       "canonical": "戴勝",
-      "aliases": ["hoopoe"],
-      "variants": ["戴胜"]
+      "aliases": ["hoopoe", "戴胜"]
     },
     {
-      "id": "birds.0054",
+      "id": "sandpiper",
       "canonical": "鷸",
-      "aliases": ["sandpiper"],
-      "variants": ["鹬"]
+      "aliases": ["sandpiper", "鹬"]
     },
     {
-      "id": "birds.0055",
+      "id": "plover",
       "canonical": "鴴",
-      "aliases": ["plover"],
-      "variants": ["鸻"]
+      "aliases": ["plover", "鸻"]
     },
     {
-      "id": "birds.0056",
+      "id": "lusi",
       "canonical": "鷺鷥",
-      "variants": ["鹭鸶"]
+      "aliases": ["鹭鸶"]
     },
     {
-      "id": "birds.0057",
+      "id": "rail",
       "canonical": "秧雞",
-      "aliases": ["rail"],
-      "variants": ["秧鸡"]
+      "aliases": ["rail", "秧鸡"]
     },
     {
-      "id": "birds.0058",
+      "id": "common-moorhen",
       "canonical": "紅冠水雞",
-      "aliases": ["common moorhen"],
-      "variants": ["红冠水鸡"]
+      "aliases": ["common moorhen", "红冠水鸡"]
     },
     {
-      "id": "birds.0059",
+      "id": "stork",
       "canonical": "鸛",
-      "synonyms": ["白鸛"],
-      "aliases": ["stork"],
-      "variants": ["鹳", "白鹳"]
+      "aliases": ["白鸛", "stork", "鹳", "白鹳"]
     },
     {
-      "id": "birds.0060",
+      "id": "crested-ibis",
       "canonical": "朱鷺",
-      "aliases": ["crested ibis"],
-      "variants": ["朱鹭"]
+      "aliases": ["crested ibis", "朱鹭"]
     },
     {
-      "id": "birds.0061",
+      "id": "canary",
       "canonical": "金絲雀",
-      "aliases": ["canary"],
-      "variants": ["金丝雀"]
+      "aliases": ["canary", "金丝雀"]
     },
     {
-      "id": "birds.0062",
+      "id": "java-sparrow",
       "canonical": "文鳥",
-      "aliases": ["java sparrow"],
-      "variants": ["文鸟"]
+      "aliases": ["java sparrow", "文鸟"]
     },
     {
-      "id": "birds.0063",
+      "id": "skylark",
       "canonical": "雲雀",
-      "aliases": ["skylark"],
-      "variants": ["云雀"]
+      "aliases": ["skylark", "云雀"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "蝙蝠",
+      "text": "蝙蝠",
+      "decision": "REJECT",
       "reason": "哺乳類，不是鳥"
     },
     {
-      "value": "鳳凰",
+      "text": "鳳凰",
+      "decision": "REJECT",
       "reason": "神話生物"
     },
     {
-      "value": "朱雀",
+      "text": "朱雀",
+      "decision": "REJECT",
       "reason": "神話生物"
     }
-  ],
-  "banned": []
+  ]
 }

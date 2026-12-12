@@ -1,396 +1,363 @@
 {
   "schemaVersion": 1,
-  "id": "drinks",
-  "nameZhTW": "飲料",
+  "categoryId": "drinks",
+  "nameZh": "飲料",
   "nameEn": "Drinks",
-  "boundaryZhTW": "一般常見的飲料種類（含茶、咖啡、果汁、乳品、氣泡飲與手搖飲品項）；不含品牌名、酒精飲料與純水以外的調味料。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：衛福部食品分類"
-    },
-    {
-      "text": "待查證：一般飲品分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 一般常見的飲料種類（含茶、咖啡、果汁、乳品、氣泡飲與手搖飲品項）；不含品牌名、酒精飲料與純水以外的調味料。 Sources to check: 待查證：衛福部食品分類; 待查證：一般飲品分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-drinks",
+  "iconAssetId": "cs-icon-drinks",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "drinks.0001",
+      "id": "water",
       "canonical": "水",
-      "synonyms": ["開水", "白開水"],
-      "aliases": ["water"],
-      "variants": ["开水", "白开水"]
+      "aliases": ["開水", "白開水", "water", "开水", "白开水"]
     },
     {
-      "id": "drinks.0002",
+      "id": "mineral-water",
       "canonical": "礦泉水",
-      "aliases": ["mineral water"],
-      "variants": ["矿泉水"]
+      "aliases": ["mineral water", "矿泉水"]
     },
     {
-      "id": "drinks.0003",
+      "id": "sparkling-water",
       "canonical": "氣泡水",
-      "synonyms": ["蘇打水"],
-      "aliases": ["sparkling water"],
-      "variants": ["气泡水", "苏打水"]
+      "aliases": ["蘇打水", "sparkling water", "气泡水", "苏打水"]
     },
     {
-      "id": "drinks.0004",
+      "id": "green-tea",
       "canonical": "綠茶",
-      "aliases": ["green tea"],
-      "variants": ["绿茶"]
+      "aliases": ["green tea", "绿茶"]
     },
     {
-      "id": "drinks.0005",
+      "id": "black-tea",
       "canonical": "紅茶",
-      "aliases": ["black tea"],
-      "variants": ["红茶"]
+      "aliases": ["black tea", "红茶"]
     },
     {
-      "id": "drinks.0006",
+      "id": "oolong-tea",
       "canonical": "烏龍茶",
-      "aliases": ["oolong tea"],
-      "variants": ["乌龙茶"]
+      "aliases": ["oolong tea", "乌龙茶"]
     },
     {
-      "id": "drinks.0007",
+      "id": "baozhongcha",
       "canonical": "包種茶",
-      "variants": ["包种茶"]
+      "aliases": ["包种茶"]
     },
     {
-      "id": "drinks.0008",
+      "id": "tieguanyin",
       "canonical": "鐵觀音",
-      "variants": ["铁观音"]
+      "aliases": ["铁观音"]
     },
     {
-      "id": "drinks.0009",
+      "id": "pu-erh",
       "canonical": "普洱茶",
       "aliases": ["pu-erh"]
     },
     {
-      "id": "drinks.0010",
+      "id": "dongfangmeirencha",
       "canonical": "東方美人茶",
-      "synonyms": ["膨風茶"],
-      "variants": ["东方美人茶", "膨风茶"]
+      "aliases": ["膨風茶", "东方美人茶", "膨风茶"]
     },
     {
-      "id": "drinks.0011",
-      "canonical": "高山茶"
+      "id": "gaoshancha",
+      "canonical": "高山茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0012",
-      "canonical": "四季春"
+      "id": "sijichun",
+      "canonical": "四季春",
+      "aliases": []
     },
     {
-      "id": "drinks.0013",
-      "canonical": "金萱"
+      "id": "jinxuan",
+      "canonical": "金萱",
+      "aliases": []
     },
     {
-      "id": "drinks.0014",
+      "id": "jasmine-tea",
       "canonical": "茉莉花茶",
-      "synonyms": ["香片"],
-      "aliases": ["jasmine tea"]
+      "aliases": ["香片", "jasmine tea"]
     },
     {
-      "id": "drinks.0015",
-      "canonical": "菊花茶"
+      "id": "juhuacha",
+      "canonical": "菊花茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0016",
+      "id": "barley-tea",
       "canonical": "麥茶",
-      "synonyms": ["大麥茶"],
-      "aliases": ["barley tea"],
-      "variants": ["麦茶", "大麦茶"]
+      "aliases": ["大麥茶", "barley tea", "麦茶", "大麦茶"]
     },
     {
-      "id": "drinks.0017",
-      "canonical": "玄米茶"
+      "id": "xuanmicha",
+      "canonical": "玄米茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0018",
+      "id": "matcha",
       "canonical": "抹茶",
       "aliases": ["matcha"]
     },
     {
-      "id": "drinks.0019",
+      "id": "milk-tea",
       "canonical": "奶茶",
       "aliases": ["milk tea"]
     },
     {
-      "id": "drinks.0020",
+      "id": "bubble-tea",
       "canonical": "珍珠奶茶",
-      "synonyms": ["珍奶", "波霸奶茶"],
-      "aliases": ["bubble tea"]
+      "aliases": ["珍奶", "波霸奶茶", "bubble tea"]
     },
     {
-      "id": "drinks.0021",
+      "id": "xiannaicha",
       "canonical": "鮮奶茶",
-      "variants": ["鲜奶茶"]
+      "aliases": ["鲜奶茶"]
     },
     {
-      "id": "drinks.0022",
-      "canonical": "冬瓜茶"
+      "id": "dongguacha",
+      "canonical": "冬瓜茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0023",
-      "canonical": "青草茶"
+      "id": "qingcaocha",
+      "canonical": "青草茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0024",
-      "canonical": "仙草茶"
+      "id": "xiancaocha",
+      "canonical": "仙草茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0025",
+      "id": "fengminingmeng",
       "canonical": "蜂蜜檸檬",
-      "synonyms": ["檸檬蜂蜜"],
-      "variants": ["蜂蜜柠檬", "柠檬蜂蜜"]
+      "aliases": ["檸檬蜂蜜", "蜂蜜柠檬", "柠檬蜂蜜"]
     },
     {
-      "id": "drinks.0026",
+      "id": "lemonade",
       "canonical": "檸檬水",
-      "aliases": ["lemonade"],
-      "variants": ["柠檬水"]
+      "aliases": ["lemonade", "柠檬水"]
     },
     {
-      "id": "drinks.0027",
+      "id": "orange-juice",
       "canonical": "柳橙汁",
-      "synonyms": ["柳丁汁"],
-      "aliases": ["orange juice"]
+      "aliases": ["柳丁汁", "orange juice"]
     },
     {
-      "id": "drinks.0028",
+      "id": "apple-juice",
       "canonical": "蘋果汁",
-      "aliases": ["apple juice"],
-      "variants": ["苹果汁"]
+      "aliases": ["apple juice", "苹果汁"]
     },
     {
-      "id": "drinks.0029",
+      "id": "grape-juice",
       "canonical": "葡萄汁",
       "aliases": ["grape juice"]
     },
     {
-      "id": "drinks.0030",
+      "id": "balezhi",
       "canonical": "芭樂汁",
-      "variants": ["芭乐汁"]
+      "aliases": ["芭乐汁"]
     },
     {
-      "id": "drinks.0031",
+      "id": "watermelon-juice",
       "canonical": "西瓜汁",
       "aliases": ["watermelon juice"]
     },
     {
-      "id": "drinks.0032",
-      "canonical": "甘蔗汁"
+      "id": "ganzhezhi",
+      "canonical": "甘蔗汁",
+      "aliases": []
     },
     {
-      "id": "drinks.0033",
+      "id": "tomato-juice",
       "canonical": "番茄汁",
       "aliases": ["tomato juice"]
     },
     {
-      "id": "drinks.0034",
+      "id": "yangtaozhi",
       "canonical": "楊桃汁",
-      "variants": ["杨桃汁"]
+      "aliases": ["杨桃汁"]
     },
     {
-      "id": "drinks.0035",
-      "canonical": "芒果汁"
+      "id": "mangguozhi",
+      "canonical": "芒果汁",
+      "aliases": []
     },
     {
-      "id": "drinks.0036",
+      "id": "fenglizhi",
       "canonical": "鳳梨汁",
-      "variants": ["凤梨汁"]
+      "aliases": ["凤梨汁"]
     },
     {
-      "id": "drinks.0037",
+      "id": "coconut-water",
       "canonical": "椰子汁",
-      "synonyms": ["椰子水"],
-      "aliases": ["coconut water"]
+      "aliases": ["椰子水", "coconut water"]
     },
     {
-      "id": "drinks.0038",
-      "canonical": "百香果汁"
+      "id": "baixiangguozhi",
+      "canonical": "百香果汁",
+      "aliases": []
     },
     {
-      "id": "drinks.0039",
+      "id": "liuchenglv",
       "canonical": "柳橙綠",
-      "variants": ["柳橙绿"]
+      "aliases": ["柳橙绿"]
     },
     {
-      "id": "drinks.0040",
+      "id": "duoduolv",
       "canonical": "多多綠",
-      "synonyms": ["養樂多綠茶"],
-      "variants": ["多多绿", "养乐多绿茶"]
+      "aliases": ["養樂多綠茶", "多多绿", "养乐多绿茶"]
     },
     {
-      "id": "drinks.0041",
-      "canonical": "蔬果汁"
+      "id": "shuguozhi",
+      "canonical": "蔬果汁",
+      "aliases": []
     },
     {
-      "id": "drinks.0042",
+      "id": "coffee",
       "canonical": "咖啡",
       "aliases": ["coffee"]
     },
     {
-      "id": "drinks.0043",
+      "id": "americano",
       "canonical": "美式咖啡",
-      "synonyms": ["美式"],
-      "aliases": ["americano"]
+      "aliases": ["美式", "americano"]
     },
     {
-      "id": "drinks.0044",
+      "id": "latte",
       "canonical": "拿鐵",
-      "synonyms": ["咖啡拿鐵"],
-      "aliases": ["latte"],
-      "variants": ["拿铁", "咖啡拿铁"]
+      "aliases": ["咖啡拿鐵", "latte", "拿铁", "咖啡拿铁"]
     },
     {
-      "id": "drinks.0045",
+      "id": "cappuccino",
       "canonical": "卡布奇諾",
-      "aliases": ["cappuccino"],
-      "variants": ["卡布奇诺"]
+      "aliases": ["cappuccino", "卡布奇诺"]
     },
     {
-      "id": "drinks.0046",
+      "id": "mocha",
       "canonical": "摩卡",
       "aliases": ["mocha"]
     },
     {
-      "id": "drinks.0047",
+      "id": "espresso",
       "canonical": "濃縮咖啡",
-      "synonyms": ["義式濃縮"],
-      "aliases": ["espresso"],
-      "variants": ["浓缩咖啡", "义式浓缩"]
+      "aliases": ["義式濃縮", "espresso", "浓缩咖啡", "义式浓缩"]
     },
     {
-      "id": "drinks.0048",
-      "canonical": "冰滴咖啡"
+      "id": "bingdikafei",
+      "canonical": "冰滴咖啡",
+      "aliases": []
     },
     {
-      "id": "drinks.0049",
+      "id": "black-coffee",
       "canonical": "黑咖啡",
       "aliases": ["black coffee"]
     },
     {
-      "id": "drinks.0050",
+      "id": "hot-chocolate",
       "canonical": "熱可可",
-      "synonyms": ["可可", "巧克力牛奶"],
-      "aliases": ["hot chocolate"],
-      "variants": ["热可可"]
+      "aliases": ["可可", "巧克力牛奶", "hot chocolate", "热可可"]
     },
     {
-      "id": "drinks.0051",
+      "id": "milk",
       "canonical": "牛奶",
-      "synonyms": ["鮮奶"],
-      "aliases": ["milk"],
-      "variants": ["鲜奶"]
+      "aliases": ["鮮奶", "milk", "鲜奶"]
     },
     {
-      "id": "drinks.0052",
+      "id": "soy-milk",
       "canonical": "豆漿",
-      "aliases": ["soy milk"],
-      "variants": ["豆浆"]
+      "aliases": ["soy milk", "豆浆"]
     },
     {
-      "id": "drinks.0053",
+      "id": "mijiang",
       "canonical": "米漿",
-      "variants": ["米浆"]
+      "aliases": ["米浆"]
     },
     {
-      "id": "drinks.0054",
-      "canonical": "杏仁茶"
+      "id": "xingrencha",
+      "canonical": "杏仁茶",
+      "aliases": []
     },
     {
-      "id": "drinks.0055",
+      "id": "youlaoru",
       "canonical": "優酪乳",
-      "variants": ["优酪乳"]
+      "aliases": ["优酪乳"]
     },
     {
-      "id": "drinks.0056",
+      "id": "yangleduo",
       "canonical": "養樂多",
-      "variants": ["养乐多"]
+      "aliases": ["养乐多"]
     },
     {
-      "id": "drinks.0057",
+      "id": "cola",
       "canonical": "可樂",
-      "aliases": ["cola"],
-      "variants": ["可乐"]
+      "aliases": ["cola", "可乐"]
     },
     {
-      "id": "drinks.0058",
+      "id": "soda",
       "canonical": "汽水",
       "aliases": ["soda"]
     },
     {
-      "id": "drinks.0059",
+      "id": "root-beer",
       "canonical": "沙士",
       "aliases": ["root beer"]
     },
     {
-      "id": "drinks.0060",
+      "id": "sports-drink",
       "canonical": "運動飲料",
-      "aliases": ["sports drink"],
-      "variants": ["运动饮料"]
+      "aliases": ["sports drink", "运动饮料"]
     },
     {
-      "id": "drinks.0061",
+      "id": "energy-drink",
       "canonical": "能量飲料",
-      "aliases": ["energy drink"],
-      "variants": ["能量饮料"]
+      "aliases": ["energy drink", "能量饮料"]
     },
     {
-      "id": "drinks.0062",
+      "id": "ginger-tea",
       "canonical": "薑茶",
-      "aliases": ["ginger tea"],
-      "variants": ["姜茶"]
+      "aliases": ["ginger tea", "姜茶"]
     },
     {
-      "id": "drinks.0063",
+      "id": "guiyuanhongzaocha",
       "canonical": "桂圓紅棗茶",
-      "synonyms": ["紅棗茶"],
-      "variants": ["桂圆红枣茶", "红枣茶"]
+      "aliases": ["紅棗茶", "桂圆红枣茶", "红枣茶"]
     },
     {
-      "id": "drinks.0064",
+      "id": "suanmeitang",
       "canonical": "酸梅湯",
-      "variants": ["酸梅汤"]
+      "aliases": ["酸梅汤"]
     },
     {
-      "id": "drinks.0065",
+      "id": "luoshenhuacha",
       "canonical": "洛神花茶",
-      "synonyms": ["洛神茶"]
+      "aliases": ["洛神茶"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "啤酒",
+      "text": "啤酒",
+      "decision": "REJECT",
       "reason": "酒精飲料不在本類別"
     },
     {
-      "value": "紅酒",
+      "text": "紅酒",
+      "decision": "REJECT",
       "reason": "酒精飲料不在本類別"
     },
     {
-      "value": "威士忌",
+      "text": "威士忌",
+      "decision": "REJECT",
       "reason": "酒精飲料不在本類別"
     }
-  ],
-  "banned": []
+  ]
 }

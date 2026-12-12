@@ -1,396 +1,353 @@
 {
   "schemaVersion": 1,
-  "id": "convenience-store-items",
-  "nameZhTW": "便利商店商品",
+  "categoryId": "convenience-store-items",
+  "nameZh": "便利商店商品",
   "nameEn": "Convenience store items",
-  "boundaryZhTW": "台灣便利商店常見的商品種類（以通用名稱為準，不含品牌與店家名稱）；不含服務（繳費、取貨）與菸酒等限制商品。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般便利商店商品分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 台灣便利商店常見的商品種類（以通用名稱為準，不含品牌與店家名稱）；不含服務（繳費、取貨）與菸酒等限制商品。 Sources to check: 待查證：一般便利商店商品分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-convenience-store-items",
+  "iconAssetId": "cs-icon-convenience-store-items",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "convenience-store-items.0001",
+      "id": "onigiri",
       "canonical": "御飯糰",
-      "synonyms": ["飯糰"],
-      "aliases": ["onigiri"],
-      "variants": ["御饭团", "饭团"]
+      "aliases": ["飯糰", "onigiri", "御饭团", "饭团"]
     },
     {
-      "id": "convenience-store-items.0002",
+      "id": "sandwich",
       "canonical": "三明治",
       "aliases": ["sandwich"]
     },
     {
-      "id": "convenience-store-items.0003",
+      "id": "bento",
       "canonical": "便當",
-      "aliases": ["bento"],
-      "variants": ["便当"]
+      "aliases": ["bento", "便当"]
     },
     {
-      "id": "convenience-store-items.0004",
+      "id": "bread",
       "canonical": "麵包",
-      "aliases": ["bread"],
-      "variants": ["面包"]
+      "aliases": ["bread", "面包"]
     },
     {
-      "id": "convenience-store-items.0005",
+      "id": "tea-egg",
       "canonical": "茶葉蛋",
-      "aliases": ["tea egg"],
-      "variants": ["茶叶蛋"]
+      "aliases": ["tea egg", "茶叶蛋"]
     },
     {
-      "id": "convenience-store-items.0006",
+      "id": "oden",
       "canonical": "關東煮",
-      "aliases": ["oden"],
-      "variants": ["关东煮"]
+      "aliases": ["oden", "关东煮"]
     },
     {
-      "id": "convenience-store-items.0007",
+      "id": "hot-dog",
       "canonical": "大亨堡",
-      "synonyms": ["熱狗堡"],
-      "aliases": ["hot dog"],
-      "variants": ["热狗堡"]
+      "aliases": ["熱狗堡", "hot dog", "热狗堡"]
     },
     {
-      "id": "convenience-store-items.0008",
+      "id": "roubao",
       "canonical": "肉包",
-      "synonyms": ["包子"]
+      "aliases": ["包子"]
     },
     {
-      "id": "convenience-store-items.0009",
+      "id": "roasted-sweet-potato",
       "canonical": "烤地瓜",
       "aliases": ["roasted sweet potato"]
     },
     {
-      "id": "convenience-store-items.0010",
+      "id": "salad",
       "canonical": "沙拉",
       "aliases": ["salad"]
     },
     {
-      "id": "convenience-store-items.0011",
+      "id": "liangmian",
       "canonical": "涼麵",
-      "variants": ["凉面"]
+      "aliases": ["凉面"]
     },
     {
-      "id": "convenience-store-items.0012",
+      "id": "instant-noodles",
       "canonical": "泡麵",
-      "synonyms": ["杯麵", "速食麵"],
-      "aliases": ["instant noodles"],
-      "variants": ["泡面", "方便面", "杯面", "速食面"]
+      "aliases": ["杯麵", "速食麵", "instant noodles", "泡面", "方便面", "杯面", "速食面"]
     },
     {
-      "id": "convenience-store-items.0013",
-      "canonical": "微波食品"
+      "id": "weiboshipin",
+      "canonical": "微波食品",
+      "aliases": []
     },
     {
-      "id": "convenience-store-items.0014",
+      "id": "shaokaochuan",
       "canonical": "燒烤串",
-      "variants": ["烧烤串"]
+      "aliases": ["烧烤串"]
     },
     {
-      "id": "convenience-store-items.0015",
+      "id": "jikuai",
       "canonical": "雞塊",
-      "variants": ["鸡块"]
+      "aliases": ["鸡块"]
     },
     {
-      "id": "convenience-store-items.0016",
+      "id": "soft-serve",
       "canonical": "霜淇淋",
       "aliases": ["soft serve"]
     },
     {
-      "id": "convenience-store-items.0017",
+      "id": "ice-cream",
       "canonical": "冰淇淋",
       "aliases": ["ice cream"]
     },
     {
-      "id": "convenience-store-items.0018",
+      "id": "popsicle",
       "canonical": "冰棒",
-      "aliases": ["popsicle"],
-      "variants": ["冰棍"]
+      "aliases": ["popsicle", "冰棍"]
     },
     {
-      "id": "convenience-store-items.0019",
+      "id": "coffee",
       "canonical": "咖啡",
       "aliases": ["coffee"]
     },
     {
-      "id": "convenience-store-items.0020",
+      "id": "latte",
       "canonical": "拿鐵",
-      "aliases": ["latte"],
-      "variants": ["拿铁"]
+      "aliases": ["latte", "拿铁"]
     },
     {
-      "id": "convenience-store-items.0021",
+      "id": "chayin",
       "canonical": "茶飲",
-      "synonyms": ["瓶裝茶"],
-      "variants": ["茶饮", "瓶装茶"]
+      "aliases": ["瓶裝茶", "茶饮", "瓶装茶"]
     },
     {
-      "id": "convenience-store-items.0022",
+      "id": "mineral-water",
       "canonical": "礦泉水",
-      "aliases": ["mineral water"],
-      "variants": ["矿泉水"]
+      "aliases": ["mineral water", "矿泉水"]
     },
     {
-      "id": "convenience-store-items.0023",
+      "id": "qipaoshui",
       "canonical": "氣泡水",
-      "variants": ["气泡水"]
+      "aliases": ["气泡水"]
     },
     {
-      "id": "convenience-store-items.0024",
+      "id": "juice",
       "canonical": "果汁",
       "aliases": ["juice"]
     },
     {
-      "id": "convenience-store-items.0025",
+      "id": "milk",
       "canonical": "鮮奶",
-      "synonyms": ["牛奶"],
-      "aliases": ["milk"],
-      "variants": ["鲜奶"]
+      "aliases": ["牛奶", "milk", "鲜奶"]
     },
     {
-      "id": "convenience-store-items.0026",
+      "id": "soy-milk",
       "canonical": "豆漿",
-      "aliases": ["soy milk"],
-      "variants": ["豆浆"]
+      "aliases": ["soy milk", "豆浆"]
     },
     {
-      "id": "convenience-store-items.0027",
+      "id": "youlaoru",
       "canonical": "優酪乳",
-      "variants": ["优酪乳"]
+      "aliases": ["优酪乳"]
     },
     {
-      "id": "convenience-store-items.0028",
+      "id": "yangleduo",
       "canonical": "養樂多",
-      "variants": ["养乐多"]
+      "aliases": ["养乐多"]
     },
     {
-      "id": "convenience-store-items.0029",
+      "id": "yundongyinliao",
       "canonical": "運動飲料",
-      "variants": ["运动饮料"]
+      "aliases": ["运动饮料"]
     },
     {
-      "id": "convenience-store-items.0030",
+      "id": "soda",
       "canonical": "汽水",
       "aliases": ["soda"]
     },
     {
-      "id": "convenience-store-items.0031",
+      "id": "milk-tea",
       "canonical": "奶茶",
       "aliases": ["milk tea"]
     },
     {
-      "id": "convenience-store-items.0032",
+      "id": "potato-chips",
       "canonical": "洋芋片",
       "aliases": ["potato chips"]
     },
     {
-      "id": "convenience-store-items.0033",
+      "id": "cookies",
       "canonical": "餅乾",
-      "aliases": ["cookies"],
-      "variants": ["饼干"]
+      "aliases": ["cookies", "饼干"]
     },
     {
-      "id": "convenience-store-items.0034",
+      "id": "chocolate",
       "canonical": "巧克力",
       "aliases": ["chocolate"]
     },
     {
-      "id": "convenience-store-items.0035",
+      "id": "chewing-gum",
       "canonical": "口香糖",
       "aliases": ["chewing gum"]
     },
     {
-      "id": "convenience-store-items.0036",
+      "id": "candy",
       "canonical": "糖果",
       "aliases": ["candy"]
     },
     {
-      "id": "convenience-store-items.0037",
+      "id": "gummies",
       "canonical": "軟糖",
-      "aliases": ["gummies"],
-      "variants": ["软糖"]
+      "aliases": ["gummies", "软糖"]
     },
     {
-      "id": "convenience-store-items.0038",
+      "id": "nuts",
       "canonical": "堅果",
-      "aliases": ["nuts"],
-      "variants": ["坚果"]
+      "aliases": ["nuts", "坚果"]
     },
     {
-      "id": "convenience-store-items.0039",
+      "id": "jerky",
       "canonical": "肉乾",
-      "aliases": ["jerky"],
-      "variants": ["肉干"]
+      "aliases": ["jerky", "肉干"]
     },
     {
-      "id": "convenience-store-items.0040",
+      "id": "seaweed-snack",
       "canonical": "海苔",
       "aliases": ["seaweed snack"]
     },
     {
-      "id": "convenience-store-items.0041",
-      "canonical": "蒟蒻"
+      "id": "juruo",
+      "canonical": "蒟蒻",
+      "aliases": []
     },
     {
-      "id": "convenience-store-items.0042",
+      "id": "pudding",
       "canonical": "布丁",
       "aliases": ["pudding"]
     },
     {
-      "id": "convenience-store-items.0043",
+      "id": "yogurt",
       "canonical": "優格",
-      "aliases": ["yogurt"],
-      "variants": ["优格"]
+      "aliases": ["yogurt", "优格"]
     },
     {
-      "id": "convenience-store-items.0044",
+      "id": "tiandianbei",
       "canonical": "甜點杯",
-      "variants": ["甜点杯"]
+      "aliases": ["甜点杯"]
     },
     {
-      "id": "convenience-store-items.0045",
+      "id": "cake",
       "canonical": "蛋糕",
       "aliases": ["cake"]
     },
     {
-      "id": "convenience-store-items.0046",
+      "id": "umbrella",
       "canonical": "雨傘",
-      "aliases": ["umbrella"],
-      "variants": ["雨伞"]
+      "aliases": ["umbrella", "雨伞"]
     },
     {
-      "id": "convenience-store-items.0047",
+      "id": "raincoat",
       "canonical": "雨衣",
       "aliases": ["raincoat"]
     },
     {
-      "id": "convenience-store-items.0048",
+      "id": "mask",
       "canonical": "口罩",
       "aliases": ["mask"]
     },
     {
-      "id": "convenience-store-items.0049",
+      "id": "tissues",
       "canonical": "衛生紙",
-      "synonyms": ["面紙"],
-      "aliases": ["tissues"],
-      "variants": ["卫生纸", "面纸"]
+      "aliases": ["面紙", "tissues", "卫生纸", "面纸"]
     },
     {
-      "id": "convenience-store-items.0050",
+      "id": "wet-wipes",
       "canonical": "濕紙巾",
-      "aliases": ["wet wipes"],
-      "variants": ["湿纸巾"]
+      "aliases": ["wet wipes", "湿纸巾"]
     },
     {
-      "id": "convenience-store-items.0051",
+      "id": "toothbrush",
       "canonical": "牙刷",
       "aliases": ["toothbrush"]
     },
     {
-      "id": "convenience-store-items.0052",
+      "id": "toothpaste",
       "canonical": "牙膏",
       "aliases": ["toothpaste"]
     },
     {
-      "id": "convenience-store-items.0053",
+      "id": "batteries",
       "canonical": "電池",
-      "aliases": ["batteries"],
-      "variants": ["电池"]
+      "aliases": ["batteries", "电池"]
     },
     {
-      "id": "convenience-store-items.0054",
+      "id": "charging-cable",
       "canonical": "充電線",
-      "aliases": ["charging cable"],
-      "variants": ["充电线"]
+      "aliases": ["charging cable", "充电线"]
     },
     {
-      "id": "convenience-store-items.0055",
+      "id": "power-bank",
       "canonical": "行動電源",
-      "aliases": ["power bank"],
-      "variants": ["行动电源"]
+      "aliases": ["power bank", "行动电源"]
     },
     {
-      "id": "convenience-store-items.0056",
+      "id": "adhesive-bandage",
       "canonical": "OK繃",
-      "aliases": ["adhesive bandage"],
-      "variants": ["OK绷"]
+      "aliases": ["adhesive bandage", "OK绷"]
     },
     {
-      "id": "convenience-store-items.0057",
+      "id": "socks",
       "canonical": "襪子",
-      "aliases": ["socks"],
-      "variants": ["袜子"]
+      "aliases": ["socks", "袜子"]
     },
     {
-      "id": "convenience-store-items.0058",
+      "id": "hand-warmer",
       "canonical": "暖暖包",
       "aliases": ["hand warmer"]
     },
     {
-      "id": "convenience-store-items.0059",
+      "id": "newspaper",
       "canonical": "報紙",
-      "aliases": ["newspaper"],
-      "variants": ["报纸"]
+      "aliases": ["newspaper", "报纸"]
     },
     {
-      "id": "convenience-store-items.0060",
+      "id": "magazine",
       "canonical": "雜誌",
-      "aliases": ["magazine"],
-      "variants": ["杂志"]
+      "aliases": ["magazine", "杂志"]
     },
     {
-      "id": "convenience-store-items.0061",
+      "id": "pen",
       "canonical": "筆",
-      "aliases": ["pen"],
-      "variants": ["笔"]
+      "aliases": ["pen", "笔"]
     },
     {
-      "id": "convenience-store-items.0062",
+      "id": "tape",
       "canonical": "膠帶",
-      "aliases": ["tape"],
-      "variants": ["胶带"]
+      "aliases": ["tape", "胶带"]
     },
     {
-      "id": "convenience-store-items.0063",
+      "id": "ice",
       "canonical": "冰塊",
-      "aliases": ["ice"],
-      "variants": ["冰块"]
+      "aliases": ["ice", "冰块"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "啤酒",
+      "text": "啤酒",
+      "decision": "REJECT",
       "reason": "酒類為限制商品，不在本類別"
     },
     {
-      "value": "香菸",
+      "text": "香菸",
+      "decision": "REJECT",
       "reason": "菸品為限制商品，不在本類別"
     },
     {
-      "value": "繳費",
+      "text": "繳費",
+      "decision": "REJECT",
       "reason": "服務，不是商品"
     }
-  ],
-  "banned": []
+  ]
 }

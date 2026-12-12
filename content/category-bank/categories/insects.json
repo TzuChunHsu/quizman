@@ -1,440 +1,373 @@
 {
   "schemaVersion": 1,
-  "id": "insects",
-  "nameZhTW": "昆蟲",
+  "categoryId": "insects",
+  "nameZh": "昆蟲",
   "nameEn": "Insects",
-  "boundaryZhTW": "昆蟲綱動物（成蟲或常見幼蟲名稱）。蜘蛛、蠍子、蜈蚣、蚯蚓不是昆蟲。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：農業部生物多樣性研究所昆蟲資料"
-    },
-    {
-      "text": "待查證：國立自然科學博物館昆蟲介紹"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 昆蟲綱動物（成蟲或常見幼蟲名稱）。蜘蛛、蠍子、蜈蚣、蚯蚓不是昆蟲。 Sources to check: 待查證：農業部生物多樣性研究所昆蟲資料; 待查證：國立自然科學博物館昆蟲介紹. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-insects",
+  "iconAssetId": "cs-icon-insects",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "insects.0001",
+      "id": "butterfly",
       "canonical": "蝴蝶",
       "aliases": ["butterfly"]
     },
     {
-      "id": "insects.0002",
+      "id": "moth",
       "canonical": "飛蛾",
-      "synonyms": ["蛾"],
-      "aliases": ["moth"],
-      "variants": ["飞蛾"]
+      "aliases": ["蛾", "moth", "飞蛾"]
     },
     {
-      "id": "insects.0003",
+      "id": "silkworm",
       "canonical": "蠶",
-      "synonyms": ["蠶寶寶"],
-      "aliases": ["silkworm"],
-      "variants": ["蚕", "蚕宝宝"]
+      "aliases": ["蠶寶寶", "silkworm", "蚕", "蚕宝宝"]
     },
     {
-      "id": "insects.0004",
+      "id": "caterpillar",
       "canonical": "毛毛蟲",
-      "aliases": ["caterpillar"],
-      "variants": ["毛毛虫"]
+      "aliases": ["caterpillar", "毛毛虫"]
     },
     {
-      "id": "insects.0005",
+      "id": "bee",
       "canonical": "蜜蜂",
       "aliases": ["bee"]
     },
     {
-      "id": "insects.0006",
+      "id": "hornet",
       "canonical": "虎頭蜂",
-      "synonyms": ["胡蜂"],
-      "aliases": ["hornet"],
-      "variants": ["虎头蜂"]
+      "aliases": ["胡蜂", "hornet", "虎头蜂"]
     },
     {
-      "id": "insects.0007",
+      "id": "wasp",
       "canonical": "黃蜂",
-      "aliases": ["wasp"],
-      "variants": ["黄蜂"]
+      "aliases": ["wasp", "黄蜂"]
     },
     {
-      "id": "insects.0008",
+      "id": "ant",
       "canonical": "螞蟻",
-      "synonyms": ["蟻"],
-      "aliases": ["ant"],
-      "variants": ["蚂蚁", "蚁"]
+      "aliases": ["蟻", "ant", "蚂蚁", "蚁"]
     },
     {
-      "id": "insects.0009",
+      "id": "termite",
       "canonical": "白蟻",
-      "aliases": ["termite"],
-      "variants": ["白蚁"]
+      "aliases": ["termite", "白蚁"]
     },
     {
-      "id": "insects.0010",
+      "id": "mosquito",
       "canonical": "蚊子",
-      "synonyms": ["蚊"],
-      "aliases": ["mosquito"]
+      "aliases": ["蚊", "mosquito"]
     },
     {
-      "id": "insects.0011",
+      "id": "fly",
       "canonical": "蒼蠅",
-      "synonyms": ["蠅"],
-      "aliases": ["fly"],
-      "variants": ["苍蝇", "蝇"]
+      "aliases": ["蠅", "fly", "苍蝇", "蝇"]
     },
     {
-      "id": "insects.0012",
+      "id": "fruit-fly",
       "canonical": "果蠅",
-      "aliases": ["fruit fly"],
-      "variants": ["果蝇"]
+      "aliases": ["fruit fly", "果蝇"]
     },
     {
-      "id": "insects.0013",
+      "id": "cockroach",
       "canonical": "蟑螂",
-      "synonyms": ["小強"],
-      "aliases": ["cockroach"],
-      "variants": ["小强"]
+      "aliases": ["小強", "cockroach", "小强"]
     },
     {
-      "id": "insects.0014",
+      "id": "dragonfly",
       "canonical": "蜻蜓",
       "aliases": ["dragonfly"]
     },
     {
-      "id": "insects.0015",
+      "id": "damselfly",
       "canonical": "豆娘",
       "aliases": ["damselfly"]
     },
     {
-      "id": "insects.0016",
+      "id": "firefly",
       "canonical": "螢火蟲",
-      "aliases": ["firefly"],
-      "variants": ["萤火虫"]
+      "aliases": ["firefly", "萤火虫"]
     },
     {
-      "id": "insects.0017",
+      "id": "dujiaoxian",
       "canonical": "獨角仙",
-      "synonyms": ["雙叉犀金龜"],
-      "variants": ["独角仙", "双叉犀金龟"]
+      "aliases": ["雙叉犀金龜", "独角仙", "双叉犀金龟"]
     },
     {
-      "id": "insects.0018",
+      "id": "stag-beetle",
       "canonical": "鍬形蟲",
-      "aliases": ["stag beetle"],
-      "variants": ["锹形虫"]
+      "aliases": ["stag beetle", "锹形虫"]
     },
     {
-      "id": "insects.0019",
+      "id": "scarab",
       "canonical": "金龜子",
-      "aliases": ["scarab"],
-      "variants": ["金龟子"]
+      "aliases": ["scarab", "金龟子"]
     },
     {
-      "id": "insects.0020",
+      "id": "ladybug",
       "canonical": "瓢蟲",
-      "aliases": ["ladybug"],
-      "variants": ["瓢虫"]
+      "aliases": ["ladybug", "瓢虫"]
     },
     {
-      "id": "insects.0021",
+      "id": "beetle",
       "canonical": "甲蟲",
-      "aliases": ["beetle"],
-      "variants": ["甲虫"]
+      "aliases": ["beetle", "甲虫"]
     },
     {
-      "id": "insects.0022",
+      "id": "longhorn-beetle",
       "canonical": "天牛",
       "aliases": ["longhorn beetle"]
     },
     {
-      "id": "insects.0023",
+      "id": "weevil",
       "canonical": "象鼻蟲",
-      "aliases": ["weevil"],
-      "variants": ["象鼻虫"]
+      "aliases": ["weevil", "象鼻虫"]
     },
     {
-      "id": "insects.0024",
+      "id": "jewel-beetle",
       "canonical": "吉丁蟲",
-      "aliases": ["jewel beetle"],
-      "variants": ["吉丁虫"]
+      "aliases": ["jewel beetle", "吉丁虫"]
     },
     {
-      "id": "insects.0025",
+      "id": "cicada",
       "canonical": "蟬",
-      "synonyms": ["知了"],
-      "aliases": ["cicada"],
-      "variants": ["蝉"]
+      "aliases": ["知了", "cicada", "蝉"]
     },
     {
-      "id": "insects.0026",
+      "id": "mantis",
       "canonical": "螳螂",
       "aliases": ["mantis"]
     },
     {
-      "id": "insects.0027",
+      "id": "stick-insect",
       "canonical": "竹節蟲",
-      "aliases": ["stick insect"],
-      "variants": ["竹节虫"]
+      "aliases": ["stick insect", "竹节虫"]
     },
     {
-      "id": "insects.0028",
+      "id": "cricket",
       "canonical": "蟋蟀",
-      "synonyms": ["蛐蛐"],
-      "aliases": ["cricket"]
+      "aliases": ["蛐蛐", "cricket"]
     },
     {
-      "id": "insects.0029",
+      "id": "grasshopper",
       "canonical": "蚱蜢",
-      "synonyms": ["螞蚱"],
-      "aliases": ["grasshopper"],
-      "variants": ["蚂蚱"]
+      "aliases": ["螞蚱", "grasshopper", "蚂蚱"]
     },
     {
-      "id": "insects.0030",
+      "id": "locust",
       "canonical": "蝗蟲",
-      "aliases": ["locust"],
-      "variants": ["蝗虫"]
+      "aliases": ["locust", "蝗虫"]
     },
     {
-      "id": "insects.0031",
+      "id": "katydid",
       "canonical": "螽斯",
       "aliases": ["katydid"]
     },
     {
-      "id": "insects.0032",
+      "id": "earwig",
       "canonical": "蠼螋",
-      "synonyms": ["剪刀蟲"],
-      "aliases": ["earwig"],
-      "variants": ["剪刀虫"]
+      "aliases": ["剪刀蟲", "earwig", "剪刀虫"]
     },
     {
-      "id": "insects.0033",
+      "id": "flea",
       "canonical": "跳蚤",
       "aliases": ["flea"]
     },
     {
-      "id": "insects.0034",
+      "id": "louse",
       "canonical": "蝨子",
-      "synonyms": ["頭蝨"],
-      "aliases": ["louse"],
-      "variants": ["虱子", "头虱"]
+      "aliases": ["頭蝨", "louse", "虱子", "头虱"]
     },
     {
-      "id": "insects.0035",
+      "id": "bed-bug",
       "canonical": "臭蟲",
-      "synonyms": ["床蝨"],
-      "aliases": ["bed bug"],
-      "variants": ["臭虫", "床虱"]
+      "aliases": ["床蝨", "bed bug", "臭虫", "床虱"]
     },
     {
-      "id": "insects.0036",
+      "id": "stink-bug",
       "canonical": "椿象",
-      "synonyms": ["臭屁蟲"],
-      "aliases": ["stink bug"],
-      "variants": ["臭屁虫"]
+      "aliases": ["臭屁蟲", "stink bug", "臭屁虫"]
     },
     {
-      "id": "insects.0037",
+      "id": "aphid",
       "canonical": "蚜蟲",
-      "aliases": ["aphid"],
-      "variants": ["蚜虫"]
+      "aliases": ["aphid", "蚜虫"]
     },
     {
-      "id": "insects.0038",
+      "id": "scale-insect",
       "canonical": "介殼蟲",
-      "aliases": ["scale insect"],
-      "variants": ["介壳虫"]
+      "aliases": ["scale insect", "介壳虫"]
     },
     {
-      "id": "insects.0039",
+      "id": "antlion",
       "canonical": "蟻獅",
-      "aliases": ["antlion"],
-      "variants": ["蚁狮"]
+      "aliases": ["antlion", "蚁狮"]
     },
     {
-      "id": "insects.0040",
-      "canonical": "石蛃"
+      "id": "shibing",
+      "canonical": "石蛃",
+      "aliases": []
     },
     {
-      "id": "insects.0041",
+      "id": "silverfish",
       "canonical": "衣魚",
-      "synonyms": ["蠹魚"],
-      "aliases": ["silverfish"],
-      "variants": ["衣鱼", "蠹鱼"]
+      "aliases": ["蠹魚", "silverfish", "衣鱼", "蠹鱼"]
     },
     {
-      "id": "insects.0042",
+      "id": "water-strider",
       "canonical": "水黽",
-      "aliases": ["water strider"],
-      "variants": ["水黾"]
+      "aliases": ["water strider", "水黾"]
     },
     {
-      "id": "insects.0043",
+      "id": "diving-beetle",
       "canonical": "龍蝨",
-      "aliases": ["diving beetle"],
-      "variants": ["龙虱"]
+      "aliases": ["diving beetle", "龙虱"]
     },
     {
-      "id": "insects.0044",
+      "id": "hongnianghua",
       "canonical": "紅娘華",
-      "variants": ["红娘华"]
+      "aliases": ["红娘华"]
     },
     {
-      "id": "insects.0045",
+      "id": "mayfly",
       "canonical": "蜉蝣",
       "aliases": ["mayfly"]
     },
     {
-      "id": "insects.0046",
+      "id": "lacewing",
       "canonical": "草蛉",
       "aliases": ["lacewing"]
     },
     {
-      "id": "insects.0047",
+      "id": "dung-beetle",
       "canonical": "糞金龜",
-      "synonyms": ["屎殼郎", "蜣螂"],
-      "aliases": ["dung beetle"],
-      "variants": ["粪金龟", "屎壳郎"]
+      "aliases": ["屎殼郎", "蜣螂", "dung beetle", "粪金龟", "屎壳郎"]
     },
     {
-      "id": "insects.0048",
+      "id": "bumblebee",
       "canonical": "熊蜂",
       "aliases": ["bumblebee"]
     },
     {
-      "id": "insects.0049",
+      "id": "mole-cricket",
       "canonical": "螻蛄",
-      "aliases": ["mole cricket"],
-      "variants": ["蝼蛄"]
+      "aliases": ["mole cricket", "蝼蛄"]
     },
     {
-      "id": "insects.0050",
+      "id": "dragonfly-nymph",
       "canonical": "水蠆",
-      "aliases": ["dragonfly nymph"],
-      "variants": ["水虿"]
+      "aliases": ["dragonfly nymph", "水虿"]
     },
     {
-      "id": "insects.0051",
+      "id": "mosquito-larva",
       "canonical": "孑孓",
       "aliases": ["mosquito larva"]
     },
     {
-      "id": "insects.0052",
+      "id": "maggot",
       "canonical": "蛆",
       "aliases": ["maggot"]
     },
     {
-      "id": "insects.0053",
+      "id": "inchworm",
       "canonical": "尺蠖",
       "aliases": ["inchworm"]
     },
     {
-      "id": "insects.0054",
+      "id": "bagworm",
       "canonical": "蓑蛾",
       "aliases": ["bagworm"]
     },
     {
-      "id": "insects.0055",
+      "id": "leafhopper",
       "canonical": "葉蟬",
-      "aliases": ["leafhopper"],
-      "variants": ["叶蝉"]
+      "aliases": ["leafhopper", "叶蝉"]
     },
     {
-      "id": "insects.0056",
+      "id": "thrips",
       "canonical": "薊馬",
-      "aliases": ["thrips"],
-      "variants": ["蓟马"]
+      "aliases": ["thrips", "蓟马"]
     },
     {
-      "id": "insects.0057",
+      "id": "whitefly",
       "canonical": "粉蝨",
-      "aliases": ["whitefly"],
-      "variants": ["粉虱"]
+      "aliases": ["whitefly", "粉虱"]
     },
     {
-      "id": "insects.0058",
+      "id": "jiadie",
       "canonical": "蛺蝶",
-      "variants": ["蛱蝶"]
+      "aliases": ["蛱蝶"]
     },
     {
-      "id": "insects.0059",
+      "id": "click-beetle",
       "canonical": "叩頭蟲",
-      "aliases": ["click beetle"],
-      "variants": ["叩头虫"]
+      "aliases": ["click beetle", "叩头虫"]
     },
     {
-      "id": "insects.0060",
+      "id": "swallowtail",
       "canonical": "鳳蝶",
-      "aliases": ["swallowtail"],
-      "variants": ["凤蝶"]
+      "aliases": ["swallowtail", "凤蝶"]
     },
     {
-      "id": "insects.0061",
+      "id": "cabbage-white",
       "canonical": "紋白蝶",
-      "synonyms": ["白粉蝶"],
-      "aliases": ["cabbage white"],
-      "variants": ["纹白蝶"]
+      "aliases": ["白粉蝶", "cabbage white", "纹白蝶"]
     },
     {
-      "id": "insects.0062",
+      "id": "kuyedie",
       "canonical": "枯葉蝶",
-      "variants": ["枯叶蝶"]
+      "aliases": ["枯叶蝶"]
     },
     {
-      "id": "insects.0063",
+      "id": "atlas-moth",
       "canonical": "皇蛾",
       "aliases": ["atlas moth"]
     },
     {
-      "id": "insects.0064",
+      "id": "midge",
       "canonical": "蠓",
-      "synonyms": ["小黑蚊"],
-      "aliases": ["midge"]
+      "aliases": ["小黑蚊", "midge"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "蜘蛛",
+      "text": "蜘蛛",
+      "decision": "REJECT",
       "reason": "蛛形綱，不是昆蟲"
     },
     {
-      "value": "蠍子",
+      "text": "蠍子",
+      "decision": "REJECT",
       "reason": "蛛形綱，不是昆蟲"
     },
     {
-      "value": "蜈蚣",
+      "text": "蜈蚣",
+      "decision": "REJECT",
       "reason": "多足類，不是昆蟲"
     },
     {
-      "value": "馬陸",
+      "text": "馬陸",
+      "decision": "REJECT",
       "reason": "多足類，不是昆蟲"
     },
     {
-      "value": "蚯蚓",
+      "text": "蚯蚓",
+      "decision": "REJECT",
       "reason": "環節動物，不是昆蟲"
     },
     {
-      "value": "蝸牛",
+      "text": "蝸牛",
+      "decision": "REJECT",
       "reason": "軟體動物，不是昆蟲"
     }
-  ],
-  "banned": []
+  ]
 }

@@ -1,237 +1,260 @@
 {
   "schemaVersion": 1,
-  "id": "programming-languages",
-  "nameZhTW": "程式語言",
+  "categoryId": "programming-languages",
+  "nameZh": "程式語言",
   "nameEn": "Programming languages",
-  "boundaryZhTW": "程式語言與常見查詢、標記語言；不含框架、函式庫與軟體名稱（標記語言是否接受由審核者決定）。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：各語言官方網站"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 程式語言與常見查詢、標記語言；不含框架、函式庫與軟體名稱（標記語言是否接受由審核者決定）。 Sources to check: 待查證：各語言官方網站. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-programming-languages",
+  "iconAssetId": "cs-icon-programming-languages",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "programming-languages.0001",
-      "canonical": "Python"
+      "id": "python",
+      "canonical": "Python",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0002",
+      "id": "javascript",
       "canonical": "JavaScript",
-      "synonyms": ["JS"]
+      "aliases": ["JS"]
     },
     {
-      "id": "programming-languages.0003",
+      "id": "typescript",
       "canonical": "TypeScript",
-      "synonyms": ["TS"]
+      "aliases": ["TS"]
     },
     {
-      "id": "programming-languages.0004",
-      "canonical": "Java"
+      "id": "java",
+      "canonical": "Java",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0005",
-      "canonical": "C"
+      "id": "c",
+      "canonical": "C",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0006",
+      "id": "cpp",
       "canonical": "C++",
       "aliases": ["cpp"]
     },
     {
-      "id": "programming-languages.0007",
+      "id": "csharp",
       "canonical": "C#",
       "aliases": ["csharp"]
     },
     {
-      "id": "programming-languages.0008",
+      "id": "go",
       "canonical": "Go",
-      "synonyms": ["Golang"]
+      "aliases": ["Golang"]
     },
     {
-      "id": "programming-languages.0009",
-      "canonical": "Rust"
+      "id": "rust",
+      "canonical": "Rust",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0010",
-      "canonical": "Ruby"
+      "id": "ruby",
+      "canonical": "Ruby",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0011",
-      "canonical": "PHP"
+      "id": "php",
+      "canonical": "PHP",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0012",
-      "canonical": "Swift"
+      "id": "swift",
+      "canonical": "Swift",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0013",
-      "canonical": "Kotlin"
+      "id": "kotlin",
+      "canonical": "Kotlin",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0014",
+      "id": "objective-c",
       "canonical": "Objective-C",
       "aliases": ["objc"]
     },
     {
-      "id": "programming-languages.0015",
-      "canonical": "Scala"
+      "id": "scala",
+      "canonical": "Scala",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0016",
-      "canonical": "Haskell"
+      "id": "haskell",
+      "canonical": "Haskell",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0017",
-      "canonical": "Lisp"
+      "id": "lisp",
+      "canonical": "Lisp",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0018",
-      "canonical": "Clojure"
+      "id": "clojure",
+      "canonical": "Clojure",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0019",
-      "canonical": "Erlang"
+      "id": "erlang",
+      "canonical": "Erlang",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0020",
-      "canonical": "Elixir"
+      "id": "elixir",
+      "canonical": "Elixir",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0021",
+      "id": "fsharp",
       "canonical": "F#",
       "aliases": ["fsharp"]
     },
     {
-      "id": "programming-languages.0022",
-      "canonical": "OCaml"
+      "id": "ocaml",
+      "canonical": "OCaml",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0023",
-      "canonical": "R"
+      "id": "r",
+      "canonical": "R",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0024",
-      "canonical": "MATLAB"
+      "id": "matlab",
+      "canonical": "MATLAB",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0025",
-      "canonical": "Julia"
+      "id": "julia",
+      "canonical": "Julia",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0026",
-      "canonical": "Perl"
+      "id": "perl",
+      "canonical": "Perl",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0027",
-      "canonical": "Lua"
+      "id": "lua",
+      "canonical": "Lua",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0028",
-      "canonical": "Dart"
+      "id": "dart",
+      "canonical": "Dart",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0029",
-      "canonical": "Fortran"
+      "id": "fortran",
+      "canonical": "Fortran",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0030",
-      "canonical": "COBOL"
+      "id": "cobol",
+      "canonical": "COBOL",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0031",
-      "canonical": "Pascal"
+      "id": "pascal",
+      "canonical": "Pascal",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0032",
-      "canonical": "BASIC"
+      "id": "basic",
+      "canonical": "BASIC",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0033",
+      "id": "visual-basic",
       "canonical": "Visual Basic",
-      "synonyms": ["VB"]
+      "aliases": ["VB"]
     },
     {
-      "id": "programming-languages.0034",
+      "id": "assembly",
       "canonical": "Assembly",
-      "synonyms": ["組合語言"],
-      "aliases": ["asm"],
-      "variants": ["组合语言", "汇编语言"]
+      "aliases": ["組合語言", "asm", "组合语言", "汇编语言"]
     },
     {
-      "id": "programming-languages.0035",
+      "id": "shell",
       "canonical": "Shell",
-      "synonyms": ["Bash"]
+      "aliases": ["Bash"]
     },
     {
-      "id": "programming-languages.0036",
-      "canonical": "PowerShell"
+      "id": "powershell",
+      "canonical": "PowerShell",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0037",
-      "canonical": "SQL"
+      "id": "sql",
+      "canonical": "SQL",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0038",
-      "canonical": "Prolog"
+      "id": "prolog",
+      "canonical": "Prolog",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0039",
-      "canonical": "Scratch"
+      "id": "scratch",
+      "canonical": "Scratch",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0040",
-      "canonical": "Zig"
+      "id": "zig",
+      "canonical": "Zig",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0041",
-      "canonical": "Solidity"
+      "id": "solidity",
+      "canonical": "Solidity",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0042",
-      "canonical": "Groovy"
+      "id": "groovy",
+      "canonical": "Groovy",
+      "aliases": []
     },
     {
-      "id": "programming-languages.0043",
+      "id": "html",
       "canonical": "HTML",
+      "aliases": [],
       "note": "標記語言，是否接受由審核者決定"
     },
     {
-      "id": "programming-languages.0044",
+      "id": "css",
       "canonical": "CSS",
+      "aliases": [],
       "note": "樣式語言，是否接受由審核者決定"
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "React",
+      "text": "React",
+      "decision": "REJECT",
       "reason": "函式庫，不是語言"
     },
     {
-      "value": "Django",
+      "text": "Django",
+      "decision": "REJECT",
       "reason": "框架，不是語言"
     },
     {
-      "value": "Node.js",
+      "text": "Node.js",
+      "decision": "REJECT",
       "reason": "執行環境，不是語言"
     }
-  ],
-  "banned": []
+  ]
 }

@@ -1,209 +1,168 @@
 {
   "schemaVersion": 1,
-  "id": "taiwan-counties",
-  "nameZhTW": "台灣縣市",
+  "categoryId": "taiwan-counties",
+  "nameZh": "台灣縣市",
   "nameEn": "Taiwan counties and cities",
-  "boundaryZhTW": "現行 22 個直轄市、市、縣。新竹、嘉義有縣也有市，須寫完整名稱；已改制的舊縣名不算。",
-  "difficulty": "EASY",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": {
-    "expectedTotal": 22,
-    "asOf": "2026-12"
-  },
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：內政部戶政司行政區域資料"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "easy",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 現行 22 個直轄市、市、縣。新竹、嘉義有縣也有市，須寫完整名稱；已改制的舊縣名不算。 Sources to check: 待查證：內政部戶政司行政區域資料. Closed set: 22 items as of 2026-12. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-taiwan-counties",
+  "iconAssetId": "cs-icon-taiwan-counties",
+  "minPlayableAnswers": 20,
   "answers": [
     {
-      "id": "taiwan-counties.0001",
+      "id": "taipei",
       "canonical": "台北市",
-      "synonyms": ["台北"],
-      "aliases": ["taipei"]
+      "aliases": ["台北", "taipei"]
     },
     {
-      "id": "taiwan-counties.0002",
+      "id": "new-taipei",
       "canonical": "新北市",
-      "synonyms": ["新北"],
-      "aliases": ["new taipei"]
+      "aliases": ["新北", "new taipei"]
     },
     {
-      "id": "taiwan-counties.0003",
+      "id": "taoyuan",
       "canonical": "桃園市",
-      "synonyms": ["桃園"],
-      "aliases": ["taoyuan"],
-      "variants": ["桃园市", "桃园"]
+      "aliases": ["桃園", "taoyuan", "桃园市", "桃园"]
     },
     {
-      "id": "taiwan-counties.0004",
+      "id": "taichung",
       "canonical": "台中市",
-      "synonyms": ["台中"],
-      "aliases": ["taichung"]
+      "aliases": ["台中", "taichung"]
     },
     {
-      "id": "taiwan-counties.0005",
+      "id": "tainan",
       "canonical": "台南市",
-      "synonyms": ["台南"],
-      "aliases": ["tainan"]
+      "aliases": ["台南", "tainan"]
     },
     {
-      "id": "taiwan-counties.0006",
+      "id": "kaohsiung",
       "canonical": "高雄市",
-      "synonyms": ["高雄"],
-      "aliases": ["kaohsiung"]
+      "aliases": ["高雄", "kaohsiung"]
     },
     {
-      "id": "taiwan-counties.0007",
+      "id": "keelung",
       "canonical": "基隆市",
-      "synonyms": ["基隆"],
-      "aliases": ["keelung"]
+      "aliases": ["基隆", "keelung"]
     },
     {
-      "id": "taiwan-counties.0008",
+      "id": "hsinchu-city",
       "canonical": "新竹市",
       "aliases": ["hsinchu city"]
     },
     {
-      "id": "taiwan-counties.0009",
+      "id": "chiayi-city",
       "canonical": "嘉義市",
-      "aliases": ["chiayi city"],
-      "variants": ["嘉义市"]
+      "aliases": ["chiayi city", "嘉义市"]
     },
     {
-      "id": "taiwan-counties.0010",
+      "id": "hsinchu-county",
       "canonical": "新竹縣",
-      "aliases": ["hsinchu county"],
-      "variants": ["新竹县"]
+      "aliases": ["hsinchu county", "新竹县"]
     },
     {
-      "id": "taiwan-counties.0011",
+      "id": "miaoli",
       "canonical": "苗栗縣",
-      "synonyms": ["苗栗"],
-      "aliases": ["miaoli"],
-      "variants": ["苗栗县"]
+      "aliases": ["苗栗", "miaoli", "苗栗县"]
     },
     {
-      "id": "taiwan-counties.0012",
+      "id": "changhua",
       "canonical": "彰化縣",
-      "synonyms": ["彰化"],
-      "aliases": ["changhua"],
-      "variants": ["彰化县"]
+      "aliases": ["彰化", "changhua", "彰化县"]
     },
     {
-      "id": "taiwan-counties.0013",
+      "id": "nantou",
       "canonical": "南投縣",
-      "synonyms": ["南投"],
-      "aliases": ["nantou"],
-      "variants": ["南投县"]
+      "aliases": ["南投", "nantou", "南投县"]
     },
     {
-      "id": "taiwan-counties.0014",
+      "id": "yunlin",
       "canonical": "雲林縣",
-      "synonyms": ["雲林"],
-      "aliases": ["yunlin"],
-      "variants": ["云林县", "云林"]
+      "aliases": ["雲林", "yunlin", "云林县", "云林"]
     },
     {
-      "id": "taiwan-counties.0015",
+      "id": "chiayi-county",
       "canonical": "嘉義縣",
-      "aliases": ["chiayi county"],
-      "variants": ["嘉义县"]
+      "aliases": ["chiayi county", "嘉义县"]
     },
     {
-      "id": "taiwan-counties.0016",
+      "id": "pingtung",
       "canonical": "屏東縣",
-      "synonyms": ["屏東"],
-      "aliases": ["pingtung"],
-      "variants": ["屏东县", "屏东"]
+      "aliases": ["屏東", "pingtung", "屏东县", "屏东"]
     },
     {
-      "id": "taiwan-counties.0017",
+      "id": "yilan",
       "canonical": "宜蘭縣",
-      "synonyms": ["宜蘭"],
-      "aliases": ["yilan"],
-      "variants": ["宜兰县", "宜兰"]
+      "aliases": ["宜蘭", "yilan", "宜兰县", "宜兰"]
     },
     {
-      "id": "taiwan-counties.0018",
+      "id": "hualien",
       "canonical": "花蓮縣",
-      "synonyms": ["花蓮"],
-      "aliases": ["hualien"],
-      "variants": ["花莲县", "花莲"]
+      "aliases": ["花蓮", "hualien", "花莲县", "花莲"]
     },
     {
-      "id": "taiwan-counties.0019",
+      "id": "taitung",
       "canonical": "台東縣",
-      "synonyms": ["台東"],
-      "aliases": ["taitung"],
-      "variants": ["台东县", "台东"]
+      "aliases": ["台東", "taitung", "台东县", "台东"]
     },
     {
-      "id": "taiwan-counties.0020",
+      "id": "penghu",
       "canonical": "澎湖縣",
-      "synonyms": ["澎湖"],
-      "aliases": ["penghu"],
-      "variants": ["澎湖县"]
+      "aliases": ["澎湖", "penghu", "澎湖县"]
     },
     {
-      "id": "taiwan-counties.0021",
+      "id": "kinmen",
       "canonical": "金門縣",
-      "synonyms": ["金門"],
-      "aliases": ["kinmen"],
-      "variants": ["金门县", "金门"]
+      "aliases": ["金門", "kinmen", "金门县", "金门"]
     },
     {
-      "id": "taiwan-counties.0022",
+      "id": "lienchiang",
       "canonical": "連江縣",
-      "synonyms": ["連江", "馬祖"],
-      "aliases": ["lienchiang", "matsu"],
-      "variants": ["连江县", "连江", "马祖"]
+      "aliases": ["連江", "馬祖", "lienchiang", "matsu", "连江县", "连江", "马祖"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "新竹",
+      "text": "新竹",
+      "decision": "REJECT",
       "reason": "有新竹市與新竹縣，請寫完整名稱"
     },
     {
-      "value": "嘉義",
+      "text": "嘉義",
+      "decision": "REJECT",
       "reason": "有嘉義市與嘉義縣，請寫完整名稱"
     },
     {
-      "value": "台北縣",
+      "text": "台北縣",
+      "decision": "REJECT",
       "reason": "已改制為新北市"
     },
     {
-      "value": "桃園縣",
+      "text": "桃園縣",
+      "decision": "REJECT",
       "reason": "已改制為桃園市"
     },
     {
-      "value": "台中縣",
+      "text": "台中縣",
+      "decision": "REJECT",
       "reason": "已併入台中市"
     },
     {
-      "value": "台南縣",
+      "text": "台南縣",
+      "decision": "REJECT",
       "reason": "已併入台南市"
     },
     {
-      "value": "高雄縣",
+      "text": "高雄縣",
+      "decision": "REJECT",
       "reason": "已併入高雄市"
     }
-  ],
-  "banned": []
+  ]
 }

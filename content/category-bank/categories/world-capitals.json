@@ -1,862 +1,731 @@
 {
   "schemaVersion": 1,
-  "id": "world-capitals",
-  "nameZhTW": "世界首都",
+  "categoryId": "world-capitals",
+  "nameZh": "世界首都",
   "nameEn": "World capitals",
-  "boundaryZhTW": "國家的首都（以國家類別的範圍為準）。有多個首都或首都有爭議者依備註審核。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：外交部各國簡介"
-    },
-    {
-      "text": "待查證：各國政府官方網站"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 國家的首都（以國家類別的範圍為準）。有多個首都或首都有爭議者依備註審核。 Sources to check: 待查證：外交部各國簡介; 待查證：各國政府官方網站. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-world-capitals",
+  "iconAssetId": "cs-icon-world-capitals",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "world-capitals.0001",
+      "id": "taipei",
       "canonical": "台北",
       "aliases": ["taipei"],
       "note": "政治用語；審核者依營運政策決定"
     },
     {
-      "id": "world-capitals.0002",
+      "id": "beijing",
       "canonical": "北京",
       "aliases": ["beijing"]
     },
     {
-      "id": "world-capitals.0003",
+      "id": "tokyo",
       "canonical": "東京",
-      "aliases": ["tokyo"],
-      "variants": ["东京"]
+      "aliases": ["tokyo", "东京"]
     },
     {
-      "id": "world-capitals.0004",
+      "id": "seoul",
       "canonical": "首爾",
-      "synonyms": ["漢城"],
-      "aliases": ["seoul"],
-      "variants": ["首尔", "汉城"]
+      "aliases": ["漢城", "seoul", "首尔", "汉城"]
     },
     {
-      "id": "world-capitals.0005",
+      "id": "pyongyang",
       "canonical": "平壤",
       "aliases": ["pyongyang"]
     },
     {
-      "id": "world-capitals.0006",
+      "id": "ulaanbaatar",
       "canonical": "烏蘭巴托",
-      "aliases": ["ulaanbaatar"],
-      "variants": ["乌兰巴托"]
+      "aliases": ["ulaanbaatar", "乌兰巴托"]
     },
     {
-      "id": "world-capitals.0007",
+      "id": "hanoi",
       "canonical": "河內",
-      "aliases": ["hanoi"],
-      "variants": ["河内"]
+      "aliases": ["hanoi", "河内"]
     },
     {
-      "id": "world-capitals.0008",
+      "id": "bangkok",
       "canonical": "曼谷",
       "aliases": ["bangkok"]
     },
     {
-      "id": "world-capitals.0009",
+      "id": "manila",
       "canonical": "馬尼拉",
-      "aliases": ["manila"],
-      "variants": ["马尼拉"]
+      "aliases": ["manila", "马尼拉"]
     },
     {
-      "id": "world-capitals.0010",
+      "id": "jakarta",
       "canonical": "雅加達",
-      "aliases": ["jakarta"],
-      "variants": ["雅加达"],
+      "aliases": ["jakarta", "雅加达"],
       "note": "印尼已規劃遷都努山塔拉，審核時確認"
     },
     {
-      "id": "world-capitals.0011",
+      "id": "kuala-lumpur",
       "canonical": "吉隆坡",
       "aliases": ["kuala lumpur"]
     },
     {
-      "id": "world-capitals.0012",
+      "id": "singapore",
       "canonical": "新加坡",
       "aliases": ["singapore"]
     },
     {
-      "id": "world-capitals.0013",
+      "id": "bandar-seri-begawan",
       "canonical": "斯里巴加灣市",
-      "synonyms": ["斯里巴卡旺"],
-      "aliases": ["bandar seri begawan"],
-      "variants": ["斯里巴加湾市"]
+      "aliases": ["斯里巴卡旺", "bandar seri begawan", "斯里巴加湾市"]
     },
     {
-      "id": "world-capitals.0014",
+      "id": "phnom-penh",
       "canonical": "金邊",
-      "aliases": ["phnom penh"],
-      "variants": ["金边"]
+      "aliases": ["phnom penh", "金边"]
     },
     {
-      "id": "world-capitals.0015",
+      "id": "vientiane",
       "canonical": "永珍",
-      "synonyms": ["萬象"],
-      "aliases": ["vientiane"],
-      "variants": ["万象"]
+      "aliases": ["萬象", "vientiane", "万象"]
     },
     {
-      "id": "world-capitals.0016",
+      "id": "naypyidaw",
       "canonical": "奈比多",
-      "synonyms": ["內比都"],
-      "aliases": ["naypyidaw"],
-      "variants": ["内比都"]
+      "aliases": ["內比都", "naypyidaw", "内比都"]
     },
     {
-      "id": "world-capitals.0017",
+      "id": "new-delhi",
       "canonical": "新德里",
       "aliases": ["new delhi"]
     },
     {
-      "id": "world-capitals.0018",
+      "id": "islamabad",
       "canonical": "伊斯蘭馬巴德",
-      "aliases": ["islamabad"],
-      "variants": ["伊斯兰马巴德"]
+      "aliases": ["islamabad", "伊斯兰马巴德"]
     },
     {
-      "id": "world-capitals.0019",
+      "id": "dhaka",
       "canonical": "達卡",
-      "aliases": ["dhaka"],
-      "variants": ["达卡"],
+      "aliases": ["dhaka", "达卡"],
       "note": "譯名與塞內加爾首都達喀爾易混淆"
     },
     {
-      "id": "world-capitals.0020",
+      "id": "kathmandu",
       "canonical": "加德滿都",
-      "aliases": ["kathmandu"],
-      "variants": ["加德满都"]
+      "aliases": ["kathmandu", "加德满都"]
     },
     {
-      "id": "world-capitals.0021",
+      "id": "thimphu",
       "canonical": "廷布",
       "aliases": ["thimphu"]
     },
     {
-      "id": "world-capitals.0022",
+      "id": "male",
       "canonical": "馬列",
-      "synonyms": ["馬累"],
-      "aliases": ["male"],
-      "variants": ["马列", "马累"]
+      "aliases": ["馬累", "male", "马列", "马累"]
     },
     {
-      "id": "world-capitals.0023",
+      "id": "kabul",
       "canonical": "喀布爾",
-      "aliases": ["kabul"],
-      "variants": ["喀布尔"]
+      "aliases": ["kabul", "喀布尔"]
     },
     {
-      "id": "world-capitals.0024",
+      "id": "tehran",
       "canonical": "德黑蘭",
-      "aliases": ["tehran"],
-      "variants": ["德黑兰"]
+      "aliases": ["tehran", "德黑兰"]
     },
     {
-      "id": "world-capitals.0025",
+      "id": "baghdad",
       "canonical": "巴格達",
-      "aliases": ["baghdad"],
-      "variants": ["巴格达"]
+      "aliases": ["baghdad", "巴格达"]
     },
     {
-      "id": "world-capitals.0026",
+      "id": "riyadh",
       "canonical": "利雅德",
-      "synonyms": ["利雅得"],
-      "aliases": ["riyadh"]
+      "aliases": ["利雅得", "riyadh"]
     },
     {
-      "id": "world-capitals.0027",
+      "id": "abu-dhabi",
       "canonical": "阿布達比",
-      "synonyms": ["阿布扎比"],
-      "aliases": ["abu dhabi"],
-      "variants": ["阿布达比"]
+      "aliases": ["阿布扎比", "abu dhabi", "阿布达比"]
     },
     {
-      "id": "world-capitals.0028",
+      "id": "doha",
       "canonical": "杜哈",
-      "synonyms": ["多哈"],
-      "aliases": ["doha"]
+      "aliases": ["多哈", "doha"]
     },
     {
-      "id": "world-capitals.0029",
+      "id": "kuwait-city",
       "canonical": "科威特城",
       "aliases": ["kuwait city"]
     },
     {
-      "id": "world-capitals.0030",
+      "id": "manama",
       "canonical": "麥納瑪",
-      "aliases": ["manama"],
-      "variants": ["麦纳玛"]
+      "aliases": ["manama", "麦纳玛"]
     },
     {
-      "id": "world-capitals.0031",
+      "id": "muscat",
       "canonical": "馬斯開特",
-      "synonyms": ["馬斯喀特"],
-      "aliases": ["muscat"],
-      "variants": ["马斯开特", "马斯喀特"]
+      "aliases": ["馬斯喀特", "muscat", "马斯开特", "马斯喀特"]
     },
     {
-      "id": "world-capitals.0032",
+      "id": "sanaa",
       "canonical": "沙那",
-      "synonyms": ["薩那"],
-      "aliases": ["sanaa"],
-      "variants": ["萨那"]
+      "aliases": ["薩那", "sanaa", "萨那"]
     },
     {
-      "id": "world-capitals.0033",
+      "id": "amman",
       "canonical": "安曼",
       "aliases": ["amman"]
     },
     {
-      "id": "world-capitals.0034",
+      "id": "jerusalem",
       "canonical": "耶路撒冷",
       "aliases": ["jerusalem"],
       "note": "首都地位有國際爭議，審核者依營運政策決定"
     },
     {
-      "id": "world-capitals.0035",
+      "id": "beirut",
       "canonical": "貝魯特",
-      "aliases": ["beirut"],
-      "variants": ["贝鲁特"]
+      "aliases": ["beirut", "贝鲁特"]
     },
     {
-      "id": "world-capitals.0036",
+      "id": "damascus",
       "canonical": "大馬士革",
-      "aliases": ["damascus"],
-      "variants": ["大马士革"]
+      "aliases": ["damascus", "大马士革"]
     },
     {
-      "id": "world-capitals.0037",
+      "id": "ankara",
       "canonical": "安卡拉",
       "aliases": ["ankara"]
     },
     {
-      "id": "world-capitals.0038",
+      "id": "astana",
       "canonical": "阿斯塔納",
-      "aliases": ["astana"],
-      "variants": ["阿斯塔纳"]
+      "aliases": ["astana", "阿斯塔纳"]
     },
     {
-      "id": "world-capitals.0039",
+      "id": "tashkent",
       "canonical": "塔什干",
       "aliases": ["tashkent"]
     },
     {
-      "id": "world-capitals.0040",
+      "id": "bishkek",
       "canonical": "比斯凱克",
-      "aliases": ["bishkek"],
-      "variants": ["比斯凯克"]
+      "aliases": ["bishkek", "比斯凯克"]
     },
     {
-      "id": "world-capitals.0041",
+      "id": "dushanbe",
       "canonical": "杜尚別",
-      "aliases": ["dushanbe"],
-      "variants": ["杜尚别"]
+      "aliases": ["dushanbe", "杜尚别"]
     },
     {
-      "id": "world-capitals.0042",
+      "id": "ashgabat",
       "canonical": "阿什哈巴德",
       "aliases": ["ashgabat"]
     },
     {
-      "id": "world-capitals.0043",
+      "id": "baku",
       "canonical": "巴庫",
-      "aliases": ["baku"],
-      "variants": ["巴库"]
+      "aliases": ["baku", "巴库"]
     },
     {
-      "id": "world-capitals.0044",
+      "id": "yerevan",
       "canonical": "葉里溫",
-      "synonyms": ["埃里溫"],
-      "aliases": ["yerevan"],
-      "variants": ["叶里温", "埃里温"]
+      "aliases": ["埃里溫", "yerevan", "叶里温", "埃里温"]
     },
     {
-      "id": "world-capitals.0045",
+      "id": "tbilisi",
       "canonical": "提比里斯",
-      "synonyms": ["第比利斯"],
-      "aliases": ["tbilisi"]
+      "aliases": ["第比利斯", "tbilisi"]
     },
     {
-      "id": "world-capitals.0046",
+      "id": "moscow",
       "canonical": "莫斯科",
       "aliases": ["moscow"]
     },
     {
-      "id": "world-capitals.0047",
+      "id": "kyiv",
       "canonical": "基輔",
-      "aliases": ["kyiv", "kiev"],
-      "variants": ["基辅"]
+      "aliases": ["kyiv", "kiev", "基辅"]
     },
     {
-      "id": "world-capitals.0048",
+      "id": "minsk",
       "canonical": "明斯克",
       "aliases": ["minsk"]
     },
     {
-      "id": "world-capitals.0049",
+      "id": "warsaw",
       "canonical": "華沙",
-      "aliases": ["warsaw"],
-      "variants": ["华沙"]
+      "aliases": ["warsaw", "华沙"]
     },
     {
-      "id": "world-capitals.0050",
+      "id": "prague",
       "canonical": "布拉格",
       "aliases": ["prague"]
     },
     {
-      "id": "world-capitals.0051",
+      "id": "bratislava",
       "canonical": "布拉提斯拉瓦",
-      "synonyms": ["布拉迪斯拉發"],
-      "aliases": ["bratislava"],
-      "variants": ["布拉迪斯拉发"]
+      "aliases": ["布拉迪斯拉發", "bratislava", "布拉迪斯拉发"]
     },
     {
-      "id": "world-capitals.0052",
+      "id": "budapest",
       "canonical": "布達佩斯",
-      "aliases": ["budapest"],
-      "variants": ["布达佩斯"]
+      "aliases": ["budapest", "布达佩斯"]
     },
     {
-      "id": "world-capitals.0053",
+      "id": "bucharest",
       "canonical": "布加勒斯特",
       "aliases": ["bucharest"]
     },
     {
-      "id": "world-capitals.0054",
+      "id": "sofia",
       "canonical": "索非亞",
-      "aliases": ["sofia"],
-      "variants": ["索非亚"]
+      "aliases": ["sofia", "索非亚"]
     },
     {
-      "id": "world-capitals.0055",
+      "id": "belgrade",
       "canonical": "貝爾格勒",
-      "synonyms": ["貝爾格萊德"],
-      "aliases": ["belgrade"],
-      "variants": ["贝尔格勒", "贝尔格莱德"]
+      "aliases": ["貝爾格萊德", "belgrade", "贝尔格勒", "贝尔格莱德"]
     },
     {
-      "id": "world-capitals.0056",
+      "id": "zagreb",
       "canonical": "札格瑞布",
-      "synonyms": ["薩格勒布"],
-      "aliases": ["zagreb"],
-      "variants": ["萨格勒布"]
+      "aliases": ["薩格勒布", "zagreb", "萨格勒布"]
     },
     {
-      "id": "world-capitals.0057",
+      "id": "ljubljana",
       "canonical": "盧比安納",
-      "synonyms": ["盧布爾雅那"],
-      "aliases": ["ljubljana"],
-      "variants": ["卢比安纳", "卢布尔雅那"]
+      "aliases": ["盧布爾雅那", "ljubljana", "卢比安纳", "卢布尔雅那"]
     },
     {
-      "id": "world-capitals.0058",
+      "id": "sarajevo",
       "canonical": "塞拉耶佛",
-      "synonyms": ["薩拉熱窩"],
-      "aliases": ["sarajevo"],
-      "variants": ["萨拉热窝"]
+      "aliases": ["薩拉熱窩", "sarajevo", "萨拉热窝"]
     },
     {
-      "id": "world-capitals.0059",
+      "id": "podgorica",
       "canonical": "波德里查",
-      "synonyms": ["波德戈里察"],
-      "aliases": ["podgorica"]
+      "aliases": ["波德戈里察", "podgorica"]
     },
     {
-      "id": "world-capitals.0060",
+      "id": "skopje",
       "canonical": "史高比耶",
-      "synonyms": ["斯科普里"],
-      "aliases": ["skopje"]
+      "aliases": ["斯科普里", "skopje"]
     },
     {
-      "id": "world-capitals.0061",
+      "id": "tirana",
       "canonical": "地拉那",
       "aliases": ["tirana"]
     },
     {
-      "id": "world-capitals.0062",
+      "id": "athens",
       "canonical": "雅典",
       "aliases": ["athens"]
     },
     {
-      "id": "world-capitals.0063",
+      "id": "rome",
       "canonical": "羅馬",
-      "aliases": ["rome"],
-      "variants": ["罗马"]
+      "aliases": ["rome", "罗马"]
     },
     {
-      "id": "world-capitals.0064",
+      "id": "valletta",
       "canonical": "瓦勒他",
-      "synonyms": ["瓦萊塔"],
-      "aliases": ["valletta"],
-      "variants": ["瓦莱塔"]
+      "aliases": ["瓦萊塔", "valletta", "瓦莱塔"]
     },
     {
-      "id": "world-capitals.0065",
+      "id": "madrid",
       "canonical": "馬德里",
-      "aliases": ["madrid"],
-      "variants": ["马德里"]
+      "aliases": ["madrid", "马德里"]
     },
     {
-      "id": "world-capitals.0066",
+      "id": "lisbon",
       "canonical": "里斯本",
       "aliases": ["lisbon"]
     },
     {
-      "id": "world-capitals.0067",
+      "id": "paris",
       "canonical": "巴黎",
       "aliases": ["paris"]
     },
     {
-      "id": "world-capitals.0068",
+      "id": "berlin",
       "canonical": "柏林",
       "aliases": ["berlin"]
     },
     {
-      "id": "world-capitals.0069",
+      "id": "vienna",
       "canonical": "維也納",
-      "aliases": ["vienna"],
-      "variants": ["维也纳"]
+      "aliases": ["vienna", "维也纳"]
     },
     {
-      "id": "world-capitals.0070",
+      "id": "bern",
       "canonical": "伯恩",
-      "synonyms": ["伯爾尼"],
-      "aliases": ["bern"],
-      "variants": ["伯尔尼"]
+      "aliases": ["伯爾尼", "bern", "伯尔尼"]
     },
     {
-      "id": "world-capitals.0071",
+      "id": "brussels",
       "canonical": "布魯塞爾",
-      "aliases": ["brussels"],
-      "variants": ["布鲁塞尔"]
+      "aliases": ["brussels", "布鲁塞尔"]
     },
     {
-      "id": "world-capitals.0072",
+      "id": "amsterdam",
       "canonical": "阿姆斯特丹",
       "aliases": ["amsterdam"]
     },
     {
-      "id": "world-capitals.0073",
+      "id": "london",
       "canonical": "倫敦",
-      "aliases": ["london"],
-      "variants": ["伦敦"]
+      "aliases": ["london", "伦敦"]
     },
     {
-      "id": "world-capitals.0074",
+      "id": "dublin",
       "canonical": "都柏林",
       "aliases": ["dublin"]
     },
     {
-      "id": "world-capitals.0075",
+      "id": "reykjavik",
       "canonical": "雷克雅維克",
-      "synonyms": ["雷克雅未克"],
-      "aliases": ["reykjavik"],
-      "variants": ["雷克雅维克"]
+      "aliases": ["雷克雅未克", "reykjavik", "雷克雅维克"]
     },
     {
-      "id": "world-capitals.0076",
+      "id": "oslo",
       "canonical": "奧斯陸",
-      "aliases": ["oslo"],
-      "variants": ["奥斯陆"]
+      "aliases": ["oslo", "奥斯陆"]
     },
     {
-      "id": "world-capitals.0077",
+      "id": "stockholm",
       "canonical": "斯德哥爾摩",
-      "aliases": ["stockholm"],
-      "variants": ["斯德哥尔摩"]
+      "aliases": ["stockholm", "斯德哥尔摩"]
     },
     {
-      "id": "world-capitals.0078",
+      "id": "helsinki",
       "canonical": "赫爾辛基",
-      "aliases": ["helsinki"],
-      "variants": ["赫尔辛基"]
+      "aliases": ["helsinki", "赫尔辛基"]
     },
     {
-      "id": "world-capitals.0079",
+      "id": "copenhagen",
       "canonical": "哥本哈根",
       "aliases": ["copenhagen"]
     },
     {
-      "id": "world-capitals.0080",
+      "id": "tallinn",
       "canonical": "塔林",
       "aliases": ["tallinn"]
     },
     {
-      "id": "world-capitals.0081",
+      "id": "riga",
       "canonical": "里加",
       "aliases": ["riga"]
     },
     {
-      "id": "world-capitals.0082",
+      "id": "vilnius",
       "canonical": "維爾紐斯",
-      "aliases": ["vilnius"],
-      "variants": ["维尔纽斯"]
+      "aliases": ["vilnius", "维尔纽斯"]
     },
     {
-      "id": "world-capitals.0083",
+      "id": "chisinau",
       "canonical": "基希涅夫",
       "aliases": ["chisinau"]
     },
     {
-      "id": "world-capitals.0084",
+      "id": "nicosia",
       "canonical": "尼古西亞",
-      "synonyms": ["尼科西亞"],
-      "aliases": ["nicosia"],
-      "variants": ["尼古西亚", "尼科西亚"]
+      "aliases": ["尼科西亞", "nicosia", "尼古西亚", "尼科西亚"]
     },
     {
-      "id": "world-capitals.0085",
+      "id": "washington-dc",
       "canonical": "華盛頓",
-      "synonyms": ["華盛頓特區"],
-      "aliases": ["washington dc"],
-      "variants": ["华盛顿", "华盛顿特区"]
+      "aliases": ["華盛頓特區", "washington dc", "华盛顿", "华盛顿特区"]
     },
     {
-      "id": "world-capitals.0086",
+      "id": "ottawa",
       "canonical": "渥太華",
-      "aliases": ["ottawa"],
-      "variants": ["渥太华"]
+      "aliases": ["ottawa", "渥太华"]
     },
     {
-      "id": "world-capitals.0087",
+      "id": "mexico-city",
       "canonical": "墨西哥城",
       "aliases": ["mexico city"]
     },
     {
-      "id": "world-capitals.0088",
+      "id": "guatemala-city",
       "canonical": "瓜地馬拉市",
-      "aliases": ["guatemala city"],
-      "variants": ["瓜地马拉市", "危地马拉市"]
+      "aliases": ["guatemala city", "瓜地马拉市", "危地马拉市"]
     },
     {
-      "id": "world-capitals.0089",
+      "id": "san-salvador",
       "canonical": "聖薩爾瓦多",
-      "aliases": ["san salvador"],
-      "variants": ["圣萨尔瓦多"]
+      "aliases": ["san salvador", "圣萨尔瓦多"]
     },
     {
-      "id": "world-capitals.0090",
+      "id": "tegucigalpa",
       "canonical": "德古西加巴",
       "aliases": ["tegucigalpa"]
     },
     {
-      "id": "world-capitals.0091",
+      "id": "managua",
       "canonical": "馬拿瓜",
-      "synonyms": ["馬那瓜"],
-      "aliases": ["managua"],
-      "variants": ["马拿瓜", "马那瓜"]
+      "aliases": ["馬那瓜", "managua", "马拿瓜", "马那瓜"]
     },
     {
-      "id": "world-capitals.0092",
+      "id": "san-jose",
       "canonical": "聖荷西",
-      "aliases": ["san jose"],
-      "variants": ["圣荷西"]
+      "aliases": ["san jose", "圣荷西"]
     },
     {
-      "id": "world-capitals.0093",
+      "id": "panama-city",
       "canonical": "巴拿馬市",
-      "aliases": ["panama city"],
-      "variants": ["巴拿马市"]
+      "aliases": ["panama city", "巴拿马市"]
     },
     {
-      "id": "world-capitals.0094",
+      "id": "havana",
       "canonical": "哈瓦那",
       "aliases": ["havana"]
     },
     {
-      "id": "world-capitals.0095",
+      "id": "port-au-prince",
       "canonical": "太子港",
       "aliases": ["port-au-prince"]
     },
     {
-      "id": "world-capitals.0096",
+      "id": "santo-domingo",
       "canonical": "聖多明哥",
-      "aliases": ["santo domingo"],
-      "variants": ["圣多明哥"]
+      "aliases": ["santo domingo", "圣多明哥"]
     },
     {
-      "id": "world-capitals.0097",
+      "id": "brasilia",
       "canonical": "巴西利亞",
-      "aliases": ["brasilia"],
-      "variants": ["巴西利亚"]
+      "aliases": ["brasilia", "巴西利亚"]
     },
     {
-      "id": "world-capitals.0098",
+      "id": "buenos-aires",
       "canonical": "布宜諾斯艾利斯",
-      "aliases": ["buenos aires"],
-      "variants": ["布宜诺斯艾利斯"]
+      "aliases": ["buenos aires", "布宜诺斯艾利斯"]
     },
     {
-      "id": "world-capitals.0099",
+      "id": "santiago",
       "canonical": "聖地牙哥",
-      "synonyms": ["聖地亞哥"],
-      "aliases": ["santiago"],
-      "variants": ["圣地牙哥", "圣地亚哥"]
+      "aliases": ["聖地亞哥", "santiago", "圣地牙哥", "圣地亚哥"]
     },
     {
-      "id": "world-capitals.0100",
+      "id": "lima",
       "canonical": "利馬",
-      "aliases": ["lima"],
-      "variants": ["利马"]
+      "aliases": ["lima", "利马"]
     },
     {
-      "id": "world-capitals.0101",
+      "id": "bogota",
       "canonical": "波哥大",
       "aliases": ["bogota"]
     },
     {
-      "id": "world-capitals.0102",
+      "id": "caracas",
       "canonical": "卡拉卡斯",
-      "synonyms": ["加拉加斯"],
-      "aliases": ["caracas"]
+      "aliases": ["加拉加斯", "caracas"]
     },
     {
-      "id": "world-capitals.0103",
+      "id": "quito",
       "canonical": "基多",
       "aliases": ["quito"]
     },
     {
-      "id": "world-capitals.0104",
+      "id": "sucre",
       "canonical": "蘇克雷",
-      "aliases": ["sucre"],
-      "variants": ["苏克雷"],
+      "aliases": ["sucre", "苏克雷"],
       "note": "玻利維亞憲法首都；政府所在地為拉巴斯"
     },
     {
-      "id": "world-capitals.0105",
+      "id": "la-paz",
       "canonical": "拉巴斯",
       "aliases": ["la paz"],
       "note": "玻利維亞政府所在地"
     },
     {
-      "id": "world-capitals.0106",
+      "id": "asuncion",
       "canonical": "亞松森",
-      "aliases": ["asuncion"],
-      "variants": ["亚松森"]
+      "aliases": ["asuncion", "亚松森"]
     },
     {
-      "id": "world-capitals.0107",
+      "id": "montevideo",
       "canonical": "蒙特維多",
-      "synonyms": ["蒙得維的亞"],
-      "aliases": ["montevideo"],
-      "variants": ["蒙特维多", "蒙得维的亚"]
+      "aliases": ["蒙得維的亞", "montevideo", "蒙特维多", "蒙得维的亚"]
     },
     {
-      "id": "world-capitals.0108",
+      "id": "cairo",
       "canonical": "開羅",
-      "aliases": ["cairo"],
-      "variants": ["开罗"]
+      "aliases": ["cairo", "开罗"]
     },
     {
-      "id": "world-capitals.0109",
+      "id": "tripoli",
       "canonical": "的黎波里",
       "aliases": ["tripoli"]
     },
     {
-      "id": "world-capitals.0110",
+      "id": "algiers",
       "canonical": "阿爾及爾",
-      "aliases": ["algiers"],
-      "variants": ["阿尔及尔"]
+      "aliases": ["algiers", "阿尔及尔"]
     },
     {
-      "id": "world-capitals.0111",
+      "id": "rabat",
       "canonical": "拉巴特",
       "aliases": ["rabat"]
     },
     {
-      "id": "world-capitals.0112",
+      "id": "khartoum",
       "canonical": "喀土穆",
       "aliases": ["khartoum"]
     },
     {
-      "id": "world-capitals.0113",
+      "id": "addis-ababa",
       "canonical": "阿迪斯阿貝巴",
-      "synonyms": ["亞的斯亞貝巴"],
-      "aliases": ["addis ababa"],
-      "variants": ["阿迪斯阿贝巴", "亚的斯亚贝巴"]
+      "aliases": ["亞的斯亞貝巴", "addis ababa", "阿迪斯阿贝巴", "亚的斯亚贝巴"]
     },
     {
-      "id": "world-capitals.0114",
+      "id": "nairobi",
       "canonical": "奈洛比",
-      "synonyms": ["內羅畢"],
-      "aliases": ["nairobi"],
-      "variants": ["内罗毕"]
+      "aliases": ["內羅畢", "nairobi", "内罗毕"]
     },
     {
-      "id": "world-capitals.0115",
+      "id": "kampala",
       "canonical": "坎帕拉",
       "aliases": ["kampala"]
     },
     {
-      "id": "world-capitals.0116",
+      "id": "kigali",
       "canonical": "吉佳利",
-      "synonyms": ["基加利"],
-      "aliases": ["kigali"]
+      "aliases": ["基加利", "kigali"]
     },
     {
-      "id": "world-capitals.0117",
+      "id": "dodoma",
       "canonical": "杜篤馬",
-      "synonyms": ["多多馬"],
-      "aliases": ["dodoma"],
-      "variants": ["杜笃马", "多多马"]
+      "aliases": ["多多馬", "dodoma", "杜笃马", "多多马"]
     },
     {
-      "id": "world-capitals.0118",
+      "id": "abuja",
       "canonical": "阿布加",
       "aliases": ["abuja"]
     },
     {
-      "id": "world-capitals.0119",
+      "id": "accra",
       "canonical": "阿克拉",
       "aliases": ["accra"]
     },
     {
-      "id": "world-capitals.0120",
+      "id": "dakar",
       "canonical": "達喀爾",
-      "aliases": ["dakar"],
-      "variants": ["达喀尔"]
+      "aliases": ["dakar", "达喀尔"]
     },
     {
-      "id": "world-capitals.0121",
+      "id": "kinshasa",
       "canonical": "金夏沙",
-      "synonyms": ["金沙薩"],
-      "aliases": ["kinshasa"],
-      "variants": ["金沙萨"]
+      "aliases": ["金沙薩", "kinshasa", "金沙萨"]
     },
     {
-      "id": "world-capitals.0122",
+      "id": "luanda",
       "canonical": "羅安達",
-      "synonyms": ["羅安達"],
-      "aliases": ["luanda"],
-      "variants": ["罗安达"]
+      "aliases": ["luanda", "罗安达"]
     },
     {
-      "id": "world-capitals.0123",
+      "id": "lusaka",
       "canonical": "路沙卡",
-      "synonyms": ["盧薩卡"],
-      "aliases": ["lusaka"],
-      "variants": ["卢萨卡"]
+      "aliases": ["盧薩卡", "lusaka", "卢萨卡"]
     },
     {
-      "id": "world-capitals.0124",
+      "id": "harare",
       "canonical": "哈拉雷",
       "aliases": ["harare"]
     },
     {
-      "id": "world-capitals.0125",
+      "id": "maputo",
       "canonical": "馬布多",
-      "synonyms": ["馬普托"],
-      "aliases": ["maputo"],
-      "variants": ["马布多", "马普托"]
+      "aliases": ["馬普托", "maputo", "马布多", "马普托"]
     },
     {
-      "id": "world-capitals.0126",
+      "id": "windhoek",
       "canonical": "溫荷克",
-      "synonyms": ["溫得和克"],
-      "aliases": ["windhoek"],
-      "variants": ["温荷克", "温得和克"]
+      "aliases": ["溫得和克", "windhoek", "温荷克", "温得和克"]
     },
     {
-      "id": "world-capitals.0127",
+      "id": "pretoria",
       "canonical": "普利托利亞",
-      "synonyms": ["比勒陀利亞"],
-      "aliases": ["pretoria"],
-      "variants": ["普利托利亚", "比勒陀利亚"],
+      "aliases": ["比勒陀利亞", "pretoria", "普利托利亚", "比勒陀利亚"],
       "note": "南非有三個首都"
     },
     {
-      "id": "world-capitals.0128",
+      "id": "cape-town",
       "canonical": "開普敦",
-      "aliases": ["cape town"],
-      "variants": ["开普敦"],
+      "aliases": ["cape town", "开普敦"],
       "note": "南非立法首都"
     },
     {
-      "id": "world-capitals.0129",
+      "id": "antananarivo",
       "canonical": "安塔那那利佛",
-      "synonyms": ["塔那那利佛"],
-      "aliases": ["antananarivo"]
+      "aliases": ["塔那那利佛", "antananarivo"]
     },
     {
-      "id": "world-capitals.0130",
+      "id": "canberra",
       "canonical": "坎培拉",
-      "synonyms": ["堪培拉"],
-      "aliases": ["canberra"]
+      "aliases": ["堪培拉", "canberra"]
     },
     {
-      "id": "world-capitals.0131",
+      "id": "wellington",
       "canonical": "威靈頓",
-      "synonyms": ["惠靈頓"],
-      "aliases": ["wellington"],
-      "variants": ["威灵顿", "惠灵顿"]
+      "aliases": ["惠靈頓", "wellington", "威灵顿", "惠灵顿"]
     },
     {
-      "id": "world-capitals.0132",
+      "id": "port-moresby",
       "canonical": "莫士比港",
-      "synonyms": ["莫爾斯比港"],
-      "aliases": ["port moresby"],
-      "variants": ["莫尔斯比港"]
+      "aliases": ["莫爾斯比港", "port moresby", "莫尔斯比港"]
     },
     {
-      "id": "world-capitals.0133",
+      "id": "suva",
       "canonical": "蘇瓦",
-      "aliases": ["suva"],
-      "variants": ["苏瓦"]
+      "aliases": ["suva", "苏瓦"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "雪梨",
+      "text": "雪梨",
+      "decision": "REJECT",
       "reason": "澳洲首都是坎培拉"
     },
     {
-      "value": "紐約",
+      "text": "紐約",
+      "decision": "REJECT",
       "reason": "美國首都是華盛頓"
     },
     {
-      "value": "上海",
+      "text": "上海",
+      "decision": "REJECT",
       "reason": "不是首都"
     },
     {
-      "value": "伊斯坦堡",
+      "text": "伊斯坦堡",
+      "decision": "REJECT",
       "reason": "土耳其首都是安卡拉"
     },
     {
-      "value": "里約熱內盧",
+      "text": "里約熱內盧",
+      "decision": "REJECT",
       "reason": "巴西首都是巴西利亞"
     },
     {
-      "value": "多倫多",
+      "text": "多倫多",
+      "decision": "REJECT",
       "reason": "加拿大首都是渥太華"
     },
     {
-      "value": "大阪",
+      "text": "大阪",
+      "decision": "REJECT",
       "reason": "不是首都"
     }
-  ],
-  "banned": []
+  ]
 }

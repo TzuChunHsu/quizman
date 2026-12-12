@@ -1,287 +1,243 @@
 {
   "schemaVersion": 1,
-  "id": "gemstones",
-  "nameZhTW": "寶石",
+  "categoryId": "gemstones",
+  "nameZh": "寶石",
   "nameEn": "Gemstones",
-  "boundaryZhTW": "寶石與半寶石、有機寶石的名稱；不含金屬（金、銀、白金）與合成品牌名。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般寶石學分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 寶石與半寶石、有機寶石的名稱；不含金屬（金、銀、白金）與合成品牌名。 Sources to check: 待查證：一般寶石學分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-gemstones",
+  "iconAssetId": "cs-icon-gemstones",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "gemstones.0001",
+      "id": "diamond",
       "canonical": "鑽石",
-      "synonyms": ["金剛石"],
-      "aliases": ["diamond"],
-      "variants": ["钻石", "金刚石"]
+      "aliases": ["金剛石", "diamond", "钻石", "金刚石"]
     },
     {
-      "id": "gemstones.0002",
+      "id": "ruby",
       "canonical": "紅寶石",
-      "aliases": ["ruby"],
-      "variants": ["红宝石"]
+      "aliases": ["ruby", "红宝石"]
     },
     {
-      "id": "gemstones.0003",
+      "id": "sapphire",
       "canonical": "藍寶石",
-      "aliases": ["sapphire"],
-      "variants": ["蓝宝石"]
+      "aliases": ["sapphire", "蓝宝石"]
     },
     {
-      "id": "gemstones.0004",
+      "id": "emerald",
       "canonical": "祖母綠",
-      "synonyms": ["綠寶石"],
-      "aliases": ["emerald"],
-      "variants": ["祖母绿", "绿宝石"]
+      "aliases": ["綠寶石", "emerald", "祖母绿", "绿宝石"]
     },
     {
-      "id": "gemstones.0005",
+      "id": "jadeite",
       "canonical": "翡翠",
       "aliases": ["jadeite"]
     },
     {
-      "id": "gemstones.0006",
+      "id": "jade",
       "canonical": "玉",
-      "synonyms": ["軟玉"],
-      "aliases": ["jade"],
-      "variants": ["软玉"]
+      "aliases": ["軟玉", "jade", "软玉"]
     },
     {
-      "id": "gemstones.0007",
+      "id": "hetian-jade",
       "canonical": "和闐玉",
-      "aliases": ["hetian jade"],
-      "variants": ["和阗玉"]
+      "aliases": ["hetian jade", "和阗玉"]
     },
     {
-      "id": "gemstones.0008",
+      "id": "pearl",
       "canonical": "珍珠",
       "aliases": ["pearl"]
     },
     {
-      "id": "gemstones.0009",
+      "id": "amber",
       "canonical": "琥珀",
       "aliases": ["amber"]
     },
     {
-      "id": "gemstones.0010",
+      "id": "coral",
       "canonical": "珊瑚",
       "aliases": ["coral"]
     },
     {
-      "id": "gemstones.0011",
+      "id": "opal",
       "canonical": "蛋白石",
-      "synonyms": ["歐泊"],
-      "aliases": ["opal"],
-      "variants": ["欧泊"]
+      "aliases": ["歐泊", "opal", "欧泊"]
     },
     {
-      "id": "gemstones.0012",
+      "id": "amethyst",
       "canonical": "紫水晶",
-      "synonyms": ["紫晶"],
-      "aliases": ["amethyst"]
+      "aliases": ["紫晶", "amethyst"]
     },
     {
-      "id": "gemstones.0013",
+      "id": "citrine",
       "canonical": "黃水晶",
-      "aliases": ["citrine"],
-      "variants": ["黄水晶"]
+      "aliases": ["citrine", "黄水晶"]
     },
     {
-      "id": "gemstones.0014",
+      "id": "crystal",
       "canonical": "水晶",
       "aliases": ["crystal", "quartz"]
     },
     {
-      "id": "gemstones.0015",
+      "id": "rose-quartz",
       "canonical": "粉晶",
-      "synonyms": ["粉水晶"],
-      "aliases": ["rose quartz"]
+      "aliases": ["粉水晶", "rose quartz"]
     },
     {
-      "id": "gemstones.0016",
+      "id": "smoky-quartz",
       "canonical": "茶晶",
-      "synonyms": ["煙晶"],
-      "aliases": ["smoky quartz"],
-      "variants": ["烟晶"]
+      "aliases": ["煙晶", "smoky quartz", "烟晶"]
     },
     {
-      "id": "gemstones.0017",
+      "id": "agate",
       "canonical": "瑪瑙",
-      "aliases": ["agate"],
-      "variants": ["玛瑙"]
+      "aliases": ["agate", "玛瑙"]
     },
     {
-      "id": "gemstones.0018",
+      "id": "turquoise",
       "canonical": "綠松石",
-      "synonyms": ["土耳其石"],
-      "aliases": ["turquoise"],
-      "variants": ["绿松石"]
+      "aliases": ["土耳其石", "turquoise", "绿松石"]
     },
     {
-      "id": "gemstones.0019",
+      "id": "lapis-lazuli",
       "canonical": "青金石",
       "aliases": ["lapis lazuli"]
     },
     {
-      "id": "gemstones.0020",
+      "id": "garnet",
       "canonical": "石榴石",
       "aliases": ["garnet"]
     },
     {
-      "id": "gemstones.0021",
+      "id": "peridot",
       "canonical": "橄欖石",
-      "aliases": ["peridot"],
-      "variants": ["橄榄石"]
+      "aliases": ["peridot", "橄榄石"]
     },
     {
-      "id": "gemstones.0022",
+      "id": "topaz",
       "canonical": "托帕石",
-      "synonyms": ["黃玉"],
-      "aliases": ["topaz"],
-      "variants": ["黄玉"]
+      "aliases": ["黃玉", "topaz", "黄玉"]
     },
     {
-      "id": "gemstones.0023",
+      "id": "aquamarine",
       "canonical": "海藍寶",
-      "aliases": ["aquamarine"],
-      "variants": ["海蓝宝"]
+      "aliases": ["aquamarine", "海蓝宝"]
     },
     {
-      "id": "gemstones.0024",
+      "id": "tourmaline",
       "canonical": "碧璽",
-      "synonyms": ["電氣石"],
-      "aliases": ["tourmaline"],
-      "variants": ["碧玺", "电气石"]
+      "aliases": ["電氣石", "tourmaline", "碧玺", "电气石"]
     },
     {
-      "id": "gemstones.0025",
+      "id": "tanzanite",
       "canonical": "坦桑石",
       "aliases": ["tanzanite"]
     },
     {
-      "id": "gemstones.0026",
+      "id": "spinel",
       "canonical": "尖晶石",
       "aliases": ["spinel"]
     },
     {
-      "id": "gemstones.0027",
+      "id": "moonstone",
       "canonical": "月光石",
       "aliases": ["moonstone"]
     },
     {
-      "id": "gemstones.0028",
+      "id": "tiger-s-eye",
       "canonical": "虎眼石",
       "aliases": ["tiger's eye"]
     },
     {
-      "id": "gemstones.0029",
+      "id": "cat-s-eye",
       "canonical": "貓眼石",
-      "aliases": ["cat's eye"],
-      "variants": ["猫眼石"]
+      "aliases": ["cat's eye", "猫眼石"]
     },
     {
-      "id": "gemstones.0030",
+      "id": "obsidian",
       "canonical": "黑曜石",
       "aliases": ["obsidian"]
     },
     {
-      "id": "gemstones.0031",
+      "id": "malachite",
       "canonical": "孔雀石",
       "aliases": ["malachite"]
     },
     {
-      "id": "gemstones.0032",
+      "id": "carnelian",
       "canonical": "紅玉髓",
-      "aliases": ["carnelian"],
-      "variants": ["红玉髓"]
+      "aliases": ["carnelian", "红玉髓"]
     },
     {
-      "id": "gemstones.0033",
+      "id": "zircon",
       "canonical": "鋯石",
-      "aliases": ["zircon"],
-      "variants": ["锆石"]
+      "aliases": ["zircon", "锆石"]
     },
     {
-      "id": "gemstones.0034",
+      "id": "morganite",
       "canonical": "摩根石",
       "aliases": ["morganite"]
     },
     {
-      "id": "gemstones.0035",
+      "id": "labradorite",
       "canonical": "拉長石",
-      "aliases": ["labradorite"],
-      "variants": ["拉长石"]
+      "aliases": ["labradorite", "拉长石"]
     },
     {
-      "id": "gemstones.0036",
+      "id": "iolite",
       "canonical": "堇青石",
       "aliases": ["iolite"]
     },
     {
-      "id": "gemstones.0037",
+      "id": "fluorite",
       "canonical": "螢石",
-      "aliases": ["fluorite"],
-      "variants": ["萤石"]
+      "aliases": ["fluorite", "萤石"]
     },
     {
-      "id": "gemstones.0038",
+      "id": "bloodstone",
       "canonical": "血石",
       "aliases": ["bloodstone"]
     },
     {
-      "id": "gemstones.0039",
+      "id": "alexandrite",
       "canonical": "亞歷山大變石",
-      "synonyms": ["變石"],
-      "aliases": ["alexandrite"],
-      "variants": ["亚历山大变石", "变石"]
+      "aliases": ["變石", "alexandrite", "亚历山大变石", "变石"]
     },
     {
-      "id": "gemstones.0040",
+      "id": "kunzite",
       "canonical": "紫鋰輝",
-      "aliases": ["kunzite"],
-      "variants": ["紫锂辉"]
+      "aliases": ["kunzite", "紫锂辉"]
     },
     {
-      "id": "gemstones.0041",
+      "id": "taiwanlanbao",
       "canonical": "台灣藍寶",
-      "synonyms": ["藍玉髓"],
-      "variants": ["台湾蓝宝", "蓝玉髓"]
+      "aliases": ["藍玉髓", "台湾蓝宝", "蓝玉髓"]
     },
     {
-      "id": "gemstones.0042",
+      "id": "chequ",
       "canonical": "硨磲",
-      "variants": ["砗磲"]
+      "aliases": ["砗磲"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "黃金",
+      "text": "黃金",
+      "decision": "REJECT",
       "reason": "金屬，不是寶石"
     },
     {
-      "value": "白金",
+      "text": "白金",
+      "decision": "REJECT",
       "reason": "金屬，不是寶石"
     }
-  ],
-  "banned": []
+  ]
 }

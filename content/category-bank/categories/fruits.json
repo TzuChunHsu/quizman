@@ -1,640 +1,560 @@
 {
   "schemaVersion": 1,
-  "id": "fruits",
-  "nameZhTW": "水果",
+  "categoryId": "fruits",
+  "nameZh": "水果",
   "nameEn": "Fruits",
-  "boundaryZhTW": "一般當作水果食用的果實，含常見市售品種名（如文旦、椪柑）；番茄、小番茄依台灣習慣可算水果。不含果汁、果乾與加工品。",
-  "difficulty": "EASY",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：農業部農產品批發市場交易品項"
-    },
-    {
-      "text": "待查證：教育部《重編國語辭典修訂本》"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "easy",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 一般當作水果食用的果實，含常見市售品種名（如文旦、椪柑）；番茄、小番茄依台灣習慣可算水果。不含果汁、果乾與加工品。 Sources to check: 待查證：農業部農產品批發市場交易品項; 待查證：教育部《重編國語辭典修訂本》. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-fruits",
+  "iconAssetId": "cs-icon-fruits",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "fruits.0001",
+      "id": "apple",
       "canonical": "蘋果",
-      "aliases": ["apple"],
-      "variants": ["苹果"]
+      "aliases": ["apple", "苹果"]
     },
     {
-      "id": "fruits.0002",
+      "id": "banana",
       "canonical": "香蕉",
       "aliases": ["banana"]
     },
     {
-      "id": "fruits.0003",
-      "canonical": "芭蕉"
+      "id": "bajiao",
+      "canonical": "芭蕉",
+      "aliases": []
     },
     {
-      "id": "fruits.0004",
+      "id": "tangerine",
       "canonical": "橘子",
-      "synonyms": ["橘"],
-      "aliases": ["tangerine", "mandarin"]
+      "aliases": ["橘", "tangerine", "mandarin"]
     },
     {
-      "id": "fruits.0005",
-      "canonical": "椪柑"
+      "id": "penggan",
+      "canonical": "椪柑",
+      "aliases": []
     },
     {
-      "id": "fruits.0006",
+      "id": "murcott",
       "canonical": "茂谷柑",
       "aliases": ["murcott"]
     },
     {
-      "id": "fruits.0007",
+      "id": "orange",
       "canonical": "柳丁",
-      "synonyms": ["柳橙", "橙子", "香吉士"],
-      "aliases": ["orange"],
+      "aliases": ["柳橙", "橙子", "香吉士", "orange"],
       "note": "香吉士源自品牌；審核者決定是否保留"
     },
     {
-      "id": "fruits.0008",
+      "id": "blood-orange",
       "canonical": "血橙",
       "aliases": ["blood orange"]
     },
     {
-      "id": "fruits.0009",
+      "id": "grape",
       "canonical": "葡萄",
       "aliases": ["grape"]
     },
     {
-      "id": "fruits.0010",
+      "id": "watermelon",
       "canonical": "西瓜",
       "aliases": ["watermelon"]
     },
     {
-      "id": "fruits.0011",
+      "id": "pineapple",
       "canonical": "鳳梨",
-      "synonyms": ["菠蘿", "旺來"],
-      "aliases": ["pineapple"],
-      "variants": ["凤梨", "菠萝", "旺来"]
+      "aliases": ["菠蘿", "旺來", "pineapple", "凤梨", "菠萝", "旺来"]
     },
     {
-      "id": "fruits.0012",
+      "id": "mango",
       "canonical": "芒果",
-      "synonyms": ["芒"],
-      "aliases": ["mango"]
+      "aliases": ["芒", "mango"]
     },
     {
-      "id": "fruits.0013",
+      "id": "strawberry",
       "canonical": "草莓",
       "aliases": ["strawberry"]
     },
     {
-      "id": "fruits.0014",
+      "id": "blueberry",
       "canonical": "藍莓",
-      "aliases": ["blueberry"],
-      "variants": ["蓝莓"]
+      "aliases": ["blueberry", "蓝莓"]
     },
     {
-      "id": "fruits.0015",
+      "id": "cranberry",
       "canonical": "蔓越莓",
       "aliases": ["cranberry"]
     },
     {
-      "id": "fruits.0016",
+      "id": "raspberry",
       "canonical": "覆盆子",
-      "synonyms": ["樹莓"],
-      "aliases": ["raspberry"],
-      "variants": ["树莓"]
+      "aliases": ["樹莓", "raspberry", "树莓"]
     },
     {
-      "id": "fruits.0017",
+      "id": "blackberry",
       "canonical": "黑莓",
       "aliases": ["blackberry"]
     },
     {
-      "id": "fruits.0018",
+      "id": "mulberry",
       "canonical": "桑椹",
-      "synonyms": ["桑葚"],
-      "aliases": ["mulberry"]
+      "aliases": ["桑葚", "mulberry"]
     },
     {
-      "id": "fruits.0019",
+      "id": "gooseberry",
       "canonical": "醋栗",
       "aliases": ["gooseberry"]
     },
     {
-      "id": "fruits.0020",
+      "id": "blackcurrant",
       "canonical": "黑醋栗",
       "aliases": ["blackcurrant"]
     },
     {
-      "id": "fruits.0021",
+      "id": "cherry",
       "canonical": "櫻桃",
-      "synonyms": ["車厘子"],
-      "aliases": ["cherry"],
-      "variants": ["樱桃", "车厘子"]
+      "aliases": ["車厘子", "cherry", "樱桃", "车厘子"]
     },
     {
-      "id": "fruits.0022",
-      "canonical": "水蜜桃"
+      "id": "shuimitao",
+      "canonical": "水蜜桃",
+      "aliases": []
     },
     {
-      "id": "fruits.0023",
+      "id": "peach",
       "canonical": "桃子",
-      "synonyms": ["桃"],
-      "aliases": ["peach"]
+      "aliases": ["桃", "peach"]
     },
     {
-      "id": "fruits.0024",
+      "id": "flat-peach",
       "canonical": "蟠桃",
       "aliases": ["flat peach"]
     },
     {
-      "id": "fruits.0025",
+      "id": "nectarine",
       "canonical": "油桃",
       "aliases": ["nectarine"]
     },
     {
-      "id": "fruits.0026",
+      "id": "pear",
       "canonical": "梨子",
-      "synonyms": ["梨", "水梨"],
-      "aliases": ["pear"]
+      "aliases": ["梨", "水梨", "pear"]
     },
     {
-      "id": "fruits.0027",
+      "id": "kiwi",
       "canonical": "奇異果",
-      "synonyms": ["獼猴桃"],
-      "aliases": ["kiwi"],
-      "variants": ["奇异果", "猕猴桃"]
+      "aliases": ["獼猴桃", "kiwi", "奇异果", "猕猴桃"]
     },
     {
-      "id": "fruits.0028",
+      "id": "papaya",
       "canonical": "木瓜",
       "aliases": ["papaya"]
     },
     {
-      "id": "fruits.0029",
+      "id": "guava",
       "canonical": "芭樂",
-      "synonyms": ["番石榴"],
-      "aliases": ["guava"],
-      "variants": ["芭乐"]
+      "aliases": ["番石榴", "guava", "芭乐"]
     },
     {
-      "id": "fruits.0030",
+      "id": "wax-apple",
       "canonical": "蓮霧",
-      "aliases": ["wax apple"],
-      "variants": ["莲雾"]
+      "aliases": ["wax apple", "莲雾"]
     },
     {
-      "id": "fruits.0031",
+      "id": "lychee",
       "canonical": "荔枝",
       "aliases": ["lychee"]
     },
     {
-      "id": "fruits.0032",
+      "id": "longan",
       "canonical": "龍眼",
-      "synonyms": ["桂圓"],
-      "aliases": ["longan"],
-      "variants": ["龙眼", "桂圆"]
+      "aliases": ["桂圓", "longan", "龙眼", "桂圆"]
     },
     {
-      "id": "fruits.0033",
+      "id": "dragon-fruit",
       "canonical": "火龍果",
-      "synonyms": ["紅龍果"],
-      "aliases": ["dragon fruit", "pitaya"],
-      "variants": ["火龙果", "红龙果"]
+      "aliases": ["紅龍果", "dragon fruit", "pitaya", "火龙果", "红龙果"]
     },
     {
-      "id": "fruits.0034",
+      "id": "passion-fruit",
       "canonical": "百香果",
-      "synonyms": ["西番蓮"],
-      "aliases": ["passion fruit"],
-      "variants": ["西番莲"]
+      "aliases": ["西番蓮", "passion fruit", "西番莲"]
     },
     {
-      "id": "fruits.0035",
+      "id": "star-fruit",
       "canonical": "楊桃",
-      "aliases": ["star fruit", "carambola"],
-      "variants": ["杨桃"]
+      "aliases": ["star fruit", "carambola", "杨桃"]
     },
     {
-      "id": "fruits.0036",
+      "id": "sugar-apple",
       "canonical": "釋迦",
-      "synonyms": ["番荔枝"],
-      "aliases": ["sugar apple"],
-      "variants": ["释迦"]
+      "aliases": ["番荔枝", "sugar apple", "释迦"]
     },
     {
-      "id": "fruits.0037",
+      "id": "soursop",
       "canonical": "刺果番荔枝",
-      "synonyms": ["紅毛榴槤"],
-      "aliases": ["soursop"],
-      "variants": ["红毛榴梿"]
+      "aliases": ["紅毛榴槤", "soursop", "红毛榴梿"]
     },
     {
-      "id": "fruits.0038",
+      "id": "persimmon",
       "canonical": "柿子",
-      "synonyms": ["柿"],
-      "aliases": ["persimmon"]
+      "aliases": ["柿", "persimmon"]
     },
     {
-      "id": "fruits.0039",
+      "id": "jujube",
       "canonical": "棗子",
-      "synonyms": ["蜜棗"],
-      "aliases": ["jujube"],
-      "variants": ["枣子", "蜜枣"]
+      "aliases": ["蜜棗", "jujube", "枣子", "蜜枣"]
     },
     {
-      "id": "fruits.0040",
+      "id": "date",
       "canonical": "椰棗",
-      "synonyms": ["海棗"],
-      "aliases": ["date"],
-      "variants": ["椰枣", "海枣"]
+      "aliases": ["海棗", "date", "椰枣", "海枣"]
     },
     {
-      "id": "fruits.0041",
+      "id": "plum",
       "canonical": "李子",
-      "synonyms": ["李"],
-      "aliases": ["plum"]
+      "aliases": ["李", "plum"]
     },
     {
-      "id": "fruits.0042",
+      "id": "meizi",
       "canonical": "梅子",
-      "synonyms": ["梅"]
+      "aliases": ["梅"]
     },
     {
-      "id": "fruits.0043",
+      "id": "apricot",
       "canonical": "杏桃",
-      "synonyms": ["杏", "杏子"],
-      "aliases": ["apricot"]
+      "aliases": ["杏", "杏子", "apricot"]
     },
     {
-      "id": "fruits.0044",
+      "id": "lemon",
       "canonical": "檸檬",
-      "aliases": ["lemon"],
-      "variants": ["柠檬"]
+      "aliases": ["lemon", "柠檬"]
     },
     {
-      "id": "fruits.0045",
+      "id": "lime",
       "canonical": "萊姆",
-      "synonyms": ["青檸"],
-      "aliases": ["lime"],
-      "variants": ["莱姆", "青柠"]
+      "aliases": ["青檸", "lime", "莱姆", "青柠"]
     },
     {
-      "id": "fruits.0046",
+      "id": "grapefruit",
       "canonical": "葡萄柚",
       "aliases": ["grapefruit"]
     },
     {
-      "id": "fruits.0047",
+      "id": "pomelo",
       "canonical": "柚子",
-      "synonyms": ["柚"],
-      "aliases": ["pomelo"]
+      "aliases": ["柚", "pomelo"]
     },
     {
-      "id": "fruits.0048",
-      "canonical": "文旦"
+      "id": "wendan",
+      "canonical": "文旦",
+      "aliases": []
     },
     {
-      "id": "fruits.0049",
+      "id": "coconut",
       "canonical": "椰子",
       "aliases": ["coconut"]
     },
     {
-      "id": "fruits.0050",
+      "id": "durian",
       "canonical": "榴槤",
-      "synonyms": ["榴蓮"],
-      "aliases": ["durian"],
-      "variants": ["榴梿", "榴莲"]
+      "aliases": ["榴蓮", "durian", "榴梿", "榴莲"]
     },
     {
-      "id": "fruits.0051",
+      "id": "mangosteen",
       "canonical": "山竹",
       "aliases": ["mangosteen"]
     },
     {
-      "id": "fruits.0052",
+      "id": "rambutan",
       "canonical": "紅毛丹",
-      "aliases": ["rambutan"],
-      "variants": ["红毛丹"]
+      "aliases": ["rambutan", "红毛丹"]
     },
     {
-      "id": "fruits.0053",
+      "id": "avocado",
       "canonical": "酪梨",
-      "synonyms": ["牛油果"],
-      "aliases": ["avocado"]
+      "aliases": ["牛油果", "avocado"]
     },
     {
-      "id": "fruits.0054",
+      "id": "hami-melon",
       "canonical": "哈密瓜",
       "aliases": ["hami melon"]
     },
     {
-      "id": "fruits.0055",
+      "id": "muskmelon",
       "canonical": "洋香瓜",
       "aliases": ["muskmelon", "cantaloupe"]
     },
     {
-      "id": "fruits.0056",
+      "id": "melon",
       "canonical": "香瓜",
-      "synonyms": ["甜瓜"],
-      "aliases": ["melon"]
+      "aliases": ["甜瓜", "melon"]
     },
     {
-      "id": "fruits.0057",
+      "id": "gac",
       "canonical": "木鱉果",
-      "aliases": ["gac"],
-      "variants": ["木鳖果"]
+      "aliases": ["gac", "木鳖果"]
     },
     {
-      "id": "fruits.0058",
+      "id": "fig",
       "canonical": "無花果",
-      "aliases": ["fig"],
-      "variants": ["无花果"]
+      "aliases": ["fig", "无花果"]
     },
     {
-      "id": "fruits.0059",
+      "id": "pomegranate",
       "canonical": "石榴",
       "aliases": ["pomegranate"]
     },
     {
-      "id": "fruits.0060",
+      "id": "loquat",
       "canonical": "枇杷",
       "aliases": ["loquat"]
     },
     {
-      "id": "fruits.0061",
+      "id": "kumquat",
       "canonical": "金桔",
-      "synonyms": ["金柑", "金棗"],
-      "aliases": ["kumquat"],
-      "variants": ["金枣"]
+      "aliases": ["金柑", "金棗", "kumquat", "金枣"]
     },
     {
-      "id": "fruits.0062",
+      "id": "olive",
       "canonical": "橄欖",
-      "aliases": ["olive"],
-      "variants": ["橄榄"]
+      "aliases": ["olive", "橄榄"]
     },
     {
-      "id": "fruits.0063",
+      "id": "tomato",
       "canonical": "番茄",
-      "synonyms": ["西紅柿"],
-      "aliases": ["tomato"],
-      "variants": ["西红柿"]
+      "aliases": ["西紅柿", "tomato", "西红柿"]
     },
     {
-      "id": "fruits.0064",
+      "id": "cherry-tomato",
       "canonical": "小番茄",
-      "synonyms": ["聖女番茄"],
-      "aliases": ["cherry tomato"],
-      "variants": ["圣女番茄"]
+      "aliases": ["聖女番茄", "cherry tomato", "圣女番茄"]
     },
     {
-      "id": "fruits.0065",
+      "id": "jackfruit",
       "canonical": "波羅蜜",
-      "synonyms": ["菠蘿蜜"],
-      "aliases": ["jackfruit"],
-      "variants": ["波罗蜜", "菠萝蜜"]
+      "aliases": ["菠蘿蜜", "jackfruit", "波罗蜜", "菠萝蜜"]
     },
     {
-      "id": "fruits.0066",
+      "id": "salak",
       "canonical": "蛇皮果",
       "aliases": ["salak"]
     },
     {
-      "id": "fruits.0067",
+      "id": "canistel",
       "canonical": "蛋黃果",
-      "synonyms": ["仙桃"],
-      "aliases": ["canistel"],
-      "variants": ["蛋黄果"]
+      "aliases": ["仙桃", "canistel", "蛋黄果"]
     },
     {
-      "id": "fruits.0068",
+      "id": "sapodilla",
       "canonical": "人心果",
       "aliases": ["sapodilla"]
     },
     {
-      "id": "fruits.0069",
+      "id": "tamarind",
       "canonical": "羅望子",
-      "synonyms": ["酸角"],
-      "aliases": ["tamarind"],
-      "variants": ["罗望子"]
+      "aliases": ["酸角", "tamarind", "罗望子"]
     },
     {
-      "id": "fruits.0070",
+      "id": "prickly-pear",
       "canonical": "仙人掌果",
-      "synonyms": ["仙人掌果實"],
-      "aliases": ["prickly pear"],
-      "variants": ["仙人掌果实"]
+      "aliases": ["仙人掌果實", "prickly pear", "仙人掌果实"]
     },
     {
-      "id": "fruits.0071",
+      "id": "bayberry",
       "canonical": "楊梅",
-      "aliases": ["bayberry"],
-      "variants": ["杨梅"]
+      "aliases": ["bayberry", "杨梅"]
     },
     {
-      "id": "fruits.0072",
+      "id": "hawthorn",
       "canonical": "山楂",
       "aliases": ["hawthorn"]
     },
     {
-      "id": "fruits.0073",
+      "id": "goji",
       "canonical": "枸杞",
       "aliases": ["goji"]
     },
     {
-      "id": "fruits.0074",
+      "id": "buddha-s-hand",
       "canonical": "佛手柑",
       "aliases": ["buddha's hand"]
     },
     {
-      "id": "fruits.0075",
+      "id": "citron",
       "canonical": "香櫞",
-      "aliases": ["citron"],
-      "variants": ["香橼"]
+      "aliases": ["citron", "香橼"]
     },
     {
-      "id": "fruits.0076",
+      "id": "wampee",
       "canonical": "黃皮",
-      "aliases": ["wampee"],
-      "variants": ["黄皮"]
+      "aliases": ["wampee", "黄皮"]
     },
     {
-      "id": "fruits.0077",
+      "id": "sugarcane",
       "canonical": "甘蔗",
       "aliases": ["sugarcane"],
       "note": "審核者決定甘蔗是否算水果"
     },
     {
-      "id": "fruits.0078",
+      "id": "star-apple",
       "canonical": "牛奶果",
-      "synonyms": ["星蘋果"],
-      "aliases": ["star apple"],
-      "variants": ["星苹果"]
+      "aliases": ["星蘋果", "star apple", "星苹果"]
     },
     {
-      "id": "fruits.0079",
+      "id": "langsat",
       "canonical": "龍宮果",
-      "aliases": ["langsat"],
-      "variants": ["龙宫果"]
+      "aliases": ["langsat", "龙宫果"]
     },
     {
-      "id": "fruits.0080",
+      "id": "acerola",
       "canonical": "西印度櫻桃",
-      "aliases": ["acerola"],
-      "variants": ["西印度樱桃"]
+      "aliases": ["acerola", "西印度樱桃"]
     },
     {
-      "id": "fruits.0081",
+      "id": "jabuticaba",
       "canonical": "嘉寶果",
-      "synonyms": ["樹葡萄"],
-      "aliases": ["jabuticaba"],
-      "variants": ["嘉宝果", "树葡萄"]
+      "aliases": ["樹葡萄", "jabuticaba", "嘉宝果", "树葡萄"]
     },
     {
-      "id": "fruits.0082",
+      "id": "miracle-fruit",
       "canonical": "神秘果",
       "aliases": ["miracle fruit"]
     },
     {
-      "id": "fruits.0083",
+      "id": "abiu",
       "canonical": "黃金果",
-      "aliases": ["abiu"],
-      "variants": ["黄金果"]
+      "aliases": ["abiu", "黄金果"]
     },
     {
-      "id": "fruits.0084",
+      "id": "golden-berry",
       "canonical": "燈籠果",
-      "synonyms": ["黃金莓"],
-      "aliases": ["golden berry"],
-      "variants": ["灯笼果", "黄金莓"]
+      "aliases": ["黃金莓", "golden berry", "灯笼果", "黄金莓"]
     },
     {
-      "id": "fruits.0085",
+      "id": "atemoya",
       "canonical": "鳳梨釋迦",
-      "aliases": ["atemoya"],
-      "variants": ["凤梨释迦"],
+      "aliases": ["atemoya", "凤梨释迦"],
       "note": "品種名"
     },
     {
-      "id": "fruits.0086",
+      "id": "citrus",
       "canonical": "柑橘",
       "aliases": ["citrus"],
       "note": "通稱；審核者決定是否與橘子分開"
     },
     {
-      "id": "fruits.0087",
+      "id": "tonggan",
       "canonical": "桶柑",
+      "aliases": [],
       "note": "品種名"
     },
     {
-      "id": "fruits.0088",
+      "id": "hailigan",
       "canonical": "海梨柑",
+      "aliases": [],
       "note": "品種名"
     },
     {
-      "id": "fruits.0089",
+      "id": "hongrouli",
       "canonical": "紅肉李",
-      "variants": ["红肉李"],
+      "aliases": ["红肉李"],
       "note": "品種名"
     },
     {
-      "id": "fruits.0090",
+      "id": "breadfruit",
       "canonical": "麵包果",
-      "aliases": ["breadfruit"],
-      "variants": ["面包果"]
+      "aliases": ["breadfruit", "面包果"]
     },
     {
-      "id": "fruits.0091",
+      "id": "kiwiberry",
       "canonical": "奇異莓",
-      "aliases": ["kiwiberry"],
-      "variants": ["奇异莓"]
+      "aliases": ["kiwiberry", "奇异莓"]
     },
     {
-      "id": "fruits.0092",
+      "id": "indian-gooseberry",
       "canonical": "余甘子",
-      "synonyms": ["油柑"],
-      "aliases": ["indian gooseberry"]
+      "aliases": ["油柑", "indian gooseberry"]
     },
     {
-      "id": "fruits.0093",
+      "id": "velvet-apple",
       "canonical": "毛柿",
       "aliases": ["velvet apple"]
     },
     {
-      "id": "fruits.0094",
+      "id": "aiwenmangguo",
       "canonical": "愛文芒果",
-      "variants": ["爱文芒果"],
+      "aliases": ["爱文芒果"],
       "note": "品種名"
     },
     {
-      "id": "fruits.0095",
+      "id": "jinhuangmangguo",
       "canonical": "金煌芒果",
+      "aliases": [],
       "note": "品種名"
     },
     {
-      "id": "fruits.0096",
+      "id": "jufengputao",
       "canonical": "巨峰葡萄",
+      "aliases": [],
       "note": "品種名"
     },
     {
-      "id": "fruits.0097",
+      "id": "fushipingguo",
       "canonical": "富士蘋果",
-      "variants": ["富士苹果"],
+      "aliases": ["富士苹果"],
       "note": "品種名"
     },
     {
-      "id": "fruits.0098",
+      "id": "tianshi",
       "canonical": "甜柿",
+      "aliases": [],
       "note": "品種名"
     },
     {
-      "id": "fruits.0099",
+      "id": "european-pear",
       "canonical": "西洋梨",
       "aliases": ["european pear"]
     },
     {
-      "id": "fruits.0100",
+      "id": "elderberry",
       "canonical": "接骨木果",
       "aliases": ["elderberry"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "葡萄乾",
+      "text": "葡萄乾",
+      "decision": "REJECT",
       "reason": "果乾不算"
     },
     {
-      "value": "果汁",
+      "text": "果汁",
+      "decision": "REJECT",
       "reason": "加工品不算"
     },
     {
-      "value": "蔬菜",
+      "text": "蔬菜",
+      "decision": "REJECT",
       "reason": "不是單一水果"
     },
     {
-      "value": "水果",
+      "text": "水果",
+      "decision": "REJECT",
       "reason": "不是單一水果"
     },
     {
-      "value": "花生",
+      "text": "花生",
+      "decision": "REJECT",
       "reason": "一般當作堅果，不算水果"
     }
-  ],
-  "banned": []
+  ]
 }

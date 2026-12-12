@@ -2,18 +2,18 @@
 
 一句話：**伺服器、設定、App 介面與測試都做好了，但還沒有真的能播的廣告，也還沒有能買的商品。** 正式環境不會假裝廣告或購買可用。
 
-| 項目                                | 狀態         | 說明                                                                                                 |
-| ----------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
-| 廣告 session、驗證、發獎（伺服器）  | PASS         | `services/api/src/services/ads.ts`；DB 測試 `liveops.db.test.ts`                                     |
-| AdMob server-side verification 驗簽 | PARTIAL      | ECDSA P-256 驗簽與金鑰快取已寫好；沒有 AdMob 帳號，未用真實回呼測過                                  |
-| `provider` 設定                     | PASS         | 預設 `none`。`mock` 只在 development 可完成廣告（staging／production 的 mock-complete 路由一律 403） |
-| App 端廣告 SDK                      | 待實機       | 已加入原生 SDK、UMP、非個人化獎勵廣告與單元檢查。預設停用                                            |
-| App 廣告按鈕                        | PASS         | 沒有可播的廣告時按鈕停用並寫「廣告獎勵尚未開放」；月卡免廣告券可用（不需要 SDK）                     |
-| RevenueCat webhook 發汪鑽           | PASS（既有） | 既有流程；本次加上破冰首儲包、月卡的額外內容與退款收回                                               |
-| App Store／Google Play 商品         | BLOCKED      | 七個商品 id 要由 Owner 在兩個商店建立，並在 CMS `ka_store_skus` 新增對應（`MONETIZATION_PLAN.md`）   |
-| RevenueCat 公開金鑰                 | BLOCKED      | App 沒有金鑰時購買按鈕停用（`purchasesConfigured()`）                                                |
-| 頭像框 `frame-geo-neon-corgi`       | BLOCKED      | 要先在 Directus `ka_shop_items` 建立（含美術）；沒有這筆時首儲包仍會發汪鑽與靈感，頭像框無法入背包   |
-| migration 0033、0034                | 待 staging   | PostgreSQL 17 本機遷移、保留與還原測試通過                                                           |
+| 項目                                | 狀態         | 說明                                                                                                                                                                                        |
+| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 廣告 session、驗證、發獎（伺服器）  | PASS         | `services/api/src/services/ads.ts`；DB 測試 `liveops.db.test.ts`                                                                                                                            |
+| AdMob server-side verification 驗簽 | PARTIAL      | ECDSA P-256 驗簽與金鑰快取已寫好；沒有 AdMob 帳號，未用真實回呼測過                                                                                                                         |
+| `provider` 設定                     | PASS         | 預設 `none`。`mock` 只在 development 可完成廣告（staging／production 的 mock-complete 路由一律 403）                                                                                        |
+| App 端廣告 SDK                      | 待實機       | 已加入原生 SDK、UMP、非個人化獎勵廣告與單元檢查。預設停用                                                                                                                                   |
+| App 廣告按鈕                        | PASS         | 沒有可播的廣告時按鈕停用並寫「廣告獎勵尚未開放」；月卡免廣告券可用（不需要 SDK）                                                                                                            |
+| RevenueCat webhook 發汪鑽           | PASS（既有） | 既有流程；本次加上破冰首儲包、月卡的額外內容與退款收回                                                                                                                                      |
+| App Store／Google Play 商品         | BLOCKED      | 七個商品 id 要由 Owner 在兩個商店建立，並在 CMS `ka_store_skus` 新增對應（`MONETIZATION_PLAN.md`）                                                                                          |
+| RevenueCat 公開金鑰                 | BLOCKED      | App 沒有金鑰時購買按鈕停用（`purchasesConfigured()`）                                                                                                                                       |
+| 頭像框 `frame-geo-neon-corgi`       | OWNER        | CMS 啟動時自動建立草稿（`infra/directus/schema/seed-items.json`，不單獨販售：售期已結束）；Owner 確認美術與授權後改為 approved 並發布。頭像框不在目前發布版本時，伺服器不在商店頁提供首儲包 |
+| migration 0033、0034                | 待 staging   | PostgreSQL 17 本機遷移、保留與還原測試通過                                                                                                                                                  |
 
 ## 原生測試版開通步驟
 

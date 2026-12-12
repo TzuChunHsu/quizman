@@ -22,6 +22,7 @@ for (const n of readdirSync(join(hook, 'src')).sort())
   if (n.endsWith('.js') && !n.endsWith('.test.js')) add(`src/${n}`, join(hook, 'src', n));
 add('schema/collections.json', join(schema, 'collections.json'));
 add('schema/dashboards.json', join(schema, 'dashboards.json'));
+add('schema/seed-items.json', join(schema, 'seed-items.json'));
 for (const n of readdirSync(join(schema, 'access')).sort())
   if (/^\d{4}_[\w-]+\.json$/.test(n)) add(`schema/access/${n}`, join(schema, 'access', n));
 

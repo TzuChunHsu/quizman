@@ -1,1066 +1,893 @@
 {
   "schemaVersion": 1,
-  "id": "animals",
-  "nameZhTW": "動物",
+  "categoryId": "animals",
+  "nameZh": "動物",
   "nameEn": "Animals",
-  "boundaryZhTW": "真實存在或曾經存在的動物，含哺乳類、鳥類、爬蟲類、兩棲類、魚類、昆蟲等；不含神話、虛構角色與人類。通稱與特定物種（如鹿與梅花鹿）各算一個答案。",
-  "difficulty": "EASY",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：國立自然科學博物館或農業部生物多樣性研究所物種名錄"
-    },
-    {
-      "text": "待查證：教育部《重編國語辭典修訂本》物種名稱"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "easy",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 真實存在或曾經存在的動物，含哺乳類、鳥類、爬蟲類、兩棲類、魚類、昆蟲等；不含神話、虛構角色與人類。通稱與特定物種（如鹿與梅花鹿）各算一個答案。 Sources to check: 待查證：國立自然科學博物館或農業部生物多樣性研究所物種名錄; 待查證：教育部《重編國語辭典修訂本》物種名稱. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-animals",
+  "iconAssetId": "cs-icon-animals",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "animals.0001",
+      "id": "dog",
       "canonical": "狗",
-      "synonyms": ["狗狗", "犬"],
-      "aliases": ["dog"]
+      "aliases": ["狗狗", "犬", "dog"]
     },
     {
-      "id": "animals.0002",
+      "id": "cat",
       "canonical": "貓",
-      "synonyms": ["貓咪", "貓貓"],
-      "aliases": ["cat"],
-      "variants": ["猫", "猫咪", "猫猫"]
+      "aliases": ["貓咪", "貓貓", "cat", "猫", "猫咪", "猫猫"]
     },
     {
-      "id": "animals.0003",
+      "id": "lion",
       "canonical": "獅子",
-      "aliases": ["lion"],
-      "variants": ["狮子"]
+      "aliases": ["lion", "狮子"]
     },
     {
-      "id": "animals.0004",
+      "id": "tiger",
       "canonical": "老虎",
-      "synonyms": ["虎"],
-      "aliases": ["tiger"]
+      "aliases": ["虎", "tiger"]
     },
     {
-      "id": "animals.0005",
+      "id": "elephant",
       "canonical": "大象",
-      "synonyms": ["象"],
-      "aliases": ["elephant"]
+      "aliases": ["象", "elephant"]
     },
     {
-      "id": "animals.0006",
+      "id": "giraffe",
       "canonical": "長頸鹿",
-      "aliases": ["giraffe"],
-      "variants": ["长颈鹿"]
+      "aliases": ["giraffe", "长颈鹿"]
     },
     {
-      "id": "animals.0007",
+      "id": "zebra",
       "canonical": "斑馬",
-      "aliases": ["zebra"],
-      "variants": ["斑马"]
+      "aliases": ["zebra", "斑马"]
     },
     {
-      "id": "animals.0008",
+      "id": "hippo",
       "canonical": "河馬",
-      "aliases": ["hippo", "hippopotamus"],
-      "variants": ["河马"]
+      "aliases": ["hippo", "hippopotamus", "河马"]
     },
     {
-      "id": "animals.0009",
+      "id": "rhino",
       "canonical": "犀牛",
       "aliases": ["rhino", "rhinoceros"]
     },
     {
-      "id": "animals.0010",
+      "id": "bear",
       "canonical": "熊",
-      "synonyms": ["狗熊"],
-      "aliases": ["bear"]
+      "aliases": ["狗熊", "bear"]
     },
     {
-      "id": "animals.0011",
+      "id": "polar-bear",
       "canonical": "北極熊",
-      "synonyms": ["白熊"],
-      "aliases": ["polar bear"],
-      "variants": ["北极熊"]
+      "aliases": ["白熊", "polar bear", "北极熊"]
     },
     {
-      "id": "animals.0012",
+      "id": "panda",
       "canonical": "貓熊",
-      "synonyms": ["熊貓", "大貓熊", "大熊貓"],
-      "aliases": ["panda"],
-      "variants": ["猫熊", "熊猫", "大猫熊", "大熊猫"]
+      "aliases": ["熊貓", "大貓熊", "大熊貓", "panda", "猫熊", "熊猫", "大猫熊", "大熊猫"]
     },
     {
-      "id": "animals.0013",
+      "id": "koala",
       "canonical": "無尾熊",
-      "synonyms": ["樹袋熊"],
-      "aliases": ["koala"],
-      "variants": ["无尾熊", "树袋熊"]
+      "aliases": ["樹袋熊", "koala", "无尾熊", "树袋熊"]
     },
     {
-      "id": "animals.0014",
+      "id": "kangaroo",
       "canonical": "袋鼠",
       "aliases": ["kangaroo"]
     },
     {
-      "id": "animals.0015",
+      "id": "wombat",
       "canonical": "袋熊",
       "aliases": ["wombat"]
     },
     {
-      "id": "animals.0016",
+      "id": "monkey",
       "canonical": "猴子",
-      "synonyms": ["猴"],
-      "aliases": ["monkey"]
+      "aliases": ["猴", "monkey"]
     },
     {
-      "id": "animals.0017",
+      "id": "macaque",
       "canonical": "獼猴",
-      "synonyms": ["台灣獼猴"],
-      "aliases": ["macaque"],
-      "variants": ["猕猴", "台湾猕猴"]
+      "aliases": ["台灣獼猴", "macaque", "猕猴", "台湾猕猴"]
     },
     {
-      "id": "animals.0018",
-      "canonical": "猩猩"
+      "id": "xingxing",
+      "canonical": "猩猩",
+      "aliases": []
     },
     {
-      "id": "animals.0019",
+      "id": "gorilla",
       "canonical": "大猩猩",
-      "synonyms": ["金剛猩猩"],
-      "aliases": ["gorilla"],
-      "variants": ["金刚猩猩"]
+      "aliases": ["金剛猩猩", "gorilla", "金刚猩猩"]
     },
     {
-      "id": "animals.0020",
+      "id": "chimpanzee",
       "canonical": "黑猩猩",
       "aliases": ["chimpanzee"]
     },
     {
-      "id": "animals.0021",
+      "id": "orangutan",
       "canonical": "紅毛猩猩",
-      "synonyms": ["紅猩猩"],
-      "aliases": ["orangutan"],
-      "variants": ["红毛猩猩", "红猩猩"]
+      "aliases": ["紅猩猩", "orangutan", "红毛猩猩", "红猩猩"]
     },
     {
-      "id": "animals.0022",
+      "id": "baboon",
       "canonical": "狒狒",
       "aliases": ["baboon"]
     },
     {
-      "id": "animals.0023",
+      "id": "gibbon",
       "canonical": "長臂猿",
-      "aliases": ["gibbon"],
-      "variants": ["长臂猿"]
+      "aliases": ["gibbon", "长臂猿"]
     },
     {
-      "id": "animals.0024",
+      "id": "lemur",
       "canonical": "狐猴",
       "aliases": ["lemur"]
     },
     {
-      "id": "animals.0025",
+      "id": "tarsier",
       "canonical": "眼鏡猴",
-      "aliases": ["tarsier"],
-      "variants": ["眼镜猴"]
+      "aliases": ["tarsier", "眼镜猴"]
     },
     {
-      "id": "animals.0026",
+      "id": "fox",
       "canonical": "狐狸",
       "aliases": ["fox"]
     },
     {
-      "id": "animals.0027",
+      "id": "wolf",
       "canonical": "狼",
-      "synonyms": ["野狼"],
-      "aliases": ["wolf"]
+      "aliases": ["野狼", "wolf"]
     },
     {
-      "id": "animals.0028",
+      "id": "hyena",
       "canonical": "鬣狗",
       "aliases": ["hyena"]
     },
     {
-      "id": "animals.0029",
+      "id": "rabbit",
       "canonical": "兔子",
-      "synonyms": ["兔"],
-      "aliases": ["rabbit"]
+      "aliases": ["兔", "rabbit"]
     },
     {
-      "id": "animals.0030",
+      "id": "mouse",
       "canonical": "老鼠",
-      "synonyms": ["鼠"],
-      "aliases": ["mouse", "rat"]
+      "aliases": ["鼠", "mouse", "rat"]
     },
     {
-      "id": "animals.0031",
+      "id": "squirrel",
       "canonical": "松鼠",
       "aliases": ["squirrel"]
     },
     {
-      "id": "animals.0032",
+      "id": "hedgehog",
       "canonical": "刺蝟",
-      "aliases": ["hedgehog"],
-      "variants": ["刺猬"]
+      "aliases": ["hedgehog", "刺猬"]
     },
     {
-      "id": "animals.0033",
+      "id": "hamster",
       "canonical": "倉鼠",
-      "synonyms": ["黃金鼠"],
-      "aliases": ["hamster"],
-      "variants": ["仓鼠", "黄金鼠"]
+      "aliases": ["黃金鼠", "hamster", "仓鼠", "黄金鼠"]
     },
     {
-      "id": "animals.0034",
+      "id": "guinea-pig",
       "canonical": "天竺鼠",
-      "synonyms": ["豚鼠"],
-      "aliases": ["guinea pig"]
+      "aliases": ["豚鼠", "guinea pig"]
     },
     {
-      "id": "animals.0035",
+      "id": "capybara",
       "canonical": "水豚",
       "aliases": ["capybara"]
     },
     {
-      "id": "animals.0036",
+      "id": "beaver",
       "canonical": "河狸",
-      "synonyms": ["海狸"],
-      "aliases": ["beaver"]
+      "aliases": ["海狸", "beaver"]
     },
     {
-      "id": "animals.0037",
+      "id": "marmot",
       "canonical": "土撥鼠",
-      "synonyms": ["旱獺"],
-      "aliases": ["marmot", "groundhog"],
-      "variants": ["土拨鼠", "旱獭"]
+      "aliases": ["旱獺", "marmot", "groundhog", "土拨鼠", "旱獭"]
     },
     {
-      "id": "animals.0038",
+      "id": "meerkat",
       "canonical": "狐獴",
       "aliases": ["meerkat"]
     },
     {
-      "id": "animals.0039",
+      "id": "cow",
       "canonical": "牛",
-      "synonyms": ["乳牛", "黃牛"],
-      "aliases": ["cow", "cattle"],
-      "variants": ["黄牛"]
+      "aliases": ["乳牛", "黃牛", "cow", "cattle", "黄牛"]
     },
     {
-      "id": "animals.0040",
+      "id": "buffalo",
       "canonical": "水牛",
       "aliases": ["buffalo"]
     },
     {
-      "id": "animals.0041",
+      "id": "horse",
       "canonical": "馬",
-      "aliases": ["horse"],
-      "variants": ["马"]
+      "aliases": ["horse", "马"]
     },
     {
-      "id": "animals.0042",
+      "id": "donkey",
       "canonical": "驢子",
-      "synonyms": ["驢"],
-      "aliases": ["donkey"],
-      "variants": ["驴子", "驴"]
+      "aliases": ["驢", "donkey", "驴子", "驴"]
     },
     {
-      "id": "animals.0043",
+      "id": "mule",
       "canonical": "騾子",
-      "synonyms": ["騾"],
-      "aliases": ["mule"],
-      "variants": ["骡子", "骡"]
+      "aliases": ["騾", "mule", "骡子", "骡"]
     },
     {
-      "id": "animals.0044",
-      "canonical": "羊"
+      "id": "yang",
+      "canonical": "羊",
+      "aliases": []
     },
     {
-      "id": "animals.0045",
+      "id": "sheep",
       "canonical": "綿羊",
-      "aliases": ["sheep"],
-      "variants": ["绵羊"]
+      "aliases": ["sheep", "绵羊"]
     },
     {
-      "id": "animals.0046",
+      "id": "goat",
       "canonical": "山羊",
       "aliases": ["goat"]
     },
     {
-      "id": "animals.0047",
+      "id": "antelope",
       "canonical": "羚羊",
       "aliases": ["antelope"]
     },
     {
-      "id": "animals.0048",
+      "id": "wildebeest",
       "canonical": "牛羚",
-      "synonyms": ["角馬"],
-      "aliases": ["wildebeest"],
-      "variants": ["角马"]
+      "aliases": ["角馬", "wildebeest", "角马"]
     },
     {
-      "id": "animals.0049",
+      "id": "pig",
       "canonical": "豬",
-      "aliases": ["pig"],
-      "variants": ["猪"]
+      "aliases": ["pig", "猪"]
     },
     {
-      "id": "animals.0050",
+      "id": "wild-boar",
       "canonical": "山豬",
-      "synonyms": ["野豬"],
-      "aliases": ["wild boar"],
-      "variants": ["山猪", "野猪"]
+      "aliases": ["野豬", "wild boar", "山猪", "野猪"]
     },
     {
-      "id": "animals.0051",
+      "id": "chicken",
       "canonical": "雞",
-      "aliases": ["chicken"],
-      "variants": ["鸡"]
+      "aliases": ["chicken", "鸡"]
     },
     {
-      "id": "animals.0052",
+      "id": "duck",
       "canonical": "鴨子",
-      "synonyms": ["鴨"],
-      "aliases": ["duck"],
-      "variants": ["鸭子", "鸭"]
+      "aliases": ["鴨", "duck", "鸭子", "鸭"]
     },
     {
-      "id": "animals.0053",
+      "id": "goose",
       "canonical": "鵝",
-      "aliases": ["goose"],
-      "variants": ["鹅"]
+      "aliases": ["goose", "鹅"]
     },
     {
-      "id": "animals.0054",
+      "id": "turkey",
       "canonical": "火雞",
-      "aliases": ["turkey"],
-      "variants": ["火鸡"]
+      "aliases": ["turkey", "火鸡"]
     },
     {
-      "id": "animals.0055",
+      "id": "camel",
       "canonical": "駱駝",
-      "aliases": ["camel"],
-      "variants": ["骆驼"]
+      "aliases": ["camel", "骆驼"]
     },
     {
-      "id": "animals.0056",
+      "id": "alpaca",
       "canonical": "羊駝",
-      "synonyms": ["駝羊"],
-      "aliases": ["alpaca"],
-      "variants": ["羊驼", "驼羊"]
+      "aliases": ["駝羊", "alpaca", "羊驼", "驼羊"]
     },
     {
-      "id": "animals.0057",
+      "id": "deer",
       "canonical": "鹿",
       "aliases": ["deer"]
     },
     {
-      "id": "animals.0058",
+      "id": "sika-deer",
       "canonical": "梅花鹿",
       "aliases": ["sika deer"]
     },
     {
-      "id": "animals.0059",
+      "id": "reindeer",
       "canonical": "馴鹿",
-      "aliases": ["reindeer"],
-      "variants": ["驯鹿"]
+      "aliases": ["reindeer", "驯鹿"]
     },
     {
-      "id": "animals.0060",
-      "canonical": "麋鹿"
+      "id": "milu",
+      "canonical": "麋鹿",
+      "aliases": []
     },
     {
-      "id": "animals.0061",
+      "id": "otter",
       "canonical": "水獺",
-      "aliases": ["otter"],
-      "variants": ["水獭"]
+      "aliases": ["otter", "水獭"]
     },
     {
-      "id": "animals.0062",
+      "id": "sea-otter",
       "canonical": "海獺",
-      "aliases": ["sea otter"],
-      "variants": ["海獭"]
+      "aliases": ["sea otter", "海獭"]
     },
     {
-      "id": "animals.0063",
+      "id": "raccoon",
       "canonical": "浣熊",
       "aliases": ["raccoon"]
     },
     {
-      "id": "animals.0064",
+      "id": "skunk",
       "canonical": "臭鼬",
       "aliases": ["skunk"]
     },
     {
-      "id": "animals.0065",
+      "id": "weasel",
       "canonical": "黃鼠狼",
-      "synonyms": ["鼬"],
-      "aliases": ["weasel"],
-      "variants": ["黄鼠狼"]
+      "aliases": ["鼬", "weasel", "黄鼠狼"]
     },
     {
-      "id": "animals.0066",
+      "id": "badger",
       "canonical": "獾",
       "aliases": ["badger"]
     },
     {
-      "id": "animals.0067",
+      "id": "mink",
       "canonical": "貂",
-      "synonyms": ["水貂"],
-      "aliases": ["mink"]
+      "aliases": ["水貂", "mink"]
     },
     {
-      "id": "animals.0068",
+      "id": "sloth",
       "canonical": "樹懶",
-      "aliases": ["sloth"],
-      "variants": ["树懒"]
+      "aliases": ["sloth", "树懒"]
     },
     {
-      "id": "animals.0069",
+      "id": "anteater",
       "canonical": "食蟻獸",
-      "aliases": ["anteater"],
-      "variants": ["食蚁兽"]
+      "aliases": ["anteater", "食蚁兽"]
     },
     {
-      "id": "animals.0070",
+      "id": "pangolin",
       "canonical": "穿山甲",
       "aliases": ["pangolin"]
     },
     {
-      "id": "animals.0071",
+      "id": "armadillo",
       "canonical": "犰狳",
       "aliases": ["armadillo"]
     },
     {
-      "id": "animals.0072",
+      "id": "bat",
       "canonical": "蝙蝠",
       "aliases": ["bat"]
     },
     {
-      "id": "animals.0073",
+      "id": "mole",
       "canonical": "鼴鼠",
-      "aliases": ["mole"],
-      "variants": ["鼹鼠"]
+      "aliases": ["mole", "鼹鼠"]
     },
     {
-      "id": "animals.0074",
+      "id": "leopard",
       "canonical": "豹",
-      "synonyms": ["花豹", "金錢豹"],
-      "aliases": ["leopard"],
-      "variants": ["金钱豹"]
+      "aliases": ["花豹", "金錢豹", "leopard", "金钱豹"]
     },
     {
-      "id": "animals.0075",
+      "id": "cheetah",
       "canonical": "獵豹",
-      "aliases": ["cheetah"],
-      "variants": ["猎豹"]
+      "aliases": ["cheetah", "猎豹"]
     },
     {
-      "id": "animals.0076",
+      "id": "jaguar",
       "canonical": "美洲豹",
-      "synonyms": ["美洲虎"],
-      "aliases": ["jaguar"]
+      "aliases": ["美洲虎", "jaguar"]
     },
     {
-      "id": "animals.0077",
+      "id": "panther",
       "canonical": "黑豹",
       "aliases": ["panther"]
     },
     {
-      "id": "animals.0078",
+      "id": "snow-leopard",
       "canonical": "雪豹",
       "aliases": ["snow leopard"]
     },
     {
-      "id": "animals.0079",
+      "id": "clouded-leopard",
       "canonical": "雲豹",
-      "aliases": ["clouded leopard"],
-      "variants": ["云豹"]
+      "aliases": ["clouded leopard", "云豹"]
     },
     {
-      "id": "animals.0080",
+      "id": "leopard-cat",
       "canonical": "石虎",
       "aliases": ["leopard cat"]
     },
     {
-      "id": "animals.0081",
+      "id": "taiwanheixiong",
       "canonical": "台灣黑熊",
-      "synonyms": ["黑熊"],
-      "variants": ["台湾黑熊"]
+      "aliases": ["黑熊", "台湾黑熊"]
     },
     {
-      "id": "animals.0082",
+      "id": "tapir",
       "canonical": "貘",
-      "synonyms": ["馬來貘"],
-      "aliases": ["tapir"],
-      "variants": ["马来貘"]
+      "aliases": ["馬來貘", "tapir", "马来貘"]
     },
     {
-      "id": "animals.0083",
+      "id": "platypus",
       "canonical": "鴨嘴獸",
-      "aliases": ["platypus"],
-      "variants": ["鸭嘴兽"]
+      "aliases": ["platypus", "鸭嘴兽"]
     },
     {
-      "id": "animals.0084",
+      "id": "manatee",
       "canonical": "海牛",
       "aliases": ["manatee"]
     },
     {
-      "id": "animals.0085",
+      "id": "dugong",
       "canonical": "儒艮",
       "aliases": ["dugong"]
     },
     {
-      "id": "animals.0086",
+      "id": "whale",
       "canonical": "鯨魚",
-      "synonyms": ["鯨"],
-      "aliases": ["whale"],
-      "variants": ["鲸鱼", "鲸"]
+      "aliases": ["鯨", "whale", "鲸鱼", "鲸"]
     },
     {
-      "id": "animals.0087",
+      "id": "blue-whale",
       "canonical": "藍鯨",
-      "aliases": ["blue whale"],
-      "variants": ["蓝鲸"]
+      "aliases": ["blue whale", "蓝鲸"]
     },
     {
-      "id": "animals.0088",
+      "id": "orca",
       "canonical": "虎鯨",
-      "synonyms": ["殺人鯨"],
-      "aliases": ["orca"],
-      "variants": ["虎鲸", "杀人鲸"]
+      "aliases": ["殺人鯨", "orca", "虎鲸", "杀人鲸"]
     },
     {
-      "id": "animals.0089",
+      "id": "beluga",
       "canonical": "白鯨",
-      "aliases": ["beluga"],
-      "variants": ["白鲸"]
+      "aliases": ["beluga", "白鲸"]
     },
     {
-      "id": "animals.0090",
+      "id": "dolphin",
       "canonical": "海豚",
       "aliases": ["dolphin"]
     },
     {
-      "id": "animals.0091",
+      "id": "shark",
       "canonical": "鯊魚",
-      "synonyms": ["鯊"],
-      "aliases": ["shark"],
-      "variants": ["鲨鱼", "鲨"]
+      "aliases": ["鯊", "shark", "鲨鱼", "鲨"]
     },
     {
-      "id": "animals.0092",
+      "id": "seal",
       "canonical": "海豹",
       "aliases": ["seal"]
     },
     {
-      "id": "animals.0093",
+      "id": "sea-lion",
       "canonical": "海獅",
-      "aliases": ["sea lion"],
-      "variants": ["海狮"]
+      "aliases": ["sea lion", "海狮"]
     },
     {
-      "id": "animals.0094",
+      "id": "walrus",
       "canonical": "海象",
       "aliases": ["walrus"]
     },
     {
-      "id": "animals.0095",
+      "id": "penguin",
       "canonical": "企鵝",
-      "aliases": ["penguin"],
-      "variants": ["企鹅"]
+      "aliases": ["penguin", "企鹅"]
     },
     {
-      "id": "animals.0096",
+      "id": "sea-turtle",
       "canonical": "海龜",
-      "aliases": ["sea turtle"],
-      "variants": ["海龟"]
+      "aliases": ["sea turtle", "海龟"]
     },
     {
-      "id": "animals.0097",
+      "id": "turtle",
       "canonical": "烏龜",
-      "synonyms": ["龜"],
-      "aliases": ["turtle", "tortoise"],
-      "variants": ["乌龟", "龟"]
+      "aliases": ["龜", "turtle", "tortoise", "乌龟", "龟"]
     },
     {
-      "id": "animals.0098",
+      "id": "snake",
       "canonical": "蛇",
       "aliases": ["snake"]
     },
     {
-      "id": "animals.0099",
+      "id": "python",
       "canonical": "蟒蛇",
-      "synonyms": ["巨蟒"],
-      "aliases": ["python"]
+      "aliases": ["巨蟒", "python"]
     },
     {
-      "id": "animals.0100",
+      "id": "cobra",
       "canonical": "眼鏡蛇",
-      "aliases": ["cobra"],
-      "variants": ["眼镜蛇"]
+      "aliases": ["cobra", "眼镜蛇"]
     },
     {
-      "id": "animals.0101",
+      "id": "crocodile",
       "canonical": "鱷魚",
-      "aliases": ["crocodile", "alligator"],
-      "variants": ["鳄鱼"]
+      "aliases": ["crocodile", "alligator", "鳄鱼"]
     },
     {
-      "id": "animals.0102",
+      "id": "lizard",
       "canonical": "蜥蜴",
       "aliases": ["lizard"]
     },
     {
-      "id": "animals.0103",
+      "id": "chameleon",
       "canonical": "變色龍",
-      "synonyms": ["避役"],
-      "aliases": ["chameleon"],
-      "variants": ["变色龙"]
+      "aliases": ["避役", "chameleon", "变色龙"]
     },
     {
-      "id": "animals.0104",
+      "id": "gecko",
       "canonical": "壁虎",
-      "synonyms": ["守宮"],
-      "aliases": ["gecko"],
-      "variants": ["守宫"]
+      "aliases": ["守宮", "gecko", "守宫"]
     },
     {
-      "id": "animals.0105",
+      "id": "komodo-dragon",
       "canonical": "科摩多龍",
-      "synonyms": ["科莫多巨蜥"],
-      "aliases": ["komodo dragon"],
-      "variants": ["科摩多龙"]
+      "aliases": ["科莫多巨蜥", "komodo dragon", "科摩多龙"]
     },
     {
-      "id": "animals.0106",
+      "id": "frog",
       "canonical": "青蛙",
-      "synonyms": ["蛙"],
-      "aliases": ["frog"]
+      "aliases": ["蛙", "frog"]
     },
     {
-      "id": "animals.0107",
+      "id": "toad",
       "canonical": "蟾蜍",
-      "synonyms": ["癩蝦蟆"],
-      "aliases": ["toad"],
-      "variants": ["癞虾蟆"]
+      "aliases": ["癩蝦蟆", "toad", "癞虾蟆"]
     },
     {
-      "id": "animals.0108",
+      "id": "salamander",
       "canonical": "蠑螈",
-      "aliases": ["salamander"],
-      "variants": ["蝾螈"]
+      "aliases": ["salamander", "蝾螈"]
     },
     {
-      "id": "animals.0109",
+      "id": "goldfish",
       "canonical": "金魚",
-      "aliases": ["goldfish"],
-      "variants": ["金鱼"]
+      "aliases": ["goldfish", "金鱼"]
     },
     {
-      "id": "animals.0110",
+      "id": "carp",
       "canonical": "鯉魚",
-      "aliases": ["carp"],
-      "variants": ["鲤鱼"]
+      "aliases": ["carp", "鲤鱼"]
     },
     {
-      "id": "animals.0111",
+      "id": "tilapia",
       "canonical": "吳郭魚",
-      "synonyms": ["台灣鯛"],
-      "aliases": ["tilapia"],
-      "variants": ["吴郭鱼", "台湾鲷"]
+      "aliases": ["台灣鯛", "tilapia", "吴郭鱼", "台湾鲷"]
     },
     {
-      "id": "animals.0112",
+      "id": "salmon",
       "canonical": "鮭魚",
-      "synonyms": ["三文魚"],
-      "aliases": ["salmon"],
-      "variants": ["鲑鱼", "三文鱼"]
+      "aliases": ["三文魚", "salmon", "鲑鱼", "三文鱼"]
     },
     {
-      "id": "animals.0113",
+      "id": "octopus",
       "canonical": "章魚",
-      "aliases": ["octopus"],
-      "variants": ["章鱼"]
+      "aliases": ["octopus", "章鱼"]
     },
     {
-      "id": "animals.0114",
+      "id": "cuttlefish",
       "canonical": "烏賊",
-      "synonyms": ["花枝", "墨魚"],
-      "aliases": ["cuttlefish"],
-      "variants": ["乌贼", "墨鱼"]
+      "aliases": ["花枝", "墨魚", "cuttlefish", "乌贼", "墨鱼"]
     },
     {
-      "id": "animals.0115",
+      "id": "squid",
       "canonical": "魷魚",
-      "aliases": ["squid"],
-      "variants": ["鱿鱼"]
+      "aliases": ["squid", "鱿鱼"]
     },
     {
-      "id": "animals.0116",
+      "id": "crab",
       "canonical": "螃蟹",
-      "synonyms": ["蟹"],
-      "aliases": ["crab"]
+      "aliases": ["蟹", "crab"]
     },
     {
-      "id": "animals.0117",
+      "id": "shrimp",
       "canonical": "蝦子",
-      "synonyms": ["蝦"],
-      "aliases": ["shrimp"],
-      "variants": ["虾子", "虾"]
+      "aliases": ["蝦", "shrimp", "虾子", "虾"]
     },
     {
-      "id": "animals.0118",
+      "id": "lobster",
       "canonical": "龍蝦",
-      "aliases": ["lobster"],
-      "variants": ["龙虾"]
+      "aliases": ["lobster", "龙虾"]
     },
     {
-      "id": "animals.0119",
+      "id": "jellyfish",
       "canonical": "水母",
-      "synonyms": ["海蜇"],
-      "aliases": ["jellyfish"]
+      "aliases": ["海蜇", "jellyfish"]
     },
     {
-      "id": "animals.0120",
+      "id": "starfish",
       "canonical": "海星",
       "aliases": ["starfish"]
     },
     {
-      "id": "animals.0121",
+      "id": "seahorse",
       "canonical": "海馬",
-      "aliases": ["seahorse"],
-      "variants": ["海马"]
+      "aliases": ["seahorse", "海马"]
     },
     {
-      "id": "animals.0122",
+      "id": "butterfly",
       "canonical": "蝴蝶",
       "aliases": ["butterfly"]
     },
     {
-      "id": "animals.0123",
+      "id": "bee",
       "canonical": "蜜蜂",
       "aliases": ["bee"]
     },
     {
-      "id": "animals.0124",
+      "id": "ant",
       "canonical": "螞蟻",
-      "synonyms": ["蟻"],
-      "aliases": ["ant"],
-      "variants": ["蚂蚁", "蚁"]
+      "aliases": ["蟻", "ant", "蚂蚁", "蚁"]
     },
     {
-      "id": "animals.0125",
+      "id": "mosquito",
       "canonical": "蚊子",
-      "synonyms": ["蚊"],
-      "aliases": ["mosquito"]
+      "aliases": ["蚊", "mosquito"]
     },
     {
-      "id": "animals.0126",
+      "id": "fly",
       "canonical": "蒼蠅",
-      "synonyms": ["蠅"],
-      "aliases": ["fly"],
-      "variants": ["苍蝇", "蝇"]
+      "aliases": ["蠅", "fly", "苍蝇", "蝇"]
     },
     {
-      "id": "animals.0127",
+      "id": "cockroach",
       "canonical": "蟑螂",
-      "synonyms": ["小強"],
-      "aliases": ["cockroach"],
-      "variants": ["小强"]
+      "aliases": ["小強", "cockroach", "小强"]
     },
     {
-      "id": "animals.0128",
+      "id": "dragonfly",
       "canonical": "蜻蜓",
       "aliases": ["dragonfly"]
     },
     {
-      "id": "animals.0129",
+      "id": "firefly",
       "canonical": "螢火蟲",
-      "aliases": ["firefly"],
-      "variants": ["萤火虫"]
+      "aliases": ["firefly", "萤火虫"]
     },
     {
-      "id": "animals.0130",
+      "id": "dujiaoxian",
       "canonical": "獨角仙",
-      "synonyms": ["雙叉犀金龜"],
-      "variants": ["独角仙", "双叉犀金龟"]
+      "aliases": ["雙叉犀金龜", "独角仙", "双叉犀金龟"]
     },
     {
-      "id": "animals.0131",
+      "id": "ladybug",
       "canonical": "瓢蟲",
-      "aliases": ["ladybug"],
-      "variants": ["瓢虫"]
+      "aliases": ["ladybug", "瓢虫"]
     },
     {
-      "id": "animals.0132",
+      "id": "cicada",
       "canonical": "蟬",
-      "synonyms": ["知了"],
-      "aliases": ["cicada"],
-      "variants": ["蝉"]
+      "aliases": ["知了", "cicada", "蝉"]
     },
     {
-      "id": "animals.0133",
+      "id": "mantis",
       "canonical": "螳螂",
       "aliases": ["mantis"]
     },
     {
-      "id": "animals.0134",
+      "id": "spider",
       "canonical": "蜘蛛",
       "aliases": ["spider"]
     },
     {
-      "id": "animals.0135",
+      "id": "scorpion",
       "canonical": "蠍子",
-      "synonyms": ["蠍"],
-      "aliases": ["scorpion"],
-      "variants": ["蝎子", "蝎"]
+      "aliases": ["蠍", "scorpion", "蝎子", "蝎"]
     },
     {
-      "id": "animals.0136",
+      "id": "earthworm",
       "canonical": "蚯蚓",
       "aliases": ["earthworm"]
     },
     {
-      "id": "animals.0137",
+      "id": "snail",
       "canonical": "蝸牛",
-      "aliases": ["snail"],
-      "variants": ["蜗牛"]
+      "aliases": ["snail", "蜗牛"]
     },
     {
-      "id": "animals.0138",
+      "id": "centipede",
       "canonical": "蜈蚣",
       "aliases": ["centipede"]
     },
     {
-      "id": "animals.0139",
+      "id": "eagle",
       "canonical": "老鷹",
-      "synonyms": ["鷹"],
-      "aliases": ["eagle"],
-      "variants": ["老鹰", "鹰"]
+      "aliases": ["鷹", "eagle", "老鹰", "鹰"]
     },
     {
-      "id": "animals.0140",
+      "id": "sparrow",
       "canonical": "麻雀",
       "aliases": ["sparrow"]
     },
     {
-      "id": "animals.0141",
+      "id": "pigeon",
       "canonical": "鴿子",
-      "synonyms": ["鴿"],
-      "aliases": ["pigeon"],
-      "variants": ["鸽子", "鸽"]
+      "aliases": ["鴿", "pigeon", "鸽子", "鸽"]
     },
     {
-      "id": "animals.0142",
+      "id": "crow",
       "canonical": "烏鴉",
-      "aliases": ["crow"],
-      "variants": ["乌鸦"]
+      "aliases": ["crow", "乌鸦"]
     },
     {
-      "id": "animals.0143",
+      "id": "magpie",
       "canonical": "喜鵲",
-      "aliases": ["magpie"],
-      "variants": ["喜鹊"]
+      "aliases": ["magpie", "喜鹊"]
     },
     {
-      "id": "animals.0144",
+      "id": "parrot",
       "canonical": "鸚鵡",
-      "aliases": ["parrot"],
-      "variants": ["鹦鹉"]
+      "aliases": ["parrot", "鹦鹉"]
     },
     {
-      "id": "animals.0145",
+      "id": "owl",
       "canonical": "貓頭鷹",
-      "synonyms": ["鴞"],
-      "aliases": ["owl"],
-      "variants": ["猫头鹰", "鸮"]
+      "aliases": ["鴞", "owl", "猫头鹰", "鸮"]
     },
     {
-      "id": "animals.0146",
+      "id": "woodpecker",
       "canonical": "啄木鳥",
-      "aliases": ["woodpecker"],
-      "variants": ["啄木鸟"]
+      "aliases": ["woodpecker", "啄木鸟"]
     },
     {
-      "id": "animals.0147",
+      "id": "peacock",
       "canonical": "孔雀",
       "aliases": ["peacock"]
     },
     {
-      "id": "animals.0148",
+      "id": "swan",
       "canonical": "天鵝",
-      "aliases": ["swan"],
-      "variants": ["天鹅"]
+      "aliases": ["swan", "天鹅"]
     },
     {
-      "id": "animals.0149",
+      "id": "ostrich",
       "canonical": "鴕鳥",
-      "aliases": ["ostrich"],
-      "variants": ["鸵鸟"]
+      "aliases": ["ostrich", "鸵鸟"]
     },
     {
-      "id": "animals.0150",
+      "id": "flamingo",
       "canonical": "火鶴",
-      "synonyms": ["紅鶴", "火烈鳥"],
-      "aliases": ["flamingo"],
-      "variants": ["火鹤", "红鹤", "火烈鸟"]
+      "aliases": ["紅鶴", "火烈鳥", "flamingo", "火鹤", "红鹤", "火烈鸟"]
     },
     {
-      "id": "animals.0151",
+      "id": "egret",
       "canonical": "白鷺鷥",
-      "synonyms": ["白鷺"],
-      "aliases": ["egret"],
-      "variants": ["白鹭鸶", "白鹭"]
+      "aliases": ["白鷺", "egret", "白鹭鸶", "白鹭"]
     },
     {
-      "id": "animals.0152",
+      "id": "swallow",
       "canonical": "燕子",
-      "synonyms": ["燕"],
-      "aliases": ["swallow"]
+      "aliases": ["燕", "swallow"]
     },
     {
-      "id": "animals.0153",
+      "id": "seagull",
       "canonical": "海鷗",
-      "aliases": ["seagull"],
-      "variants": ["海鸥"]
+      "aliases": ["seagull", "海鸥"]
     },
     {
-      "id": "animals.0154",
+      "id": "crane",
       "canonical": "鶴",
-      "aliases": ["crane"],
-      "variants": ["鹤"]
+      "aliases": ["crane", "鹤"]
     },
     {
-      "id": "animals.0155",
+      "id": "red-crowned-crane",
       "canonical": "丹頂鶴",
-      "aliases": ["red-crowned crane"],
-      "variants": ["丹顶鹤"]
+      "aliases": ["red-crowned crane", "丹顶鹤"]
     },
     {
-      "id": "animals.0156",
+      "id": "taiwanlanque",
       "canonical": "台灣藍鵲",
-      "synonyms": ["藍鵲"],
-      "variants": ["台湾蓝鹊", "蓝鹊"]
+      "aliases": ["藍鵲", "台湾蓝鹊", "蓝鹊"]
     },
     {
-      "id": "animals.0157",
+      "id": "heimianpilu",
       "canonical": "黑面琵鷺",
-      "variants": ["黑面琵鹭"]
+      "aliases": ["黑面琵鹭"]
     },
     {
-      "id": "animals.0158",
+      "id": "hummingbird",
       "canonical": "蜂鳥",
-      "aliases": ["hummingbird"],
-      "variants": ["蜂鸟"]
+      "aliases": ["hummingbird", "蜂鸟"]
     },
     {
-      "id": "animals.0159",
+      "id": "kingfisher",
       "canonical": "翠鳥",
-      "aliases": ["kingfisher"],
-      "variants": ["翠鸟"]
+      "aliases": ["kingfisher", "翠鸟"]
     },
     {
-      "id": "animals.0160",
+      "id": "pelican",
       "canonical": "鵜鶘",
-      "aliases": ["pelican"],
-      "variants": ["鹈鹕"]
+      "aliases": ["pelican", "鹈鹕"]
     },
     {
-      "id": "animals.0161",
+      "id": "albatross",
       "canonical": "信天翁",
       "aliases": ["albatross"]
     },
     {
-      "id": "animals.0162",
+      "id": "vulture",
       "canonical": "禿鷲",
-      "aliases": ["vulture"],
-      "variants": ["秃鹫"]
+      "aliases": ["vulture", "秃鹫"]
     },
     {
-      "id": "animals.0163",
+      "id": "mandarin-duck",
       "canonical": "鴛鴦",
-      "aliases": ["mandarin duck"],
-      "variants": ["鸳鸯"]
+      "aliases": ["mandarin duck", "鸳鸯"]
     },
     {
-      "id": "animals.0164",
+      "id": "pheasant",
       "canonical": "雉雞",
-      "synonyms": ["野雞"],
-      "aliases": ["pheasant"],
-      "variants": ["雉鸡", "野鸡"]
+      "aliases": ["野雞", "pheasant", "雉鸡", "野鸡"]
     },
     {
-      "id": "animals.0165",
+      "id": "quail",
       "canonical": "鵪鶉",
-      "aliases": ["quail"],
-      "variants": ["鹌鹑"]
+      "aliases": ["quail", "鹌鹑"]
     },
     {
-      "id": "animals.0166",
+      "id": "dinosaur",
       "canonical": "恐龍",
-      "aliases": ["dinosaur"],
-      "variants": ["恐龙"]
+      "aliases": ["dinosaur", "恐龙"]
     },
     {
-      "id": "animals.0167",
+      "id": "mammoth",
       "canonical": "長毛象",
-      "synonyms": ["猛瑪象"],
-      "aliases": ["mammoth"],
-      "variants": ["长毛象", "猛玛象"]
+      "aliases": ["猛瑪象", "mammoth", "长毛象", "猛玛象"]
     }
   ],
-  "confusables": [
+  "banned": ["草泥馬"],
+  "disputed": [
     {
-      "value": "龍",
+      "text": "龍",
+      "decision": "REJECT",
       "reason": "神話生物"
     },
     {
-      "value": "麒麟",
+      "text": "麒麟",
+      "decision": "REJECT",
       "reason": "神話生物"
     },
     {
-      "value": "鳳凰",
+      "text": "鳳凰",
+      "decision": "REJECT",
       "reason": "神話生物"
     },
     {
-      "value": "獨角獸",
+      "text": "獨角獸",
+      "decision": "REJECT",
       "reason": "神話生物"
     },
     {
-      "value": "皮卡丘",
+      "text": "皮卡丘",
+      "decision": "REJECT",
       "reason": "虛構角色"
     },
     {
-      "value": "人",
+      "text": "人",
+      "decision": "REJECT",
       "reason": "本類別不含人類"
     },
     {
-      "value": "人類",
+      "text": "人類",
+      "decision": "REJECT",
       "reason": "本類別不含人類"
-    }
-  ],
-  "banned": [
-    {
-      "value": "草泥馬",
-      "reason": "諧音粗話"
     }
   ]
 }

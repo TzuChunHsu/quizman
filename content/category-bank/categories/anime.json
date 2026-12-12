@@ -1,354 +1,293 @@
 {
   "schemaVersion": 1,
-  "id": "anime",
-  "nameZhTW": "動畫",
+  "categoryId": "anime",
+  "nameZh": "動畫",
   "nameEn": "Anime",
-  "boundaryZhTW": "日本動畫作品名稱（電視動畫、動畫電影均可），以台灣常用譯名為準，可接受常見別名；不含角色名、真人電影與漫畫原作名稱不同時以動畫名為準。年齡分級依作品個別審核。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：各作品台灣代理商官方譯名"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 日本動畫作品名稱（電視動畫、動畫電影均可），以台灣常用譯名為準，可接受常見別名；不含角色名、真人電影與漫畫原作名稱不同時以動畫名為準。年齡分級依作品個別審核。 Sources to check: 待查證：各作品台灣代理商官方譯名. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-anime",
+  "iconAssetId": "cs-icon-anime",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "anime.0001",
+      "id": "doraemon",
       "canonical": "哆啦A夢",
-      "synonyms": ["小叮噹"],
-      "aliases": ["doraemon"],
-      "variants": ["哆啦A梦", "小叮当"]
+      "aliases": ["小叮噹", "doraemon", "哆啦A梦", "小叮当"]
     },
     {
-      "id": "anime.0002",
+      "id": "detective-conan",
       "canonical": "名偵探柯南",
-      "synonyms": ["柯南"],
-      "aliases": ["detective conan"],
-      "variants": ["名侦探柯南"]
+      "aliases": ["柯南", "detective conan", "名侦探柯南"]
     },
     {
-      "id": "anime.0003",
+      "id": "one-piece",
       "canonical": "航海王",
-      "synonyms": ["海賊王"],
-      "aliases": ["one piece"],
-      "variants": ["海贼王"]
+      "aliases": ["海賊王", "one piece", "海贼王"]
     },
     {
-      "id": "anime.0004",
+      "id": "naruto",
       "canonical": "火影忍者",
       "aliases": ["naruto"]
     },
     {
-      "id": "anime.0005",
+      "id": "dragon-ball",
       "canonical": "七龍珠",
-      "aliases": ["dragon ball"],
-      "variants": ["七龙珠"]
+      "aliases": ["dragon ball", "七龙珠"]
     },
     {
-      "id": "anime.0006",
+      "id": "crayon-shin-chan",
       "canonical": "蠟筆小新",
-      "aliases": ["crayon shin-chan"],
-      "variants": ["蜡笔小新"]
+      "aliases": ["crayon shin-chan", "蜡笔小新"]
     },
     {
-      "id": "anime.0007",
+      "id": "chibi-maruko-chan",
       "canonical": "櫻桃小丸子",
-      "synonyms": ["小丸子"],
-      "aliases": ["chibi maruko-chan"],
-      "variants": ["樱桃小丸子"]
+      "aliases": ["小丸子", "chibi maruko-chan", "樱桃小丸子"]
     },
     {
-      "id": "anime.0008",
+      "id": "pokemon",
       "canonical": "神奇寶貝",
-      "synonyms": ["寶可夢", "精靈寶可夢"],
-      "aliases": ["pokemon"],
-      "variants": ["神奇宝贝", "宝可梦", "精灵宝可梦"]
+      "aliases": ["寶可夢", "精靈寶可夢", "pokemon", "神奇宝贝", "宝可梦", "精灵宝可梦"]
     },
     {
-      "id": "anime.0009",
+      "id": "sailor-moon",
       "canonical": "美少女戰士",
-      "aliases": ["sailor moon"],
-      "variants": ["美少女战士"]
+      "aliases": ["sailor moon", "美少女战士"]
     },
     {
-      "id": "anime.0010",
+      "id": "slam-dunk",
       "canonical": "灌籃高手",
-      "aliases": ["slam dunk"],
-      "variants": ["灌篮高手"]
+      "aliases": ["slam dunk", "灌篮高手"]
     },
     {
-      "id": "anime.0011",
+      "id": "demon-slayer",
       "canonical": "鬼滅之刃",
-      "aliases": ["demon slayer"],
-      "variants": ["鬼灭之刃"]
+      "aliases": ["demon slayer", "鬼灭之刃"]
     },
     {
-      "id": "anime.0012",
+      "id": "attack-on-titan",
       "canonical": "進擊的巨人",
-      "aliases": ["attack on titan"],
-      "variants": ["进击的巨人"]
+      "aliases": ["attack on titan", "进击的巨人"]
     },
     {
-      "id": "anime.0013",
+      "id": "jujutsu-kaisen",
       "canonical": "咒術迴戰",
-      "aliases": ["jujutsu kaisen"],
-      "variants": ["咒术回战"]
+      "aliases": ["jujutsu kaisen", "咒术回战"]
     },
     {
-      "id": "anime.0014",
+      "id": "spy-x-family",
       "canonical": "間諜家家酒",
-      "aliases": ["spy x family"],
-      "variants": ["间谍家家酒"]
+      "aliases": ["spy x family", "间谍家家酒"]
     },
     {
-      "id": "anime.0015",
+      "id": "fullmetal-alchemist",
       "canonical": "鋼之鍊金術師",
-      "aliases": ["fullmetal alchemist"],
-      "variants": ["钢之炼金术师"]
+      "aliases": ["fullmetal alchemist", "钢之炼金术师"]
     },
     {
-      "id": "anime.0016",
+      "id": "sishen",
       "canonical": "死神",
-      "synonyms": ["BLEACH"]
+      "aliases": ["BLEACH"]
     },
     {
-      "id": "anime.0017",
+      "id": "hunter-x-hunter",
       "canonical": "獵人",
-      "synonyms": ["HUNTER×HUNTER"],
-      "aliases": ["hunter x hunter"],
-      "variants": ["猎人"]
+      "aliases": ["HUNTER×HUNTER", "hunter x hunter", "猎人"]
     },
     {
-      "id": "anime.0018",
+      "id": "evangelion",
       "canonical": "新世紀福音戰士",
-      "synonyms": ["福音戰士", "EVA"],
-      "aliases": ["evangelion"],
-      "variants": ["新世纪福音战士", "福音战士"]
+      "aliases": ["福音戰士", "EVA", "evangelion", "新世纪福音战士", "福音战士"]
     },
     {
-      "id": "anime.0019",
+      "id": "gundam",
       "canonical": "機動戰士鋼彈",
-      "synonyms": ["鋼彈"],
-      "aliases": ["gundam"],
-      "variants": ["机动战士钢弹", "钢弹"]
+      "aliases": ["鋼彈", "gundam", "机动战士钢弹", "钢弹"]
     },
     {
-      "id": "anime.0020",
+      "id": "my-hero-academia",
       "canonical": "我的英雄學院",
-      "aliases": ["my hero academia"],
-      "variants": ["我的英雄学院"]
+      "aliases": ["my hero academia", "我的英雄学院"]
     },
     {
-      "id": "anime.0021",
+      "id": "haikyu",
       "canonical": "排球少年",
       "aliases": ["haikyu"]
     },
     {
-      "id": "anime.0022",
+      "id": "prince-of-tennis",
       "canonical": "網球王子",
-      "aliases": ["prince of tennis"],
-      "variants": ["网球王子"]
+      "aliases": ["prince of tennis", "网球王子"]
     },
     {
-      "id": "anime.0023",
+      "id": "captain-tsubasa",
       "canonical": "足球小將翼",
-      "synonyms": ["足球小將"],
-      "aliases": ["captain tsubasa"],
-      "variants": ["足球小将翼", "足球小将"]
+      "aliases": ["足球小將", "captain tsubasa", "足球小将翼", "足球小将"]
     },
     {
-      "id": "anime.0024",
+      "id": "digimon",
       "canonical": "數碼寶貝",
-      "aliases": ["digimon"],
-      "variants": ["数码宝贝"]
+      "aliases": ["digimon", "数码宝贝"]
     },
     {
-      "id": "anime.0025",
+      "id": "cardcaptor-sakura",
       "canonical": "庫洛魔法使",
-      "synonyms": ["百變小櫻"],
-      "aliases": ["cardcaptor sakura"],
-      "variants": ["库洛魔法使", "百变小樱"]
+      "aliases": ["百變小櫻", "cardcaptor sakura", "库洛魔法使", "百变小樱"]
     },
     {
-      "id": "anime.0026",
+      "id": "inuyasha",
       "canonical": "犬夜叉",
       "aliases": ["inuyasha"]
     },
     {
-      "id": "anime.0027",
+      "id": "gintama",
       "canonical": "銀魂",
-      "aliases": ["gintama"],
-      "variants": ["银魂"]
+      "aliases": ["gintama", "银魂"]
     },
     {
-      "id": "anime.0028",
+      "id": "hikaru-no-go",
       "canonical": "棋靈王",
-      "aliases": ["hikaru no go"],
-      "variants": ["棋灵王"]
+      "aliases": ["hikaru no go", "棋灵王"]
     },
     {
-      "id": "anime.0029",
+      "id": "madoka-magica",
       "canonical": "魔法少女小圓",
-      "aliases": ["madoka magica"],
-      "variants": ["魔法少女小圆"]
+      "aliases": ["madoka magica", "魔法少女小圆"]
     },
     {
-      "id": "anime.0030",
+      "id": "haruhi-suzumiya",
       "canonical": "涼宮春日的憂鬱",
-      "aliases": ["haruhi suzumiya"],
-      "variants": ["凉宫春日的忧郁"]
+      "aliases": ["haruhi suzumiya", "凉宫春日的忧郁"]
     },
     {
-      "id": "anime.0031",
+      "id": "sword-art-online",
       "canonical": "刀劍神域",
-      "aliases": ["sword art online"],
-      "variants": ["刀剑神域"]
+      "aliases": ["sword art online", "刀剑神域"]
     },
     {
-      "id": "anime.0032",
+      "id": "chainsaw-man",
       "canonical": "鏈鋸人",
-      "aliases": ["chainsaw man"],
-      "variants": ["链锯人"]
+      "aliases": ["chainsaw man", "链锯人"]
     },
     {
-      "id": "anime.0033",
+      "id": "frieren",
       "canonical": "葬送的芙莉蓮",
-      "synonyms": ["芙莉蓮"],
-      "aliases": ["frieren"],
-      "variants": ["葬送的芙莉莲", "芙莉莲"]
+      "aliases": ["芙莉蓮", "frieren", "葬送的芙莉莲", "芙莉莲"]
     },
     {
-      "id": "anime.0034",
+      "id": "oshi-no-ko",
       "canonical": "我推的孩子",
       "aliases": ["oshi no ko"]
     },
     {
-      "id": "anime.0035",
+      "id": "bocchi-the-rock",
       "canonical": "孤獨搖滾",
-      "aliases": ["bocchi the rock"],
-      "variants": ["孤独摇滚"]
+      "aliases": ["bocchi the rock", "孤独摇滚"]
     },
     {
-      "id": "anime.0036",
+      "id": "tokyo-ghoul",
       "canonical": "東京喰種",
-      "aliases": ["tokyo ghoul"],
-      "variants": ["东京喰种"]
+      "aliases": ["tokyo ghoul", "东京喰种"]
     },
     {
-      "id": "anime.0037",
+      "id": "one-punch-man",
       "canonical": "一拳超人",
       "aliases": ["one punch man"]
     },
     {
-      "id": "anime.0038",
+      "id": "jojodeqimiaomaoxian",
       "canonical": "JOJO的奇妙冒險",
-      "synonyms": ["JOJO"],
-      "variants": ["JOJO的奇妙冒险"]
+      "aliases": ["JOJO", "JOJO的奇妙冒险"]
     },
     {
-      "id": "anime.0039",
+      "id": "my-neighbor-totoro",
       "canonical": "龍貓",
-      "synonyms": ["豆豆龍"],
-      "aliases": ["my neighbor totoro"],
-      "variants": ["龙猫", "豆豆龙"]
+      "aliases": ["豆豆龍", "my neighbor totoro", "龙猫", "豆豆龙"]
     },
     {
-      "id": "anime.0040",
+      "id": "spirited-away",
       "canonical": "神隱少女",
-      "synonyms": ["千與千尋"],
-      "aliases": ["spirited away"],
-      "variants": ["神隐少女", "千与千寻"]
+      "aliases": ["千與千尋", "spirited away", "神隐少女", "千与千寻"]
     },
     {
-      "id": "anime.0041",
+      "id": "kiki-s-delivery-service",
       "canonical": "魔女宅急便",
       "aliases": ["kiki's delivery service"]
     },
     {
-      "id": "anime.0042",
+      "id": "castle-in-the-sky",
       "canonical": "天空之城",
       "aliases": ["castle in the sky"]
     },
     {
-      "id": "anime.0043",
+      "id": "howl-s-moving-castle",
       "canonical": "霍爾的移動城堡",
-      "aliases": ["howl's moving castle"],
-      "variants": ["霍尔的移动城堡"]
+      "aliases": ["howl's moving castle", "霍尔的移动城堡"]
     },
     {
-      "id": "anime.0044",
+      "id": "nausicaa",
       "canonical": "風之谷",
-      "aliases": ["nausicaa"],
-      "variants": ["风之谷"]
+      "aliases": ["nausicaa", "风之谷"]
     },
     {
-      "id": "anime.0045",
+      "id": "princess-mononoke",
       "canonical": "魔法公主",
       "aliases": ["princess mononoke"]
     },
     {
-      "id": "anime.0046",
+      "id": "ponyo",
       "canonical": "崖上的波妞",
       "aliases": ["ponyo"]
     },
     {
-      "id": "anime.0047",
+      "id": "your-name",
       "canonical": "你的名字",
       "aliases": ["your name"]
     },
     {
-      "id": "anime.0048",
+      "id": "weathering-with-you",
       "canonical": "天氣之子",
-      "aliases": ["weathering with you"],
-      "variants": ["天气之子"]
+      "aliases": ["weathering with you", "天气之子"]
     },
     {
-      "id": "anime.0049",
+      "id": "suzume",
       "canonical": "鈴芽之旅",
-      "aliases": ["suzume"],
-      "variants": ["铃芽之旅"]
+      "aliases": ["suzume", "铃芽之旅"]
     },
     {
-      "id": "anime.0050",
+      "id": "anpanman",
       "canonical": "麵包超人",
-      "aliases": ["anpanman"],
-      "variants": ["面包超人"]
+      "aliases": ["anpanman", "面包超人"]
     },
     {
-      "id": "anime.0051",
+      "id": "ojamajo-doremi",
       "canonical": "小魔女DoReMi",
       "aliases": ["ojamajo doremi"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "米老鼠",
+      "text": "米老鼠",
+      "decision": "REJECT",
       "reason": "美國動畫角色，不是日本動畫作品"
     },
     {
-      "value": "冰雪奇緣",
+      "text": "冰雪奇緣",
+      "decision": "REJECT",
       "reason": "美國動畫電影"
     },
     {
-      "value": "玩具總動員",
+      "text": "玩具總動員",
+      "decision": "REJECT",
       "reason": "美國動畫電影"
     }
-  ],
-  "banned": []
+  ]
 }

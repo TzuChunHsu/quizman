@@ -14,7 +14,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "icon": "./assets/brand/icon.png"
+      "icon": "./assets/brand/icon.png",
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.example.knowledgearena",
@@ -36,7 +37,8 @@
         "foregroundImage": "./assets/brand/adaptive-icon.png",
         "monochromeImage": "./assets/brand/adaptive-icon-monochrome.png",
         "backgroundColor": "#FBF3DC"
-      }
+      },
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",

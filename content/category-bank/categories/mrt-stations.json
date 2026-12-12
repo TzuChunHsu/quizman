@@ -1,706 +1,623 @@
 {
   "schemaVersion": 1,
-  "id": "mrt-stations",
-  "nameZhTW": "捷運站",
+  "categoryId": "mrt-stations",
+  "nameZh": "捷運站",
   "nameEn": "Taipei Metro stations",
-  "boundaryZhTW": "台北捷運營運中的車站名稱（不含機場捷運、桃園、台中、高雄捷運；未通車路線不算）。路網變動時須重新審核。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": true,
-  "sources": [
-    {
-      "text": "待查證：臺北大眾捷運股份有限公司路網圖"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 台北捷運營運中的車站名稱（不含機場捷運、桃園、台中、高雄捷運；未通車路線不算）。路網變動時須重新審核。 Sources to check: 待查證：臺北大眾捷運股份有限公司路網圖. Volatile: membership changes over time; re-review periodically. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-mrt-stations",
+  "iconAssetId": "cs-icon-mrt-stations",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "mrt-stations.0001",
+      "id": "tamsui",
       "canonical": "淡水",
       "aliases": ["tamsui"]
     },
     {
-      "id": "mrt-stations.0002",
+      "id": "hongshulin",
       "canonical": "紅樹林",
-      "aliases": ["hongshulin"],
-      "variants": ["红树林"]
+      "aliases": ["hongshulin", "红树林"]
     },
     {
-      "id": "mrt-stations.0003",
+      "id": "zhuwei",
       "canonical": "竹圍",
-      "aliases": ["zhuwei"],
-      "variants": ["竹围"]
+      "aliases": ["zhuwei", "竹围"]
     },
     {
-      "id": "mrt-stations.0004",
+      "id": "guandu",
       "canonical": "關渡",
-      "aliases": ["guandu"],
-      "variants": ["关渡"]
+      "aliases": ["guandu", "关渡"]
     },
     {
-      "id": "mrt-stations.0005",
+      "id": "zhongyi",
       "canonical": "忠義",
-      "aliases": ["zhongyi"],
-      "variants": ["忠义"]
+      "aliases": ["zhongyi", "忠义"]
     },
     {
-      "id": "mrt-stations.0006",
+      "id": "fuxinggang",
       "canonical": "復興崗",
-      "aliases": ["fuxinggang"],
-      "variants": ["复兴岗"]
+      "aliases": ["fuxinggang", "复兴岗"]
     },
     {
-      "id": "mrt-stations.0007",
+      "id": "beitou",
       "canonical": "北投",
       "aliases": ["beitou"]
     },
     {
-      "id": "mrt-stations.0008",
+      "id": "xinbeitou",
       "canonical": "新北投",
       "aliases": ["xinbeitou"]
     },
     {
-      "id": "mrt-stations.0009",
+      "id": "qiyan",
       "canonical": "奇岩",
       "aliases": ["qiyan"]
     },
     {
-      "id": "mrt-stations.0010",
+      "id": "qilian",
       "canonical": "唭哩岸",
       "aliases": ["qilian"]
     },
     {
-      "id": "mrt-stations.0011",
+      "id": "shipai",
       "canonical": "石牌",
       "aliases": ["shipai"]
     },
     {
-      "id": "mrt-stations.0012",
+      "id": "mingde",
       "canonical": "明德",
       "aliases": ["mingde"]
     },
     {
-      "id": "mrt-stations.0013",
+      "id": "zhishan",
       "canonical": "芝山",
       "aliases": ["zhishan"]
     },
     {
-      "id": "mrt-stations.0014",
+      "id": "shilin",
       "canonical": "士林",
       "aliases": ["shilin"]
     },
     {
-      "id": "mrt-stations.0015",
+      "id": "jiantan",
       "canonical": "劍潭",
-      "aliases": ["jiantan"],
-      "variants": ["剑潭"]
+      "aliases": ["jiantan", "剑潭"]
     },
     {
-      "id": "mrt-stations.0016",
+      "id": "yuanshan",
       "canonical": "圓山",
-      "aliases": ["yuanshan"],
-      "variants": ["圆山"]
+      "aliases": ["yuanshan", "圆山"]
     },
     {
-      "id": "mrt-stations.0017",
+      "id": "minquan-west-road",
       "canonical": "民權西路",
-      "aliases": ["minquan west road"],
-      "variants": ["民权西路"]
+      "aliases": ["minquan west road", "民权西路"]
     },
     {
-      "id": "mrt-stations.0018",
+      "id": "shuanglian",
       "canonical": "雙連",
-      "aliases": ["shuanglian"],
-      "variants": ["双连"]
+      "aliases": ["shuanglian", "双连"]
     },
     {
-      "id": "mrt-stations.0019",
+      "id": "zhongshan",
       "canonical": "中山",
       "aliases": ["zhongshan"]
     },
     {
-      "id": "mrt-stations.0020",
+      "id": "taipei-main-station",
       "canonical": "台北車站",
-      "synonyms": ["北車", "台北站"],
-      "aliases": ["taipei main station"],
-      "variants": ["台北车站", "北车"]
+      "aliases": ["北車", "台北站", "taipei main station", "台北车站", "北车"]
     },
     {
-      "id": "mrt-stations.0021",
+      "id": "ntu-hospital",
       "canonical": "台大醫院",
-      "aliases": ["ntu hospital"],
-      "variants": ["台大医院"]
+      "aliases": ["ntu hospital", "台大医院"]
     },
     {
-      "id": "mrt-stations.0022",
+      "id": "chiang-kai-shek-memorial-hall",
       "canonical": "中正紀念堂",
-      "aliases": ["chiang kai-shek memorial hall"],
-      "variants": ["中正纪念堂"]
+      "aliases": ["chiang kai-shek memorial hall", "中正纪念堂"]
     },
     {
-      "id": "mrt-stations.0023",
+      "id": "dongmen",
       "canonical": "東門",
-      "aliases": ["dongmen"],
-      "variants": ["东门"]
+      "aliases": ["dongmen", "东门"]
     },
     {
-      "id": "mrt-stations.0024",
+      "id": "daan-park",
       "canonical": "大安森林公園",
-      "aliases": ["daan park"],
-      "variants": ["大安森林公园"]
+      "aliases": ["daan park", "大安森林公园"]
     },
     {
-      "id": "mrt-stations.0025",
+      "id": "daan",
       "canonical": "大安",
       "aliases": ["daan"]
     },
     {
-      "id": "mrt-stations.0026",
+      "id": "xinyi-anhe",
       "canonical": "信義安和",
-      "aliases": ["xinyi anhe"],
-      "variants": ["信义安和"]
+      "aliases": ["xinyi anhe", "信义安和"]
     },
     {
-      "id": "mrt-stations.0027",
+      "id": "taipei-101",
       "canonical": "台北101/世貿",
-      "synonyms": ["台北101", "世貿"],
-      "aliases": ["taipei 101"],
-      "variants": ["台北101/世贸", "世贸"]
+      "aliases": ["台北101", "世貿", "taipei 101", "台北101/世贸", "世贸"]
     },
     {
-      "id": "mrt-stations.0028",
+      "id": "xiangshan",
       "canonical": "象山",
       "aliases": ["xiangshan"]
     },
     {
-      "id": "mrt-stations.0029",
+      "id": "dingpu",
       "canonical": "頂埔",
-      "aliases": ["dingpu"],
-      "variants": ["顶埔"]
+      "aliases": ["dingpu", "顶埔"]
     },
     {
-      "id": "mrt-stations.0030",
+      "id": "yongning",
       "canonical": "永寧",
-      "aliases": ["yongning"],
-      "variants": ["永宁"]
+      "aliases": ["yongning", "永宁"]
     },
     {
-      "id": "mrt-stations.0031",
+      "id": "tucheng",
       "canonical": "土城",
       "aliases": ["tucheng"]
     },
     {
-      "id": "mrt-stations.0032",
+      "id": "haishan",
       "canonical": "海山",
       "aliases": ["haishan"]
     },
     {
-      "id": "mrt-stations.0033",
+      "id": "far-eastern-hospital",
       "canonical": "亞東醫院",
-      "aliases": ["far eastern hospital"],
-      "variants": ["亚东医院"]
+      "aliases": ["far eastern hospital", "亚东医院"]
     },
     {
-      "id": "mrt-stations.0034",
+      "id": "fuzhong",
       "canonical": "府中",
       "aliases": ["fuzhong"]
     },
     {
-      "id": "mrt-stations.0035",
+      "id": "banqiao",
       "canonical": "板橋",
-      "aliases": ["banqiao"],
-      "variants": ["板桥"]
+      "aliases": ["banqiao", "板桥"]
     },
     {
-      "id": "mrt-stations.0036",
+      "id": "xinpu",
       "canonical": "新埔",
       "aliases": ["xinpu"]
     },
     {
-      "id": "mrt-stations.0037",
+      "id": "jiangzicui",
       "canonical": "江子翠",
       "aliases": ["jiangzicui"]
     },
     {
-      "id": "mrt-stations.0038",
+      "id": "longshan-temple",
       "canonical": "龍山寺",
-      "aliases": ["longshan temple"],
-      "variants": ["龙山寺"]
+      "aliases": ["longshan temple", "龙山寺"]
     },
     {
-      "id": "mrt-stations.0039",
+      "id": "ximen",
       "canonical": "西門",
-      "aliases": ["ximen"],
-      "variants": ["西门"]
+      "aliases": ["ximen", "西门"]
     },
     {
-      "id": "mrt-stations.0040",
+      "id": "shandao-temple",
       "canonical": "善導寺",
-      "aliases": ["shandao temple"],
-      "variants": ["善导寺"]
+      "aliases": ["shandao temple", "善导寺"]
     },
     {
-      "id": "mrt-stations.0041",
+      "id": "zhongxiao-xinsheng",
       "canonical": "忠孝新生",
       "aliases": ["zhongxiao xinsheng"]
     },
     {
-      "id": "mrt-stations.0042",
+      "id": "zhongxiao-fuxing",
       "canonical": "忠孝復興",
-      "aliases": ["zhongxiao fuxing"],
-      "variants": ["忠孝复兴"]
+      "aliases": ["zhongxiao fuxing", "忠孝复兴"]
     },
     {
-      "id": "mrt-stations.0043",
+      "id": "zhongxiao-dunhua",
       "canonical": "忠孝敦化",
       "aliases": ["zhongxiao dunhua"]
     },
     {
-      "id": "mrt-stations.0044",
+      "id": "sun-yat-sen-memorial-hall",
       "canonical": "國父紀念館",
-      "aliases": ["sun yat-sen memorial hall"],
-      "variants": ["国父纪念馆"]
+      "aliases": ["sun yat-sen memorial hall", "国父纪念馆"]
     },
     {
-      "id": "mrt-stations.0045",
+      "id": "taipei-city-hall",
       "canonical": "市政府",
       "aliases": ["taipei city hall"]
     },
     {
-      "id": "mrt-stations.0046",
+      "id": "yongchun",
       "canonical": "永春",
       "aliases": ["yongchun"]
     },
     {
-      "id": "mrt-stations.0047",
+      "id": "houshanpi",
       "canonical": "後山埤",
-      "aliases": ["houshanpi"],
-      "variants": ["后山埤"]
+      "aliases": ["houshanpi", "后山埤"]
     },
     {
-      "id": "mrt-stations.0048",
+      "id": "kunyang",
       "canonical": "昆陽",
-      "aliases": ["kunyang"],
-      "variants": ["昆阳"]
+      "aliases": ["kunyang", "昆阳"]
     },
     {
-      "id": "mrt-stations.0049",
+      "id": "nangang",
       "canonical": "南港",
       "aliases": ["nangang"]
     },
     {
-      "id": "mrt-stations.0050",
+      "id": "taipei-nangang-exhibition-center",
       "canonical": "南港展覽館",
-      "aliases": ["taipei nangang exhibition center"],
-      "variants": ["南港展览馆"]
+      "aliases": ["taipei nangang exhibition center", "南港展览馆"]
     },
     {
-      "id": "mrt-stations.0051",
+      "id": "xindian",
       "canonical": "新店",
       "aliases": ["xindian"]
     },
     {
-      "id": "mrt-stations.0052",
+      "id": "xindian-district-office",
       "canonical": "新店區公所",
-      "aliases": ["xindian district office"],
-      "variants": ["新店区公所"]
+      "aliases": ["xindian district office", "新店区公所"]
     },
     {
-      "id": "mrt-stations.0053",
+      "id": "qizhang",
       "canonical": "七張",
-      "aliases": ["qizhang"],
-      "variants": ["七张"]
+      "aliases": ["qizhang", "七张"]
     },
     {
-      "id": "mrt-stations.0054",
+      "id": "xiaobitan",
       "canonical": "小碧潭",
       "aliases": ["xiaobitan"]
     },
     {
-      "id": "mrt-stations.0055",
+      "id": "dapinglin",
       "canonical": "大坪林",
       "aliases": ["dapinglin"]
     },
     {
-      "id": "mrt-stations.0056",
+      "id": "jingmei",
       "canonical": "景美",
       "aliases": ["jingmei"]
     },
     {
-      "id": "mrt-stations.0057",
+      "id": "wanlong",
       "canonical": "萬隆",
-      "aliases": ["wanlong"],
-      "variants": ["万隆"]
+      "aliases": ["wanlong", "万隆"]
     },
     {
-      "id": "mrt-stations.0058",
+      "id": "gongguan",
       "canonical": "公館",
-      "aliases": ["gongguan"],
-      "variants": ["公馆"]
+      "aliases": ["gongguan", "公馆"]
     },
     {
-      "id": "mrt-stations.0059",
+      "id": "taipower-building",
       "canonical": "台電大樓",
-      "aliases": ["taipower building"],
-      "variants": ["台电大楼"]
+      "aliases": ["taipower building", "台电大楼"]
     },
     {
-      "id": "mrt-stations.0060",
+      "id": "guting",
       "canonical": "古亭",
       "aliases": ["guting"]
     },
     {
-      "id": "mrt-stations.0061",
+      "id": "xiaonanmen",
       "canonical": "小南門",
-      "aliases": ["xiaonanmen"],
-      "variants": ["小南门"]
+      "aliases": ["xiaonanmen", "小南门"]
     },
     {
-      "id": "mrt-stations.0062",
+      "id": "beimen",
       "canonical": "北門",
-      "aliases": ["beimen"],
-      "variants": ["北门"]
+      "aliases": ["beimen", "北门"]
     },
     {
-      "id": "mrt-stations.0063",
+      "id": "songjiang-nanjing",
       "canonical": "松江南京",
       "aliases": ["songjiang nanjing"]
     },
     {
-      "id": "mrt-stations.0064",
+      "id": "nanjing-fuxing",
       "canonical": "南京復興",
-      "aliases": ["nanjing fuxing"],
-      "variants": ["南京复兴"]
+      "aliases": ["nanjing fuxing", "南京复兴"]
     },
     {
-      "id": "mrt-stations.0065",
+      "id": "taipei-arena",
       "canonical": "台北小巨蛋",
-      "synonyms": ["小巨蛋"],
-      "aliases": ["taipei arena"]
+      "aliases": ["小巨蛋", "taipei arena"]
     },
     {
-      "id": "mrt-stations.0066",
+      "id": "nanjing-sanmin",
       "canonical": "南京三民",
       "aliases": ["nanjing sanmin"]
     },
     {
-      "id": "mrt-stations.0067",
+      "id": "songshan",
       "canonical": "松山",
       "aliases": ["songshan"]
     },
     {
-      "id": "mrt-stations.0068",
+      "id": "nanshijiao",
       "canonical": "南勢角",
-      "aliases": ["nanshijiao"],
-      "variants": ["南势角"]
+      "aliases": ["nanshijiao", "南势角"]
     },
     {
-      "id": "mrt-stations.0069",
+      "id": "jingan",
       "canonical": "景安",
       "aliases": ["jingan"]
     },
     {
-      "id": "mrt-stations.0070",
+      "id": "yongan-market",
       "canonical": "永安市場",
-      "aliases": ["yongan market"],
-      "variants": ["永安市场"]
+      "aliases": ["yongan market", "永安市场"]
     },
     {
-      "id": "mrt-stations.0071",
+      "id": "dingxi",
       "canonical": "頂溪",
-      "aliases": ["dingxi"],
-      "variants": ["顶溪"]
+      "aliases": ["dingxi", "顶溪"]
     },
     {
-      "id": "mrt-stations.0072",
+      "id": "xingtian-temple",
       "canonical": "行天宮",
-      "aliases": ["xingtian temple"],
-      "variants": ["行天宫"]
+      "aliases": ["xingtian temple", "行天宫"]
     },
     {
-      "id": "mrt-stations.0073",
+      "id": "zhongshan-elementary-school",
       "canonical": "中山國小",
-      "aliases": ["zhongshan elementary school"],
-      "variants": ["中山国小"]
+      "aliases": ["zhongshan elementary school", "中山国小"]
     },
     {
-      "id": "mrt-stations.0074",
+      "id": "daqiaotou",
       "canonical": "大橋頭",
-      "aliases": ["daqiaotou"],
-      "variants": ["大桥头"]
+      "aliases": ["daqiaotou", "大桥头"]
     },
     {
-      "id": "mrt-stations.0075",
+      "id": "taipei-bridge",
       "canonical": "台北橋",
-      "aliases": ["taipei bridge"],
-      "variants": ["台北桥"]
+      "aliases": ["taipei bridge", "台北桥"]
     },
     {
-      "id": "mrt-stations.0076",
+      "id": "cailiao",
       "canonical": "菜寮",
       "aliases": ["cailiao"]
     },
     {
-      "id": "mrt-stations.0077",
+      "id": "sanchong",
       "canonical": "三重",
       "aliases": ["sanchong"]
     },
     {
-      "id": "mrt-stations.0078",
+      "id": "xianse-temple",
       "canonical": "先嗇宮",
-      "aliases": ["xianse temple"],
-      "variants": ["先啬宫"]
+      "aliases": ["xianse temple", "先啬宫"]
     },
     {
-      "id": "mrt-stations.0079",
+      "id": "touqianzhuang",
       "canonical": "頭前庄",
-      "aliases": ["touqianzhuang"],
-      "variants": ["头前庄"]
+      "aliases": ["touqianzhuang", "头前庄"]
     },
     {
-      "id": "mrt-stations.0080",
+      "id": "xinzhuang",
       "canonical": "新莊",
-      "aliases": ["xinzhuang"],
-      "variants": ["新庄"]
+      "aliases": ["xinzhuang", "新庄"]
     },
     {
-      "id": "mrt-stations.0081",
+      "id": "fu-jen-university",
       "canonical": "輔大",
-      "aliases": ["fu jen university"],
-      "variants": ["辅大"]
+      "aliases": ["fu jen university", "辅大"]
     },
     {
-      "id": "mrt-stations.0082",
+      "id": "danfeng",
       "canonical": "丹鳳",
-      "aliases": ["danfeng"],
-      "variants": ["丹凤"]
+      "aliases": ["danfeng", "丹凤"]
     },
     {
-      "id": "mrt-stations.0083",
+      "id": "huilong",
       "canonical": "迴龍",
-      "aliases": ["huilong"],
-      "variants": ["回龙"]
+      "aliases": ["huilong", "回龙"]
     },
     {
-      "id": "mrt-stations.0084",
+      "id": "sanchong-elementary-school",
       "canonical": "三重國小",
-      "aliases": ["sanchong elementary school"],
-      "variants": ["三重国小"]
+      "aliases": ["sanchong elementary school", "三重国小"]
     },
     {
-      "id": "mrt-stations.0085",
+      "id": "sanhe-junior-high-school",
       "canonical": "三和國中",
-      "aliases": ["sanhe junior high school"],
-      "variants": ["三和国中"]
+      "aliases": ["sanhe junior high school", "三和国中"]
     },
     {
-      "id": "mrt-stations.0086",
+      "id": "st-ignatius-high-school",
       "canonical": "徐匯中學",
-      "aliases": ["st. ignatius high school"],
-      "variants": ["徐汇中学"]
+      "aliases": ["st. ignatius high school", "徐汇中学"]
     },
     {
-      "id": "mrt-stations.0087",
+      "id": "sanmin-senior-high-school",
       "canonical": "三民高中",
       "aliases": ["sanmin senior high school"]
     },
     {
-      "id": "mrt-stations.0088",
+      "id": "luzhou",
       "canonical": "蘆洲",
-      "aliases": ["luzhou"],
-      "variants": ["芦洲"]
+      "aliases": ["luzhou", "芦洲"]
     },
     {
-      "id": "mrt-stations.0089",
+      "id": "taipei-zoo",
       "canonical": "動物園",
-      "aliases": ["taipei zoo"],
-      "variants": ["动物园"]
+      "aliases": ["taipei zoo", "动物园"]
     },
     {
-      "id": "mrt-stations.0090",
+      "id": "muzha",
       "canonical": "木柵",
-      "aliases": ["muzha"],
-      "variants": ["木栅"]
+      "aliases": ["muzha", "木栅"]
     },
     {
-      "id": "mrt-stations.0091",
+      "id": "wanfang-community",
       "canonical": "萬芳社區",
-      "aliases": ["wanfang community"],
-      "variants": ["万芳社区"]
+      "aliases": ["wanfang community", "万芳社区"]
     },
     {
-      "id": "mrt-stations.0092",
+      "id": "wanfang-hospital",
       "canonical": "萬芳醫院",
-      "aliases": ["wanfang hospital"],
-      "variants": ["万芳医院"]
+      "aliases": ["wanfang hospital", "万芳医院"]
     },
     {
-      "id": "mrt-stations.0093",
+      "id": "xinhai",
       "canonical": "辛亥",
       "aliases": ["xinhai"]
     },
     {
-      "id": "mrt-stations.0094",
+      "id": "linguang",
       "canonical": "麟光",
       "aliases": ["linguang"]
     },
     {
-      "id": "mrt-stations.0095",
+      "id": "liuzhangli",
       "canonical": "六張犁",
-      "aliases": ["liuzhangli"],
-      "variants": ["六张犁"]
+      "aliases": ["liuzhangli", "六张犁"]
     },
     {
-      "id": "mrt-stations.0096",
+      "id": "technology-building",
       "canonical": "科技大樓",
-      "aliases": ["technology building"],
-      "variants": ["科技大楼"]
+      "aliases": ["technology building", "科技大楼"]
     },
     {
-      "id": "mrt-stations.0097",
+      "id": "zhongshan-junior-high-school",
       "canonical": "中山國中",
-      "aliases": ["zhongshan junior high school"],
-      "variants": ["中山国中"]
+      "aliases": ["zhongshan junior high school", "中山国中"]
     },
     {
-      "id": "mrt-stations.0098",
+      "id": "songshan-airport",
       "canonical": "松山機場",
-      "aliases": ["songshan airport"],
-      "variants": ["松山机场"]
+      "aliases": ["songshan airport", "松山机场"]
     },
     {
-      "id": "mrt-stations.0099",
+      "id": "dazhi",
       "canonical": "大直",
       "aliases": ["dazhi"]
     },
     {
-      "id": "mrt-stations.0100",
+      "id": "jiannan-road",
       "canonical": "劍南路",
-      "aliases": ["jiannan road"],
-      "variants": ["剑南路"]
+      "aliases": ["jiannan road", "剑南路"]
     },
     {
-      "id": "mrt-stations.0101",
+      "id": "xihu",
       "canonical": "西湖",
       "aliases": ["xihu"]
     },
     {
-      "id": "mrt-stations.0102",
+      "id": "gangqian",
       "canonical": "港墘",
       "aliases": ["gangqian"]
     },
     {
-      "id": "mrt-stations.0103",
+      "id": "wende",
       "canonical": "文德",
       "aliases": ["wende"]
     },
     {
-      "id": "mrt-stations.0104",
+      "id": "neihu",
       "canonical": "內湖",
-      "aliases": ["neihu"],
-      "variants": ["内湖"]
+      "aliases": ["neihu", "内湖"]
     },
     {
-      "id": "mrt-stations.0105",
+      "id": "dahu-park",
       "canonical": "大湖公園",
-      "aliases": ["dahu park"],
-      "variants": ["大湖公园"]
+      "aliases": ["dahu park", "大湖公园"]
     },
     {
-      "id": "mrt-stations.0106",
+      "id": "huzhou",
       "canonical": "葫洲",
       "aliases": ["huzhou"]
     },
     {
-      "id": "mrt-stations.0107",
+      "id": "donghu",
       "canonical": "東湖",
-      "aliases": ["donghu"],
-      "variants": ["东湖"]
+      "aliases": ["donghu", "东湖"]
     },
     {
-      "id": "mrt-stations.0108",
+      "id": "nangang-software-park",
       "canonical": "南港軟體園區",
-      "aliases": ["nangang software park"],
-      "variants": ["南港软体园区", "南港软件园区"]
+      "aliases": ["nangang software park", "南港软体园区", "南港软件园区"]
     },
     {
-      "id": "mrt-stations.0109",
+      "id": "shisizhang",
       "canonical": "十四張",
-      "aliases": ["shisizhang"],
-      "variants": ["十四张"]
+      "aliases": ["shisizhang", "十四张"]
     },
     {
-      "id": "mrt-stations.0110",
+      "id": "xiulang-bridge",
       "canonical": "秀朗橋",
-      "aliases": ["xiulang bridge"],
-      "variants": ["秀朗桥"]
+      "aliases": ["xiulang bridge", "秀朗桥"]
     },
     {
-      "id": "mrt-stations.0111",
+      "id": "jingping",
       "canonical": "景平",
       "aliases": ["jingping"]
     },
     {
-      "id": "mrt-stations.0112",
+      "id": "zhonghe",
       "canonical": "中和",
       "aliases": ["zhonghe"]
     },
     {
-      "id": "mrt-stations.0113",
+      "id": "qiaohe",
       "canonical": "橋和",
-      "aliases": ["qiaohe"],
-      "variants": ["桥和"]
+      "aliases": ["qiaohe", "桥和"]
     },
     {
-      "id": "mrt-stations.0114",
+      "id": "zhongyuan",
       "canonical": "中原",
       "aliases": ["zhongyuan"]
     },
     {
-      "id": "mrt-stations.0115",
+      "id": "banxin",
       "canonical": "板新",
       "aliases": ["banxin"]
     },
     {
-      "id": "mrt-stations.0116",
+      "id": "xinpu-minsheng",
       "canonical": "新埔民生",
       "aliases": ["xinpu minsheng"]
     },
     {
-      "id": "mrt-stations.0117",
+      "id": "xingfu",
       "canonical": "幸福",
       "aliases": ["xingfu"]
     },
     {
-      "id": "mrt-stations.0118",
+      "id": "new-taipei-industrial-park",
       "canonical": "新北產業園區",
-      "aliases": ["new taipei industrial park"],
-      "variants": ["新北产业园区"]
+      "aliases": ["new taipei industrial park", "新北产业园区"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "桃園機場",
+      "text": "桃園機場",
+      "decision": "REJECT",
       "reason": "機場捷運站不在本類別"
     },
     {
-      "value": "美麗島",
+      "text": "美麗島",
+      "decision": "REJECT",
       "reason": "高雄捷運站不在本類別"
     }
-  ],
-  "banned": []
+  ]
 }

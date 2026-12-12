@@ -1,312 +1,263 @@
 {
   "schemaVersion": 1,
-  "id": "furniture",
-  "nameZhTW": "家具",
+  "categoryId": "furniture",
+  "nameZh": "家具",
   "nameEn": "Furniture",
-  "boundaryZhTW": "居家與辦公室常見的家具（可移動的桌、椅、床、櫃、架等）；不含家電、裝潢建材與小型生活用品。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般家具分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 居家與辦公室常見的家具（可移動的桌、椅、床、櫃、架等）；不含家電、裝潢建材與小型生活用品。 Sources to check: 待查證：一般家具分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-furniture",
+  "iconAssetId": "cs-icon-furniture",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "furniture.0001",
+      "id": "chair",
       "canonical": "椅子",
-      "synonyms": ["椅"],
-      "aliases": ["chair"]
+      "aliases": ["椅", "chair"]
     },
     {
-      "id": "furniture.0002",
+      "id": "table",
       "canonical": "桌子",
-      "synonyms": ["桌"],
-      "aliases": ["table"]
+      "aliases": ["桌", "table"]
     },
     {
-      "id": "furniture.0003",
+      "id": "sofa",
       "canonical": "沙發",
-      "aliases": ["sofa", "couch"],
-      "variants": ["沙发"]
+      "aliases": ["sofa", "couch", "沙发"]
     },
     {
-      "id": "furniture.0004",
+      "id": "bed",
       "canonical": "床",
       "aliases": ["bed"]
     },
     {
-      "id": "furniture.0005",
+      "id": "bunk-bed",
       "canonical": "雙層床",
-      "synonyms": ["上下舖"],
-      "aliases": ["bunk bed"],
-      "variants": ["双层床"]
+      "aliases": ["上下舖", "bunk bed", "双层床"]
     },
     {
-      "id": "furniture.0006",
+      "id": "sofa-bed",
       "canonical": "沙發床",
-      "aliases": ["sofa bed"],
-      "variants": ["沙发床"]
+      "aliases": ["sofa bed", "沙发床"]
     },
     {
-      "id": "furniture.0007",
+      "id": "desk",
       "canonical": "書桌",
-      "aliases": ["desk"],
-      "variants": ["书桌"]
+      "aliases": ["desk", "书桌"]
     },
     {
-      "id": "furniture.0008",
+      "id": "dining-table",
       "canonical": "餐桌",
       "aliases": ["dining table"]
     },
     {
-      "id": "furniture.0009",
+      "id": "coffee-table",
       "canonical": "茶几",
-      "synonyms": ["咖啡桌"],
-      "aliases": ["coffee table"]
+      "aliases": ["咖啡桌", "coffee table"]
     },
     {
-      "id": "furniture.0010",
+      "id": "side-table",
       "canonical": "邊桌",
-      "aliases": ["side table"],
-      "variants": ["边桌"]
+      "aliases": ["side table", "边桌"]
     },
     {
-      "id": "furniture.0011",
+      "id": "nightstand",
       "canonical": "床頭櫃",
-      "aliases": ["nightstand"],
-      "variants": ["床头柜"]
+      "aliases": ["nightstand", "床头柜"]
     },
     {
-      "id": "furniture.0012",
+      "id": "wardrobe",
       "canonical": "衣櫃",
-      "synonyms": ["衣櫥"],
-      "aliases": ["wardrobe"],
-      "variants": ["衣柜", "衣橱"]
+      "aliases": ["衣櫥", "wardrobe", "衣柜", "衣橱"]
     },
     {
-      "id": "furniture.0013",
+      "id": "bookcase",
       "canonical": "書櫃",
-      "synonyms": ["書架"],
-      "aliases": ["bookcase", "bookshelf"],
-      "variants": ["书柜", "书架"]
+      "aliases": ["書架", "bookcase", "bookshelf", "书柜", "书架"]
     },
     {
-      "id": "furniture.0014",
+      "id": "shoe-cabinet",
       "canonical": "鞋櫃",
-      "aliases": ["shoe cabinet"],
-      "variants": ["鞋柜"]
+      "aliases": ["shoe cabinet", "鞋柜"]
     },
     {
-      "id": "furniture.0015",
+      "id": "tv-stand",
       "canonical": "電視櫃",
-      "aliases": ["tv stand"],
-      "variants": ["电视柜"]
+      "aliases": ["tv stand", "电视柜"]
     },
     {
-      "id": "furniture.0016",
+      "id": "chest-of-drawers",
       "canonical": "五斗櫃",
-      "synonyms": ["抽屜櫃", "斗櫃"],
-      "aliases": ["chest of drawers"],
-      "variants": ["五斗柜", "抽屉柜", "斗柜"]
+      "aliases": ["抽屜櫃", "斗櫃", "chest of drawers", "五斗柜", "抽屉柜", "斗柜"]
     },
     {
-      "id": "furniture.0017",
+      "id": "dresser",
       "canonical": "梳妝台",
-      "synonyms": ["化妝台"],
-      "aliases": ["dresser", "vanity"],
-      "variants": ["梳妆台", "化妆台"]
+      "aliases": ["化妝台", "dresser", "vanity", "梳妆台", "化妆台"]
     },
     {
-      "id": "furniture.0018",
+      "id": "shelf",
       "canonical": "置物架",
-      "synonyms": ["層架"],
-      "aliases": ["shelf"],
-      "variants": ["层架"]
+      "aliases": ["層架", "shelf", "层架"]
     },
     {
-      "id": "furniture.0019",
+      "id": "dining-chair",
       "canonical": "餐椅",
       "aliases": ["dining chair"]
     },
     {
-      "id": "furniture.0020",
+      "id": "office-chair",
       "canonical": "辦公椅",
-      "aliases": ["office chair"],
-      "variants": ["办公椅"]
+      "aliases": ["office chair", "办公椅"]
     },
     {
-      "id": "furniture.0021",
+      "id": "gaming-chair",
       "canonical": "電競椅",
-      "aliases": ["gaming chair"],
-      "variants": ["电竞椅"]
+      "aliases": ["gaming chair", "电竞椅"]
     },
     {
-      "id": "furniture.0022",
+      "id": "rocking-chair",
       "canonical": "搖椅",
-      "aliases": ["rocking chair"],
-      "variants": ["摇椅"]
+      "aliases": ["rocking chair", "摇椅"]
     },
     {
-      "id": "furniture.0023",
+      "id": "lounge-chair",
       "canonical": "躺椅",
       "aliases": ["lounge chair"]
     },
     {
-      "id": "furniture.0024",
+      "id": "bean-bag",
       "canonical": "懶骨頭",
-      "aliases": ["bean bag"],
-      "variants": ["懒骨头"]
+      "aliases": ["bean bag", "懒骨头"]
     },
     {
-      "id": "furniture.0025",
+      "id": "bar-stool",
       "canonical": "高腳椅",
-      "aliases": ["bar stool"],
-      "variants": ["高脚椅"]
+      "aliases": ["bar stool", "高脚椅"]
     },
     {
-      "id": "furniture.0026",
+      "id": "stool",
       "canonical": "板凳",
-      "synonyms": ["凳子"],
-      "aliases": ["stool"]
+      "aliases": ["凳子", "stool"]
     },
     {
-      "id": "furniture.0027",
+      "id": "bench",
       "canonical": "長凳",
-      "synonyms": ["長椅"],
-      "aliases": ["bench"],
-      "variants": ["长凳", "长椅"]
+      "aliases": ["長椅", "bench", "长凳", "长椅"]
     },
     {
-      "id": "furniture.0028",
-      "canonical": "和室桌"
+      "id": "heshizhuo",
+      "canonical": "和室桌",
+      "aliases": []
     },
     {
-      "id": "furniture.0029",
+      "id": "folding-table",
       "canonical": "摺疊桌",
-      "aliases": ["folding table"],
-      "variants": ["折叠桌"]
+      "aliases": ["folding table", "折叠桌"]
     },
     {
-      "id": "furniture.0030",
+      "id": "folding-chair",
       "canonical": "摺疊椅",
-      "aliases": ["folding chair"],
-      "variants": ["折叠椅"]
+      "aliases": ["folding chair", "折叠椅"]
     },
     {
-      "id": "furniture.0031",
+      "id": "bar-counter",
       "canonical": "吧台",
       "aliases": ["bar counter"]
     },
     {
-      "id": "furniture.0032",
+      "id": "folding-screen",
       "canonical": "屏風",
-      "aliases": ["folding screen"],
-      "variants": ["屏风"]
+      "aliases": ["folding screen", "屏风"]
     },
     {
-      "id": "furniture.0033",
+      "id": "coat-rack",
       "canonical": "衣帽架",
       "aliases": ["coat rack"]
     },
     {
-      "id": "furniture.0034",
+      "id": "crib",
       "canonical": "嬰兒床",
-      "aliases": ["crib"],
-      "variants": ["婴儿床"]
+      "aliases": ["crib", "婴儿床"]
     },
     {
-      "id": "furniture.0035",
+      "id": "mattress",
       "canonical": "床墊",
-      "aliases": ["mattress"],
-      "variants": ["床垫"]
+      "aliases": ["mattress", "床垫"]
     },
     {
-      "id": "furniture.0036",
+      "id": "footstool",
       "canonical": "腳凳",
-      "aliases": ["footstool"],
-      "variants": ["脚凳"]
+      "aliases": ["footstool", "脚凳"]
     },
     {
-      "id": "furniture.0037",
+      "id": "storage-cabinet",
       "canonical": "收納櫃",
-      "aliases": ["storage cabinet"],
-      "variants": ["收纳柜"]
+      "aliases": ["storage cabinet", "收纳柜"]
     },
     {
-      "id": "furniture.0038",
+      "id": "cupboard",
       "canonical": "碗櫃",
-      "aliases": ["cupboard"],
-      "variants": ["碗柜"]
+      "aliases": ["cupboard", "碗柜"]
     },
     {
-      "id": "furniture.0039",
+      "id": "wine-cabinet",
       "canonical": "酒櫃",
-      "aliases": ["wine cabinet"],
-      "variants": ["酒柜"]
+      "aliases": ["wine cabinet", "酒柜"]
     },
     {
-      "id": "furniture.0040",
+      "id": "display-cabinet",
       "canonical": "展示櫃",
-      "aliases": ["display cabinet"],
-      "variants": ["展示柜"]
+      "aliases": ["display cabinet", "展示柜"]
     },
     {
-      "id": "furniture.0041",
+      "id": "xuanguangui",
       "canonical": "玄關櫃",
-      "variants": ["玄关柜"]
+      "aliases": ["玄关柜"]
     },
     {
-      "id": "furniture.0042",
+      "id": "computer-desk",
       "canonical": "電腦桌",
-      "aliases": ["computer desk"],
-      "variants": ["电脑桌"]
+      "aliases": ["computer desk", "电脑桌"]
     },
     {
-      "id": "furniture.0043",
+      "id": "standing-desk",
       "canonical": "升降桌",
       "aliases": ["standing desk"]
     },
     {
-      "id": "furniture.0044",
+      "id": "chaise-longue",
       "canonical": "貴妃椅",
-      "aliases": ["chaise longue"],
-      "variants": ["贵妃椅"]
+      "aliases": ["chaise longue", "贵妃椅"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "冰箱",
+      "text": "冰箱",
+      "decision": "REJECT",
       "reason": "家電，不是家具"
     },
     {
-      "value": "電視",
+      "text": "電視",
+      "decision": "REJECT",
       "reason": "家電，不是家具"
     },
     {
-      "value": "窗簾",
+      "text": "窗簾",
+      "decision": "REJECT",
       "reason": "家飾，不是家具"
     },
     {
-      "value": "地毯",
+      "text": "地毯",
+      "decision": "REJECT",
       "reason": "家飾，不是家具"
     }
-  ],
-  "banned": []
+  ]
 }

@@ -1,379 +1,348 @@
 {
   "schemaVersion": 1,
-  "id": "breakfast",
-  "nameZhTW": "早餐",
+  "categoryId": "breakfast",
+  "nameZh": "早餐",
   "nameEn": "Breakfast foods",
-  "boundaryZhTW": "台灣早餐店、中式早餐與西式早餐常見的餐點與飲品；以品項名稱為準，不含品牌。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：台灣早餐店菜單常見品項"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 台灣早餐店、中式早餐與西式早餐常見的餐點與飲品；以品項名稱為準，不含品牌。 Sources to check: 待查證：台灣早餐店菜單常見品項. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-breakfast",
+  "iconAssetId": "cs-icon-breakfast",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "breakfast.0001",
+      "id": "danbing",
       "canonical": "蛋餅",
-      "variants": ["蛋饼"]
+      "aliases": ["蛋饼"]
     },
     {
-      "id": "breakfast.0002",
+      "id": "shaobing",
       "canonical": "燒餅",
-      "variants": ["烧饼"]
+      "aliases": ["烧饼"]
     },
     {
-      "id": "breakfast.0003",
+      "id": "youtiao",
       "canonical": "油條",
-      "aliases": ["youtiao"],
-      "variants": ["油条"]
+      "aliases": ["youtiao", "油条"]
     },
     {
-      "id": "breakfast.0004",
+      "id": "shaobingyoutiao",
       "canonical": "燒餅油條",
-      "variants": ["烧饼油条"]
+      "aliases": ["烧饼油条"]
     },
     {
-      "id": "breakfast.0005",
+      "id": "fantuan",
       "canonical": "飯糰",
-      "variants": ["饭团"]
+      "aliases": ["饭团"]
     },
     {
-      "id": "breakfast.0006",
+      "id": "soy-milk",
       "canonical": "豆漿",
-      "aliases": ["soy milk"],
-      "variants": ["豆浆"]
+      "aliases": ["soy milk", "豆浆"]
     },
     {
-      "id": "breakfast.0007",
+      "id": "mijiang",
       "canonical": "米漿",
-      "variants": ["米浆"]
+      "aliases": ["米浆"]
     },
     {
-      "id": "breakfast.0008",
+      "id": "mantou",
       "canonical": "饅頭",
-      "aliases": ["mantou"],
-      "variants": ["馒头"]
+      "aliases": ["mantou", "馒头"]
     },
     {
-      "id": "breakfast.0009",
+      "id": "mantoujiadan",
       "canonical": "饅頭夾蛋",
-      "variants": ["馒头夹蛋"]
+      "aliases": ["馒头夹蛋"]
     },
     {
-      "id": "breakfast.0010",
+      "id": "baozi",
       "canonical": "包子",
       "aliases": ["baozi"]
     },
     {
-      "id": "breakfast.0011",
-      "canonical": "肉包"
+      "id": "roubao",
+      "canonical": "肉包",
+      "aliases": []
     },
     {
-      "id": "breakfast.0012",
-      "canonical": "菜包"
+      "id": "caibao",
+      "canonical": "菜包",
+      "aliases": []
     },
     {
-      "id": "breakfast.0013",
+      "id": "turnip-cake",
       "canonical": "蘿蔔糕",
-      "aliases": ["turnip cake"],
-      "variants": ["萝卜糕"]
+      "aliases": ["turnip cake", "萝卜糕"]
     },
     {
-      "id": "breakfast.0014",
+      "id": "congyoubing",
       "canonical": "蔥油餅",
-      "variants": ["葱油饼"]
+      "aliases": ["葱油饼"]
     },
     {
-      "id": "breakfast.0015",
+      "id": "guotie",
       "canonical": "鍋貼",
-      "variants": ["锅贴"]
+      "aliases": ["锅贴"]
     },
     {
-      "id": "breakfast.0016",
+      "id": "shuijianbao",
       "canonical": "水煎包",
-      "synonyms": ["生煎包"]
+      "aliases": ["生煎包"]
     },
     {
-      "id": "breakfast.0017",
+      "id": "shaomai",
       "canonical": "燒賣",
-      "variants": ["烧卖"]
+      "aliases": ["烧卖"]
     },
     {
-      "id": "breakfast.0018",
+      "id": "xiaolongbao",
       "canonical": "小籠包",
-      "variants": ["小笼包"]
+      "aliases": ["小笼包"]
     },
     {
-      "id": "breakfast.0019",
+      "id": "sandwich",
       "canonical": "三明治",
       "aliases": ["sandwich"]
     },
     {
-      "id": "breakfast.0020",
+      "id": "burger",
       "canonical": "漢堡",
-      "aliases": ["burger"],
-      "variants": ["汉堡"]
+      "aliases": ["burger", "汉堡"]
     },
     {
-      "id": "breakfast.0021",
+      "id": "toast",
       "canonical": "吐司",
-      "synonyms": ["土司"],
-      "aliases": ["toast"]
+      "aliases": ["土司", "toast"]
     },
     {
-      "id": "breakfast.0022",
+      "id": "houpiantusi",
       "canonical": "厚片吐司",
-      "synonyms": ["厚片"]
+      "aliases": ["厚片"]
     },
     {
-      "id": "breakfast.0023",
+      "id": "french-toast",
       "canonical": "法式吐司",
       "aliases": ["french toast"]
     },
     {
-      "id": "breakfast.0024",
-      "canonical": "蛋吐司"
+      "id": "dantusi",
+      "canonical": "蛋吐司",
+      "aliases": []
     },
     {
-      "id": "breakfast.0025",
+      "id": "qisidanbing",
       "canonical": "起司蛋餅",
-      "variants": ["起司蛋饼"]
+      "aliases": ["起司蛋饼"]
     },
     {
-      "id": "breakfast.0026",
-      "canonical": "火腿蛋"
+      "id": "huotuidan",
+      "canonical": "火腿蛋",
+      "aliases": []
     },
     {
-      "id": "breakfast.0027",
-      "canonical": "培根蛋"
+      "id": "peigendan",
+      "canonical": "培根蛋",
+      "aliases": []
     },
     {
-      "id": "breakfast.0028",
+      "id": "fried-egg",
       "canonical": "荷包蛋",
-      "synonyms": ["太陽蛋"],
-      "aliases": ["fried egg"],
-      "variants": ["太阳蛋"]
+      "aliases": ["太陽蛋", "fried egg", "太阳蛋"]
     },
     {
-      "id": "breakfast.0029",
+      "id": "scrambled-eggs",
       "canonical": "炒蛋",
       "aliases": ["scrambled eggs"]
     },
     {
-      "id": "breakfast.0030",
+      "id": "boiled-egg",
       "canonical": "水煮蛋",
-      "synonyms": ["白煮蛋"],
-      "aliases": ["boiled egg"]
+      "aliases": ["白煮蛋", "boiled egg"]
     },
     {
-      "id": "breakfast.0031",
+      "id": "tea-egg",
       "canonical": "茶葉蛋",
-      "aliases": ["tea egg"],
-      "variants": ["茶叶蛋"]
+      "aliases": ["tea egg", "茶叶蛋"]
     },
     {
-      "id": "breakfast.0032",
+      "id": "wenquandan",
       "canonical": "溫泉蛋",
-      "variants": ["温泉蛋"]
+      "aliases": ["温泉蛋"]
     },
     {
-      "id": "breakfast.0033",
+      "id": "omelette",
       "canonical": "歐姆蛋",
-      "synonyms": ["蛋包"],
-      "aliases": ["omelette"],
-      "variants": ["欧姆蛋"]
+      "aliases": ["蛋包", "omelette", "欧姆蛋"]
     },
     {
-      "id": "breakfast.0034",
+      "id": "tiebanmian",
       "canonical": "鐵板麵",
-      "variants": ["铁板面"]
+      "aliases": ["铁板面"]
     },
     {
-      "id": "breakfast.0035",
+      "id": "chaomian",
       "canonical": "炒麵",
-      "variants": ["炒面"]
+      "aliases": ["炒面"]
     },
     {
-      "id": "breakfast.0036",
+      "id": "mianxian",
       "canonical": "麵線",
-      "variants": ["面线"]
+      "aliases": ["面线"]
     },
     {
-      "id": "breakfast.0037",
+      "id": "congee",
       "canonical": "清粥",
-      "synonyms": ["白粥", "稀飯"],
-      "aliases": ["congee"],
-      "variants": ["稀饭"]
+      "aliases": ["白粥", "稀飯", "congee", "稀饭"]
     },
     {
-      "id": "breakfast.0038",
-      "canonical": "地瓜粥"
+      "id": "diguazhou",
+      "canonical": "地瓜粥",
+      "aliases": []
     },
     {
-      "id": "breakfast.0039",
-      "canonical": "皮蛋瘦肉粥"
+      "id": "pidanshourouzhou",
+      "canonical": "皮蛋瘦肉粥",
+      "aliases": []
     },
     {
-      "id": "breakfast.0040",
+      "id": "xianzhou",
       "canonical": "鹹粥",
-      "variants": ["咸粥"]
+      "aliases": ["咸粥"]
     },
     {
-      "id": "breakfast.0041",
+      "id": "xiandoujiang",
       "canonical": "鹹豆漿",
-      "variants": ["咸豆浆"]
+      "aliases": ["咸豆浆"]
     },
     {
-      "id": "breakfast.0042",
+      "id": "tiandoujiang",
       "canonical": "甜豆漿",
-      "variants": ["甜豆浆"]
+      "aliases": ["甜豆浆"]
     },
     {
-      "id": "breakfast.0043",
+      "id": "milk-tea",
       "canonical": "奶茶",
       "aliases": ["milk tea"]
     },
     {
-      "id": "breakfast.0044",
+      "id": "black-tea",
       "canonical": "紅茶",
-      "aliases": ["black tea"],
-      "variants": ["红茶"]
+      "aliases": ["black tea", "红茶"]
     },
     {
-      "id": "breakfast.0045",
+      "id": "coffee",
       "canonical": "咖啡",
       "aliases": ["coffee"]
     },
     {
-      "id": "breakfast.0046",
+      "id": "milk",
       "canonical": "牛奶",
       "aliases": ["milk"]
     },
     {
-      "id": "breakfast.0047",
+      "id": "pancake",
       "canonical": "鬆餅",
-      "aliases": ["pancake"],
-      "variants": ["松饼"]
+      "aliases": ["pancake", "松饼"]
     },
     {
-      "id": "breakfast.0048",
+      "id": "waffle",
       "canonical": "格子鬆餅",
-      "aliases": ["waffle"],
-      "variants": ["格子松饼"]
+      "aliases": ["waffle", "格子松饼"]
     },
     {
-      "id": "breakfast.0049",
+      "id": "croissant",
       "canonical": "可頌",
-      "aliases": ["croissant"],
-      "variants": ["可颂"]
+      "aliases": ["croissant", "可颂"]
     },
     {
-      "id": "breakfast.0050",
+      "id": "bagel",
       "canonical": "貝果",
-      "aliases": ["bagel"],
-      "variants": ["贝果"]
+      "aliases": ["bagel", "贝果"]
     },
     {
-      "id": "breakfast.0051",
+      "id": "oatmeal",
       "canonical": "麥片",
-      "synonyms": ["燕麥片"],
-      "aliases": ["oatmeal"],
-      "variants": ["麦片", "燕麦片"]
+      "aliases": ["燕麥片", "oatmeal", "麦片", "燕麦片"]
     },
     {
-      "id": "breakfast.0052",
+      "id": "cereal",
       "canonical": "玉米片",
-      "synonyms": ["穀片"],
-      "aliases": ["cereal"],
-      "variants": ["谷片"]
+      "aliases": ["穀片", "cereal", "谷片"]
     },
     {
-      "id": "breakfast.0053",
+      "id": "yogurt",
       "canonical": "優格",
-      "aliases": ["yogurt"],
-      "variants": ["优格"]
+      "aliases": ["yogurt", "优格"]
     },
     {
-      "id": "breakfast.0054",
+      "id": "banana",
       "canonical": "香蕉",
       "aliases": ["banana"]
     },
     {
-      "id": "breakfast.0055",
+      "id": "hash-brown",
       "canonical": "薯餅",
-      "aliases": ["hash brown"],
-      "variants": ["薯饼"]
+      "aliases": ["hash brown", "薯饼"]
     },
     {
-      "id": "breakfast.0056",
+      "id": "hot-dog",
       "canonical": "熱狗",
-      "aliases": ["hot dog"],
-      "variants": ["热狗"]
+      "aliases": ["hot dog", "热狗"]
     },
     {
-      "id": "breakfast.0057",
+      "id": "nuggets",
       "canonical": "雞塊",
-      "aliases": ["nuggets"],
-      "variants": ["鸡块"]
+      "aliases": ["nuggets", "鸡块"]
     },
     {
-      "id": "breakfast.0058",
+      "id": "salad",
       "canonical": "沙拉",
       "aliases": ["salad"]
     },
     {
-      "id": "breakfast.0059",
+      "id": "qiantingbao",
       "canonical": "潛艇堡",
-      "variants": ["潜艇堡"]
+      "aliases": ["潜艇堡"]
     },
     {
-      "id": "breakfast.0060",
+      "id": "shaobingjiadan",
       "canonical": "燒餅夾蛋",
-      "variants": ["烧饼夹蛋"]
+      "aliases": ["烧饼夹蛋"]
     },
     {
-      "id": "breakfast.0061",
+      "id": "donut",
       "canonical": "甜甜圈",
       "aliases": ["donut"]
     },
     {
-      "id": "breakfast.0062",
+      "id": "rousongmianbao",
       "canonical": "肉鬆麵包",
-      "variants": ["肉松面包"]
+      "aliases": ["肉松面包"]
     },
     {
-      "id": "breakfast.0063",
+      "id": "boluomianbao",
       "canonical": "菠蘿麵包",
-      "variants": ["菠萝面包"]
+      "aliases": ["菠萝面包"]
     },
     {
-      "id": "breakfast.0064",
+      "id": "hongdoubing",
       "canonical": "紅豆餅",
-      "variants": ["红豆饼"]
+      "aliases": ["红豆饼"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "宵夜",
+      "text": "宵夜",
+      "decision": "REJECT",
       "reason": "用餐時段，不是品項"
     }
-  ],
-  "banned": []
+  ]
 }

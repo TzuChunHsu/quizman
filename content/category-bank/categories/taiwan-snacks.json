@@ -1,494 +1,463 @@
 {
   "schemaVersion": 1,
-  "id": "taiwan-snacks",
-  "nameZhTW": "台灣小吃",
+  "categoryId": "taiwan-snacks",
+  "nameZh": "台灣小吃",
   "nameEn": "Taiwanese snacks",
-  "boundaryZhTW": "台灣常見的傳統小吃與街頭美食（鹹食為主，也含常見甜點小吃）；以菜名為準，不含店名、品牌與一般食材。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：交通部觀光署台灣美食介紹"
-    },
-    {
-      "text": "待查證：各縣市政府觀光美食專頁"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 台灣常見的傳統小吃與街頭美食（鹹食為主，也含常見甜點小吃）；以菜名為準，不含店名、品牌與一般食材。 Sources to check: 待查證：交通部觀光署台灣美食介紹; 待查證：各縣市政府觀光美食專頁. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-taiwan-snacks",
+  "iconAssetId": "cs-icon-taiwan-snacks",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "taiwan-snacks.0001",
+      "id": "braised-pork-rice",
       "canonical": "滷肉飯",
-      "synonyms": ["魯肉飯"],
-      "aliases": ["braised pork rice"],
-      "variants": ["卤肉饭", "鲁肉饭"]
+      "aliases": ["魯肉飯", "braised pork rice", "卤肉饭", "鲁肉饭"]
     },
     {
-      "id": "taiwan-snacks.0002",
+      "id": "rouzaofan",
       "canonical": "肉燥飯",
-      "variants": ["肉燥饭"]
+      "aliases": ["肉燥饭"]
     },
     {
-      "id": "taiwan-snacks.0003",
+      "id": "jiroufan",
       "canonical": "雞肉飯",
-      "synonyms": ["火雞肉飯"],
-      "variants": ["鸡肉饭", "火鸡肉饭"]
+      "aliases": ["火雞肉飯", "鸡肉饭", "火鸡肉饭"]
     },
     {
-      "id": "taiwan-snacks.0004",
+      "id": "oyster-omelette",
       "canonical": "蚵仔煎",
-      "synonyms": ["蚵煎"],
-      "aliases": ["oyster omelette"]
+      "aliases": ["蚵煎", "oyster omelette"]
     },
     {
-      "id": "taiwan-snacks.0005",
+      "id": "dachangbaoxiaochang",
       "canonical": "大腸包小腸",
-      "variants": ["大肠包小肠"]
+      "aliases": ["大肠包小肠"]
     },
     {
-      "id": "taiwan-snacks.0006",
+      "id": "stinky-tofu",
       "canonical": "臭豆腐",
       "aliases": ["stinky tofu"]
     },
     {
-      "id": "taiwan-snacks.0007",
+      "id": "beef-noodle-soup",
       "canonical": "牛肉麵",
-      "aliases": ["beef noodle soup"],
-      "variants": ["牛肉面"]
+      "aliases": ["beef noodle soup", "牛肉面"]
     },
     {
-      "id": "taiwan-snacks.0008",
+      "id": "danzaimian",
       "canonical": "擔仔麵",
-      "variants": ["担仔面"]
+      "aliases": ["担仔面"]
     },
     {
-      "id": "taiwan-snacks.0009",
+      "id": "bawan",
       "canonical": "肉圓",
-      "aliases": ["bawan"],
-      "variants": ["肉圆"]
+      "aliases": ["bawan", "肉圆"]
     },
     {
-      "id": "taiwan-snacks.0010",
-      "canonical": "碗粿"
+      "id": "wanguo",
+      "canonical": "碗粿",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0011",
+      "id": "tongzaimigao",
       "canonical": "筒仔米糕",
-      "synonyms": ["米糕"]
+      "aliases": ["米糕"]
     },
     {
-      "id": "taiwan-snacks.0012",
+      "id": "youfan",
       "canonical": "油飯",
-      "variants": ["油饭"]
+      "aliases": ["油饭"]
     },
     {
-      "id": "taiwan-snacks.0013",
+      "id": "bubble-tea",
       "canonical": "珍珠奶茶",
-      "synonyms": ["珍奶", "波霸奶茶"],
-      "aliases": ["bubble tea"]
+      "aliases": ["珍奶", "波霸奶茶", "bubble tea"]
     },
     {
-      "id": "taiwan-snacks.0014",
+      "id": "yansuji",
       "canonical": "鹽酥雞",
-      "synonyms": ["鹹酥雞"],
-      "variants": ["盐酥鸡", "咸酥鸡"]
+      "aliases": ["鹹酥雞", "盐酥鸡", "咸酥鸡"]
     },
     {
-      "id": "taiwan-snacks.0015",
+      "id": "jipai",
       "canonical": "雞排",
-      "synonyms": ["炸雞排"],
-      "variants": ["鸡排", "炸鸡排"]
+      "aliases": ["炸雞排", "鸡排", "炸鸡排"]
     },
     {
-      "id": "taiwan-snacks.0016",
+      "id": "scallion-pancake",
       "canonical": "蔥油餅",
-      "aliases": ["scallion pancake"],
-      "variants": ["葱油饼"]
+      "aliases": ["scallion pancake", "葱油饼"]
     },
     {
-      "id": "taiwan-snacks.0017",
+      "id": "congzhuabing",
       "canonical": "蔥抓餅",
-      "variants": ["葱抓饼"]
+      "aliases": ["葱抓饼"]
     },
     {
-      "id": "taiwan-snacks.0018",
+      "id": "pepper-bun",
       "canonical": "胡椒餅",
-      "aliases": ["pepper bun"],
-      "variants": ["胡椒饼"]
+      "aliases": ["pepper bun", "胡椒饼"]
     },
     {
-      "id": "taiwan-snacks.0019",
+      "id": "gua-bao",
       "canonical": "刈包",
-      "synonyms": ["割包", "虎咬豬"],
-      "aliases": ["gua bao"],
-      "variants": ["虎咬猪"]
+      "aliases": ["割包", "虎咬豬", "gua bao", "虎咬猪"]
     },
     {
-      "id": "taiwan-snacks.0020",
+      "id": "runbing",
       "canonical": "潤餅",
-      "synonyms": ["潤餅捲"],
-      "variants": ["润饼", "润饼卷"]
+      "aliases": ["潤餅捲", "润饼", "润饼卷"]
     },
     {
-      "id": "taiwan-snacks.0021",
+      "id": "hezaimianxian",
       "canonical": "蚵仔麵線",
-      "synonyms": ["麵線", "大腸麵線"],
-      "variants": ["蚵仔面线", "面线", "大肠面线"]
+      "aliases": ["麵線", "大腸麵線", "蚵仔面线", "面线", "大肠面线"]
     },
     {
-      "id": "taiwan-snacks.0022",
+      "id": "mifentang",
       "canonical": "米粉湯",
-      "variants": ["米粉汤"]
+      "aliases": ["米粉汤"]
     },
     {
-      "id": "taiwan-snacks.0023",
-      "canonical": "炒米粉"
+      "id": "chaomifen",
+      "canonical": "炒米粉",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0024",
+      "id": "gongwantang",
       "canonical": "貢丸湯",
-      "synonyms": ["貢丸"],
-      "variants": ["贡丸汤", "贡丸"]
+      "aliases": ["貢丸", "贡丸汤", "贡丸"]
     },
     {
-      "id": "taiwan-snacks.0025",
+      "id": "yuwantang",
       "canonical": "魚丸湯",
-      "synonyms": ["魚丸"],
-      "variants": ["鱼丸汤", "鱼丸"]
+      "aliases": ["魚丸", "鱼丸汤", "鱼丸"]
     },
     {
-      "id": "taiwan-snacks.0026",
+      "id": "zhuxuegao",
       "canonical": "豬血糕",
-      "synonyms": ["米血"],
-      "variants": ["猪血糕"]
+      "aliases": ["米血", "猪血糕"]
     },
     {
-      "id": "taiwan-snacks.0027",
-      "canonical": "甜不辣"
+      "id": "tianbula",
+      "canonical": "甜不辣",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0028",
+      "id": "rouzong",
       "canonical": "肉粽",
-      "synonyms": ["粽子"]
+      "aliases": ["粽子"]
     },
     {
-      "id": "taiwan-snacks.0029",
+      "id": "dingbiancuo",
       "canonical": "鼎邊銼",
-      "synonyms": ["鼎邊趖"],
-      "variants": ["鼎边锉", "鼎边趖"]
+      "aliases": ["鼎邊趖", "鼎边锉", "鼎边趖"]
     },
     {
-      "id": "taiwan-snacks.0030",
-      "canonical": "棺材板"
+      "id": "guancaiban",
+      "canonical": "棺材板",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0031",
+      "id": "xiajuan",
       "canonical": "蝦捲",
-      "variants": ["虾卷"]
+      "aliases": ["虾卷"]
     },
     {
-      "id": "taiwan-snacks.0032",
+      "id": "xiarenfan",
       "canonical": "蝦仁飯",
-      "variants": ["虾仁饭"]
+      "aliases": ["虾仁饭"]
     },
     {
-      "id": "taiwan-snacks.0033",
+      "id": "shimuyuzhou",
       "canonical": "虱目魚粥",
-      "synonyms": ["虱目魚肚粥"],
-      "variants": ["虱目鱼粥", "虱目鱼肚粥"]
+      "aliases": ["虱目魚肚粥", "虱目鱼粥", "虱目鱼肚粥"]
     },
     {
-      "id": "taiwan-snacks.0034",
+      "id": "shanyuyimian",
       "canonical": "鱔魚意麵",
-      "synonyms": ["鱔魚麵"],
-      "variants": ["鳝鱼意面", "鳝鱼面"]
+      "aliases": ["鱔魚麵", "鳝鱼意面", "鳝鱼面"]
     },
     {
-      "id": "taiwan-snacks.0035",
+      "id": "yimian",
       "canonical": "意麵",
-      "variants": ["意面"]
+      "aliases": ["意面"]
     },
     {
-      "id": "taiwan-snacks.0036",
+      "id": "yangchunmian",
       "canonical": "陽春麵",
-      "variants": ["阳春面"]
+      "aliases": ["阳春面"]
     },
     {
-      "id": "taiwan-snacks.0037",
+      "id": "qianmian",
       "canonical": "乾麵",
-      "variants": ["干面"]
+      "aliases": ["干面"]
     },
     {
-      "id": "taiwan-snacks.0038",
+      "id": "majiangmian",
       "canonical": "麻醬麵",
-      "variants": ["麻酱面"]
+      "aliases": ["麻酱面"]
     },
     {
-      "id": "taiwan-snacks.0039",
+      "id": "huntuntang",
       "canonical": "餛飩湯",
-      "synonyms": ["餛飩"],
-      "variants": ["馄饨汤", "馄饨"]
+      "aliases": ["餛飩", "馄饨汤", "馄饨"]
     },
     {
-      "id": "taiwan-snacks.0040",
-      "canonical": "扁食"
+      "id": "bianshi",
+      "canonical": "扁食",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0041",
+      "id": "dumplings",
       "canonical": "水餃",
-      "aliases": ["dumplings"],
-      "variants": ["水饺"]
+      "aliases": ["dumplings", "水饺"]
     },
     {
-      "id": "taiwan-snacks.0042",
+      "id": "potstickers",
       "canonical": "鍋貼",
-      "aliases": ["potstickers"],
-      "variants": ["锅贴"]
+      "aliases": ["potstickers", "锅贴"]
     },
     {
-      "id": "taiwan-snacks.0043",
+      "id": "xiaolongbao",
       "canonical": "小籠包",
-      "aliases": ["xiaolongbao"],
-      "variants": ["小笼包"]
+      "aliases": ["xiaolongbao", "小笼包"]
     },
     {
-      "id": "taiwan-snacks.0044",
+      "id": "shengjianbao",
       "canonical": "生煎包",
-      "synonyms": ["水煎包"]
+      "aliases": ["水煎包"]
     },
     {
-      "id": "taiwan-snacks.0045",
+      "id": "shaomai",
       "canonical": "燒賣",
-      "variants": ["烧卖"]
+      "aliases": ["烧卖"]
     },
     {
-      "id": "taiwan-snacks.0046",
+      "id": "luobogao",
       "canonical": "蘿蔔糕",
-      "variants": ["萝卜糕"]
+      "aliases": ["萝卜糕"]
     },
     {
-      "id": "taiwan-snacks.0047",
-      "canonical": "芋粿"
+      "id": "yuguo",
+      "canonical": "芋粿",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0048",
-      "canonical": "草仔粿"
+      "id": "caozaiguo",
+      "canonical": "草仔粿",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0049",
+      "id": "hongguiguo",
       "canonical": "紅龜粿",
-      "variants": ["红龟粿"]
+      "aliases": ["红龟粿"]
     },
     {
-      "id": "taiwan-snacks.0050",
+      "id": "chelunbing",
       "canonical": "車輪餅",
-      "synonyms": ["紅豆餅", "今川燒"],
-      "variants": ["车轮饼", "红豆饼", "今川烧"]
+      "aliases": ["紅豆餅", "今川燒", "车轮饼", "红豆饼", "今川烧"]
     },
     {
-      "id": "taiwan-snacks.0051",
+      "id": "jidangao",
       "canonical": "雞蛋糕",
-      "variants": ["鸡蛋糕"]
+      "aliases": ["鸡蛋糕"]
     },
     {
-      "id": "taiwan-snacks.0052",
-      "canonical": "地瓜球"
+      "id": "diguaqiu",
+      "canonical": "地瓜球",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0053",
-      "canonical": "QQ蛋"
+      "id": "qqdan",
+      "canonical": "QQ蛋",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0054",
-      "canonical": "烤玉米"
+      "id": "kaoyumi",
+      "canonical": "烤玉米",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0055",
+      "id": "kaoxiangchang",
       "canonical": "烤香腸",
-      "synonyms": ["香腸"],
-      "variants": ["烤香肠", "香肠"]
+      "aliases": ["香腸", "烤香肠", "香肠"]
     },
     {
-      "id": "taiwan-snacks.0056",
+      "id": "nuomichang",
       "canonical": "糯米腸",
-      "variants": ["糯米肠"]
+      "aliases": ["糯米肠"]
     },
     {
-      "id": "taiwan-snacks.0057",
+      "id": "luwei",
       "canonical": "滷味",
-      "variants": ["卤味"]
+      "aliases": ["卤味"]
     },
     {
-      "id": "taiwan-snacks.0058",
+      "id": "xianshuiji",
       "canonical": "鹹水雞",
-      "variants": ["咸水鸡"]
+      "aliases": ["咸水鸡"]
     },
     {
-      "id": "taiwan-snacks.0059",
+      "id": "malatang",
       "canonical": "麻辣燙",
-      "variants": ["麻辣烫"]
+      "aliases": ["麻辣烫"]
     },
     {
-      "id": "taiwan-snacks.0060",
+      "id": "agei",
       "canonical": "阿給",
-      "variants": ["阿给"]
+      "aliases": ["阿给"]
     },
     {
-      "id": "taiwan-snacks.0061",
+      "id": "tiedan",
       "canonical": "鐵蛋",
-      "variants": ["铁蛋"]
+      "aliases": ["铁蛋"]
     },
     {
-      "id": "taiwan-snacks.0062",
+      "id": "yusu",
       "canonical": "魚酥",
-      "variants": ["鱼酥"]
+      "aliases": ["鱼酥"]
     },
     {
-      "id": "taiwan-snacks.0063",
+      "id": "huazhigeng",
       "canonical": "花枝羹",
-      "synonyms": ["魷魚羹"],
-      "variants": ["鱿鱼羹"]
+      "aliases": ["魷魚羹", "鱿鱼羹"]
     },
     {
-      "id": "taiwan-snacks.0064",
-      "canonical": "肉羹"
+      "id": "rougeng",
+      "canonical": "肉羹",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0065",
+      "id": "tutuoyugeng",
       "canonical": "土魠魚羹",
-      "variants": ["土魠鱼羹"]
+      "aliases": ["土魠鱼羹"]
     },
     {
-      "id": "taiwan-snacks.0066",
+      "id": "paigusutang",
       "canonical": "排骨酥湯",
-      "synonyms": ["排骨湯"],
-      "variants": ["排骨酥汤", "排骨汤"]
+      "aliases": ["排骨湯", "排骨酥汤", "排骨汤"]
     },
     {
-      "id": "taiwan-snacks.0067",
+      "id": "sishentang",
       "canonical": "四神湯",
-      "variants": ["四神汤"]
+      "aliases": ["四神汤"]
     },
     {
-      "id": "taiwan-snacks.0068",
+      "id": "yaodunpaigu",
       "canonical": "藥燉排骨",
-      "variants": ["药炖排骨"]
+      "aliases": ["药炖排骨"]
     },
     {
-      "id": "taiwan-snacks.0069",
+      "id": "yangroulu",
       "canonical": "羊肉爐",
-      "variants": ["羊肉炉"]
+      "aliases": ["羊肉炉"]
     },
     {
-      "id": "taiwan-snacks.0070",
+      "id": "jiangmuya",
       "canonical": "薑母鴨",
-      "variants": ["姜母鸭"]
+      "aliases": ["姜母鸭"]
     },
     {
-      "id": "taiwan-snacks.0071",
+      "id": "douhua",
       "canonical": "豆花",
       "aliases": ["douhua"]
     },
     {
-      "id": "taiwan-snacks.0072",
-      "canonical": "仙草"
+      "id": "xiancao",
+      "canonical": "仙草",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0073",
+      "id": "aiyu",
       "canonical": "愛玉",
-      "variants": ["爱玉"]
+      "aliases": ["爱玉"]
     },
     {
-      "id": "taiwan-snacks.0074",
+      "id": "fenyuan",
       "canonical": "粉圓",
-      "variants": ["粉圆"]
+      "aliases": ["粉圆"]
     },
     {
-      "id": "taiwan-snacks.0075",
+      "id": "yuyuan",
       "canonical": "芋圓",
-      "variants": ["芋圆"]
+      "aliases": ["芋圆"]
     },
     {
-      "id": "taiwan-snacks.0076",
+      "id": "shaoxiancao",
       "canonical": "燒仙草",
-      "variants": ["烧仙草"]
+      "aliases": ["烧仙草"]
     },
     {
-      "id": "taiwan-snacks.0077",
-      "canonical": "米苔目"
+      "id": "mitaimu",
+      "canonical": "米苔目",
+      "aliases": []
     },
     {
-      "id": "taiwan-snacks.0078",
+      "id": "niushebing",
       "canonical": "牛舌餅",
-      "variants": ["牛舌饼"]
+      "aliases": ["牛舌饼"]
     },
     {
-      "id": "taiwan-snacks.0079",
+      "id": "taiyangbing",
       "canonical": "太陽餅",
-      "variants": ["太阳饼"]
+      "aliases": ["太阳饼"]
     },
     {
-      "id": "taiwan-snacks.0080",
+      "id": "pineapple-cake",
       "canonical": "鳳梨酥",
-      "aliases": ["pineapple cake"],
-      "variants": ["凤梨酥"]
+      "aliases": ["pineapple cake", "凤梨酥"]
     },
     {
-      "id": "taiwan-snacks.0081",
+      "id": "mochi",
       "canonical": "麻糬",
       "aliases": ["mochi"]
     },
     {
-      "id": "taiwan-snacks.0082",
+      "id": "huashengjuanbingqilin",
       "canonical": "花生捲冰淇淋",
-      "synonyms": ["潤餅冰淇淋"],
-      "variants": ["花生卷冰淇淋", "润饼冰淇淋"]
+      "aliases": ["潤餅冰淇淋", "花生卷冰淇淋", "润饼冰淇淋"]
     },
     {
-      "id": "taiwan-snacks.0083",
+      "id": "shitoubing",
       "canonical": "石頭餅",
-      "variants": ["石头饼"]
+      "aliases": ["石头饼"]
     },
     {
-      "id": "taiwan-snacks.0084",
+      "id": "doujiang",
       "canonical": "豆漿",
-      "variants": ["豆浆"]
+      "aliases": ["豆浆"]
     },
     {
-      "id": "taiwan-snacks.0085",
+      "id": "danbing",
       "canonical": "蛋餅",
-      "variants": ["蛋饼"]
+      "aliases": ["蛋饼"]
     },
     {
-      "id": "taiwan-snacks.0086",
+      "id": "fantuan",
       "canonical": "飯糰",
-      "variants": ["饭团"]
+      "aliases": ["饭团"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "麥當勞",
+      "text": "麥當勞",
+      "decision": "REJECT",
       "reason": "品牌，不是小吃"
     },
     {
-      "value": "炒飯",
+      "text": "炒飯",
+      "decision": "REJECT",
       "reason": "一般料理"
     }
-  ],
-  "banned": []
+  ]
 }

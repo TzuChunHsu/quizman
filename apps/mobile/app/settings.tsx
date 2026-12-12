@@ -15,7 +15,8 @@ import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
 import { api, errorText } from '../src/lib/api';
-import { STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
+import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
+import { APP_CONFIG } from '../src/lib/config';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
 import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
@@ -175,6 +176,23 @@ export default function SettingsScreen() {
         </Text>
         <Button label="寫信給客服" kind="secondary" icon="chat" onPress={() => void writeToStudio()} />
       </View>
+
+      {legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).length > 0 && (
+        <>
+          <SectionTitle>條款與隱私</SectionTitle>
+          <MenuGroup>
+            {legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).map((l, i) => (
+              <MenuRow
+                key={l.url}
+                first={i === 0}
+                icon="book"
+                label={l.label}
+                onPress={() => void Linking.openURL(l.url)}
+              />
+            ))}
+          </MenuGroup>
+        </>
+      )}
 
       <SectionTitle>帳號</SectionTitle>
       <MenuGroup>

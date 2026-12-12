@@ -1,414 +1,338 @@
 {
   "schemaVersion": 1,
-  "id": "home-appliances",
-  "nameZhTW": "家電",
+  "categoryId": "home-appliances",
+  "nameZh": "家電",
   "nameEn": "Home appliances",
-  "boundaryZhTW": "家庭中常見的電器（廚房、清潔、冷暖、影音、個人護理家電）；不含電腦周邊、手機與品牌名。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般家電分類參考"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 家庭中常見的電器（廚房、清潔、冷暖、影音、個人護理家電）；不含電腦周邊、手機與品牌名。 Sources to check: 待查證：一般家電分類參考. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-home-appliances",
+  "iconAssetId": "cs-icon-home-appliances",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "home-appliances.0001",
+      "id": "refrigerator",
       "canonical": "冰箱",
-      "synonyms": ["電冰箱"],
-      "aliases": ["refrigerator", "fridge"],
-      "variants": ["电冰箱"]
+      "aliases": ["電冰箱", "refrigerator", "fridge", "电冰箱"]
     },
     {
-      "id": "home-appliances.0002",
+      "id": "freezer",
       "canonical": "冷凍櫃",
-      "aliases": ["freezer"],
-      "variants": ["冷冻柜"]
+      "aliases": ["freezer", "冷冻柜"]
     },
     {
-      "id": "home-appliances.0003",
+      "id": "washing-machine",
       "canonical": "洗衣機",
-      "aliases": ["washing machine"],
-      "variants": ["洗衣机"]
+      "aliases": ["washing machine", "洗衣机"]
     },
     {
-      "id": "home-appliances.0004",
+      "id": "dryer",
       "canonical": "烘衣機",
-      "synonyms": ["乾衣機"],
-      "aliases": ["dryer"],
-      "variants": ["烘衣机", "干衣机"]
+      "aliases": ["乾衣機", "dryer", "烘衣机", "干衣机"]
     },
     {
-      "id": "home-appliances.0005",
+      "id": "dishwasher",
       "canonical": "洗碗機",
-      "aliases": ["dishwasher"],
-      "variants": ["洗碗机"]
+      "aliases": ["dishwasher", "洗碗机"]
     },
     {
-      "id": "home-appliances.0006",
+      "id": "air-conditioner",
       "canonical": "冷氣",
-      "synonyms": ["空調", "冷氣機"],
-      "aliases": ["air conditioner"],
-      "variants": ["冷气", "空调", "冷气机"]
+      "aliases": ["空調", "冷氣機", "air conditioner", "冷气", "空调", "冷气机"]
     },
     {
-      "id": "home-appliances.0007",
+      "id": "fan",
       "canonical": "電風扇",
-      "synonyms": ["風扇"],
-      "aliases": ["fan"],
-      "variants": ["电风扇", "风扇"]
+      "aliases": ["風扇", "fan", "电风扇", "风扇"]
     },
     {
-      "id": "home-appliances.0008",
+      "id": "xunhuanshan",
       "canonical": "循環扇",
-      "variants": ["循环扇"]
+      "aliases": ["循环扇"]
     },
     {
-      "id": "home-appliances.0009",
+      "id": "heater",
       "canonical": "電暖器",
-      "synonyms": ["暖氣機"],
-      "aliases": ["heater"],
-      "variants": ["电暖器", "暖气机"]
+      "aliases": ["暖氣機", "heater", "电暖器", "暖气机"]
     },
     {
-      "id": "home-appliances.0010",
+      "id": "dehumidifier",
       "canonical": "除濕機",
-      "aliases": ["dehumidifier"],
-      "variants": ["除湿机"]
+      "aliases": ["dehumidifier", "除湿机"]
     },
     {
-      "id": "home-appliances.0011",
+      "id": "humidifier",
       "canonical": "加濕器",
-      "synonyms": ["加溼器"],
-      "aliases": ["humidifier"],
-      "variants": ["加湿器"]
+      "aliases": ["加溼器", "humidifier", "加湿器"]
     },
     {
-      "id": "home-appliances.0012",
+      "id": "air-purifier",
       "canonical": "空氣清淨機",
-      "aliases": ["air purifier"],
-      "variants": ["空气清净机", "空气净化器"]
+      "aliases": ["air purifier", "空气清净机", "空气净化器"]
     },
     {
-      "id": "home-appliances.0013",
+      "id": "vacuum-cleaner",
       "canonical": "吸塵器",
-      "aliases": ["vacuum cleaner"],
-      "variants": ["吸尘器"]
+      "aliases": ["vacuum cleaner", "吸尘器"]
     },
     {
-      "id": "home-appliances.0014",
+      "id": "robot-vacuum",
       "canonical": "掃地機器人",
-      "aliases": ["robot vacuum"],
-      "variants": ["扫地机器人"]
+      "aliases": ["robot vacuum", "扫地机器人"]
     },
     {
-      "id": "home-appliances.0015",
+      "id": "steam-mop",
       "canonical": "蒸氣拖把",
-      "aliases": ["steam mop"],
-      "variants": ["蒸气拖把"]
+      "aliases": ["steam mop", "蒸气拖把"]
     },
     {
-      "id": "home-appliances.0016",
+      "id": "tv",
       "canonical": "電視",
-      "synonyms": ["電視機"],
-      "aliases": ["tv", "television"],
-      "variants": ["电视", "电视机"]
+      "aliases": ["電視機", "tv", "television", "电视", "电视机"]
     },
     {
-      "id": "home-appliances.0017",
+      "id": "stereo",
       "canonical": "音響",
-      "aliases": ["stereo"],
-      "variants": ["音响"]
+      "aliases": ["stereo", "音响"]
     },
     {
-      "id": "home-appliances.0018",
+      "id": "projector",
       "canonical": "投影機",
-      "aliases": ["projector"],
-      "variants": ["投影机"]
+      "aliases": ["projector", "投影机"]
     },
     {
-      "id": "home-appliances.0019",
+      "id": "dianguo",
       "canonical": "電鍋",
-      "variants": ["电锅"]
+      "aliases": ["电锅"]
     },
     {
-      "id": "home-appliances.0020",
+      "id": "rice-cooker",
       "canonical": "電子鍋",
-      "aliases": ["rice cooker"],
-      "variants": ["电子锅"]
+      "aliases": ["rice cooker", "电子锅"]
     },
     {
-      "id": "home-appliances.0021",
+      "id": "microwave",
       "canonical": "微波爐",
-      "aliases": ["microwave"],
-      "variants": ["微波炉"]
+      "aliases": ["microwave", "微波炉"]
     },
     {
-      "id": "home-appliances.0022",
+      "id": "oven",
       "canonical": "烤箱",
       "aliases": ["oven"]
     },
     {
-      "id": "home-appliances.0023",
+      "id": "air-fryer",
       "canonical": "氣炸鍋",
-      "aliases": ["air fryer"],
-      "variants": ["气炸锅"]
+      "aliases": ["air fryer", "气炸锅"]
     },
     {
-      "id": "home-appliances.0024",
+      "id": "toaster",
       "canonical": "烤麵包機",
-      "aliases": ["toaster"],
-      "variants": ["烤面包机"]
+      "aliases": ["toaster", "烤面包机"]
     },
     {
-      "id": "home-appliances.0025",
+      "id": "induction-cooker",
       "canonical": "電磁爐",
-      "aliases": ["induction cooker"],
-      "variants": ["电磁炉"]
+      "aliases": ["induction cooker", "电磁炉"]
     },
     {
-      "id": "home-appliances.0026",
+      "id": "gas-stove",
       "canonical": "瓦斯爐",
-      "aliases": ["gas stove"],
-      "variants": ["瓦斯炉"]
+      "aliases": ["gas stove", "瓦斯炉"]
     },
     {
-      "id": "home-appliances.0027",
+      "id": "range-hood",
       "canonical": "抽油煙機",
-      "aliases": ["range hood"],
-      "variants": ["抽油烟机"]
+      "aliases": ["range hood", "抽油烟机"]
     },
     {
-      "id": "home-appliances.0028",
+      "id": "electric-kettle",
       "canonical": "熱水壺",
-      "synonyms": ["快煮壺", "電熱水壺"],
-      "aliases": ["electric kettle"],
-      "variants": ["热水壶", "快煮壶", "电热水壶"]
+      "aliases": ["快煮壺", "電熱水壺", "electric kettle", "热水壶", "快煮壶", "电热水壶"]
     },
     {
-      "id": "home-appliances.0029",
+      "id": "thermo-pot",
       "canonical": "熱水瓶",
-      "aliases": ["thermo pot"],
-      "variants": ["热水瓶"]
+      "aliases": ["thermo pot", "热水瓶"]
     },
     {
-      "id": "home-appliances.0030",
+      "id": "water-dispenser",
       "canonical": "飲水機",
-      "aliases": ["water dispenser"],
-      "variants": ["饮水机"]
+      "aliases": ["water dispenser", "饮水机"]
     },
     {
-      "id": "home-appliances.0031",
+      "id": "water-purifier",
       "canonical": "淨水器",
-      "aliases": ["water purifier"],
-      "variants": ["净水器"]
+      "aliases": ["water purifier", "净水器"]
     },
     {
-      "id": "home-appliances.0032",
+      "id": "coffee-machine",
       "canonical": "咖啡機",
-      "aliases": ["coffee machine"],
-      "variants": ["咖啡机"]
+      "aliases": ["coffee machine", "咖啡机"]
     },
     {
-      "id": "home-appliances.0033",
+      "id": "blender",
       "canonical": "果汁機",
-      "aliases": ["blender"],
-      "variants": ["果汁机"]
+      "aliases": ["blender", "果汁机"]
     },
     {
-      "id": "home-appliances.0034",
+      "id": "diaoliji",
       "canonical": "調理機",
-      "variants": ["调理机"]
+      "aliases": ["调理机"]
     },
     {
-      "id": "home-appliances.0035",
+      "id": "food-processor",
       "canonical": "食物處理機",
-      "aliases": ["food processor"],
-      "variants": ["食物处理机"]
+      "aliases": ["food processor", "食物处理机"]
     },
     {
-      "id": "home-appliances.0036",
+      "id": "mixer",
       "canonical": "攪拌機",
-      "synonyms": ["打蛋器"],
-      "aliases": ["mixer"],
-      "variants": ["搅拌机"]
+      "aliases": ["打蛋器", "mixer", "搅拌机"]
     },
     {
-      "id": "home-appliances.0037",
+      "id": "soymilk-maker",
       "canonical": "豆漿機",
-      "aliases": ["soymilk maker"],
-      "variants": ["豆浆机"]
+      "aliases": ["soymilk maker", "豆浆机"]
     },
     {
-      "id": "home-appliances.0038",
+      "id": "waffle-maker",
       "canonical": "鬆餅機",
-      "aliases": ["waffle maker"],
-      "variants": ["松饼机"]
+      "aliases": ["waffle maker", "松饼机"]
     },
     {
-      "id": "home-appliances.0039",
+      "id": "slow-cooker",
       "canonical": "慢燉鍋",
-      "aliases": ["slow cooker"],
-      "variants": ["慢炖锅"]
+      "aliases": ["slow cooker", "慢炖锅"]
     },
     {
-      "id": "home-appliances.0040",
+      "id": "pressure-cooker",
       "canonical": "壓力鍋",
-      "aliases": ["pressure cooker"],
-      "variants": ["压力锅"]
+      "aliases": ["pressure cooker", "压力锅"]
     },
     {
-      "id": "home-appliances.0041",
+      "id": "electric-griddle",
       "canonical": "電烤盤",
-      "aliases": ["electric griddle"],
-      "variants": ["电烤盘"]
+      "aliases": ["electric griddle", "电烤盘"]
     },
     {
-      "id": "home-appliances.0042",
+      "id": "hair-dryer",
       "canonical": "吹風機",
-      "aliases": ["hair dryer"],
-      "variants": ["吹风机"]
+      "aliases": ["hair dryer", "吹风机"]
     },
     {
-      "id": "home-appliances.0043",
+      "id": "electric-toothbrush",
       "canonical": "電動牙刷",
-      "aliases": ["electric toothbrush"],
-      "variants": ["电动牙刷"]
+      "aliases": ["electric toothbrush", "电动牙刷"]
     },
     {
-      "id": "home-appliances.0044",
+      "id": "shaver",
       "canonical": "刮鬍刀",
-      "synonyms": ["電動刮鬍刀"],
-      "aliases": ["shaver"],
-      "variants": ["刮胡刀", "电动刮胡刀"]
+      "aliases": ["電動刮鬍刀", "shaver", "刮胡刀", "电动刮胡刀"]
     },
     {
-      "id": "home-appliances.0045",
+      "id": "hair-straightener",
       "canonical": "離子夾",
-      "synonyms": ["電棒"],
-      "aliases": ["hair straightener"],
-      "variants": ["离子夹", "电棒"]
+      "aliases": ["電棒", "hair straightener", "离子夹", "电棒"]
     },
     {
-      "id": "home-appliances.0046",
+      "id": "iron",
       "canonical": "熨斗",
-      "synonyms": ["電熨斗"],
-      "aliases": ["iron"],
-      "variants": ["电熨斗"]
+      "aliases": ["電熨斗", "iron", "电熨斗"]
     },
     {
-      "id": "home-appliances.0047",
+      "id": "garment-steamer",
       "canonical": "掛燙機",
-      "aliases": ["garment steamer"],
-      "variants": ["挂烫机"]
+      "aliases": ["garment steamer", "挂烫机"]
     },
     {
-      "id": "home-appliances.0048",
+      "id": "water-heater",
       "canonical": "熱水器",
-      "aliases": ["water heater"],
-      "variants": ["热水器"]
+      "aliases": ["water heater", "热水器"]
     },
     {
-      "id": "home-appliances.0049",
+      "id": "nuanfengji",
       "canonical": "暖風機",
-      "variants": ["暖风机"]
+      "aliases": ["暖风机"]
     },
     {
-      "id": "home-appliances.0050",
+      "id": "dish-dryer",
       "canonical": "烘碗機",
-      "aliases": ["dish dryer"],
-      "variants": ["烘碗机"]
+      "aliases": ["dish dryer", "烘碗机"]
     },
     {
-      "id": "home-appliances.0051",
+      "id": "dianzicheng",
       "canonical": "電子秤",
-      "variants": ["电子秤"]
+      "aliases": ["电子秤"]
     },
     {
-      "id": "home-appliances.0052",
+      "id": "massage-chair",
       "canonical": "按摩椅",
       "aliases": ["massage chair"]
     },
     {
-      "id": "home-appliances.0053",
+      "id": "diandongjiaotadian",
       "canonical": "電動腳踏墊",
-      "variants": ["电动脚踏垫"]
+      "aliases": ["电动脚踏垫"]
     },
     {
-      "id": "home-appliances.0054",
+      "id": "lamp",
       "canonical": "電燈",
-      "synonyms": ["燈"],
-      "aliases": ["lamp"],
-      "variants": ["电灯", "灯"]
+      "aliases": ["燈", "lamp", "电灯", "灯"]
     },
     {
-      "id": "home-appliances.0055",
+      "id": "desk-lamp",
       "canonical": "檯燈",
-      "aliases": ["desk lamp"],
-      "variants": ["台灯"]
+      "aliases": ["desk lamp", "台灯"]
     },
     {
-      "id": "home-appliances.0056",
+      "id": "electric-fly-swatter",
       "canonical": "電蚊拍",
-      "aliases": ["electric fly swatter"],
-      "variants": ["电蚊拍"]
+      "aliases": ["electric fly swatter", "电蚊拍"]
     },
     {
-      "id": "home-appliances.0057",
+      "id": "mosquito-lamp",
       "canonical": "捕蚊燈",
-      "aliases": ["mosquito lamp"],
-      "variants": ["捕蚊灯"]
+      "aliases": ["mosquito lamp", "捕蚊灯"]
     },
     {
-      "id": "home-appliances.0058",
+      "id": "electric-blanket",
       "canonical": "電熱毯",
-      "synonyms": ["電毯"],
-      "aliases": ["electric blanket"],
-      "variants": ["电热毯", "电毯"]
+      "aliases": ["電毯", "electric blanket", "电热毯", "电毯"]
     },
     {
-      "id": "home-appliances.0059",
+      "id": "ice-maker",
       "canonical": "製冰機",
-      "aliases": ["ice maker"],
-      "variants": ["制冰机"]
+      "aliases": ["ice maker", "制冰机"]
     },
     {
-      "id": "home-appliances.0060",
+      "id": "chumanji",
       "canonical": "除螨機",
-      "variants": ["除螨机"]
+      "aliases": ["除螨机"]
     },
     {
-      "id": "home-appliances.0061",
+      "id": "smart-speaker",
       "canonical": "智慧音箱",
-      "aliases": ["smart speaker"],
-      "variants": ["智能音箱"]
+      "aliases": ["smart speaker", "智能音箱"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "手機",
+      "text": "手機",
+      "decision": "REJECT",
       "reason": "3C 產品，不是家電"
     },
     {
-      "value": "電腦",
+      "text": "電腦",
+      "decision": "REJECT",
       "reason": "3C 產品，不是家電"
     }
-  ],
-  "banned": []
+  ]
 }

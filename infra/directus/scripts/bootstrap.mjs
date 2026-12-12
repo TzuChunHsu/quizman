@@ -6,7 +6,7 @@
 // editor meta (required, read-only, note) of existing fields is brought in line. Roles/policies are applied by the hook from schema/access/ (see access.js).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applySetup, planSetup } from '../extensions/ka-publish/src/setup.js';
+import { applySetup, planSetup, readSeedIds } from '../extensions/ka-publish/src/setup.js';
 
 const url = process.env.DIRECTUS_URL ?? 'http://127.0.0.1:8055';
 let token = process.env.DIRECTUS_TOKEN;
@@ -33,6 +33,7 @@ async function directus(path, method = 'GET', body) {
 }
 
 const dashboards = JSON.parse(readFileSync(resolve(import.meta.dirname, '../schema/dashboards.json'), 'utf8'));
+const seeds = JSON.parse(readFileSync(resolve(import.meta.dirname, '../schema/seed-items.json'), 'utf8'));
 const existing = (await directus('/collections')).map((c) => c.collection);
 const fields = {};
 for (const c of collections)
@@ -43,8 +44,11 @@ const current = {
   relations: await directus('/relations'),
   dashboards: (await directus('/dashboards?fields=name&limit=-1')).map((d) => d.name),
   userFields: (await directus('/fields/directus_users')).map((f) => f.field),
+  items: await readSeedIds(seeds, existing, (collection, ids) =>
+    directus(`/items/${collection}?fields=id&limit=-1&filter[id][_in]=${ids.map(encodeURIComponent).join(',')}`),
+  ),
 };
-const ops = planSetup({ collections, dashboards }, current);
+const ops = planSetup({ collections, dashboards, seeds }, current);
 await applySetup(
   ops,
   async (o) => {
@@ -57,6 +61,8 @@ await applySetup(
         return directus(`/fields/${o.collection}/${o.field}`, 'PATCH', { meta: o.meta });
       case 'createRelation':
         return directus('/relations', 'POST', o.body);
+      case 'createItem':
+        return directus(`/items/${o.collection}`, 'POST', o.body);
       case 'patchRelation':
         return directus(`/relations/${o.collection}/${o.field}`, 'PATCH', o.patch);
       case 'createDashboard': {

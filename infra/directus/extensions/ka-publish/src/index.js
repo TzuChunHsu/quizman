@@ -244,8 +244,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       return;
     }
     const dashboards = await load('dashboards.json');
-    const current = await readCurrentWithServices(services, getSchema, collections);
-    const ops = planSetup({ collections, dashboards }, current);
+    const seeds = await load('seed-items.json');
+    const current = await readCurrentWithServices(services, getSchema, collections, seeds);
+    const ops = planSetup({ collections, dashboards, seeds }, current);
     if (!ops.length) {
       logger.info('ka-publish table setup: nothing to add');
       return;

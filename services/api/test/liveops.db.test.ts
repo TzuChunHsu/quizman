@@ -365,6 +365,42 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     ]);
   });
 
+  it('starter pack is offered only when its frame is in the catalogue; the frame stays listed for its owner (LIVEOPS-13)', async () => {
+    const [{ release_id: rel } = { release_id: '' }] = await h.admin<{ release_id: string }[]>`
+      SELECT release_id FROM content.active_release WHERE id = 1`;
+    await h.admin`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible)
+                  VALUES (${rel}, 'app_store', 'quizman.starter.icebreaker', 150, true) ON CONFLICT DO NOTHING`;
+    const packs = async (tok: string) =>
+      ((await call(h, 'GET', '/v1/shop', { token: tok })).body.data.gemPacks as { product_id: string }[]).map(
+        (p) => p.product_id,
+      );
+    const { id, tok } = await player();
+    // the frame is not in this release: the store page must not sell the pack
+    expect(await packs(tok)).not.toContain('quizman.starter.icebreaker');
+    // pack-only frame: priced to satisfy the catalogue rules, but its sale window has already ended
+    await h.admin`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, rarity, currency, price,
+                                                          asset_id, available_to)
+                  VALUES (${rel}, 'frame-geo-neon-corgi', 'frame', '幾何霓虹柯基', 'epic', 'gems', 300,
+                          'frame-geo-neon-corgi', '2026-01-01T00:00:00Z')`;
+    expect(await packs(tok)).toContain('quizman.starter.icebreaker');
+    const shopItems = async () =>
+      ((await call(h, 'GET', '/v1/shop', { token: tok })).body.data.items as { itemId: string; owned: boolean }[]).find(
+        (i) => i.itemId === 'frame-geo-neon-corgi',
+      );
+    // not for sale on its own, so not listed before the purchase
+    expect(await shopItems()).toBeUndefined();
+    await buy(id, 'quizman.starter.icebreaker', 'st-cat-1');
+    expect(await shopItems()).toMatchObject({ owned: true });
+    const q = await call(h, 'POST', '/v1/shop/quotes', {
+      token: tok,
+      body: { itemId: 'frame-geo-neon-corgi' },
+      idem: idemKey(),
+    });
+    expect(q.status).toBeGreaterThanOrEqual(400);
+    await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.starter.icebreaker'`;
+    await h.admin`DELETE FROM content.release_shop_items WHERE release_id = ${rel} AND item_id = 'frame-geo-neon-corgi'`;
+  });
+
   it('starter pack: buy → refund → buy again grants gems only, the frame stays and the pack stays sold out (D2)', async () => {
     const { id, tok } = await player();
     await buy(id, 'quizman.starter.icebreaker', 'st-r1');
@@ -415,6 +451,28 @@ describe('每週補給 and 每日場次獎勵', () => {
     const guest = await player(true);
     const g = await call(h, 'POST', '/v1/supply/claim', { token: guest.tok, body: {}, idem: idemKey('s') });
     expect(g.body.error?.code).toBe('GUEST_NOT_ALLOWED');
+  });
+
+  it('weekly supply: a missed day does not reset; after day 7 a new week starts (D3)', async () => {
+    const { id } = await player();
+    let tok = await later(id);
+    const first = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(first.body.data).toMatchObject({ day: 1, cycle: 1 });
+    // three days away: the next claim is the next slot, not day 1
+    h.clock.advance(3 * 86_400_000);
+    tok = await later(id);
+    const back = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(back.body.data).toMatchObject({ day: 2, cycle: 1 });
+    for (const day of [3, 4, 5, 6, 7]) {
+      h.clock.advance(86_400_000);
+      tok = await later(id);
+      const c = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+      expect(c.body.data).toMatchObject({ day, cycle: 1 });
+    }
+    h.clock.advance(86_400_000);
+    tok = await later(id);
+    const next = await call(h, 'POST', '/v1/supply/claim', { token: tok, body: {}, idem: idemKey('s') });
+    expect(next.body.data).toMatchObject({ day: 1, cycle: 2 });
   });
 
   it('daily plays: a tier is claimed only after enough finished games, once', async () => {

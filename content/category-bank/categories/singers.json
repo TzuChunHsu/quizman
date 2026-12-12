@@ -1,276 +1,232 @@
 {
   "schemaVersion": 1,
-  "id": "singers",
-  "nameZhTW": "歌手",
+  "categoryId": "singers",
+  "nameZh": "歌手",
   "nameEn": "Singers",
-  "boundaryZhTW": "以華語流行音樂為主的知名歌手與樂團（真實人物）；以藝名為準。歌手資料可能變動，須定期重新審核；名單不完整，答案不足時保持停用。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": true,
-  "sources": [
-    {
-      "text": "待查證：金曲獎歷屆入圍名單"
-    },
-    {
-      "text": "待查證：各唱片公司官方資料"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 以華語流行音樂為主的知名歌手與樂團（真實人物）；以藝名為準。歌手資料可能變動，須定期重新審核；名單不完整，答案不足時保持停用。 Sources to check: 待查證：金曲獎歷屆入圍名單; 待查證：各唱片公司官方資料. Volatile: membership changes over time; re-review periodically. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-singers",
+  "iconAssetId": "cs-icon-singers",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "singers.0001",
+      "id": "jay-chou",
       "canonical": "周杰倫",
-      "synonyms": ["Jay"],
-      "aliases": ["jay chou"],
-      "variants": ["周杰伦"]
+      "aliases": ["Jay", "jay chou", "周杰伦"]
     },
     {
-      "id": "singers.0002",
+      "id": "jolin-tsai",
       "canonical": "蔡依林",
-      "synonyms": ["Jolin"],
-      "aliases": ["jolin tsai"]
+      "aliases": ["Jolin", "jolin tsai"]
     },
     {
-      "id": "singers.0003",
+      "id": "mayday",
       "canonical": "五月天",
       "aliases": ["mayday"]
     },
     {
-      "id": "singers.0004",
+      "id": "zhanghuimei",
       "canonical": "張惠妹",
-      "synonyms": ["阿妹", "A-Mei"],
-      "variants": ["张惠妹"]
+      "aliases": ["阿妹", "A-Mei", "张惠妹"]
     },
     {
-      "id": "singers.0005",
+      "id": "jj-lin",
       "canonical": "林俊傑",
-      "synonyms": ["JJ"],
-      "aliases": ["jj lin"],
-      "variants": ["林俊杰"]
+      "aliases": ["JJ", "jj lin", "林俊杰"]
     },
     {
-      "id": "singers.0006",
+      "id": "leehom-wang",
       "canonical": "王力宏",
       "aliases": ["leehom wang"]
     },
     {
-      "id": "singers.0007",
+      "id": "stefanie-sun",
       "canonical": "孫燕姿",
-      "aliases": ["stefanie sun"],
-      "variants": ["孙燕姿"]
+      "aliases": ["stefanie sun", "孙燕姿"]
     },
     {
-      "id": "singers.0008",
+      "id": "eason-chan",
       "canonical": "陳奕迅",
-      "aliases": ["eason chan"],
-      "variants": ["陈奕迅"]
+      "aliases": ["eason chan", "陈奕迅"]
     },
     {
-      "id": "singers.0009",
+      "id": "dengziqi",
       "canonical": "鄧紫棋",
-      "synonyms": ["G.E.M."],
-      "variants": ["邓紫棋"]
+      "aliases": ["G.E.M.", "邓紫棋"]
     },
     {
-      "id": "singers.0010",
+      "id": "jam-hsiao",
       "canonical": "蕭敬騰",
-      "aliases": ["jam hsiao"],
-      "variants": ["萧敬腾"]
+      "aliases": ["jam hsiao", "萧敬腾"]
     },
     {
-      "id": "singers.0011",
+      "id": "jacky-cheung",
       "canonical": "張學友",
-      "aliases": ["jacky cheung"],
-      "variants": ["张学友"]
+      "aliases": ["jacky cheung", "张学友"]
     },
     {
-      "id": "singers.0012",
+      "id": "andy-lau",
       "canonical": "劉德華",
-      "aliases": ["andy lau"],
-      "variants": ["刘德华"]
+      "aliases": ["andy lau", "刘德华"]
     },
     {
-      "id": "singers.0013",
+      "id": "faye-wong",
       "canonical": "王菲",
       "aliases": ["faye wong"]
     },
     {
-      "id": "singers.0014",
+      "id": "teresa-teng",
       "canonical": "鄧麗君",
-      "aliases": ["teresa teng"],
-      "variants": ["邓丽君"]
+      "aliases": ["teresa teng", "邓丽君"]
     },
     {
-      "id": "singers.0015",
+      "id": "sodagreen",
       "canonical": "蘇打綠",
-      "synonyms": ["魚丁糸"],
-      "aliases": ["sodagreen"],
-      "variants": ["苏打绿", "鱼丁糸"]
+      "aliases": ["魚丁糸", "sodagreen", "苏打绿", "鱼丁糸"]
     },
     {
-      "id": "singers.0016",
+      "id": "hebe-tien",
       "canonical": "田馥甄",
-      "synonyms": ["Hebe"],
-      "aliases": ["hebe tien"]
+      "aliases": ["Hebe", "hebe tien"]
     },
     {
-      "id": "singers.0017",
-      "canonical": "S.H.E"
+      "id": "s-h-e",
+      "canonical": "S.H.E",
+      "aliases": []
     },
     {
-      "id": "singers.0018",
+      "id": "rainie-yang",
       "canonical": "楊丞琳",
-      "aliases": ["rainie yang"],
-      "variants": ["杨丞琳"]
+      "aliases": ["rainie yang", "杨丞琳"]
     },
     {
-      "id": "singers.0019",
+      "id": "show-lo",
       "canonical": "羅志祥",
-      "synonyms": ["小豬"],
-      "aliases": ["show lo"],
-      "variants": ["罗志祥", "小猪"]
+      "aliases": ["小豬", "show lo", "罗志祥", "小猪"]
     },
     {
-      "id": "singers.0020",
+      "id": "david-tao",
       "canonical": "陶喆",
       "aliases": ["david tao"]
     },
     {
-      "id": "singers.0021",
+      "id": "fish-leong",
       "canonical": "梁靜茹",
-      "aliases": ["fish leong"],
-      "variants": ["梁静茹"]
+      "aliases": ["fish leong", "梁静茹"]
     },
     {
-      "id": "singers.0022",
+      "id": "michael-wong",
       "canonical": "光良",
       "aliases": ["michael wong"]
     },
     {
-      "id": "singers.0023",
+      "id": "wu-bai",
       "canonical": "伍佰",
       "aliases": ["wu bai"]
     },
     {
-      "id": "singers.0024",
+      "id": "wakin-chau",
       "canonical": "周華健",
-      "aliases": ["wakin chau"],
-      "variants": ["周华健"]
+      "aliases": ["wakin chau", "周华健"]
     },
     {
-      "id": "singers.0025",
+      "id": "jonathan-lee",
       "canonical": "李宗盛",
       "aliases": ["jonathan lee"]
     },
     {
-      "id": "singers.0026",
+      "id": "tom-chang",
       "canonical": "張雨生",
-      "aliases": ["tom chang"],
-      "variants": ["张雨生"]
+      "aliases": ["tom chang", "张雨生"]
     },
     {
-      "id": "singers.0027",
+      "id": "tanya-chua",
       "canonical": "蔡健雅",
       "aliases": ["tanya chua"]
     },
     {
-      "id": "singers.0028",
-      "canonical": "A-Lin"
+      "id": "a-lin",
+      "canonical": "A-Lin",
+      "aliases": []
     },
     {
-      "id": "singers.0029",
+      "id": "accusefive",
       "canonical": "告五人",
       "aliases": ["accusefive"]
     },
     {
-      "id": "singers.0030",
+      "id": "no-party-for-cao-dong",
       "canonical": "草東沒有派對",
-      "synonyms": ["草東"],
-      "aliases": ["no party for cao dong"],
-      "variants": ["草东没有派对", "草东"]
+      "aliases": ["草東", "no party for cao dong", "草东没有派对", "草东"]
     },
     {
-      "id": "singers.0031",
+      "id": "sunset-rollercoaster",
       "canonical": "落日飛車",
-      "aliases": ["sunset rollercoaster"],
-      "variants": ["落日飞车"]
+      "aliases": ["sunset rollercoaster", "落日飞车"]
     },
     {
-      "id": "singers.0032",
+      "id": "weibird",
       "canonical": "韋禮安",
-      "aliases": ["weibird"],
-      "variants": ["韦礼安"]
+      "aliases": ["weibird", "韦礼安"]
     },
     {
-      "id": "singers.0033",
+      "id": "crowd-lu",
       "canonical": "盧廣仲",
-      "aliases": ["crowd lu"],
-      "variants": ["卢广仲"]
+      "aliases": ["crowd lu", "卢广仲"]
     },
     {
-      "id": "singers.0034",
+      "id": "yoga-lin",
       "canonical": "林宥嘉",
       "aliases": ["yoga lin"]
     },
     {
-      "id": "singers.0035",
+      "id": "lala-hsu",
       "canonical": "徐佳瑩",
-      "aliases": ["lala hsu"],
-      "variants": ["徐佳莹"]
+      "aliases": ["lala hsu", "徐佳莹"]
     },
     {
-      "id": "singers.0036",
+      "id": "coco-lee",
       "canonical": "李玟",
       "aliases": ["coco lee"]
     },
     {
-      "id": "singers.0037",
+      "id": "jody-chiang",
       "canonical": "江蕙",
       "aliases": ["jody chiang"]
     },
     {
-      "id": "singers.0038",
+      "id": "fei-yu-ching",
       "canonical": "費玉清",
-      "aliases": ["fei yu-ching"],
-      "variants": ["费玉清"]
+      "aliases": ["fei yu-ching", "费玉清"]
     },
     {
-      "id": "singers.0039",
+      "id": "power-station",
       "canonical": "動力火車",
-      "aliases": ["power station"],
-      "variants": ["动力火车"]
+      "aliases": ["power station", "动力火车"]
     },
     {
-      "id": "singers.0040",
-      "canonical": "F4"
+      "id": "f4",
+      "canonical": "F4",
+      "aliases": []
     },
     {
-      "id": "singers.0041",
+      "id": "shin-band",
       "canonical": "信樂團",
-      "aliases": ["shin band"],
-      "variants": ["信乐团"]
+      "aliases": ["shin band", "信乐团"]
     },
     {
-      "id": "singers.0042",
+      "id": "fire-ex",
       "canonical": "滅火器",
-      "aliases": ["fire ex"],
-      "variants": ["灭火器"]
+      "aliases": ["fire ex", "灭火器"]
     }
   ],
-  "confusables": [],
-  "banned": []
+  "banned": [],
+  "disputed": []
 }

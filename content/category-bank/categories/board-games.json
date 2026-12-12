@@ -1,286 +1,238 @@
 {
   "schemaVersion": 1,
-  "id": "board-games",
-  "nameZhTW": "桌遊",
+  "categoryId": "board-games",
+  "nameZh": "桌遊",
   "nameEn": "Board games",
-  "boundaryZhTW": "桌上遊戲（棋類、紙牌、派對遊戲、策略桌遊）；以遊戲通用名稱為準，商品名可接受常見譯名；不含電子遊戲。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：一般桌遊分類參考"
-    },
-    {
-      "text": "待查證：各桌遊出版社中文譯名"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 桌上遊戲（棋類、紙牌、派對遊戲、策略桌遊）；以遊戲通用名稱為準，商品名可接受常見譯名；不含電子遊戲。 Sources to check: 待查證：一般桌遊分類參考; 待查證：各桌遊出版社中文譯名. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-board-games",
+  "iconAssetId": "cs-icon-board-games",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "board-games.0001",
+      "id": "xiangqi",
       "canonical": "象棋",
-      "synonyms": ["中國象棋"],
-      "aliases": ["xiangqi"],
-      "variants": ["中国象棋"]
+      "aliases": ["中國象棋", "xiangqi", "中国象棋"]
     },
     {
-      "id": "board-games.0002",
+      "id": "go",
       "canonical": "圍棋",
-      "aliases": ["go"],
-      "variants": ["围棋"]
+      "aliases": ["go", "围棋"]
     },
     {
-      "id": "board-games.0003",
+      "id": "gomoku",
       "canonical": "五子棋",
       "aliases": ["gomoku"]
     },
     {
-      "id": "board-games.0004",
+      "id": "chess",
       "canonical": "西洋棋",
-      "synonyms": ["國際象棋"],
-      "aliases": ["chess"],
-      "variants": ["国际象棋"]
+      "aliases": ["國際象棋", "chess", "国际象棋"]
     },
     {
-      "id": "board-games.0005",
+      "id": "chinese-checkers",
       "canonical": "跳棋",
       "aliases": ["chinese checkers"]
     },
     {
-      "id": "board-games.0006",
+      "id": "checkers",
       "canonical": "西洋跳棋",
       "aliases": ["checkers", "draughts"]
     },
     {
-      "id": "board-games.0007",
-      "canonical": "暗棋"
+      "id": "anqi",
+      "canonical": "暗棋",
+      "aliases": []
     },
     {
-      "id": "board-games.0008",
+      "id": "junqi",
       "canonical": "軍棋",
-      "variants": ["军棋"]
+      "aliases": ["军棋"]
     },
     {
-      "id": "board-games.0009",
+      "id": "othello",
       "canonical": "黑白棋",
-      "synonyms": ["奧賽羅"],
-      "aliases": ["othello", "reversi"],
-      "variants": ["奥赛罗"]
+      "aliases": ["奧賽羅", "othello", "reversi", "奥赛罗"]
     },
     {
-      "id": "board-games.0010",
+      "id": "shogi",
       "canonical": "將棋",
-      "aliases": ["shogi"],
-      "variants": ["将棋"]
+      "aliases": ["shogi", "将棋"]
     },
     {
-      "id": "board-games.0011",
+      "id": "mahjong",
       "canonical": "麻將",
-      "aliases": ["mahjong"],
-      "variants": ["麻将"]
+      "aliases": ["mahjong", "麻将"]
     },
     {
-      "id": "board-games.0012",
+      "id": "poker",
       "canonical": "撲克牌",
-      "synonyms": ["撲克"],
-      "aliases": ["poker"],
-      "variants": ["扑克牌", "扑克"]
+      "aliases": ["撲克", "poker", "扑克牌", "扑克"]
     },
     {
-      "id": "board-games.0013",
+      "id": "big-two",
       "canonical": "大老二",
       "aliases": ["big two"]
     },
     {
-      "id": "board-games.0014",
+      "id": "bridge",
       "canonical": "橋牌",
-      "aliases": ["bridge"],
-      "variants": ["桥牌"]
+      "aliases": ["bridge", "桥牌"]
     },
     {
-      "id": "board-games.0015",
+      "id": "solitaire",
       "canonical": "接龍",
-      "aliases": ["solitaire"],
-      "variants": ["接龙"]
+      "aliases": ["solitaire", "接龙"]
     },
     {
-      "id": "board-games.0016",
-      "canonical": "UNO"
+      "id": "uno",
+      "canonical": "UNO",
+      "aliases": []
     },
     {
-      "id": "board-games.0017",
+      "id": "monopoly",
       "canonical": "大富翁",
       "aliases": ["monopoly"]
     },
     {
-      "id": "board-games.0018",
+      "id": "clue",
       "canonical": "妙探尋兇",
-      "aliases": ["clue", "cluedo"],
-      "variants": ["妙探寻凶"]
+      "aliases": ["clue", "cluedo", "妙探寻凶"]
     },
     {
-      "id": "board-games.0019",
+      "id": "pinziyouxi",
       "canonical": "拼字遊戲",
-      "synonyms": ["Scrabble"],
-      "variants": ["拼字游戏"]
+      "aliases": ["Scrabble", "拼字游戏"]
     },
     {
-      "id": "board-games.0020",
+      "id": "catan",
       "canonical": "卡坦島",
-      "aliases": ["catan"],
-      "variants": ["卡坦岛"]
+      "aliases": ["catan", "卡坦岛"]
     },
     {
-      "id": "board-games.0021",
+      "id": "splendor",
       "canonical": "璀璨寶石",
-      "aliases": ["splendor"],
-      "variants": ["璀璨宝石"]
+      "aliases": ["splendor", "璀璨宝石"]
     },
     {
-      "id": "board-games.0022",
+      "id": "carcassonne",
       "canonical": "卡卡頌",
-      "aliases": ["carcassonne"],
-      "variants": ["卡卡颂"]
+      "aliases": ["carcassonne", "卡卡颂"]
     },
     {
-      "id": "board-games.0023",
+      "id": "ticket-to-ride",
       "canonical": "鐵道任務",
-      "synonyms": ["車票之旅"],
-      "aliases": ["ticket to ride"],
-      "variants": ["铁道任务", "车票之旅"]
+      "aliases": ["車票之旅", "ticket to ride", "铁道任务", "车票之旅"]
     },
     {
-      "id": "board-games.0024",
+      "id": "werewolf",
       "canonical": "狼人殺",
-      "aliases": ["werewolf"],
-      "variants": ["狼人杀"]
+      "aliases": ["werewolf", "狼人杀"]
     },
     {
-      "id": "board-games.0025",
+      "id": "avalon",
       "canonical": "阿瓦隆",
       "aliases": ["avalon"]
     },
     {
-      "id": "board-games.0026",
+      "id": "saboteur",
       "canonical": "矮人礦坑",
-      "aliases": ["saboteur"],
-      "variants": ["矮人矿坑"]
+      "aliases": ["saboteur", "矮人矿坑"]
     },
     {
-      "id": "board-games.0027",
+      "id": "halli-galli",
       "canonical": "德國心臟病",
-      "aliases": ["halli galli"],
-      "variants": ["德国心脏病"]
+      "aliases": ["halli galli", "德国心脏病"]
     },
     {
-      "id": "board-games.0028",
+      "id": "rummikub",
       "canonical": "拉密",
-      "synonyms": ["拉密牌"],
-      "aliases": ["rummikub"]
+      "aliases": ["拉密牌", "rummikub"]
     },
     {
-      "id": "board-games.0029",
+      "id": "jenga",
       "canonical": "疊疊樂",
-      "aliases": ["jenga"],
-      "variants": ["叠叠乐"]
+      "aliases": ["jenga", "叠叠乐"]
     },
     {
-      "id": "board-games.0030",
+      "id": "dixit",
       "canonical": "說書人",
-      "aliases": ["dixit"],
-      "variants": ["说书人"]
+      "aliases": ["dixit", "说书人"]
     },
     {
-      "id": "board-games.0031",
+      "id": "codenames",
       "canonical": "機密代號",
-      "aliases": ["codenames"],
-      "variants": ["机密代号"]
+      "aliases": ["codenames", "机密代号"]
     },
     {
-      "id": "board-games.0032",
+      "id": "exploding-kittens",
       "canonical": "炸彈貓",
-      "aliases": ["exploding kittens"],
-      "variants": ["炸弹猫"]
+      "aliases": ["exploding kittens", "炸弹猫"]
     },
     {
-      "id": "board-games.0033",
+      "id": "hanabi",
       "canonical": "花火",
       "aliases": ["hanabi"]
     },
     {
-      "id": "board-games.0034",
+      "id": "stone-age",
       "canonical": "石器時代",
-      "aliases": ["stone age"],
-      "variants": ["石器时代"]
+      "aliases": ["stone age", "石器时代"]
     },
     {
-      "id": "board-games.0035",
+      "id": "agricola",
       "canonical": "農家樂",
-      "aliases": ["agricola"],
-      "variants": ["农家乐"]
+      "aliases": ["agricola", "农家乐"]
     },
     {
-      "id": "board-games.0036",
+      "id": "power-grid",
       "canonical": "電力公司",
-      "aliases": ["power grid"],
-      "variants": ["电力公司"]
+      "aliases": ["power grid", "电力公司"]
     },
     {
-      "id": "board-games.0037",
+      "id": "shuishiniutouwang",
       "canonical": "誰是牛頭王",
-      "synonyms": ["6 nimmt"],
-      "variants": ["谁是牛头王"]
+      "aliases": ["6 nimmt", "谁是牛头王"]
     },
     {
-      "id": "board-games.0038",
+      "id": "7-wonders",
       "canonical": "七大奇蹟",
-      "aliases": ["7 wonders"],
-      "variants": ["七大奇迹"]
+      "aliases": ["7 wonders", "七大奇迹"]
     },
     {
-      "id": "board-games.0039",
+      "id": "pandemic",
       "canonical": "瘟疫危機",
-      "aliases": ["pandemic"],
-      "variants": ["瘟疫危机"]
+      "aliases": ["pandemic", "瘟疫危机"]
     },
     {
-      "id": "board-games.0040",
+      "id": "incan-gold",
       "canonical": "印加寶藏",
-      "aliases": ["incan gold"],
-      "variants": ["印加宝藏"]
+      "aliases": ["incan gold", "印加宝藏"]
     },
     {
-      "id": "board-games.0041",
+      "id": "love-letter",
       "canonical": "情書",
-      "aliases": ["love letter"],
-      "variants": ["情书"]
+      "aliases": ["love letter", "情书"]
     },
     {
-      "id": "board-games.0042",
+      "id": "machi-koro",
       "canonical": "骰子街",
       "aliases": ["machi koro"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "英雄聯盟",
+      "text": "英雄聯盟",
+      "decision": "REJECT",
       "reason": "電子遊戲，不是桌遊"
     }
-  ],
-  "banned": []
+  ]
 }

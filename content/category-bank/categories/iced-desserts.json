@@ -1,257 +1,248 @@
 {
   "schemaVersion": 1,
-  "id": "iced-desserts",
-  "nameZhTW": "冰品",
+  "categoryId": "iced-desserts",
+  "nameZh": "冰品",
   "nameEn": "Iced desserts",
-  "boundaryZhTW": "冰涼甜點與冰品，包括刨冰、冰淇淋、冰棒及常見的冰品配料組合名稱；不含品牌與一般冷飲。",
-  "difficulty": "HARD",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：台灣冰店菜單常見品項"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "hard",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 冰涼甜點與冰品，包括刨冰、冰淇淋、冰棒及常見的冰品配料組合名稱；不含品牌與一般冷飲。 Sources to check: 待查證：台灣冰店菜單常見品項. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-iced-desserts",
+  "iconAssetId": "cs-icon-iced-desserts",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "iced-desserts.0001",
+      "id": "shaved-ice",
       "canonical": "刨冰",
-      "synonyms": ["剉冰"],
-      "aliases": ["shaved ice"]
+      "aliases": ["剉冰", "shaved ice"]
     },
     {
-      "id": "iced-desserts.0002",
+      "id": "snow-ice",
       "canonical": "雪花冰",
-      "synonyms": ["綿綿冰"],
-      "aliases": ["snow ice"],
-      "variants": ["绵绵冰"]
+      "aliases": ["綿綿冰", "snow ice", "绵绵冰"]
     },
     {
-      "id": "iced-desserts.0003",
+      "id": "mango-shaved-ice",
       "canonical": "芒果冰",
-      "synonyms": ["芒果雪花冰"],
-      "aliases": ["mango shaved ice"]
+      "aliases": ["芒果雪花冰", "mango shaved ice"]
     },
     {
-      "id": "iced-desserts.0004",
-      "canonical": "草莓冰"
+      "id": "caomeibing",
+      "canonical": "草莓冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0005",
+      "id": "hongdouniunaibing",
       "canonical": "紅豆牛奶冰",
-      "synonyms": ["紅豆冰"],
-      "variants": ["红豆牛奶冰", "红豆冰"]
+      "aliases": ["紅豆冰", "红豆牛奶冰", "红豆冰"]
     },
     {
-      "id": "iced-desserts.0006",
+      "id": "babaobing",
       "canonical": "八寶冰",
-      "variants": ["八宝冰"]
+      "aliases": ["八宝冰"]
     },
     {
-      "id": "iced-desserts.0007",
-      "canonical": "四果冰"
+      "id": "siguobing",
+      "canonical": "四果冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0008",
+      "id": "yuejianbing",
       "canonical": "月見冰",
-      "variants": ["月见冰"]
+      "aliases": ["月见冰"]
     },
     {
-      "id": "iced-desserts.0009",
-      "canonical": "清冰"
+      "id": "qingbing",
+      "canonical": "清冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0010",
-      "canonical": "豆花冰"
+      "id": "douhuabing",
+      "canonical": "豆花冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0011",
+      "id": "shaobing",
       "canonical": "燒冰",
-      "variants": ["烧冰"]
+      "aliases": ["烧冰"]
     },
     {
-      "id": "iced-desserts.0012",
+      "id": "ice-cream",
       "canonical": "冰淇淋",
       "aliases": ["ice cream"]
     },
     {
-      "id": "iced-desserts.0013",
+      "id": "soft-serve",
       "canonical": "霜淇淋",
       "aliases": ["soft serve"]
     },
     {
-      "id": "iced-desserts.0014",
+      "id": "gelato",
       "canonical": "義式冰淇淋",
-      "aliases": ["gelato"],
-      "variants": ["义式冰淇淋"]
+      "aliases": ["gelato", "义式冰淇淋"]
     },
     {
-      "id": "iced-desserts.0015",
+      "id": "sorbet",
       "canonical": "雪酪",
       "aliases": ["sorbet"]
     },
     {
-      "id": "iced-desserts.0016",
+      "id": "popsicle",
       "canonical": "冰棒",
-      "synonyms": ["枝仔冰", "冰棍"],
-      "aliases": ["popsicle"]
+      "aliases": ["枝仔冰", "冰棍", "popsicle"]
     },
     {
-      "id": "iced-desserts.0017",
-      "canonical": "雪糕"
+      "id": "xuegao",
+      "canonical": "雪糕",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0018",
+      "id": "smoothie",
       "canonical": "冰沙",
       "aliases": ["smoothie"]
     },
     {
-      "id": "iced-desserts.0019",
+      "id": "milkshake",
       "canonical": "奶昔",
       "aliases": ["milkshake"]
     },
     {
-      "id": "iced-desserts.0020",
+      "id": "sundae",
       "canonical": "聖代",
-      "aliases": ["sundae"],
-      "variants": ["圣代"]
+      "aliases": ["sundae", "圣代"]
     },
     {
-      "id": "iced-desserts.0021",
+      "id": "banana-split",
       "canonical": "香蕉船",
       "aliases": ["banana split"]
     },
     {
-      "id": "iced-desserts.0022",
+      "id": "bingqilinsongbing",
       "canonical": "冰淇淋鬆餅",
-      "variants": ["冰淇淋松饼"]
+      "aliases": ["冰淇淋松饼"]
     },
     {
-      "id": "iced-desserts.0023",
+      "id": "ice-cream-cake",
       "canonical": "冰淇淋蛋糕",
       "aliases": ["ice cream cake"]
     },
     {
-      "id": "iced-desserts.0024",
+      "id": "xuejiandafu",
       "canonical": "雪見大福",
-      "variants": ["雪见大福"]
+      "aliases": ["雪见大福"]
     },
     {
-      "id": "iced-desserts.0025",
+      "id": "ice-cream-sandwich",
       "canonical": "冰淇淋三明治",
       "aliases": ["ice cream sandwich"]
     },
     {
-      "id": "iced-desserts.0026",
+      "id": "cone",
       "canonical": "甜筒",
       "aliases": ["cone"]
     },
     {
-      "id": "iced-desserts.0027",
+      "id": "binghuoboluoyou",
       "canonical": "冰火菠蘿油",
-      "variants": ["冰火菠萝油"]
+      "aliases": ["冰火菠萝油"]
     },
     {
-      "id": "iced-desserts.0028",
+      "id": "huashengjuanbingqilin",
       "canonical": "花生捲冰淇淋",
-      "variants": ["花生卷冰淇淋"]
+      "aliases": ["花生卷冰淇淋"]
     },
     {
-      "id": "iced-desserts.0029",
+      "id": "aiyubing",
       "canonical": "愛玉冰",
-      "variants": ["爱玉冰"]
+      "aliases": ["爱玉冰"]
     },
     {
-      "id": "iced-desserts.0030",
-      "canonical": "仙草冰"
+      "id": "xiancaobing",
+      "canonical": "仙草冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0031",
+      "id": "fenyuanbing",
       "canonical": "粉圓冰",
-      "variants": ["粉圆冰"]
+      "aliases": ["粉圆冰"]
     },
     {
-      "id": "iced-desserts.0032",
+      "id": "lvdousha",
       "canonical": "綠豆沙",
-      "variants": ["绿豆沙"]
+      "aliases": ["绿豆沙"]
     },
     {
-      "id": "iced-desserts.0033",
-      "canonical": "酸梅冰"
+      "id": "suanmeibing",
+      "canonical": "酸梅冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0034",
+      "id": "bingtanghulu",
       "canonical": "冰糖葫蘆",
-      "variants": ["冰糖葫芦"]
+      "aliases": ["冰糖葫芦"]
     },
     {
-      "id": "iced-desserts.0035",
-      "canonical": "雪泥"
+      "id": "xueni",
+      "canonical": "雪泥",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0036",
+      "id": "bingqilinhongcha",
       "canonical": "冰淇淋紅茶",
-      "variants": ["冰淇淋红茶"]
+      "aliases": ["冰淇淋红茶"]
     },
     {
-      "id": "iced-desserts.0037",
+      "id": "yuyuanbing",
       "canonical": "芋圓冰",
-      "variants": ["芋圆冰"]
+      "aliases": ["芋圆冰"]
     },
     {
-      "id": "iced-desserts.0038",
-      "canonical": "蜜豆冰"
+      "id": "midoubing",
+      "canonical": "蜜豆冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0039",
-      "canonical": "布丁冰"
+      "id": "budingbing",
+      "canonical": "布丁冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0040",
-      "canonical": "抹茶冰"
+      "id": "mochabing",
+      "canonical": "抹茶冰",
+      "aliases": []
     },
     {
-      "id": "iced-desserts.0041",
+      "id": "float",
       "canonical": "漂浮汽水",
-      "synonyms": ["漂浮可樂"],
-      "aliases": ["float"],
-      "variants": ["漂浮可乐"]
+      "aliases": ["漂浮可樂", "float", "漂浮可乐"]
     },
     {
-      "id": "iced-desserts.0042",
+      "id": "fried-ice-cream",
       "canonical": "炸冰淇淋",
       "aliases": ["fried ice cream"]
     },
     {
-      "id": "iced-desserts.0043",
+      "id": "bingqilinjuan",
       "canonical": "冰淇淋捲",
-      "variants": ["冰淇淋卷"]
+      "aliases": ["冰淇淋卷"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "冰塊",
+      "text": "冰塊",
+      "decision": "REJECT",
       "reason": "不是甜點"
     },
     {
-      "value": "冰咖啡",
+      "text": "冰咖啡",
+      "decision": "REJECT",
       "reason": "冷飲，不是冰品"
     }
-  ],
-  "banned": []
+  ]
 }

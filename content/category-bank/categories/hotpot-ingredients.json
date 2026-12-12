@@ -1,389 +1,358 @@
 {
   "schemaVersion": 1,
-  "id": "hotpot-ingredients",
-  "nameZhTW": "火鍋料",
+  "categoryId": "hotpot-ingredients",
+  "nameZh": "火鍋料",
   "nameEn": "Hot pot ingredients",
-  "boundaryZhTW": "火鍋中常見的食材（肉品、海鮮、蔬菜、菇類、火鍋餃類、豆製品、主食）；湯底名稱與醬料不算。",
-  "difficulty": "NORMAL",
-  "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
-  "profile": "default-v1",
-  "closedSet": null,
-  "volatile": false,
-  "sources": [
-    {
-      "text": "待查證：台灣火鍋店菜單常見品項"
-    }
-  ],
-  "license": "TBD-ai-draft",
-  "origin": "AI_DRAFT",
-  "isTestData": false,
-  "review": {
-    "status": "UNREVIEWED",
-    "reviewer": null,
-    "reviewedAt": null
-  },
-  "publishStatus": "DRAFT",
-  "enabled": false,
+  "difficulty": "medium",
+  "minAge": 0,
+  "status": "AI_DRAFT",
   "version": 1,
+  "source": {
+    "kind": "AI_DRAFT",
+    "notes": "AI-generated draft; not reviewed by a person. Scope (zh-TW): 火鍋中常見的食材（肉品、海鮮、蔬菜、菇類、火鍋餃類、豆製品、主食）；湯底名稱與醬料不算。 Sources to check: 待查證：台灣火鍋店菜單常見品項. Simplified-character aliases were generated with OpenCC 1.1.9 (t2s, tw2sp) at authoring time and need review."
+  },
+  "reviewedBy": null,
+  "coverAssetId": "cs-cover-hotpot-ingredients",
+  "iconAssetId": "cs-icon-hotpot-ingredients",
+  "minPlayableAnswers": 40,
   "answers": [
     {
-      "id": "hotpot-ingredients.0001",
+      "id": "beef",
       "canonical": "牛肉片",
-      "synonyms": ["牛肉"],
-      "aliases": ["beef"]
+      "aliases": ["牛肉", "beef"]
     },
     {
-      "id": "hotpot-ingredients.0002",
+      "id": "pork",
       "canonical": "豬肉片",
-      "synonyms": ["豬肉"],
-      "aliases": ["pork"],
-      "variants": ["猪肉片", "猪肉"]
+      "aliases": ["豬肉", "pork", "猪肉片", "猪肉"]
     },
     {
-      "id": "hotpot-ingredients.0003",
+      "id": "lamb",
       "canonical": "羊肉片",
-      "synonyms": ["羊肉"],
-      "aliases": ["lamb"]
+      "aliases": ["羊肉", "lamb"]
     },
     {
-      "id": "hotpot-ingredients.0004",
+      "id": "chicken",
       "canonical": "雞肉",
-      "aliases": ["chicken"],
-      "variants": ["鸡肉"]
+      "aliases": ["chicken", "鸡肉"]
     },
     {
-      "id": "hotpot-ingredients.0005",
+      "id": "meihuazhu",
       "canonical": "梅花豬",
-      "variants": ["梅花猪"]
+      "aliases": ["梅花猪"]
     },
     {
-      "id": "hotpot-ingredients.0006",
-      "canonical": "五花肉"
+      "id": "wuhuarou",
+      "canonical": "五花肉",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0007",
+      "id": "bacon",
       "canonical": "培根",
       "aliases": ["bacon"]
     },
     {
-      "id": "hotpot-ingredients.0008",
+      "id": "duck-blood",
       "canonical": "鴨血",
-      "aliases": ["duck blood"],
-      "variants": ["鸭血"]
+      "aliases": ["duck blood", "鸭血"]
     },
     {
-      "id": "hotpot-ingredients.0009",
+      "id": "zhuxuegao",
       "canonical": "豬血糕",
-      "synonyms": ["米血", "米血糕"],
-      "variants": ["猪血糕"]
+      "aliases": ["米血", "米血糕", "猪血糕"]
     },
     {
-      "id": "hotpot-ingredients.0010",
+      "id": "dachang",
       "canonical": "大腸",
-      "variants": ["大肠"]
+      "aliases": ["大肠"]
     },
     {
-      "id": "hotpot-ingredients.0011",
+      "id": "shrimp",
       "canonical": "蝦子",
-      "synonyms": ["蝦"],
-      "aliases": ["shrimp"],
-      "variants": ["虾子", "虾"]
+      "aliases": ["蝦", "shrimp", "虾子", "虾"]
     },
     {
-      "id": "hotpot-ingredients.0012",
+      "id": "clam",
       "canonical": "蛤蜊",
       "aliases": ["clam"]
     },
     {
-      "id": "hotpot-ingredients.0013",
+      "id": "touchou",
       "canonical": "透抽",
-      "synonyms": ["小卷"]
+      "aliases": ["小卷"]
     },
     {
-      "id": "hotpot-ingredients.0014",
+      "id": "squid",
       "canonical": "魷魚",
-      "aliases": ["squid"],
-      "variants": ["鱿鱼"]
+      "aliases": ["squid", "鱿鱼"]
     },
     {
-      "id": "hotpot-ingredients.0015",
-      "canonical": "花枝"
+      "id": "huazhi",
+      "canonical": "花枝",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0016",
+      "id": "salmon",
       "canonical": "鮭魚",
-      "aliases": ["salmon"],
-      "variants": ["鲑鱼"]
+      "aliases": ["salmon", "鲑鱼"]
     },
     {
-      "id": "hotpot-ingredients.0017",
+      "id": "yupian",
       "canonical": "魚片",
-      "variants": ["鱼片"]
+      "aliases": ["鱼片"]
     },
     {
-      "id": "hotpot-ingredients.0018",
+      "id": "crab-stick",
       "canonical": "蟹肉棒",
-      "synonyms": ["蟹味棒"],
-      "aliases": ["crab stick"]
+      "aliases": ["蟹味棒", "crab stick"]
     },
     {
-      "id": "hotpot-ingredients.0019",
+      "id": "scallop",
       "canonical": "干貝",
-      "aliases": ["scallop"],
-      "variants": ["干贝"]
+      "aliases": ["scallop", "干贝"]
     },
     {
-      "id": "hotpot-ingredients.0020",
+      "id": "oyster",
       "canonical": "牡蠣",
-      "synonyms": ["蚵仔"],
-      "aliases": ["oyster"],
-      "variants": ["牡蛎"]
+      "aliases": ["蚵仔", "oyster", "牡蛎"]
     },
     {
-      "id": "hotpot-ingredients.0021",
+      "id": "fish-ball",
       "canonical": "魚丸",
-      "aliases": ["fish ball"],
-      "variants": ["鱼丸"]
+      "aliases": ["fish ball", "鱼丸"]
     },
     {
-      "id": "hotpot-ingredients.0022",
+      "id": "gongwan",
       "canonical": "貢丸",
-      "variants": ["贡丸"]
+      "aliases": ["贡丸"]
     },
     {
-      "id": "hotpot-ingredients.0023",
-      "canonical": "花枝丸"
+      "id": "huazhiwan",
+      "canonical": "花枝丸",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0024",
+      "id": "xiawan",
       "canonical": "蝦丸",
-      "variants": ["虾丸"]
+      "aliases": ["虾丸"]
     },
     {
-      "id": "hotpot-ingredients.0025",
+      "id": "yanjiao",
       "canonical": "燕餃",
-      "variants": ["燕饺"]
+      "aliases": ["燕饺"]
     },
     {
-      "id": "hotpot-ingredients.0026",
+      "id": "danjiao",
       "canonical": "蛋餃",
-      "variants": ["蛋饺"]
+      "aliases": ["蛋饺"]
     },
     {
-      "id": "hotpot-ingredients.0027",
+      "id": "yujiao",
       "canonical": "魚餃",
-      "variants": ["鱼饺"]
+      "aliases": ["鱼饺"]
     },
     {
-      "id": "hotpot-ingredients.0028",
+      "id": "xiajiao",
       "canonical": "蝦餃",
-      "variants": ["虾饺"]
+      "aliases": ["虾饺"]
     },
     {
-      "id": "hotpot-ingredients.0029",
-      "canonical": "福州丸"
+      "id": "fuzhouwan",
+      "canonical": "福州丸",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0030",
-      "canonical": "起司丸"
+      "id": "qisiwan",
+      "canonical": "起司丸",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0031",
-      "canonical": "撒尿牛丸"
+      "id": "saniaoniuwan",
+      "canonical": "撒尿牛丸",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0032",
-      "canonical": "甜不辣"
+      "id": "tianbula",
+      "canonical": "甜不辣",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0033",
+      "id": "chikuwa",
       "canonical": "竹輪",
-      "aliases": ["chikuwa"],
-      "variants": ["竹轮"]
+      "aliases": ["chikuwa", "竹轮"]
     },
     {
-      "id": "hotpot-ingredients.0034",
+      "id": "heilun",
       "canonical": "黑輪",
-      "variants": ["黑轮"]
+      "aliases": ["黑轮"]
     },
     {
-      "id": "hotpot-ingredients.0035",
+      "id": "yudoufu",
       "canonical": "魚豆腐",
-      "variants": ["鱼豆腐"]
+      "aliases": ["鱼豆腐"]
     },
     {
-      "id": "hotpot-ingredients.0036",
+      "id": "tofu-skin",
       "canonical": "豆皮",
       "aliases": ["tofu skin"]
     },
     {
-      "id": "hotpot-ingredients.0037",
+      "id": "frozen-tofu",
       "canonical": "凍豆腐",
-      "aliases": ["frozen tofu"],
-      "variants": ["冻豆腐"]
+      "aliases": ["frozen tofu", "冻豆腐"]
     },
     {
-      "id": "hotpot-ingredients.0038",
+      "id": "tofu",
       "canonical": "板豆腐",
-      "synonyms": ["豆腐"],
-      "aliases": ["tofu"]
+      "aliases": ["豆腐", "tofu"]
     },
     {
-      "id": "hotpot-ingredients.0039",
-      "canonical": "油豆腐"
+      "id": "youdoufu",
+      "canonical": "油豆腐",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0040",
+      "id": "baiyedoufu",
       "canonical": "百頁豆腐",
-      "variants": ["百页豆腐"]
+      "aliases": ["百页豆腐"]
     },
     {
-      "id": "hotpot-ingredients.0041",
+      "id": "cabbage",
       "canonical": "高麗菜",
-      "aliases": ["cabbage"],
-      "variants": ["高丽菜"]
+      "aliases": ["cabbage", "高丽菜"]
     },
     {
-      "id": "hotpot-ingredients.0042",
+      "id": "napa-cabbage",
       "canonical": "大白菜",
-      "synonyms": ["白菜"],
-      "aliases": ["napa cabbage"]
+      "aliases": ["白菜", "napa cabbage"]
     },
     {
-      "id": "hotpot-ingredients.0043",
-      "canonical": "茼蒿"
+      "id": "tonghao",
+      "canonical": "茼蒿",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0044",
+      "id": "spinach",
       "canonical": "菠菜",
       "aliases": ["spinach"]
     },
     {
-      "id": "hotpot-ingredients.0045",
-      "canonical": "空心菜"
+      "id": "kongxincai",
+      "canonical": "空心菜",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0046",
+      "id": "corn",
       "canonical": "玉米",
       "aliases": ["corn"]
     },
     {
-      "id": "hotpot-ingredients.0047",
+      "id": "taro",
       "canonical": "芋頭",
-      "aliases": ["taro"],
-      "variants": ["芋头"]
+      "aliases": ["taro", "芋头"]
     },
     {
-      "id": "hotpot-ingredients.0048",
+      "id": "pumpkin",
       "canonical": "南瓜",
       "aliases": ["pumpkin"]
     },
     {
-      "id": "hotpot-ingredients.0049",
+      "id": "tomato",
       "canonical": "番茄",
       "aliases": ["tomato"]
     },
     {
-      "id": "hotpot-ingredients.0050",
+      "id": "daikon",
       "canonical": "白蘿蔔",
-      "aliases": ["daikon"],
-      "variants": ["白萝卜"]
+      "aliases": ["daikon", "白萝卜"]
     },
     {
-      "id": "hotpot-ingredients.0051",
+      "id": "carrot",
       "canonical": "紅蘿蔔",
-      "synonyms": ["胡蘿蔔"],
-      "aliases": ["carrot"],
-      "variants": ["红萝卜", "胡萝卜"]
+      "aliases": ["胡蘿蔔", "carrot", "红萝卜", "胡萝卜"]
     },
     {
-      "id": "hotpot-ingredients.0052",
+      "id": "enoki",
       "canonical": "金針菇",
-      "aliases": ["enoki"],
-      "variants": ["金针菇"]
+      "aliases": ["enoki", "金针菇"]
     },
     {
-      "id": "hotpot-ingredients.0053",
+      "id": "shiitake",
       "canonical": "香菇",
       "aliases": ["shiitake"]
     },
     {
-      "id": "hotpot-ingredients.0054",
+      "id": "king-oyster-mushroom",
       "canonical": "杏鮑菇",
-      "aliases": ["king oyster mushroom"],
-      "variants": ["杏鲍菇"]
+      "aliases": ["king oyster mushroom", "杏鲍菇"]
     },
     {
-      "id": "hotpot-ingredients.0055",
+      "id": "hongxigu",
       "canonical": "鴻喜菇",
-      "variants": ["鸿喜菇"]
+      "aliases": ["鸿喜菇"]
     },
     {
-      "id": "hotpot-ingredients.0056",
-      "canonical": "秀珍菇"
+      "id": "xiuzhengu",
+      "canonical": "秀珍菇",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0057",
+      "id": "wood-ear",
       "canonical": "木耳",
       "aliases": ["wood ear"]
     },
     {
-      "id": "hotpot-ingredients.0058",
+      "id": "glass-noodles",
       "canonical": "冬粉",
-      "synonyms": ["粉絲"],
-      "aliases": ["glass noodles"],
-      "variants": ["粉丝"]
+      "aliases": ["粉絲", "glass noodles", "粉丝"]
     },
     {
-      "id": "hotpot-ingredients.0059",
+      "id": "wangzimian",
       "canonical": "王子麵",
-      "variants": ["王子面"]
+      "aliases": ["王子面"]
     },
     {
-      "id": "hotpot-ingredients.0060",
+      "id": "udon",
       "canonical": "烏龍麵",
-      "aliases": ["udon"],
-      "variants": ["乌龙面"]
+      "aliases": ["udon", "乌龙面"]
     },
     {
-      "id": "hotpot-ingredients.0061",
+      "id": "kuanfen",
       "canonical": "寬粉",
-      "variants": ["宽粉"]
+      "aliases": ["宽粉"]
     },
     {
-      "id": "hotpot-ingredients.0062",
-      "canonical": "年糕"
+      "id": "niangao",
+      "canonical": "年糕",
+      "aliases": []
     },
     {
-      "id": "hotpot-ingredients.0063",
+      "id": "konjac",
       "canonical": "蒟蒻",
       "aliases": ["konjac"]
     },
     {
-      "id": "hotpot-ingredients.0064",
+      "id": "quail-egg",
       "canonical": "鵪鶉蛋",
-      "aliases": ["quail egg"],
-      "variants": ["鹌鹑蛋"]
+      "aliases": ["quail egg", "鹌鹑蛋"]
     },
     {
-      "id": "hotpot-ingredients.0065",
+      "id": "egg",
       "canonical": "雞蛋",
-      "synonyms": ["蛋"],
-      "aliases": ["egg"],
-      "variants": ["鸡蛋"]
+      "aliases": ["蛋", "egg", "鸡蛋"]
     }
   ],
-  "confusables": [
+  "banned": [],
+  "disputed": [
     {
-      "value": "沙茶醬",
+      "text": "沙茶醬",
+      "decision": "REJECT",
       "reason": "醬料，不是火鍋料"
     },
     {
-      "value": "麻辣鍋",
+      "text": "麻辣鍋",
+      "decision": "REJECT",
       "reason": "湯底，不是火鍋料"
     }
-  ],
-  "banned": []
+  ]
 }
