@@ -4,9 +4,10 @@ catalog.py reads what a database and the code can tell (columns, keys, sizes, re
 only a person can say: why the data exists, whether it duplicates or can be derived from other data, how long it is
 kept and why. generate.py joins the two into docs/DATABASE_INVENTORY.md and docs/database_inventory.csv.
 
-Decision classes (Owner spec, 2026-12-12): KEEP, COMPACT, AGGREGATE, TTL, CACHE, REMOVE, LEGAL HOLD.
-Status: 已實作 (in main before this branch), 本 PR (DBL-02 in this branch), 提案 (needs an Owner decision, no code),
-維持 (no change needed).
+Decision classes (Owner final policy, 2026-12-12 §9): KEEP, COMPACT, AGGREGATE, TTL, CACHE, REMOVE. KEEP is never just
+"永久": every KEEP row has a KEEP_REASONS entry (business, function or security need), checked by generate.py.
+Status: 已實作 (in main before this branch), 本 PR (in branch claude/db-lifecycle-dbl, PR #10), 提案 (needs an
+Owner decision, no code), 維持 (no change needed).
 
 Nothing is marked REMOVE only because no code reference was found: write-only tables are idempotency keys, audit
 trails or finance records, and are named as such.
@@ -32,7 +33,7 @@ RELEASE_ROW = "每次發布寫一次（每個發布版本一份）"
 NO_PII = "不含個資"
 DEL_ANON = "帳號刪除時保留（以 user_id 關聯，個人資料在 game.profiles 匿名化）"
 FIN = "財務／退款／稽核依據"
-DAILY_BACKUP = "每日加密備份（14 天＋每月 1 日保留 6 個月）"
+DAILY_BACKUP = "每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）"
 PERMANENT = "永久"
 
 
@@ -430,3 +431,190 @@ OTHER_ASSETS = [
     ("記憶體快取（variant-cache、config-provider）", "Worker 記憶體", "題目與設定快取", "API Worker",
      "每個執行個體", "Worker 重啟即清空", "CACHE", "維持", ""),
 ]
+
+
+# Final policy (Owner 2026-12-12, DBL-03..DBL-09) ------------------------------------------------------------------
+# Entries written for the DBL-02 inventory are updated here to what branch claude/db-lifecycle-dbl implements.
+def _set(name, **fields):
+    ANNOTATIONS[name] = {**ANNOTATIONS[name], **fields}
+
+
+HOLD_RULE = "結算（或取消且已退款）後；有保留標記、未結案檢舉或未結案客服單時不刪（不論多久）"
+_set("game.solo_answers", long_term="否：成績、獎勵、成就、排行與分析都已寫入其他表後就沒有用途",
+     retention="結算後 7 天刪除；打字原文最多 7 天", condition=HOLD_RULE + "；分析已彙總",
+     method="每分鐘依局分批刪除（與題目計畫同一交易），不封存", backup="不封存到 R2（Owner 取消 180 天封存）",
+     privacy="打字原文 7 天清空；刪帳號時清空", decision="TTL", status="本 PR（DBL-03）",
+     evidence="lifecycle.db.test.ts")
+_set("game.solo_question_plan", retention="結算後 7 天（與作答明細同一交易刪除）", condition=HOLD_RULE,
+     status="本 PR（0029、DBL-03）", evidence="lifecycle.db.test.ts")
+_set("analytics.topic_answers", long_term="否：30 天內提供逐題明細，之後只需要每日逐題彙總",
+     retention="30 天（台北日期）", condition="該日先重建每日逐題彙總並把明細界線移過該日，之後才刪",
+     method="排程每 5 分鐘一日一日處理，每批 5,000 列", backup="不需要", privacy="含 user_id：30 天後刪除",
+     decision="AGGREGATE", status="本 PR（DBL-09）", evidence="analytics-detail.db.test.ts")
+_set("analytics.topic_runs", long_term="是（提案待 Owner 確認）：首次遊玩、不重複玩家、首次通關次數與精通人數需要每局事實",
+     privacy="以 user_id 關聯（逐局，不含逐題作答）；是否在 400 天後移除 user_id 待 Owner 決定",
+     status="本 PR（新增 prompt_types，讓媒體篩選不需要明細）")
+_set("game.match_plans", long_term="否：結算後只在重連與客服調查期間需要",
+     retention="結算後 7 天；沒有對戰紀錄的計畫 14 天", condition="對戰或任一玩家有保留標記、未結案檢舉或客服單時不刪",
+     method="排程分批刪除；新計畫只存選題與選項順序（v2），完整內容由不可變版本重建",
+     decision="TTL", status="本 PR（DBL-04）", evidence="lifecycle-prune.db.test.ts；matches.db.test.ts")
+_set("game.rooms", retention="關閉後 30 天", condition="status = CLOSED 且關閉超過 30 天",
+     method="排程分批刪除", decision="TTL", status="本 PR（DBL-05）", evidence="lifecycle-prune.db.test.ts")
+for q in ("economy.entry_quotes", "economy.price_quotes", "economy.credit_exchange_quotes"):
+    _set(q, retention="過期且未使用超過 7 天後刪除", condition="used_at IS NULL AND expires_at < now()-7d（RLS 限定）",
+         method="排程分批刪除；已使用的報價跟著交易紀錄永久保留", status="本 PR（DBL-05）",
+         evidence="lifecycle-prune.db.test.ts；RESTRICTIVE 刪除政策")
+_set("economy.daily_counters", retention="日期列 8 天後刪除；'once' 一次性發放標記永久",
+     condition="day_key 為日期且早於 8 天（RLS 限定）", method="排程分批刪除", status="本 PR（DBL-05）",
+     evidence="lifecycle-prune.db.test.ts")
+_set("game.stat_events", long_term="否：結算本身的狀態檢查已防止重複（見 DATA_RETENTION_POLICY）",
+     retention="30 天", condition="applied_at < now()-30d（RLS 限定）", method="排程分批刪除",
+     status="本 PR（DBL-05）", evidence="lifecycle.db.test.ts：清除後重送同一題不會重複計分")
+_set("game.activity_lock_events", retention="一般事件 90 天；管理員、封鎖與有保留標記的玩家不刪",
+     condition="at < now()-90d AND actor <> 'admin' AND 沒有 USER 保留標記（觸發器與 RLS 雙重限定）",
+     method="排程分批刪除；UPDATE 仍全部禁止，其他 append-only 表不變", status="本 PR（DBL-07）",
+     evidence="lifecycle-prune.db.test.ts")
+_set("ops.projection_outbox", retention="CMS 確認讀過且超過 14 天",
+     condition="cursor <= 所有讀取端確認游標的最小值 AND created_at < now()-14d；沒有讀取端時不刪",
+     method="CMS 每次讀完回報游標（/internal/ops/projection/ack），排程分批刪除；遺失時可整批重同步",
+     status="本 PR（DBL-06）；單人局 'run' 列不再寫入（CMS 從未儲存）", evidence="projection.db.test.ts")
+_set("game.reports", decision="KEEP", long_term="處理期間必須保留；結案後保存期待 Owner 決定（提案 1 年）",
+     retention="未結案：永遠不因時間失去保護；結案後：提案 1 年", condition="提案：status 已結案且超過 1 年",
+     status="維持（本 PR 起是作答明細與對戰計畫的保留條件）")
+_set("ops.support_requests", decision="KEEP", long_term="處理期間必須保留；結案後保存期待 Owner 決定（提案 1 年）",
+     retention="未結案：永遠不因時間失去保護；結案後：提案 1 年", condition="提案：status 已結案且超過 1 年",
+     status="維持（本 PR 起是作答明細與對戰計畫的保留條件）")
+_set("ops.data_holds", decision="KEEP", status="本 PR（0029、0030：可指定對戰）")
+_set("ops.archive_batches", long_term="封存已取消；保留既有紀錄作為 R2 清理清冊",
+     method="不清理（R2 舊封存檔依 OWNER_SETUP_REQUIRED 的清理計畫處理後，可再決定）",
+     status="本 PR：寫入程式移除，執行角色改為唯讀")
+
+_set("game.solo_runs", decision="COMPACT", long_term="是：玩家的遊玩紀錄，也是結算只做一次的依據（settled_at）",
+     retention="永久保留列；經典模式結束 7 天後刪除只在遊玩中需要的引擎狀態（segment、levelMultTenths、pendingLevelClear）",
+     condition=HOLD_RULE, method="與作答明細同一交易更新", status="本 PR（§9 COMPACT）",
+     evidence="lifecycle.db.test.ts：歷史、統計、最高分前後相同")
+ANNOTATIONS["analytics.question_daily"] = A(
+    "每日逐題彙總（不含玩家 ID）：答題數、正確率、平均時間、選項分布", "analytics.rebuild_question_daily（由明細重建）",
+    "每 5 分鐘重建當日受影響的主題", "否（明細刪除後是唯一來源）", "明細仍在的 30 天內可重建", "是：題目品質長期統計",
+    "刪除會失去逐題長期統計", "永久（不含個資）", "無", "不清理", DAILY_BACKUP, NO_PII, "無", "KEEP", "本 PR（DBL-09）",
+    "analytics-detail.db.test.ts")
+ANNOTATIONS["analytics.question_daily_corrections"] = A(
+    "明細刪除後的人工修正（帶正負號的差額）", "Owner 於 SQL 編輯器新增", "很少", "否", "否", "是：修正的稽核紀錄",
+    "刪除會讓報表回到修正前", "永久", "無", "不清理（append-only）", DAILY_BACKUP, NO_PII, "稽核", "KEEP", "本 PR（DBL-09）",
+    "analytics-detail.db.test.ts")
+ANNOTATIONS["ops.projection_consumers"] = A(
+    "投影讀取端最後確認的游標", "CMS 回報（/internal/ops/projection/ack）", "每次同步", "否", "否",
+    "只要目前值", "刪除會停止 outbox 清理（安全方向）", "每個讀取端 1 列", "無", "不清理", DAILY_BACKUP, NO_PII, "無",
+    "CACHE", "本 PR（DBL-06）", "projection.db.test.ts")
+ANNOTATIONS["ops.projection_resyncs"] = A(
+    "投影重同步工作（進度與紀錄）", "CMS 申請（/internal/ops/projection/resync）", "很少", "否", "否",
+    "否：只需要進行中與近期紀錄", "無", "提案：完成後 90 天", "finished_at < now()-90d", "提案：排程刪除",
+    "不需要", NO_PII, "無", "TTL", "本 PR（DBL-06；清理待實作）", "projection.db.test.ts")
+
+# Why each KEEP table must stay (Owner §9: KEEP is not "forever" without a reason). generate.py refuses a KEEP row
+# without one.
+_CONTENT_WHY = "功能：舊局、對戰、重播與分析以不可變的版本 ID 判題與重算；刪除會讓已結算的成績無法驗證"
+_FIN_WHY = "財務與稽核：購買、退款、扣回與餘額的依據；平台爭議、退款通知重送與會計需要"
+_PLAYER_WHY = "功能：玩家看得到的自己的紀錄、進度或權益；刪除會改變玩家資料"
+_RELEASE_WHY = "功能：進行中或重連的局可能引用舊發布版本；量小，發布頻率高時再評估按版本清理"
+KEEP_REASONS: dict[str, str] = {
+    "game.solo_runs": "功能：玩家看得到的遊玩紀錄，也是結算只做一次的依據（settled_at）",
+    "analytics.exclusions": "安全與稽核：被排除的作弊或測試資料不可重新進入統計",
+    "analytics.topic_daily": "功能：每日、每週、每月與全期主題統計的彙總來源（不含玩家 ID）",
+    "analytics.topic_runs": "功能：不重複玩家、首次遊玩與首次通關需要逐局事實（逐題明細已改為 30 天）",
+    "analytics.question_daily": "功能：逐題長期統計（正確率、時間、選項分布）的唯一來源，不含玩家 ID",
+    "analytics.question_daily_corrections": "稽核：人工修正的來源與理由",
+    "content.active_release": "功能：目前生效的發布版本（單列）",
+    "content.active_release_history": "稽核：何時切換到哪個版本",
+    "content.disabled_topic_tiers": "功能：停用中的主題難度（解除後刪除）",
+    "content.release_shop_items": "財務：訂單與報價引用當時的價格版本",
+    "content.release_store_skus": "財務：商店交易引用當時的商品設定",
+    "content.releases": "功能與稽核：每局記錄 release_id 與 config_hash",
+    "content.revoked_questions": "安全：撤回的題目不可再出現",
+    "content.store_sku_history": "財務：商品價格變更紀錄",
+    "economy.equipment": _PLAYER_WHY + "（每人每欄位 1 列，有界）",
+    "economy.wallets": _FIN_WHY + "（每人每幣別 1 列，有界）",
+    "economy.play_credit_state": _FIN_WHY + "（每人 1 列，有界）",
+    "economy.pending_entitlements": _FIN_WHY + "（領取或作廢前）",
+    "game.activity_reservations": "功能：一人一活動的鎖（每人 1 列，有界）",
+    "game.blocks": "安全：玩家封鎖設定",
+    "game.match_players": _PLAYER_WHY + "（對戰戰績）",
+    "game.matches": _PLAYER_WHY + "（對戰戰績與結算防重複的主鍵）",
+    "game.personal_bests": _PLAYER_WHY + "（每人每模式 1 列，有界）",
+    "game.player_stats": _PLAYER_WHY + "（每人每範圍 1 列，有界）",
+    "game.profiles": _PLAYER_WHY + "（刪帳號時匿名化）",
+    "game.rating_history": "排名：排位分數爭議與賽季結算的依據",
+    "game.ratings": "排名：目前排位分數（每人每賽季每模式 1 列）",
+    "game.reports": "安全：處理中的檢舉不可因時間失去保護；結案後保存期待 Owner 決定",
+    "game.seasons": "排名：賽季定義",
+    "game.topic_progress": _PLAYER_WHY + "（每人每主題組合 1 列，有界）",
+    "game.topic_rewards": _FIN_WHY + "（主題獎勵只發一次）",
+    "game.level_claims": _FIN_WHY + "（等級獎勵只領一次）",
+    "game.mail_campaigns": _FIN_WHY + "（信件附件發放）",
+    "game.mail_recipients": _FIN_WHY + "（信件附件發放對象）",
+    "game.mail_state": _FIN_WHY + "（防重複領取、追回）",
+    "game.player_awards": _PLAYER_WHY + "（成就）",
+    "ops.account_deletion_jobs": "隱私與稽核：帳號刪除的證明",
+    "ops.action_approvals": "安全與稽核：雙人核准紀錄（append-only）",
+    "ops.admin_action_requests": "安全與稽核：管理操作申請",
+    "ops.archive_batches": "稽核：既有 R2 封存檔的清冊，清理計畫需要",
+    "ops.audit_log": "安全與稽核：append-only 稽核紀錄",
+    "ops.data_holds": "安全與法律：調查期間保留資料的依據",
+    "ops.grant_clawbacks": _FIN_WHY,
+    "ops.owner_confirmations": "稽核：Owner 確認紀錄",
+    "ops.release_publish_log": "稽核：發布紀錄",
+    "ops.runtime_flags": "功能：營運開關（固定列數）",
+    "ops.settlement_inbox": "功能：對戰結算只做一次（重送比對）",
+    "ops.staff": "安全：員工角色（固定列數）",
+    "ops.support_requests": "安全：處理中的客服單不可因時間失去保護；結案後保存期待 Owner 決定",
+    "public.schema_migrations": "功能：已套用的遷移與檢查碼",
+}
+for _n, _a in ANNOTATIONS.items():
+    if _a["decision"] not in ("KEEP", "COMPACT") or _n in KEEP_REASONS:
+        continue
+    if _n.startswith("content.release_") and "發布版本" in _a["long_term"]:
+        KEEP_REASONS[_n] = _RELEASE_WHY
+    elif _n.startswith("content."):
+        KEEP_REASONS[_n] = _CONTENT_WHY
+    elif _n.startswith("economy."):
+        KEEP_REASONS[_n] = _FIN_WHY
+
+
+# Assets outside the game database, final policy (DBL-04, DBL-08, §11). Replaces the DBL-02 rows of the same name.
+_ASSET_UPDATES = {
+    "Directus ops_*（7 個）": ("Directus", "營運唯讀投影與後台申請", "CMS 同步自 projection_outbox", "每場對戰、每筆購買、每位改名玩家",
+                           "投影表可由遊戲資料庫整批重同步（/internal/ops/projection/resync）", "CACHE",
+                           "本 PR：CMS 回報游標、outbox 14 天清理、整批重同步；CMS 端保存期限提案 90 天（CMS 任務）",
+                           "單人局沒有投影表（ops_runs 不存在），所以 'run' 列不再寫入"),
+    "Directus ka_cms_migrations / ka_cms_access_reports": (
+        "Directus", "CMS 權限遷移與每次啟動的檢查報告", "CMS 啟動", "每次 CMS 啟動 1 列（報告）", "目前永久", "TTL",
+        "提案：啟動報告保留 90 天、遷移紀錄永久（CMS 任務實作）", "infra/directus/checks/retention_report.sql 可量測"),
+    "directus_activity / directus_revisions": (
+        "Directus 系統", "CMS 每次編輯的活動與修訂", "Directus", "每次編輯",
+        "目前沒有設定（RETENTION_ENABLED 預設 false），會無限成長", "TTL",
+        "提案：RETENTION_ENABLED=true、ACTIVITY_RETENTION=90d、REVISIONS_RETENTION=30d、FLOW_LOGS_RETENTION=30d"
+        "（Directus 官方設定，由 Directus 自己的排程刪除；不直接刪系統表；需 CMS 任務改 services/cms/src/directus-env.ts）",
+        "Directus 官方文件 Configuration › Logging › Log Retention"),
+    "directus_sessions": ("Directus 系統", "CMS 登入工作階段", "Directus", "每次登入", "依 REFRESH_TOKEN_TTL 過期",
+                          "TTL", "維持；過期列數以 retention_report.sql 確認", "Directus 設定"),
+    "Directus ka_question_imports / ana_reports": (
+        "Directus", "題目匯入暫存（含整份 CSV）與自訂分析報表（CSV 存在 CMS 媒體）", "CMS 編輯", "每次匯入或報表",
+        "目前永久", "TTL", "提案：匯入完成 30 天後刪除 csv 內容；報表與其 CSV 檔 90 天（CMS 任務實作）",
+        "不含玩家個資（報表是彙總）"),
+    "Durable Object：room-do": ("Durable Objects Storage", "對戰房間進行中狀態", "services/realtime", "每場對戰",
+                               "結束且沒有待重送結算後 24 小時刪除，只留墓碑（closed）", "TTL", "本 PR（DBL-04）",
+                               "room-do.test.ts；結果在遊戲資料庫結算"),
+    "R2 archive/solo_answers/v1/": ("R2", "舊的作答明細封存（Owner 已取消封存）", "已移除（jobs/archive.ts 刪除）",
+                                    "不再新增", "既有檔案待清理", "REMOVE",
+                                    "本 PR 停止寫入；清理計畫：Owner 核對 ops.archive_batches 清冊後只刪此前綴，不刪整個 bucket",
+                                    "OWNER_SETUP_REQUIRED.md"),
+    "R2 quizman-cms-media": ("R2", "CMS 原圖與報表 CSV", "CMS", "隨上傳", "永久", "KEEP",
+                             "提案：未被任何題目版本或報表引用的檔案先列報告，Owner 核准後清理（CMS 任務）",
+                             "retention_report.sql 列出未引用檔案（只讀）"),
+    "R2 quizman-backups": ("R2／備份", "每日加密備份（遊戲＋CMS），只供災難復原", "services/backup", "每天 2 個檔",
+                           "每日 14 份、每週（週日）8 份、每月（1 日）6 份；到期刪除", "TTL", "本 PR（新增每週輪替）",
+                           "財務稽核依遊戲資料庫的永久財務表，不依賴舊備份"),
+}
+OTHER_ASSETS = [(a[0], *_ASSET_UPDATES[a[0]]) if a[0] in _ASSET_UPDATES else a for a in OTHER_ASSETS]
+_have = {a[0] for a in OTHER_ASSETS}
+OTHER_ASSETS += [(k, *v) for k, v in _ASSET_UPDATES.items() if k not in _have]

@@ -40,6 +40,7 @@ export interface Env extends JobEnv {
   ALERT_WEBHOOK_URL?: string;
   KEEP_DAILY?: string;
   KEEP_MONTHLY?: string;
+  KEEP_WEEKLY?: string;
 }
 
 const PORT = 8080;
@@ -161,6 +162,7 @@ export class BackupContainer extends DurableObject<Env> {
         Number(this.env.KEEP_DAILY ?? 14),
         Number(this.env.KEEP_MONTHLY ?? 6),
         allOk,
+        Number(this.env.KEEP_WEEKLY ?? 8),
       );
       for (const d of remove) {
         const objs = await this.env.BACKUPS.list({ prefix: `daily/${d}/` });

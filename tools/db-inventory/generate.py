@@ -64,6 +64,12 @@ def main() -> None:
     extra = sorted(set(ann.ANNOTATIONS) - set(names))
     if missing or extra:
         sys.exit(f"annotations out of date. missing: {missing} unknown: {extra}")
+    classes = {"KEEP", "COMPACT", "AGGREGATE", "TTL", "CACHE", "REMOVE"}
+    bad = sorted(n for n, a in ann.ANNOTATIONS.items() if a["decision"] not in classes)
+    unexplained = sorted(n for n, a in ann.ANNOTATIONS.items()
+                         if a["decision"] in ("KEEP", "COMPACT") and not ann.KEEP_REASONS.get(n))
+    if bad or unexplained:
+        sys.exit(f"decision not one of {sorted(classes)}: {bad}; KEEP/COMPACT without a reason: {unexplained}")
     refs = cat.code_refs(names)
 
     rows = []
@@ -84,7 +90,7 @@ def main() -> None:
             "dependencies": deps(t), "impact": a["impact"], "retention": a["retention"],
             "condition": a["condition"], "method": a["method"], "backup": a["backup"], "privacy": a["privacy"],
             "sensitive": a["sensitive"], "decision": a["decision"], "status": a["status"],
-            "evidence": a["evidence"],
+            "evidence": a["evidence"], "keep_reason": ann.KEEP_REASONS.get(n, ""),
         })
 
     with CSV_PATH.open("w", newline="", encoding="utf-8") as f:
@@ -114,7 +120,8 @@ def main() -> None:
             f"8. **容量**：表 {kb(r['table_bytes'])}、索引 {kb(r['index_bytes'])}、TOAST {kb(r['toast_bytes'])}",
             f"9. **重複**：{r['duplicate']}",
             f"10. **可推導**：{r['derivable']}",
-            f"11. **長期保存**：{r['long_term']}",
+            f"11. **長期保存**：{r['long_term']}"
+            + (f"（保留理由：{r['keep_reason']}）" if r["keep_reason"] else ""),
             f"12. **依賴**：{r['dependencies']}",
             f"13. **清理影響**：{r['impact']}",
             f"14. **保存期限**：{r['retention']}",

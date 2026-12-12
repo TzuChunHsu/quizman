@@ -102,6 +102,8 @@ export interface RunPurgeResult {
   runsPurged: number;
   planRowsRemoved: number;
   answerRowsRemoved: number;
+  /** ended classic runs whose in-play engine state was dropped */
+  runsCompacted: number;
   /** kept past the window by a hold, an open report or an open support request */
   held: number;
   waitingForAnalytics: number;
@@ -110,6 +112,10 @@ export interface RunPurgeResult {
   busy: number;
   pages: number;
 }
+
+/** Classic engine-state keys only needed while a run is being played (services/api/src/services/solo.ts runDto and
+ * settle read none of them). */
+export const ENDED_ENGINE_KEYS = ['segment', 'levelMultTenths', 'pendingLevelClear'];
 
 /** Deletes the plan and answers of runs that are still purgeable once both locks are held. */
 async function purgeRunChunk(sql: Sql, ids: string[], cutoff: Date) {
@@ -122,10 +128,15 @@ async function purgeRunChunk(sql: Sql, ids: string[], cutoff: Date) {
         WHERE r.run_id = ANY(${ids}::uuid[]) AND ${runPurgeable(tx, cutoff)}
         FOR UPDATE OF r SKIP LOCKED`
     ).map((r) => r.run_id);
-    if (!ok.length) return { runs: 0, plan: 0, answers: 0 };
+    if (!ok.length) return { runs: 0, plan: 0, answers: 0, compacted: 0 };
     const plan = await tx`DELETE FROM game.solo_question_plan WHERE run_id = ANY(${ok}::uuid[])`;
     const answers = await tx`DELETE FROM game.solo_answers WHERE run_id = ANY(${ok}::uuid[])`;
-    return { runs: ok.length, plan: plan.count, answers: answers.count };
+    // COMPACT (§9): an ended classic run keeps what its history, stats and personal bests read; the in-play parts of
+    // its engine state (current segment, per-level multipliers, a pending level clear) have no use once settled
+    const compacted = await tx`
+      UPDATE game.solo_runs SET engine_state = engine_state - ${ENDED_ENGINE_KEYS}::text[]
+      WHERE run_id = ANY(${ok}::uuid[]) AND mode = 'CLASSIC' AND engine_state ?| ${ENDED_ENGINE_KEYS}::text[]`;
+    return { runs: ok.length, plan: plan.count, answers: answers.count, compacted: compacted.count };
   });
 }
 
@@ -140,6 +151,7 @@ export async function purgeSoloRuns(
     runsPurged: 0,
     planRowsRemoved: 0,
     answerRowsRemoved: 0,
+    runsCompacted: 0,
     held: 0,
     waitingForAnalytics: 0,
     waitingForRefund: 0,
@@ -213,6 +225,7 @@ export async function purgeSoloRuns(
         out.runsPurged += r.runs;
         out.planRowsRemoved += r.plan;
         out.answerRowsRemoved += r.answers;
+        out.runsCompacted += r.compacted;
         out.busy += chunk.length - r.runs;
       } catch (e) {
         // a report or hold being written held the lock for over 2 s: these runs are looked at again next lap

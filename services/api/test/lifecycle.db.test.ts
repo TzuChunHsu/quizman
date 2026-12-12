@@ -331,6 +331,54 @@ describe('real runs keep their results after the purge', () => {
     ).toEqual(before.perQuestion);
   });
 
+  it('an ended classic run keeps what its history and stats read, without its in-play engine state', async () => {
+    const user = uid();
+    const tok = await token(h, user, { expInS: 30 * 86_400 });
+    const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+    const s = await call(h, 'POST', '/v1/solo/runs', {
+      token: tok,
+      body: { quoteId: q.body.data.quoteId },
+      idem: idemKey('c'),
+    });
+    let run = s.body.data.run;
+    for (let i = 0; i < 4; i++) run = await answer(tok, run, true);
+    const f = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('f'),
+    });
+    expect(f.status, JSON.stringify(f.body.error)).toBe(200);
+    const runId = run.runId as string;
+    const snapshot = async () => ({
+      dto: (await call(h, 'GET', `/v1/solo/runs/${runId}`, { token: tok })).body.data,
+      history: (await call(h, 'GET', '/v1/me/history?limit=20', { token: tok })).body.data,
+      stats: (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data,
+      bests: await h.admin`SELECT * FROM game.personal_bests WHERE user_id = ${user} ORDER BY kind`,
+    });
+    const keys = async () =>
+      Object.keys(
+        (
+          await h.admin<
+            { e: Record<string, unknown> }[]
+          >`SELECT engine_state AS e FROM game.solo_runs WHERE run_id = ${runId}`
+        )[0]!.e,
+      );
+    const before = await snapshot();
+    expect(await keys()).toEqual(expect.arrayContaining(['segment', 'levelMultTenths']));
+    h.clock.advance((PLAN_RETENTION_DAYS + 1) * DAY);
+    await purgeAll();
+    expect(await answerRows(runId)).toBe(0);
+    const left = await keys();
+    expect(left).not.toContain('segment');
+    expect(left).not.toContain('levelMultTenths');
+    expect(left).toEqual(expect.arrayContaining(['score', 'levelsCleared', 'questionsAnswered', 'correctAnswers']));
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('a replayed answer after stat_events is pruned does not count the run twice', async () => {
     const user = uid();
     const tok = await token(h, user, { expInS: 30 * 86_400 });
@@ -355,7 +403,7 @@ describe('real runs keep their results after the purge', () => {
       );
     const before = { stats: await stats(), xp: await xp() };
     // stat_events.applied_at is the database clock: age the rows instead of the test clock
-    await h.admin`UPDATE game.stat_events SET applied_at = applied_at - interval '40 days' WHERE user_id = ${user}`;
+    await h.admin`UPDATE game.stat_events SET applied_at = applied_at - interval '90 days' WHERE user_id = ${user}`;
     await pruneLifecycle(h.api, h.clock.now());
     expect((await h.admin`SELECT 1 FROM game.stat_events WHERE user_id = ${user}`).length).toBe(0);
     const again = await call(h, 'POST', `/v1/solo/runs/${run.runId}/answers`, { token: tok, body });

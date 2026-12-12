@@ -13,18 +13,37 @@ export const fileKey = (day: string, target: Target) => `daily/${day}/${target}.
 export const manifestKey = (day: string, target: Target) => `daily/${day}/${target}.manifest.json`;
 export const STATUS_KEY = 'status/latest.json';
 
+/** Monday (UTC) of the ISO week a day falls in, e.g. "2026-12-07" for "2026-12-11". */
+export const weekOf = (day: string) => {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  return dayKey(t - ((new Date(t).getUTCDay() + 6) % 7) * 86_400_000);
+};
+
 /**
- * Days to delete: keep the newest `keepDaily` days, and the first backup of each of the last `keepMonthly` months.
- * Nothing is deleted unless today's run succeeded (`todayOk`), so a run of failures never eats the last good backups.
+ * Days to delete: keep the newest `keepDaily` days, the first backup of each of the last `keepWeekly` ISO weeks and the
+ * first backup of each of the last `keepMonthly` months; everything older is deleted (backups are for disaster
+ * recovery only, never the financial record). Nothing is deleted unless today's run succeeded (`todayOk`), so a run
+ * of failures never eats the last good backups.
  */
-export function retentionPlan(days: string[], today: string, keepDaily: number, keepMonthly: number, todayOk: boolean) {
+export function retentionPlan(
+  days: string[],
+  today: string,
+  keepDaily: number,
+  keepMonthly: number,
+  todayOk: boolean,
+  keepWeekly = 0,
+) {
   if (!todayOk) return [];
   const sorted = [...new Set(days)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today).sort();
   const keep = new Set(sorted.slice(-Math.max(1, keepDaily)));
-  const firstOfMonth = new Map<string, string>();
-  for (const d of sorted) if (!firstOfMonth.has(d.slice(0, 7))) firstOfMonth.set(d.slice(0, 7), d);
-  const months = [...firstOfMonth.keys()].sort().slice(-Math.max(0, keepMonthly));
-  for (const m of months) keep.add(firstOfMonth.get(m)!);
+  const firstOf = (period: (d: string) => string, n: number) => {
+    const first = new Map<string, string>();
+    for (const d of sorted) if (!first.has(period(d))) first.set(period(d), d);
+    if (n <= 0) return;
+    for (const p of [...first.keys()].sort().slice(-n)) keep.add(first.get(p)!);
+  };
+  firstOf(weekOf, keepWeekly);
+  firstOf((d) => d.slice(0, 7), keepMonthly);
   return sorted.filter((d) => !keep.has(d));
 }
 
