@@ -6,8 +6,8 @@
   "boundaryZhTW": "美國 50 州；華盛頓特區、波多黎各等不算州。可寫「州」字或常見簡稱（加州、德州）。",
   "difficulty": "NORMAL",
   "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
+  "coverAssetId": "cs-cover-us-states",
+  "iconAssetId": "cs-icon-us-states",
   "profile": "default-v1",
   "closedSet": {
     "expectedTotal": 50,

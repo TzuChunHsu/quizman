@@ -6,8 +6,8 @@
   "boundaryZhTW": "現行 22 個直轄市、市、縣。新竹、嘉義有縣也有市，須寫完整名稱；已改制的舊縣名不算。",
   "difficulty": "EASY",
   "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
+  "coverAssetId": "cs-cover-taiwan-cities",
+  "iconAssetId": "cs-icon-taiwan-cities",
   "profile": "default-v1",
   "closedSet": {
     "expectedTotal": 22,

@@ -22,6 +22,27 @@ files.forEach((f, i) => {
 const r = validateCategoryBank(raw, policy);
 for (const i of r.issues) console.log(`${i.level === 'error' ? '✗' : '!'} ${i.category}: ${i.message}`);
 
+// art ids must name assets in art/manifest.json (null = not drawn yet; the app falls back to cs-cover-default)
+const manifest = JSON.parse(readFileSync(join(root, '../../art/manifest.json'), 'utf8')) as {
+  items: { id: string; type: string }[];
+};
+const artTypes = new Map(manifest.items.map((i) => [i.id, i.type]));
+let missingArt = 0;
+for (const x of r.results) {
+  if (!x.category) continue;
+  for (const [field, type] of [
+    ['coverAssetId', 'survival_category_cover'],
+    ['iconAssetId', 'survival_category_icon'],
+  ] as const) {
+    const id = x.category[field];
+    if (id === null) console.log(`! ${x.category.id}: ${field} not set yet`);
+    else if (artTypes.get(id) !== type) {
+      console.log(`✗ ${x.category.id}: ${field} "${id}" is not a ${type} in art/manifest.json`);
+      missingArt++;
+    }
+  }
+}
+
 let answers = 0;
 const counts: Record<string, number> = {};
 console.log('\ncategory                 zh-TW        diff   answers required capacity          max players');
@@ -35,7 +56,7 @@ for (const x of r.results) {
 }
 const misnamed = files.filter((f, i) => `${(raw[i] as { id?: string }).id}.json` !== f).length;
 console.log(`\n${r.results.length} categories, ${answers} accepted answers, ${JSON.stringify(counts)}`);
-console.log(`${r.errors + misnamed} errors, ${r.issues.length - r.errors} warnings`);
+console.log(`${r.errors + misnamed + missingArt} errors, ${r.issues.length - r.errors} warnings`);
 
 const at = process.argv.indexOf('--bundle');
 if (at > 0) {
@@ -49,4 +70,4 @@ if (at > 0) {
   writeFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), out), `${JSON.stringify(bundle, null, 2)}\n`);
   console.log(`bundle written: ${out} (bankHash ${bundle.bankHash.slice(0, 12)})`);
 }
-process.exit(r.errors + misnamed ? 1 : 0);
+process.exit(r.errors + misnamed + missingArt ? 1 : 0);
