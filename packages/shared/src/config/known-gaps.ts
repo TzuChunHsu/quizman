@@ -33,6 +33,11 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
     reason: 'First-character hints are not implemented; ranked must stay false unless the Owner approves (fairness).',
   },
   {
+    key: 'flags.categorySurvival',
+    issue: 'KI-CFG-13',
+    reason: 'Category Survival is not wired into rooms yet; the flag stays off until it is (Owner policy P4).',
+  },
+  {
     key: 'flags.customRedeem',
     issue: 'KI-CFG-11',
     reason: 'Intentionally unread: custom redemption codes are P1 and gated (AGENTS.md invariant 8).',

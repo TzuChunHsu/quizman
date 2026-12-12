@@ -133,6 +133,28 @@ export interface RoomState {
   revokedLocks?: Record<string, number>;
   /** ranked: lock ids of the expected players, from the matchmaker */
   expectedLocks?: Record<string, string>;
+  /** friend rooms with the shared entry (Owner policy P3): one player covers the whole room; absent = no entry */
+  entry?: RoomEntry;
+}
+
+/** Why a held shared entry is given back (sent to the API, which refunds the payer once). */
+export type EntryReleaseReason = 'CANCELLED' | 'PAYER_LEFT' | 'START_FAILED' | 'ROOM_EXPIRED';
+
+/**
+ * Shared entry for a friend room. OPEN: nobody covers it yet. CLAIMING: a player consented and the API reservation
+ * is in flight. HELD: the API took the payer's entry (economy.entry_spends keyed by reservationId). COMMITTED: the
+ * match started, so the charge stays. Leaving, cancelling or a failed start before COMMITTED releases it (refund).
+ */
+export interface RoomEntry {
+  required: boolean;
+  /** Topic Challenge entry cost when the room was created (display only; the API prices the quote) */
+  cost: number;
+  /** bumps each time a claim ends without a start, so a late reply can never match a newer claim */
+  round: number;
+  status: 'OPEN' | 'CLAIMING' | 'HELD' | 'COMMITTED';
+  payerId: string | null;
+  reservationId: string | null;
+  quoteId: string | null;
 }
 
 export type Outbound =
@@ -158,7 +180,9 @@ export type Effect =
   | { kind: 'SETTLE'; matchId: string }
   | { kind: 'ROOM_STATUS'; status: 'OPEN' | 'PLAYING' | 'CLOSED' }
   | { kind: 'LOCKS'; changes: LockChange[] }
-  | { kind: 'CLOSE_SOCKET'; userId: string; reason: string };
+  | { kind: 'CLOSE_SOCKET'; userId: string; reason: string }
+  | { kind: 'ENTRY_RESERVE'; userId: string; quoteId: string; reservationId: string }
+  | { kind: 'ENTRY_RELEASE'; userId: string; reservationId: string; reason: EntryReleaseReason };
 
 export interface Step {
   state: RoomState;
@@ -192,6 +216,19 @@ function lockChange(s: RoomState, userId: string, to: LockTarget, reason: string
 }
 
 const lockEffects = (changes: LockChange[]): Effect[] => (changes.length ? [{ kind: 'LOCKS', changes }] : []);
+
+/** Gives a claimed or held shared entry back (the API refunds it once, or answers NOT_CHARGED) and reopens it. */
+function releaseEntry(s: RoomState, reason: EntryReleaseReason): Effect[] {
+  const e = s.entry;
+  if (!e || (e.status !== 'CLAIMING' && e.status !== 'HELD') || !e.payerId || !e.reservationId) return [];
+  const effect: Effect = { kind: 'ENTRY_RELEASE', userId: e.payerId, reservationId: e.reservationId, reason };
+  e.status = 'OPEN';
+  e.payerId = null;
+  e.reservationId = null;
+  e.quoteId = null;
+  e.round++;
+  return [effect];
+}
 
 function revoke(s: RoomState, userId: string, now: number, lockId = s.players[userId]?.lockId) {
   if (lockId) {
@@ -257,6 +294,19 @@ export function createRoomState(p: {
     endStatus: null,
     revokedAt: {},
     expectedLocks: p.expectedLocks ?? {},
+    ...(p.kind === 'ROOM' && p.cfg.flags.roomSharedEntry
+      ? {
+          entry: {
+            required: true,
+            cost: p.cfg.credits.entryCost.TOPIC,
+            round: 0,
+            status: 'OPEN' as const,
+            payerId: null,
+            reservationId: null,
+            quoteId: null,
+          },
+        }
+      : {}),
   };
 }
 
@@ -297,6 +347,9 @@ export function lobbyView(s: RoomState) {
       .filter((p) => !p.left)
       .map((p) => ({ userId: p.userId, nickname: p.nickname, ready: p.ready, connected: p.connected, total: p.total })),
     lobbyExpiresAt: s.lobbyExpiresAt,
+    ...(s.entry?.required
+      ? { entry: { required: true, cost: s.entry.cost, status: s.entry.status, payerId: s.entry.payerId } }
+      : {}),
   };
 }
 
@@ -465,6 +518,54 @@ export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
   return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
 }
 
+/**
+ * A player consents to cover the whole room's entry (Owner policy P3). The DO generated reservationId; the API takes
+ * the entry against the player's quote and answers with entryReserved or entryRejected. Never claimed for anyone.
+ */
+export function claimEntry(s0: RoomState, userId: string, quoteId: string, reservationId: string): Step {
+  const s = structuredClone(s0);
+  const e = s.entry;
+  if (!e?.required) throw new RoomError('INVALID_STATE', 'this room has no shared entry');
+  if (s.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'not in lobby');
+  const p = s.players[userId];
+  if (!p || p.left) throw new RoomError('FORBIDDEN', 'not in room');
+  if (e.status !== 'OPEN') throw new RoomError('CONFLICT', 'the room entry is already covered');
+  e.status = 'CLAIMING';
+  e.payerId = userId;
+  e.quoteId = quoteId;
+  e.reservationId = reservationId;
+  return step(
+    s,
+    [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }],
+    [{ kind: 'ENTRY_RESERVE', userId, quoteId, reservationId }],
+  );
+}
+
+/** The API took the payer's entry. A late answer for a claim that already ended changes nothing (it was released). */
+export function entryReserved(s0: RoomState, reservationId: string): Step {
+  if (s0.entry?.status !== 'CLAIMING' || s0.entry.reservationId !== reservationId) return step(s0);
+  const s = structuredClone(s0);
+  s.entry!.status = 'HELD';
+  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
+}
+
+/** The API refused the reservation (nothing was charged): the entry is open again and the claimant is told why. */
+export function entryRejected(s0: RoomState, reservationId: string, code: string, message: string): Step {
+  if (s0.entry?.status !== 'CLAIMING' || s0.entry.reservationId !== reservationId) return step(s0);
+  const s = structuredClone(s0);
+  const e = s.entry!;
+  const payer = e.payerId!;
+  e.status = 'OPEN';
+  e.payerId = null;
+  e.quoteId = null;
+  e.reservationId = null;
+  e.round++;
+  return step(s, [
+    { to: payer, type: 'ERROR', payload: { code, message } },
+    { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
+  ]);
+}
+
 /** Host starts: needs ≥ minPlayers connected and everyone ready. The plan is requested from the API (signed). */
 export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: string, now = Date.now()): Step {
   const s = structuredClone(s0);
@@ -475,6 +576,8 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
     throw new RoomError('INVALID_STATE', `need at least ${cfg.room.minPlayers} players`);
   if (present.some((p) => !p.ready && p.userId !== s.hostId))
     throw new RoomError('INVALID_STATE', 'everyone must be ready');
+  if (s.entry?.required && s.entry.status !== 'HELD')
+    throw new RoomError('ENTRY_REQUIRED', 'one player must cover the room entry first');
   // players who are not present when the match starts are removed from it (their lobby lock ends)
   const removed: LockChange[] = [];
   for (const p of Object.values(s.players))
@@ -502,6 +605,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
   s.plan = plan;
   s.rules = effectiveRules(cfg, s);
+  if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';
   s.phaseEndsAt = now + cfg.room.countdownMs;
   const active = Object.values(s.players).filter((p) => !p.left);
@@ -547,16 +651,17 @@ export function planFailed(s0: RoomState, reason: string, now: number): Step {
     return endMatch(s, 'NO_CONTEST', now, [
       { to: 'all', type: 'ERROR', payload: { code: 'POOL_UNAVAILABLE', message: reason } },
     ]);
-  // rooms return to the lobby so the host can change settings
+  // rooms return to the lobby so the host can change settings; the shared entry is refunded (a new claim is needed)
   s.phase = 'LOBBY';
   s.matchId = null;
+  const released = releaseEntry(s, 'START_FAILED');
   return step(
     s,
     [
       { to: 'all', type: 'ERROR', payload: { code: 'POOL_UNAVAILABLE', message: reason } },
       { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
     ],
-    [{ kind: 'ROOM_STATUS', status: 'OPEN' }],
+    [{ kind: 'ROOM_STATUS', status: 'OPEN' }, ...released],
   );
 }
 
@@ -754,8 +859,9 @@ export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: numbe
   revoke(s, userId, now, lockId ?? p.lockId);
   const out: Outbound[] = [];
   if (s.phase === 'LOBBY') {
-    // leaving before the match starts ends the lock now
+    // leaving before the match starts ends the lock now; a payer leaving gets the shared entry back
     const effects = lockEffects([lockChange(s, userId, 'CANCELLED', 'left before start')]);
+    if (s.entry?.payerId === userId) effects.push(...releaseEntry(s, 'PAYER_LEFT'));
     if (s.hostId === userId) s.hostId = Object.values(s.players).find((x) => !x.left)?.userId ?? null;
     if (!s.hostId) return endRoom(s, effects, now);
     out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
@@ -809,9 +915,10 @@ function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   return step(s, out);
 }
 
-function endRoom(s: RoomState, effects: Effect[], now: number): Step {
+function endRoom(s: RoomState, effects: Effect[], now: number, reason: EntryReleaseReason = 'CANCELLED'): Step {
   s.phase = 'FINISHED';
   s.endStatus = null;
+  const released = releaseEntry(s, reason);
   const remaining: LockChange[] = [];
   for (const p of Object.values(s.players))
     if (!p.left) {
@@ -822,7 +929,7 @@ function endRoom(s: RoomState, effects: Effect[], now: number): Step {
   return step(
     s,
     [{ to: 'all', type: 'ROOM_CLOSED', payload: { reason: 'empty' } }],
-    [...effects, ...lockEffects(remaining), { kind: 'ROOM_STATUS', status: 'CLOSED' }],
+    [...effects, ...lockEffects(remaining), { kind: 'ROOM_STATUS', status: 'CLOSED' }, ...released],
   );
 }
 
@@ -849,6 +956,7 @@ function endMatch(
   // locks first: the room flushes them before it sends the settlement, which completes them (COMPLETED)
   const effects: Effect[] = [...lockEffects(changes), { kind: 'ROOM_STATUS', status: 'CLOSED' }];
   if (settles) effects.push({ kind: 'SETTLE', matchId: s.matchId! });
+  else effects.push(...releaseEntry(s, 'START_FAILED')); // the match never started: the shared entry is refunded
   return step(s, out, effects);
 }
 
@@ -877,6 +985,7 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
   let s = structuredClone(s0);
   const out: Outbound[] = [];
   const changes: LockChange[] = [];
+  const released: Effect[] = [];
   // reconnect grace
   for (const p of Object.values(s.players)) {
     if (!p.connected && !p.left && p.disconnectedAt !== null && now - p.disconnectedAt >= cfg.room.reconnectGraceMs) {
@@ -884,6 +993,7 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
         p.left = true;
         revoke(s, p.userId, now);
         changes.push(lockChange(s, p.userId, 'CANCELLED', 'lobby disconnect timeout'));
+        if (s.entry?.payerId === p.userId) released.push(...releaseEntry(s, 'PAYER_LEFT'));
         if (s.hostId === p.userId && now - p.disconnectedAt >= cfg.room.hostTransferMs) {
           s.hostId = Object.values(s.players).find((x) => !x.left && x.connected)?.userId ?? null;
         }
@@ -893,10 +1003,10 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
       }
     }
   }
-  const effects: Effect[] = lockEffects(changes);
+  const effects: Effect[] = [...lockEffects(changes), ...released];
   if (s.phase === 'LOBBY') {
     if (!s.hostId || now >= s.lobbyExpiresAt || Object.values(s.players).every((p) => p.left)) {
-      const r = endRoom(s, effects, now);
+      const r = endRoom(s, effects, now, now >= s.lobbyExpiresAt ? 'ROOM_EXPIRED' : 'CANCELLED');
       return { ...r, out: [...out, ...r.out] };
     }
     if (effects.length) out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
