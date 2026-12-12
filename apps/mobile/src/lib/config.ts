@@ -13,6 +13,9 @@ export const APP_CONFIG = {
   ),
   revenuecatAppleKey: String(process.env.EXPO_PUBLIC_RC_APPLE_KEY ?? extra.revenuecatAppleKey ?? ''),
   revenuecatGoogleKey: String(process.env.EXPO_PUBLIC_RC_GOOGLE_KEY ?? extra.revenuecatGoogleKey ?? ''),
+  /** Owner-provided legal pages (https); no row is shown in Settings while unset */
+  privacyUrl: String(process.env.EXPO_PUBLIC_PRIVACY_URL ?? extra.privacyUrl ?? ''),
+  termsUrl: String(process.env.EXPO_PUBLIC_TERMS_URL ?? extra.termsUrl ?? ''),
   localLogin: __DEV__ && process.env.EXPO_PUBLIC_LOCAL_LOGIN === '1',
   protocol: Number(extra.protocol ?? 1),
   appVersion: Constants.expoConfig?.version ?? '0.0.0',

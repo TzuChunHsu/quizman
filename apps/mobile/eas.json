@@ -13,7 +13,8 @@
     },
     "production": {
       "distribution": "store",
-      "environment": "production"
+      "environment": "production",
+      "autoIncrement": true
     }
   }
 }
