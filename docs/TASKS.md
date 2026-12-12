@@ -164,6 +164,23 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T09-05 | Owner/External | Runbooks and on-call                                                               |
 | T09-06 | Not started    | P1 roadmap                                                                         |
 
+## DBL — Database lifecycle and data minimisation (Owner decision 2026-12-12)
+
+Branch `claude/db-lifecycle-dbl`. Principles: data minimisation, single source of truth, bounded growth; no player
+results, achievements, best scores, finance or entitlements lost. Inventory: [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md).
+
+| ID     | Status         | Notes                                                                                                                            |
+| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| DBL-01 | Built          | Inventory of every table and other data store, 20 fields each, with a decision class; `docs/database_inventory.csv`              |
+| DBL-02 | Built          | `solo_question_plan` kept only while needed (7 days after settlement, holds), slim rows; migration 0029, ADR 0022                |
+| DBL-03 | Owner/External | Decide: `solo_answers` lifecycle and the R2 answer archive under the new principles (inventory §4)                               |
+| DBL-04 | Not started    | `match_plans` (answer keys in jsonb) deleted 7 days after settlement, same holds as DBL-02 — needs Owner sign-off                |
+| DBL-05 | Not started    | `stat_events` 30 days; expired unused quotes 7 days; closed `rooms` 30 days; old `daily_counters` 7 days — needs Owner sign-off  |
+| DBL-06 | Not started    | `projection_outbox` delete after the CMS reader confirms its cursor; coordinate with the CMS runtime work                        |
+| DBL-07 | Not started    | `activity_lock_events` 90 days (needs a migration that lets the scheduler delete despite the append-only trigger)                |
+| DBL-08 | Not started    | Directus `directus_activity` / `directus_revisions` / access reports retention — CMS runtime work, confirm against Directus docs |
+| DBL-09 | Owner/External | Decide: `analytics.topic_answers` per-question detail for 180 days, then daily per-question aggregates only                      |
+
 ## Plan IDs from §14.2, §17, §18 and §19.8 not listed above
 
 Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md).

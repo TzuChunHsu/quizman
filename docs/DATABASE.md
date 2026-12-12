@@ -53,6 +53,10 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   DELETE for the API role) from migration 0028.
 - **game** (migration 0028): `leaderboard_rank_snapshots` and `leaderboard_rank_samples` (every 100th place of a board,
   rebuilt at most every 4–5 minutes for boards someone asked a deep rank of; the top 1,000 are always counted live).
+- **ops** (migration 0029, [ADR 0022](adr/0022-bounded-solo-plan-lifecycle.md)): `data_holds` (a hold on one solo run
+  or on every run of a user, added and released by the Owner in the SQL editor; read-only for the API role). From 0029
+  `solo_answers` references `solo_runs` instead of the plan row, and new `solo_question_plan` rows no longer copy
+  `question_id`, `difficulty`, `category` or a `nonce`; reads take them from the immutable content version.
 - **analytics** (migration 0023, see [ANALYTICS_METRICS.md](ANALYTICS_METRICS.md)): `topic_runs` (one fact per ended
   topic run, Asia/Taipei `day`), `topic_answers` (one per opened question), `topic_daily` (rollup without synthetic
   and excluded runs), `exclusions` (test, cheating and voided accounts or runs; revoked, never deleted) and
@@ -69,10 +73,12 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
 ## Retention and deletion
 
 Account deletion: soft delete → `account_deletion_jobs` → profile anonymised, projection TOMBSTONE sent to the CMS;
-ledger and purchase rows stay (de-identified) for reconciliation. Ephemeral rows (idempotency keys, rate limits,
-expired quotes) are pruned by the cron job. Retention periods approved by the Owner on 2026-12-11 (question exposures
-30 days, answer detail archived to private R2 after 180 days, typed answer text 30 days) are in
-[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md).
+ledger and purchase rows stay (de-identified) for reconciliation. Ephemeral rows (idempotency keys, rate limits)
+are pruned by the cron job; expired quotes are not pruned yet (DBL-05). Retention periods approved by the Owner on
+2026-12-11 (question exposures 30 days, answer detail archived to private R2 after 180 days, typed answer text 30
+days) and on 2026-12-12 (solo question plans 7 days after settlement, unless held) are in
+[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md). Every table, its readers, writers, size and decision class is in
+[DATABASE_INVENTORY.md](DATABASE_INVENTORY.md).
 
 ## Backups
 

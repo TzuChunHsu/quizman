@@ -1,8 +1,8 @@
 # 資料保存期限政策
 
-最後更新：2026-12-12。
+最後更新：2026-12-12（加入 0029 單人題目計畫）。
 
-本文件列出每張會隨玩家數成長的資料表：保存多久、誰會讀它、怎麼清理或封存。Owner 在 2026-12-11 核准了三項變更（下文「已實作」），程式從 commit `c8d1ed7` 起，資料表在 migration 0028。其餘項目維持原狀，列在最後一節當作提案，沒有改程式。
+本文件列出每張會隨玩家數成長的資料表：保存多久、誰會讀它、怎麼清理或封存。Owner 在 2026-12-11 核准了三項變更（下文「已實作」，migration 0028），2026-12-12 決定單人題目計畫只在需要時保存（下文第 4 項，migration 0029，[ADR 0022](adr/0022-bounded-solo-plan-lifecycle.md)）。其餘項目維持原狀，列在最後一節當作提案，沒有改程式。所有資料表與其他資料（Directus、R2、備份等）的完整清冊在 [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md)。
 
 ## 不得刪除的資料
 
@@ -17,7 +17,7 @@
 
 刪除帳號仍走既有的 `ops.account_deletion_jobs` 流程，不受本文件影響。
 
-## 已實作（Owner 核准 2026-12-11）
+## 已實作（Owner 核准 2026-12-11、2026-12-12）
 
 ### 1. 出題紀錄 `game.question_exposures`：90 天 → 30 天
 
@@ -44,6 +44,57 @@
 ### 3. 限流計數分成持久與 UNLOGGED 兩張表
 
 不改保存期限，只改儲存方式。短期 API 限流計數放在 UNLOGGED 的 `ops.rate_limits_ephemeral`，每分鐘清掉超過 1 小時的列。下一節列出受影響的限流。
+
+### 4. 單人題目計畫 `game.solo_question_plan`：結算或取消後 7 天刪除，不封存（Owner 決定 2026-12-12）
+
+- **保存期間**：遊戲進行中、斷線重連、尚未結算、主題局尚未完成分析投影，以及結算或取消後 7 天（一般除錯與客服）。之後直接刪除，**不封存到 R2**。
+- **延長保存**：以下任一情況會保留，直到情況結束：
+  - `ops.data_holds` 有一筆未解除的保留標記，指向這一局或這位玩家；
+  - 90 天內有一筆狀態是 OPEN 或 TRIAGED 的檢舉，`context_id` 是這一局；
+  - 這位玩家 90 天內的客服單，`context_ids` 裡有這一局。
+- **不受影響**：每局結果、分數、星數、結算明細（`solo_runs`）、作答明細（`solo_answers`）、統計、最高分、成就、獎勵與分析事實。測試逐筆比對清理前後相同。
+- **精簡欄位**：0029 起新寫入的列不再複製 `question_id`、`difficulty`、`category`，也不再寫沒有人讀的 `nonce`；讀取時從不可變的題目版本表取得（0009 禁止修改與刪除），不會因內容更新而改變舊題目的判定。`fact_family_id` 仍寫入，因為「同一局不重複事實家族」的唯一鍵需要它。
+- **做法**：`services/api/src/jobs/plan-lifecycle.ts` 的 `purgeSoloPlans`，每分鐘的排程步驟。依 run_id 順序每頁 1,000 局，每分鐘最多 10 頁、6 秒，每次最多走完一圈；每句刪除最多 5,000 列。0029 套用前這一步不做任何事。
+- **測試**：`services/api/test/plan-lifecycle.db.test.ts`（9 項）。
+
+#### 新增與解除保留標記（Owner 在 Supabase SQL 編輯器執行）
+
+API 只能讀保留標記，不能新增、修改或刪除。
+
+```sql
+-- 保留一局（case_ref 填檢舉或客服單號，可留空）
+INSERT INTO ops.data_holds (subject_type, subject_id, reason, case_ref, created_by)
+VALUES ('SOLO_RUN', '<run_id>', '玩家申訴第 3 題判定', '<案件編號>', 'owner');
+
+-- 保留某位玩家的所有局
+INSERT INTO ops.data_holds (subject_type, subject_id, reason, case_ref, created_by)
+VALUES ('USER', '<user_id>', '安全調查', '<案件編號>', 'owner');
+
+-- 解除（下一圈清理會刪除已過 7 天的題目計畫）
+UPDATE ops.data_holds SET released_at = now(), released_by = 'owner'
+WHERE hold_id = '<hold_id>' AND released_at IS NULL;
+
+-- 目前有效的保留
+SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
+```
+
+#### 本機量測（負載測試資料，23,080 列題目計畫；不是正式環境）
+
+指令：`PLAN_BENCH_URL=postgres://…127.0.0.1…/<副本> pnpm --filter @ka/api bench:plans`（只接受本機資料庫）。
+
+| 項目                       | 舊格式（複製欄位） | 新格式（0029 起） | 差異 |
+| -------------------------- | ------------------ | ----------------- | ---- |
+| 每列平均（pg_column_size） | 211 位元組         | 148 位元組        | −30% |
+| 每列含索引（VACUUM 後）    | 340 位元組         | 273 位元組        | −20% |
+| 寫入 WAL（每列）           | 468 位元組         | 402 位元組        | −14% |
+| 寫入 23,080 列耗時         | 104 ms             | 73 ms             |      |
+
+一次完整清理（時間設在最後一次結算後 8 天，主題局先完成分析投影）：
+
+- 刪除 7,735 列（739 局，全部符合條件的局），耗時 62 ms，2 次呼叫（第二次確認沒有剩下的）。
+- WAL 5.1 MB，每刪一列約 659 位元組（清理前做了 CHECKPOINT，包含每頁第一次修改的完整頁面寫入）。
+- 剩下 15,345 列，全部屬於 1,450 局尚未結束的局（負載測試中途停止的局；`sweepRuns` 取消後 7 天會被清掉）。
+- 一般 VACUUM 不會把空間還給作業系統，但會讓之後的寫入重複使用，所以資料表大小停在「進行中＋7 天內結束的局」的量，不再隨累計局數成長。
 
 ## 限流：哪些是 UNLOGGED，哪些保持持久化
 
@@ -84,7 +135,7 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 | ------------------------------- | ------------------------- | ------------------------------------------------ | -------------------- |
 | `game.question_exposures`       | 每題 1 列                 | 30 天（出題還會讀的列最多 90 天）                | 已實作               |
 | `game.solo_answers`             | 每題 1 列                 | 180 天後封存到私有 R2 再刪；打字原文 30 天後清空 | 已實作               |
-| `game.solo_question_plan`       | 每局建立時寫入整局題目    | 永久                                             | 不變（提案 1）       |
+| `game.solo_question_plan`       | 每局建立時寫入整局題目    | 結算或取消後 7 天；有保留時延長；不封存          | 本 PR（0029）        |
 | `game.solo_runs`                | 每局 1 列                 | 永久（玩家紀錄）                                 | 不變                 |
 | `analytics.*`                   | 每題或每局 1 列           | 永久（Owner 要求保留長期統計）                   | 不變                 |
 | `game.stat_events`              | 每次結算每位玩家 1 列     | 永久                                             | 不變（提案 2）       |
@@ -103,13 +154,18 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 
 ## 尚未核准的提案（沒有改程式）
 
-依 `docs/CAPACITY_AND_COST_MODEL.md` §6，核准範圍內的變更讓 12 個月時的資料庫大小約少一成。剩下的成長主要來自第 1 項：
+以下仍是提案（Task ID 見 `docs/TASKS.md` 的 DBL 群組），每項都需要 Owner 同意才會改程式：
 
-1. **`game.solo_question_plan`**：每局整份題目計畫永久保留，約佔永久成長的一半（每題約 480 位元組）。局結束後只供除錯，結果已在 `solo_answers` 與 `solo_runs`。提案：結束超過 30 天即刪除，或併入作答封存。
+1. ~~`game.solo_question_plan`~~：Owner 2026-12-12 決定，已實作（上文第 4 項）。
 2. **`game.stat_events`**：30 天後刪除（結算重送的時間窗遠小於 30 天）。
 3. **過期報價**：刪除過期超過 7 天且沒有被扣額度、兌換或訂單參照的報價。
 4. **`ops.projection_outbox`**：先記錄讀取端已讀到哪裡，再刪除更舊且超過 14 天的列。
 5. **`game.activity_lock_events`**：90 天。
+6. **`game.match_plans`**：對戰題目計畫（含答案鍵）在結算後 7 天刪除，沿用第 4 項的保留標記（DBL-04）。
+7. **`game.rooms`**：關閉超過 30 天的房間刪除（目前只改狀態，會無限成長）（DBL-05）。
+8. **`economy.daily_counters`**：7 天前的每日計數刪除（DBL-05）。
+9. **`game.solo_answers` 與 R2 作答封存**：題目計畫刪除後，作答明細只剩局與題號，已無法對應題目版本；題目層級的長期資料在 `analytics.topic_answers`。依新原則「不將無價值資料搬到 R2 後永久保存」，需要 Owner 決定：維持 180 天封存、封存檔設定期限，或改成與題目計畫一致後直接刪除（DBL-03）。
+10. **`analytics.topic_answers`**：逐題明細保留 180 天，之後只保留每題每日聚合（DBL-09；先前決定為永久保留）。
 
 ## 分區（partitioning）
 

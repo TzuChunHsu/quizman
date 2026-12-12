@@ -10,7 +10,9 @@ PostgreSQL) and `infra/directus/extensions/ka-publish/src/analytics.test.js`.
 
 Only server records that the game already keeps to settle a run are used: `game.solo_runs`,
 `game.solo_question_plan`, `game.solo_answers`, `economy.entry_spends`, `game.topic_rewards`, `game.topic_progress`
-and `game.reports`. The app sends no tracking events and there is no third-party analytics SDK, so there is nothing
+and `game.reports`. A run's plan is deleted 7 days after settlement (ADR 0022), and only once a topic run has its
+`topic_runs` fact, so the projection always sees it; the daily reconcile keeps the facts of every run that still
+exists and only adds what is missing. The app sends no tracking events and there is no third-party analytics SDK, so there is nothing
 new to consent to. The analytics tables hold user ids only (no nickname, e-mail or address), live in their own
 `analytics` schema with RLS forced, and are readable only by the API role. Directus never reads them directly; it
 calls the HMAC-signed `/internal/analytics/*` routes with the publish secret, like every other CMS call
