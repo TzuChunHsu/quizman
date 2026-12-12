@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySetup, fieldBody, planSetup, serviceRunner, STAFF_FIELD } from './setup.js';
+import { applySetup, fieldBody, planSetup, readSeedIds, serviceRunner, STAFF_FIELD } from './setup.js';
 
 const read = (n) => JSON.parse(readFileSync(new URL(`../../../schema/${n}`, import.meta.url), 'utf8'));
 const collections = read('collections.json');
@@ -137,4 +137,55 @@ test('the hook runner calls Directus services and creates panels on the new dash
   ]);
   assert.equal(lines.at(-1), '+ dashboard D (2 panels)');
   await assert.rejects(serviceRunner(services, getSchema)({ op: 'dropEverything' }), /unknown setup step/);
+});
+
+const seeds = read('seed-items.json');
+
+test('seed rows: the pack-only frame is created once, as a draft, and never touched again', async () => {
+  const ops = planSetup({ collections, dashboards, seeds }, empty);
+  const seed = ops.filter((o) => o.op === 'createItem');
+  assert.equal(seed.length, 1);
+  assert.equal(seed[0].collection, 'ka_shop_items');
+  assert.equal(seed[0].body.id, 'frame-geo-neon-corgi');
+  assert.equal(seed[0].body.status, 'draft');
+  // the catalogue requires a price for a non-default item; the ended window keeps it out of sale
+  assert.ok(seed[0].body.price > 0 && seed[0].body.currency);
+  assert.ok(new Date(seed[0].body.available_to).getTime() < Date.parse('2026-12-01'));
+  // items come after the collections they live in, and the staff field stays last
+  assert.ok(ops.findIndex((o) => o.op === 'createItem') > ops.map((o) => o.op).lastIndexOf('createCollection'));
+  assert.deepEqual(ops.at(-1), { op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
+  const present = { ...fullyApplied(), items: { ka_shop_items: ['frame-geo-neon-corgi'] } };
+  assert.deepEqual(planSetup({ collections, dashboards, seeds }, present), []);
+  // an editor deleting it later gets it back as a draft, nothing else changes
+  assert.deepEqual(
+    planSetup({ collections, dashboards, seeds }, { ...fullyApplied(), items: { ka_shop_items: [] } }).map((o) => o.op),
+    ['createItem'],
+  );
+});
+
+test('readSeedIds asks only collections that exist', async () => {
+  const asked = [];
+  const ids = await readSeedIds(seeds, ['ka_shop_items'], async (c, want) => {
+    asked.push([c, want]);
+    return [{ id: 'frame-geo-neon-corgi' }];
+  });
+  assert.deepEqual(ids, { ka_shop_items: ['frame-geo-neon-corgi'] });
+  assert.deepEqual(asked, [['ka_shop_items', ['frame-geo-neon-corgi']]]);
+  assert.deepEqual(await readSeedIds(seeds, [], async () => assert.fail('not called')), { ka_shop_items: [] });
+});
+
+test('serviceRunner creates a seed row through ItemsService', async () => {
+  const made = [];
+  class ItemsService {
+    constructor(collection) {
+      this.collection = collection;
+    }
+    async createOne(body) {
+      made.push([this.collection, body.id]);
+      return body.id;
+    }
+  }
+  const run = serviceRunner({ ItemsService }, async () => ({}));
+  await run({ op: 'createItem', collection: 'ka_shop_items', body: { id: 'x' } });
+  assert.deepEqual(made, [['ka_shop_items', 'x']]);
 });

@@ -39,8 +39,10 @@ export async function listShop(sql: Sql, releaseId: string, userId: string | nul
         ),
       )
     : new Set<string>();
+  // an item the player owns stays listed after its sale window (a limited item, or a starter-pack extra that is never
+  // for sale); quote() still refuses anything outside its window
   return items
-    .filter((i) => i.is_default || available(i, now))
+    .filter((i) => i.is_default || owned.has(i.item_id) || available(i, now))
     .map((i) => ({
       itemId: i.item_id,
       type: i.item_type,
