@@ -6,8 +6,8 @@
   "boundaryZhTW": "週期表上已命名的 118 個元素，以中文名稱或元素符號作答；不含化合物與合金。113 號以後元素的中文用字需審核（部分罕用字可能無法輸入）。",
   "difficulty": "HARD",
   "ageRating": "ALL",
-  "coverAssetId": null,
-  "iconAssetId": null,
+  "coverAssetId": "cs-cover-chemical-elements",
+  "iconAssetId": "cs-icon-chemical-elements",
   "profile": "default-v1",
   "closedSet": {
     "expectedTotal": 118,
