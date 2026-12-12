@@ -42,21 +42,21 @@ The output folder is `art/output`, not `art/dist`, because the root `.gitignore`
 
 ## Specs per family
 
-| Family             | Master     | Variants                                                   | Format          | Notes                                                                                     |
-| ------------------ | ---------- | ---------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------- |
-| Avatar             | 1024×1024  | full 1024, thumb 256, icon 96                              | WebP            | Square, own background, circle-safe within r=480                                          |
-| Frame              | 1024×1024  | full, thumb 256, icon 96                                   | WebP with alpha | Clear centre; `hole_radius_ratio` 0.39 (400/1024)                                         |
-| Nameplate          | 1200×240   | full, three slices (left 280, middle 8 px tile, right 160) | PNG             | Middle is uniform along x; nickname starts at x=300 as live text; `name_colour` per plate |
-| Title              | 128 emblem | icon 128, icon_small 48, chip preview                      | PNG             | The title text is live text in the app; only the emblem is art                            |
-| Emote              | 512×512    | full 512, thumb 128                                        | PNG with alpha  | Readable at 64 px; pack cover 512 + 256                                                   |
-| Profile background | 1080×1920  | full, thumb 270×480                                        | WebP            | Safe area x 100–980, y 200–1720                                                           |
-| Battle background  | 1080×1920  | full, thumb 270×480                                        | WebP            | Same safe area; quiet, darker band y 520–1400 behind the question card                    |
-| VS banner          | 1200×480   | full, thumb 400×160                                        | WebP            | Avatar slots (210, 240, r150) and (990, 240, r150)                                        |
-| Answer effect      | 256 frames | sprite 4×3, static                                         | WebP with alpha | 12 frames at 30 fps = 400 ms; static frame for Reduce Motion                              |
-| Victory animation  | 384 frames | sprite 4×4, static                                         | WebP with alpha | 16 frames at 12 fps ≈ 1.3 s, skippable; static frame for Reduce Motion                    |
-| Bundle             | 1024×1024  | full, thumb 256                                            | WebP            | Composed from the real item art it contains                                               |
-| Topic cover        | 1280×720   | cover, thumb 480×270                                       | WebP            | 16:9, textless so titles stay live text; `alt_en` for alt text                            |
-| Category cover     | 1280×720   | cover, thumb 480×270, icon 256 PNG                         | WebP            | Shared garden-gate motif; textless so the category list can change in the CMS             |
+| Family                | Master         | Variants                                                   | Format          | Notes                                                                                     |
+| --------------------- | -------------- | ---------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------- |
+| Avatar                | 1024×1024      | full 1024, thumb 256, icon 96                              | WebP            | Square, own background, circle-safe within r=480                                          |
+| Frame                 | 1024×1024      | full, thumb 256, icon 96                                   | WebP with alpha | Clear centre; `hole_radius_ratio` 0.39 (400/1024)                                         |
+| Nameplate             | 1200×240       | full, three slices (left 280, middle 8 px tile, right 160) | PNG             | Middle is uniform along x; nickname starts at x=300 as live text; `name_colour` per plate |
+| Title                 | 128 emblem     | icon 128, icon_small 48, chip preview                      | PNG             | The title text is live text in the app; only the emblem is art                            |
+| Emote                 | 512×512        | full 512, thumb 128                                        | PNG with alpha  | Readable at 64 px; pack cover 512 + 256                                                   |
+| Profile background    | 1080×1920      | full, thumb 270×480                                        | WebP            | Safe area x 100–980, y 200–1720                                                           |
+| Battle background     | 1080×1920      | full, thumb 270×480                                        | WebP            | Same safe area; quiet, darker band y 520–1400 behind the question card                    |
+| VS banner             | 1200×480       | full, thumb 400×160                                        | WebP            | Avatar slots (210, 240, r150) and (990, 240, r150)                                        |
+| Answer effect         | 256 frames     | sprite 4×3, static                                         | WebP with alpha | 12 frames at 30 fps = 400 ms; static frame for Reduce Motion                              |
+| Victory animation     | 384 frames     | sprite 4×4, static                                         | WebP with alpha | 16 frames at 12 fps ≈ 1.3 s, skippable; static frame for Reduce Motion                    |
+| Bundle                | 1024×1024      | full, thumb 256                                            | WebP            | Composed from the real item art it contains                                               |
+| Topic cover           | 1280×720       | cover, thumb 480×270                                       | WebP            | 16:9, textless so titles stay live text; `alt_en` for alt text                            |
+| Category cover / icon | 1280×720 / 256 | cover, thumb 480×270; icon 256 and 64                      | WebP / PNG      | Shared garden-gate motif; textless so the category list can change in the CMS             |
 
 Motion stays gentle: no strobe, no full-screen shake, a dozen small particles at most, everything fades out.
 
@@ -68,11 +68,11 @@ Motion stays gentle: no strobe, no full-screen shake, a dozen small particles at
   the shop, profile and match screens paint without the network.
 - `cdn`: full-size art, sprite sheets, covers and backgrounds (about 4.7 MB). Upload to R2 under the file's sha256
   (`<sha256>.<ext>`, the existing `ka_media` pattern) and serve with `Cache-Control: public, max-age=31536000,
-  immutable`. A new version gets a new hash, so no cache purge is needed.
+immutable`. A new version gets a new hash, so no cache purge is needed.
 - `docs_only`: nameplate and title chip previews for review.
 
 Each item has a `fallback`: the item the app shows when a file fails to load (for example
-`avatar-corgi-classic`, or `survival-mode-entry` for a missing category cover). `null` means show nothing extra.
+`avatar-corgi-classic`, or `cs-cover-default` for a missing category cover). `null` means show nothing extra.
 
 ## What the integration task needs to wire in
 
@@ -92,25 +92,26 @@ Each item has a `fallback`: the item the app shows when a file fails to load (fo
 
 <!-- CATALOG:START -->
 
-Manifest version `2026.12.12-1`: 154 items, 6575.7 kB of rendered files (1594.3 kB suggested for the app bundle, 4685.2 kB for the CDN), plus 636.4 kB of SVG masters.
+Manifest version `2026.12.12-1`: 196 items, 6697.7 kB of rendered files (1698.8 kB suggested for the app bundle, 4702.7 kB for the CDN), plus 671.2 kB of SVG masters.
 
-| Type                                             | Items | Rendered size |
-| ------------------------------------------------ | ----- | ------------- |
-| Avatars (18)                                     | 18    | 741.5 kB      |
-| Avatar frames (12)                               | 12    | 694.1 kB      |
-| Nameplates (10)                                  | 10    | 332.8 kB      |
-| Titles (12)                                      | 12    | 241.2 kB      |
-| Emote packs (4 packs, 24 stickers)               | 4     | 1540.1 kB     |
-| Bundles (2)                                      | 2     | 122.9 kB      |
-| Profile backgrounds (6)                          | 6     | 180.1 kB      |
-| Battle backgrounds (4)                           | 4     | 113.7 kB      |
-| VS banners (6)                                   | 6     | 138.3 kB      |
-| Answer effects (6)                               | 6     | 210.6 kB      |
-| Victory animations (4)                           | 4     | 367.6 kB      |
-| Topic covers (15)                                | 15    | 332.4 kB      |
-| Category Survival mode art (7)                   | 7     | 210.4 kB      |
-| Category Survival category covers (40, drafts)   | 40    | 1131.2 kB     |
-| Category Survival achievement badges (8, drafts) | 8     | 218.8 kB      |
+| Type                                                     | Items | Rendered size |
+| -------------------------------------------------------- | ----- | ------------- |
+| Avatars (18)                                             | 18    | 741.5 kB      |
+| Avatar frames (12)                                       | 12    | 694.1 kB      |
+| Nameplates (10)                                          | 10    | 332.8 kB      |
+| Titles (12)                                              | 12    | 241.2 kB      |
+| Emote packs (4 packs, 24 stickers)                       | 4     | 1540.1 kB     |
+| Bundles (2)                                              | 2     | 122.9 kB      |
+| Profile backgrounds (6)                                  | 6     | 180.1 kB      |
+| Battle backgrounds (4)                                   | 4     | 113.7 kB      |
+| VS banners (6)                                           | 6     | 138.3 kB      |
+| Answer effects (6)                                       | 6     | 210.6 kB      |
+| Victory animations (4)                                   | 4     | 367.6 kB      |
+| Topic covers (15)                                        | 15    | 332.4 kB      |
+| Category Survival mode art (7)                           | 7     | 210.4 kB      |
+| Category Survival category covers (40 + default, drafts) | 41    | 806.7 kB      |
+| Category Survival category icons (40 + default, drafts)  | 41    | 446.5 kB      |
+| Category Survival achievement badges (8, drafts)         | 8     | 218.8 kB      |
 
 ### Avatars (18)
 
@@ -285,50 +286,97 @@ Stickers: 柯基日常: 開心, 疑惑, 震驚, 傻眼, 無奈, 思考; 搶答�
 | `survival-champion-share-card` | 生存冠軍分享卡底圖 / Survival champion share card art | draft                    | full 1080×1920, thumb 270×480   | 33.9 kB |
 | `survival-elimination-effect`  | 淘汰特效 / Elimination effect                         | draft                    | sprite 1280×512, static 256×256 | 51.0 kB |
 
-### Category Survival category covers (40, drafts)
+### Category Survival category covers (40 + default, drafts)
 
-| ID                                        | Name                             | Rarity / unlock / status | Files                                       | Size    |
-| ----------------------------------------- | -------------------------------- | ------------------------ | ------------------------------------------- | ------- |
-| `survival-category-animals`               | 動物 / animals                   | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 32.5 kB |
-| `survival-category-fruits`                | 水果 / fruits                    | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 30.7 kB |
-| `survival-category-vegetables`            | 蔬菜 / vegetables                | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 28.8 kB |
-| `survival-category-countries`             | 國家 / countries                 | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 26.6 kB |
-| `survival-category-taiwan-cities`         | 台灣縣市 / taiwan-cities         | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 29.7 kB |
-| `survival-category-japan-cities`          | 日本城市 / japan-cities          | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 27.8 kB |
-| `survival-category-us-states`             | 美國州 / us-states               | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.1 kB |
-| `survival-category-world-capitals`        | 世界首都 / world-capitals        | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 21.3 kB |
-| `survival-category-taiwan-snacks`         | 台灣小吃 / taiwan-snacks         | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 26.6 kB |
-| `survival-category-drinks`                | 飲料 / drinks                    | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.1 kB |
-| `survival-category-breakfast`             | 早餐 / breakfast                 | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 24.7 kB |
-| `survival-category-desserts`              | 甜點 / desserts                  | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 23.1 kB |
-| `survival-category-hotpot`                | 火鍋料 / hotpot                  | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 27.9 kB |
-| `survival-category-ice-desserts`          | 冰品 / ice-desserts              | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 28.0 kB |
-| `survival-category-sea-life`              | 海洋生物 / sea-life              | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 24.6 kB |
-| `survival-category-insects`               | 昆蟲 / insects                   | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 37.7 kB |
-| `survival-category-birds`                 | 鳥類 / birds                     | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 28.6 kB |
-| `survival-category-flowers`               | 花卉 / flowers                   | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 24.3 kB |
-| `survival-category-trees`                 | 樹木 / trees                     | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.3 kB |
-| `survival-category-furniture`             | 家具 / furniture                 | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 23.9 kB |
-| `survival-category-stationery`            | 文具 / stationery                | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 22.8 kB |
-| `survival-category-appliances`            | 家電 / appliances                | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.2 kB |
-| `survival-category-clothing`              | 服裝 / clothing                  | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 23.3 kB |
-| `survival-category-vehicles`              | 交通工具 / vehicles              | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 29.1 kB |
-| `survival-category-jobs`                  | 職業 / jobs                      | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 23.5 kB |
-| `survival-category-animation`             | 動畫 / animation                 | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 24.9 kB |
-| `survival-category-movies`                | 電影 / movies                    | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 34.0 kB |
-| `survival-category-singers`               | 歌手 / singers                   | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 23.0 kB |
-| `survival-category-instruments`           | 樂器 / instruments               | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 29.7 kB |
-| `survival-category-sports`                | 運動 / sports                    | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 41.7 kB |
-| `survival-category-board-games`           | 桌遊 / board-games               | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 32.9 kB |
-| `survival-category-body-organs`           | 人體器官 / body-organs           | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 27.6 kB |
-| `survival-category-chemical-elements`     | 化學元素 / chemical-elements     | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 48.9 kB |
-| `survival-category-dinosaurs`             | 恐龍 / dinosaurs                 | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 26.2 kB |
-| `survival-category-gems`                  | 寶石 / gems                      | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.1 kB |
-| `survival-category-programming-languages` | 程式語言 / programming-languages | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 33.1 kB |
-| `survival-category-night-market-food`     | 夜市美食 / night-market-food     | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 32.5 kB |
-| `survival-category-mrt-stations`          | 捷運站 / mrt-stations            | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.0 kB |
-| `survival-category-convenience-store`     | 便利商店商品 / convenience-store | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 34.8 kB |
-| `survival-category-taiwan-sights`         | 台灣景點 / taiwan-sights         | draft                    | cover 1280×720, thumb 480×270, icon 256×256 | 25.5 kB |
+| ID                               | Name                             | Rarity / unlock / status | Files                         | Size    |
+| -------------------------------- | -------------------------------- | ------------------------ | ----------------------------- | ------- |
+| `cs-cover-animals`               | 動物 / animals                   | draft                    | cover 1280×720, thumb 480×270 | 22.6 kB |
+| `cs-cover-fruits`                | 水果 / fruits                    | draft                    | cover 1280×720, thumb 480×270 | 21.4 kB |
+| `cs-cover-vegetables`            | 蔬菜 / vegetables                | draft                    | cover 1280×720, thumb 480×270 | 19.6 kB |
+| `cs-cover-countries`             | 國家 / countries                 | draft                    | cover 1280×720, thumb 480×270 | 18.3 kB |
+| `cs-cover-taiwan-cities`         | 台灣縣市 / taiwan-cities         | draft                    | cover 1280×720, thumb 480×270 | 21.2 kB |
+| `cs-cover-japan-cities`          | 日本城市 / japan-cities          | draft                    | cover 1280×720, thumb 480×270 | 21.0 kB |
+| `cs-cover-us-states`             | 美國州 / us-states               | draft                    | cover 1280×720, thumb 480×270 | 16.9 kB |
+| `cs-cover-world-capitals`        | 世界首都 / world-capitals        | draft                    | cover 1280×720, thumb 480×270 | 14.6 kB |
+| `cs-cover-taiwan-snacks`         | 台灣小吃 / taiwan-snacks         | draft                    | cover 1280×720, thumb 480×270 | 18.8 kB |
+| `cs-cover-drinks`                | 飲料 / drinks                    | draft                    | cover 1280×720, thumb 480×270 | 17.8 kB |
+| `cs-cover-breakfast`             | 早餐 / breakfast                 | draft                    | cover 1280×720, thumb 480×270 | 16.2 kB |
+| `cs-cover-desserts`              | 甜點 / desserts                  | draft                    | cover 1280×720, thumb 480×270 | 16.1 kB |
+| `cs-cover-hotpot`                | 火鍋料 / hotpot                  | draft                    | cover 1280×720, thumb 480×270 | 19.0 kB |
+| `cs-cover-ice-desserts`          | 冰品 / ice-desserts              | draft                    | cover 1280×720, thumb 480×270 | 18.6 kB |
+| `cs-cover-sea-life`              | 海洋生物 / sea-life              | draft                    | cover 1280×720, thumb 480×270 | 16.4 kB |
+| `cs-cover-insects`               | 昆蟲 / insects                   | draft                    | cover 1280×720, thumb 480×270 | 26.8 kB |
+| `cs-cover-birds`                 | 鳥類 / birds                     | draft                    | cover 1280×720, thumb 480×270 | 19.3 kB |
+| `cs-cover-flowers`               | 花卉 / flowers                   | draft                    | cover 1280×720, thumb 480×270 | 15.5 kB |
+| `cs-cover-trees`                 | 樹木 / trees                     | draft                    | cover 1280×720, thumb 480×270 | 17.1 kB |
+| `cs-cover-furniture`             | 家具 / furniture                 | draft                    | cover 1280×720, thumb 480×270 | 16.6 kB |
+| `cs-cover-stationery`            | 文具 / stationery                | draft                    | cover 1280×720, thumb 480×270 | 14.7 kB |
+| `cs-cover-appliances`            | 家電 / appliances                | draft                    | cover 1280×720, thumb 480×270 | 17.7 kB |
+| `cs-cover-clothing`              | 服裝 / clothing                  | draft                    | cover 1280×720, thumb 480×270 | 16.0 kB |
+| `cs-cover-vehicles`              | 交通工具 / vehicles              | draft                    | cover 1280×720, thumb 480×270 | 21.6 kB |
+| `cs-cover-jobs`                  | 職業 / jobs                      | draft                    | cover 1280×720, thumb 480×270 | 16.5 kB |
+| `cs-cover-animation`             | 動畫 / animation                 | draft                    | cover 1280×720, thumb 480×270 | 17.5 kB |
+| `cs-cover-movies`                | 電影 / movies                    | draft                    | cover 1280×720, thumb 480×270 | 23.1 kB |
+| `cs-cover-singers`               | 歌手 / singers                   | draft                    | cover 1280×720, thumb 480×270 | 14.7 kB |
+| `cs-cover-instruments`           | 樂器 / instruments               | draft                    | cover 1280×720, thumb 480×270 | 20.6 kB |
+| `cs-cover-sports`                | 運動 / sports                    | draft                    | cover 1280×720, thumb 480×270 | 28.2 kB |
+| `cs-cover-board-games`           | 桌遊 / board-games               | draft                    | cover 1280×720, thumb 480×270 | 23.2 kB |
+| `cs-cover-body-organs`           | 人體器官 / body-organs           | draft                    | cover 1280×720, thumb 480×270 | 19.3 kB |
+| `cs-cover-chemical-elements`     | 化學元素 / chemical-elements     | draft                    | cover 1280×720, thumb 480×270 | 35.8 kB |
+| `cs-cover-dinosaurs`             | 恐龍 / dinosaurs                 | draft                    | cover 1280×720, thumb 480×270 | 17.7 kB |
+| `cs-cover-gems`                  | 寶石 / gems                      | draft                    | cover 1280×720, thumb 480×270 | 17.4 kB |
+| `cs-cover-programming-languages` | 程式語言 / programming-languages | draft                    | cover 1280×720, thumb 480×270 | 23.2 kB |
+| `cs-cover-night-market-food`     | 夜市美食 / night-market-food     | draft                    | cover 1280×720, thumb 480×270 | 21.9 kB |
+| `cs-cover-mrt-stations`          | 捷運站 / mrt-stations            | draft                    | cover 1280×720, thumb 480×270 | 17.2 kB |
+| `cs-cover-convenience-store`     | 便利商店商品 / convenience-store | draft                    | cover 1280×720, thumb 480×270 | 25.6 kB |
+| `cs-cover-taiwan-sights`         | 台灣景點 / taiwan-sights         | draft                    | cover 1280×720, thumb 480×270 | 17.4 kB |
+| `cs-cover-default`               | 預設類別 / default               | draft                    | cover 1280×720, thumb 480×270 | 23.7 kB |
+
+### Category Survival category icons (40 + default, drafts)
+
+| ID                              | Name                             | Rarity / unlock / status | Files                     | Size    |
+| ------------------------------- | -------------------------------- | ------------------------ | ------------------------- | ------- |
+| `cs-icon-animals`               | 動物 / animals                   | draft                    | icon 256×256, small 64×64 | 12.2 kB |
+| `cs-icon-fruits`                | 水果 / fruits                    | draft                    | icon 256×256, small 64×64 | 11.6 kB |
+| `cs-icon-vegetables`            | 蔬菜 / vegetables                | draft                    | icon 256×256, small 64×64 | 11.3 kB |
+| `cs-icon-countries`             | 國家 / countries                 | draft                    | icon 256×256, small 64×64 | 10.2 kB |
+| `cs-icon-taiwan-cities`         | 台灣縣市 / taiwan-cities         | draft                    | icon 256×256, small 64×64 | 10.6 kB |
+| `cs-icon-japan-cities`          | 日本城市 / japan-cities          | draft                    | icon 256×256, small 64×64 | 8.7 kB  |
+| `cs-icon-us-states`             | 美國州 / us-states               | draft                    | icon 256×256, small 64×64 | 10.3 kB |
+| `cs-icon-world-capitals`        | 世界首都 / world-capitals        | draft                    | icon 256×256, small 64×64 | 8.6 kB  |
+| `cs-icon-taiwan-snacks`         | 台灣小吃 / taiwan-snacks         | draft                    | icon 256×256, small 64×64 | 9.8 kB  |
+| `cs-icon-drinks`                | 飲料 / drinks                    | draft                    | icon 256×256, small 64×64 | 9.2 kB  |
+| `cs-icon-breakfast`             | 早餐 / breakfast                 | draft                    | icon 256×256, small 64×64 | 10.5 kB |
+| `cs-icon-desserts`              | 甜點 / desserts                  | draft                    | icon 256×256, small 64×64 | 8.9 kB  |
+| `cs-icon-hotpot`                | 火鍋料 / hotpot                  | draft                    | icon 256×256, small 64×64 | 11.1 kB |
+| `cs-icon-ice-desserts`          | 冰品 / ice-desserts              | draft                    | icon 256×256, small 64×64 | 11.6 kB |
+| `cs-icon-sea-life`              | 海洋生物 / sea-life              | draft                    | icon 256×256, small 64×64 | 10.3 kB |
+| `cs-icon-insects`               | 昆蟲 / insects                   | draft                    | icon 256×256, small 64×64 | 13.4 kB |
+| `cs-icon-birds`                 | 鳥類 / birds                     | draft                    | icon 256×256, small 64×64 | 11.6 kB |
+| `cs-icon-flowers`               | 花卉 / flowers                   | draft                    | icon 256×256, small 64×64 | 11.0 kB |
+| `cs-icon-trees`                 | 樹木 / trees                     | draft                    | icon 256×256, small 64×64 | 10.3 kB |
+| `cs-icon-furniture`             | 家具 / furniture                 | draft                    | icon 256×256, small 64×64 | 9.0 kB  |
+| `cs-icon-stationery`            | 文具 / stationery                | draft                    | icon 256×256, small 64×64 | 10.0 kB |
+| `cs-icon-appliances`            | 家電 / appliances                | draft                    | icon 256×256, small 64×64 | 9.4 kB  |
+| `cs-icon-clothing`              | 服裝 / clothing                  | draft                    | icon 256×256, small 64×64 | 9.1 kB  |
+| `cs-icon-vehicles`              | 交通工具 / vehicles              | draft                    | icon 256×256, small 64×64 | 9.5 kB  |
+| `cs-icon-jobs`                  | 職業 / jobs                      | draft                    | icon 256×256, small 64×64 | 8.8 kB  |
+| `cs-icon-animation`             | 動畫 / animation                 | draft                    | icon 256×256, small 64×64 | 9.3 kB  |
+| `cs-icon-movies`                | 電影 / movies                    | draft                    | icon 256×256, small 64×64 | 13.6 kB |
+| `cs-icon-singers`               | 歌手 / singers                   | draft                    | icon 256×256, small 64×64 | 10.4 kB |
+| `cs-icon-instruments`           | 樂器 / instruments               | draft                    | icon 256×256, small 64×64 | 11.4 kB |
+| `cs-icon-sports`                | 運動 / sports                    | draft                    | icon 256×256, small 64×64 | 16.5 kB |
+| `cs-icon-board-games`           | 桌遊 / board-games               | draft                    | icon 256×256, small 64×64 | 12.1 kB |
+| `cs-icon-body-organs`           | 人體器官 / body-organs           | draft                    | icon 256×256, small 64×64 | 10.5 kB |
+| `cs-icon-chemical-elements`     | 化學元素 / chemical-elements     | draft                    | icon 256×256, small 64×64 | 15.7 kB |
+| `cs-icon-dinosaurs`             | 恐龍 / dinosaurs                 | draft                    | icon 256×256, small 64×64 | 10.7 kB |
+| `cs-icon-gems`                  | 寶石 / gems                      | draft                    | icon 256×256, small 64×64 | 9.8 kB  |
+| `cs-icon-programming-languages` | 程式語言 / programming-languages | draft                    | icon 256×256, small 64×64 | 12.5 kB |
+| `cs-icon-night-market-food`     | 夜市美食 / night-market-food     | draft                    | icon 256×256, small 64×64 | 13.0 kB |
+| `cs-icon-mrt-stations`          | 捷運站 / mrt-stations            | draft                    | icon 256×256, small 64×64 | 9.9 kB  |
+| `cs-icon-convenience-store`     | 便利商店商品 / convenience-store | draft                    | icon 256×256, small 64×64 | 11.5 kB |
+| `cs-icon-taiwan-sights`         | 台灣景點 / taiwan-sights         | draft                    | icon 256×256, small 64×64 | 10.1 kB |
+| `cs-icon-default`               | 預設類別 / default               | draft                    | icon 256×256, small 64×64 | 12.9 kB |
 
 ### Category Survival achievement badges (8, drafts)
 

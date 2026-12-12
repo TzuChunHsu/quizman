@@ -30,7 +30,8 @@ SECTIONS = [
     ("victory_animation", "Victory animations (4)"),
     ("topic_cover", "Topic covers (15)"),
     ("survival_mode_art", "Category Survival mode art (7)"),
-    ("survival_category_cover", "Category Survival category covers (40, drafts)"),
+    ("survival_category_cover", "Category Survival category covers (40 + default, drafts)"),
+    ("survival_category_icon", "Category Survival category icons (40 + default, drafts)"),
     ("achievement_badge", "Category Survival achievement badges (8, drafts)"),
 ]
 

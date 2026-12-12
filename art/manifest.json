@@ -11,11 +11,11 @@
     "docs_only": "Review previews, not for the app."
   },
   "totals": {
-    "items": 154,
-    "files_bytes": 6575717,
-    "bundle_bytes": 1594331,
-    "cdn_bytes": 4685215,
-    "svg_master_bytes": 636412,
+    "items": 196,
+    "files_bytes": 6697737,
+    "bundle_bytes": 1698835,
+    "cdn_bytes": 4702731,
+    "svg_master_bytes": 671215,
     "by_type": {
       "avatar": {
         "count": 18,
@@ -66,8 +66,12 @@
         "bytes": 332416
       },
       "survival_category_cover": {
-        "count": 40,
-        "bytes": 1131194
+        "count": 41,
+        "bytes": 806694
+      },
+      "survival_category_icon": {
+        "count": 41,
+        "bytes": 446520
       },
       "survival_mode_art": {
         "count": 7,
@@ -5123,19 +5127,19 @@
       "total_bytes": 20972
     },
     {
-      "id": "survival-category-animals",
+      "id": "cs-cover-animals",
       "type": "survival_category_cover",
       "category_slug": "animals",
       "name_zh": "動物",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-animals.svg",
+        "path": "art/source/survival_category/cs-cover-animals.svg",
         "bytes": 3234,
         "sha256": "4a98c0a9df05b2e874ee1c5c3bd3de1f3ba1573fe3f51773a39dca429c36df2a"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-animals.cover.webp",
+          "path": "art/output/survival_category/cs-cover-animals.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 16554,
@@ -5143,40 +5147,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-animals.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-animals.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 6038,
           "sha256": "4b8a0052781aeb845891389d546e89adecc3b6f5e963699eb4c9a76417710e5c",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 22592
+    },
+    {
+      "id": "cs-icon-animals",
+      "type": "survival_category_icon",
+      "category_slug": "animals",
+      "name_zh": "動物",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-animals.svg",
+        "bytes": 732,
+        "sha256": "d7179bafba7d35afac5a94fbd5628f72eb1172c2f139a5f0c733c1b78f0b4b6c"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-animals-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-animals.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9868,
           "sha256": "ff5f87302bb132f35683df8b635aa2ba4bac5e3c0290039e90d222384d4e71cd",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-animals.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2346,
+          "sha256": "9087bea7dc9a5d4352ed73d23fac345e36636ababa975844b405c19533748bee",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 32460
+      "fallback": "cs-icon-default",
+      "total_bytes": 12214
     },
     {
-      "id": "survival-category-fruits",
+      "id": "cs-cover-fruits",
       "type": "survival_category_cover",
       "category_slug": "fruits",
       "name_zh": "水果",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-fruits.svg",
+        "path": "art/source/survival_category/cs-cover-fruits.svg",
         "bytes": 3081,
         "sha256": "fe8f86698bce6505399851629e4824dfb0e03ef114833854d5c9f26bebe05a5b"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-fruits.cover.webp",
+          "path": "art/output/survival_category/cs-cover-fruits.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 15700,
@@ -5184,40 +5213,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-fruits.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-fruits.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5670,
           "sha256": "cbf0667c48813afb7f5f016f6799fcd932690df625a7b2b3400b6948283aa6b5",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 21370
+    },
+    {
+      "id": "cs-icon-fruits",
+      "type": "survival_category_icon",
+      "category_slug": "fruits",
+      "name_zh": "水果",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-fruits.svg",
+        "bytes": 681,
+        "sha256": "0fa28810815cebf322cf0acd5191c3acaf28cf1174d93425c2ac9ae1e0e4cf2f"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-fruits-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-fruits.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9363,
           "sha256": "688820d1aeb94f115b2674f84ac1cd109cb977f6c699119b8419680e947b10f9",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-fruits.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2205,
+          "sha256": "bab97ae1155e70cfd2c658c63c3e039bf37e70be4387a6fd423c7ffb3fe69e2d",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 30733
+      "fallback": "cs-icon-default",
+      "total_bytes": 11568
     },
     {
-      "id": "survival-category-vegetables",
+      "id": "cs-cover-vegetables",
       "type": "survival_category_cover",
       "category_slug": "vegetables",
       "name_zh": "蔬菜",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-vegetables.svg",
+        "path": "art/source/survival_category/cs-cover-vegetables.svg",
         "bytes": 3195,
         "sha256": "bf708881dceaed07c4ecdbcea9e50cdb68b8f4193300b85f1b1aa829a3b24d09"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-vegetables.cover.webp",
+          "path": "art/output/survival_category/cs-cover-vegetables.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 14488,
@@ -5225,40 +5279,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-vegetables.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-vegetables.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5136,
           "sha256": "3edbc44c6f12bb86be06b60272a0cc8510d96384ec17d8cc524bb6b08b6d2c92",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 19624
+    },
+    {
+      "id": "cs-icon-vegetables",
+      "type": "survival_category_icon",
+      "category_slug": "vegetables",
+      "name_zh": "蔬菜",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-vegetables.svg",
+        "bytes": 718,
+        "sha256": "3b994e56a716e9e5cd0b7956e621fef7eec68df8f02ee26edd7f49d27146facc"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-vegetables-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-vegetables.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9138,
           "sha256": "b619fec007a088d619c69ddfe00085b21a2c98736f3e263b45108971463e4935",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-vegetables.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2211,
+          "sha256": "82109d43dd7951af776f8a6187d59cf9c5a74c5a84d34df20594ab55e7f8c5e2",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 28762
+      "fallback": "cs-icon-default",
+      "total_bytes": 11349
     },
     {
-      "id": "survival-category-countries",
+      "id": "cs-cover-countries",
       "type": "survival_category_cover",
       "category_slug": "countries",
       "name_zh": "國家",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-countries.svg",
+        "path": "art/source/survival_category/cs-cover-countries.svg",
         "bytes": 2406,
         "sha256": "4b94ad272dadb1cd0e2b813e9a8c49385324a4eb63b04efc4db3597efa594dbd"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-countries.cover.webp",
+          "path": "art/output/survival_category/cs-cover-countries.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 13498,
@@ -5266,40 +5345,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-countries.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-countries.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4848,
           "sha256": "fcd6244e85a5d7a3e221c1ae1ca4e59f1064410ed5449c08a9bda6883a922937",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 18346
+    },
+    {
+      "id": "cs-icon-countries",
+      "type": "survival_category_icon",
+      "category_slug": "countries",
+      "name_zh": "國家",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-countries.svg",
+        "bytes": 593,
+        "sha256": "82d7b81533a052392d946baee560f1b3c46f0e9387a5538570e3d64d86b7b7b2"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-countries-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-countries.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8206,
           "sha256": "ea4e3bdd70249f02c47ca77d3333ce3426927e47fce8652f67cfd99e7b89aa4c",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-countries.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2036,
+          "sha256": "2c8bdd5cb5c8d7ade562194dd543350a3e4eb45fb9f17cdffb1749d384a6ef9b",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 26552
+      "fallback": "cs-icon-default",
+      "total_bytes": 10242
     },
     {
-      "id": "survival-category-taiwan-cities",
+      "id": "cs-cover-taiwan-cities",
       "type": "survival_category_cover",
       "category_slug": "taiwan-cities",
       "name_zh": "台灣縣市",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-taiwan-cities.svg",
+        "path": "art/source/survival_category/cs-cover-taiwan-cities.svg",
         "bytes": 2258,
         "sha256": "bd65996e1766430c5650fb92a83552ee1a3a3f6698828884f8440553c32c2a5a"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-taiwan-cities.cover.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-cities.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 15298,
@@ -5307,40 +5411,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-taiwan-cities.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-cities.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5946,
           "sha256": "5f3a55dd358de00e431e4c6b9c5a9b6cc0609fb136b1bb59feeb9f6fb15c84e3",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 21244
+    },
+    {
+      "id": "cs-icon-taiwan-cities",
+      "type": "survival_category_icon",
+      "category_slug": "taiwan-cities",
+      "name_zh": "台灣縣市",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-taiwan-cities.svg",
+        "bytes": 545,
+        "sha256": "806f5c0b5b6dec2552a7839726fc5531402f7f5ba90205174fb3b70d10cba7de"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-taiwan-cities-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-taiwan-cities.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8459,
           "sha256": "c8ba0cfbee1ba8ba5d41e1c2e1e360463d97fb1eb718971150b8e0ff97a6fdcf",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-taiwan-cities.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2147,
+          "sha256": "dd3aebfc31735539a78465630f66f69926281463933ffbbe6e53c33b3ca94c02",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 29703
+      "fallback": "cs-icon-default",
+      "total_bytes": 10606
     },
     {
-      "id": "survival-category-japan-cities",
+      "id": "cs-cover-japan-cities",
       "type": "survival_category_cover",
       "category_slug": "japan-cities",
       "name_zh": "日本城市",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-japan-cities.svg",
+        "path": "art/source/survival_category/cs-cover-japan-cities.svg",
         "bytes": 2547,
         "sha256": "d541a4a59e4d1be8bc68aa0ef8740ba56b5d08a8abcf0abf2a094532f04e1627"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-japan-cities.cover.webp",
+          "path": "art/output/survival_category/cs-cover-japan-cities.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 15112,
@@ -5348,40 +5477,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-japan-cities.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-japan-cities.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5894,
           "sha256": "82ab622946679bcf410b905afb1fcf35cdc67c7b3f1a75fe3ea0872bb943de2d",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 21006
+    },
+    {
+      "id": "cs-icon-japan-cities",
+      "type": "survival_category_icon",
+      "category_slug": "japan-cities",
+      "name_zh": "日本城市",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-japan-cities.svg",
+        "bytes": 639,
+        "sha256": "389469f00611f9c4107f4f7b103b111ca79fd854b57e6e3eca1e1f424e8133c4"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-japan-cities-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-japan-cities.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 6766,
           "sha256": "aa66562f7b399a7d734e066338e07f34f411e16fdae8555d4413a836fa5669ae",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-japan-cities.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1902,
+          "sha256": "79e4af15f78ce195898c240d571ed19f878d81e98f46ea2634e63d887f6044a0",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 27772
+      "fallback": "cs-icon-default",
+      "total_bytes": 8668
     },
     {
-      "id": "survival-category-us-states",
+      "id": "cs-cover-us-states",
       "type": "survival_category_cover",
       "category_slug": "us-states",
       "name_zh": "美國州",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-us-states.svg",
+        "path": "art/source/survival_category/cs-cover-us-states.svg",
         "bytes": 2243,
         "sha256": "81863a776e258a8af8dd9b70be77855d83eb9acd84d93ca09def5d308952a00e"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-us-states.cover.webp",
+          "path": "art/output/survival_category/cs-cover-us-states.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12470,
@@ -5389,40 +5543,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-us-states.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-us-states.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4430,
           "sha256": "be2379c7d4919b40c16d2c3b0e0d2b50d8c96d78e4c19f4d85521c067186a268",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16900
+    },
+    {
+      "id": "cs-icon-us-states",
+      "type": "survival_category_icon",
+      "category_slug": "us-states",
+      "name_zh": "美國州",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-us-states.svg",
+        "bytes": 538,
+        "sha256": "d8ba3c55e26259cfd60052da65ff3fd93dc44157dcf33de1d28de7b58a74edef"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-us-states-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-us-states.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8224,
           "sha256": "4cb3594f6f6ac29ee24341ebc5a591fe328bc0bd71192254a8fc986f0cd575b8",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-us-states.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2069,
+          "sha256": "55bd58eb0463e0bd0a8357dd4c9a3719b5bf777cf85d12b7fd990b324c2f0c7a",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25124
+      "fallback": "cs-icon-default",
+      "total_bytes": 10293
     },
     {
-      "id": "survival-category-world-capitals",
+      "id": "cs-cover-world-capitals",
       "type": "survival_category_cover",
       "category_slug": "world-capitals",
       "name_zh": "世界首都",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-world-capitals.svg",
+        "path": "art/source/survival_category/cs-cover-world-capitals.svg",
         "bytes": 3522,
         "sha256": "38816f9ddf9ac15bec2d51fa7202a1bf58cafba7ce35c4ec91901cbe89ebd3d9"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-world-capitals.cover.webp",
+          "path": "art/output/survival_category/cs-cover-world-capitals.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 10770,
@@ -5430,40 +5609,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-world-capitals.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-world-capitals.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 3872,
           "sha256": "fd538afb27216dd7759e7c166b61710d1b7ea9e41a94e6b81c19d19dc47a10ee",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 14642
+    },
+    {
+      "id": "cs-icon-world-capitals",
+      "type": "survival_category_icon",
+      "category_slug": "world-capitals",
+      "name_zh": "世界首都",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-world-capitals.svg",
+        "bytes": 966,
+        "sha256": "517fb912a0271b79a2388a7403f5bcdd0d32480cef3ffe8c45d4df6f19e303eb"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-world-capitals-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-world-capitals.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 6674,
           "sha256": "7acdde56c1a205bc2c5d9b8b7d474b7098c9daf279f83bdc5addb42e0c8c4642",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-world-capitals.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1896,
+          "sha256": "3b10a213280d2e268aa97d26e942784d2318f8982bec4ababba705ba8cd7b5d8",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 21316
+      "fallback": "cs-icon-default",
+      "total_bytes": 8570
     },
     {
-      "id": "survival-category-taiwan-snacks",
+      "id": "cs-cover-taiwan-snacks",
       "type": "survival_category_cover",
       "category_slug": "taiwan-snacks",
       "name_zh": "台灣小吃",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-taiwan-snacks.svg",
+        "path": "art/source/survival_category/cs-cover-taiwan-snacks.svg",
         "bytes": 2762,
         "sha256": "03f33eda6c9ef08c45b64f1c2de155fb7e140e5c3ae7d98c62e5e44e996f7049"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-taiwan-snacks.cover.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-snacks.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 13756,
@@ -5471,40 +5675,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-taiwan-snacks.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-snacks.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5024,
           "sha256": "18f38fc3c343ca57b36e051d2ee9ea38d42184b5de3ee30774a14d660c5c3847",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 18780
+    },
+    {
+      "id": "cs-icon-taiwan-snacks",
+      "type": "survival_category_icon",
+      "category_slug": "taiwan-snacks",
+      "name_zh": "台灣小吃",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-taiwan-snacks.svg",
+        "bytes": 713,
+        "sha256": "e182973969c5aeeeacc80fe9f0403a8c7a56e17437aa0cb2f16340e8cc852c59"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-taiwan-snacks-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-taiwan-snacks.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7832,
           "sha256": "c43e6a987999126d2ea5d5c703adf14ac482025db1916b05a72c7799143160b3",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-taiwan-snacks.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1969,
+          "sha256": "ea58cf406e211e886dbe25e201ba07096b4b719757699c1a619109fb5c80d2fb",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 26612
+      "fallback": "cs-icon-default",
+      "total_bytes": 9801
     },
     {
-      "id": "survival-category-drinks",
+      "id": "cs-cover-drinks",
       "type": "survival_category_cover",
       "category_slug": "drinks",
       "name_zh": "飲料",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-drinks.svg",
+        "path": "art/source/survival_category/cs-cover-drinks.svg",
         "bytes": 2507,
         "sha256": "21afd81b9cb3ed4f1ee958f2853815f9113dce165eb0dcc3d1449d77e17197b6"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-drinks.cover.webp",
+          "path": "art/output/survival_category/cs-cover-drinks.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 13072,
@@ -5512,40 +5741,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-drinks.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-drinks.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4702,
           "sha256": "02fb25d24b7d33536c3888d4def1789f92f4eab956f79e82e57f12ef34b12169",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17774
+    },
+    {
+      "id": "cs-icon-drinks",
+      "type": "survival_category_icon",
+      "category_slug": "drinks",
+      "name_zh": "飲料",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-drinks.svg",
+        "bytes": 628,
+        "sha256": "e5db30e24fd738eafc9a9c6749274508cb11133cbefe8fd2bc3aa84a9e0a1acf"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-drinks-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-drinks.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7345,
           "sha256": "7d5c5835ed6b3de8c8b0acdf2c54d7529109d407dd31c141c90b84d40d7bd2be",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-drinks.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1808,
+          "sha256": "d250f58973372895e60d5a69feef69a659c025c14222cc7f04dd2ab48d4aff31",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25119
+      "fallback": "cs-icon-default",
+      "total_bytes": 9153
     },
     {
-      "id": "survival-category-breakfast",
+      "id": "cs-cover-breakfast",
       "type": "survival_category_cover",
       "category_slug": "breakfast",
       "name_zh": "早餐",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-breakfast.svg",
+        "path": "art/source/survival_category/cs-cover-breakfast.svg",
         "bytes": 2275,
         "sha256": "94a74770f1c17da9a241e85951cdd5b3cf206d8a7408c6bb983c21881acdb239"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-breakfast.cover.webp",
+          "path": "art/output/survival_category/cs-cover-breakfast.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 11848,
@@ -5553,40 +5807,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-breakfast.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-breakfast.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4352,
           "sha256": "7d1b0e9f4236c19f96efd00a077ac902db939eefc7820adb1cb049c1a4673b64",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16200
+    },
+    {
+      "id": "cs-icon-breakfast",
+      "type": "survival_category_icon",
+      "category_slug": "breakfast",
+      "name_zh": "早餐",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-breakfast.svg",
+        "bytes": 549,
+        "sha256": "055e99af00194db3f4b74965a62388b2981294e497ffa68d9ea9c318b8d546ba"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-breakfast-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-breakfast.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8459,
           "sha256": "84e504e15650142285ad91ee40e9e779c99e430cc545cf7216a89f7d5d1a71df",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-breakfast.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2042,
+          "sha256": "0ccfd1544c6f57c97104c38546d0d4540174c74534ec29ea6bb58e1ff6d69a01",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 24659
+      "fallback": "cs-icon-default",
+      "total_bytes": 10501
     },
     {
-      "id": "survival-category-desserts",
+      "id": "cs-cover-desserts",
       "type": "survival_category_cover",
       "category_slug": "desserts",
       "name_zh": "甜點",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-desserts.svg",
+        "path": "art/source/survival_category/cs-cover-desserts.svg",
         "bytes": 2482,
         "sha256": "3daa9dd85aa58684395389df32e832c2b68309bde00d4d19d07dcb2173e89cb9"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-desserts.cover.webp",
+          "path": "art/output/survival_category/cs-cover-desserts.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 11852,
@@ -5594,40 +5873,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-desserts.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-desserts.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4234,
           "sha256": "64f0f4637e192b3c6c7a396f58b8a53f34f67520b26687127acf92b0aaeb35f8",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16086
+    },
+    {
+      "id": "cs-icon-desserts",
+      "type": "survival_category_icon",
+      "category_slug": "desserts",
+      "name_zh": "甜點",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-desserts.svg",
+        "bytes": 619,
+        "sha256": "d1b64ba37ff9d0127d110a7876f5fb8fd7e90e03792a2861d4447cd0994a4387"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-desserts-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-desserts.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7048,
           "sha256": "d09615e397b7d7ef0272cf52df0bba5fc96fe3d36d052b68b456205cbd8ce76b",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-desserts.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1860,
+          "sha256": "faeb97e408d090e2418a6bd609622139c561a91d9d48e13aaeb2a80aae9c12fc",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 23134
+      "fallback": "cs-icon-default",
+      "total_bytes": 8908
     },
     {
-      "id": "survival-category-hotpot",
+      "id": "cs-cover-hotpot",
       "type": "survival_category_cover",
       "category_slug": "hotpot",
       "name_zh": "火鍋料",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-hotpot.svg",
+        "path": "art/source/survival_category/cs-cover-hotpot.svg",
         "bytes": 3489,
         "sha256": "b4a6d47c2944abc0dc77dff3530e541390fdd892ecb0d6184f924821ffb35d71"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-hotpot.cover.webp",
+          "path": "art/output/survival_category/cs-cover-hotpot.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 14046,
@@ -5635,40 +5939,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-hotpot.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-hotpot.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4996,
           "sha256": "c1883d39f96e338213bd2c6f33f4f8934e693afb9b8e5b8e12099111870fa7db",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 19042
+    },
+    {
+      "id": "cs-icon-hotpot",
+      "type": "survival_category_icon",
+      "category_slug": "hotpot",
+      "name_zh": "火鍋料",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-hotpot.svg",
+        "bytes": 954,
+        "sha256": "7e8d3a8e3056df6a059fa05401289f63d639a17ee2a9c1554a583b156364fc2a"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-hotpot-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-hotpot.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8905,
           "sha256": "c93742b617b654621647aab0cc7f3fdfcae212fd005cea31f7e6bed7c84add57",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-hotpot.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2156,
+          "sha256": "da2969fa60db799432ccfeb46d1f8bb924e2a3b46d5766a5ac9104cdc9fbb66a",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 27947
+      "fallback": "cs-icon-default",
+      "total_bytes": 11061
     },
     {
-      "id": "survival-category-ice-desserts",
+      "id": "cs-cover-ice-desserts",
       "type": "survival_category_cover",
       "category_slug": "ice-desserts",
       "name_zh": "冰品",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-ice-desserts.svg",
+        "path": "art/source/survival_category/cs-cover-ice-desserts.svg",
         "bytes": 2547,
         "sha256": "a5417385a67e2b6cc40d214cf4f030e887b239db8960a96607e5a9950fb209f2"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-ice-desserts.cover.webp",
+          "path": "art/output/survival_category/cs-cover-ice-desserts.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 13896,
@@ -5676,40 +6005,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-ice-desserts.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-ice-desserts.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4720,
           "sha256": "91ee7e016a6e9c7ab69da3c1002607b7208c96b2a6e062ef8ac9e8acc1c98a3f",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 18616
+    },
+    {
+      "id": "cs-icon-ice-desserts",
+      "type": "survival_category_icon",
+      "category_slug": "ice-desserts",
+      "name_zh": "冰品",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-ice-desserts.svg",
+        "bytes": 641,
+        "sha256": "80610f2404fac1b97412e092edb8878848e87c88c5ce9f5acb638f5721b08ed9"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-ice-desserts-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-ice-desserts.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9367,
           "sha256": "d86bde4af9082fc561276b115374ba6b80b0ae92c345cf4b388bf8ea05e82204",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-ice-desserts.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2224,
+          "sha256": "f3a966d1d19c082d2cfc46ab39b7b973d3592551c11eb360d3547fd77d89e23c",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 27983
+      "fallback": "cs-icon-default",
+      "total_bytes": 11591
     },
     {
-      "id": "survival-category-sea-life",
+      "id": "cs-cover-sea-life",
       "type": "survival_category_cover",
       "category_slug": "sea-life",
       "name_zh": "海洋生物",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-sea-life.svg",
+        "path": "art/source/survival_category/cs-cover-sea-life.svg",
         "bytes": 2233,
         "sha256": "b09f849772f2887935507d5b889569691eb1b6e73a2af9ea70b3f4125a094ffd"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-sea-life.cover.webp",
+          "path": "art/output/survival_category/cs-cover-sea-life.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12022,
@@ -5717,40 +6071,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-sea-life.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-sea-life.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4344,
           "sha256": "7684e0eae6fca1dd98e3d358df9340e609f1305d980176cc8001dc6cfe4d8476",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16366
+    },
+    {
+      "id": "cs-icon-sea-life",
+      "type": "survival_category_icon",
+      "category_slug": "sea-life",
+      "name_zh": "海洋生物",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-sea-life.svg",
+        "bytes": 536,
+        "sha256": "0ff52347e62a05922b7187b7e52126f88481ad72b58ec5aa1d760d810b92d450"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-sea-life-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-sea-life.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8263,
           "sha256": "f6eebc5465001186989c129b0adbf59ec45a8661e283b24ed28cecc704f68122",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-sea-life.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1993,
+          "sha256": "d5be447aabd1cfd78d5255f402ee2668efde47e1053a72c1aa9966e5af02bfbe",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 24629
+      "fallback": "cs-icon-default",
+      "total_bytes": 10256
     },
     {
-      "id": "survival-category-insects",
+      "id": "cs-cover-insects",
       "type": "survival_category_cover",
       "category_slug": "insects",
       "name_zh": "昆蟲",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-insects.svg",
+        "path": "art/source/survival_category/cs-cover-insects.svg",
         "bytes": 3301,
         "sha256": "afbe6c094b35aa444ac2e9c04ba7040770d42448942e059bccb3ba348b3db11f"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-insects.cover.webp",
+          "path": "art/output/survival_category/cs-cover-insects.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 19798,
@@ -5758,40 +6137,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-insects.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-insects.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 7034,
           "sha256": "dd371700b9a9c9aedf937d741d87d09967edb97f6c88b7e338ed894876d5a3d7",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 26832
+    },
+    {
+      "id": "cs-icon-insects",
+      "type": "survival_category_icon",
+      "category_slug": "insects",
+      "name_zh": "昆蟲",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-insects.svg",
+        "bytes": 892,
+        "sha256": "933fe55ceaa8af80c3a3f670130b85112153c0abb94270099c30853e0ecce5d8"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-insects-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-insects.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 10847,
           "sha256": "e52f20675eb9c9a3f9a40e3c0ae9a3f495a26a81d34201dd02a47eb395314b7c",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-insects.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2524,
+          "sha256": "5b3f6673d1c01ebb48ac48a8eebbc384a7a44b320ea69130b7033ab14e88aa8b",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 37679
+      "fallback": "cs-icon-default",
+      "total_bytes": 13371
     },
     {
-      "id": "survival-category-birds",
+      "id": "cs-cover-birds",
       "type": "survival_category_cover",
       "category_slug": "birds",
       "name_zh": "鳥類",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-birds.svg",
+        "path": "art/source/survival_category/cs-cover-birds.svg",
         "bytes": 2532,
         "sha256": "dd1f4f5437e76a82a9ec25df1294dd6263bf751e3d369e2b793ca8d68c8c8391"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-birds.cover.webp",
+          "path": "art/output/survival_category/cs-cover-birds.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 14218,
@@ -5799,40 +6203,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-birds.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-birds.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5072,
           "sha256": "cea64299c8524e2d45d8b4eb11bad2a3bf3f83c6c6882730515618d4384a3d8e",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 19290
+    },
+    {
+      "id": "cs-icon-birds",
+      "type": "survival_category_icon",
+      "category_slug": "birds",
+      "name_zh": "鳥類",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-birds.svg",
+        "bytes": 636,
+        "sha256": "ddd6b0c77ef678251ef0ccca33a65c6f1746074e92764a98533fd684f171d56f"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-birds-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-birds.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9353,
           "sha256": "de7c3799d2630730060e94d89bc2012364ff5e10b80c1308253b60cb90e3b7db",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-birds.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2250,
+          "sha256": "472d1e1fb5a74fc91309908f3c96d54fe35bf3bc413b41df561621ea3363529e",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 28643
+      "fallback": "cs-icon-default",
+      "total_bytes": 11603
     },
     {
-      "id": "survival-category-flowers",
+      "id": "cs-cover-flowers",
       "type": "survival_category_cover",
       "category_slug": "flowers",
       "name_zh": "花卉",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-flowers.svg",
+        "path": "art/source/survival_category/cs-cover-flowers.svg",
         "bytes": 3167,
         "sha256": "218fba309a17fea622b0db2cee5867d04c364a5da946de40ded5708a354d840d"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-flowers.cover.webp",
+          "path": "art/output/survival_category/cs-cover-flowers.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 11358,
@@ -5840,40 +6269,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-flowers.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-flowers.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4108,
           "sha256": "689e60fe60c0e13823c1e6519476a962001b15eb1141572c07c49c94977fd3fb",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 15466
+    },
+    {
+      "id": "cs-icon-flowers",
+      "type": "survival_category_icon",
+      "category_slug": "flowers",
+      "name_zh": "花卉",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-flowers.svg",
+        "bytes": 848,
+        "sha256": "71ebe1974457f8f32b0eca65d50163819c400ec230aef008cad98a6e0520937c"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-flowers-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-flowers.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8809,
           "sha256": "e6f73551c489d31ded6e10d4f4f29acf61f7c86541dd07a037f28a4cb0df66e8",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-flowers.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2160,
+          "sha256": "25a385f501224469f8ec57097d4f39309de66a1c490e429bd9cf4bd35c1674bb",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 24275
+      "fallback": "cs-icon-default",
+      "total_bytes": 10969
     },
     {
-      "id": "survival-category-trees",
+      "id": "cs-cover-trees",
       "type": "survival_category_cover",
       "category_slug": "trees",
       "name_zh": "樹木",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-trees.svg",
+        "path": "art/source/survival_category/cs-cover-trees.svg",
         "bytes": 2183,
         "sha256": "9e9f2ee7cb3c5aecf2305644e45a2ad5b3975efcd5f118310d4e38a570d77a93"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-trees.cover.webp",
+          "path": "art/output/survival_category/cs-cover-trees.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12464,
@@ -5881,40 +6335,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-trees.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-trees.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4588,
           "sha256": "39b2a7733b8aff749801f22906967339d339b162b0a635aa1293f49baa760539",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17052
+    },
+    {
+      "id": "cs-icon-trees",
+      "type": "survival_category_icon",
+      "category_slug": "trees",
+      "name_zh": "樹木",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-trees.svg",
+        "bytes": 520,
+        "sha256": "07982b83db4bb77fb75a7ffb1479fe61cb5aa53534ce187f84b7e70520d26438"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-trees-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-trees.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8253,
           "sha256": "ca1b02d7f0a64e3df94ec504ee8604c64f390b0bf9aac244186f666dd8deb587",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-trees.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2081,
+          "sha256": "7c2d552f7b0c082a831064e7691275edfb035e14b5e9fed284b64f4da1eba0db",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25305
+      "fallback": "cs-icon-default",
+      "total_bytes": 10334
     },
     {
-      "id": "survival-category-furniture",
+      "id": "cs-cover-furniture",
       "type": "survival_category_cover",
       "category_slug": "furniture",
       "name_zh": "家具",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-furniture.svg",
+        "path": "art/source/survival_category/cs-cover-furniture.svg",
         "bytes": 2296,
         "sha256": "88a1aa08515f152edde7be9696ff90acb1a05cf49eb0208a140808bf2d5ad4c4"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-furniture.cover.webp",
+          "path": "art/output/survival_category/cs-cover-furniture.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12164,
@@ -5922,40 +6401,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-furniture.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-furniture.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4458,
           "sha256": "758c00c18f802b4cb759a67bc0adb1982208c986b426b7bf5e04d0447fd783bb",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16622
+    },
+    {
+      "id": "cs-icon-furniture",
+      "type": "survival_category_icon",
+      "category_slug": "furniture",
+      "name_zh": "家具",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-furniture.svg",
+        "bytes": 558,
+        "sha256": "ceabfaed2fc2bcf5467e351cbd2a55ea7548b1774d6c76a0131d59cf90ee369f"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-furniture-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-furniture.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7266,
           "sha256": "32ce944343026f240125f15de4d6232906e0c017040ccf5bd69ef8dbb38c6b67",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-furniture.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1780,
+          "sha256": "29a2d6d6f4b82967d819de5226849baad9f0edac5e8424e5ba5bab42fb0788aa",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 23888
+      "fallback": "cs-icon-default",
+      "total_bytes": 9046
     },
     {
-      "id": "survival-category-stationery",
+      "id": "cs-cover-stationery",
       "type": "survival_category_cover",
       "category_slug": "stationery",
       "name_zh": "文具",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-stationery.svg",
+        "path": "art/source/survival_category/cs-cover-stationery.svg",
         "bytes": 2555,
         "sha256": "51fa5a5ba628b9936a7fe61257e032f90f4199ff9f29a2f50eb95b7882e2a86f"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-stationery.cover.webp",
+          "path": "art/output/survival_category/cs-cover-stationery.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 10840,
@@ -5963,40 +6467,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-stationery.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-stationery.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 3820,
           "sha256": "09d67fb3ebcc4ae64c02da57457c553e40f231314ebd2564d762dba00a4c8bda",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 14660
+    },
+    {
+      "id": "cs-icon-stationery",
+      "type": "survival_category_icon",
+      "category_slug": "stationery",
+      "name_zh": "文具",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-stationery.svg",
+        "bytes": 644,
+        "sha256": "95107d71a98c656f4cf4fd690395612f6bc6d50889bc7f29f0e961ab22df1bcc"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-stationery-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-stationery.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8103,
           "sha256": "9b379f74218fe4fc20d3095e6826464109947bd18ae6086c336ebd5824be42b4",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-stationery.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1924,
+          "sha256": "be9d27370528629cdecaaa66a62bb541ed29ff3f64a0d039b4ff782e17cb0ced",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 22763
+      "fallback": "cs-icon-default",
+      "total_bytes": 10027
     },
     {
-      "id": "survival-category-appliances",
+      "id": "cs-cover-appliances",
       "type": "survival_category_cover",
       "category_slug": "appliances",
       "name_zh": "家電",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-appliances.svg",
+        "path": "art/source/survival_category/cs-cover-appliances.svg",
         "bytes": 2444,
         "sha256": "07f24a80c74536084562c44381c28a9f390b793506d7f6dc1d01eb0292cbd33b"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-appliances.cover.webp",
+          "path": "art/output/survival_category/cs-cover-appliances.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12902,
@@ -6004,40 +6533,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-appliances.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-appliances.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4792,
           "sha256": "7293942c63cb998a67f4a670a6ea840d4abbd679e42a98360d011e93485598f5",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17694
+    },
+    {
+      "id": "cs-icon-appliances",
+      "type": "survival_category_icon",
+      "category_slug": "appliances",
+      "name_zh": "家電",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-appliances.svg",
+        "bytes": 608,
+        "sha256": "163261a7ef21ad14591cfbbb2b1852985afa1c887ebf84a5c5bb18e6a6f58b29"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-appliances-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-appliances.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7526,
           "sha256": "687f3732341c4f89329103ebd3f6c54fe9725081e2993aa1537a94a7a8a23249",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-appliances.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1878,
+          "sha256": "770c551f15f7e31ba18fda2e1955a7382a3465b8e36c4edbba52fe7e8eebccc2",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25220
+      "fallback": "cs-icon-default",
+      "total_bytes": 9404
     },
     {
-      "id": "survival-category-clothing",
+      "id": "cs-cover-clothing",
       "type": "survival_category_cover",
       "category_slug": "clothing",
       "name_zh": "服裝",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-clothing.svg",
+        "path": "art/source/survival_category/cs-cover-clothing.svg",
         "bytes": 2163,
         "sha256": "6bb451a11504bd0373e657d5ff0aa38a2ce3731591aad26e2eb2b953dc594850"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-clothing.cover.webp",
+          "path": "art/output/survival_category/cs-cover-clothing.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 11854,
@@ -6045,40 +6599,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-clothing.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-clothing.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4184,
           "sha256": "63468b1fb8145c1250a01b84adf2ea003bff86926917a6878c9ce1e491fe2dd9",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16038
+    },
+    {
+      "id": "cs-icon-clothing",
+      "type": "survival_category_icon",
+      "category_slug": "clothing",
+      "name_zh": "服裝",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-clothing.svg",
+        "bytes": 513,
+        "sha256": "0d86936a259c5bcc9edd21867b11214c7ba0a99774a5e8835ba1be3bac02c58f"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-clothing-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-clothing.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7284,
           "sha256": "37e39a23004af97eb419bec95f09561afc70ea9ba42b6308a6b7a947bccefceb",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-clothing.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1849,
+          "sha256": "5cd0ad77d4b13b541ef3dbbab2e967a08403058148de8ecddc4fe9c6039e50eb",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 23322
+      "fallback": "cs-icon-default",
+      "total_bytes": 9133
     },
     {
-      "id": "survival-category-vehicles",
+      "id": "cs-cover-vehicles",
       "type": "survival_category_cover",
       "category_slug": "vehicles",
       "name_zh": "交通工具",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-vehicles.svg",
+        "path": "art/source/survival_category/cs-cover-vehicles.svg",
         "bytes": 2574,
         "sha256": "14d01ddfdb6cfb292db44760fef0169ae7f36c84a7a8579255541b9c42b92355"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-vehicles.cover.webp",
+          "path": "art/output/survival_category/cs-cover-vehicles.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 15866,
@@ -6086,40 +6665,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-vehicles.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-vehicles.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5708,
           "sha256": "b312fa09cab32ffaaff7cbadb4f5baab725230d8efa7a4fe7baf3edee1533c19",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 21574
+    },
+    {
+      "id": "cs-icon-vehicles",
+      "type": "survival_category_icon",
+      "category_slug": "vehicles",
+      "name_zh": "交通工具",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-vehicles.svg",
+        "bytes": 650,
+        "sha256": "498e4b2bb415f857418c00d34744d0b3dac9fc4ec9e2ce8bc370fcf94147aaee"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-vehicles-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-vehicles.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7572,
           "sha256": "22fdd4c579c98ab8cdc1e0ab2c7d63b147a2f9e18388782790f7bc46f6983543",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-vehicles.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1884,
+          "sha256": "d287023c1fdc44ae1fd486cbddf73a13cd2d1663c27d090f17679ac2bbe43da8",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 29146
+      "fallback": "cs-icon-default",
+      "total_bytes": 9456
     },
     {
-      "id": "survival-category-jobs",
+      "id": "cs-cover-jobs",
       "type": "survival_category_cover",
       "category_slug": "jobs",
       "name_zh": "職業",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-jobs.svg",
+        "path": "art/source/survival_category/cs-cover-jobs.svg",
         "bytes": 2172,
         "sha256": "2aa78e300edd3af3327e60ced47d28358d31905e39fae32bbd660116a2d4ad47"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-jobs.cover.webp",
+          "path": "art/output/survival_category/cs-cover-jobs.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12068,
@@ -6127,40 +6731,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-jobs.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-jobs.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4390,
           "sha256": "454b6d8e51740768a8e00dd8691180971a2e63fdc005bbb0a7459613f4aa0d23",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 16458
+    },
+    {
+      "id": "cs-icon-jobs",
+      "type": "survival_category_icon",
+      "category_slug": "jobs",
+      "name_zh": "職業",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-jobs.svg",
+        "bytes": 517,
+        "sha256": "74596938f719e770ab3d54346b81bc6f33c0716540d503df5c2ea8ffcd01b38e"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-jobs-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-jobs.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7070,
           "sha256": "655b3fed3b4b406aab2667ad28ab2cbbb94a7c4b4809c291985c30f818b6b878",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-jobs.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1729,
+          "sha256": "5067677a8649291ab47c92572747b180f1d07c56dd09596a8bd0368b7a8793d3",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 23528
+      "fallback": "cs-icon-default",
+      "total_bytes": 8799
     },
     {
-      "id": "survival-category-animation",
+      "id": "cs-cover-animation",
       "type": "survival_category_cover",
       "category_slug": "animation",
       "name_zh": "動畫",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-animation.svg",
+        "path": "art/source/survival_category/cs-cover-animation.svg",
         "bytes": 2322,
         "sha256": "c1c30635857050747a6b251d98bea2649189bff8ec87cff203672dff84684d2f"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-animation.cover.webp",
+          "path": "art/output/survival_category/cs-cover-animation.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12856,
@@ -6168,40 +6797,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-animation.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-animation.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4676,
           "sha256": "105ce4e091482ea4651418a798667dbd15e1d3b8297b2b69fb8cb4776cfdca56",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17532
+    },
+    {
+      "id": "cs-icon-animation",
+      "type": "survival_category_icon",
+      "category_slug": "animation",
+      "name_zh": "動畫",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-animation.svg",
+        "bytes": 567,
+        "sha256": "7b13d60b40413aaf8a47c9e81522faf4eacbd04be06d2ab1a89139b498829d3c"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-animation-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-animation.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7388,
           "sha256": "abd19ea46251a447b44a65040bfb7b8d0629861df662bb600d8de01b67d5f708",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-animation.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1879,
+          "sha256": "a15892303a189c2bde02efdb5c9662c736f4bc4c636396c5c1447a703cee5fda",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 24920
+      "fallback": "cs-icon-default",
+      "total_bytes": 9267
     },
     {
-      "id": "survival-category-movies",
+      "id": "cs-cover-movies",
       "type": "survival_category_cover",
       "category_slug": "movies",
       "name_zh": "電影",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-movies.svg",
+        "path": "art/source/survival_category/cs-cover-movies.svg",
         "bytes": 3155,
         "sha256": "9c43e4e24b929ebedc185bf1c91387acfe6773eef90be28d1b017828bd667378"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-movies.cover.webp",
+          "path": "art/output/survival_category/cs-cover-movies.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 16636,
@@ -6209,40 +6863,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-movies.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-movies.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 6434,
           "sha256": "fa66c69083de51e29bff6def3a7a34086d3e0891d7d6b446738981c98035c784",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 23070
+    },
+    {
+      "id": "cs-icon-movies",
+      "type": "survival_category_icon",
+      "category_slug": "movies",
+      "name_zh": "電影",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-movies.svg",
+        "bytes": 843,
+        "sha256": "c74f2419cb071c4aef051e8c3a314104897f9f02e3151c602c888c6ea40de826"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-movies-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-movies.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 10905,
           "sha256": "88a005b5c048c5984e945e6fa562576ecb4a1e051ae3961afea31974ac4f5434",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-movies.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2679,
+          "sha256": "be132dfbceac76101f560b9e92d17e3dd0c99dc043db4fdd7cc91eb4fe93cefe",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 33975
+      "fallback": "cs-icon-default",
+      "total_bytes": 13584
     },
     {
-      "id": "survival-category-singers",
+      "id": "cs-cover-singers",
       "type": "survival_category_cover",
       "category_slug": "singers",
       "name_zh": "歌手",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-singers.svg",
+        "path": "art/source/survival_category/cs-cover-singers.svg",
         "bytes": 3136,
         "sha256": "eae8725dba797d4d49c33a29406ce8375e79755dfb44ec35edf43b75bc67a70b"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-singers.cover.webp",
+          "path": "art/output/survival_category/cs-cover-singers.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 10876,
@@ -6250,40 +6929,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-singers.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-singers.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 3854,
           "sha256": "916ed5582d95f46b8db1e0ac98d59a3807a048c732fad8dceebb8335d8d48ae7",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 14730
+    },
+    {
+      "id": "cs-icon-singers",
+      "type": "survival_category_icon",
+      "category_slug": "singers",
+      "name_zh": "歌手",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-singers.svg",
+        "bytes": 838,
+        "sha256": "99c3902d7d504363d6d85f3be45d7bed22bd4fa00eff86d310af1320459af755"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-singers-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-singers.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8251,
           "sha256": "47ee354046a2352af05aca24886a11da4bd54166a1d9dadc778e7ec18c602949",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-singers.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2101,
+          "sha256": "b6c982a367562e1ebc2241271862f6ab33e3d631b76aebcc8ba40052a440439a",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 22981
+      "fallback": "cs-icon-default",
+      "total_bytes": 10352
     },
     {
-      "id": "survival-category-instruments",
+      "id": "cs-cover-instruments",
       "type": "survival_category_cover",
       "category_slug": "instruments",
       "name_zh": "樂器",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-instruments.svg",
+        "path": "art/source/survival_category/cs-cover-instruments.svg",
         "bytes": 2656,
         "sha256": "2c33a82b05337ce5166a5c995fd2e5681b3131b22960d97356c6e9137b51aced"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-instruments.cover.webp",
+          "path": "art/output/survival_category/cs-cover-instruments.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 15028,
@@ -6291,40 +6995,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-instruments.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-instruments.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5588,
           "sha256": "0d7c4aacdaffa11b878c5270c3c423e5fe0c8b319747d13de5249a7e52bdc417",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 20616
+    },
+    {
+      "id": "cs-icon-instruments",
+      "type": "survival_category_icon",
+      "category_slug": "instruments",
+      "name_zh": "樂器",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-instruments.svg",
+        "bytes": 678,
+        "sha256": "e9ddec7e4a5cc0ab1bced34384ccb63c978ce12014a270a0df1605fab53a3dcd"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-instruments-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-instruments.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9117,
           "sha256": "02a4501d0d728277722d282e8d2cba55a455ddbd135ad898b366c068c6bb973c",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-instruments.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2243,
+          "sha256": "b2492894a775c5f4c1aa51be7d0b7493fc3e130e6e6d573e054ac7b22e93a8b4",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 29733
+      "fallback": "cs-icon-default",
+      "total_bytes": 11360
     },
     {
-      "id": "survival-category-sports",
+      "id": "cs-cover-sports",
       "type": "survival_category_cover",
       "category_slug": "sports",
       "name_zh": "運動",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-sports.svg",
+        "path": "art/source/survival_category/cs-cover-sports.svg",
         "bytes": 4063,
         "sha256": "9b73a9449ad1a559b378c60f128da1377892cce660deeb11d97050f7fddeb11e"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-sports.cover.webp",
+          "path": "art/output/survival_category/cs-cover-sports.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 21144,
@@ -6332,40 +7061,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-sports.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-sports.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 7014,
           "sha256": "ed45a64a0c21d6befb1a34bb5b7d7232056289e3d58900bac178bea04757a0e6",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 28158
+    },
+    {
+      "id": "cs-icon-sports",
+      "type": "survival_category_icon",
+      "category_slug": "sports",
+      "name_zh": "運動",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-sports.svg",
+        "bytes": 1147,
+        "sha256": "93fc0634b01edf8544b67bcd53c7ae59ba4f65b465e2005526b81b747a250e96"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-sports-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-sports.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 13535,
           "sha256": "59efafe39475cbf0c54aeace2184beb000e7cbd17ad5ad1849552d6dd42af9f9",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-sports.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2940,
+          "sha256": "1865ba9fd7f6af229c8809e0935ef057948f297bf1cb6a5b2330fdc070179ce0",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 41693
+      "fallback": "cs-icon-default",
+      "total_bytes": 16475
     },
     {
-      "id": "survival-category-board-games",
+      "id": "cs-cover-board-games",
       "type": "survival_category_cover",
       "category_slug": "board-games",
       "name_zh": "桌遊",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-board-games.svg",
+        "path": "art/source/survival_category/cs-cover-board-games.svg",
         "bytes": 2612,
         "sha256": "871780a4a947c90104bfd89db6366fd4030fb1829c0bafaa84615ab6a9b70af7"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-board-games.cover.webp",
+          "path": "art/output/survival_category/cs-cover-board-games.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 16992,
@@ -6373,40 +7127,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-board-games.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-board-games.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 6230,
           "sha256": "57d505b1dd2e03651aadb294ec01bc4fb60a3894d6417143781ba9b07646037d",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 23222
+    },
+    {
+      "id": "cs-icon-board-games",
+      "type": "survival_category_icon",
+      "category_slug": "board-games",
+      "name_zh": "桌遊",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-board-games.svg",
+        "bytes": 662,
+        "sha256": "48b52c13e129877b6a16ac813e79a42c2adb32c178d1dc9d1a4b0dd9e3e07ed5"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-board-games-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-board-games.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9717,
           "sha256": "466f5ad9aaba96fee0d5c5bca92828dbbe917604723066315c8d84e44d027c22",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-board-games.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2382,
+          "sha256": "69f94fbb860dc3f2084ec707281623580cab05031e14a84b224e93d7478eff45",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 32939
+      "fallback": "cs-icon-default",
+      "total_bytes": 12099
     },
     {
-      "id": "survival-category-body-organs",
+      "id": "cs-cover-body-organs",
       "type": "survival_category_cover",
       "category_slug": "body-organs",
       "name_zh": "人體器官",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-body-organs.svg",
+        "path": "art/source/survival_category/cs-cover-body-organs.svg",
         "bytes": 1961,
         "sha256": "fa4f5d5af2b8a8dc3b1a9d2c38c333c59354c8788e2b61263d05cfda4b39c445"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-body-organs.cover.webp",
+          "path": "art/output/survival_category/cs-cover-body-organs.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 14038,
@@ -6414,40 +7193,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-body-organs.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-body-organs.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5224,
           "sha256": "aa67fecce6a9230770e4e9da263363d3951fe01c6417ef2533d2d7cbb88e3f6e",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 19262
+    },
+    {
+      "id": "cs-icon-body-organs",
+      "type": "survival_category_icon",
+      "category_slug": "body-organs",
+      "name_zh": "人體器官",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-body-organs.svg",
+        "bytes": 446,
+        "sha256": "fa255f4bb97904f5f441f1970c84d87d278aadd1539fc6623a928fc446793d7f"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-body-organs-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-body-organs.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8375,
           "sha256": "fe70c1f61629f726eefdfe780577aa2bbcfad1a46fb3b24f7d34e84393dfe61d",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-body-organs.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2080,
+          "sha256": "0d78c7661658e8df1732152535ba773b50d0c3c5f21869bcb93a1966f891e729",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 27637
+      "fallback": "cs-icon-default",
+      "total_bytes": 10455
     },
     {
-      "id": "survival-category-chemical-elements",
+      "id": "cs-cover-chemical-elements",
       "type": "survival_category_cover",
       "category_slug": "chemical-elements",
       "name_zh": "化學元素",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-chemical-elements.svg",
+        "path": "art/source/survival_category/cs-cover-chemical-elements.svg",
         "bytes": 2953,
         "sha256": "674abf4d4fda2eaf11ef1ccf00eb43c23fc375a220af96cd54a262a32b9e3941"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-chemical-elements.cover.webp",
+          "path": "art/output/survival_category/cs-cover-chemical-elements.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 27040,
@@ -6455,40 +7259,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-chemical-elements.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-chemical-elements.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 8750,
           "sha256": "6e45b4caa8b6e459895f60164799408b2509aa52f70b7e6d6f1bcfb32619319b",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 35790
+    },
+    {
+      "id": "cs-icon-chemical-elements",
+      "type": "survival_category_icon",
+      "category_slug": "chemical-elements",
+      "name_zh": "化學元素",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-chemical-elements.svg",
+        "bytes": 776,
+        "sha256": "d592142e37a7428bdb9d36cc907486d2429469d91d3dbb20a5a4fc055963f6a0"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-chemical-elements-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-chemical-elements.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 13069,
           "sha256": "7faf58e55c2cf0618174a083a8faee263a1198a1e93268f5baf77efa00629518",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-chemical-elements.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2590,
+          "sha256": "74d3997a19f35ec8fec61c18cc447ce1d5b63432713287c703a0ce917086801f",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 48859
+      "fallback": "cs-icon-default",
+      "total_bytes": 15659
     },
     {
-      "id": "survival-category-dinosaurs",
+      "id": "cs-cover-dinosaurs",
       "type": "survival_category_cover",
       "category_slug": "dinosaurs",
       "name_zh": "恐龍",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-dinosaurs.svg",
+        "path": "art/source/survival_category/cs-cover-dinosaurs.svg",
         "bytes": 2655,
         "sha256": "a5bbf3473f677f4d4e80f3fbcdbb55ce2af2f3601b2e06bd595cafd1e26c799c"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-dinosaurs.cover.webp",
+          "path": "art/output/survival_category/cs-cover-dinosaurs.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 13024,
@@ -6496,40 +7325,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-dinosaurs.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-dinosaurs.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4644,
           "sha256": "fbb2e93cb542798337f8aa0a3f9f6252385287800497af219ec437167b8b686d",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17668
+    },
+    {
+      "id": "cs-icon-dinosaurs",
+      "type": "survival_category_icon",
+      "category_slug": "dinosaurs",
+      "name_zh": "恐龍",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-dinosaurs.svg",
+        "bytes": 678,
+        "sha256": "6927b0b1bf2422e84c08d0bfd0dcbd289acf840e79c19bfe1148c24390ce6baf"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-dinosaurs-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-dinosaurs.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8582,
           "sha256": "716dd5225d8e40567d911f7258771b634e3a3ec8d43068f24be35f822287eb56",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-dinosaurs.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2133,
+          "sha256": "4f71baadbad82db3e21d8be6f434c3483be6aeecf4a5edd1cd79cfd6c06cb3eb",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 26250
+      "fallback": "cs-icon-default",
+      "total_bytes": 10715
     },
     {
-      "id": "survival-category-gems",
+      "id": "cs-cover-gems",
       "type": "survival_category_cover",
       "category_slug": "gems",
       "name_zh": "寶石",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-gems.svg",
+        "path": "art/source/survival_category/cs-cover-gems.svg",
         "bytes": 2190,
         "sha256": "d61b8d282c697fce3754761687c7c7573b690c056ee3bb5706ab5e8c4ab0ac69"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-gems.cover.webp",
+          "path": "art/output/survival_category/cs-cover-gems.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12796,
@@ -6537,40 +7391,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-gems.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-gems.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4602,
           "sha256": "43782e08b79a312fced6f7921b35d70de7fefed62235c892f4cdca8f174caf06",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17398
+    },
+    {
+      "id": "cs-icon-gems",
+      "type": "survival_category_icon",
+      "category_slug": "gems",
+      "name_zh": "寶石",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-gems.svg",
+        "bytes": 521,
+        "sha256": "c3d6d66bbec3d5af28c7637a43c5e435cb7a3fc3343ed79653c88740346a220c"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-gems-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-gems.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7716,
           "sha256": "5dd076b33d5521e4134d9ef73d2ea9a503dd27b784937446956da08f282c4d8f",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-gems.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2104,
+          "sha256": "5cf9c4023f3c1178823a0cfc1db511b4529c0e7c8f4027f95dc5ad1969d0e0c3",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25114
+      "fallback": "cs-icon-default",
+      "total_bytes": 9820
     },
     {
-      "id": "survival-category-programming-languages",
+      "id": "cs-cover-programming-languages",
       "type": "survival_category_cover",
       "category_slug": "programming-languages",
       "name_zh": "程式語言",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-programming-languages.svg",
+        "path": "art/source/survival_category/cs-cover-programming-languages.svg",
         "bytes": 2329,
         "sha256": "76a0a9af05a041da4b8d52c6a64fdb6c8ba7868be6f02783048d6e215ae18699"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-programming-languages.cover.webp",
+          "path": "art/output/survival_category/cs-cover-programming-languages.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 17080,
@@ -6578,40 +7457,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-programming-languages.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-programming-languages.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 6154,
           "sha256": "8fbc36cf7c8bfbf914782e2639cbc96315b308b45762c1d11613522a71ed913f",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 23234
+    },
+    {
+      "id": "cs-icon-programming-languages",
+      "type": "survival_category_icon",
+      "category_slug": "programming-languages",
+      "name_zh": "程式語言",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-programming-languages.svg",
+        "bytes": 569,
+        "sha256": "a611e1bd4c74321406764a2b9a82c3195f9acab5443f884b9df63d0f709bbd83"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-programming-languages-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-programming-languages.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9866,
           "sha256": "7dc901e963732969ac6e7be6bc8a0aae4949f5f9d1b4d427dafee31112bdf0f4",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-programming-languages.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2605,
+          "sha256": "e37d46be5f758f6ab4c02aec4ef34fd293128c24881bb8274c296c1872225e0a",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 33100
+      "fallback": "cs-icon-default",
+      "total_bytes": 12471
     },
     {
-      "id": "survival-category-night-market-food",
+      "id": "cs-cover-night-market-food",
       "type": "survival_category_cover",
       "category_slug": "night-market-food",
       "name_zh": "夜市美食",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-night-market-food.svg",
+        "path": "art/source/survival_category/cs-cover-night-market-food.svg",
         "bytes": 3177,
         "sha256": "92eef0d5ff08a480921b402bbecd240cebb2fadf88556cea4dc237a733355482"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-night-market-food.cover.webp",
+          "path": "art/output/survival_category/cs-cover-night-market-food.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 16012,
@@ -6619,40 +7523,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-night-market-food.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-night-market-food.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 5850,
           "sha256": "f4363ff4ee64f4ceb884656d7cb2c2b31fd18ff339558765ba0e95d851067bdd",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 21862
+    },
+    {
+      "id": "cs-icon-night-market-food",
+      "type": "survival_category_icon",
+      "category_slug": "night-market-food",
+      "name_zh": "夜市美食",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-night-market-food.svg",
+        "bytes": 851,
+        "sha256": "53a909af853b9762b589fdb523ded6aea183576a628f8d75942d1e5b66b25eac"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-night-market-food-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-night-market-food.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 10594,
           "sha256": "6af5edb17225905e8fc088ff83f9ac96f34c33f88d48f8fec56170a2fdd20c6a",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-night-market-food.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2424,
+          "sha256": "1bfd3314d59c86914dab42e23f152164b7e6002571baeb8bc0f850a331883af2",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 32456
+      "fallback": "cs-icon-default",
+      "total_bytes": 13018
     },
     {
-      "id": "survival-category-mrt-stations",
+      "id": "cs-cover-mrt-stations",
       "type": "survival_category_cover",
       "category_slug": "mrt-stations",
       "name_zh": "捷運站",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-mrt-stations.svg",
+        "path": "art/source/survival_category/cs-cover-mrt-stations.svg",
         "bytes": 2770,
         "sha256": "6580d7c260844c02606ace61f8dbb9db07457605e136923eb387a2de18e3883e"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-mrt-stations.cover.webp",
+          "path": "art/output/survival_category/cs-cover-mrt-stations.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12586,
@@ -6660,40 +7589,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-mrt-stations.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-mrt-stations.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4634,
           "sha256": "091ebeaa261b6f72215eaf3bcafea462ce1a1807d367a631272fff226a5852fc",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17220
+    },
+    {
+      "id": "cs-icon-mrt-stations",
+      "type": "survival_category_icon",
+      "category_slug": "mrt-stations",
+      "name_zh": "捷運站",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-mrt-stations.svg",
+        "bytes": 717,
+        "sha256": "2916eeae9803235af539933958c2136e785e0803c7be250f3f332c2a42bc2f03"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-mrt-stations-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-mrt-stations.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 7782,
           "sha256": "9aecb6a354043b3acfd3c884b5e53b3580422cba409db074296e3e774d182697",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-mrt-stations.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2071,
+          "sha256": "aa5492aabe7f3a6f1f92382666f5785870271e2aa4bbf26141a02caca54760f4",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25002
+      "fallback": "cs-icon-default",
+      "total_bytes": 9853
     },
     {
-      "id": "survival-category-convenience-store",
+      "id": "cs-cover-convenience-store",
       "type": "survival_category_cover",
       "category_slug": "convenience-store",
       "name_zh": "便利商店商品",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-convenience-store.svg",
+        "path": "art/source/survival_category/cs-cover-convenience-store.svg",
         "bytes": 3218,
         "sha256": "56140513d672ad03c8dc003f11a0d55408818e41558b176ea3bbdc4b5faeee7d"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-convenience-store.cover.webp",
+          "path": "art/output/survival_category/cs-cover-convenience-store.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 18716,
@@ -6701,40 +7655,65 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-convenience-store.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-convenience-store.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 6868,
           "sha256": "96189c5c4920cc283cc6d643f3f4fe6cd4c36aa6b9458cb37d6f551e36df2cb5",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 25584
+    },
+    {
+      "id": "cs-icon-convenience-store",
+      "type": "survival_category_icon",
+      "category_slug": "convenience-store",
+      "name_zh": "便利商店商品",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-convenience-store.svg",
+        "bytes": 863,
+        "sha256": "24dc5be0534d8127fabcbbd06c51f2207007abdc8c221698193d5c09445c0f57"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-convenience-store-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-convenience-store.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 9214,
           "sha256": "8def33d71e6b96120c858e5b92fefde63968a7430bab5e3218681e886d799383",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-convenience-store.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2295,
+          "sha256": "585915c6537f502dc035ab4114d6a782ce5215f758924a0a1040648969ada4cf",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 34798
+      "fallback": "cs-icon-default",
+      "total_bytes": 11509
     },
     {
-      "id": "survival-category-taiwan-sights",
+      "id": "cs-cover-taiwan-sights",
       "type": "survival_category_cover",
       "category_slug": "taiwan-sights",
       "name_zh": "台灣景點",
       "status": "draft",
       "master": {
-        "path": "art/source/survival_category/survival-category-taiwan-sights.svg",
+        "path": "art/source/survival_category/cs-cover-taiwan-sights.svg",
         "bytes": 2156,
         "sha256": "466e026ef66b23ce2ca9f1156493d225637c2dac385b39b4e7299d3ea406069e"
       },
       "files": {
         "cover": {
-          "path": "art/output/survival_category/survival-category-taiwan-sights.cover.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-sights.cover.webp",
           "width": 1280,
           "height": 720,
           "bytes": 12800,
@@ -6742,25 +7721,116 @@
           "delivery": "cdn"
         },
         "thumb": {
-          "path": "art/output/survival_category/survival-category-taiwan-sights.thumb.webp",
+          "path": "art/output/survival_category/cs-cover-taiwan-sights.thumb.webp",
           "width": 480,
           "height": 270,
           "bytes": 4612,
           "sha256": "78c99fad917e140b5e686345b30cadcf35040efa536985e1338ef1602a8357f6",
           "delivery": "bundle"
-        },
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 17412
+    },
+    {
+      "id": "cs-icon-taiwan-sights",
+      "type": "survival_category_icon",
+      "category_slug": "taiwan-sights",
+      "name_zh": "台灣景點",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-taiwan-sights.svg",
+        "bytes": 510,
+        "sha256": "c4e1268772939642195b8acff13c2a8d2612feb847a5bfa0255f57162ebf5745"
+      },
+      "files": {
         "icon": {
-          "path": "art/output/survival_category/survival-category-taiwan-sights-icon.icon.png",
+          "path": "art/output/survival_category/cs-icon-taiwan-sights.icon.png",
           "width": 256,
           "height": 256,
           "bytes": 8051,
           "sha256": "18c10faa260a30083e5030b38729e8ef6b3afcab853bc39ab53964bfcfa0e9ca",
           "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-taiwan-sights.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2038,
+          "sha256": "9c2dca66c7734cbe860bb3ce2be50ad9c377caf86ce85c0fd7d69185ed49946d",
+          "delivery": "bundle"
         }
       },
       "version": "1.0.0",
-      "fallback": "survival-mode-entry",
-      "total_bytes": 25463
+      "fallback": "cs-icon-default",
+      "total_bytes": 10089
+    },
+    {
+      "id": "cs-cover-default",
+      "type": "survival_category_cover",
+      "category_slug": "default",
+      "name_zh": "預設類別",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-cover-default.svg",
+        "bytes": 6033,
+        "sha256": "a9841672b15f5430804fe70b1cbe502e5c77d0d81764be879a28fef4ce3ab333"
+      },
+      "files": {
+        "cover": {
+          "path": "art/output/survival_category/cs-cover-default.cover.webp",
+          "width": 1280,
+          "height": 720,
+          "bytes": 17516,
+          "sha256": "cfb6c54f74200f12d3f98784fd95b7814846ad3d9c69996f6dcc86f3f6b02177",
+          "delivery": "cdn"
+        },
+        "thumb": {
+          "path": "art/output/survival_category/cs-cover-default.thumb.webp",
+          "width": 480,
+          "height": 270,
+          "bytes": 6146,
+          "sha256": "f1f61f760f3ba93b929d550db116792a3c07f36cddfc791f9b5a89ea6ba884be",
+          "delivery": "bundle"
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-cover-default",
+      "total_bytes": 23662
+    },
+    {
+      "id": "cs-icon-default",
+      "type": "survival_category_icon",
+      "category_slug": "default",
+      "name_zh": "預設類別",
+      "status": "draft",
+      "master": {
+        "path": "art/source/survival_category/cs-icon-default.svg",
+        "bytes": 1666,
+        "sha256": "ef7efa31268602f3b72436d7162ec9e4b7b7e7b264fbf9a98bf58e6f152ad915"
+      },
+      "files": {
+        "icon": {
+          "path": "art/output/survival_category/cs-icon-default.icon.png",
+          "width": 256,
+          "height": 256,
+          "bytes": 10521,
+          "sha256": "9c466531db6a112cb611285688168626436e710b36b7713503839801534adff1",
+          "delivery": "bundle"
+        },
+        "small": {
+          "path": "art/output/survival_category/cs-icon-default.small.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 2350,
+          "sha256": "ef27a628f285dd73849cd44a59ec645829752f4a4cc6e062668fbf701c525322",
+          "delivery": "bundle"
+        }
+      },
+      "version": "1.0.0",
+      "fallback": "cs-icon-default",
+      "total_bytes": 12871
     },
     {
       "id": "survival-mode-entry",

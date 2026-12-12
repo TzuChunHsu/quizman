@@ -47,7 +47,8 @@ FALLBACK = {
     "victory_animation": "victory-spotlight-champion",
     "bundle": None,
     "topic_cover": "existing app fallback cover",
-    "survival_category_cover": "survival-mode-entry",
+    "survival_category_cover": "cs-cover-default",
+    "survival_category_icon": "cs-icon-default",
     "survival_mode_art": None,
     "achievement_badge": None,
 }

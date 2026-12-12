@@ -247,6 +247,11 @@ def i_mountain():
             f'<polygon points="-20,-60 -40,-22 -26,-30 -12,-18 2,-36" fill="{PLASTER}"/>')
 
 
+def i_default():
+    """Generic cover for a category whose own art is not drawn yet: the three gardens together."""
+    return place(i_paw(FUR_DEEP), -62, 30, 0.42) + place(i_fruit(), 0, -40, 0.42) + place(i_carrot(), 62, 30, 0.42)
+
+
 CATEGORIES = [
     ("animals", "動物", i_paw, "#E8D6B3", "garden"), ("fruits", "水果", i_fruit, "#F9D9CF", "garden"),
     ("vegetables", "蔬菜", i_carrot, "#D9ECCF", "garden"), ("countries", "國家", i_flag, "#DCE8F2", ""),
@@ -434,14 +439,16 @@ def build(writer):
     from motion import sheet
 
     out = []
-    for slug, zh, fn, bg, kind in CATEGORIES:
-        cid = f"survival-category-{slug}"
-        rec = writer.render("survival_category", cid, svg(1280, 720, category_cover(slug, fn, bg, kind)),
-                            {"cover": (1280, 720), "thumb": (480, 270)})
-        rec["files"]["icon"] = writer.render("survival_category", f"{cid}-icon", svg(256, 256, category_icon(fn, bg, kind)),
-                                             {"icon": (256, 256)}, fmt="png")["files"]["icon"]
-        out.append({"id": cid, "type": "survival_category_cover", "category_slug": slug, "name_zh": zh,
-                    "status": "draft", **rec})
+    # Asset ids follow docs/CATEGORY_SURVIVAL.md section 1: cs-cover-<categoryId> and cs-icon-<categoryId>.
+    for slug, zh, fn, bg, kind in CATEGORIES + [("default", "預設類別", i_default, "#F2E3C4", "garden")]:
+        cover = writer.render("survival_category", f"cs-cover-{slug}", svg(1280, 720, category_cover(slug, fn, bg, kind)),
+                              {"cover": (1280, 720), "thumb": (480, 270)})
+        out.append({"id": f"cs-cover-{slug}", "type": "survival_category_cover", "category_slug": slug, "name_zh": zh,
+                    "status": "draft", **cover})
+        icon = writer.render("survival_category", f"cs-icon-{slug}", svg(256, 256, category_icon(fn, bg, kind)),
+                             {"icon": (256, 256), "small": (64, 64)}, fmt="png")
+        out.append({"id": f"cs-icon-{slug}", "type": "survival_category_icon", "category_slug": slug, "name_zh": zh,
+                    "status": "draft", **icon})
     singles = [
         ("survival-mode-entry", mode_entry(), {"cover": (1280, 720), "thumb": (480, 270)}, "webp", "逛三園模式入口", "Category Survival entry art"),
         ("survival-icon-mode", icon_survival(), {"icon": (256, 256), "small": (64, 64)}, "png", "生存模式圖示", "Survival mode icon"),
