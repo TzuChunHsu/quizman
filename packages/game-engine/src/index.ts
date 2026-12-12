@@ -9,3 +9,5 @@ export * from './credits';
 export * from './xp';
 export * from './matcher';
 export * from './selection';
+export * from './category-bank';
+export * from './category-survival';
