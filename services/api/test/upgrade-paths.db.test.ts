@@ -14,6 +14,19 @@ import { buildBundle, listMigrations, migrate, MIGRATIONS_DIR, verifyDatabase } 
 import { connect, type Sql } from '@ka/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resetSchemaCapsCache } from '../src/services/schema-caps';
+import { resetPlanSchemaCache } from '../src/services/solo';
+import { resetAnalyticsSchemaCache } from '../src/services/analytics';
+import { resetRankSnapshotTableCache } from '../src/services/leaderboards';
+import { resetRateLimitTableCache } from '../src/lib/ratelimit';
+
+/** Every cached "migration applied" answer: the earlier tests ran on the latest schema, this one runs on 0026. */
+function forgetSchemaChecks() {
+  resetSchemaCapsCache();
+  resetPlanSchemaCache();
+  resetAnalyticsSchemaCache();
+  resetRankSnapshotTableCache();
+  resetRateLimitTableCache();
+}
 import { clearConfigCache } from '../src/services/config-provider';
 import { attach, call, idemKey, publishSynthetic, token, type Harness } from './helpers';
 
@@ -157,6 +170,52 @@ describe('migration upgrade paths', () => {
       expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
     });
   }
+
+  // Merging main deploys the Workers before anyone pastes the migrations (OWNER_SETUP_REQUIRED.md A8), so the new
+  // API must keep the core loop working on the production starting point until they are applied.
+  it('the current API on a 0026 database (deployed before its migrations): profile, wallet and a solo run work', async () => {
+    const name = 'api_before_0026';
+    const adm = await createAt(`ka_test_${name}`, '0026');
+    await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+    await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+    open.push(adm);
+    const old = randomUUID();
+    await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${old}, 'old', 'obefore')`;
+    await adm`INSERT INTO economy.wallets (user_id, currency, balance) VALUES (${old}, 'coins', 321), (${old}, 'gems', 12)`;
+
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.now() });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-before-0026', seq: 1 });
+    const me = await call(g, 'GET', '/v1/me', { token: await token(g, old) });
+    expect(me.status, JSON.stringify(me.body.error)).toBe(200);
+    expect(me.body.data.wallet).toMatchObject({ coins: 321, gems: 12 });
+    const tok = await token(g, randomUUID());
+    const q = await call(g, 'POST', '/v1/solo/entry-quotes', {
+      token: tok,
+      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+    });
+    expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+    const r = await call(g, 'POST', '/v1/solo/runs', {
+      token: tok,
+      body: { quoteId: q.body.data.quoteId },
+      idem: idemKey('before'),
+    });
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    const run = r.body.data.run;
+    const n = await call(g, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+    });
+    expect(n.status, JSON.stringify(n.body.error)).toBe(200);
+    const fin = await call(g, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: n.body.data.run.revision },
+      idem: idemKey('beforef'),
+    });
+    expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
+  });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {
     const adm = await createAt('ka_test_upgrade_bundle', '0026');
