@@ -86,9 +86,9 @@ describe('solo hot path', () => {
     ]);
     const statuses = [x.status, y.status].sort();
     expect(statuses).toEqual([200, 409]);
-    const [{ n: count }] = await h.admin<{ n: number }[]>`
+    const [row] = await h.admin<{ n: number }[]>`
       SELECT count(*)::int AS n FROM game.solo_answers WHERE run_id = ${run.runId}`;
-    expect(count).toBe(1);
+    expect(row?.n).toBe(1);
     if (x.status === 200) {
       const again = await answer(tok, run.runId, n.body.data.question, n.body.data.run.revision, rid);
       expect(again.status).toBe(200);
