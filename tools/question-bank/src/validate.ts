@@ -96,6 +96,8 @@ export function validateBank(
       return;
     }
     const q = p.data;
+    if (q.text && /(?:下列|以下|下述)(?:的)?哪/.test(q.prompt))
+      issues.push({ key: q.key, level: 'error', message: 'TEXT prompts must stand alone without MC options' });
     if (!q.mc && !q.text) issues.push({ key: q.key, level: 'error', message: 'needs an MC and/or TEXT variant' });
     if (q.promptType !== 'TEXT' && !q.media)
       issues.push({

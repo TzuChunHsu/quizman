@@ -18,3 +18,11 @@ Fetch main and compare its tree to the latest merged PR before continuing. Check
 PRs #10–14 are already represented in main, including the head of #12. #16 is covered by the audio integration. #17 and #20 are included. #18 and #19 were integrated through #21 and #22. The older leaderboard and room proposals have successors in leaderboards.ts and room-core.ts. Do not reapply them. Review the seven dependency PRs separately against Expo compatibility and PostgreSQL volume upgrade requirements.
 
 Run the commands in AGENTS.md with the pinned package manager. Run pnpm simulate, pnpm cs:validate, pnpm qb:drafts and the deploy dry runs. Local PostgreSQL testing needs both the server and the backup client tools. Check the CI database job for actual restore results. Store credentials, native signing, human review, catalog pricing and production activation remain separate gates.
+
+## Verified increments
+
+PR #24 merged at a1bb280a637fe61d7561229442e162d677cf3b8f after Actions 49039014375 passed. The mobile suite passed 179 tests locally. Expo exported Android and iOS bundles, without signing or native device verification.
+
+Bank v2 has 144 unreviewed questions, including 23 additions and seven rewritten prompts that previously relied on visible options. The authoring validator now checks for option-dependent wording. All 196 art masters and 474 delivery variants are checked by the catalog tests. The mobile fallback uses 15 bundled cover thumbnails. Published CMS images take priority when data saving is off.
+
+Local API benchmark with PostgreSQL 16.16, two generator processes, ten pooled connections, 10,000 exposures, five seconds of ramp and 15 seconds of measurement per level (BENCH_CCU=10,50) returned zero errors. Observed p95 was 73 ms and 15.2 ms respectively. These short runs do not establish production capacity. Process exits made the initial CPU estimate negative. The revised sampler reports unavailable when the baseline process set disappears and returned null for 10 CCU and 0.07 cores for 50 CCU.
