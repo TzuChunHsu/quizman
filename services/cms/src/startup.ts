@@ -73,6 +73,43 @@ export interface StarterDeps {
   inspect?: () => Promise<BootInspection | null>;
   /** How often inspect() is polled while booting. */
   inspectEveryMs?: number;
+  /**
+   * Wakes the Durable Object after `ms` to call tick() (ctx.storage.setAlarm). With it, the boot is followed by
+   * alarms, which survive the object being evicted while nobody is waiting; without it, by a loop in this object.
+   */
+  schedule?: (ms: number) => Promise<void>;
+  /** Keeps when the running container started, the failures in a row and the last health check across instances. */
+  state?: BootStateStore;
+}
+
+/** What survives a Durable Object restart, so the deadline and the failure count do not start over. */
+export interface BootState {
+  startedAt: number | null;
+  readySince: number | null;
+  lastPingOkAt: number | null;
+  failures: number;
+  retryAt: number;
+  lastError: string | null;
+}
+
+export interface BootStateStore {
+  load(): Promise<BootState | null>;
+  save(state: BootState): Promise<void>;
+}
+
+/** The starter's view of the container, for the boot report endpoint. */
+export interface StarterSnapshot {
+  running: boolean;
+  startedAt: string | null;
+  elapsedSec: number | null;
+  readySince: string | null;
+  lastSuccessfulPingAt: string | null;
+  probe: string | null;
+  failures: number;
+  maxAttempts: number;
+  failed: boolean;
+  lastError: string | null;
+  startupDeadlineSec: number;
 }
 
 export type BootInspection = { failed: true; reason: string } | { failed: false };
@@ -150,6 +187,9 @@ export class ContainerStarter {
   private lastError: string | null = null;
   private probe: string | null = null;
   private terminal: FailedRecord | null = null;
+  private lastPingOkAt: number | null = null;
+  /** When an adopted container first answered, before this object was evicted; confirmed again with a ping. */
+  private adoptedReadySince: number | null = null;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
 
@@ -165,13 +205,88 @@ export class ContainerStarter {
    */
   async adopt(): Promise<void> {
     await this.loadFailed();
+    const saved = await this.loadState();
     const c = this.d.container;
-    if (!c.running) return;
+    if (saved && !this.terminal) {
+      this.failures = saved.failures;
+      this.retryAt = saved.retryAt;
+      this.lastError = saved.lastError;
+    }
+    if (!c.running) {
+      if (saved?.startedAt) {
+        // it stopped while no instance of this object was there to see it (the object had been evicted), most often the
+        // idle sleep; said here so the log still shows every stop
+        this.d.log({
+          event: 'cms_container_stopped_unobserved',
+          startedAt: new Date(saved.startedAt).toISOString(),
+          lastHealthyAt: saved.lastPingOkAt === null ? null : new Date(saved.lastPingOkAt).toISOString(),
+          everReady: saved.readySince !== null,
+        });
+        await this.saveState({ startedAt: null, readySince: null });
+      }
+      return;
+    }
     const gen = ++this.generation;
-    this.startedAt = this.now();
+    // the start time of this container, not of this object: the deadline does not start over after an eviction
+    this.startedAt = saved?.startedAt ?? this.now();
+    this.lastPingOkAt = saved?.lastPingOkAt ?? null;
+    this.adoptedReadySince = saved?.readySince ?? null;
     this.watch(gen);
     await this.applyIdleTimeout();
-    this.d.log({ event: 'cms_container_adopted', idleMinutes: this.d.idleMinutes });
+    this.d.log({
+      event: 'cms_container_adopted',
+      idleMinutes: this.d.idleMinutes,
+      runningSeconds: Math.round((this.now() - this.startedAt) / 1000),
+      wasReady: saved?.readySince != null,
+    });
+    // checked again with /server/ping before the first request is forwarded; a boot still under way is followed again
+    if (saved?.readySince == null) this.followBoot(gen);
+  }
+
+  private async loadState(): Promise<BootState | null> {
+    try {
+      return (await this.d.state?.load()) ?? null;
+    } catch (e) {
+      this.d.log({ event: 'cms_boot_state_unreadable', error: this.safe(e) });
+      return null;
+    }
+  }
+
+  private async saveState(change: Partial<BootState> = {}): Promise<void> {
+    if (!this.d.state) return;
+    const s: BootState = {
+      startedAt: this.d.container.running ? this.startedAt : null,
+      readySince: this.readySince,
+      lastPingOkAt: this.lastPingOkAt,
+      failures: this.failures,
+      retryAt: this.retryAt,
+      lastError: this.lastError,
+      ...change,
+    };
+    try {
+      await this.d.state.save(s);
+    } catch (e) {
+      this.d.log({ event: 'cms_boot_state_unwritable', error: this.safe(e) });
+    }
+  }
+
+  /** What the boot report endpoint shows about the container. */
+  snapshot(): StarterSnapshot {
+    const iso = (t: number | null) => (t === null ? null : new Date(t).toISOString());
+    const running = this.d.container.running;
+    return {
+      running,
+      startedAt: running ? iso(this.startedAt) : null,
+      elapsedSec: running && this.startedAt !== null ? Math.round((this.now() - this.startedAt) / 1000) : null,
+      readySince: running ? iso(this.readySince) : null,
+      lastSuccessfulPingAt: iso(this.lastPingOkAt),
+      probe: this.probe,
+      failures: this.failures,
+      maxAttempts: this.maxAttempts(),
+      failed: this.terminal !== null,
+      lastError: this.terminal?.lastError ?? this.lastError,
+      startupDeadlineSec: Math.round(this.deadlineMs() / 1000),
+    };
   }
 
   /** FAILED from an earlier instance stays FAILED, unless the container settings have changed since. */
@@ -206,6 +321,7 @@ export class ContainerStarter {
     } catch (e) {
       this.d.log({ event: 'cms_failed_state_unwritable', error: this.safe(e) });
     }
+    await this.saveState();
   }
 
   /** Shared by every concurrent request: at most one bring-up runs at a time. */
@@ -247,6 +363,7 @@ export class ContainerStarter {
     const c = this.d.container;
     const gen = ++this.generation;
     this.probe = null;
+    this.adoptedReadySince = null;
     if (this.d.diagnose) this.d.waitUntil(this.d.diagnose().catch(() => undefined));
     try {
       // check and start in one synchronous step: start() sets running at once, and throws if it is already set
@@ -278,36 +395,99 @@ export class ContainerStarter {
       deadlineSeconds: Math.round(this.deadlineMs() / 1000),
     });
     this.watch(gen);
-    if (this.d.inspect) this.d.waitUntil(this.watchBoot(gen, this.d.inspect));
+    this.followBoot(gen);
     await this.applyIdleTimeout();
+    await this.saveState();
+    return true;
+  }
+
+  /** Follows a boot until Directus answers or it fails: by alarms where the object has them, else by a loop. */
+  private followBoot(gen: number): void {
+    if (this.d.schedule) {
+      const schedule = this.d.schedule;
+      this.d.waitUntil(
+        Promise.resolve()
+          .then(() => schedule(this.d.inspectEveryMs ?? 3_000))
+          .catch((e) => this.d.log({ event: 'cms_alarm_unset', error: this.safe(e) })),
+      );
+      return;
+    }
+    if (this.d.inspect) this.d.waitUntil(this.watchBoot(gen));
+  }
+
+  /**
+   * One look at a boot under way, from an alarm: the container's own report, one /server/ping and the deadline.
+   * Returns true while the boot still needs following (the caller sets the next alarm).
+   */
+  async tick(): Promise<boolean> {
+    const c = this.d.container;
+    const gen = this.generation;
+    if (!c.running || this.readySince !== null || this.failedGen === gen) return false;
+    if (!(await this.checkReport(gen))) return false;
+    const probe = await this.ping(c.getTcpPort(this.d.port));
+    if (gen !== this.generation || !c.running) return false;
+    if (probe === 'ok') {
+      this.markReady();
+      return false;
+    }
+    this.noteProbe(probe);
+    if (this.startedAt !== null && this.now() - this.startedAt >= this.deadlineMs()) {
+      await this.overDeadline(gen);
+      return false;
+    }
     return true;
   }
 
   /** Polls the container's own boot report until Directus answers, the container stops or the report says failed. */
-  private async watchBoot(gen: number, inspect: () => Promise<BootInspection | null>): Promise<void> {
+  private async watchBoot(gen: number): Promise<void> {
     const c = this.d.container;
     while (gen === this.generation && c.running && this.readySince === null && this.failedGen !== gen) {
-      let r: BootInspection | null = null;
-      try {
-        r = await inspect();
-      } catch (e) {
-        this.d.log({ event: 'cms_boot_report_unreadable', error: this.safe(e) });
-      }
+      if (!(await this.checkReport(gen))) return;
       if (gen !== this.generation || this.readySince !== null) return;
-      if (r?.failed) {
-        // the container's sentence runs longer than an error line, so it gets more room; secrets come out either way
-        const reason = safeError(r.reason, this.d.secrets?.() ?? [], 600);
-        this.d.log({ event: 'cms_boot_failed', reason });
-        this.markFailed(gen, reason);
-        try {
-          await c.destroy(new Error('the boot report says the boot failed'));
-        } catch (e) {
-          this.d.log({ event: 'cms_container_destroy_failed', error: this.safe(e) });
-        }
-        return;
-      }
       await this.sleep(this.d.inspectEveryMs ?? 3_000);
     }
+  }
+
+  /** Reads the boot report once. False when the boot is over: the report says it failed (counted, container stopped). */
+  private async checkReport(gen: number): Promise<boolean> {
+    if (!this.d.inspect) return true;
+    let r: BootInspection | null = null;
+    try {
+      r = await this.d.inspect();
+    } catch (e) {
+      this.d.log({ event: 'cms_boot_report_unreadable', error: this.safe(e) });
+    }
+    if (gen !== this.generation || this.readySince !== null) return false;
+    if (!r?.failed) return true;
+    // the container's sentence runs longer than an error line, so it gets more room; secrets come out either way
+    const reason = safeError(r.reason, this.d.secrets?.() ?? [], 600);
+    this.d.log({ event: 'cms_boot_failed', reason });
+    this.markFailed(gen, reason);
+    try {
+      await this.d.container.destroy(new Error('the boot report says the boot failed'));
+    } catch (e) {
+      this.d.log({ event: 'cms_container_destroy_failed', error: this.safe(e) });
+    }
+    return false;
+  }
+
+  private markReady(): void {
+    const first = this.readySince === null;
+    const resumed = first && this.adoptedReadySince !== null;
+    this.lastPingOkAt = this.now();
+    // an adopted container that was ready before the eviction keeps its time: not logged as a second start
+    this.readySince = resumed ? this.adoptedReadySince : first ? this.lastPingOkAt : this.readySince;
+    this.adoptedReadySince = null;
+    this.failures = 0;
+    this.retryAt = 0;
+    this.lastError = null;
+    this.probe = null;
+    if (first && !resumed && this.startedAt !== null)
+      this.d.log({ event: 'cms_container_ready', startupSeconds: Math.round((this.now() - this.startedAt) / 1000) });
+    if (first) this.d.waitUntil(this.saveState());
+    // the report as it stands once Directus answers: the stored copy then shows the whole start, not a phase on the way
+    const inspect = this.d.inspect;
+    if (first && inspect) this.d.waitUntil(inspect().catch(() => null));
   }
 
   private async applyIdleTimeout(): Promise<void> {
@@ -338,6 +518,7 @@ export class ContainerStarter {
     if (wasReady) {
       this.failures = 0;
       this.retryAt = 0;
+      this.d.waitUntil(this.saveState({ startedAt: null, readySince: null }));
       return;
     }
     const ran = now - (this.startedAt ?? now);
@@ -346,6 +527,7 @@ export class ContainerStarter {
       const why = err ?? 'exited without an error';
       this.markFailed(gen, `container stopped after ${Math.round(ran / 1000)} s before Directus answered: ${why}`);
     }
+    this.d.waitUntil(this.saveState({ startedAt: null, readySince: null }));
   }
 
   private async waitReady(): Promise<Readiness> {
@@ -359,19 +541,12 @@ export class ContainerStarter {
       if (!c.running) return this.failed();
       const probe = await this.ping(port);
       if (probe === 'ok') {
-        const first = this.readySince === null;
-        this.readySince = this.now();
-        this.failures = 0;
-        this.retryAt = 0;
-        this.lastError = null;
-        if (first && this.startedAt !== null)
-          this.d.log({
-            event: 'cms_container_ready',
-            startupSeconds: Math.round((this.now() - this.startedAt) / 1000),
-          });
+        this.markReady();
         return { ready: true };
       }
       this.noteProbe(probe);
+      // a request that waits also reads the container's report, so a boot that failed is seen without an alarm
+      if (!(await this.checkReport(gen))) return this.failed();
       if (this.startedAt !== null && this.now() - this.startedAt >= this.deadlineMs()) return this.overDeadline(gen);
       if (this.now() + delay >= deadline) break;
       await this.sleep(delay);
@@ -387,8 +562,13 @@ export class ContainerStarter {
       const r = await port.fetch('http://cms/server/ping', {
         signal: AbortSignal.timeout(this.d.pingTimeoutMs ?? PING_TIMEOUT_MS),
       });
-      await r.body?.cancel();
-      return r.ok ? 'ok' : `HTTP ${r.status}`;
+      if (!r.ok) {
+        await r.body?.cancel();
+        return `HTTP ${r.status}`;
+      }
+      // Directus answers "pong"; a 200 with anything else is not Directus being ready
+      const body = (await r.text()).trim();
+      return body === 'pong' ? 'ok' : `HTTP 200 without "pong" (${body.slice(0, 40)})`;
     } catch (e) {
       if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError'))
         return 'no answer within the ping timeout';
@@ -471,8 +651,10 @@ export class ContainerStarter {
     if (why) this.lastError = why;
     if (this.failures < this.maxAttempts()) {
       this.retryAt = this.now() + startBackoffMs(this.failures);
+      this.d.waitUntil(this.saveState());
       return;
     }
+    this.d.waitUntil(this.saveState());
     const rec: FailedRecord = { at: this.now(), attempts: this.failures, lastError: this.lastError, fingerprint: null };
     this.terminal = rec;
     this.d.log({ event: 'cms_container_failed', attempts: rec.attempts, lastError: rec.lastError });

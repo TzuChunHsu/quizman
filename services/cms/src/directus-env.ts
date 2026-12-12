@@ -80,6 +80,13 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     WEBSOCKETS_ENABLED: 'false',
     IP_TRUST_PROXY: 'true',
     LOG_STYLE: 'raw',
+    // the readiness check calls /server/ping every few seconds while booting and every 30 s after; not worth a log line
+    LOG_HTTP_IGNORE_PATHS: '/server/ping',
+    // the CMS is only reached over https (Access in front); Directus defaults these cookies to not Secure
+    SESSION_COOKIE_SECURE: 'true',
+    SESSION_COOKIE_SAME_SITE: 'lax',
+    REFRESH_TOKEN_COOKIE_SECURE: 'true',
+    REFRESH_TOKEN_COOKIE_SAME_SITE: 'lax',
     // own database (a separate Supabase project, or a separate schema and role with no game grants)
     DB_CLIENT: 'pg',
     DB_HOST: e.CMS_DB_HOST,

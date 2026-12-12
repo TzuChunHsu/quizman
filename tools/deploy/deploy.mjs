@@ -36,5 +36,10 @@ else if (d.action === 'upload') {
   args = ['wrangler', 'versions', 'upload', '--env', envName];
 } else args = ['wrangler', 'deploy', '--env', envName];
 
+// The commit Workers Builds checked out, as a plain var, so a running Worker can say which commit it is (the CMS shows
+// it on its boot report). Only a full hex commit id is passed; nothing secret, nothing a person types.
+const commit = process.env.WORKERS_CI_COMMIT_SHA;
+if (d.action !== 'dry-run' && commit && /^[0-9a-f]{40}$/.test(commit)) args.push('--var', `BUILD_COMMIT:${commit}`);
+
 const r = spawnSync('npx', args, { stdio: 'inherit', env: { WRANGLER_SEND_METRICS: 'false', ...process.env } });
 process.exit(r.status ?? 1);

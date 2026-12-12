@@ -30,7 +30,7 @@ describe('boot report', () => {
   it('names the first failing database stage and how Directus ended', () => {
     expect(summarize(base)).toBe(
       '資料庫檢查在「TLS 與憑證驗證」失敗：UNABLE_TO_VERIFY_LEAF_SIGNATURE unable to verify；' +
-        'Directus bootstrap 在「載入 CLI、查詢資料庫是否已安裝（isInstalled，在 bootstrap 重試之前）」以代碼 1 退出（22 秒）：' +
+        'Directus bootstrap 在「載入 Directus CLI」以代碼 1 退出（22 秒）：' +
         'UNABLE_TO_VERIFY_LEAF_SIGNATURE Error: unable to verify the first certificate',
     );
   });
@@ -42,7 +42,7 @@ describe('boot report', () => {
       bootstrap: { ...base.bootstrap, errorCode: 'SignatureDoesNotMatch', error: 'Failed to sync extensions' },
     };
     expect(summarize(r)).toMatch(
-      /^Directus bootstrap 在「載入 CLI.*以代碼 1 退出（22 秒）：SignatureDoesNotMatch Failed to sync/,
+      /^Directus bootstrap 在「載入 Directus CLI.*以代碼 1 退出（22 秒）：SignatureDoesNotMatch Failed to sync/,
     );
   });
 

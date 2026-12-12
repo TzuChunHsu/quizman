@@ -15,6 +15,23 @@ export const INTERNAL_ORIGIN = 'http://cms';
 
 const HOP_BY_HOP = ['expect', 'connection', 'keep-alive', 'proxy-connection'];
 
+/**
+ * Cloudflare Access's own proof of sign-in. The Worker has already checked it; Directus has no use for it, and its
+ * request log redacts the Authorization and Cookie headers but not this one, so passing it on would put a signed
+ * Access JWT in the container's output.
+ */
+const ACCESS_HEADER = 'cf-access-jwt-assertion';
+const ACCESS_COOKIE = 'CF_Authorization';
+
+/** The Cookie header without Access's cookie; null when nothing else is left. */
+export function withoutAccessCookie(cookie: string): string | null {
+  const kept = cookie
+    .split(';')
+    .map((c) => c.trim())
+    .filter((c) => c !== '' && c.split('=', 1)[0]?.trim() !== ACCESS_COOKIE);
+  return kept.length ? kept.join('; ') : null;
+}
+
 export function toContainerRequest(req: Request): Request {
   const pub = new URL(req.url);
   const internal = new URL(`${pub.pathname}${pub.search}`, INTERNAL_ORIGIN);
@@ -26,6 +43,13 @@ export function toContainerRequest(req: Request): Request {
   // Directus answers 100 Continue on the container connection, and the request came back as a bare 500 (local workerd
   // + real image run, 2026-12-12); browsers do not send it, but nothing is lost by dropping it.
   for (const name of HOP_BY_HOP) h.delete(name);
+  h.delete(ACCESS_HEADER);
+  const cookie = h.get('cookie');
+  if (cookie !== null) {
+    const kept = withoutAccessCookie(cookie);
+    if (kept === null) h.delete('cookie');
+    else h.set('cookie', kept);
+  }
   h.set('x-forwarded-proto', pub.protocol.replace(/:$/, ''));
   h.set('x-forwarded-host', pub.host);
   const client = req.headers.get('cf-connecting-ip');

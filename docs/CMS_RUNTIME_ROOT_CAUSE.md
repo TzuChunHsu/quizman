@@ -1,11 +1,12 @@
 # CMS 容器啟動失敗：根本原因分析（Directus 12.7.0，Cloudflare Container）
 
-更新：2026-12-12 02:30 UTC。這裡有兩個先後出現、互不相干的問題：
+更新：2026-12-12 05:00 UTC。這裡有三個先後出現的問題：
 
 | #   | 問題                                                                                 | 狀態                                                                                                                                                               |
 | --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | PostgreSQL 登入失敗 `28P01`，容器以代碼 1 退出                                       | **已確認並由 Owner 修好**：Owner 確認為 `28P01`，重設 CMS 資料庫密碼並更新 `CMS_DB_PASSWORD`。之後的錯誤頁只會在 `/server/ping` 已回應後出現，代表 Directus 已啟動 |
 | 2   | Worker 把 https 請求直接轉給容器，所有頁面回「Directus did not answer this request」 | **已確認並修正**（本機真實執行環境驗證）；雲端在新部署後要再確認，見文末「問題 2」                                                                                 |
+| 3   | 全面執行期審查（啟動診斷、報告一致性、遮蔽、生命週期、端到端）                       | 本機真實映像與真實 workerd 已驗證並修正 13 項；雲端授權與角色等本次部署後確認，見文末「問題 3」                                                                    |
 
 問題 1 的分析（對應 ZJ 在 2026-12-12 00:28 UTC 提出的「Definitive Root Cause Analysis & Runtime Repair」）在下面前半部，
 當時寫成 BLOCKED 的部分，後來由 Owner 確認為 `28P01`。問題 2 在文末。
@@ -245,4 +246,130 @@ Directus 收到的標頭：`host: cms`、`x-forwarded-proto: https`、`x-forward
 ## 剩下的風險
 
 - 第一次在雲端用 Core 以外的授權（正式授權金鑰）啟動，角色與權限的建立只在本機用 Core 授權驗證過。
-- Directus 的 session Cookie 沒有 `Secure` 屬性（Directus 預設，這次沒有改）；網站只走 https，Access 也只接受 https。
+- （已在問題 3 修正）Directus 的 session Cookie 現在有 `Secure`、`HttpOnly`、`SameSite=Lax`。
+
+---
+
+# 問題 3：全面執行期審查與端到端驗證（ZJ，2026-12-12 03:46 UTC）
+
+雲端證據（Owner 提供）：03:27:36 的啟動報告所有資料庫前置檢查都通過、`directus_` 資料表 33 張、bootstrap 還沒結束、
+8055 埠沒有服務；03:28:11 Worker 版本 `68d0e522`（commit `af0ec2b`）回 503。
+
+## 結論
+
+- **已驗證（本機真實映像）**：03:27–03:28 那份報告是**正常的啟動中途**，不是故障。0.25 vCPU、1 GiB 下，
+  資料庫已安裝時 Directus 12.7.0 從容器啟動到 `/server/ping` 回 `pong` 要 **約 61 秒**（三次：61.0、61.5、62.0 秒），
+  其中 CLI 載入約 22–24 秒、伺服器啟動約 31–32 秒；容器開始後 22–35 秒正好還在 CLI 載入。當時的監督程式在 bootstrap
+  結束前不會開 8055 埠，Worker 等到逾時前顯示的就是 503 啟動頁。
+- **已驗證**：映像官方入口程式（A）與我們的監督程式（B）就緒時間相同（暖啟動 A 57.2 秒、B 59.3 秒；空資料庫 A 161.5、
+  B 156.4 秒），監督程式不造成延遲。記憶體峰值約 400 MB（上限 1 GiB），沒有 OOM，**沒有升級 Container 的理由**。
+- **已驗證**：沒有可用授權時（Core 層級：最多 25 個 collection、3 個座位、5 個 flow），ka-publish 建立 QuizMan 的
+  29 個 collection 會在第 26 個停下：`ka-publish setup failed: collections limit exceeded.`，六個角色也不會建立。
+  所以雲端**一定要讓 Open Innovation Grant 授權驗證成功**（容器要能連到 `licensing.directus.com`，已設定
+  `enableInternet: true`）。
+- **尚未驗證（BLOCKED）**：雲端是否在本次部署後到達 `application_ready`、授權是否為 Active、六個角色是否建立、
+  題目／主題編輯與發佈。開發用 AI 沒有 Cloudflare Access 與 Workers Logs 權限，不能代替雲端驗收。
+
+## 部署的版本
+
+| 項目                   | 值                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| 雲端目前（Owner 回報） | Worker `68d0e522-a014-4163-9922-4ebd5171ca6a`，commit `af0ec2b`                         |
+| 映像                   | `docker.io/directus/directus:12.7.0`，digest `sha256:f197911d…eabcff2a7`，Node v26.13.1 |
+| 官方入口程式           | `/directus/docker-entrypoint.cjs`，sha256 `af004810…5ced0282`                           |
+
+從這次起，`/__cms/boot-report` 會直接列出 Worker 版本 ID、部署的 commit（Workers Builds 的 `WORKERS_CI_COMMIT_SHA`）、
+監督程式與擴充的雜湊，以及容器內實際讀到的 Directus 版本與入口程式雜湊（`imageMatches`）。產生檔
+（`boot-script.generated.ts`、`extension-files.generated.ts`）由 `extension:check` 確認與原始檔一致。
+
+## 找到並修正的問題（都有回歸測試）
+
+| #   | 問題                                                                                                      | 影響                                           | 修正                                                                                    |
+| --- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1   | 監督程式在 pm2 啟動時就記為就緒                                                                           | 報告說就緒，Directus 其實還沒回應              | 只有 `/server/ping` 回 200 `pong` 才就緒；之後每 30 秒健康檢查一次                      |
+| 2   | pm2 與伺服器的輸出直接交給容器，報告看不到                                                                | 伺服器啟動失敗時報告沒有原因                   | 輸出逐行清理後收進報告；記下 pm2 退出代碼、最後一個錯誤與最近 5 個錯誤                  |
+| 3   | pm2 在 Directus 就緒前退出時，容器立刻結束                                                                | Worker 讀不到失敗報告                          | 先保留報告 2 分鐘，再以同一個代碼結束                                                   |
+| 4   | 報告 JSON 用正規表示式在序列化後的文字上遮蔽                                                              | 遮蔽時吃掉跳脫字元，報告變成無效 JSON          | 逐值遮蔽後再序列化（洩漏測試找到）                                                      |
+| 5   | 超過 64 KiB 不換行的輸出在切斷處沒先遮蔽                                                                  | 跨在切斷點上的秘密可能露出一半                 | 先遮蔽再切斷，留 8 KiB 尾巴（測試在沒修時會失敗）                                       |
+| 6   | Worker 把 Cloudflare Access 的 JWT（`cf-access-jwt-assertion` 與 `CF_Authorization` Cookie）轉給 Directus | Directus 的請求日誌會記下 Access JWT           | 轉送前移除；其他 Cookie 照常轉送                                                        |
+| 7   | Directus 的 session Cookie 沒有 `Secure`                                                                  | 只走 https，但 Cookie 本身沒標                 | `SESSION_COOKIE_SECURE`、`REFRESH_TOKEN_COOKIE_SECURE`、`SameSite=Lax`                  |
+| 8   | Worker 的 ping 接受任何 2xx                                                                               | 別的服務回 200 也算就緒                        | 一定要內容是 `pong`                                                                     |
+| 9   | 啟動時間、失敗次數、就緒時間只存在 Durable Object 記憶體                                                  | 物件被回收後，8 分鐘期限重新計算、失敗次數歸零 | 存進 Durable Object storage；啟動中用 alarm 每 3 秒追蹤，就緒後停止，不會讓容器一直醒著 |
+| 10  | 報告沒有新舊之分                                                                                          | 容器休眠後頁面仍顯示舊報告像是現在的           | 每份報告有 Boot ID；舊的一份移到「上一次」並標 `historical`；過時標 `stale` 並說明原因  |
+| 11  | 物件被回收期間容器休眠，沒有任何日誌                                                                      | 日誌看不出容器何時停止                         | 下次接手時記 `cms_container_stopped_unobserved`                                         |
+| 12  | 物件被回收後重新接手，報告每個階段重記一次、就緒再記一次                                                  | 日誌誤導（看起來像重新啟動）                   | 接手時沿用已存的報告與就緒時間                                                          |
+| 13  | `/server/ping` 每次健康檢查都寫一行請求日誌                                                               | 日誌雜訊                                       | `LOG_HTTP_IGNORE_PATHS=/server/ping`                                                    |
+
+排除的原因（已驗證）：資料庫 DNS、TCP、TLS（CA 與主機名稱驗證）、登入、權限都通過；監督程式沒有拖慢；沒有 OOM；
+pm2 沒有重啟迴圈；SSL 驗證一直開著；Cloudflare Access 先於 Durable Object 檢查。
+
+## 啟動階段與報告
+
+監督程式依序記錄：`container_starting → db_preflight → cli_init → extensions_init → db_bootstrap → db_migrations →
+(admin_init) → bootstrap_completed → pm2_starting → server_starting → http_listening → http_ready → application_ready`，
+失敗時是 `application_failed`（含失敗的階段、代碼與訊息）。每個階段有開始、結束與毫秒數。伺服器階段另外記下
+`pm2_online`、`extensions_loaded`、`licence_check`、`server_started`、`ka_tables_done`、`ka_access_done`、`ka_setup_failed`。
+
+就緒後，若容器有 `ADMIN_EMAIL`／`ADMIN_PASSWORD`（即 secret `DIRECTUS_ADMIN_EMAIL`／`DIRECTUS_ADMIN_PASSWORD`），
+監督程式等 ka-publish 設定結束，再在容器內登入一次，讀 `/license`、`/collections`、`/roles` 後登出，結果寫進報告的
+`acceptance`（授權名稱、狀態、失效原因、用量；collection 名稱；角色名稱；ka-publish 結果）。只有數字與名稱，沒有任何
+秘密。沒有這兩個 secret 時不做這一步。
+
+`/__cms/boot-report`（在 Access 後面）回傳：`worker`（版本、commit、雜湊、映像）、`container`（是否執行、開始時間、
+就緒時間、最後成功健康檢查、失敗次數、期限）、`bootReport` 與 `previousBootReport`（Boot ID、目前階段、狀態、
+`updatedAt`、`stale` 與原因、啟動秒數、bootstrap 與伺服器退出代碼、`imageMatches`、`acceptance`、完整報告）。
+
+## 本機驗證結果（真實 `directus/directus:12.7.0`，0.25 vCPU、1 GiB，資料庫延遲單程 75 ms）
+
+| 情境                 | 就緒時間 | 主要階段                                                   | 記憶體峰值  | CPU 秒 |
+| -------------------- | -------- | ---------------------------------------------------------- | ----------- | ------ |
+| 空資料庫（第一次）   | 160.4 秒 | bootstrap 123.6 秒（遷移 87.2）、伺服器 33 秒              | 397 MB      | 14.7   |
+| 已安裝（三次）       | 61–62 秒 | 前置檢查 2.3、CLI 22–24、擴充 3、遷移 0.2、伺服器 31–32 秒 | 385–403 MB  | 約 13  |
+| 已安裝（本機無延遲） | 約 31 秒 | 真實 workerd + Docker（沒有 0.25 vCPU 限制）               | 216 MB 閒置 | —      |
+
+伺服器內部：pm2 online 約 33 秒、擴充載入約 56 秒、授權檢查約 59 秒、`Server started` 約 61 秒。
+
+真實 workerd（`wrangler dev`）+ 真實映像，修正後全部通過：
+
+- 冷啟動到第一頁 32 秒；`/server/ping` 回 `pong`；`/` 302 到 `/admin`；`/admin/` 200；靜態檔 200。
+- 登入 200，`Set-Cookie: directus_session_token=…; HttpOnly; Secure; SameSite=Lax`；`/users/me` 200。
+- 上傳圖片、讀回位元組完全相同、縮圖 200；`/collections` 200；10 個分頁同時開啟全部 200；登出 204 後 `/users/me` 401。
+- Directus 容器日誌：測試用 Access JWT 出現 0 次；`/server/ping` 請求日誌 0 行。
+- 閒置休眠（測試設 1 分鐘）：容器停止，報告標 `stale`；下一個請求喚醒，新的 Boot ID，上一份標 `historical`，失敗次數 0。
+- Worker 重新載入（等同 Durable Object 重啟）：接手執行中的容器，開始時間、就緒時間、失敗次數都保留，不重啟容器、不重記階段。
+- R2 連不上：bootstrap 在 `extensions_init` 失敗，報告有清楚原因；3 次後進入 FAILED，不會無限喚醒。
+- 沒有授權（Core）：登入、登出通過；授權 Core（無法連到授權伺服器）、collection 25、角色只有 Administrator，
+  `ka-publish setup failed: collections limit exceeded.`（見結論）。
+
+洩漏測試（`container/boot.test.cjs`、`test/*.test.ts`）：管理員密碼、授權金鑰、`KEY`、`SECRET`、R2 金鑰、簽章密鑰、
+JWT、Session Cookie、連線字串，不論原樣、JSON 跳脫、URL 編碼、跨兩次寫入、在堆疊追蹤裡或超長行的切斷處，
+都不會出現在容器日誌、報告或 Worker 日誌。
+
+## 雲端驗收（BLOCKED，等本次部署）
+
+- [ ] `/__cms/boot-report` 的 `worker.gitCommit` 是這次的 commit。
+- [ ] `bootReport.currentPhase` 是 `application_ready`。
+- [ ] `acceptance.licence.status` 是 `active`、名稱不是 Core；`acceptance.kaSetup` 是 `done`；`acceptance.roles` 有六個角色。
+- [ ] 管理後台登入、建立與編輯題目、管理主題、上傳並預覽圖片、發佈內容包並通過簽章檢查。
+- [ ] 未經 Access 的請求被擋下；閒置 5 分鐘後休眠，下次開啟能恢復。
+
+## 剩下的風險
+
+- 授權在雲端驗證失敗時，只能用 Core 的 25 個 collection，QuizMan 需要 29 個。報告的 `acceptance.licence.invalidReason` 會說原因。
+- 0.25 vCPU 下，ka-publish 第一次建立資料表每個 collection 約 3–4 秒；第一次啟動後幾分鐘內角色才會出現。之後的啟動只檢查，很快。
+- 冷啟動約 1 分鐘（雲端可能更長），啟動頁已說明。
+- Directus 的活動與版本紀錄保留天數（活動 90 天、版本 30 天）延後到 CMS 正常後，先確認 12.7.0 官方支援的設定方式。
+- Directus 升版時，日誌比對的文字要用新映像重跑一次（`boot.cjs` 開頭有寫）。
+
+## Owner 唯一必要的操作
+
+等 `quizman-cms` 的新部署完成後，打開 CMS 網址一次（經過 Access 登入），等約 5 分鐘（啟動約 1–2 分鐘，加上第一次
+ka-publish 建立資料表），再打開 `https://quizman-cms.xuzijun0201.workers.dev/__cms/boot-report`，把下面幾個值貼到聊天：
+
+- `worker.gitCommit`
+- `bootReport.currentPhase`
+- `bootReport.acceptance`（整段：授權名稱、狀態、失效原因、`kaSetup`、角色、collection 數量）
+
+這一頁已移除所有秘密，不含密碼、金鑰、JWT 或 Cookie。不需要提供任何密碼，也不要重設任何設定。
+如果 `acceptance` 是 `null`，代表 `DIRECTUS_ADMIN_EMAIL`／`DIRECTUS_ADMIN_PASSWORD` 已刪除，改成直接登入管理後台，
+到 Settings → License 看授權狀態，並看 User Roles 是否有六個角色。

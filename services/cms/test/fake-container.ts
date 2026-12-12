@@ -26,6 +26,8 @@ export class FakeContainer implements ContainerLike {
   requests: Request[] = [];
   /** Answers a forwarded request instead of the default echo. */
   answer: ((req: Request) => Response | Promise<Response>) | null = null;
+  /** What /server/ping answers with; Directus says "pong". */
+  pingBody = 'pong';
   /** Thrown by the next start() instead of starting. */
   throwOnStart: Error | null = null;
   private readyAt = Infinity;
@@ -114,7 +116,7 @@ export class FakeContainer implements ContainerLike {
         if (typeof input !== 'string') this.requests.push(input);
         if (url === 'http://cms/server/ping') {
           this.pings += 1;
-          return new Response('pong');
+          return new Response(this.pingBody);
         }
         this.forwarded.push(new URL(url).pathname);
         if (this.answer && typeof input !== 'string') return this.answer(input);
