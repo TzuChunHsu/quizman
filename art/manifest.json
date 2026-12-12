@@ -3507,14 +3507,8 @@
       "desc_zh": "暖白水磨石與幾何色塊。",
       "desc_en": "Warm terrazzo with bold shapes.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-editorial-morning.svg",
@@ -3552,14 +3546,8 @@
       "desc_zh": "黃昏天色下的城市天際線。",
       "desc_en": "A city skyline at dusk.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-taipei-dusk.svg",
@@ -3597,14 +3585,8 @@
       "desc_zh": "午後陽光灑進書架。",
       "desc_en": "Afternoon sun across the shelves.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-library-afternoon.svg",
@@ -3642,14 +3624,8 @@
       "desc_zh": "掛滿霓虹招牌的小巷。",
       "desc_en": "An alley of neon signs.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-neon-alley.svg",
@@ -3687,14 +3663,8 @@
       "desc_zh": "繞著行星的航道。",
       "desc_en": "Orbits around a planet.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-star-route.svg",
@@ -3732,14 +3702,8 @@
       "desc_zh": "柯基在草原上散步的背影。",
       "desc_en": "A corgi strolling across a meadow.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
       "master": {
         "path": "art/source/profile_background/profile-bg-corgi-meadow.svg",
@@ -3777,19 +3741,10 @@
       "desc_zh": "三盞聚光燈的暗色主舞台。",
       "desc_en": "A dark main stage with three spotlights.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
-      "quiet_band_y": [
-        520,
-        1400
-      ],
+      "quiet_band_y": [520, 1400],
       "master": {
         "path": "art/source/battle_background/battle-bg-midnight-stage.svg",
         "bytes": 3262,
@@ -3826,19 +3781,10 @@
       "desc_zh": "藍色透視地板與燈柱。",
       "desc_en": "A blue perspective floor with light columns.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
-      "quiet_band_y": [
-        520,
-        1400
-      ],
+      "quiet_band_y": [520, 1400],
       "master": {
         "path": "art/source/battle_background/battle-bg-electric-arena.svg",
         "bytes": 4203,
@@ -3875,19 +3821,10 @@
       "desc_zh": "燈籠下的夜市擂台。",
       "desc_en": "A night-market stage under lanterns.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
-      "quiet_band_y": [
-        520,
-        1400
-      ],
+      "quiet_band_y": [520, 1400],
       "master": {
         "path": "art/source/battle_background/battle-bg-night-market-stage.svg",
         "bytes": 7974,
@@ -3924,19 +3861,10 @@
       "desc_zh": "行星弧線上的演播室。",
       "desc_en": "A studio on the curve of a planet.",
       "safe_area": {
-        "x": [
-          100,
-          980
-        ],
-        "y": [
-          200,
-          1720
-        ]
+        "x": [100, 980],
+        "y": [200, 1720]
       },
-      "quiet_band_y": [
-        520,
-        1400
-      ],
+      "quiet_band_y": [520, 1400],
       "master": {
         "path": "art/source/battle_background/battle-bg-star-studio.svg",
         "bytes": 6156,
@@ -3973,16 +3901,8 @@
       "desc_zh": "紅藍斜切的經典對決。",
       "desc_en": "The classic red-and-navy split.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-classic-duel.svg",
@@ -4020,16 +3940,8 @@
       "desc_zh": "兩道聚光燈各照一方。",
       "desc_en": "One spotlight for each side.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-spotlight-duel.svg",
@@ -4067,16 +3979,8 @@
       "desc_zh": "青色對上洋紅。",
       "desc_en": "Cyan against magenta.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-neon-duel.svg",
@@ -4114,16 +4018,8 @@
       "desc_zh": "燈籠下的夜市擂台。",
       "desc_en": "A night-market face-off under lanterns.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-night-market-duel.svg",
@@ -4161,16 +4057,8 @@
       "desc_zh": "一道閃電劈開兩方。",
       "desc_en": "A lightning bolt between the sides.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-electric-duel.svg",
@@ -4208,16 +4096,8 @@
       "desc_zh": "兩顆行星隔著銀河對峙。",
       "desc_en": "Two planets across the galaxy.",
       "avatar_slots": [
-        [
-          210,
-          240,
-          150
-        ],
-        [
-          990,
-          240,
-          150
-        ]
+        [210, 240, 150],
+        [990, 240, 150]
       ],
       "master": {
         "path": "art/source/vs_banner/vs-banner-galaxy-duel.svg",
@@ -4280,10 +4160,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4325,10 +4202,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4370,10 +4244,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4415,10 +4286,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4460,10 +4328,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4505,10 +4370,7 @@
       "animation": {
         "frames": 12,
         "frame_size": 256,
-        "grid": [
-          4,
-          3
-        ],
+        "grid": [4, 3],
         "fps": 30,
         "duration_ms": 400
       },
@@ -4550,10 +4412,7 @@
       "animation": {
         "frames": 16,
         "frame_size": 384,
-        "grid": [
-          4,
-          4
-        ],
+        "grid": [4, 4],
         "fps": 12,
         "duration_ms": 1333,
         "skippable": true
@@ -4596,10 +4455,7 @@
       "animation": {
         "frames": 16,
         "frame_size": 384,
-        "grid": [
-          4,
-          4
-        ],
+        "grid": [4, 4],
         "fps": 12,
         "duration_ms": 1333,
         "skippable": true
@@ -4642,10 +4498,7 @@
       "animation": {
         "frames": 16,
         "frame_size": 384,
-        "grid": [
-          4,
-          4
-        ],
+        "grid": [4, 4],
         "fps": 12,
         "duration_ms": 1333,
         "skippable": true
@@ -4688,10 +4541,7 @@
       "animation": {
         "frames": 16,
         "frame_size": 384,
-        "grid": [
-          4,
-          4
-        ],
+        "grid": [4, 4],
         "fps": 12,
         "duration_ms": 1333,
         "skippable": true
@@ -4747,12 +4597,7 @@
       "name_zh": "都會柯基精選套組",
       "name_en": "Urban Corgi Premium Bundle",
       "rarity": "epic",
-      "contents": [
-        "avatar-corgi-suit",
-        "avatar-corgi-commuter",
-        "frame-city-night",
-        "nameplate-city-nightwalk"
-      ],
+      "contents": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"],
       "desc_zh": "西裝柯基、通勤柯基、城市夜景框與都會夜行名牌。",
       "desc_en": "Suit corgi, commuter corgi, City Night frame and City Night Walk nameplate.",
       "master": {
@@ -7147,10 +6992,7 @@
       "animation": {
         "frames": 10,
         "frame_size": 256,
-        "grid": [
-          5,
-          2
-        ],
+        "grid": [5, 2],
         "fps": 20,
         "duration_ms": 500
       },

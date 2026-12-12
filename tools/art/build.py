@@ -10,7 +10,6 @@ Output is deterministic for a given font and library version (seeded randomness 
 
 from __future__ import annotations
 
-import json
 import shutil
 import sys
 from pathlib import Path
@@ -27,6 +26,7 @@ import scenes  # noqa: E402
 import survival  # noqa: E402
 import titles  # noqa: E402
 from lib import ART, DIST, REPO, SRC, Writer  # noqa: E402
+from prettier_style import dump_json  # noqa: E402
 
 MANIFEST_VERSION = "2026.12.12-1"
 ASSET_VERSION = "1.0.0"
@@ -120,7 +120,7 @@ def main() -> None:
         },
         "items": items,
     }
-    (ART / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (ART / "manifest.json").write_text(dump_json(manifest), encoding="utf-8")
     print(f"items {len(items)}  files {total / 1e6:.2f} MB  bundle {bundle_total / 1e6:.2f} MB  "
           f"cdn {cdn_total / 1e6:.2f} MB  svg masters {master_total / 1e6:.2f} MB")
     for k, v in sorted(by_type.items()):
