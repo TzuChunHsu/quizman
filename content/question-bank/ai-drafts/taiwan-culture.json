@@ -1,0 +1,611 @@
+[
+  {
+    "key": "ai-tw-001",
+    "factFamily": "tw-dragon-boat-food",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "端午節的代表性應景食物是什麼？",
+    "explanation": "端午節習俗包括吃粽子、划龍舟。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["月餅", "粽子", "湯圓", "年糕"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "粽子",
+      "aliases": ["肉粽"],
+      "negatives": ["月餅", "湯圓", "年糕"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-002",
+    "factFamily": "tw-mid-autumn-food",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "中秋節最具代表性的應景糕點是什麼？",
+    "explanation": "中秋節習俗包括賞月、吃月餅與柚子；台灣也盛行烤肉。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["粽子", "月餅", "湯圓", "發糕"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "月餅",
+      "aliases": [],
+      "negatives": ["粽子", "湯圓", "發糕"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-003",
+    "factFamily": "tw-lantern-food",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "元宵節傳統上會吃哪一種食物？",
+    "explanation": "元宵節俗稱小過年，傳統吃湯圓（元宵）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["粽子", "月餅", "湯圓", "春捲"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "湯圓",
+      "aliases": ["元宵"],
+      "negatives": ["粽子", "月餅", "春捲"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-004",
+    "factFamily": "tw-lantern-sky",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "新北市平溪最著名的元宵節活動是什麼？",
+    "explanation": "平溪天燈是台灣元宵節代表活動之一。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：新北市政府觀光旅遊局"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["炸寒單", "放天燈", "蜂炮", "搶孤"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "放天燈",
+      "aliases": ["天燈"],
+      "negatives": ["炸寒單", "蜂炮", "搶孤"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-005",
+    "factFamily": "tw-beehive-fireworks",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "台南鹽水著名的元宵節民俗活動是什麼？",
+    "explanation": "鹽水蜂炮與平溪天燈並稱「北天燈、南蜂炮」。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：台南市政府觀光旅遊局"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["蜂炮", "天燈", "搶孤", "燒王船"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "蜂炮",
+      "aliases": ["鹽水蜂炮"],
+      "negatives": ["天燈", "搶孤", "燒王船"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-006",
+    "factFamily": "tw-qingming",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "清明節主要的習俗是什麼？",
+    "explanation": "清明節主要習俗為掃墓祭祖。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["賞月", "划龍舟", "掃墓", "登高"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "掃墓",
+      "aliases": ["祭祖"],
+      "negatives": ["賞月", "划龍舟", "登高"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-007",
+    "factFamily": "tw-double-ninth",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "重陽節的傳統習俗是什麼？",
+    "explanation": "重陽節（農曆九月九日）有登高、敬老等習俗。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["登高", "划龍舟", "放天燈", "吃粽子"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "登高",
+      "aliases": ["登山"],
+      "negatives": ["划龍舟", "放天燈", "吃粽子"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-008",
+    "factFamily": "tw-ghost-month",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "台灣民間稱農曆七月為什麼月？",
+    "explanation": "農曆七月俗稱鬼月，有中元普渡習俗。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部節慶介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["春月", "鬼月", "桂月", "臘月"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "鬼月",
+      "aliases": ["中元月"],
+      "negatives": ["春月", "桂月", "臘月"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-009",
+    "factFamily": "tw-mazu",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "台灣民間信仰中被尊稱為「海上守護女神」的是哪一位神明？",
+    "explanation": "媽祖信仰在台灣十分普遍，大甲媽祖遶境是代表性活動。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部台灣大百科"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["媽祖", "觀音", "土地公", "關公"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "媽祖",
+      "aliases": ["天上聖母", "天后"],
+      "negatives": ["觀音", "土地公", "關公"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-010",
+    "factFamily": "tw-earth-god",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "俗稱「福德正神」的神明是哪一位？",
+    "explanation": "福德正神是土地公的正式稱號。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部台灣大百科"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["媽祖", "關公", "土地公", "城隍爺"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "土地公",
+      "aliases": [],
+      "negatives": ["媽祖", "關公", "城隍爺"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-011",
+    "factFamily": "tw-palace-museum",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "收藏「翠玉白菜」的博物館位於哪一座城市？",
+    "explanation": "國立故宮博物院本院位於台北市士林區。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國立故宮博物院"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["台中", "台北", "台南", "高雄"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "台北",
+      "aliases": ["台北市"],
+      "negatives": ["台中", "台南", "高雄"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-012",
+    "factFamily": "tw-palace-meat-stone",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "故宮與翠玉白菜齊名、外形像一塊東坡肉的文物叫什麼？",
+    "explanation": "肉形石為清代文物，是故宮著名館藏。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國立故宮博物院"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["翠玉白菜", "肉形石", "毛公鼎", "散氏盤"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "肉形石",
+      "aliases": [],
+      "negatives": ["翠玉白菜", "毛公鼎", "散氏盤"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-013",
+    "factFamily": "tw-mao-gong-ding",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "故宮館藏中銘文字數最多的西周青銅器是哪一件？",
+    "explanation": "毛公鼎銘文約五百字，為現存銘文最長的青銅器之一。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：國立故宮博物院"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["散氏盤", "宗周鐘", "毛公鼎", "肉形石"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "毛公鼎",
+      "aliases": [],
+      "negatives": ["散氏盤", "宗周鐘", "肉形石"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-014",
+    "factFamily": "tw-puppet",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "以布偶操演、搭配口白與後場音樂的台灣傳統戲劇是什麼？",
+    "explanation": "布袋戲又稱掌中戲，是台灣重要的傳統表演藝術。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部文化資產局"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["布袋戲", "歌仔戲", "皮影戲", "京劇"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "布袋戲",
+      "aliases": ["掌中戲"],
+      "negatives": ["歌仔戲", "皮影戲", "京劇"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-015",
+    "factFamily": "tw-gezaixi",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "被認為發源於台灣宜蘭的傳統戲曲是什麼？",
+    "explanation": "歌仔戲一般認為發源於宜蘭，是台灣本土戲曲。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：文化部文化資產局"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["歌仔戲", "布袋戲", "京劇", "崑曲"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "歌仔戲",
+      "aliases": [],
+      "negatives": ["布袋戲", "京劇", "崑曲"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-016",
+    "factFamily": "tw-indigenous-count",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "截至 2024 年，台灣政府正式認定的原住民族共有幾族？",
+    "explanation": "政府認定的原住民族目前為 16 族（需確認最新認定狀況）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：原住民族委員會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["16 族", "14 族", "12 族", "18 族"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "16 族",
+      "aliases": ["16", "十六族", "十六"],
+      "negatives": ["14 族", "12 族", "18 族"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-017",
+    "factFamily": "tw-harvest-festival",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "阿美族一年中最重要的祭典是什麼？",
+    "explanation": "阿美族的豐年祭（Ilisin）是族內最重要的祭典。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：原住民族委員會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["飛魚祭", "矮靈祭", "豐年祭", "收穫祭"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "豐年祭",
+      "aliases": ["Ilisin"],
+      "negatives": ["飛魚祭", "矮靈祭", "收穫祭"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-018",
+    "factFamily": "tw-flying-fish",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "蘭嶼達悟族最具代表性的祭典是什麼？",
+    "explanation": "達悟族以飛魚季為生活與祭儀的核心。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：原住民族委員會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["豐年祭", "飛魚祭", "矮靈祭", "五年祭"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "飛魚祭",
+      "aliases": [],
+      "negatives": ["豐年祭", "矮靈祭", "五年祭"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-019",
+    "factFamily": "tw-hakka-tea",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "NORMAL",
+    "prompt": "客家人待客的傳統茶飲、以研磨茶葉與穀物製成的是什麼？",
+    "explanation": "擂茶是客家代表性飲食文化之一。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：客家委員會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["冬瓜茶", "青草茶", "珍珠奶茶", "擂茶"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "擂茶",
+      "aliases": [],
+      "negatives": ["冬瓜茶", "青草茶", "珍珠奶茶"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-020",
+    "factFamily": "tw-tung-blossom",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "HARD",
+    "prompt": "客家委員會每年四到五月舉辦、以油桐花為主題的活動叫什麼？",
+    "explanation": "客家桐花祭以油桐花季為主題，自 2002 年起舉辦。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：客家委員會"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["客家桐花祭", "客家義民祭", "天穿日", "燈會"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "客家桐花祭",
+      "aliases": ["桐花祭"],
+      "negatives": ["客家義民祭", "天穿日", "燈會"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-tw-021",
+    "factFamily": "tw-national-flower",
+    "category": "history_culture",
+    "topics": ["taiwan-culture"],
+    "difficulty": "EASY",
+    "prompt": "中華民國的國花是什麼花？",
+    "explanation": "梅花為中華民國國花。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：內政部"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["櫻花", "梅花", "蘭花", "牡丹"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "梅花",
+      "aliases": ["梅"],
+      "negatives": ["櫻花", "蘭花", "牡丹"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]

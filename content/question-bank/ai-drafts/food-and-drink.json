@@ -1,0 +1,582 @@
+[
+  {
+    "key": "ai-food-001",
+    "factFamily": "food-bubble-tea-origin",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "珍珠奶茶的「珍珠」主要是用什麼做成的？",
+    "explanation": "粉圓主要以樹薯粉製成，也常用地瓜粉。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["糯米粉", "麵粉", "樹薯粉", "玉米粉"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "樹薯粉",
+      "aliases": ["木薯粉", "地瓜粉"],
+      "negatives": ["糯米粉", "麵粉", "玉米粉"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-002",
+    "factFamily": "food-oyster-name",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "台語俗稱「蚵仔」、蚵仔煎使用的海鮮，中文名稱是什麼？",
+    "explanation": "蚵仔就是牡蠣，蚵仔煎以牡蠣、雞蛋與粉漿煎成。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：交通部觀光署美食介紹"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["蛤蜊", "扇貝", "海瓜子", "牡蠣"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "牡蠣",
+      "aliases": ["生蠔"],
+      "negatives": ["蛤蜊", "扇貝", "海瓜子"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-003",
+    "factFamily": "food-tofu-material",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "豆腐主要是用什麼原料製成的？",
+    "explanation": "豆腐以黃豆磨漿後凝固製成。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["綠豆", "紅豆", "花生", "黃豆"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "黃豆",
+      "aliases": ["大豆"],
+      "negatives": ["綠豆", "紅豆", "花生"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-004",
+    "factFamily": "food-sushi-country",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "壽司是哪一個國家的代表料理？",
+    "explanation": "壽司是日本代表性料理。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["韓國", "中國", "日本", "泰國"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "日本",
+      "aliases": [],
+      "negatives": ["韓國", "中國", "泰國"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-005",
+    "factFamily": "food-kimchi",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "泡菜「Kimchi」是哪一國的傳統食物？",
+    "explanation": "韓式泡菜是韓國代表性發酵食品。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["日本", "越南", "韓國", "泰國"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "韓國",
+      "aliases": ["南韓"],
+      "negatives": ["日本", "越南", "泰國"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-006",
+    "factFamily": "food-pizza",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "披薩起源於哪一個國家？",
+    "explanation": "現代披薩一般認為源自義大利拿坡里。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["義大利", "美國", "法國", "希臘"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "義大利",
+      "aliases": ["意大利"],
+      "negatives": ["美國", "法國", "希臘"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-007",
+    "factFamily": "food-tom-yum",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "酸辣的冬蔭功湯是哪一國的料理？",
+    "explanation": "冬蔭功是泰國代表性湯品。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["越南", "泰國", "印尼", "馬來西亞"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "泰國",
+      "aliases": [],
+      "negatives": ["越南", "印尼", "馬來西亞"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-008",
+    "factFamily": "food-pho",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "河粉湯「Pho」是哪一國的代表料理？",
+    "explanation": "Pho 是越南代表性料理。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["泰國", "越南", "寮國", "柬埔寨"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "越南",
+      "aliases": [],
+      "negatives": ["泰國", "寮國", "柬埔寨"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-009",
+    "factFamily": "food-paella",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "HARD",
+    "prompt": "西班牙海鮮燉飯通常以哪一種香料染成金黃色？",
+    "explanation": "西班牙海鮮燉飯傳統上使用番紅花上色。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["番紅花", "薑黃", "紅椒粉", "咖哩粉"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "番紅花",
+      "aliases": ["藏紅花"],
+      "negatives": ["薑黃", "紅椒粉", "咖哩粉"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-010",
+    "factFamily": "food-tiramisu-cheese",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "HARD",
+    "prompt": "提拉米蘇的主要乳酪是哪一種？",
+    "explanation": "提拉米蘇以馬斯卡彭乳酪製作。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["莫札瑞拉", "切達", "帕瑪森", "馬斯卡彭"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "馬斯卡彭",
+      "aliases": ["mascarpone"],
+      "negatives": ["莫札瑞拉", "切達", "帕瑪森"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-011",
+    "factFamily": "food-wanglai",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "台語發音近似「旺來」、常用來象徵興旺好運的水果是什麼？",
+    "explanation": "台語「旺來」與鳳梨同音，常作為吉祥象徵。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["鳳梨", "芒果", "草莓", "香蕉"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "鳳梨",
+      "aliases": ["菠蘿"],
+      "negatives": ["芒果", "草莓", "香蕉"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-012",
+    "factFamily": "food-coffee-origin",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "一般認為咖啡最早起源於非洲哪一個國家？",
+    "explanation": "咖啡一般認為起源於衣索比亞。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["肯亞", "埃及", "南非", "衣索比亞"],
+      "correctIndex": 3
+    },
+    "text": {
+      "canonical": "衣索比亞",
+      "aliases": ["埃塞俄比亞"],
+      "negatives": ["肯亞", "埃及", "南非"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-013",
+    "factFamily": "food-tea-oolong",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "東方美人茶屬於哪一類茶？",
+    "explanation": "東方美人茶是重發酵的烏龍茶（青茶）。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：農業部茶及飲料作物改良場"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["綠茶", "烏龍茶", "紅茶", "白茶"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "烏龍茶",
+      "aliases": ["青茶"],
+      "negatives": ["綠茶", "紅茶", "白茶"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-014",
+    "factFamily": "food-tieguanyin-area",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "HARD",
+    "prompt": "台灣以鐵觀音茶聞名的產區是台北哪一區？",
+    "explanation": "木柵（文山區）以鐵觀音茶聞名。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：台北市政府產業發展局"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["北投", "木柵", "士林", "內湖"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "木柵",
+      "aliases": ["文山"],
+      "negatives": ["北投", "士林", "內湖"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-015",
+    "factFamily": "food-durian",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "被稱為「水果之王」、氣味強烈的熱帶水果是什麼？",
+    "explanation": "榴槤常被稱為水果之王，山竹則被稱為水果之后。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["山竹", "榴槤", "芒果", "木瓜"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "榴槤",
+      "aliases": ["榴蓮"],
+      "negatives": ["山竹", "芒果", "木瓜"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-016",
+    "factFamily": "food-mangosteen",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "常被稱為「水果之后」的熱帶水果是什麼？",
+    "explanation": "山竹常被稱為水果之后。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["榴槤", "山竹", "紅毛丹", "荔枝"],
+      "correctIndex": 1
+    },
+    "text": {
+      "canonical": "山竹",
+      "aliases": [],
+      "negatives": ["榴槤", "紅毛丹", "荔枝"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-017",
+    "factFamily": "food-umami",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "HARD",
+    "prompt": "被稱為第五種基本味覺、與麩胺酸有關的是哪一種味道？",
+    "explanation": "鮮味（umami）由日本學者池田菊苗提出。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品科學資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["酸味", "苦味", "鮮味", "辣味"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "鮮味",
+      "aliases": ["旨味"],
+      "negatives": ["酸味", "苦味", "辣味"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-018",
+    "factFamily": "food-capsaicin",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "HARD",
+    "prompt": "辣椒的辣味主要來自哪一種化合物？",
+    "explanation": "辣椒素是辣椒辣味的主要來源。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品科學資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["辣椒素", "咖啡因", "薑辣素", "胡椒鹼"],
+      "correctIndex": 0
+    },
+    "text": {
+      "canonical": "辣椒素",
+      "aliases": [],
+      "negatives": ["咖啡因", "薑辣素", "胡椒鹼"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-019",
+    "factFamily": "food-miso",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "NORMAL",
+    "prompt": "味噌主要是由哪一種豆類發酵製成的？",
+    "explanation": "味噌以黃豆、麴與鹽發酵製成。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般食品資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["紅豆", "綠豆", "黃豆", "黑豆"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "黃豆",
+      "aliases": ["大豆"],
+      "negatives": ["紅豆", "綠豆", "黑豆"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  },
+  {
+    "key": "ai-food-020",
+    "factFamily": "food-croissant",
+    "category": "life",
+    "topics": ["food-and-drink"],
+    "difficulty": "EASY",
+    "prompt": "外形像新月、層次酥脆的法式麵包叫什麼？",
+    "explanation": "可頌（Croissant）是法式起酥麵包。（AI 草稿，事實與數據需人工查證）",
+    "source": {
+      "text": "待查證：一般飲食文化資料"
+    },
+    "license": "TBD-ai-draft",
+    "volatile": false,
+    "verifiedAt": null,
+    "reviewer": null,
+    "mc": {
+      "options": ["貝果", "法國長棍", "可頌", "吐司"],
+      "correctIndex": 2
+    },
+    "text": {
+      "canonical": "可頌",
+      "aliases": ["牛角麵包"],
+      "negatives": ["貝果", "法國長棍", "吐司"]
+    },
+    "rankedEligible": false,
+    "promptType": "TEXT",
+    "locale": "zh-TW",
+    "origin": "AI_DRAFT"
+  }
+]

@@ -1,0 +1,579 @@
+{
+  "schemaVersion": 1,
+  "id": "japan-cities",
+  "nameZhTW": "日本城市",
+  "nameEn": "Japanese cities",
+  "boundaryZhTW": "日本的「市」及東京都（含東京 23 區整體稱東京）；町、村、溫泉地名與都道府縣名不算，但與市同名者可接受。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：日本總務省市町村一覽"
+    },
+    {
+      "text": "待查證：日本國家觀光局中文名稱"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "japan-cities.0001",
+      "canonical": "東京",
+      "synonyms": ["東京都"],
+      "aliases": ["tokyo"],
+      "variants": ["东京", "东京都"]
+    },
+    {
+      "id": "japan-cities.0002",
+      "canonical": "大阪",
+      "synonyms": ["大阪市"],
+      "aliases": ["osaka"]
+    },
+    {
+      "id": "japan-cities.0003",
+      "canonical": "京都",
+      "synonyms": ["京都市"],
+      "aliases": ["kyoto"]
+    },
+    {
+      "id": "japan-cities.0004",
+      "canonical": "橫濱",
+      "synonyms": ["橫濱市"],
+      "aliases": ["yokohama"],
+      "variants": ["横浜", "横滨", "横滨市"]
+    },
+    {
+      "id": "japan-cities.0005",
+      "canonical": "名古屋",
+      "aliases": ["nagoya"]
+    },
+    {
+      "id": "japan-cities.0006",
+      "canonical": "札幌",
+      "aliases": ["sapporo"]
+    },
+    {
+      "id": "japan-cities.0007",
+      "canonical": "神戶",
+      "aliases": ["kobe"],
+      "variants": ["神戸", "神户"]
+    },
+    {
+      "id": "japan-cities.0008",
+      "canonical": "福岡",
+      "aliases": ["fukuoka"],
+      "variants": ["福冈"]
+    },
+    {
+      "id": "japan-cities.0009",
+      "canonical": "仙台",
+      "aliases": ["sendai"]
+    },
+    {
+      "id": "japan-cities.0010",
+      "canonical": "廣島",
+      "aliases": ["hiroshima"],
+      "variants": ["広島", "广岛"]
+    },
+    {
+      "id": "japan-cities.0011",
+      "canonical": "北九州",
+      "aliases": ["kitakyushu"]
+    },
+    {
+      "id": "japan-cities.0012",
+      "canonical": "川崎",
+      "aliases": ["kawasaki"]
+    },
+    {
+      "id": "japan-cities.0013",
+      "canonical": "埼玉",
+      "synonyms": ["埼玉市"],
+      "aliases": ["saitama"],
+      "note": "與縣同名，指埼玉市"
+    },
+    {
+      "id": "japan-cities.0014",
+      "canonical": "千葉",
+      "synonyms": ["千葉市"],
+      "aliases": ["chiba"],
+      "variants": ["千叶", "千叶市"],
+      "note": "與縣同名，指千葉市"
+    },
+    {
+      "id": "japan-cities.0015",
+      "canonical": "堺",
+      "aliases": ["sakai"]
+    },
+    {
+      "id": "japan-cities.0016",
+      "canonical": "新潟",
+      "aliases": ["niigata"]
+    },
+    {
+      "id": "japan-cities.0017",
+      "canonical": "濱松",
+      "aliases": ["hamamatsu"],
+      "variants": ["浜松", "滨松"]
+    },
+    {
+      "id": "japan-cities.0018",
+      "canonical": "熊本",
+      "aliases": ["kumamoto"]
+    },
+    {
+      "id": "japan-cities.0019",
+      "canonical": "相模原",
+      "aliases": ["sagamihara"]
+    },
+    {
+      "id": "japan-cities.0020",
+      "canonical": "靜岡",
+      "aliases": ["shizuoka"],
+      "variants": ["静岡", "静冈"]
+    },
+    {
+      "id": "japan-cities.0021",
+      "canonical": "岡山",
+      "aliases": ["okayama"],
+      "variants": ["冈山"]
+    },
+    {
+      "id": "japan-cities.0022",
+      "canonical": "奈良",
+      "aliases": ["nara"]
+    },
+    {
+      "id": "japan-cities.0023",
+      "canonical": "金澤",
+      "aliases": ["kanazawa"],
+      "variants": ["金沢", "金泽"]
+    },
+    {
+      "id": "japan-cities.0024",
+      "canonical": "長崎",
+      "aliases": ["nagasaki"],
+      "variants": ["长崎"]
+    },
+    {
+      "id": "japan-cities.0025",
+      "canonical": "鹿兒島",
+      "aliases": ["kagoshima"],
+      "variants": ["鹿児島", "鹿儿岛"]
+    },
+    {
+      "id": "japan-cities.0026",
+      "canonical": "那霸",
+      "aliases": ["naha"],
+      "variants": ["那覇"]
+    },
+    {
+      "id": "japan-cities.0027",
+      "canonical": "函館",
+      "aliases": ["hakodate"],
+      "variants": ["函馆"]
+    },
+    {
+      "id": "japan-cities.0028",
+      "canonical": "小樽",
+      "aliases": ["otaru"]
+    },
+    {
+      "id": "japan-cities.0029",
+      "canonical": "旭川",
+      "aliases": ["asahikawa"]
+    },
+    {
+      "id": "japan-cities.0030",
+      "canonical": "釧路",
+      "aliases": ["kushiro"],
+      "variants": ["钏路"]
+    },
+    {
+      "id": "japan-cities.0031",
+      "canonical": "帶廣",
+      "aliases": ["obihiro"],
+      "variants": ["帯広", "带广"]
+    },
+    {
+      "id": "japan-cities.0032",
+      "canonical": "室蘭",
+      "aliases": ["muroran"],
+      "variants": ["室兰"]
+    },
+    {
+      "id": "japan-cities.0033",
+      "canonical": "富良野",
+      "aliases": ["furano"]
+    },
+    {
+      "id": "japan-cities.0034",
+      "canonical": "青森",
+      "aliases": ["aomori"]
+    },
+    {
+      "id": "japan-cities.0035",
+      "canonical": "八戶",
+      "aliases": ["hachinohe"],
+      "variants": ["八戸", "八户"]
+    },
+    {
+      "id": "japan-cities.0036",
+      "canonical": "弘前",
+      "aliases": ["hirosaki"]
+    },
+    {
+      "id": "japan-cities.0037",
+      "canonical": "盛岡",
+      "aliases": ["morioka"],
+      "variants": ["盛冈"]
+    },
+    {
+      "id": "japan-cities.0038",
+      "canonical": "秋田",
+      "aliases": ["akita"]
+    },
+    {
+      "id": "japan-cities.0039",
+      "canonical": "山形",
+      "aliases": ["yamagata"]
+    },
+    {
+      "id": "japan-cities.0040",
+      "canonical": "福島",
+      "aliases": ["fukushima"],
+      "variants": ["福岛"]
+    },
+    {
+      "id": "japan-cities.0041",
+      "canonical": "郡山",
+      "aliases": ["koriyama"]
+    },
+    {
+      "id": "japan-cities.0042",
+      "canonical": "宇都宮",
+      "aliases": ["utsunomiya"],
+      "variants": ["宇都宫"]
+    },
+    {
+      "id": "japan-cities.0043",
+      "canonical": "日光",
+      "aliases": ["nikko"]
+    },
+    {
+      "id": "japan-cities.0044",
+      "canonical": "前橋",
+      "aliases": ["maebashi"],
+      "variants": ["前桥"]
+    },
+    {
+      "id": "japan-cities.0045",
+      "canonical": "高崎",
+      "aliases": ["takasaki"]
+    },
+    {
+      "id": "japan-cities.0046",
+      "canonical": "水戶",
+      "aliases": ["mito"],
+      "variants": ["水戸", "水户"]
+    },
+    {
+      "id": "japan-cities.0047",
+      "canonical": "川越",
+      "aliases": ["kawagoe"]
+    },
+    {
+      "id": "japan-cities.0048",
+      "canonical": "所澤",
+      "aliases": ["tokorozawa"],
+      "variants": ["所沢", "所泽"]
+    },
+    {
+      "id": "japan-cities.0049",
+      "canonical": "船橋",
+      "aliases": ["funabashi"],
+      "variants": ["船桥"]
+    },
+    {
+      "id": "japan-cities.0050",
+      "canonical": "柏",
+      "aliases": ["kashiwa"]
+    },
+    {
+      "id": "japan-cities.0051",
+      "canonical": "浦安",
+      "aliases": ["urayasu"]
+    },
+    {
+      "id": "japan-cities.0052",
+      "canonical": "八王子",
+      "aliases": ["hachioji"]
+    },
+    {
+      "id": "japan-cities.0053",
+      "canonical": "町田",
+      "aliases": ["machida"]
+    },
+    {
+      "id": "japan-cities.0054",
+      "canonical": "橫須賀",
+      "aliases": ["yokosuka"],
+      "variants": ["横須賀", "横须贺"]
+    },
+    {
+      "id": "japan-cities.0055",
+      "canonical": "鎌倉",
+      "aliases": ["kamakura"],
+      "variants": ["镰仓"]
+    },
+    {
+      "id": "japan-cities.0056",
+      "canonical": "藤澤",
+      "aliases": ["fujisawa"],
+      "variants": ["藤沢", "藤泽"]
+    },
+    {
+      "id": "japan-cities.0057",
+      "canonical": "熱海",
+      "aliases": ["atami"],
+      "variants": ["热海"]
+    },
+    {
+      "id": "japan-cities.0058",
+      "canonical": "甲府",
+      "aliases": ["kofu"]
+    },
+    {
+      "id": "japan-cities.0059",
+      "canonical": "長野",
+      "aliases": ["nagano"],
+      "variants": ["长野"]
+    },
+    {
+      "id": "japan-cities.0060",
+      "canonical": "松本",
+      "aliases": ["matsumoto"]
+    },
+    {
+      "id": "japan-cities.0061",
+      "canonical": "富山",
+      "aliases": ["toyama"]
+    },
+    {
+      "id": "japan-cities.0062",
+      "canonical": "岐阜",
+      "aliases": ["gifu"]
+    },
+    {
+      "id": "japan-cities.0063",
+      "canonical": "高山",
+      "aliases": ["takayama"]
+    },
+    {
+      "id": "japan-cities.0064",
+      "canonical": "豐田",
+      "aliases": ["toyota"],
+      "variants": ["豊田", "丰田"]
+    },
+    {
+      "id": "japan-cities.0065",
+      "canonical": "岡崎",
+      "aliases": ["okazaki"],
+      "variants": ["冈崎"]
+    },
+    {
+      "id": "japan-cities.0066",
+      "canonical": "津",
+      "aliases": ["tsu"]
+    },
+    {
+      "id": "japan-cities.0067",
+      "canonical": "伊勢",
+      "aliases": ["ise"],
+      "variants": ["伊势"]
+    },
+    {
+      "id": "japan-cities.0068",
+      "canonical": "大津",
+      "aliases": ["otsu"]
+    },
+    {
+      "id": "japan-cities.0069",
+      "canonical": "和歌山",
+      "aliases": ["wakayama"]
+    },
+    {
+      "id": "japan-cities.0070",
+      "canonical": "姬路",
+      "aliases": ["himeji"],
+      "variants": ["姫路"]
+    },
+    {
+      "id": "japan-cities.0071",
+      "canonical": "西宮",
+      "aliases": ["nishinomiya"],
+      "variants": ["西宫"]
+    },
+    {
+      "id": "japan-cities.0072",
+      "canonical": "尼崎",
+      "aliases": ["amagasaki"]
+    },
+    {
+      "id": "japan-cities.0073",
+      "canonical": "明石",
+      "aliases": ["akashi"]
+    },
+    {
+      "id": "japan-cities.0074",
+      "canonical": "鳥取",
+      "aliases": ["tottori"],
+      "variants": ["鸟取"]
+    },
+    {
+      "id": "japan-cities.0075",
+      "canonical": "松江",
+      "aliases": ["matsue"]
+    },
+    {
+      "id": "japan-cities.0076",
+      "canonical": "倉敷",
+      "aliases": ["kurashiki"],
+      "variants": ["仓敷"]
+    },
+    {
+      "id": "japan-cities.0077",
+      "canonical": "福山",
+      "aliases": ["fukuyama"]
+    },
+    {
+      "id": "japan-cities.0078",
+      "canonical": "尾道",
+      "aliases": ["onomichi"]
+    },
+    {
+      "id": "japan-cities.0079",
+      "canonical": "山口",
+      "aliases": ["yamaguchi"]
+    },
+    {
+      "id": "japan-cities.0080",
+      "canonical": "下關",
+      "aliases": ["shimonoseki"],
+      "variants": ["下関", "下关"]
+    },
+    {
+      "id": "japan-cities.0081",
+      "canonical": "德島",
+      "aliases": ["tokushima"],
+      "variants": ["徳島", "德岛"]
+    },
+    {
+      "id": "japan-cities.0082",
+      "canonical": "高松",
+      "aliases": ["takamatsu"]
+    },
+    {
+      "id": "japan-cities.0083",
+      "canonical": "松山",
+      "aliases": ["matsuyama"]
+    },
+    {
+      "id": "japan-cities.0084",
+      "canonical": "高知",
+      "aliases": ["kochi"]
+    },
+    {
+      "id": "japan-cities.0085",
+      "canonical": "佐賀",
+      "aliases": ["saga"],
+      "variants": ["佐贺"]
+    },
+    {
+      "id": "japan-cities.0086",
+      "canonical": "久留米",
+      "aliases": ["kurume"]
+    },
+    {
+      "id": "japan-cities.0087",
+      "canonical": "佐世保",
+      "aliases": ["sasebo"]
+    },
+    {
+      "id": "japan-cities.0088",
+      "canonical": "大分",
+      "aliases": ["oita"]
+    },
+    {
+      "id": "japan-cities.0089",
+      "canonical": "別府",
+      "aliases": ["beppu"],
+      "variants": ["别府"]
+    },
+    {
+      "id": "japan-cities.0090",
+      "canonical": "宮崎",
+      "aliases": ["miyazaki"],
+      "variants": ["宫崎"]
+    },
+    {
+      "id": "japan-cities.0091",
+      "canonical": "石垣",
+      "aliases": ["ishigaki"]
+    },
+    {
+      "id": "japan-cities.0092",
+      "canonical": "宮古島",
+      "aliases": ["miyakojima"],
+      "variants": ["宫古岛"]
+    },
+    {
+      "id": "japan-cities.0093",
+      "canonical": "名護",
+      "aliases": ["nago"],
+      "variants": ["名护"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "北海道",
+      "reason": "道名，不是市"
+    },
+    {
+      "value": "沖繩",
+      "reason": "縣名，不是市"
+    },
+    {
+      "value": "箱根",
+      "reason": "町，不是市"
+    },
+    {
+      "value": "輕井澤",
+      "reason": "町，不是市"
+    },
+    {
+      "value": "富士山",
+      "reason": "山，不是城市"
+    },
+    {
+      "value": "大阪府",
+      "reason": "府名，請寫大阪"
+    }
+  ],
+  "banned": []
+}

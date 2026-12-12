@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "id": "dinosaurs",
+  "nameZhTW": "恐龍",
+  "nameEn": "Dinosaurs",
+  "boundaryZhTW": "非鳥恐龍的屬名（中文通用譯名）。翼龍、魚龍、蛇頸龍、滄龍等不是恐龍。",
+  "difficulty": "HARD",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：國立自然科學博物館恐龍廳介紹"
+    },
+    {
+      "text": "待查證：古生物學中文譯名資料"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "dinosaurs.0001",
+      "canonical": "暴龍",
+      "synonyms": ["霸王龍", "雷克斯暴龍"],
+      "aliases": ["tyrannosaurus", "t-rex"],
+      "variants": ["暴龙", "霸王龙", "雷克斯暴龙"]
+    },
+    {
+      "id": "dinosaurs.0002",
+      "canonical": "三角龍",
+      "aliases": ["triceratops"],
+      "variants": ["三角龙"]
+    },
+    {
+      "id": "dinosaurs.0003",
+      "canonical": "劍龍",
+      "aliases": ["stegosaurus"],
+      "variants": ["剑龙"]
+    },
+    {
+      "id": "dinosaurs.0004",
+      "canonical": "迅猛龍",
+      "synonyms": ["伶盜龍"],
+      "aliases": ["velociraptor"],
+      "variants": ["迅猛龙", "伶盗龙"]
+    },
+    {
+      "id": "dinosaurs.0005",
+      "canonical": "腕龍",
+      "aliases": ["brachiosaurus"],
+      "variants": ["腕龙"]
+    },
+    {
+      "id": "dinosaurs.0006",
+      "canonical": "雷龍",
+      "synonyms": ["迷惑龍"],
+      "aliases": ["brontosaurus", "apatosaurus"],
+      "variants": ["雷龙", "迷惑龙"],
+      "note": "雷龍與迷惑龍的分類有爭議，審核者決定"
+    },
+    {
+      "id": "dinosaurs.0007",
+      "canonical": "梁龍",
+      "aliases": ["diplodocus"],
+      "variants": ["梁龙"]
+    },
+    {
+      "id": "dinosaurs.0008",
+      "canonical": "甲龍",
+      "aliases": ["ankylosaurus"],
+      "variants": ["甲龙"]
+    },
+    {
+      "id": "dinosaurs.0009",
+      "canonical": "棘龍",
+      "aliases": ["spinosaurus"],
+      "variants": ["棘龙"]
+    },
+    {
+      "id": "dinosaurs.0010",
+      "canonical": "異特龍",
+      "synonyms": ["異龍"],
+      "aliases": ["allosaurus"],
+      "variants": ["异特龙", "异龙"]
+    },
+    {
+      "id": "dinosaurs.0011",
+      "canonical": "雙脊龍",
+      "aliases": ["dilophosaurus"],
+      "variants": ["双脊龙"]
+    },
+    {
+      "id": "dinosaurs.0012",
+      "canonical": "副櫛龍",
+      "aliases": ["parasaurolophus"],
+      "variants": ["副栉龙"]
+    },
+    {
+      "id": "dinosaurs.0013",
+      "canonical": "鴨嘴龍",
+      "aliases": ["hadrosaurus"],
+      "variants": ["鸭嘴龙"]
+    },
+    {
+      "id": "dinosaurs.0014",
+      "canonical": "禽龍",
+      "aliases": ["iguanodon"],
+      "variants": ["禽龙"]
+    },
+    {
+      "id": "dinosaurs.0015",
+      "canonical": "腫頭龍",
+      "aliases": ["pachycephalosaurus"],
+      "variants": ["肿头龙"]
+    },
+    {
+      "id": "dinosaurs.0016",
+      "canonical": "厚鼻龍",
+      "aliases": ["pachyrhinosaurus"],
+      "variants": ["厚鼻龙"]
+    },
+    {
+      "id": "dinosaurs.0017",
+      "canonical": "戟龍",
+      "aliases": ["styracosaurus"],
+      "variants": ["戟龙"]
+    },
+    {
+      "id": "dinosaurs.0018",
+      "canonical": "原角龍",
+      "aliases": ["protoceratops"],
+      "variants": ["原角龙"]
+    },
+    {
+      "id": "dinosaurs.0019",
+      "canonical": "鸚鵡嘴龍",
+      "aliases": ["psittacosaurus"],
+      "variants": ["鹦鹉嘴龙"]
+    },
+    {
+      "id": "dinosaurs.0020",
+      "canonical": "竊蛋龍",
+      "aliases": ["oviraptor"],
+      "variants": ["窃蛋龙"]
+    },
+    {
+      "id": "dinosaurs.0021",
+      "canonical": "似鳥龍",
+      "aliases": ["ornithomimus"],
+      "variants": ["似鸟龙"]
+    },
+    {
+      "id": "dinosaurs.0022",
+      "canonical": "似雞龍",
+      "aliases": ["gallimimus"],
+      "variants": ["似鸡龙"]
+    },
+    {
+      "id": "dinosaurs.0023",
+      "canonical": "恐爪龍",
+      "aliases": ["deinonychus"],
+      "variants": ["恐爪龙"]
+    },
+    {
+      "id": "dinosaurs.0024",
+      "canonical": "小盜龍",
+      "aliases": ["microraptor"],
+      "variants": ["小盗龙"]
+    },
+    {
+      "id": "dinosaurs.0025",
+      "canonical": "始祖鳥",
+      "aliases": ["archaeopteryx"],
+      "variants": ["始祖鸟"],
+      "note": "始祖鳥分類有爭議，審核者決定"
+    },
+    {
+      "id": "dinosaurs.0026",
+      "canonical": "南方巨獸龍",
+      "aliases": ["giganotosaurus"],
+      "variants": ["南方巨兽龙"]
+    },
+    {
+      "id": "dinosaurs.0027",
+      "canonical": "鯊齒龍",
+      "aliases": ["carcharodontosaurus"],
+      "variants": ["鲨齿龙"]
+    },
+    {
+      "id": "dinosaurs.0028",
+      "canonical": "牛龍",
+      "synonyms": ["肉食牛龍"],
+      "aliases": ["carnotaurus"],
+      "variants": ["牛龙", "肉食牛龙"]
+    },
+    {
+      "id": "dinosaurs.0029",
+      "canonical": "重爪龍",
+      "aliases": ["baryonyx"],
+      "variants": ["重爪龙"]
+    },
+    {
+      "id": "dinosaurs.0030",
+      "canonical": "阿根廷龍",
+      "aliases": ["argentinosaurus"],
+      "variants": ["阿根廷龙"]
+    },
+    {
+      "id": "dinosaurs.0031",
+      "canonical": "馬門溪龍",
+      "aliases": ["mamenchisaurus"],
+      "variants": ["马门溪龙"]
+    },
+    {
+      "id": "dinosaurs.0032",
+      "canonical": "冠龍",
+      "aliases": ["guanlong"],
+      "variants": ["冠龙"]
+    },
+    {
+      "id": "dinosaurs.0033",
+      "canonical": "永川龍",
+      "aliases": ["yangchuanosaurus"],
+      "variants": ["永川龙"]
+    },
+    {
+      "id": "dinosaurs.0034",
+      "canonical": "中華龍鳥",
+      "aliases": ["sinosauropteryx"],
+      "variants": ["中华龙鸟"]
+    },
+    {
+      "id": "dinosaurs.0035",
+      "canonical": "羽王龍",
+      "aliases": ["yutyrannus"],
+      "variants": ["羽王龙"]
+    },
+    {
+      "id": "dinosaurs.0036",
+      "canonical": "慈母龍",
+      "aliases": ["maiasaura"],
+      "variants": ["慈母龙"]
+    },
+    {
+      "id": "dinosaurs.0037",
+      "canonical": "埃德蒙頓龍",
+      "aliases": ["edmontosaurus"],
+      "variants": ["埃德蒙顿龙"]
+    },
+    {
+      "id": "dinosaurs.0038",
+      "canonical": "包頭龍",
+      "aliases": ["euoplocephalus"],
+      "variants": ["包头龙"]
+    },
+    {
+      "id": "dinosaurs.0039",
+      "canonical": "冥河龍",
+      "aliases": ["stygimoloch"],
+      "variants": ["冥河龙"]
+    },
+    {
+      "id": "dinosaurs.0040",
+      "canonical": "恐手龍",
+      "aliases": ["deinocheirus"],
+      "variants": ["恐手龙"]
+    },
+    {
+      "id": "dinosaurs.0041",
+      "canonical": "鐮刀龍",
+      "aliases": ["therizinosaurus"],
+      "variants": ["镰刀龙"]
+    },
+    {
+      "id": "dinosaurs.0042",
+      "canonical": "華陽龍",
+      "aliases": ["huayangosaurus"],
+      "variants": ["华阳龙"]
+    },
+    {
+      "id": "dinosaurs.0043",
+      "canonical": "單脊龍",
+      "aliases": ["monolophosaurus"],
+      "variants": ["单脊龙"]
+    },
+    {
+      "id": "dinosaurs.0044",
+      "canonical": "角鼻龍",
+      "aliases": ["ceratosaurus"],
+      "variants": ["角鼻龙"]
+    },
+    {
+      "id": "dinosaurs.0045",
+      "canonical": "美頜龍",
+      "aliases": ["compsognathus"],
+      "variants": ["美颌龙"]
+    },
+    {
+      "id": "dinosaurs.0046",
+      "canonical": "傷齒龍",
+      "aliases": ["troodon"],
+      "variants": ["伤齿龙"]
+    },
+    {
+      "id": "dinosaurs.0047",
+      "canonical": "板龍",
+      "aliases": ["plateosaurus"],
+      "variants": ["板龙"]
+    },
+    {
+      "id": "dinosaurs.0048",
+      "canonical": "腔骨龍",
+      "aliases": ["coelophysis"],
+      "variants": ["腔骨龙"]
+    },
+    {
+      "id": "dinosaurs.0049",
+      "canonical": "始盜龍",
+      "aliases": ["eoraptor"],
+      "variants": ["始盗龙"]
+    },
+    {
+      "id": "dinosaurs.0050",
+      "canonical": "艾伯塔龍",
+      "aliases": ["albertosaurus"],
+      "variants": ["艾伯塔龙"]
+    },
+    {
+      "id": "dinosaurs.0051",
+      "canonical": "特暴龍",
+      "aliases": ["tarbosaurus"],
+      "variants": ["特暴龙"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "翼龍",
+      "reason": "翼龍類不是恐龍"
+    },
+    {
+      "value": "無齒翼龍",
+      "reason": "翼龍類不是恐龍"
+    },
+    {
+      "value": "蛇頸龍",
+      "reason": "海生爬行類，不是恐龍"
+    },
+    {
+      "value": "滄龍",
+      "reason": "海生爬行類，不是恐龍"
+    },
+    {
+      "value": "魚龍",
+      "reason": "海生爬行類，不是恐龍"
+    },
+    {
+      "value": "長毛象",
+      "reason": "哺乳類，不是恐龍"
+    },
+    {
+      "value": "異齒龍",
+      "reason": "合弓綱，不是恐龍"
+    }
+  ],
+  "banned": []
+}

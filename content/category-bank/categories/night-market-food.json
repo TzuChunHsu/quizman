@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 1,
+  "id": "night-market-food",
+  "nameZhTW": "夜市美食",
+  "nameEn": "Night market food",
+  "boundaryZhTW": "台灣夜市常見的攤位食物、飲品與甜點（含烤炸類、小吃、甜品與飲料）；以品項名為準，不含攤名與品牌。",
+  "difficulty": "EASY",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：交通部觀光署夜市介紹"
+    },
+    {
+      "text": "待查證：各大夜市攤商常見品項"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "night-market-food.0001",
+      "canonical": "雞排",
+      "synonyms": ["大雞排", "炸雞排"],
+      "variants": ["鸡排", "大鸡排", "炸鸡排"]
+    },
+    {
+      "id": "night-market-food.0002",
+      "canonical": "鹽酥雞",
+      "synonyms": ["鹹酥雞"],
+      "variants": ["盐酥鸡", "咸酥鸡"]
+    },
+    {
+      "id": "night-market-food.0003",
+      "canonical": "臭豆腐",
+      "aliases": ["stinky tofu"]
+    },
+    {
+      "id": "night-market-food.0004",
+      "canonical": "蚵仔煎",
+      "aliases": ["oyster omelette"]
+    },
+    {
+      "id": "night-market-food.0005",
+      "canonical": "大腸包小腸",
+      "variants": ["大肠包小肠"]
+    },
+    {
+      "id": "night-market-food.0006",
+      "canonical": "烤香腸",
+      "synonyms": ["香腸"],
+      "variants": ["烤香肠", "香肠"]
+    },
+    {
+      "id": "night-market-food.0007",
+      "canonical": "糯米腸",
+      "variants": ["糯米肠"]
+    },
+    {
+      "id": "night-market-food.0008",
+      "canonical": "胡椒餅",
+      "variants": ["胡椒饼"]
+    },
+    {
+      "id": "night-market-food.0009",
+      "canonical": "蔥油餅",
+      "variants": ["葱油饼"]
+    },
+    {
+      "id": "night-market-food.0010",
+      "canonical": "蔥抓餅",
+      "variants": ["葱抓饼"]
+    },
+    {
+      "id": "night-market-food.0011",
+      "canonical": "地瓜球"
+    },
+    {
+      "id": "night-market-food.0012",
+      "canonical": "QQ蛋"
+    },
+    {
+      "id": "night-market-food.0013",
+      "canonical": "雞蛋糕",
+      "variants": ["鸡蛋糕"]
+    },
+    {
+      "id": "night-market-food.0014",
+      "canonical": "車輪餅",
+      "synonyms": ["紅豆餅"],
+      "variants": ["车轮饼", "红豆饼"]
+    },
+    {
+      "id": "night-market-food.0015",
+      "canonical": "章魚燒",
+      "aliases": ["takoyaki"],
+      "variants": ["章鱼烧"]
+    },
+    {
+      "id": "night-market-food.0016",
+      "canonical": "大阪燒",
+      "aliases": ["okonomiyaki"],
+      "variants": ["大阪烧"]
+    },
+    {
+      "id": "night-market-food.0017",
+      "canonical": "炸魷魚",
+      "synonyms": ["魷魚"],
+      "variants": ["炸鱿鱼", "鱿鱼"]
+    },
+    {
+      "id": "night-market-food.0018",
+      "canonical": "烤魷魚",
+      "variants": ["烤鱿鱼"]
+    },
+    {
+      "id": "night-market-food.0019",
+      "canonical": "燒烤",
+      "variants": ["烧烤"]
+    },
+    {
+      "id": "night-market-food.0020",
+      "canonical": "烤玉米"
+    },
+    {
+      "id": "night-market-food.0021",
+      "canonical": "烤肉串",
+      "synonyms": ["肉串"]
+    },
+    {
+      "id": "night-market-food.0022",
+      "canonical": "烤雞翅",
+      "variants": ["烤鸡翅"]
+    },
+    {
+      "id": "night-market-food.0023",
+      "canonical": "雞腳凍",
+      "variants": ["鸡脚冻"]
+    },
+    {
+      "id": "night-market-food.0024",
+      "canonical": "滷味",
+      "variants": ["卤味"]
+    },
+    {
+      "id": "night-market-food.0025",
+      "canonical": "鹹水雞",
+      "variants": ["咸水鸡"]
+    },
+    {
+      "id": "night-market-food.0026",
+      "canonical": "麻辣燙",
+      "variants": ["麻辣烫"]
+    },
+    {
+      "id": "night-market-food.0027",
+      "canonical": "甜不辣"
+    },
+    {
+      "id": "night-market-food.0028",
+      "canonical": "豬血糕",
+      "synonyms": ["米血"],
+      "variants": ["猪血糕"]
+    },
+    {
+      "id": "night-market-food.0029",
+      "canonical": "棺材板"
+    },
+    {
+      "id": "night-market-food.0030",
+      "canonical": "蚵仔麵線",
+      "synonyms": ["麵線"],
+      "variants": ["蚵仔面线", "面线"]
+    },
+    {
+      "id": "night-market-food.0031",
+      "canonical": "肉圓",
+      "variants": ["肉圆"]
+    },
+    {
+      "id": "night-market-food.0032",
+      "canonical": "鼎邊銼",
+      "variants": ["鼎边锉"]
+    },
+    {
+      "id": "night-market-food.0033",
+      "canonical": "藥燉排骨",
+      "variants": ["药炖排骨"]
+    },
+    {
+      "id": "night-market-food.0034",
+      "canonical": "羊肉湯",
+      "variants": ["羊肉汤"]
+    },
+    {
+      "id": "night-market-food.0035",
+      "canonical": "牛排",
+      "synonyms": ["夜市牛排"],
+      "aliases": ["steak"]
+    },
+    {
+      "id": "night-market-food.0036",
+      "canonical": "鐵板燒",
+      "variants": ["铁板烧"]
+    },
+    {
+      "id": "night-market-food.0037",
+      "canonical": "蚵嗲"
+    },
+    {
+      "id": "night-market-food.0038",
+      "canonical": "炸蚵仔"
+    },
+    {
+      "id": "night-market-food.0039",
+      "canonical": "炸雞",
+      "aliases": ["fried chicken"],
+      "variants": ["炸鸡"]
+    },
+    {
+      "id": "night-market-food.0040",
+      "canonical": "炸雞翅",
+      "synonyms": ["雞翅"],
+      "variants": ["炸鸡翅", "鸡翅"]
+    },
+    {
+      "id": "night-market-food.0041",
+      "canonical": "雞屁股",
+      "variants": ["鸡屁股"]
+    },
+    {
+      "id": "night-market-food.0042",
+      "canonical": "雞心",
+      "variants": ["鸡心"]
+    },
+    {
+      "id": "night-market-food.0043",
+      "canonical": "炸湯圓",
+      "variants": ["炸汤圆"]
+    },
+    {
+      "id": "night-market-food.0044",
+      "canonical": "炸地瓜"
+    },
+    {
+      "id": "night-market-food.0045",
+      "canonical": "薯條",
+      "aliases": ["fries"],
+      "variants": ["薯条"]
+    },
+    {
+      "id": "night-market-food.0046",
+      "canonical": "蜂蜜炸雞",
+      "variants": ["蜂蜜炸鸡"]
+    },
+    {
+      "id": "night-market-food.0047",
+      "canonical": "脆皮雞排",
+      "variants": ["脆皮鸡排"]
+    },
+    {
+      "id": "night-market-food.0048",
+      "canonical": "起司馬鈴薯",
+      "synonyms": ["烤馬鈴薯"],
+      "variants": ["起司马铃薯", "烤马铃薯"]
+    },
+    {
+      "id": "night-market-food.0049",
+      "canonical": "起司球"
+    },
+    {
+      "id": "night-market-food.0050",
+      "canonical": "潤餅",
+      "variants": ["润饼"]
+    },
+    {
+      "id": "night-market-food.0051",
+      "canonical": "刈包"
+    },
+    {
+      "id": "night-market-food.0052",
+      "canonical": "水煎包",
+      "synonyms": ["生煎包"]
+    },
+    {
+      "id": "night-market-food.0053",
+      "canonical": "小籠包",
+      "variants": ["小笼包"]
+    },
+    {
+      "id": "night-market-food.0054",
+      "canonical": "滷肉飯",
+      "variants": ["卤肉饭"]
+    },
+    {
+      "id": "night-market-food.0055",
+      "canonical": "米糕"
+    },
+    {
+      "id": "night-market-food.0056",
+      "canonical": "牛肉麵",
+      "variants": ["牛肉面"]
+    },
+    {
+      "id": "night-market-food.0057",
+      "canonical": "擔仔麵",
+      "variants": ["担仔面"]
+    },
+    {
+      "id": "night-market-food.0058",
+      "canonical": "炒麵",
+      "variants": ["炒面"]
+    },
+    {
+      "id": "night-market-food.0059",
+      "canonical": "炒米粉"
+    },
+    {
+      "id": "night-market-food.0060",
+      "canonical": "鴨肉麵",
+      "variants": ["鸭肉面"]
+    },
+    {
+      "id": "night-market-food.0061",
+      "canonical": "魷魚羹",
+      "variants": ["鱿鱼羹"]
+    },
+    {
+      "id": "night-market-food.0062",
+      "canonical": "花枝羹"
+    },
+    {
+      "id": "night-market-food.0063",
+      "canonical": "肉羹"
+    },
+    {
+      "id": "night-market-food.0064",
+      "canonical": "魚丸湯",
+      "variants": ["鱼丸汤"]
+    },
+    {
+      "id": "night-market-food.0065",
+      "canonical": "貢丸湯",
+      "variants": ["贡丸汤"]
+    },
+    {
+      "id": "night-market-food.0066",
+      "canonical": "排骨酥湯",
+      "variants": ["排骨酥汤"]
+    },
+    {
+      "id": "night-market-food.0067",
+      "canonical": "四神湯",
+      "variants": ["四神汤"]
+    },
+    {
+      "id": "night-market-food.0068",
+      "canonical": "豆花"
+    },
+    {
+      "id": "night-market-food.0069",
+      "canonical": "仙草"
+    },
+    {
+      "id": "night-market-food.0070",
+      "canonical": "愛玉",
+      "variants": ["爱玉"]
+    },
+    {
+      "id": "night-market-food.0071",
+      "canonical": "粉圓",
+      "variants": ["粉圆"]
+    },
+    {
+      "id": "night-market-food.0072",
+      "canonical": "芋圓",
+      "variants": ["芋圆"]
+    },
+    {
+      "id": "night-market-food.0073",
+      "canonical": "燒仙草",
+      "variants": ["烧仙草"]
+    },
+    {
+      "id": "night-market-food.0074",
+      "canonical": "剉冰",
+      "synonyms": ["刨冰"]
+    },
+    {
+      "id": "night-market-food.0075",
+      "canonical": "雪花冰"
+    },
+    {
+      "id": "night-market-food.0076",
+      "canonical": "冰淇淋"
+    },
+    {
+      "id": "night-market-food.0077",
+      "canonical": "花生捲冰淇淋",
+      "variants": ["花生卷冰淇淋"]
+    },
+    {
+      "id": "night-market-food.0078",
+      "canonical": "霜淇淋"
+    },
+    {
+      "id": "night-market-food.0079",
+      "canonical": "糖葫蘆",
+      "variants": ["糖葫芦"]
+    },
+    {
+      "id": "night-market-food.0080",
+      "canonical": "棉花糖",
+      "aliases": ["cotton candy"]
+    },
+    {
+      "id": "night-market-food.0081",
+      "canonical": "可麗餅",
+      "aliases": ["crepe"],
+      "variants": ["可丽饼"]
+    },
+    {
+      "id": "night-market-food.0082",
+      "canonical": "鬆餅",
+      "variants": ["松饼"]
+    },
+    {
+      "id": "night-market-food.0083",
+      "canonical": "麻糬"
+    },
+    {
+      "id": "night-market-food.0084",
+      "canonical": "紅豆湯圓",
+      "variants": ["红豆汤圆"]
+    },
+    {
+      "id": "night-market-food.0085",
+      "canonical": "炸湯包",
+      "variants": ["炸汤包"]
+    },
+    {
+      "id": "night-market-food.0086",
+      "canonical": "胡椒蝦",
+      "variants": ["胡椒虾"]
+    },
+    {
+      "id": "night-market-food.0087",
+      "canonical": "鹽烤蝦",
+      "variants": ["盐烤虾"]
+    },
+    {
+      "id": "night-market-food.0088",
+      "canonical": "鹹蜆仔",
+      "variants": ["咸蚬仔"]
+    },
+    {
+      "id": "night-market-food.0089",
+      "canonical": "生炒花枝"
+    },
+    {
+      "id": "night-market-food.0090",
+      "canonical": "烤玉米筍",
+      "variants": ["烤玉米笋"]
+    },
+    {
+      "id": "night-market-food.0091",
+      "canonical": "珍珠奶茶",
+      "synonyms": ["珍奶"],
+      "aliases": ["bubble tea"]
+    },
+    {
+      "id": "night-market-food.0092",
+      "canonical": "木瓜牛奶",
+      "aliases": ["papaya milk"]
+    },
+    {
+      "id": "night-market-food.0093",
+      "canonical": "甘蔗汁"
+    },
+    {
+      "id": "night-market-food.0094",
+      "canonical": "楊桃汁",
+      "variants": ["杨桃汁"]
+    },
+    {
+      "id": "night-market-food.0095",
+      "canonical": "青草茶"
+    },
+    {
+      "id": "night-market-food.0096",
+      "canonical": "冬瓜茶"
+    },
+    {
+      "id": "night-market-food.0097",
+      "canonical": "酸梅湯",
+      "variants": ["酸梅汤"]
+    },
+    {
+      "id": "night-market-food.0098",
+      "canonical": "檸檬愛玉",
+      "variants": ["柠檬爱玉"]
+    },
+    {
+      "id": "night-market-food.0099",
+      "canonical": "西瓜汁"
+    },
+    {
+      "id": "night-market-food.0100",
+      "canonical": "芒果冰"
+    },
+    {
+      "id": "night-market-food.0101",
+      "canonical": "炭烤雞排",
+      "variants": ["炭烤鸡排"]
+    },
+    {
+      "id": "night-market-food.0102",
+      "canonical": "石頭火鍋",
+      "variants": ["石头火锅"]
+    },
+    {
+      "id": "night-market-food.0103",
+      "canonical": "當歸鴨",
+      "variants": ["当归鸭"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "夜市",
+      "reason": "地點，不是食物"
+    }
+  ],
+  "banned": []
+}

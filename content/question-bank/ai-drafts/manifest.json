@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "bankVersion": 1,
+  "origin": "AI_DRAFT",
+  "files": [
+    {
+      "file": "food-and-drink.json",
+      "questions": 20,
+      "sha256": "a3057c09919c084a5995fb002c1a6692154d990f2febed15a79275da81ff6e8d"
+    },
+    {
+      "file": "natural-science.json",
+      "questions": 20,
+      "sha256": "232010b15ab379bf14dc8cc7d4280d51ee463dec13e5735c42e85db49e0695dd"
+    },
+    {
+      "file": "sports.json",
+      "questions": 20,
+      "sha256": "19095d77b0dfe1b8ed98f1a8564f60ba9cb08b5741398d3bf9cc311220ba7ef1"
+    },
+    {
+      "file": "taiwan-culture.json",
+      "questions": 21,
+      "sha256": "0b8dbe01a629b5a858b18e9281bbabe3e707654393e33b94d844a6e5b8fa1f6a"
+    },
+    {
+      "file": "technology.json",
+      "questions": 20,
+      "sha256": "870be935eb06f9f28128965bd3293ccb02f73dc14a3f653a34531aa7baadd7f4"
+    },
+    {
+      "file": "world-geography.json",
+      "questions": 20,
+      "sha256": "c57ec1071202c84865591c998735bd3615a4b7753044954d0f54c4c90feffea2"
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "id": "breakfast",
+  "nameZhTW": "早餐",
+  "nameEn": "Breakfast foods",
+  "boundaryZhTW": "台灣早餐店、中式早餐與西式早餐常見的餐點與飲品；以品項名稱為準，不含品牌。",
+  "difficulty": "NORMAL",
+  "ageRating": "ALL",
+  "coverAssetId": null,
+  "iconAssetId": null,
+  "profile": "default-v1",
+  "closedSet": null,
+  "volatile": false,
+  "sources": [
+    {
+      "text": "待查證：台灣早餐店菜單常見品項"
+    }
+  ],
+  "license": "TBD-ai-draft",
+  "origin": "AI_DRAFT",
+  "isTestData": false,
+  "review": {
+    "status": "UNREVIEWED",
+    "reviewer": null,
+    "reviewedAt": null
+  },
+  "publishStatus": "DRAFT",
+  "enabled": false,
+  "version": 1,
+  "answers": [
+    {
+      "id": "breakfast.0001",
+      "canonical": "蛋餅",
+      "variants": ["蛋饼"]
+    },
+    {
+      "id": "breakfast.0002",
+      "canonical": "燒餅",
+      "variants": ["烧饼"]
+    },
+    {
+      "id": "breakfast.0003",
+      "canonical": "油條",
+      "aliases": ["youtiao"],
+      "variants": ["油条"]
+    },
+    {
+      "id": "breakfast.0004",
+      "canonical": "燒餅油條",
+      "variants": ["烧饼油条"]
+    },
+    {
+      "id": "breakfast.0005",
+      "canonical": "飯糰",
+      "variants": ["饭团"]
+    },
+    {
+      "id": "breakfast.0006",
+      "canonical": "豆漿",
+      "aliases": ["soy milk"],
+      "variants": ["豆浆"]
+    },
+    {
+      "id": "breakfast.0007",
+      "canonical": "米漿",
+      "variants": ["米浆"]
+    },
+    {
+      "id": "breakfast.0008",
+      "canonical": "饅頭",
+      "aliases": ["mantou"],
+      "variants": ["馒头"]
+    },
+    {
+      "id": "breakfast.0009",
+      "canonical": "饅頭夾蛋",
+      "variants": ["馒头夹蛋"]
+    },
+    {
+      "id": "breakfast.0010",
+      "canonical": "包子",
+      "aliases": ["baozi"]
+    },
+    {
+      "id": "breakfast.0011",
+      "canonical": "肉包"
+    },
+    {
+      "id": "breakfast.0012",
+      "canonical": "菜包"
+    },
+    {
+      "id": "breakfast.0013",
+      "canonical": "蘿蔔糕",
+      "aliases": ["turnip cake"],
+      "variants": ["萝卜糕"]
+    },
+    {
+      "id": "breakfast.0014",
+      "canonical": "蔥油餅",
+      "variants": ["葱油饼"]
+    },
+    {
+      "id": "breakfast.0015",
+      "canonical": "鍋貼",
+      "variants": ["锅贴"]
+    },
+    {
+      "id": "breakfast.0016",
+      "canonical": "水煎包",
+      "synonyms": ["生煎包"]
+    },
+    {
+      "id": "breakfast.0017",
+      "canonical": "燒賣",
+      "variants": ["烧卖"]
+    },
+    {
+      "id": "breakfast.0018",
+      "canonical": "小籠包",
+      "variants": ["小笼包"]
+    },
+    {
+      "id": "breakfast.0019",
+      "canonical": "三明治",
+      "aliases": ["sandwich"]
+    },
+    {
+      "id": "breakfast.0020",
+      "canonical": "漢堡",
+      "aliases": ["burger"],
+      "variants": ["汉堡"]
+    },
+    {
+      "id": "breakfast.0021",
+      "canonical": "吐司",
+      "synonyms": ["土司"],
+      "aliases": ["toast"]
+    },
+    {
+      "id": "breakfast.0022",
+      "canonical": "厚片吐司",
+      "synonyms": ["厚片"]
+    },
+    {
+      "id": "breakfast.0023",
+      "canonical": "法式吐司",
+      "aliases": ["french toast"]
+    },
+    {
+      "id": "breakfast.0024",
+      "canonical": "蛋吐司"
+    },
+    {
+      "id": "breakfast.0025",
+      "canonical": "起司蛋餅",
+      "variants": ["起司蛋饼"]
+    },
+    {
+      "id": "breakfast.0026",
+      "canonical": "火腿蛋"
+    },
+    {
+      "id": "breakfast.0027",
+      "canonical": "培根蛋"
+    },
+    {
+      "id": "breakfast.0028",
+      "canonical": "荷包蛋",
+      "synonyms": ["太陽蛋"],
+      "aliases": ["fried egg"],
+      "variants": ["太阳蛋"]
+    },
+    {
+      "id": "breakfast.0029",
+      "canonical": "炒蛋",
+      "aliases": ["scrambled eggs"]
+    },
+    {
+      "id": "breakfast.0030",
+      "canonical": "水煮蛋",
+      "synonyms": ["白煮蛋"],
+      "aliases": ["boiled egg"]
+    },
+    {
+      "id": "breakfast.0031",
+      "canonical": "茶葉蛋",
+      "aliases": ["tea egg"],
+      "variants": ["茶叶蛋"]
+    },
+    {
+      "id": "breakfast.0032",
+      "canonical": "溫泉蛋",
+      "variants": ["温泉蛋"]
+    },
+    {
+      "id": "breakfast.0033",
+      "canonical": "歐姆蛋",
+      "synonyms": ["蛋包"],
+      "aliases": ["omelette"],
+      "variants": ["欧姆蛋"]
+    },
+    {
+      "id": "breakfast.0034",
+      "canonical": "鐵板麵",
+      "variants": ["铁板面"]
+    },
+    {
+      "id": "breakfast.0035",
+      "canonical": "炒麵",
+      "variants": ["炒面"]
+    },
+    {
+      "id": "breakfast.0036",
+      "canonical": "麵線",
+      "variants": ["面线"]
+    },
+    {
+      "id": "breakfast.0037",
+      "canonical": "清粥",
+      "synonyms": ["白粥", "稀飯"],
+      "aliases": ["congee"],
+      "variants": ["稀饭"]
+    },
+    {
+      "id": "breakfast.0038",
+      "canonical": "地瓜粥"
+    },
+    {
+      "id": "breakfast.0039",
+      "canonical": "皮蛋瘦肉粥"
+    },
+    {
+      "id": "breakfast.0040",
+      "canonical": "鹹粥",
+      "variants": ["咸粥"]
+    },
+    {
+      "id": "breakfast.0041",
+      "canonical": "鹹豆漿",
+      "variants": ["咸豆浆"]
+    },
+    {
+      "id": "breakfast.0042",
+      "canonical": "甜豆漿",
+      "variants": ["甜豆浆"]
+    },
+    {
+      "id": "breakfast.0043",
+      "canonical": "奶茶",
+      "aliases": ["milk tea"]
+    },
+    {
+      "id": "breakfast.0044",
+      "canonical": "紅茶",
+      "aliases": ["black tea"],
+      "variants": ["红茶"]
+    },
+    {
+      "id": "breakfast.0045",
+      "canonical": "咖啡",
+      "aliases": ["coffee"]
+    },
+    {
+      "id": "breakfast.0046",
+      "canonical": "牛奶",
+      "aliases": ["milk"]
+    },
+    {
+      "id": "breakfast.0047",
+      "canonical": "鬆餅",
+      "aliases": ["pancake"],
+      "variants": ["松饼"]
+    },
+    {
+      "id": "breakfast.0048",
+      "canonical": "格子鬆餅",
+      "aliases": ["waffle"],
+      "variants": ["格子松饼"]
+    },
+    {
+      "id": "breakfast.0049",
+      "canonical": "可頌",
+      "aliases": ["croissant"],
+      "variants": ["可颂"]
+    },
+    {
+      "id": "breakfast.0050",
+      "canonical": "貝果",
+      "aliases": ["bagel"],
+      "variants": ["贝果"]
+    },
+    {
+      "id": "breakfast.0051",
+      "canonical": "麥片",
+      "synonyms": ["燕麥片"],
+      "aliases": ["oatmeal"],
+      "variants": ["麦片", "燕麦片"]
+    },
+    {
+      "id": "breakfast.0052",
+      "canonical": "玉米片",
+      "synonyms": ["穀片"],
+      "aliases": ["cereal"],
+      "variants": ["谷片"]
+    },
+    {
+      "id": "breakfast.0053",
+      "canonical": "優格",
+      "aliases": ["yogurt"],
+      "variants": ["优格"]
+    },
+    {
+      "id": "breakfast.0054",
+      "canonical": "香蕉",
+      "aliases": ["banana"]
+    },
+    {
+      "id": "breakfast.0055",
+      "canonical": "薯餅",
+      "aliases": ["hash brown"],
+      "variants": ["薯饼"]
+    },
+    {
+      "id": "breakfast.0056",
+      "canonical": "熱狗",
+      "aliases": ["hot dog"],
+      "variants": ["热狗"]
+    },
+    {
+      "id": "breakfast.0057",
+      "canonical": "雞塊",
+      "aliases": ["nuggets"],
+      "variants": ["鸡块"]
+    },
+    {
+      "id": "breakfast.0058",
+      "canonical": "沙拉",
+      "aliases": ["salad"]
+    },
+    {
+      "id": "breakfast.0059",
+      "canonical": "潛艇堡",
+      "variants": ["潜艇堡"]
+    },
+    {
+      "id": "breakfast.0060",
+      "canonical": "燒餅夾蛋",
+      "variants": ["烧饼夹蛋"]
+    },
+    {
+      "id": "breakfast.0061",
+      "canonical": "甜甜圈",
+      "aliases": ["donut"]
+    },
+    {
+      "id": "breakfast.0062",
+      "canonical": "肉鬆麵包",
+      "variants": ["肉松面包"]
+    },
+    {
+      "id": "breakfast.0063",
+      "canonical": "菠蘿麵包",
+      "variants": ["菠萝面包"]
+    },
+    {
+      "id": "breakfast.0064",
+      "canonical": "紅豆餅",
+      "variants": ["红豆饼"]
+    }
+  ],
+  "confusables": [
+    {
+      "value": "宵夜",
+      "reason": "用餐時段，不是品項"
+    }
+  ],
+  "banned": []
+}
