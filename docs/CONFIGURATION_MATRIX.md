@@ -142,7 +142,7 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +16 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +17 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -172,7 +172,7 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, admin.ts, config-provider.ts, matches.ts +2 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: clawback.ts, credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts | READ |
-| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, releases.ts, stats.ts +3 | READ |
+| `credits.version` | `"credit-v1"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, archive.ts, credits.ts, releases.ts +4 | READ |
 | `credits.freeCap` | `5` | integer 1…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `5` | integer 0…20 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -185,8 +185,8 @@ Summary: 245 keys in 24 groups; 230 statically read; 15 not read (known gaps). S
 | `credits.entryCost.RANKED` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.entryCost.TUTORIAL` | `0` | number | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, solo.ts, topics.ts +2 | READ |
 | `credits.exchangeOffers` | `[{"id":"credit-coins-100","currency":"coins","price":100,"cr` | array len 0…10 of object | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, credits.ts, credits.tsx | READ |
-| `pool.recentGlobal` | `50` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
-| `pool.recentPerTopic` | `30` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
+| `pool.recentGlobal` | `50` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
+| `pool.recentPerTopic` | `30` | integer 0…500 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
 | `pool.minPerTierFloor` | `60` | integer 10…1000 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.minPerTierFactor` | `3` | integer 3…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts | READ |
 | `pool.classicCategoryCap` | `2` | integer 1…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |

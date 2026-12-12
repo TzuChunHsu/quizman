@@ -13,7 +13,7 @@ export default {
   async scheduled(_event: ScheduledEvent, env: EnvBindings, ctx: ExecutionContext): Promise<void> {
     const deps = depsFromEnv(env);
     ctx.waitUntil(
-      runScheduled(deps.sql, deps.now(), deps.log)
+      runScheduled(deps.sql, deps.now(), deps.log, { archiveStore: deps.archiveStore })
         .then((r) => deps.log('info', 'scheduled', r))
         .finally(() => deps.sql.end({ timeout: 5 })),
     );

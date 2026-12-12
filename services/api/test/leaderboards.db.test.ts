@@ -47,6 +47,8 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     expect(ratings).toEqual([1200, 1100, 1050, 1050]);
     const [first, second] = [b, c].sort(); // equal rating: lower user id first, as on the page
     expect((await rank(d, 'board=ranked&answerMode=MULTIPLE_CHOICE')).entry).toEqual({
+      rankAsOf: expect.any(String),
+      rankRealtime: true,
       rank: 1,
       rating: 1200,
       games: 3,
@@ -78,6 +80,8 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     const page = await call(h, 'GET', '/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE');
     expect(page.body.data.entries.map((e: { score: number }) => Number(e.score))).toEqual([1500, 900, 900]);
     expect((await rank(c, 'board=classic&answerMode=MULTIPLE_CHOICE')).entry).toEqual({
+      rankAsOf: expect.any(String),
+      rankRealtime: true,
       rank: 1,
       score: 1500,
       levels: 4,
@@ -105,7 +109,13 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
       await h.admin`INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays, updated_at)
         VALUES (${u}, ${topicId}, 'TEXT_ENTRY', 'EASY', ${ruleset}, 10, 2, ${correct}, 1, ${new Date(Date.UTC(2026, 11, 1, 0, m))})`;
     const qs = `board=topic&answerMode=TEXT_ENTRY&topicId=${topicId}&difficulty=EASY`;
-    expect((await rank(d, qs)).entry).toEqual({ rank: 1, correct: 9, stars: 2 });
+    expect((await rank(d, qs)).entry).toEqual({
+      rank: 1,
+      correct: 9,
+      stars: 2,
+      rankAsOf: expect.any(String),
+      rankRealtime: true,
+    });
     expect((await rank(b, qs)).entry.rank).toBe(2);
     expect((await rank(a, qs)).entry.rank).toBe(3);
     expect((await rank(a, qs.replace('EASY', 'HARD'))).entry).toBeNull();

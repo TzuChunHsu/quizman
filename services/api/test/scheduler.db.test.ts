@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { softReset } from '@ka/game-engine';
 import { loadActiveConfig } from '../src/services/config-provider';
+import { recentExposure } from '../src/services/plans';
+import { resetRateLimitTableCache, rateLimit } from '../src/lib/ratelimit';
 import {
+  EXPOSURE_FALLBACK_RETENTION_DAYS,
   EXPOSURE_RETENTION_DAYS,
   PRUNE_BATCH,
   PRUNE_MAX_BATCHES,
@@ -31,17 +34,9 @@ it('drains a cleanup backlog in bounded batches and keeps rows that are still li
     INSERT INTO ops.rate_limits (actor, bucket, window_start, hits)
     SELECT 'u' || g, 'answer', ${old}, 1 FROM generate_series(1, ${backlog}) g`;
   await h.admin`INSERT INTO ops.rate_limits (actor, bucket, window_start, hits) VALUES ('live', 'answer', ${fresh}, 1)`;
-  await h.admin`
-    INSERT INTO game.question_exposures (user_id, context_id, question_index, question_id, fact_family_id, answer_mode,
-                                         difficulty, exposed_at)
-    SELECT gen_random_uuid(), gen_random_uuid(), 0, gen_random_uuid(), gen_random_uuid(), 'MULTIPLE_CHOICE', 'EASY', ${new Date(
-      now - (EXPOSURE_RETENTION_DAYS + 1) * DAY,
-    )}
-    FROM generate_series(1, 7000)`;
   const first = await pruneEphemeral(h.api, now);
   // one tick removes at most PRUNE_BATCH * PRUNE_MAX_BATCHES rows per table, never the whole backlog in one go
   expect(first.rateLimits).toBe(PRUNE_BATCH * PRUNE_MAX_BATCHES);
-  expect(first.exposures).toBe(7000);
   const second = await pruneEphemeral(h.api, now);
   expect(second.rateLimits).toBe(1234);
   const [left] = await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM ops.rate_limits`;
@@ -117,4 +112,150 @@ it('still runs every step before migration 0027 is applied', async () => {
   expect(res).toHaveProperty('prune');
   expect(res).not.toHaveProperty('skipped');
   expect(logs.some((l) => l.msg.includes('apply migration 0027'))).toBe(true);
+});
+
+const exposureRows = (user: string, rows: { at: number; topic?: string }[]) =>
+  rows.map((r, i) => ({
+    user_id: user,
+    context_id: crypto.randomUUID(),
+    question_index: i,
+    question_id: crypto.randomUUID(),
+    fact_family_id: crypto.randomUUID(),
+    topic_id: r.topic ?? null,
+    answer_mode: 'MULTIPLE_CHOICE',
+    difficulty: 'EASY',
+    exposed_at: new Date(r.at),
+  }));
+
+it('keeps 30 days of exposures plus every row question selection still reads, and nothing else', async () => {
+  const now = h.clock.now();
+  const { config } = await loadActiveConfig(h.api, now);
+  expect(config.pool.recentGlobal).toBe(50);
+  expect(config.pool.recentPerTopic).toBe(30);
+  const HOUR = 3_600_000;
+  const old = now - (EXPOSURE_RETENTION_DAYS + 1) * DAY;
+  const topic = crypto.randomUUID();
+  const [a, b, c, d] = [1, 2, 3, 4].map(() => crypto.randomUUID()) as [string, string, string, string];
+  const rows = [
+    // a: 20 recent rows and 60 old ones; the newest 50 are 20 recent + 30 old, so 30 old rows go
+    ...exposureRows(a, [
+      ...Array.from({ length: 20 }, (_, i) => ({ at: now - i * HOUR })),
+      ...Array.from({ length: 60 }, (_, i) => ({ at: old - i * 60_000 })),
+    ]),
+    // b: 100 old untopiced rows (newest 50 kept) and 40 even older rows of one topic cell (newest 30 kept)
+    ...exposureRows(b, [
+      ...Array.from({ length: 100 }, (_, i) => ({ at: old - i * 60_000 })),
+      ...Array.from({ length: 40 }, (_, i) => ({ at: old - 10 * DAY - i * 60_000, topic })),
+    ]),
+    // c: a player who stopped 100 days ago with 5 rows: all of them are still read, all kept
+    ...exposureRows(
+      c,
+      Array.from({ length: 5 }, (_, i) => ({ at: now - 100 * DAY - i * 60_000 })),
+    ),
+    // d: 70 rows inside 30 days: kept
+    ...exposureRows(
+      d,
+      Array.from({ length: 70 }, (_, i) => ({ at: now - i * HOUR })),
+    ),
+  ];
+  await h.admin`INSERT INTO game.question_exposures ${h.admin(rows)}`;
+  const scope = { topicId: topic, answerMode: 'MULTIPLE_CHOICE' as const, difficulty: 'EASY' as const };
+  const before = await recentExposure(h.api, config, [a, b, c, d], scope);
+  const res = await pruneEphemeral(h.api, now);
+  expect(res.exposures).toBe(30 + 50 + 10);
+  const after = await recentExposure(h.api, config, [a, b, c, d], scope);
+  expect([...after.entries()].sort()).toEqual([...before.entries()].sort());
+  const counts = await h.admin<{ user_id: string; n: number }[]>`
+    SELECT user_id::text, count(*)::int AS n FROM game.question_exposures WHERE user_id IN ${h.admin([a, b, c, d])}
+    GROUP BY user_id`;
+  const n = Object.fromEntries(counts.map((r) => [r.user_id, r.n]));
+  expect(n).toEqual({ [a]: 50, [b]: 80, [c]: 5, [d]: 70 });
+  // a second pass finds nothing more to remove
+  expect((await pruneEphemeral(h.api, now)).exposures).toBe(0);
+});
+
+it('walks players a page at a time and remembers where it stopped', async () => {
+  const now = h.clock.now();
+  const old = now - (EXPOSURE_RETENTION_DAYS + 1) * DAY;
+  await h.admin`DELETE FROM game.question_exposures`;
+  await h.admin`DELETE FROM ops.job_cursors`;
+  const users = Array.from({ length: 5 }, () => crypto.randomUUID()).sort();
+  // each player has 51 old rows, so exactly one (the oldest) can go
+  const rows = users.flatMap((u) =>
+    exposureRows(
+      u,
+      Array.from({ length: 51 }, (_, i) => ({ at: old - i * 60_000 })),
+    ),
+  );
+  await h.admin`INSERT INTO game.question_exposures ${h.admin(rows)}`;
+  const { pruneExposures } = await import('../src/jobs/tasks');
+  const first = await pruneExposures(h.api, now, { pageUsers: 2, maxPages: 1 });
+  expect(first).toEqual({ removed: 2, pages: 1 });
+  const [cur] = await h.admin<
+    { position: string }[]
+  >`SELECT position FROM ops.job_cursors WHERE name = 'prune.exposures'`;
+  expect(cur!.position).toBe(users[1]);
+  expect((await pruneExposures(h.api, now, { pageUsers: 2, maxPages: 1 })).removed).toBe(2);
+  // the last page is short: it removes the fifth player's row and wraps to the start
+  expect((await pruneExposures(h.api, now, { pageUsers: 2, maxPages: 1 })).removed).toBe(1);
+  const [wrapped] = await h.admin<
+    { position: string }[]
+  >`SELECT position FROM ops.job_cursors WHERE name = 'prune.exposures'`;
+  expect(wrapped!.position).toBe('00000000-0000-0000-0000-000000000000');
+  const [left] = await h.admin<{ n: number }[]>`SELECT count(*)::int AS n FROM game.question_exposures`;
+  expect(left!.n).toBe(5 * 50);
+});
+
+it('counts answer, room ticket and queue limits in the crash-safe-optional table, everything else in the logged one', async () => {
+  const now = h.clock.now();
+  resetRateLimitTableCache();
+  await rateLimit(h.api, 'user:x', 'answer', 120, 60_000, now);
+  await rateLimit(h.api, 'user:x', 'room.ticket', 30, 60_000, now);
+  await rateLimit(h.api, 'user:x', 'queue', 30, 600_000, now);
+  await rateLimit(h.api, 'user:x', 'nickname', 10, 3_600_000, now);
+  await rateLimit(h.api, 'user:x', 'room.join', 20, 60_000, now);
+  await rateLimit(h.api, 'ip:x', 'guest.run', 20, 3_600_000, now);
+  const eph = await h.admin<{ bucket: string }[]>`
+    SELECT bucket FROM ops.rate_limits_ephemeral WHERE actor = 'user:x' ORDER BY bucket`;
+  expect(eph.map((r) => r.bucket)).toEqual(['answer', 'queue', 'room.ticket']);
+  const logged = await h.admin<{ bucket: string }[]>`
+    SELECT bucket FROM ops.rate_limits WHERE actor IN ('user:x', 'ip:x') ORDER BY bucket`;
+  expect(logged.map((r) => r.bucket)).toEqual(['guest.run', 'nickname', 'room.join']);
+  // the limit still holds in the ephemeral table
+  for (let i = 1; i < 30; i++) await rateLimit(h.api, 'user:y', 'room.ticket', 30, 60_000, now);
+  await rateLimit(h.api, 'user:y', 'room.ticket', 30, 60_000, now);
+  await expect(rateLimit(h.api, 'user:y', 'room.ticket', 30, 60_000, now)).rejects.toMatchObject({
+    code: 'RATE_LIMITED',
+  });
+  // dead ephemeral windows go after an hour
+  await h.admin`INSERT INTO ops.rate_limits_ephemeral VALUES ('user:z', 'answer', ${new Date(now - 2 * 3_600_000)}, 3)`;
+  expect((await pruneEphemeral(h.api, now)).ephemeralLimits).toBe(1);
+});
+
+it('keeps the old rules until migration 0028 is applied', async () => {
+  const h2 = await setup('scheduler_premig');
+  try {
+    await publishSynthetic(h2, { releaseId: 'sched-pre', seq: 1 });
+    await h2.admin`DROP TABLE ops.rate_limits_ephemeral`;
+    await h2.admin`DROP TABLE ops.job_cursors`;
+    resetRateLimitTableCache();
+    const now = h2.clock.now();
+    const user = crypto.randomUUID();
+    await h2.admin`INSERT INTO game.question_exposures ${h2.admin(
+      exposureRows(user, [
+        { at: now - (EXPOSURE_FALLBACK_RETENTION_DAYS + 1) * DAY },
+        { at: now - (EXPOSURE_RETENTION_DAYS + 1) * DAY },
+      ]),
+    )}`;
+    const res = await pruneEphemeral(h2.api, now);
+    expect(res).toMatchObject({ exposures: 1, ephemeralLimits: 0 });
+    await rateLimit(h2.api, 'user:x', 'answer', 120, 60_000, now);
+    const [row] = await h2.admin<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM ops.rate_limits WHERE bucket = 'answer'`;
+    expect(row!.n).toBe(1);
+  } finally {
+    resetRateLimitTableCache();
+    await h2.close();
+  }
 });

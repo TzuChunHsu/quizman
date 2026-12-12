@@ -12,6 +12,7 @@ import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { classicPage, rankedPage, topicPage } from '../services/leaderboards';
 import { activeSeason } from '../services/settlement';
+import { ARCHIVE_PREFIX } from '../jobs/archive';
 
 const BoardQ = z.object({
   answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
@@ -38,6 +39,8 @@ export function publicRoutes() {
     const d = c.get('deps');
     if (!d.media || !d.mediaStore) throw new ApiError('MEDIA_UNAVAILABLE', 'media disabled');
     const key = c.req.param('key');
+    // answer archives share the private bucket; they are never served, whatever the signature says
+    if (key.startsWith(ARCHIVE_PREFIX)) throw new ApiError('NOT_FOUND', 'media not found');
     const exp = Number(c.req.query('exp'));
     const sig = c.req.query('sig') ?? '';
     if (

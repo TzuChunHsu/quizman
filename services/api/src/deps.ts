@@ -1,3 +1,4 @@
+import type { ArchiveStore } from './jobs/archive';
 import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
@@ -53,5 +54,7 @@ export interface Deps {
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
   media: MediaSigner | null;
   mediaStore: MediaStore | null;
+  /** private storage for answer archives (jobs/archive.ts); absent means archiving is off */
+  archiveStore?: ArchiveStore | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

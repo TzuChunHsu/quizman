@@ -11,7 +11,13 @@ import { Segmented } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
-import { myRankPath, myRankText, type BoardKind, type MyRankEntry } from '../src/lib/leaderboard.logic';
+import {
+  myRankPath,
+  myRankText,
+  myRankUpdatedText,
+  type BoardKind,
+  type MyRankEntry,
+} from '../src/lib/leaderboard.logic';
 import type { AnswerMode, Difficulty } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, palette, radius, space } from '../src/theme';
@@ -117,9 +123,20 @@ export default function Leaderboard() {
       )}
 
       {mine.data && (
-        <View style={styles.mine} accessible accessibilityLabel={myRankText(kind, mine.data.entry)}>
+        <View
+          style={styles.mine}
+          accessible
+          accessibilityLabel={[myRankText(kind, mine.data.entry), myRankUpdatedText(mine.data.entry)]
+            .filter(Boolean)
+            .join('，')}
+        >
           <Icon name="idcard" size={20} color={palette.chalk} />
-          <Text style={styles.mineText}>{myRankText(kind, mine.data.entry)}</Text>
+          <View style={styles.mineBody}>
+            <Text style={styles.mineText}>{myRankText(kind, mine.data.entry)}</Text>
+            {myRankUpdatedText(mine.data.entry) && (
+              <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
+            )}
+          </View>
         </View>
       )}
 
@@ -197,7 +214,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: lip.sm,
     borderBottomColor: palette.navyDeep,
   },
-  mineText: { color: palette.white, fontSize: font.body, fontWeight: '800', flex: 1 },
+  mineBody: { flex: 1, gap: 2 },
+  mineText: { color: palette.white, fontSize: font.body, fontWeight: '800' },
+  mineNote: { color: palette.chalk, fontSize: font.small },
   podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
   step: { flex: 1, alignItems: 'center', gap: 2 },
   stepName: { color: palette.ink, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },

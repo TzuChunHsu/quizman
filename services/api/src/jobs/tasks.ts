@@ -9,7 +9,9 @@ import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { reconcile, runAnalyticsJob } from '../services/analytics';
+import { rebuildRankSnapshots } from '../services/leaderboards';
 import { sweepRuns } from '../services/solo';
+import { archiveSoloAnswers, type ArchiveStore } from './archive';
 
 const DAY = 86_400_000;
 /**
@@ -31,8 +33,21 @@ export async function expireReservationsAndRooms(sql: Sql, now: number) {
 /** Rows removed per statement, and statements per table per tick. Each statement is its own short transaction. */
 export const PRUNE_BATCH = 5000;
 export const PRUNE_MAX_BATCHES = 10;
-/** Exposure history kept for question selection (recentGlobal and recentPerTopic read far less than this). */
-export const EXPOSURE_RETENTION_DAYS = 90;
+/**
+ * Exposure history (game.question_exposures). Owner decision 2026-12-11: 30 days, without changing question selection.
+ * Selection reads each player's newest cfg.pool.recentGlobal rows and newest cfg.pool.recentPerTopic rows per topic,
+ * answer mode and difficulty (services/plans.ts recentExposure), so those rows are kept whatever their age; everything
+ * else older than 30 days is removed. Until migration 0028 (ops.job_cursors) is applied the old flat 90-day rule runs.
+ */
+export const EXPOSURE_RETENTION_DAYS = 30;
+export const EXPOSURE_FALLBACK_RETENTION_DAYS = 90;
+/** Players visited per page of the exposure walk, pages per tick at most, and the walk's share of a tick. */
+export const EXPOSURE_PAGE_USERS = 2000;
+const EXPOSURE_MAX_PAGES = 10;
+const EXPOSURE_BUDGET_MS = 8000;
+/** ops.rate_limits_ephemeral windows are at most 10 minutes; rows older than this are dead. */
+const EPHEMERAL_LIMIT_KEEP_MS = 60 * 60_000;
+const FIRST_UUID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Delete in bounded batches so a backlog never becomes one long transaction holding locks and bloating the table.
@@ -48,10 +63,99 @@ async function inBatches(batch: (limit: number) => Promise<number>, maxBatches =
   return total;
 }
 
+async function tableExists(sql: Sql, name: string) {
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
+/**
+ * Remove exposure rows older than EXPOSURE_RETENTION_DAYS that question selection can no longer read. Walks players
+ * in user_id order, EXPOSURE_PAGE_USERS at a time, from the cursor in ops.job_cursors, and wraps around at the end.
+ * A row is removed only if it is older than the cutoff, older than the player's recentGlobal-th newest row, and (for a
+ * topic row) older than the recentPerTopic-th newest row of its topic, answer mode and difficulty. Ties are kept, so
+ * the rows recentExposure returns are exactly the same before and after.
+ */
+export async function pruneExposures(
+  sql: Sql,
+  now: number,
+  opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number } = {},
+) {
+  const { config } = await loadActiveConfig(sql, now);
+  const keepGlobal = config.pool.recentGlobal;
+  const keepTopic = config.pool.recentPerTopic;
+  const cutoff = new Date(now - EXPOSURE_RETENTION_DAYS * DAY);
+  const pageUsers = opts.pageUsers ?? EXPOSURE_PAGE_USERS;
+  const clock = opts.clock ?? Date.now;
+  const t0 = clock();
+  const [cur] = await sql<{ position: string }[]>`SELECT position FROM ops.job_cursors WHERE name = 'prune.exposures'`;
+  let from = cur?.position ?? FIRST_UUID;
+  let removed = 0;
+  let pages = 0;
+  let wrapped = false;
+  while (pages < (opts.maxPages ?? EXPOSURE_MAX_PAGES) && clock() - t0 < (opts.budgetMs ?? EXPOSURE_BUDGET_MS)) {
+    // next pageUsers distinct players after the cursor, by skipping through the (user_id, exposed_at) index
+    const users = await sql<{ user_id: string }[]>`
+      WITH RECURSIVE u(user_id, n) AS (
+        (SELECT user_id, 1 FROM game.question_exposures WHERE user_id > ${from}::uuid ORDER BY user_id LIMIT 1)
+        UNION ALL
+        SELECT (SELECT x.user_id FROM game.question_exposures x WHERE x.user_id > u.user_id ORDER BY x.user_id LIMIT 1),
+               n + 1
+        FROM u WHERE u.user_id IS NOT NULL AND n < ${pageUsers})
+      SELECT user_id::text FROM u WHERE user_id IS NOT NULL`;
+    pages++;
+    if (!users.length) {
+      // end of the table: start again from the first player next time
+      from = FIRST_UUID;
+      if (wrapped) break;
+      wrapped = true;
+      continue;
+    }
+    const ids = users.map((u) => u.user_id);
+    removed += await inBatches(
+      async (n) =>
+        (
+          await sql`
+          DELETE FROM game.question_exposures d WHERE d.ctid = ANY(ARRAY(
+            SELECT e.ctid
+            FROM unnest(${ids}::uuid[]) AS u(user_id)
+            ${
+              keepGlobal > 0
+                ? sql`CROSS JOIN LATERAL (
+              SELECT x.exposed_at AS floor_at FROM game.question_exposures x WHERE x.user_id = u.user_id
+              ORDER BY x.exposed_at DESC OFFSET ${keepGlobal - 1} LIMIT 1) f
+            JOIN game.question_exposures e ON e.user_id = u.user_id AND e.exposed_at < LEAST(f.floor_at, ${cutoff})`
+                : sql`JOIN game.question_exposures e ON e.user_id = u.user_id AND e.exposed_at < ${cutoff}`
+            }
+            ${
+              keepTopic > 0
+                ? sql`WHERE e.topic_id IS NULL OR e.exposed_at < (
+              SELECT y.exposed_at FROM game.question_exposures y
+              WHERE y.user_id = e.user_id AND y.topic_id = e.topic_id AND y.answer_mode = e.answer_mode
+                AND y.difficulty = e.difficulty
+              ORDER BY y.exposed_at DESC OFFSET ${keepTopic - 1} LIMIT 1)`
+                : sql``
+            }
+            LIMIT ${n}))`
+        ).count,
+      // a page whose backlog is larger than this finishes on a later visit
+      PRUNE_MAX_BATCHES,
+    );
+    from = ids[ids.length - 1]!;
+    if (ids.length < pageUsers) {
+      from = FIRST_UUID;
+      if (wrapped) break;
+      wrapped = true;
+    }
+  }
+  await sql`
+    INSERT INTO ops.job_cursors (name, position, updated_at) VALUES ('prune.exposures', ${from}, ${new Date(now)})
+    ON CONFLICT (name) DO UPDATE SET position = EXCLUDED.position, updated_at = EXCLUDED.updated_at`;
+  return { removed, pages };
+}
+
 export async function pruneEphemeral(sql: Sql, now: number) {
   const at = new Date(now);
   const dayAgo = new Date(now - DAY);
-  const exposureCutoff = new Date(now - EXPOSURE_RETENTION_DAYS * DAY);
   // ctid batches: the outer WHERE repeats the condition, so a row changed since the inner select is left alone
   const idempotency = await inBatches(
     async (n) =>
@@ -67,20 +171,39 @@ export async function pruneEphemeral(sql: Sql, now: number) {
           SELECT ctid FROM ops.rate_limits WHERE window_start < ${dayAgo} LIMIT ${n}))`
       ).count,
   );
-  const exposures = await inBatches(
-    async (n) =>
-      (
-        await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
-          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
-      ).count,
-  );
+  // migration 0028 adds ops.rate_limits_ephemeral and ops.job_cursors together
+  const migrated = await tableExists(sql, 'ops.job_cursors');
+  let ephemeralLimits = 0;
+  if (migrated && (await tableExists(sql, 'ops.rate_limits_ephemeral'))) {
+    const hourAgo = new Date(now - EPHEMERAL_LIMIT_KEEP_MS);
+    ephemeralLimits = await inBatches(
+      async (n) =>
+        (
+          await sql`DELETE FROM ops.rate_limits_ephemeral WHERE window_start < ${hourAgo} AND ctid = ANY(ARRAY(
+            SELECT ctid FROM ops.rate_limits_ephemeral WHERE window_start < ${hourAgo} LIMIT ${n}))`
+        ).count,
+    );
+  }
+  let exposures: number;
+  if (migrated) {
+    exposures = (await pruneExposures(sql, now)).removed;
+  } else {
+    const exposureCutoff = new Date(now - EXPOSURE_FALLBACK_RETENTION_DAYS * DAY);
+    exposures = await inBatches(
+      async (n) =>
+        (
+          await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
+            SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
+        ).count,
+    );
+  }
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
       SELECT run_id, question_index FROM game.solo_answers
       WHERE private_text IS NOT NULL AND received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
       LIMIT ${PURGE_BATCH})`;
-  return { idempotency, rateLimits, exposures, typedAnswers: typed.count };
+  return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count };
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
@@ -206,7 +329,7 @@ export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
-  opts: { budgetMs?: number; clock?: () => number } = {},
+  opts: { budgetMs?: number; clock?: () => number; archiveStore?: ArchiveStore | null } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
   const clock = opts.clock ?? Date.now;
@@ -227,7 +350,9 @@ export async function runScheduled(
     ['expire', () => expireReservationsAndRooms(sql, now)],
     ['season', () => rolloverSeason(sql, now)],
     ['deletions', () => processDeletions(sql, now)],
+    ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],
+    ['archive', () => archiveSoloAnswers(sql, opts.archiveStore, now, log)],
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
       ? ([['analytics', () => runAnalyticsJob(sql, now)]] as [string, () => Promise<unknown>][])

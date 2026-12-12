@@ -10,6 +10,9 @@ export interface MyRankEntry {
   levels?: number;
   correct?: number;
   stars?: number;
+  /** when the place was true (ISO 8601); places below 1,000 come from a snapshot at most 5 minutes old */
+  rankAsOf?: string;
+  rankRealtime?: boolean;
 }
 
 /** GET path for the caller's rank, or null while a topic board has no topic picked. */
@@ -29,4 +32,14 @@ export function myRankText(kind: BoardKind, entry: MyRankEntry | null | undefine
         ? `${entry.score} 分・${entry.levels} 關`
         : `答對 ${entry.correct} 題`;
   return `你的名次：第 ${entry.rank} 名・${value}`;
+}
+
+/** "名次更新於 14:05" for a place taken from a snapshot (below the top 1,000), null for a live place. */
+export function myRankUpdatedText(entry: MyRankEntry | null | undefined): string | null {
+  if (!entry || entry.rankRealtime !== false || !entry.rankAsOf) return null;
+  const at = new Date(entry.rankAsOf);
+  if (Number.isNaN(at.getTime())) return null;
+  const hh = String(at.getHours()).padStart(2, '0');
+  const mm = String(at.getMinutes()).padStart(2, '0');
+  return `名次更新於 ${hh}:${mm}（前 1,000 名即時更新，其他每 5 分鐘更新）`;
 }

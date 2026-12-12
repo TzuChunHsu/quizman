@@ -301,7 +301,7 @@ export function playerRoutes() {
       return ok(c, {
         ...q,
         seasonId: season.season_id,
-        entry: await rankedRank(d.sql, season.season_id, q.answerMode, userId),
+        entry: await rankedRank(d.sql, season.season_id, q.answerMode, userId, { now: d.now() }),
       });
     }
     const { config: cfg } = await loadActiveConfig(d.sql, d.now());
@@ -310,11 +310,13 @@ export function playerRoutes() {
       return ok(c, {
         ...q,
         ruleset,
-        entry: await classicRank(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, userId),
+        entry: await classicRank(d.sql, { answerMode: q.answerMode, ruleset, kind: q.kind }, userId, {
+          now: d.now(),
+        }),
       });
     }
     const ruleset = await rulesetId('topic', q.answerMode, cfg);
-    return ok(c, { ...q, ruleset, entry: await topicRank(d.sql, { ...q, ruleset }, userId) });
+    return ok(c, { ...q, ruleset, entry: await topicRank(d.sql, { ...q, ruleset }, userId, { now: d.now() }) });
   });
 
   r.post('/me/equipment', async (c) => {

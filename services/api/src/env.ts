@@ -5,6 +5,7 @@
 import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient } from './deps';
+import type { ArchiveStore } from './jobs/archive';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { signRequest } from '@ka/shared';
@@ -31,10 +32,22 @@ export interface EnvBindings {
   INVITE_BASE_URL?: string;
   STORE_ENVIRONMENT?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
-  MEDIA_BUCKET?: {
-    get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
-    put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-  };
+  MEDIA_BUCKET?: R2Like;
+  /** optional separate private bucket for answer archives; without it they go under archive/ in MEDIA_BUCKET */
+  ARCHIVE_BUCKET?: R2Like;
+}
+
+interface R2Like {
+  get(key: string): Promise<{
+    body: ReadableStream;
+    httpMetadata?: { contentType?: string };
+    arrayBuffer(): Promise<ArrayBuffer>;
+  } | null>;
+  put(
+    key: string,
+    value: Uint8Array,
+    options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> },
+  ): Promise<unknown>;
 }
 
 export class ConfigError extends Error {}
@@ -133,6 +146,21 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         },
       }
     : null;
+  const archiveBucket = env.ARCHIVE_BUCKET ?? env.MEDIA_BUCKET;
+  const archiveStore: ArchiveStore | null = archiveBucket
+    ? {
+        async put(key, body, meta) {
+          await archiveBucket.put(key, body, {
+            httpMetadata: { contentType: 'application/x-ndjson+gzip' },
+            customMetadata: meta,
+          });
+        },
+        async get(key) {
+          const o = await archiveBucket.get(key);
+          return o ? new Uint8Array(await o.arrayBuffer()) : null;
+        },
+      }
+    : null;
   return {
     sql: connect({ url, max: 5, prepare: false }),
     now,
@@ -157,6 +185,7 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
         : null,
     mediaStore,
+    archiveStore,
     log: (level, msg, fields) =>
       console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
     ...overrides,
