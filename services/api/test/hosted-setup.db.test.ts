@@ -106,6 +106,24 @@ describe('security validation', () => {
     expect(failed(await verifyDatabase(db))).toEqual([]);
   });
 
+  it('catches a critical table made UNLOGGED and a runtime grant to delete archive records', async () => {
+    await db`ALTER TABLE ops.idempotency_keys SET UNLOGGED`;
+    await db`GRANT DELETE ON ops.archive_batches TO ka_api`;
+    try {
+      const bad = failed(await verifyDatabase(db)).join('\n');
+      expect(bad).toMatch(/tables\.unlogged_only_flood_limits: not crash-safe: ops\.idempotency_keys/);
+      expect(bad).toMatch(/tables\.critical_logged: .*ops\.idempotency_keys/);
+      expect(bad).toMatch(/archive_batches\.no_delete: ka_api DELETE=true/);
+    } finally {
+      await db`ALTER TABLE ops.idempotency_keys SET LOGGED`;
+      await db`REVOKE DELETE ON ops.archive_batches FROM ka_api`;
+    }
+    expect(failed(await verifyDatabase(db))).toEqual([]);
+    const [eph] = await db<{ p: string }[]>`
+      SELECT relpersistence AS p FROM pg_class WHERE oid = 'ops.rate_limits_ephemeral'::regclass`;
+    expect(eph!.p).toBe('u');
+  });
+
   it('reports a migration the database has not applied yet', async () => {
     await db`DELETE FROM public.schema_migrations WHERE name = '0022_hosted_login_roles.sql'`;
     try {

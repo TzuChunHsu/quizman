@@ -8,7 +8,7 @@ app_schemas AS (
   SELECT oid, nspname FROM pg_namespace WHERE nspname IN ('content', 'game', 'economy', 'ops', 'analytics')
 ),
 app_tables AS (
-  SELECT c.oid, n.nspname || '.' || c.relname AS name, c.relrowsecurity, c.relforcerowsecurity
+  SELECT c.oid, n.nspname || '.' || c.relname AS name, c.relrowsecurity, c.relforcerowsecurity, c.relpersistence
   FROM pg_class c JOIN app_schemas n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p')
 ),
@@ -176,5 +176,33 @@ checks AS (
   FROM pg_db_role_setting d, unnest(d.setconfig) AS s
   WHERE d.setrole = to_regrole('authenticator') AND s LIKE 'pgrst.db_schemas=%'
     AND s ~ '(^|[=, ])(content|game|economy|ops)(,|$| )'
+  UNION ALL
+  -- UNLOGGED tables are emptied by crash recovery. Only the short API flood limits may live in one (0028, Owner
+  -- approval 2026-12-11); coins, purchases, rewards, daily quotas, idempotency and every other table stay logged.
+  SELECT 'tables.unlogged_only_flood_limits',
+         count(*) FILTER (WHERE relpersistence <> 'p' AND name <> 'ops.rate_limits_ephemeral') = 0,
+         'not crash-safe: ' || coalesce(string_agg(name, ', ' ORDER BY name)
+                                         FILTER (WHERE relpersistence <> 'p' AND name <> 'ops.rate_limits_ephemeral'), 'none')
+  FROM app_tables
+
+  UNION ALL
+  SELECT 'tables.critical_logged',
+         count(*) FILTER (WHERE c.oid IS NULL OR c.relpersistence <> 'p') = 0,
+         'missing or not crash-safe: ' || coalesce(string_agg(t, ', ' ORDER BY t)
+                                                    FILTER (WHERE c.oid IS NULL OR c.relpersistence <> 'p'), 'none')
+  FROM unnest(ARRAY['economy.wallets', 'economy.ledger', 'economy.play_credit_ledger', 'economy.play_credit_state',
+                    'economy.daily_counters', 'economy.store_transactions', 'economy.shop_orders',
+                    'economy.early_refunds', 'economy.refund_adjustments', 'economy.entry_spends',
+                    'ops.idempotency_keys', 'ops.rate_limits', 'ops.audit_log', 'ops.action_approvals',
+                    'ops.archive_batches', 'game.solo_runs', 'game.topic_rewards', 'game.level_claims']) AS t
+  LEFT JOIN pg_class c ON c.oid = to_regclass(t)
+  WHERE t <> 'ops.archive_batches' OR to_regclass('ops.archive_batches') IS NOT NULL
+
+  UNION ALL
+  -- the archive record is how anyone can tell which answers left PostgreSQL and where they went
+  SELECT 'archive_batches.no_delete',
+         NOT coalesce(has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'), false),
+         coalesce('ka_api DELETE=' || has_table_privilege('ka_api', to_regclass('ops.archive_batches'), 'DELETE'),
+                  'not created yet (0028)')
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;
