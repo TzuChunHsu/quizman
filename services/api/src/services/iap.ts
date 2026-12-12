@@ -10,7 +10,8 @@
  * - Store products with extras (破冰首儲包, QuizMan 俱樂部月卡; config shop.products, 2026Q4 rework): the gems still
  *   come from the SKU history; the extras (靈感, items, the 30-day pass) are recorded once per transaction in
  *   economy.store_grants and reversed from that record on refund. Over a product's purchase limit only the gems are
- *   granted. A refunded item stays in the inventory (ka_api has no DELETE there; documented in ECONOMY_REWORK_2026Q4).
+ *   granted. A refunded item stays in the inventory (ka_api has no DELETE there; documented in ECONOMY_REWORK_2026Q4),
+ *   and a refunded purchase still counts toward the limit (Owner D2), so refunding cannot reopen the starter pack.
  */
 import type { Sql, TxSql } from '@ka/db';
 import { ApiError, timingSafeEqualHex, sha256, type GameConfig } from '@ka/shared';
@@ -230,9 +231,11 @@ async function grantProductExtras(
   if (prior) return 'extras already granted';
   let overLimit = false;
   if (product.purchaseLimit > 0) {
+    // Owner D2 (2026-12-12): a refunded purchase still uses up the limit, so buy → refund → buy again cannot
+    // collect the extras twice. The refunded frame stays in the inventory; only the gems come with a repeat buy.
     const [n] = await tx<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.store_grants
-      WHERE user_id = ${k.userId} AND product_id = ${k.productId} AND NOT over_limit AND reversed_at IS NULL`;
+      WHERE user_id = ${k.userId} AND product_id = ${k.productId} AND NOT over_limit`;
     overLimit = (n?.n ?? 0) >= product.purchaseLimit;
   }
   const sourceId = `${k.platform}:${k.environment}:${k.txId}`;

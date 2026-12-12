@@ -505,13 +505,14 @@ export function playerRoutes() {
     const skus =
       await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
     // 2026Q4 store page: mark the recommended pack and attach 破冰首儲包 / 月卡 extras; a sold-out starter pack is hidden
+    // (refunded purchases still count, Owner D2)
     const withProductExtras = async (rows: readonly Record<string, unknown>[]) => {
       const cfg = active.config;
       const bought = new Map<string, number>();
       if (await liveOpsAvailable(d.sql))
         for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
-          WHERE user_id = ${c.get('user').userId} AND NOT over_limit AND reversed_at IS NULL GROUP BY product_id`)
+          WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
           bought.set(g.product_id, g.n);
       return rows.flatMap((k) => {
         const productId = String(k.product_id);

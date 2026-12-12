@@ -327,6 +327,40 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
       [true, 0],
     ]);
   });
+
+  it('starter pack: buy → refund → buy again grants gems only, the frame stays and the pack stays sold out (D2)', async () => {
+    const { id, tok } = await player();
+    await buy(id, 'quizman.starter.icebreaker', 'st-r1');
+    const rf = await rc({
+      id: 'ev-st-r1-refund',
+      type: 'REFUND',
+      app_user_id: id,
+      product_id: 'quizman.starter.icebreaker',
+      transaction_id: 'st-r1',
+      environment: 'SANDBOX',
+      store: 'APP_STORE',
+    });
+    expect(rf.body.data.status).toBe('PROCESSED');
+    expect((await wallet(tok)).gems).toBe(0);
+    // the refunded pack is still sold out on the store page
+    const shop = await call(h, 'GET', '/v1/shop', { token: tok });
+    const ids = JSON.stringify(shop.body.data);
+    expect(ids).not.toContain('quizman.starter.icebreaker');
+    // a repeat purchase gets the gems only
+    const again = await buy(id, 'quizman.starter.icebreaker', 'st-r2');
+    expect(again.body.data.detail).toBe('over purchase limit: gems only');
+    expect((await wallet(tok)).gems).toBe(150);
+    const grants = await h.admin<{ over_limit: boolean; credits: number; refunded: boolean }[]>`
+      SELECT over_limit, credits, reversed_at IS NOT NULL AS refunded FROM economy.store_grants
+      WHERE user_id = ${id} ORDER BY created_at, store_transaction_id`;
+    expect(grants.map((g) => [g.over_limit, g.credits, g.refunded])).toEqual([
+      [false, 10, true],
+      [true, 0, false],
+    ]);
+    const inv =
+      await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
+    expect(inv.length).toBe(1);
+  });
 });
 
 describe('每週補給 and 每日場次獎勵', () => {

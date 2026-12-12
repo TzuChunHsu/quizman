@@ -18,7 +18,7 @@
 - 汪鑽數量來自 CMS `ka_store_skus`（只能新增、不能改）；額外內容來自設定 `shop.products`；推薦標籤來自
   `shop.recommendedProductIds`。App 在商店回應前顯示參考價，付款時以商店顯示的金額為準。
 - 伺服器只在 RevenueCat webhook 驗證後入帳。破冰首儲包超過限購時只發汪鑽，額外內容不發（`store_grants.over_limit`）。
-- 退款：收回額外的靈感、結束月卡、已領的每日汪鑽以負債方式扣回（`PASS_REFUND`）。頭像框保留在背包（見 `OWNER_DECISIONS.md` 2026Q4-D2）。
+- 退款：收回額外的靈感、結束月卡、已領的每日汪鑽以負債方式扣回（`PASS_REFUND`）。頭像框保留在背包，而且已退款的購買仍計入限購，退款不會重新打開首儲包（見 `OWNER_DECISIONS.md` 2026Q4-D2）。
 
 ## 2. 獎勵廣告（只有 rewarded，五個版位）
 

@@ -58,9 +58,9 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 
-async function player(hh: Harness = h) {
+async function player(hh: Harness = h, guest = false) {
   const id = uid();
-  const tok = await token(hh, id, { expInS: 86_400 });
+  const tok = await token(hh, id, { expInS: 86_400, ...(guest ? { guest } : {}) });
   expect((await call(hh, 'GET', '/v1/me', { token: tok })).status).toBe(200);
   return { id, tok };
 }
@@ -70,7 +70,7 @@ async function settle(
   hh: Harness,
   o: {
     kind: 'ROOM' | 'RANKED';
-    players: { userId: string; total: number }[];
+    players: { userId: string; total: number; validSubmissions?: number }[];
     matchId?: string;
     seasonId?: string | null;
     plan?: boolean;
@@ -96,7 +96,7 @@ async function settle(
       total: p.total,
       correct: Math.floor(p.total / 1000),
       answered: 10,
-      validSubmissions: 10,
+      validSubmissions: p.validSubmissions ?? 10,
       abandoned: false,
     })),
   };
@@ -556,5 +556,62 @@ describe('streak breaker (2026Q4)', () => {
     );
     expect(replay.status).toBe(200);
     expect((await breaker(a.id))[0]).toEqual({ n: 1, sum: 20 });
+  });
+});
+
+describe('今日進度 from friend rooms (Owner D5)', () => {
+  it('counts a friend room only for players whose match is valid; guests and low-effort players are not counted', async () => {
+    const plays = async (u: string) =>
+      n(
+        h.admin`SELECT coalesce(sum(value), 0)::int AS n FROM economy.daily_counters WHERE user_id = ${u} AND counter = 'plays'`,
+      );
+    const [a, b, lazy] = [await player(), await player(), await player()];
+    const guest = await player(h, true);
+    const valid = await settle(h, {
+      kind: 'ROOM',
+      players: [
+        { userId: a.id, total: 9000 },
+        { userId: b.id, total: 7000 },
+        { userId: lazy.id, total: 1000, validSubmissions: 2 },
+        { userId: guest.id, total: 5000 },
+      ],
+    });
+    expect(valid.res.status, JSON.stringify(valid.res.body.error)).toBe(200);
+    const byUser = new Map(
+      (valid.res.body.data.result.players as { userId: string; validForReward: boolean }[]).map((p) => [
+        p.userId,
+        p.validForReward,
+      ]),
+    );
+    expect([byUser.get(a.id), byUser.get(b.id), byUser.get(lazy.id), byUser.get(guest.id)]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect([await plays(a.id), await plays(b.id), await plays(lazy.id), await plays(guest.id)]).toEqual([1, 1, 0, 0]);
+
+    // alone with a guest: no other valid account, so the room does not count for anyone
+    const [c] = [await player()];
+    const solo = await settle(h, {
+      kind: 'ROOM',
+      players: [
+        { userId: c.id, total: 9000 },
+        { userId: guest.id, total: 2000 },
+      ],
+    });
+    expect(solo.res.status).toBe(200);
+    expect([await plays(c.id), await plays(guest.id)]).toEqual([0, 0]);
+
+    // a replay never counts twice
+    const replay = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...valid.req, summaryHash: await sha256(canonicalJson(valid.req)) },
+      SECRETS.serviceSigning,
+    );
+    expect(replay.body.data.replayed).toBe(true);
+    expect(await plays(a.id)).toBe(1);
   });
 });

@@ -243,7 +243,9 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         }
         await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
                  VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, NULL, ${p.abandoned}, ${isValid}, ${coins}, ${xpGranted})`;
-        if (completed && !p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
+        // Owner D5 (2026-12-12): a friend room counts toward 今日進度 only when it is a valid match for this player
+        // (completed, not abandoned, registered, enough own valid answers, another valid account), as valid_for_reward.
+        if (isValid) await countPlay(tx, cfg, p.userId, endedAt);
         const awardsUnlocked =
           completed && !p.abandoned
             ? await recordStats(
