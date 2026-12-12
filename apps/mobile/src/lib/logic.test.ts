@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDuration, ServerClock } from './clock.logic';
-import { backoffMs, lockedUserIds, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
+import { backoffMs, lockedUserIds, queueProbe, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
 
 describe('ServerClock', () => {
   it('estimates offset from the lowest-RTT sample and computes remaining time', () => {
@@ -75,5 +75,18 @@ describe('lockedUserIds', () => {
     expect(lockedUserIds({ questionIndex: 0, userId: 'a' })).toEqual(['a']);
     expect(lockedUserIds({ questionIndex: 0, userIds: ['a', 3] })).toEqual(['a']);
     expect(lockedUserIds({ questionIndex: 0 })).toEqual([]);
+  });
+});
+
+describe('queueProbe (ADR 0025)', () => {
+  it('echoes only a well-formed nonce from QUEUE_STATUS', () => {
+    expect(queueProbe({ type: 'QUEUE_STATUS', payload: { status: 'SEARCHING', probe: 'abcdEF12_-345678' } })).toBe(
+      'abcdEF12_-345678',
+    );
+    expect(queueProbe({ type: 'QUEUE_STATUS', payload: { status: 'SEARCHING' } })).toBeNull();
+    expect(queueProbe({ type: 'QUEUE_STATUS', payload: { probe: 'short' } })).toBeNull();
+    expect(queueProbe({ type: 'QUEUE_STATUS', payload: { probe: '<script>alert(1)</script>' } })).toBeNull();
+    expect(queueProbe({ type: 'PONG', payload: { probe: 'abcdEF12_-345678' } })).toBeNull();
+    expect(queueProbe({ type: 'QUEUE_STATUS', payload: null })).toBeNull();
   });
 });

@@ -84,3 +84,13 @@ export function lockedUserIds(payload: Record<string, unknown>): string[] {
   if (Array.isArray(payload.userIds)) return payload.userIds.filter((u): u is string => typeof u === 'string');
   return typeof payload.userId === 'string' ? [payload.userId] : [];
 }
+
+/**
+ * The ranked queue can ask the client to echo a nonce so it can time the round trip itself (ADR 0025). Returns the
+ * nonce to echo in PING.probe, or null. Only well-formed nonces are echoed; the client never reports a time of its own.
+ */
+export function queueProbe(msg: { type: string; payload: unknown }): string | null {
+  if (msg.type !== 'QUEUE_STATUS' || typeof msg.payload !== 'object' || msg.payload === null) return null;
+  const probe = (msg.payload as { probe?: unknown }).probe;
+  return typeof probe === 'string' && /^[A-Za-z0-9_-]{8,32}$/.test(probe) ? probe : null;
+}

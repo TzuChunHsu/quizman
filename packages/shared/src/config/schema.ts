@@ -206,6 +206,8 @@ export const MatchmakingSchema = z
     rangeMax: int(10, 2000),
     promptAfterMs: ms(15, 120),
     acceptWindowMs: ms(5, 30),
+    // 0 = off. A limit under 150 ms would shut out ordinary mobile networks.
+    maxRttMs: z.union([z.literal(0), int(150, 2000)]),
   })
   .refine((m) => m.rangeStart <= m.rangeMax, { message: 'rangeStart must be ≤ rangeMax' });
 

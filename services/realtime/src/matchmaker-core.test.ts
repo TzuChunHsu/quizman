@@ -6,8 +6,11 @@ import {
   enqueue,
   LAST_OPPONENT_LIMIT,
   matchTick,
+  needsRttSample,
   nextQueueAlarm,
+  recordRtt,
   rememberPair,
+  RTT_SAMPLES,
   type QueueState,
   type QueueTicket,
 } from './matchmaker-core';
@@ -168,5 +171,45 @@ describe('matchmaker', () => {
       const fast = matchTick(R, q, now).pairs.map((p) => [p.a.userId, p.b.userId]);
       expect(fast, `round ${round}`).toEqual(referencePairs(R, q, now));
     }
+  });
+});
+
+describe('network-quality limit (ADR 0025)', () => {
+  const t = (userId: string, rating: number, rttMs?: number[]) => ({
+    userId,
+    nickname: userId,
+    rating,
+    seasonId: 's',
+    releaseId: 'r',
+    lockId: `${userId}-lock`,
+    sessionId: `${userId}-session`,
+    joinedAt: 0,
+    ...(rttMs ? { rttMs } : {}),
+  });
+  const queue = (...tickets: ReturnType<typeof t>[]) => tickets.reduce(enqueue, emptyQueue('MULTIPLE_CHOICE'));
+
+  it('changes nothing while off (the default)', () => {
+    expect(R.maxRttMs).toBe(0);
+    expect(matchTick(R, queue(t('a', 1000), t('b', 1000, [900])), 0).pairs).toHaveLength(1);
+    expect(needsRttSample(R, {})).toBe(false);
+  });
+
+  it('keeps the newest samples only', () => {
+    let s = queue(t('a', 1000));
+    for (const ms of [10, 20, 30, 40.4]) s = recordRtt(s, 'a-lock', ms);
+    expect(s.tickets[0]!.rttMs).toEqual([20, 30, 40]);
+    expect(RTT_SAMPLES).toBe(3);
+  });
+
+  it('pairs within the limit, waits for unmeasured players and reports a slow one once', () => {
+    const rules = { ...R, maxRttMs: 300 };
+    const s = queue(t('a', 1000, [100]), t('b', 1000), t('c', 1000, [400, 420, 100]), t('d', 1000, [290, 310, 300]));
+    const first = matchTick(rules, s, 0);
+    expect(first.pairs.map((p) => [p.a.userId, p.b.userId])).toEqual([['a', 'd']]);
+    expect(first.slow).toEqual([{ userId: 'c', rttMs: 400, limitMs: 300 }]);
+    expect(first.state.tickets.map((x) => x.userId)).toEqual(['b', 'c']);
+    expect(matchTick(rules, first.state, 0).slow).toEqual([]);
+    expect(needsRttSample(rules, { rttMs: [1, 2] })).toBe(true);
+    expect(needsRttSample(rules, { rttMs: [1, 2, 3] })).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 276 keys in 24 groups; 261 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 277 keys in 24 groups; 262 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -128,6 +128,7 @@ Summary: 276 keys in 24 groups; 261 statically read; 15 not read (known gaps). S
 | `matchmaking.rangeMax` | `400` | integer 10…2000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: elo.ts, matchmaker-core.ts | READ |
 | `matchmaking.promptAfterMs` | `60000` | integer 15000…120000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: matchmaker-core.ts | READ |
 | `matchmaking.acceptWindowMs` | `10000` | integer 5000…30000 | ka_config#matchmaking | GameOps | queue tickets after activation | server: matchmaker-do.ts, room-core.ts | READ |
+| `matchmaking.maxRttMs` | `0` |  | ka_config#matchmaking | GameOps | queue tickets after activation | server: elo.ts, matchmaker-core.ts, matchmaker-do.ts | READ |
 | `ranked.timezone` | `"Asia/Taipei"` | string | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts | READ |
 | `ranked.schedule.MULTIPLE_CHOICE.alwaysOpen` | `true` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
 | `ranked.schedule.MULTIPLE_CHOICE.windows` | `[]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, plans.ts, remote-config.logic.ts | READ |
