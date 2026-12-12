@@ -13,6 +13,8 @@ import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
 
 const effects = {
+  countdown_tick: require('../../assets/audio/countdown_tick.m4a'),
+  timeout: require('../../assets/audio/timeout.m4a'),
   correct: require('../../assets/audio/correct.m4a'),
   wrong: require('../../assets/audio/wrong.m4a'),
   lock: require('../../assets/audio/lock.m4a'),
