@@ -41,7 +41,9 @@ describe('request to the container', () => {
     const form = new FormData();
     form.append('file', new Blob([bytes], { type: 'image/png' }), 'a.png');
     const out = toContainerRequest(new Request(`${PUBLIC}/files`, { method: 'POST', body: form }));
-    const back = (await out.formData()).get('file') as File;
+    const field: unknown = (await out.formData()).get('file');
+    expect(field).toBeInstanceOf(Blob);
+    const back = field as Blob;
     expect(new Uint8Array(await back.arrayBuffer())).toEqual(bytes);
     expect(back.type).toBe('image/png');
   });
@@ -52,6 +54,9 @@ describe('request to the container', () => {
   });
 });
 
+// The runtime has Headers.getSetCookie(); the workers-types in use don't list it yet.
+const setCookies = (h: Headers): string[] => (h as Headers & { getSetCookie(): string[] }).getSetCookie();
+
 describe('answer from the container', () => {
   it('passes a relative redirect, the status and every cookie through unchanged', () => {
     const headers = new Headers({ location: './admin' });
@@ -60,7 +65,7 @@ describe('answer from the container', () => {
     const res = new Response(null, { status: 302, headers });
     const out = fromContainerResponse(res, PUBLIC);
     expect(out).toBe(res);
-    expect(out.headers.getSetCookie()).toHaveLength(2);
+    expect(setCookies(out.headers)).toHaveLength(2);
   });
 
   it('turns a redirect to the internal origin into the public one, cookies kept', () => {
@@ -70,7 +75,7 @@ describe('answer from the container', () => {
     const out = fromContainerResponse(new Response(null, { status: 302, headers }), PUBLIC);
     expect(out.status).toBe(302);
     expect(out.headers.get('location')).toBe(`${PUBLIC}/admin/login?continue=%2Fadmin`);
-    expect(out.headers.getSetCookie()).toEqual(['a=1; Path=/', 'b=2; Path=/']);
+    expect(setCookies(out.headers)).toEqual(['a=1; Path=/', 'b=2; Path=/']);
     expect(
       fromContainerResponse(
         new Response(null, { status: 302, headers: { location: INTERNAL_ORIGIN } }),

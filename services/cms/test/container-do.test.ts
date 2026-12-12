@@ -435,7 +435,9 @@ describe('CMS forwarding to Directus (2026-12-12 report: ping answered, every pa
     );
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://quizman-cms.example.workers.dev/admin/content');
-    expect(r.headers.getSetCookie()).toEqual(['directus_session_token=t; Path=/; HttpOnly; SameSite=Lax']);
+    expect((r.headers as Headers & { getSetCookie(): string[] }).getSetCookie()).toEqual([
+      'directus_session_token=t; Path=/; HttpOnly; SameSite=Lax',
+    ]);
     expect(await r.json()).toEqual({ for: 'owner@example.com', method: 'POST' });
     expect(container.requests.at(-1)?.headers.get('cookie')).toBe('CF_Authorization=x');
   });
