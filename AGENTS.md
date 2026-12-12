@@ -9,10 +9,47 @@ convenient option.
   commands run and their real output, and what did not pass.
 - A task is **done** only with code, passing tests or evidence, and Owner approval. Never mark a task done from a
   template or an untested claim.
-- No automatic production deploys and no new paid resources. Staging deploys are manual.
+- No new paid resources. Merging to `main` deploys production through Cloudflare Workers Builds; follow the
+  merge policy below before every merge. Staging deploys are manual.
 - Any change to money, ranking, permissions, entitlements or policy needs a separate Owner sign-off.
 - New dependencies need a short ADR (purpose, alternatives, licence, maintenance) and a scan entry in
   `docs/DEPENDENCY_REVIEW.md`. Keep versions exact and keep the lockfiles.
+
+## Merge policy (Owner decision 2026-12-12, permanent)
+
+The Owner revoked the earlier no-merge rule. `main` is the single authoritative, up-to-date version of the project.
+
+- Merge completed, verified increments into `main` without waiting for further approval, in small coherent steps.
+  Do not leave finished work in draft PRs, feature branches or local environments.
+- Merging `main` deploys `quizman-api`, `quizman-realtime`, `quizman-invite` and `quizman-cms` (Workers Builds, production
+  branch `main`, non-production branch builds off). Before every merge:
+  1. Run every command in "Commands before every PR" and record the real output in the PR.
+  2. Prove the merged code runs against the schema production actually has (the oldest applied migration level; keep
+     a test like `upgrade-paths.db.test.ts` for it). Code must detect missing tables or columns and keep the old
+     behaviour until the migration is applied.
+  3. Keep unfinished features, and features that need unconfigured accounts or unapplied migrations, behind flags that
+     default to off.
+  4. Check Workers Builds settings, environment variables and secrets referenced by the change, rollback readiness
+     (the previous Worker version stays available in Cloudflare Deployments) and that Songla is unaffected.
+- After merging, check GitHub CI on the merge commit and the deployment status, and report the merge SHA with the
+  results actually seen.
+- The merge authorization never covers: applying migrations or destructive operations to the production database,
+  irreversible data deletion, activating retention cleanup before the backup, restore and production activation gates
+  pass, new paid services, real financial transactions, store submission, or any change to Songla. Never edit an
+  applied migration. If a change cannot be merged safely, document the exact blocker in English and continue with
+  other work.
+
+## Language policy (Owner decision 2026-12-12, permanent)
+
+- All engineering records are written in professional English: commit messages, PR titles and descriptions, issues,
+  GitHub and review comments, branch names, READMEs, this file, technical documentation, ADRs, product specifications,
+  task trackers, changelogs, release notes, test reports, security audits, database documentation, migration and source
+  code comments, developer-facing error messages, asset documentation and progress reports committed to GitHub.
+- Traditional Chinese stays where it is product content: UI strings, questions, answers, category names, cosmetic
+  names, player-facing messages and localisation resources.
+- Do not rewrite published history or force-push to translate old commit messages. Existing Chinese engineering
+  documents are translated to English without dropping requirements, technical details or Owner decisions.
+- Conversation with the Owner may be in Traditional Chinese.
 
 ## Security invariants (tests exist for each; keep them green)
 

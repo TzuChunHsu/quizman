@@ -1,7 +1,7 @@
 # QuizMan 最終專案稽核（2026-12-12）
 
 對應 Owner 2026-12-12 整合指令 §19。分支 `integration/quizman-final-2026q4`。
-[PR #13](https://github.com/TzuChunHsu/quizman/pull/13) 已在 2026-12-12 18:17 UTC 由 repo 擁有者帳號合併到 main（內容到 `a151a97`）；之後的工作在草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14)。**我沒有合併 main、沒有部署、沒有動正式資料庫、沒有動 Songla、
+[PR #13](https://github.com/TzuChunHsu/quizman/pull/13) 已在 2026-12-12 18:17 UTC 由 Owner 合併到 main（內容到 `a151a97`）；之後的工作在草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14)。**我沒有合併 main、沒有部署、沒有動正式資料庫、沒有動 Songla、
 沒有新增付費服務、沒有真實付款、沒有送審。** 本文件不宣稱專案 100% 完成；每個數字都標明是本機量測、模擬、官方資料或假設。
 
 ## 1. 本次完成的全部工作
