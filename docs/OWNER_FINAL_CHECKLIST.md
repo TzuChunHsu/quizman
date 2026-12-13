@@ -210,3 +210,10 @@ reviewed. They cannot appear in the game until these steps are done. Details: [Q
       has about 20 questions today.
 - [ ] Category covers and icons are being drawn by the launch art workstream (`cs-cover-<id>`, `cs-icon-<id>`);
       approve them with the rest of the art in ASSET_RIGHTS.md.
+
+## V4 owner gates
+
+- Treat the hosted game and CMS inventory as metadata baselines. Approve access to actual usage charts separately for physical disk, egress, Hyperdrive, Workers, DO, R2 and cache hit rates.
+- Run the Windows backup and complete an isolated hosted restoration of both databases with media hash checks and financial reconciliation before Retention V3 activation. Keep migration 0038 and the default-off flag sequence in the existing checklist. Verify scheduler backlog and CMS projection acknowledgments afterwards.
+- Decide whether reports older than 90 days require exact arbitrary-range distinct players. The proposed monthly and lifetime statistics cannot reconstruct that metric without retained player-level history for supported filters.
+- Set content rollback and quarantine windows after confirming all retained backups can still recover their media. No irreversible cleanup is activated by the V4 changes.
