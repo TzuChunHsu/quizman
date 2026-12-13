@@ -14,12 +14,32 @@ Run `pnpm --filter @ka/api exec node --import tsx bench/publish-batches.ts` in a
 
 Actual local PostgreSQL 17.12 samples. Timing is one observation per operation. Membership rows remain duplicated at this stage: both releases create a total of 20,040 variant and 20,040 topic-membership rows in both versions. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-publication-2026-12-13.jsonl)
 
-## Stable bank identity
+## Reusable complete banks
 
-Use two identities in a subsequent schema change. Each release names its config, topic metadata, shop, announcements and activation state. Each bank version names the canonical immutable selection projection, including variant IDs, fact families, topic membership, ranking flags, serving locale/region, prompt type, validity and review data. A re-review or topic membership edit changes the bank identity even if question answer content is unchanged. Mutable emergency revocations remain outside that bank hash and apply to every plan.
+Migration 0039 registers immutable bank owners. A full manifest retains its distinct release ID, signature, config, metadata and active pointer. The bank hash uses a versioned, sorted projection of variant and question version IDs, fact families, category and difficulty, locale and region, prompt type, ranking flags, validity and review time, and actual published topic membership. Fixed-size digest chunks bound temporary hash input. The writer still checks each immutable question version, including its prompt and answers. A re-review or topic membership edit creates a new full bank. Emergency revocations remain separate and apply to every candidate read.
 
-Complete per-release snapshots are operationally simple and currently make rollback independent. Reusable complete banks retain that property with one lookup, and deduplicate metadata-only releases without changing variant version semantics. Content-addressed chunks can further lower write cost for small question edits but add chunk assembly and verification. Incremental delta chains require bounded checkpoint reconstruction and introduce additional restore dependencies. Choose reusable complete banks first if large-bank measurements support the data migration.
+PostgreSQL enforces the link between a reused release and the owning verified release with foreign keys. The writer serializes publication, inserts a bank record with its complete snapshots, and moves the active pointer by compare-and-swap in the same transaction. A reader resolves one owner through existing release summary JSON, including on schema 0026. Candidate and topic-health queries read the owner, and pinned game runs, topic metadata and configuration keep their original release IDs. The retirement report identifies bank owners referenced by other releases.
 
-Roll out by adding bank records and populating existing releases in bounded jobs without deleting old rows. Validate both representations for a pinned historical release and the current release, then switch reads on a verified capability. Activation continues to switch one release pointer only after publication is complete. A rollback to the current code can use the legacy membership while it is retained. Destructive retirement remains a separate owner decision with a backup-aware dependency report. No R2 shards, new schema or bank-pointer activation accompany this increment.
+Per-release snapshots are the compatibility fallback and preserve independent materialization. Reusing full banks avoids partial reconstruction and minimizes the rollout surface. Chunk-level reuse would reduce writes for small question edits and would require assembly, indexing and recovery semantics for each chunk. Delta publication would add checkpoint reconstruction and new restore dependencies.
 
-Full bank publication still validates and hashes a whole manifest and uses one transaction. This batch change reduces SQL traffic without lifting the request body or transaction ceiling. Manifest streaming, resumable ingestion, recovery after partial uploads, reuse of topic memberships across releases and full-scale publish/rollback benchmarks remain open.
+### Local verification
+
+Run `BENCH_REUSE_CONTENT_BANKS=0 pnpm --filter @ka/api exec node --import tsx bench/publish-batches.ts` and repeat with `BENCH_REUSE_CONTENT_BANKS=1` on disposable PostgreSQL. The counts and byte totals below are actual local observations from the same fixture on PostgreSQL 17.12, with 5,010 questions, 10,020 variants and two topics. The two runs shared an executor. Wall-clock samples do not establish a latency improvement.
+
+| Metadata-only publication     | Full snapshot | Reusable bank |
+| ----------------------------- | ------------: | ------------: |
+| SQL round trips               |            71 |            40 |
+| PostgreSQL bytes to client    |     1,610,599 |     1,007,916 |
+| PostgreSQL bytes from client  |     5,827,186 |     1,529,169 |
+| Both membership tables, rows  |        40,080 |        20,040 |
+| Both membership tables, bytes |     9,306,112 |     4,694,016 |
+
+Initial publication used 45,162 versus 45,165 trips. Same-manifest retries used four trips in both cases. Tests cover metadata changes, release pinning, both topic modes, rollback, revocation, new review dates and topic membership, immutable content conflicts, idempotent replay, and publication with the flag set on schema 0026. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-bank-reuse-local.jsonl)
+
+### Deployment and rollback
+
+1. Deploy pointer-aware readers everywhere that reads game membership, apply migration 0039, and test publication, pinned reads and a full restore with a reused bank in an isolated environment.
+2. Confirm rollback uses a pointer-aware build. Then enable `REUSE_CONTENT_BANKS=true` on the publisher when the deployment gates are satisfied. Missing migrations use the full snapshot path. The default is disabled.
+3. Disable the flag to resume complete membership on new publishes. The active pointer can be rolled back with the existing CAS to a verified release. Keep pointer-aware readers for reused releases and pinned games. Rolling back to an older reader requires validated full membership for every referenced release it can serve.
+
+The first opted-in release registers a complete bank. Earlier releases retain their existing snapshots. Whole-manifest validation and the single publish transaction still limit the maximum practical publication size. Large-bank streaming or staged publishing, partial uploads, hosted restore and activation remain open. There is no automatic content retirement in this migration.

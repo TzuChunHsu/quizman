@@ -46,6 +46,7 @@ export interface Deps {
   /** OPERATING_MODE: who may carry out back-office actions that need approvals (services/owner-mode.ts) */
   operatingMode: OperatingMode;
   poolGate: 'enforce' | 'warn';
+  reuseContentBanks?: boolean;
   realtime: RealtimeClient;
   realtimePublicUrl: string;
   inviteBaseUrl: string;

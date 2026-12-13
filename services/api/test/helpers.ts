@@ -211,10 +211,12 @@ export async function publishSynthetic(
   h: Harness,
   o: Partial<SyntheticOptions> & { releaseId: string; seq: number },
   expectedActive: string | null = null,
+  reuseContentBanks = false,
 ) {
   const b = await syntheticPublishBody({ ...o }, { expectedActive });
   const r = await publish(h.api, b, {
     poolGate: 'warn',
+    reuseContentBanks,
     activate: { expectedActive },
     actor: 'test',
     now: h.clock.now(),

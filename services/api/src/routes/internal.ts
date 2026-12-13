@@ -138,6 +138,7 @@ export function internalRoutes() {
     );
     const res = await publish(d.sql, raw, {
       poolGate: gate(d.environment, undefined, d.poolGate),
+      reuseContentBanks: d.reuseContentBanks,
       activate: raw.activate,
       actor: raw.actor,
       now: d.now(),

@@ -3,6 +3,7 @@
  * Candidates come from the immutable release pool index; revoked questions and disabled tiers are excluded.
  * Plans are stored server-side; clients only ever see the current question.
  */
+import { membershipRelease } from './bank-membership';
 import { int16At, int64At, unpackBase64, uuidAt } from '../lib/packed';
 import type { AnySql } from '@ka/db';
 import {
@@ -96,7 +97,7 @@ export async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
              rv.valid_from, rv.valid_to, rv.verified_at, rv.volatile
       FROM content.release_variants rv
       ${f.topicIds ? sql`JOIN content.release_topic_variants tv ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id AND tv.topic_id = ANY(${f.topicIds}::uuid[])` : sql``}
-      WHERE rv.release_id = ${f.releaseId}
+      WHERE rv.release_id = ${membershipRelease(sql, f.releaseId)}
         AND rv.answer_mode = ${f.answerMode}
         AND rv.locale = ${f.locale} AND rv.region = ${f.region}
         ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
@@ -542,7 +543,7 @@ export async function poolHealth(
     SELECT rv.answer_mode, rv.difficulty, count(DISTINCT rv.fact_family_id)::int AS families
     FROM content.release_topic_variants tv
     JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
-    WHERE tv.release_id = ${releaseId} AND tv.topic_id = ${topicId}
+    WHERE tv.release_id = ${membershipRelease(sql, releaseId)} AND tv.topic_id = ${topicId}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${verifiedRecently(sql, at, cfg.pool.verificationDays)}

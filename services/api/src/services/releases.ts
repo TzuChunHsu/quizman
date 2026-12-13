@@ -615,12 +615,96 @@ async function ensureQuestionVersion(
   return contentHash;
 }
 
-async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, poolGate: 'enforce' | 'warn') {
+function variantMembership(q: Manifest['questions'][number]) {
+  const promptType = new Map(q.prompts.map((p) => [p.promptVersionId, p.type]));
+  return q.variants.map((v) => ({
+    variant_id: v.variantId,
+    question_id: q.questionId,
+    fact_family_id: q.factFamilyId,
+    answer_mode: v.answerMode,
+    difficulty: v.difficulty,
+    category: q.category,
+    prompt_type: promptType.get(v.promptVersionId)!,
+    ranked_eligible: v.rankedEligible,
+    locale: q.locale,
+    region: q.region,
+    valid_from: q.validFrom ?? null,
+    valid_to: q.validTo ?? null,
+    verified_at: q.verifiedAt,
+    volatile: q.volatile ?? false,
+  }));
+}
+
+function publishedTopics(m: Manifest, report: ValidationReport, poolGate: 'enforce' | 'warn') {
+  const failing = new Set(report.pool.filter((row) => !row.ok).map((row) => `${row.topicId}:${row.answerMode}`));
+  return m.topics.flatMap((topic) => {
+    const modes = topicAnswerModes(topic, report.config!).filter(
+      (mode) => poolGate === 'warn' || !failing.has(`${topic.topicId}:${mode}`),
+    );
+    return modes.length ? [{ topic, modes }] : [];
+  });
+}
+
+const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Hash the actual bank projection, in bounded chunks independent of input ordering and release metadata. */
+async function bankHash(m: Manifest, topics: ReturnType<typeof publishedTopics>) {
+  const questionChunks: string[] = [];
+  const questions = [...m.questions].sort((a, b) => compareIds(a.questionVersionId, b.questionVersionId));
+  for (let offset = 0; offset < questions.length; offset += PUBLICATION_BATCH_QUESTIONS) {
+    const projection = questions.slice(offset, offset + PUBLICATION_BATCH_QUESTIONS).map((q) => ({
+      version: q.questionVersionId,
+      variants: variantMembership(q).sort((a, b) => compareIds(a.variant_id, b.variant_id)),
+    }));
+    questionChunks.push(await sha256(canonicalJson(projection)));
+  }
+
+  const topicHashes: string[] = [];
+  for (const { topic } of [...topics].sort((a, b) => compareIds(a.topic.topicId, b.topic.topicId))) {
+    const chunks: string[] = [];
+    const ids = [...new Set(topic.variantIds)].sort(compareIds);
+    for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_TOPIC_VARIANTS) {
+      chunks.push(await sha256(canonicalJson(ids.slice(offset, offset + PUBLICATION_BATCH_TOPIC_VARIANTS))));
+    }
+    topicHashes.push(await sha256(canonicalJson({ id: topic.topicId, chunks })));
+  }
+  return sha256(canonicalJson({ format: 'quizman-question-bank-v1', questionChunks, topicHashes }));
+}
+
+async function insertManifest(
+  tx: TxSql,
+  m: Manifest,
+  report: ValidationReport,
+  poolGate: 'enforce' | 'warn',
+  reuseContentBanks: boolean,
+) {
   const config = report.config!;
+  const topics = publishedTopics(m, report, poolGate);
+  let hash: string | undefined;
+  let owner: string | undefined;
+  if (reuseContentBanks) {
+    const [schema] = await tx<{ ready: boolean }[]>`SELECT to_regclass('content.question_banks') IS NOT NULL AS ready`;
+    if (schema?.ready) {
+      hash = await bankHash(m, topics);
+      const [bank] = await tx<{ owner_release_id: string }[]>`
+        SELECT owner_release_id FROM content.question_banks WHERE bank_hash = ${hash}`;
+      owner = bank?.owner_release_id;
+    }
+  }
+
+  const summary = {
+    pool: report.pool,
+    rankedReady: report.rankedReady,
+    warnings: report.warnings,
+    tutorialVariantIds: m.tutorialVariantIds,
+    approvedBy: m.approvedBy,
+    ...(owner ? { bankMembershipReleaseId: owner } : {}),
+  };
   await tx`
-    INSERT INTO content.releases (release_id, seq, manifest_hash, schema_version, status, config, config_hash, summary, verified_at)
+    INSERT INTO content.releases (release_id, seq, manifest_hash, schema_version, status, config, config_hash, summary, verified_at
+      ${owner ? tx`, bank_owner_release_id` : tx``})
     VALUES (${m.releaseId}, ${m.seq}, ${report.manifestHash}, ${m.schemaVersion}, 'VERIFIED', ${tx.json(config as never)}, ${report.configHash},
-            ${tx.json({ pool: report.pool, rankedReady: report.rankedReady, warnings: report.warnings, tutorialVariantIds: m.tutorialVariantIds, approvedBy: m.approvedBy } as never)}, now())`;
+      ${tx.json(summary as never)}, now() ${owner ? tx`, ${owner}` : tx``})`;
   for (const md of m.media) {
     await tx`INSERT INTO content.media_versions (media_version_id, object_key, sha256, mime, width, height, bytes, alt, rights_ref, review_status)
              VALUES (${md.mediaVersionId}, ${md.objectKey}, ${md.sha256}, ${md.mime}, ${md.width}, ${md.height}, ${md.bytes}, ${md.alt}, ${md.rightsRef}, 'APPROVED')
@@ -648,44 +732,26 @@ async function insertManifest(tx: TxSql, m: Manifest, report: ValidationReport, 
         });
       }
     }
-    const rows = batch.flatMap((q) => {
-      const promptType = new Map(q.prompts.map((p) => [p.promptVersionId, p.type]));
-      return q.variants.map((v) => ({
-        release_id: m.releaseId,
-        variant_id: v.variantId,
-        question_id: q.questionId,
-        fact_family_id: q.factFamilyId,
-        answer_mode: v.answerMode,
-        difficulty: v.difficulty,
-        category: q.category,
-        prompt_type: promptType.get(v.promptVersionId)!,
-        ranked_eligible: v.rankedEligible,
-        locale: q.locale,
-        region: q.region,
-        valid_from: q.validFrom ?? null,
-        valid_to: q.validTo ?? null,
-        verified_at: q.verifiedAt,
-        volatile: q.volatile ?? false,
-      }));
-    });
-    await tx`INSERT INTO content.release_variants ${tx(rows)}`;
+    if (!owner) {
+      const rows = batch.flatMap((q) => variantMembership(q).map((row) => ({ release_id: m.releaseId, ...row })));
+      await tx`INSERT INTO content.release_variants ${tx(rows)}`;
+    }
   }
-  const poolOk = (topicId: string, mode: AnswerMode) =>
-    report.pool.filter((p) => p.topicId === topicId && p.answerMode === mode).every((p) => p.ok);
-  for (const t of m.topics) {
-    // only answer modes whose three tiers meet the gate are published (warn mode keeps them for dev)
-    const modes = topicAnswerModes(t, config).filter((mode) => poolGate === 'warn' || poolOk(t.topicId, mode));
-    if (modes.length === 0) continue;
+  for (const { topic: t, modes } of topics) {
     await tx`INSERT INTO content.release_topics (release_id, topic_id, slug, name, description, category, sort, visible_from, visible_to, answer_modes, tags,
                                                  cover_media_id, cover_thumb_media_id, featured_rank, show_play_count, show_pass_rate)
              VALUES (${m.releaseId}, ${t.topicId}, ${t.slug}, ${t.name}, ${t.description}, ${t.category}, ${t.sort}, ${t.visibleFrom ?? null}, ${t.visibleTo ?? null}, ${modes}, ${t.tags},
                      ${t.coverMediaVersionId ?? null}, ${t.coverThumbMediaVersionId ?? null}, ${t.featuredRank ?? null}, ${t.showPlayCount ?? true}, ${t.showPassRate ?? false})`;
+    if (owner) continue;
     const ids = [...new Set(t.variantIds)];
     for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_TOPIC_VARIANTS) {
       const batch = ids.slice(offset, offset + PUBLICATION_BATCH_TOPIC_VARIANTS);
       await tx`INSERT INTO content.release_topic_variants (release_id, topic_id, variant_id)
         SELECT ${m.releaseId}, ${t.topicId}, variant_id FROM unnest(${batch}::uuid[]) AS v(variant_id)`;
     }
+  }
+  if (hash && !owner) {
+    await tx`INSERT INTO content.question_banks (bank_hash, owner_release_id) VALUES (${hash}, ${m.releaseId})`;
   }
   for (const s of m.shopItems) {
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items)
@@ -743,6 +809,7 @@ export async function publish(
   raw: unknown,
   opts: {
     poolGate: 'enforce' | 'warn';
+    reuseContentBanks?: boolean;
     activate?: { expectedActive: string | null };
     actor: string;
     now?: number;
@@ -779,7 +846,7 @@ export async function publish(
     if (!report.ok) {
       throw new ApiError('VALIDATION_FAILED', 'release rejected', { errors: report.errors.slice(0, 50) });
     }
-    await insertManifest(tx, m, report, opts.poolGate);
+    await insertManifest(tx, m, report, opts.poolGate, opts.reuseContentBanks === true);
     await tx`INSERT INTO ops.release_publish_log (release_id, outcome, detail) VALUES (${m.releaseId}, 'VERIFIED', ${tx.json({ warnings: report.warnings } as never)})`;
     if (opts.activate) await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish', opts.now);
     return {

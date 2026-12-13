@@ -17,6 +17,7 @@ export interface EnvBindings {
   DATABASE_URL?: string;
   HYPERDRIVE?: { connectionString: string };
   POOL_GATE?: string;
+  REUSE_CONTENT_BANKS?: string;
   JWT_ISSUER?: string;
   JWT_AUDIENCE?: string;
   SUPABASE_JWKS_URL?: string;
@@ -167,6 +168,7 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
       }
     })(),
     poolGate: prod ? 'enforce' : env.POOL_GATE === 'enforce' ? 'enforce' : 'warn',
+    reuseContentBanks: env.REUSE_CONTENT_BANKS === 'true',
     realtime: realtimeClient(env, secrets.serviceSigning, now),
     realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
     inviteBaseUrl: env.INVITE_BASE_URL ?? 'http://127.0.0.1:5173',
