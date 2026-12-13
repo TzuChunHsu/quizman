@@ -19,29 +19,29 @@ The baseline is `c4ae8f62bcef4d598df7c5e70a02e9409a4a4c3e`. Retention V3 is alre
 
 ## Delivery status
 
-| Task     | Status      | Evidence or next gate                                                                                                                         |
-| -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| DBOPT-01 | Partial     | Read-only hosted inventory. Sparse traffic supports schema baselining; use local scenarios for rates.                                         |
-| DBOPT-02 | Open        | Compare indexed uniform sampling, ring seeks and bounded expansions against the current planner.                                              |
-| DBOPT-03 | Conditional | Measure DBOPT-02 before deciding on private shards.                                                                                           |
-| DBOPT-04 | Open        | Compare batched snapshot writes and bank version sharing before schema migration.                                                             |
-| DBOPT-05 | Open        | Dependency report, backup-aware object quarantine and owner policy.                                                                           |
-| DBOPT-06 | Partial     | At upload, source pixel/side budget and derivative-size review notes. R2 dedup uses metadata reads and conditional writes.                    |
-| DBOPT-07 | Partial     | Signed route checks one signature and expiry before storage. Private cache freshness is limited by the signature; public CDN remains pending. |
-| DBOPT-08 | Partial     | Restricted question images use current signed URLs and skip native image caching. Topic image cache remains native-managed.                   |
-| DBOPT-09 | Open        | Count SQL writes across all modes and validate replay before compacting.                                                                      |
-| DBOPT-10 | Partial     | #33 code is already merged. Backup, restore, activation and scheduler gates remain.                                                           |
-| DBOPT-11 | Open        | Preserve existing analytics definitions and design tiered retention.                                                                          |
-| DBOPT-12 | Open        | Preserve financial lots, audit links and idempotency.                                                                                         |
-| DBOPT-13 | Open        | Compare actual plans and quantify index write costs.                                                                                          |
-| DBOPT-14 | Open        | Keep authorization, revocation and wallet operations on fresh reads.                                                                          |
-| DBOPT-15 | Open        | Keep full Windows backup while measuring origin transfer and restore coverage.                                                                |
-| DBOPT-16 | Open        | Verify deployed Directus retention and projection cleanup before any new expiration.                                                          |
-| DBOPT-17 | Partial     | Added reusable read-only PostgreSQL storage, WAL, transaction and replication report.                                                         |
-| DBOPT-18 | Conditional | Consider after growth and query evidence.                                                                                                     |
-| DBOPT-19 | Open        | Reproducible banks and isolated benchmark matrix.                                                                                             |
-| DBOPT-20 | Partial     | [Capacity model](CAPACITY_AND_COST_MODEL.md) remains existing baseline; see updated provider inputs there.                                    |
-| DBOPT-21 | Open        | Quota percentages and thresholds; provider metrics unavailable here.                                                                          |
-| DBOPT-22 | Partial     | This ledger links evidence and leaves gates explicit.                                                                                         |
+| Task     | Status      | Evidence or next gate                                                                                                                                                  |
+| -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DBOPT-01 | Partial     | Read-only hosted inventory. Sparse traffic supports schema baselining; use local scenarios for rates.                                                                  |
+| DBOPT-02 | Partial     | [Local indexed prototype](QUESTION_BANK_SCALABILITY.md) reduced wire bytes; finite-window bias blocks replacing the existing planner.                                  |
+| DBOPT-03 | Conditional | Measure DBOPT-02 before deciding on private shards.                                                                                                                    |
+| DBOPT-04 | Partial     | [Publish batches](CONTENT_RELEASE_DEDUPLICATION.md) passed identity and schema 0026 tests; reusable bank membership remains planned.                                   |
+| DBOPT-05 | Open        | Dependency report, backup-aware object quarantine and owner policy.                                                                                                    |
+| DBOPT-06 | Partial     | At upload, source pixel/side budget and derivative-size review notes. R2 dedup uses metadata reads and conditional writes.                                             |
+| DBOPT-07 | Partial     | Signed route checks one signature and expiry before storage. Private cache freshness is limited by the signature; public CDN remains pending.                          |
+| DBOPT-08 | Partial     | Restricted question images use current signed URLs and skip native image caching. Topic image cache remains native-managed.                                            |
+| DBOPT-09 | Open        | Count SQL writes across all modes and validate replay before compacting.                                                                                               |
+| DBOPT-10 | Partial     | #33 code is already merged. Backup, restore, activation and scheduler gates remain.                                                                                    |
+| DBOPT-11 | Open        | Preserve existing analytics definitions and design tiered retention.                                                                                                   |
+| DBOPT-12 | Open        | Preserve financial lots, audit links and idempotency.                                                                                                                  |
+| DBOPT-13 | Open        | Compare actual plans and quantify index write costs.                                                                                                                   |
+| DBOPT-14 | Open        | Keep authorization, revocation and wallet operations on fresh reads.                                                                                                   |
+| DBOPT-15 | Open        | Keep full Windows backup while measuring origin transfer and restore coverage.                                                                                         |
+| DBOPT-16 | Open        | Verify deployed Directus retention and projection cleanup before any new expiration.                                                                                   |
+| DBOPT-17 | Partial     | Added reusable read-only PostgreSQL storage, WAL, transaction and replication report.                                                                                  |
+| DBOPT-18 | Conditional | Consider after growth and query evidence.                                                                                                                              |
+| DBOPT-19 | Partial     | [Six-size local matrix](QUESTION_BANK_SCALABILITY.md) and [publication benchmark](CONTENT_RELEASE_DEDUPLICATION.md); media, backup scale, load and mobile remain open. |
+| DBOPT-20 | Partial     | [Capacity model](CAPACITY_AND_COST_MODEL.md) remains existing baseline; see updated provider inputs there.                                                             |
+| DBOPT-21 | Open        | Quota percentages and thresholds; provider metrics unavailable here.                                                                                                   |
+| DBOPT-22 | Partial     | This ledger links evidence and leaves gates explicit.                                                                                                                  |
 
 Revert the increment through a forward Git revert/PR if needed. It adds no schema, Cloudflare bindings, secrets, scheduled workload or paid services. Hosted verification used select-only metadata on the two QuizMan databases. Evidence is local or hosted as labeled. No production load test, content retirement, policy activation or data deletion was performed.
