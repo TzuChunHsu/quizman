@@ -217,3 +217,6 @@ reviewed. They cannot appear in the game until these steps are done. Details: [Q
 - Run the Windows backup and complete an isolated hosted restoration of both databases with media hash checks and financial reconciliation before Retention V3 activation. Keep migration 0038 and the default-off flag sequence in the existing checklist. Verify scheduler backlog and CMS projection acknowledgments afterwards.
 - Decide whether reports older than 90 days require exact arbitrary-range distinct players. The proposed monthly and lifetime statistics cannot reconstruct that metric without retained player-level history for supported filters.
 - Set content rollback and quarantine windows after confirming all retained backups can still recover their media. No irreversible cleanup is activated by the V4 changes.
+
+- Before opting into shared question banks, follow migration 0039 and the pointer-aware release and restore checks in [Content release deduplication](CONTENT_RELEASE_DEDUPLICATION.md). The hosted inventory found game migration 0026 and no active release.
+- Use the private-media copy audit in [Disaster recovery](DISASTER_RECOVERY.md) during the isolated hosted drill. Record missing derivative checksums and original-file integrity separately from SQL restoration and wallet reconciliation.
