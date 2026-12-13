@@ -55,6 +55,12 @@ const ROOM_ERROR_BY_MESSAGE: [RegExp, string][] = [
   [/^(deadline passed|no open question|stale question)/, '這題已經結束。'],
   [/^emote (limit reached|cooldown)/, '表情送太快了，稍等一下。'],
   [/^emotes are disabled/, '表情功能暫時關閉。'],
+  [/^it is not your turn/, '還沒輪到你。'],
+  [/^too many attempts this turn/, '這回合試太多次了，想好再送，或選擇放棄。'],
+  [/^slow down/, '送太快了，稍等一下。'],
+  [/^answer too long/, '答案太長了。'],
+  [/^no turn is open/, '現在不能作答。'],
+  [/^category survival is disabled/, '逛三園暫時關閉。'],
 ];
 const ROOM_ERROR_BY_CODE: Record<string, string> = {
   QUOTE_EXPIRED: '報價已過期，請重新取得。',

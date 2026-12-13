@@ -83,6 +83,24 @@ entry (one consenting payer per game, Owner policy P3 in [OWNER_DECISIONS.md](OW
 
 A release stored before this group existed loads these defaults, and its `flags.categorySurvival` reads as off.
 
+## 3a. Mobile app (behind the flag)
+
+- `app/room.tsx` asks `GET /v1/survival/categories`. Only when the answer says `enabled: true` does it show a
+  玩法 selector (搶答比賽 / 逛三園). The survival form offers the outcome, the published turn lengths, seats from 2 up
+  to the smallest of the room cap, 8 and the category's own cap, and the category chips (隨機 plus the catalog). It posts
+  the `CreateSurvivalRoomReqZ` body built by `survivalRoomRequest`.
+- `app/match/[roomId].tsx` shows a rules card in the lobby from `lobby.settings.survival`, skips the quiz rules on
+  `MATCH_START {mode: 'CATEGORY_SURVIVAL'}`, renders `SurvivalStage` from `CS_UPDATE` (and `SNAPSHOT.survival` after a
+  reconnect), sends `CS_SUBMIT` / `CS_PASS`, and shows the survival result from `MATCH_END {mode}`: rank, survived or
+  not, accepted answers. No points and no rewards are shown, because none are granted.
+- `src/components/survival.tsx`: category board, final-duel badge, spotlight with the server-clock countdown, turn
+  order with who is out and why, my answer box (IME-safe return key, length cap), a two-tap pass, a short event
+  ticker and the wall of accepted answers. Only my own refused guesses are shown to me; other players' refusals never
+  appear or make a sound.
+- `src/lib/survival.logic.ts` (tested in `survival.logic.test.ts`) parses the server view defensively and maps events
+  to the `cs_*` sound cues in `src/lib/feedback.ts`, which follow the `soundAssetIds` allowlist and the hide-others
+  setting. Room error messages for survival refusals are translated in `ws.logic.ts`.
+
 ## 4. Content pipeline
 
 - `pnpm cs:validate` checks every bank (format, collisions, open-set size, art ids in `art/manifest.json`).

@@ -11,6 +11,14 @@ import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
+import {
+  outcomeHint,
+  outcomeLabel,
+  parseCatalog,
+  survivalRoomRequest,
+  survivalSeatSteps,
+  type CsOutcome,
+} from '../src/lib/survival.logic';
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
@@ -29,6 +37,24 @@ export default function Room() {
     queryKey: ['topics'],
     queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
   });
+  // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
+  // disabled catalog leaves the quiz room form exactly as it was.
+  const catalog = useQuery({
+    queryKey: ['survival-categories'],
+    queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
+    retry: false,
+  });
+  const cs = catalog.data ?? null;
+  const [game, setGame] = useState<'QUIZ' | 'SURVIVAL'>('QUIZ');
+  const survival = game === 'SURVIVAL' && !!cs;
+  const [categoryId, setCategoryId] = useState('random');
+  const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
+  const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
+  const [csPlayers, setCsPlayers] = useState(4);
+  const csCategory = cs?.categories.find((c) => c.id === categoryId) ?? null;
+  const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
+  const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
+  const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
@@ -54,14 +80,17 @@ export default function Room() {
         '/v1/rooms',
         {
           method: 'POST',
-          body: {
-            answerMode: mode,
-            topicIds,
-            difficulty: 'MIXED',
-            questionCount: count,
-            timeLimitMs: timeMs,
-            maxPlayers,
-          },
+          body:
+            survival && csTurn
+              ? survivalRoomRequest({ categoryId, outcome, turnSeconds: csTurn, maxPlayers: csSize })
+              : {
+                  answerMode: mode,
+                  topicIds,
+                  difficulty: 'MIXED',
+                  questionCount: count,
+                  timeLimitMs: timeMs,
+                  maxPlayers,
+                },
         },
       );
       setTicket({ roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket, code: r.code, inviteUrl: r.inviteUrl });
@@ -93,10 +122,10 @@ export default function Room() {
     <Screen
       footer={
         <Button
-          label={topicIds.length === 0 ? '先選至少一個主題' : '開房'}
+          label={survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : '開房'}
           icon="door"
           busy={busy === 'create'}
-          disabled={topicIds.length === 0}
+          disabled={!survival && topicIds.length === 0}
           onPress={() => void create()}
         />
       }
@@ -132,60 +161,116 @@ export default function Room() {
       </View>
 
       <SectionTitle>開新房間</SectionTitle>
-      <View style={styles.panel}>
+      {cs ? (
         <Segmented
-          label="作答方式（整局固定）"
+          label="玩法"
           options={[
-            { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
-            { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+            { value: 'QUIZ' as const, label: '搶答比賽' },
+            { value: 'SURVIVAL' as const, label: '逛三園' },
           ]}
-          value={mode}
-          onChange={pickMode}
+          value={game}
+          onChange={setGame}
         />
-        <Segmented
-          label="題數"
-          options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}
-          value={count}
-          onChange={setCount}
-        />
-        <Segmented
-          label="每題時間"
-          options={opts.allowedTimesMs[mode].map((ms) => ({ value: ms, label: secondsText(ms) }))}
-          value={timeMs}
-          onChange={setTimeMs}
-        />
-        <Segmented
-          label="人數上限"
-          options={seats.map((n) => ({ value: n, label: `${n}` }))}
-          value={maxPlayers}
-          onChange={setMaxPlayers}
-        />
-      </View>
-
-      <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
-        出題範圍
-      </SectionTitle>
-      <Body muted small>
-        可以選好幾科，題目會從這些主題混合出。
-      </Body>
-      <View style={styles.chips}>
-        {topics.data?.topics.map((t) => {
-          const on = topicIds.includes(t.topicId);
-          return (
-            <Chip
-              key={t.topicId}
-              label={t.name}
-              selected={on}
-              onPress={() =>
-                setTopicIds((ids) =>
-                  on ? ids.filter((x) => x !== t.topicId) : ids.length >= MAX_TOPICS ? ids : [...ids, t.topicId],
-                )
-              }
+      ) : null}
+      {survival && cs ? (
+        <>
+          <View style={styles.panel}>
+            <Segmented
+              label="勝負方式"
+              options={(['LAST_SURVIVOR', 'FIRST_OUT'] as const).map((o) => ({ value: o, label: outcomeLabel(o) }))}
+              value={outcome}
+              onChange={setOutcome}
             />
-          );
-        })}
-      </View>
-      {topics.error ? <Banner kind="error" text={errorText(topics.error)} /> : null}
+            <Body muted small>
+              {outcomeHint(outcome)}
+            </Body>
+            <Segmented
+              label="每回合時間"
+              options={cs.turnSecondsOptions.map((n) => ({ value: n, label: `${n} 秒` }))}
+              value={csTurn ?? cs.defaultTurnSeconds}
+              onChange={setTurnSeconds}
+            />
+            <Segmented
+              label="人數上限"
+              options={csSeats.map((n) => ({ value: n, label: `${n}` }))}
+              value={csSize}
+              onChange={setCsPlayers}
+            />
+          </View>
+          <SectionTitle>分類</SectionTitle>
+          <Body muted small>
+            大家輪流說出屬於這個分類的東西，說過的不能重複，時間到或放棄就出局。
+          </Body>
+          <View style={styles.chips}>
+            <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
+            {cs.categories.map((c) => (
+              <Chip key={c.id} label={c.nameZhTW} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
+            ))}
+          </View>
+          {cs.categories.length === 0 ? (
+            <Body muted small>
+              目前還沒有開放的分類，請稍後再試。
+            </Body>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <View style={styles.panel}>
+            <Segmented
+              label="作答方式（整局固定）"
+              options={[
+                { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
+                { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+              ]}
+              value={mode}
+              onChange={pickMode}
+            />
+            <Segmented
+              label="題數"
+              options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}
+              value={count}
+              onChange={setCount}
+            />
+            <Segmented
+              label="每題時間"
+              options={opts.allowedTimesMs[mode].map((ms) => ({ value: ms, label: secondsText(ms) }))}
+              value={timeMs}
+              onChange={setTimeMs}
+            />
+            <Segmented
+              label="人數上限"
+              options={seats.map((n) => ({ value: n, label: `${n}` }))}
+              value={maxPlayers}
+              onChange={setMaxPlayers}
+            />
+          </View>
+
+          <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
+            出題範圍
+          </SectionTitle>
+          <Body muted small>
+            可以選好幾科，題目會從這些主題混合出。
+          </Body>
+          <View style={styles.chips}>
+            {topics.data?.topics.map((t) => {
+              const on = topicIds.includes(t.topicId);
+              return (
+                <Chip
+                  key={t.topicId}
+                  label={t.name}
+                  selected={on}
+                  onPress={() =>
+                    setTopicIds((ids) =>
+                      on ? ids.filter((x) => x !== t.topicId) : ids.length >= MAX_TOPICS ? ids : [...ids, t.topicId],
+                    )
+                  }
+                />
+              );
+            })}
+          </View>
+          {topics.error ? <Banner kind="error" text={errorText(topics.error)} /> : null}
+        </>
+      )}
     </Screen>
   );
 }
