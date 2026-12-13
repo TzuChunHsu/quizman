@@ -110,3 +110,19 @@ jobs:
           docker run --rm -v "$PWD:/repo"
           ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
           scan --config /repo/osv-scanner.toml -L /repo/pnpm-lock.yaml -L /repo/apps/mobile/package-lock.json
+      - name: SBOM (CycloneDX 1.5 from both lockfiles)
+        run: |
+          python3 tools/sbom/sbom.py --summary | tee -a "$GITHUB_STEP_SUMMARY"
+          test -s sbom/quizman.cdx.json
+      # Report-only: the upstream Directus image carries findings we cannot patch here. Results go to the step summary
+      # and SECURITY_AUDIT.md; a failure of this step never blocks the merge.
+      - name: OSV-Scanner (CMS container image, report only)
+        continue-on-error: true
+        run: |
+          image=directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435014cd67bdaf3eabcff2a7
+          docker pull --quiet "$image"
+          docker save -o "$RUNNER_TEMP/cms-image.tar" "$image"
+          docker run --rm -v "$RUNNER_TEMP:/scan" \
+            ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
+            scan image --archive /scan/cms-image.tar --format markdown > "$RUNNER_TEMP/cms-image.md" || true
+          { echo '### CMS image scan (report only)'; head -c 60000 "$RUNNER_TEMP/cms-image.md"; } >> "$GITHUB_STEP_SUMMARY"

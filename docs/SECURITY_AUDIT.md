@@ -25,6 +25,7 @@ and a non-production store; `services/api/test/local-auth.test.ts` covers the re
 | Check                  | Command                                                                                                   | Result (observed)                                                                               |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Lockfiles              | OSV-Scanner (CI-pinned digest `sha256:a70ffffc…`) on `pnpm-lock.yaml` and `apps/mobile/package-lock.json` | 314 + 597 packages, **2 advisories filtered** by `osv-scanner.toml`, "No issues found", exit 0. |
+| SBOM                   | `python3 tools/sbom/sbom.py` (CI security job; writes `sbom/quizman.cdx.json`, not committed)             | CycloneDX 1.5: 314 workspace + 636 mobile components on 2026-12-13, every one with a SHA-512.   |
 | Expo version alignment | `npx expo install --check` (Codex run)                                                                    | Exit 1: Expo recommends `@types/react ~19.3.0`, `typescript ~6.0.3` (KI-DEV-01).                |
 
 Accepted advisories (time-boxed; the scanner stops filtering them on the expiry date and CI then fails):
@@ -46,6 +47,12 @@ Scanned by Codex with OSV-Scanner v2.7.1 (`reports/windows-local-verification.md
 | `postgres:16.6-alpine@sha256:1d04b9ba…` | 215 (9 Critical, 46 High) | game DB and CMS DB in local compose                 |
 | `directus/directus:12.7.0@sha256:f197…` | 13 (10 High)              | local CMS                                           |
 | GoTrue v2.199.0 (evaluated)             | 24 (1 Critical, 12 High)  | rejected; local Node password sessions used instead |
+
+Since 2026-12-13 the CI security job also scans the digest-pinned Directus image on every push, report only (the
+result is in the job's step summary and never blocks a merge). Note that production CMS now runs
+`docker.io/directus/directus:12.7.0` in a Cloudflare Container (`services/cms/wrangler.toml`) by tag, so the scanned
+digest and the deployed image can differ if the tag moves. Pinning the deployed image by digest is open under
+KI-SEC-01; it is not changed here because a failed image reference would stop the CMS deploy.
 
 These images are not deployable as-is (KI-SEC-01). Dependabot has opened updates to `postgres:18.6-alpine`; that is a
 major database version and needs a migration test before adoption. Hosted Supabase/Postgres in staging would replace
