@@ -1,0 +1,5 @@
+projection_horizon_months,first_day,next_month,player_daily_rows,player_days_with_rows,exact_monthly_started_players,exact_monthly_passed_players,started_player_days,started,passed,projected_topic_month_cells,question_daily_rows,question_days_with_rows,correction_rows,adjusted_answers,adjusted_correct,adjusted_answer_ms_sum,adjusted_answer_ms_n,projected_question_month_cells,projected_detailed_player_daily_rows,projected_detailed_question_daily_rows,projected_monthly_summary_rows
+1,2026-11-01,2026-12-01,31,30,2,2,31,31,31,2,30,30,1,59,59,35400,59,1,31,30,3
+6,2026-11-01,2026-12-01,31,30,2,2,31,31,31,2,30,30,1,59,59,35400,59,1,93,90,18
+12,2026-11-01,2026-12-01,31,30,2,2,31,31,31,2,30,30,1,59,59,35400,59,1,93,90,36
+24,2026-11-01,2026-12-01,31,30,2,2,31,31,31,2,30,30,1,59,59,35400,59,1,93,90,72
