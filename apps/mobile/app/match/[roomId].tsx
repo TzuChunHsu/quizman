@@ -4,6 +4,7 @@
  * correctness), fixed rules shown before the first question, final-question multiplier badge, emotes that the
  * player can mute per opponent.
  */
+import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -21,11 +22,26 @@ import { RoomCode, ScoreStrip, SeatChart, Standings } from '../../src/components
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
+import { SurvivalStage } from '../../src/components/survival';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, multiplierLabel, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { cue, resultMusic } from '../../src/lib/feedback';
+import {
+  categoryName,
+  cuesFor,
+  eventLine,
+  myRejection,
+  parseCatalog,
+  parseCsEvents,
+  parseCsView,
+  parseStandings,
+  settledText,
+  survivalLobbyLines,
+  type CsStanding,
+  type CsView,
+} from '../../src/lib/survival.logic';
 import type { PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
@@ -50,6 +66,10 @@ interface Lobby {
   kind: 'ROOM' | 'RANKED';
   phase: string;
   hostId: string | null;
+  settings?: {
+    mode?: string;
+    survival?: { categoryId: string; outcome: 'FIRST_OUT' | 'LAST_SURVIVOR'; turnSeconds: number };
+  };
   players: { userId: string; nickname: string; ready: boolean; connected: boolean; total: number }[];
 }
 interface RevealMsg {
@@ -58,6 +78,9 @@ interface RevealMsg {
   officialAnswer: string | null;
   results: { userId: string; correct: boolean; points: number; total: number; streak: number }[];
 }
+
+/** survival.maxAnswerChars default; the server re-checks the published value and refuses longer answers */
+const CS_MAX_ANSWER_CHARS = 32;
 
 /** ids must match config.emotes.defaultIds (server-validated) */
 const EMOTES: Record<string, string> = {
@@ -92,6 +115,17 @@ export default function MatchScreen() {
     standings: { userId: string; nickname: string; total: number; rank: number }[];
   } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // Category Survival (逛三園): the server's public view, my last judge refusal, a short event ticker, the result
+  const [cs, setCs] = useState<CsView | null>(null);
+  const [csNotice, setCsNotice] = useState<string | null>(null);
+  const [csTicker, setCsTicker] = useState<string[]>([]);
+  const [csEnd, setCsEnd] = useState<{ status: string; standings: CsStanding[] } | null>(null);
+  const csCatalog = useQuery({
+    queryKey: ['survival-categories'],
+    queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
+    enabled: !!cs || lobby?.settings?.mode === 'CATEGORY_SURVIVAL',
+    retry: false,
+  });
   const [emote, setEmote] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
   const muted = useMuted((s) => s.ids);
@@ -164,8 +198,10 @@ export default function MatchScreen() {
               myAnswer: { locked: boolean } | null;
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
+              survival?: unknown;
             };
             setLobby(snap);
+            setCs(parseCsView(snap.survival));
             if (snap.question) setQuestion(snap.question);
             setLocked(!!snap.myAnswer?.locked);
             setReveal(snap.reveal ?? null);
@@ -180,6 +216,7 @@ export default function MatchScreen() {
             resultMusic(false);
             cue('start');
             setErr(null);
+            if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
             const r = (p.rules ?? {}) as Partial<MatchRulesView>;
             setRules({
               questionCount: Number(p.questionCount ?? 10),
@@ -232,8 +269,28 @@ export default function MatchScreen() {
             break;
           }
           case 'MATCH_END':
-            setEnd(p as never);
+            if (p.mode === 'CATEGORY_SURVIVAL') {
+              resultMusic(true);
+              setCsEnd({ status: String(p.status ?? ''), standings: parseStandings(p.standings) });
+            } else setEnd(p as never);
             break;
+          case 'CS_UPDATE': {
+            const view = parseCsView(p.survival);
+            if (!view) break;
+            const events = parseCsEvents(p.events);
+            const l = live.current;
+            const meId = l.me?.userId;
+            setCs(view);
+            setErr(null);
+            for (const c of cuesFor(events, meId, !!l.settings.hideOthersEffects)) cue(c);
+            const rejected = myRejection(events, meId);
+            if (rejected) setCsNotice(rejected);
+            else if (events.some((e) => e.type === 'turn')) setCsNotice(null);
+            const name = (id: string) => l.lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';
+            const lines = events.map((e) => eventLine(e, meId, name)).filter((x): x is string => !!x);
+            if (lines.length) setCsTicker((t) => [...lines.reverse(), ...t].slice(0, 4));
+            break;
+          }
           case 'ROOM_CLOSED':
             setErr('房間已關閉');
             break;
@@ -295,6 +352,71 @@ export default function MatchScreen() {
     ) : status !== 'open' && status !== 'closed' ? (
       <Banner kind="warn" text={status === 'reconnecting' ? '重新連線中…作答不會遺失。' : '連線中…'} />
     ) : null;
+
+  const nickname = (id: string) => lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';
+  const csCategories = csCatalog.data?.categories ?? [];
+  const csLobbyCategories = csCategories;
+
+  if (csEnd) {
+    const mine = csEnd.standings.find((s) => s.userId === me?.userId);
+    const done = csEnd.status === 'COMPLETED';
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: '逛三園結果' }} />
+        <Certificate
+          heading={done ? `逛三園・${categoryName(cs, csCategories)}` : '這一局已取消'}
+          stamp={!done ? '不計' : mine?.won ? '存活' : mine?.rank ? `第 ${mine.rank} 名` : '觀戰'}
+          big={String(mine?.accepted ?? 0)}
+          unit="個答案"
+          outcome={!done || !mine ? 'neutral' : mine.won ? 'win' : 'neutral'}
+          stats={[
+            { label: '名次', value: mine?.rank ? `${mine.rank}` : '—' },
+            { label: '參賽', value: `${csEnd.standings.length} 人` },
+            { label: '答案總數', value: `${cs?.accepted.length ?? 0}` },
+          ]}
+          rewards={[]}
+          emptyRewards="逛三園是好友間的對決，這一局不發獎勵。"
+          note={done ? settledText(cs?.settledReason ?? null) || undefined : undefined}
+        >
+          <Standings
+            unit="個答案"
+            meId={me?.userId}
+            rows={csEnd.standings.map((s) => ({
+              userId: s.userId,
+              nickname: s.nickname || nickname(s.userId),
+              total: s.accepted,
+              rank: s.rank || csEnd.standings.length,
+            }))}
+          />
+          <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
+          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
+        </Certificate>
+      </Screen>
+    );
+  }
+
+  if (cs && cs.phase !== 'LOBBY')
+    return (
+      <Screen footer={<Button label="離開房間" kind="quiet" onPress={leave} />}>
+        <Stack.Screen options={{ title: '逛三園' }} />
+        {connection}
+        {err && <Banner kind="error" text={err} />}
+        <SurvivalStage
+          view={cs}
+          category={categoryName(cs, csCategories)}
+          meId={me?.userId}
+          nameOf={nickname}
+          notice={csNotice}
+          ticker={csTicker}
+          maxChars={CS_MAX_ANSWER_CHARS}
+          onSubmit={(text) => {
+            setCsNotice(null);
+            sock.current?.send('CS_SUBMIT', { text });
+          }}
+          onPass={() => sock.current?.send('CS_PASS', {})}
+        />
+      </Screen>
+    );
 
   if (end)
     return (
@@ -502,6 +624,14 @@ export default function MatchScreen() {
           right={<Text style={styles.vsName}>{lobby.players[1]?.nickname ?? '等待對手'}</Text>}
           caption="雙方連線後自動開始"
         />
+      )}
+      {lobby?.settings?.mode === 'CATEGORY_SURVIVAL' && lobby.settings.survival && (
+        <PaperSheet>
+          <Text style={styles.rulesTitle}>逛三園</Text>
+          {survivalLobbyLines(lobby.settings.survival, csLobbyCategories).map((l) => (
+            <Body key={l}>・{l}</Body>
+          ))}
+        </PaperSheet>
       )}
       {rules && (
         <PaperSheet>

@@ -1,0 +1,311 @@
+/**
+ * Category Survival (逛三園) client helpers. Everything here formats what the server sent (CS_UPDATE, SNAPSHOT.survival,
+ * MATCH_END); the client never judges answers, keeps the bank or decides who is out. Pure, so it is unit tested.
+ */
+
+export type CsOutcome = 'FIRST_OUT' | 'LAST_SURVIVOR';
+export type CsEliminationReason = 'TIMEOUT' | 'PASS' | 'LEFT';
+export type CsSettledReason = 'ELIMINATION' | 'LAST_SURVIVOR' | 'BANK_EXHAUSTED' | 'ANSWER_CAP';
+
+export interface CsPlayerView {
+  id: string;
+  alive: boolean;
+  eliminatedReason: CsEliminationReason | null;
+  eliminatedOrder: number | null;
+  accepted: number;
+}
+
+export interface CsPlacementView {
+  playerId: string;
+  rank: number;
+  won: boolean;
+  accepted: number;
+}
+
+/** publicCsView in packages/game-engine/src/category-survival.ts */
+export interface CsView {
+  phase: 'LOBBY' | 'CATEGORY_REVEAL' | 'TURN' | 'SETTLED' | 'CANCELLED';
+  settings: {
+    categoryId: string;
+    outcome: CsOutcome;
+    maxPlayers: number;
+    turnSeconds: number;
+    allowSpectators: boolean;
+  };
+  categoryId: string | null;
+  order: string[];
+  players: CsPlayerView[];
+  currentPlayerId: string | null;
+  turnDeadline: number | null;
+  revealUntil: number | null;
+  accepted: { playerId: string; canonical: string; tookMs: number }[];
+  finalDuel: boolean;
+  settledReason: CsSettledReason | null;
+  placements: CsPlacementView[] | null;
+}
+
+export type CsEventView =
+  | { type: 'category_reveal'; categoryId: string; revealUntil: number; order: string[] }
+  | { type: 'turn'; playerId: string; deadline: number; turnMs: number; finalDuel: boolean }
+  | { type: 'accepted'; playerId: string; canonical: string; tookMs: number }
+  | { type: 'rejected'; playerId: string; result: 'DUPLICATE' | 'INVALID'; reason?: string; canonical?: string }
+  | { type: 'eliminated'; playerId: string; reason: CsEliminationReason }
+  | { type: 'final_duel'; playerIds: [string, string] }
+  | { type: 'settled'; reason: CsSettledReason; placements: CsPlacementView[] }
+  | { type: 'cancelled' };
+
+/** One category as GET /v1/survival/categories lists it (no answers are ever sent). */
+export interface CsCategory {
+  id: string;
+  nameZhTW: string;
+  nameEn: string;
+  difficulty: string;
+  ageRating: string;
+  coverAssetId: string | null;
+  iconAssetId: string | null;
+  maxPlayers: number;
+}
+
+export interface CsCatalog {
+  enabled: boolean;
+  turnSecondsOptions: number[];
+  defaultTurnSeconds: number;
+  categories: CsCategory[];
+}
+
+/** MATCH_END standings for a survival room (survivalStandings in services/realtime/src/room-core.ts). */
+export interface CsStanding {
+  userId: string;
+  nickname: string;
+  rank: number;
+  won: boolean;
+  accepted: number;
+  eliminatedReason: CsEliminationReason | null;
+  abandoned: boolean;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/** Reads a server view defensively: anything malformed is dropped rather than half-rendered. */
+export function parseCsView(v: unknown): CsView | null {
+  if (!isObj(v) || typeof v.phase !== 'string' || !Array.isArray(v.order) || !Array.isArray(v.players)) return null;
+  if (!isObj(v.settings) || !Array.isArray(v.accepted)) return null;
+  return v as unknown as CsView;
+}
+
+export function parseCsEvents(v: unknown): CsEventView[] {
+  return Array.isArray(v) ? v.filter((e): e is CsEventView => isObj(e) && typeof e.type === 'string') : [];
+}
+
+/** Only the catalog's own enabled flag shows the mode; a missing or malformed catalog keeps it hidden. */
+export function parseCatalog(v: unknown): CsCatalog | null {
+  if (!isObj(v) || v.enabled !== true || !Array.isArray(v.categories) || !Array.isArray(v.turnSecondsOptions))
+    return null;
+  const options = v.turnSecondsOptions.filter((n): n is number => Number.isInteger(n) && (n as number) > 0);
+  if (!options.length) return null;
+  const categories = v.categories.filter(
+    (c): c is CsCategory => isObj(c) && typeof c.id === 'string' && typeof c.nameZhTW === 'string',
+  );
+  const def = Number(v.defaultTurnSeconds);
+  return {
+    enabled: true,
+    turnSecondsOptions: options,
+    defaultTurnSeconds: options.includes(def) ? def : options[0]!,
+    categories,
+  };
+}
+
+/** Seats to offer for a category: 2 up to the smallest of the room cap and the category's own cap. */
+export function survivalSeatSteps(roomMax: number, category?: Pick<CsCategory, 'maxPlayers'> | null): number[] {
+  const top = Math.max(2, Math.min(8, Math.floor(roomMax), Math.floor(category?.maxPlayers ?? 8)));
+  const out: number[] = [];
+  for (let n = 2; n <= top; n++) out.push(n);
+  return out;
+}
+
+export const outcomeLabel = (o: CsOutcome) => (o === 'FIRST_OUT' ? '最先出局者輸' : '最後存活者贏');
+export const outcomeHint = (o: CsOutcome) =>
+  o === 'FIRST_OUT' ? '第一位答不出來的人出局，這局就結束。' : '答不出來就出局，留到最後的人獲勝。';
+
+export const eliminationText: Record<CsEliminationReason, string> = {
+  TIMEOUT: '時間到',
+  PASS: '放棄',
+  LEFT: '離開',
+};
+
+export function categoryName(view: Pick<CsView, 'categoryId'> | null, categories: readonly CsCategory[]): string {
+  const id = view?.categoryId;
+  if (!id) return '分類揭曉中…';
+  return categories.find((c) => c.id === id)?.nameZhTW ?? id;
+}
+
+export const isMyTurn = (view: CsView | null, me: string | undefined) =>
+  !!view && !!me && view.phase === 'TURN' && view.currentPlayerId === me;
+
+/** Whole seconds left on the open turn, by the server's clock; never negative. */
+export function secondsLeft(view: CsView | null, serverNow: number): number | null {
+  if (!view?.turnDeadline || view.phase !== 'TURN') return null;
+  return Math.max(0, Math.ceil((view.turnDeadline - serverNow) / 1000));
+}
+
+/** Alive players in turn order, then the rest in elimination order (first out last on the board). */
+export function boardOrder(view: CsView): CsPlayerView[] {
+  const byId = new Map(view.players.map((p) => [p.id, p]));
+  const inOrder = view.order.map((id) => byId.get(id)).filter((p): p is CsPlayerView => !!p);
+  return [
+    ...inOrder.filter((p) => p.alive),
+    ...inOrder.filter((p) => !p.alive).sort((a, b) => (b.eliminatedOrder ?? 0) - (a.eliminatedOrder ?? 0)),
+  ];
+}
+
+export type CsCue =
+  | 'cs_category_reveal'
+  | 'cs_your_turn'
+  | 'cs_spotlight'
+  | 'cs_valid'
+  | 'cs_duplicate'
+  | 'cs_invalid'
+  | 'cs_eliminated'
+  | 'cs_final_duel'
+  | 'cs_survivor'
+  | 'cs_first_out';
+
+/**
+ * Sounds for one CS_UPDATE. Other players' rejected guesses make no sound (spec: rejected text stays private, and a
+ * stream of buzzers for someone else's turn is noise). One cue per kind per update.
+ */
+export function cuesFor(events: readonly CsEventView[], me: string | undefined, hideOthers = false): CsCue[] {
+  const out: CsCue[] = [];
+  const add = (c: CsCue) => {
+    if (!out.includes(c)) out.push(c);
+  };
+  for (const e of events) {
+    switch (e.type) {
+      case 'category_reveal':
+        add('cs_category_reveal');
+        break;
+      case 'turn':
+        if (e.playerId === me) add('cs_your_turn');
+        else if (!hideOthers) add('cs_spotlight');
+        break;
+      case 'accepted':
+        if (e.playerId === me || !hideOthers) add('cs_valid');
+        break;
+      case 'rejected':
+        if (e.playerId === me) add(e.result === 'DUPLICATE' ? 'cs_duplicate' : 'cs_invalid');
+        break;
+      case 'eliminated':
+        add('cs_eliminated');
+        break;
+      case 'final_duel':
+        add('cs_final_duel');
+        break;
+      case 'settled': {
+        const mine = e.placements.find((p) => p.playerId === me);
+        if (mine) add(mine.won ? 'cs_survivor' : 'cs_first_out');
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** The line shown to me after my own guess was refused by the judge. Never shows another player's guess. */
+export function myRejection(events: readonly CsEventView[], me: string | undefined): string | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.type === 'rejected' && e.playerId === me)
+      return e.result === 'DUPLICATE'
+        ? `「${e.canonical ?? '這個答案'}」已經有人說過了，再想一個。`
+        : '這個答案不在本分類裡，再想一個。';
+  }
+  return null;
+}
+
+/** A short line for the event ticker, from the viewer's side. */
+export function eventLine(e: CsEventView, me: string | undefined, name: (id: string) => string): string | null {
+  const who = (id: string) => (id === me ? '你' : name(id));
+  switch (e.type) {
+    case 'turn':
+      return e.playerId === me ? '輪到你了！' : `輪到 ${name(e.playerId)}`;
+    case 'accepted':
+      return `${who(e.playerId)}：${e.canonical} ✓`;
+    case 'eliminated':
+      return `${who(e.playerId)} 出局（${eliminationText[e.reason]}）`;
+    case 'final_duel':
+      return `最終對決：${who(e.playerIds[0])} vs ${who(e.playerIds[1])}`;
+    case 'cancelled':
+      return '這一局已取消';
+    default:
+      return null;
+  }
+}
+
+export function settledText(reason: CsSettledReason | null): string {
+  switch (reason) {
+    case 'BANK_EXHAUSTED':
+      return '本分類的答案都被說完了，存活的人一起獲勝。';
+    case 'ANSWER_CAP':
+      return '答案數到達上限，存活的人一起獲勝。';
+    case 'ELIMINATION':
+      return '有人出局，這一局結束。';
+    case 'LAST_SURVIVOR':
+      return '只剩一人存活，這一局結束。';
+    default:
+      return '';
+  }
+}
+
+export function parseStandings(v: unknown): CsStanding[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((s): s is Record<string, unknown> => isObj(s) && typeof s.userId === 'string')
+    .map(
+      (s): CsStanding => ({
+        userId: String(s.userId),
+        nickname: typeof s.nickname === 'string' ? s.nickname : '',
+        rank: Number.isInteger(s.rank) ? Number(s.rank) : 0,
+        won: s.won === true,
+        accepted: Number.isInteger(s.accepted) ? Number(s.accepted) : 0,
+        eliminatedReason:
+          s.eliminatedReason === 'TIMEOUT' || s.eliminatedReason === 'PASS' || s.eliminatedReason === 'LEFT'
+            ? s.eliminatedReason
+            : null,
+        abandoned: s.abandoned === true,
+      }),
+    )
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99));
+}
+
+/** Request body for POST /v1/rooms (CreateSurvivalRoomReqZ). */
+export function survivalRoomRequest(input: {
+  categoryId: string;
+  outcome: CsOutcome;
+  turnSeconds: number;
+  maxPlayers: number;
+}) {
+  return {
+    mode: 'CATEGORY_SURVIVAL' as const,
+    categoryId: input.categoryId,
+    outcome: input.outcome,
+    turnSeconds: input.turnSeconds,
+    maxPlayers: input.maxPlayers,
+  };
+}
+
+/** Rules card in the lobby of a survival room, from the room's own settings. */
+export function survivalLobbyLines(
+  s: { categoryId: string; outcome: CsOutcome; turnSeconds: number },
+  categories: readonly Pick<CsCategory, 'id' | 'nameZhTW'>[],
+): string[] {
+  const cat =
+    s.categoryId === 'random'
+      ? '開局時隨機揭曉'
+      : (categories.find((c) => c.id === s.categoryId)?.nameZhTW ?? s.categoryId);
+  return [
+    `分類：${cat}`,
+    `${outcomeLabel(s.outcome)}：${outcomeHint(s.outcome)}`,
+    `每回合 ${s.turnSeconds} 秒，說過的答案不能重複；答錯可以再試，時間到或放棄就出局。`,
+    '開局順序由伺服器隨機決定，剩兩人時進入最終對決。',
+  ];
+}
