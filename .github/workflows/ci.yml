@@ -125,4 +125,6 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP:/scan" \
             ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
             scan image --archive /scan/cms-image.tar --format markdown > "$RUNNER_TEMP/cms-image.md" || true
+          echo "CMS image scan report: $(wc -l < "$RUNNER_TEMP/cms-image.md") lines"
+          tail -n 5 "$RUNNER_TEMP/cms-image.md"
           { echo '### CMS image scan (report only)'; head -c 60000 "$RUNNER_TEMP/cms-image.md"; } >> "$GITHUB_STEP_SUMMARY"
