@@ -64,7 +64,7 @@ function remember(v: VariantContent) {
   const text = strings.reduce((size, value) => size + (value ? 32 + value.length * 2 : 0), 0);
   const variants = [...v.aliases, ...v.negatives].reduce((size, value) => size + 40 + value.length * 2, 0);
   const options = v.options.reduce((size, option) => size + 128 + 2 * (option.id.length + option.text.length), 0);
-  cache.set(v.variantId, v, 448 + text + variants + options);
+  cache.set(v.variantId, v, 1, 448 + text + variants + options);
 }
 
 interface Row {
