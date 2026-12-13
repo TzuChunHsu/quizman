@@ -41,3 +41,22 @@ Private R2 shards and PostgreSQL partitions remain conditional. The local study 
 A follow-up local run at 100,000 questions with one variant in each answer mode yielded 98,288 eligible rows per mode, above the 60,000-row admission limit. The legacy repeated read transferred about 8.05 MiB. The same bounded ring still returned 672 rows and 97.9 KiB. The sampling index occupied 34.84 MiB and the database occupied 164.28 MiB, including existing schema overhead. [Raw two-variant results](benchmarks/dbopt-v4-selection-two-variants-2026-12-13.jsonl)
 
 Both variants share a fact family, but the fixture has only one variant per answer mode and keeps the family in a single stratum. This supports the transfer finding, while the biased indexed experiment and same-mode cross-stratum acceptance gate stay as described above.
+
+## Local dense ordinal experiment
+
+Add `BENCH_ORDINALS=1` to the local command above. The benchmark builds a B-tree-addressable catalog on the disposable database. Each stratum has dense ordinal positions. Lazy Fisher–Yates draws from those positions uniformly without replacement. Every entry has probability `k / N` of inclusion for a fixed draw of `k` positions from `N` entries, independent of its UUID or neighboring keys. This corrects the marginal ring bias on the fixture, which has at most one variant per family in each answer mode.
+
+The initial draw is eight positions per required stratum. Strata whose eligible sample has insufficient capacity expand to 16 and then 32 positions. These are cumulative limits, up to 672 positions in three queries for the 21-stratum fixture. The capacity check compares each stratum with its maximum contribution to the difficulty and category quotas, or verifies that its entire population has been inspected. The existing selection engine runs only on certified typical samples. A concentrated recent-exposure case reached the expansion ceiling with uncertain capacity at 10,000 questions. That result calls for complete-path fallback and is excluded from bounded success. The catalog population counts were read outside the timed queries. SQL checks ranked eligibility, verification age, validity, exclusions and fresh revocations.
+
+| Questions | Typical response KiB¹ | Mean sample ms² | Catalog incl. index MiB | Build seconds² |
+| --------: | --------------------: | --------------: | ----------------------: | -------------: |
+|     5,000 |                  24.4 |            48.8 |                    0.98 |           0.06 |
+|    10,000 |                  24.6 |            46.4 |                    1.91 |           0.17 |
+|    50,000 |                  24.5 |            47.7 |                    9.40 |           0.46 |
+|   100,000 |                  24.1 |            52.3 |                   18.73 |           0.69 |
+|   500,000 |                  24.4 |            53.0 |                   93.46 |           4.14 |
+| 1,000,000 |                  24.4 |            47.4 |                  186.89 |           9.42 |
+
+¹ Maximum of one MC sample and one text sample at each size. All typical samples completed in one SQL round trip. A concentrated case sent up to about 88 KiB of SQL request data for exposure exclusions. ² Actual local PostgreSQL 17.12 observations on a shared executor with no simulated RTT. These times exclude catalog counting, game state, selected prompt loading and Worker overhead. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-ordinal-selection-local.jsonl)
+
+Deployment still depends on a family-aware ordinal design, topic membership selectivity and exact oldest-first exposure relaxation across all supported modes. Measure required catalog storage, WAL and build cost at each revision and test a complete fallback before adding a migration. The two indexed experiments run only on disposable PostgreSQL. Application selection remains on the existing path. Private shards and partitioning remain conditional on that evidence.
