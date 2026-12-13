@@ -14,8 +14,7 @@ never reported as PASS.
 
 ## Merge log (main)
 
-Every merge auto-deploys the API, CMS, realtime and invite Workers. Production database stays at migration 0026; no
-migration is applied to production by a merge, and features that need a later migration stay behind an off flag.
+Main runs CI and submits Worker builds through the configured Cloudflare pipeline. Promoted production versions follow the owner deployment policy. The hosted `quizman-staging` database reported migration 0026. SQL migration and feature activation follow the release checklist.
 
 | PR  | Merge   | Content                                                           | CI + Workers Builds                            |
 | --- | ------- | ----------------------------------------------------------------- | ---------------------------------------------- |

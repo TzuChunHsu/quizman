@@ -67,3 +67,5 @@ Category Survival retains the selected versioned bank in DO storage after the or
 - [PR #39](https://github.com/TzuChunHsu/quizman/pull/39) merged at `3d3229c618b90301ff97da9d896180e88c302313` with optional reusable question banks and the 0026 fallback.
 - [PR #40](https://github.com/TzuChunHsu/quizman/pull/40) merged at `b56518dcafba619909bc607a58e5d8410f559495` with private-media recovery verification.
 - [PR #41](https://github.com/TzuChunHsu/quizman/pull/41) merged at `7c0522f29c8427497c2763bf3f9cfef09db6938e` with the dense ordinal experiment and a current hosted inventory check.
+- [PR #42](https://github.com/TzuChunHsu/quizman/pull/42) merged at `f60f9eaba72e07adb97a49d188bf7aff0509a80f` with a restored-bank check and local backup wire measurements.
+- [PR #43](https://github.com/TzuChunHsu/quizman/pull/43) merged at `b98f103a591a066c74a86a5c4f6e696477449d4f` with a monthly analytics rehearsal and observed-cohort growth estimates.
