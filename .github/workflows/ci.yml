@@ -69,7 +69,9 @@ jobs:
       - name: Directus publish hook tests
         run: node --test infra/directus/extensions/ka-publish/src/*.test.js
       - name: Capacity model tables are current
-        run: python3 tools/capacity/model_q4.py --check
+        run: |
+          python3 tools/capacity/model_q4.py --check
+          python3 tools/capacity/model_v4.py --check
       - name: Draft shop rows match the art manifest
         run: python3 tools/art/shop_seed.py --check
 

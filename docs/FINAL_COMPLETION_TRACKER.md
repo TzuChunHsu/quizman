@@ -17,24 +17,26 @@ never reported as PASS.
 Every merge auto-deploys the API, CMS, realtime and invite Workers. Production database stays at migration 0026; no
 migration is applied to production by a merge, and features that need a later migration stay behind an off flag.
 
-| PR  | Merge   | Content                                                    | CI + Workers Builds                            |
-| --- | ------- | ---------------------------------------------------------- | ---------------------------------------------- |
-| #13 | 5d3e069 | Full-project integration (merged by the Owner)             | green                                          |
-| #14 | 696ee47 | Integration follow-up                                      | green                                          |
-| #17 | f29def1 | Category Survival bank format and engine                   | green                                          |
-| #20 | a257b83 | Friend-room shared entry, flag off                         | green                                          |
-| #21 | d00f55f | AI-draft question and category banks, one format           | green                                          |
-| #22 | 5454b91 | Launch art on main, category covers                        | green                                          |
-| #23 | c09ec59 | 2–8 players for every eligible survival bank               | green                                          |
-| #24 | a1bb280 | Entry quotes bound to rooms, original game audio           | green                                          |
-| #25 | 6324609 | Larger draft bank, art delivery check, benchmark fix       | green                                          |
-| #26 | 97b025d | Motion-aware feedback, accessible invites                  | green                                          |
-| #27 | 716dbf6 | Serialized room entry payments, room expiry                | green                                          |
-| #28 | 230e8b2 | Category Survival rooms, server side, flag off             | green (4 builds)                               |
-| #29 | 73ecd77 | Category Survival app screens                              | green (4 builds)                               |
-| #30 | 9294177 | 75 launch cosmetics as draft shop rows, 11-type shop tests | green (4 builds)                               |
-| #33 | 67f772c | Retention V3 behind migration 0038 and a default-off flag  | Deployment unverified in the V4 review         |
-| #32 | c4ae8f6 | SBOM and CMS image scanning                                | GitHub CI passed; Workers dashboard unverified |
+| PR  | Merge   | Content                                                           | CI + Workers Builds                            |
+| --- | ------- | ----------------------------------------------------------------- | ---------------------------------------------- |
+| #13 | 5d3e069 | Full-project integration (merged by the Owner)                    | green                                          |
+| #14 | 696ee47 | Integration follow-up                                             | green                                          |
+| #17 | f29def1 | Category Survival bank format and engine                          | green                                          |
+| #20 | a257b83 | Friend-room shared entry, flag off                                | green                                          |
+| #21 | d00f55f | AI-draft question and category banks, one format                  | green                                          |
+| #22 | 5454b91 | Launch art on main, category covers                               | green                                          |
+| #23 | c09ec59 | 2–8 players for every eligible survival bank                      | green                                          |
+| #24 | a1bb280 | Entry quotes bound to rooms, original game audio                  | green                                          |
+| #25 | 6324609 | Larger draft bank, art delivery check, benchmark fix              | green                                          |
+| #26 | 97b025d | Motion-aware feedback, accessible invites                         | green                                          |
+| #27 | 716dbf6 | Serialized room entry payments, room expiry                       | green                                          |
+| #28 | 230e8b2 | Category Survival rooms, server side, flag off                    | green (4 builds)                               |
+| #29 | 73ecd77 | Category Survival app screens                                     | green (4 builds)                               |
+| #30 | 9294177 | 75 launch cosmetics as draft shop rows, 11-type shop tests        | green (4 builds)                               |
+| #33 | 67f772c | Retention V3 behind migration 0038 and a default-off flag         | Deployment unverified in the V4 review         |
+| #32 | c4ae8f6 | SBOM and CMS image scanning                                       | GitHub CI passed; Workers dashboard unverified |
+| #34 | 578edf2 | V4 hosted inventory, media handling and health report             | CI passed; public health reachable             |
+| #35 | bd78411 | Batched release publishing and local indexed selection experiment | PR CI passed; live build check separate        |
 
 ## Final spec sections
 
@@ -54,7 +56,7 @@ migration is applied to production by a merge, and features that need a later mi
 | FS-13 | Retention V3 (Issue #15)                                   | [PR #33](https://github.com/TzuChunHsu/quizman/pull/33)                                                                       | Migration 0038 and flag gating                       | PARTIAL               | Verify game and CMS restoration, approve activation, and check scheduler evidence. Category Survival retention is tracked by KI-CS-03. |
 | FS-14 | Fix KI-REV-02/03/04, KI-EMU-04, KI-FAIR-01, KI-UX-01/02/03 | see rows below                                                                                                                | —                                                    | PARTIAL               | See "Spec §14 issues".                                                                                                                 |
 | FS-15 | Typed CMS forms                                            | `infra/directus` (`ka_config` JSON per group)                                                                                 | config check on save                                 | PARTIAL               | Typed per-key forms (KI-CMS-01).                                                                                                       |
-| FS-16 | Security, SBOM, public-repo exposure                       | `docs/SECURITY_AUDIT.md`, CI gitleaks + OSV                                                                                   | CI security job                                      | PARTIAL               | SBOM not generated; image scan not in CI; repo public (KI-SEC-03); private bank source (KI-CS-05).                                     |
+| FS-16 | Security, SBOM, public-repo exposure                       | `docs/SECURITY_AUDIT.md`, CI gitleaks, OSV and SBOM                                                                           | CI security job on #32 and #34                       | PARTIAL               | Public repo (KI-SEC-03), private bank source (KI-CS-05), upstream image findings.                                                      |
 | FS-17 | Maestro / native QA                                        | `docs/DEVICE_TEST_PLAN.md`                                                                                                    | plan only                                            | NOT IMPLEMENTED       | Maestro flows can be written; running them needs a device or emulator.                                                                 |
 | FS-18 | Store prep, never submit                                   | `docs/STORE_LAUNCH_PREP.md`                                                                                                   | docs                                                 | OWNER ACTION REQUIRED | Accounts, legal texts, IDs.                                                                                                            |
 | FS-19 | Maintained docs list                                       | this file, SCREEN_INVENTORY, GAME_ART_CATALOG, AUDIO_ASSET_CATALOG, ASSET_RIGHTS, QUESTION_BANK_STATUS, OWNER_FINAL_CHECKLIST | —                                                    | PARTIAL               | Still to write: UI_VISUAL_QA_REPORT, MOTION_AND_FEEDBACK_SPEC; refresh FINAL_PROJECT_AUDIT.                                            |
@@ -78,14 +80,14 @@ migration is applied to production by a merge, and features that need a later mi
 
 Counts from [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md) on 2026-12-13 (169 non-PASS rows).
 
-| Unblocked by                       | Examples                                                                                                                                                                                                                                      | Who              |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Staging environment run            | T01-03/04/07, NEW-MAIL-01, NEW-ANALYTICS-01/06/07, Q4-04-01..07, T05-01, T04-03                                                                                                                                                               | Owner            |
-| Native device or emulator run      | T01-02, T03-02/03/04/08, NEW-TOPIC-05/06, Q4-07-01..04, Q4-11-02/03, T01-V14-01                                                                                                                                                               | Owner device     |
-| Owner decision or sign-off         | T00-02/05/10, ADR 0014, ADR 0025, NEW-MAIL-02/03, NEW-ANALYTICS-02..04, economy approvals                                                                                                                                                     | Owner            |
-| Accounts, money, legal             | T07-01/06, Q4-09-01, Q4-10-01, Q4-12-01, Q4-15-01, stores                                                                                                                                                                                     | Owner            |
-| Reviewed content                   | KI-QB-02, T08-07, T08-V13-02, KI-CS-01                                                                                                                                                                                                        | Editors          |
-| Engineering this task can still do | SBOM (T01-V13-01), image scan in CI (T01-V13-02), typed CMS forms (KI-CMS-01, T02A-08), 22 unread config keys (T06-11), 9-star badge (KI-UX-02), Retention V3 behind a flag, Maestro flows, rank-up and personal-best moments, low-power mode | Integration task |
+| Unblocked by                       | Examples                                                                                                                                                                                                                                            | Who              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Staging environment run            | T01-03/04/07, NEW-MAIL-01, NEW-ANALYTICS-01/06/07, Q4-04-01..07, T05-01, T04-03                                                                                                                                                                     | Owner            |
+| Native device or emulator run      | T01-02, T03-02/03/04/08, NEW-TOPIC-05/06, Q4-07-01..04, Q4-11-02/03, T01-V14-01                                                                                                                                                                     | Owner device     |
+| Owner decision or sign-off         | T00-02/05/10, ADR 0014, ADR 0025, NEW-MAIL-02/03, NEW-ANALYTICS-02..04, economy approvals                                                                                                                                                           | Owner            |
+| Accounts, money, legal             | T07-01/06, Q4-09-01, Q4-10-01, Q4-12-01, Q4-15-01, stores                                                                                                                                                                                           | Owner            |
+| Reviewed content                   | KI-QB-02, T08-07, T08-V13-02, KI-CS-01                                                                                                                                                                                                              | Editors          |
+| Engineering this task can still do | SBOM (T01-V13-01), image scan in CI (T01-V13-02), typed CMS forms (KI-CMS-01, T02A-08), 22 unread config keys (T06-11), 9-star badge (KI-UX-02), hosted Retention V3 verification, Maestro flows, rank-up and personal-best moments, low-power mode | Integration task |
 
 The last row is the work queue for this task.
 

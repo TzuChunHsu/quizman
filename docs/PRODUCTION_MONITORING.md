@@ -86,3 +86,9 @@ Workers Logs 從 2026-12-01 起依 Observability 價格計費，取樣率要先�
 3. Supabase 流出流量與方案額度（每日完整備份也算在內，見 `CAPACITY_AND_COST_MODEL.md` §7）。
 4. 前十大的表與死列。
 5. Workers 與 DO 用量對照方案內含量。
+
+## V4 quota snapshot
+
+Use `python3 tools/db-inventory/usage_report.py SNAPSHOT.json` with provider usage and matching quota time windows. For example, a snapshot can contain `{"backup_age_hours":{"usage":32,"limit":36,"period":"hours since last verified backup"}}`. The tool reports warning at 70%, high at 85%, stale backup at the 36-hour threshold when supplied, and explicitly marks missing metrics unmeasured. Supply logical database and physical disk metrics separately. For media errors, growth or backlog, use an agreed operational ceiling in place of a provider quota. Cloudflare account snapshots include shared subscriptions; read the account charts without using other projects as test targets.
+
+This manual evaluator creates no database writes. Existing provider dashboards or a read-only export can feed it. Live usage, automatic delivery and operator escalation still require the permitted account or integration.

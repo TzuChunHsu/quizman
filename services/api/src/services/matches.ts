@@ -734,8 +734,19 @@ export async function createMatchPlan(
     textLimits: { maxScalars: config.text.maxScalars, maxBytes: config.text.maxBytes },
     questions,
   };
-  await sql.begin(async (tx) => {
-    await tx`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan) VALUES (${p.matchId}, ${p.kind}, ${p.answerMode}, ${releaseId}, ${tx.json(stored as never)}) ON CONFLICT DO NOTHING`;
+  const concurrentPlan = await sql.begin(async (tx) => {
+    const [inserted] = await tx<{ match_id: string }[]>`
+      INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan)
+      VALUES (${p.matchId}, ${p.kind}, ${p.answerMode}, ${releaseId}, ${tx.json(stored as never)})
+      ON CONFLICT (match_id) DO NOTHING
+      RETURNING match_id`;
+    if (!inserted) {
+      // The competing transaction has committed. Use its persisted choices and do not record this attempt's exposures.
+      const [winner] = await tx<{ plan: unknown }[]>`
+        SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
+      if (!winner) throw new ApiError('CONFLICT', 'match plan expired during creation');
+      return winner;
+    }
     // one multi-row INSERT for every player × question (it was one statement each: 12 players × 15 questions = 180)
     const exposures = p.userIds.flatMap((u) =>
       planned.map((q, idx) => ({
@@ -759,9 +770,7 @@ export async function createMatchPlan(
         'answer_mode',
         'difficulty',
       )} ON CONFLICT DO NOTHING`;
+    return null;
   });
-  // a concurrent call for the same match may have stored its plan first: the room always gets the stored one
-  const [row] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
-  if (JSON.stringify(row!.plan) === JSON.stringify(stored)) return plan;
-  return expandMatchPlan(sql, deps, active, row!.plan);
+  return concurrentPlan ? expandMatchPlan(sql, deps, active, concurrentPlan.plan) : plan;
 }

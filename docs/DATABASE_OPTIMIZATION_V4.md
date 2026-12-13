@@ -25,23 +25,36 @@ The baseline is `c4ae8f62bcef4d598df7c5e70a02e9409a4a4c3e`. Retention V3 is alre
 | DBOPT-02 | Partial     | [Local indexed prototype](QUESTION_BANK_SCALABILITY.md) reduced wire bytes; finite-window bias blocks replacing the existing planner.                                  |
 | DBOPT-03 | Conditional | Measure DBOPT-02 before deciding on private shards.                                                                                                                    |
 | DBOPT-04 | Partial     | [Publish batches](CONTENT_RELEASE_DEDUPLICATION.md) passed identity and schema 0026 tests; reusable bank membership remains planned.                                   |
-| DBOPT-05 | Open        | Dependency report, backup-aware object quarantine and owner policy.                                                                                                    |
+| DBOPT-05 | Partial     | Read-only retention and dependency report. Backup-aware inventory, object quarantine, full incident coverage and owner policy remain open.                             |
 | DBOPT-06 | Partial     | At upload, source pixel/side budget and derivative-size review notes. R2 dedup uses metadata reads and conditional writes.                                             |
 | DBOPT-07 | Partial     | Signed route checks one signature and expiry before storage. Private cache freshness is limited by the signature; public CDN remains pending.                          |
 | DBOPT-08 | Partial     | Restricted question images use current signed URLs and skip native image caching. Topic image cache remains native-managed.                                            |
-| DBOPT-09 | Open        | Count SQL writes across all modes and validate replay before compacting.                                                                                               |
+| DBOPT-09 | Partial     | Keep multiplayer exposure writes with the committed plan and eliminate one post-insert plan read. Full write census still pending.                                     |
 | DBOPT-10 | Partial     | #33 code is already merged. Backup, restore, activation and scheduler gates remain.                                                                                    |
-| DBOPT-11 | Open        | Preserve existing analytics definitions and design tiered retention.                                                                                                   |
+| DBOPT-11 | Partial     | [Tiered design and cardinality report](ANALYTICS_RETENTION_DESIGN.md). Historical distinct behavior and any destructive policy remain owner-gated.                     |
 | DBOPT-12 | Open        | Preserve financial lots, audit links and idempotency.                                                                                                                  |
 | DBOPT-13 | Open        | Compare actual plans and quantify index write costs.                                                                                                                   |
-| DBOPT-14 | Open        | Keep authorization, revocation and wallet operations on fresh reads.                                                                                                   |
-| DBOPT-15 | Open        | Keep full Windows backup while measuring origin transfer and restore coverage.                                                                                         |
-| DBOPT-16 | Open        | Verify deployed Directus retention and projection cleanup before any new expiration.                                                                                   |
+| DBOPT-14 | Partial     | [Cache audit](CACHE_STRATEGY.md). Byte-weighted Worker eviction and concurrent-fill design still need runtime validation.                                              |
+| DBOPT-15 | Partial     | [Local restore evidence](DISASTER_RECOVERY.md). Origin egress and Windows/hosted recovery are unverified.                                                              |
+| DBOPT-16 | Partial     | Proposed import and report windows have read-only counts. Verify deployed retention, effective license and projection cleanup.                                         |
 | DBOPT-17 | Partial     | Added reusable read-only PostgreSQL storage, WAL, transaction and replication report.                                                                                  |
 | DBOPT-18 | Conditional | Consider after growth and query evidence.                                                                                                                              |
 | DBOPT-19 | Partial     | [Six-size local matrix](QUESTION_BANK_SCALABILITY.md) and [publication benchmark](CONTENT_RELEASE_DEDUPLICATION.md); media, backup scale, load and mobile remain open. |
-| DBOPT-20 | Partial     | [Capacity model](CAPACITY_AND_COST_MODEL.md) remains existing baseline; see updated provider inputs there.                                                             |
-| DBOPT-21 | Open        | Quota percentages and thresholds; provider metrics unavailable here.                                                                                                   |
+| DBOPT-20 | Modeled     | [60 scenario projections](CAPACITY_AND_COST_MODEL.md) using official pricing and labeled assumptions. Shared account usage remains unmeasured.                         |
+| DBOPT-21 | Partial     | [Manual quota evaluator](PRODUCTION_MONITORING.md), warnings at 70% and high-risk at 85%; automated provider feeds remain open.                                        |
 | DBOPT-22 | Partial     | This ledger links evidence and leaves gates explicit.                                                                                                                  |
 
 Revert the increment through a forward Git revert/PR if needed. It adds no schema, Cloudflare bindings, secrets, scheduled workload or paid services. Hosted verification used select-only metadata on the two QuizMan databases. Evidence is local or hosted as labeled. No production load test, content retirement, policy activation or data deletion was performed.
+
+## Write amplification and increment references
+
+A fresh match persists one plan row plus one exposure row per participant and planned question. Those exposures are inserted as a single SQL statement. A racing callback could previously lose the plan insert yet still write exposures for its proposed participant list. The insert now returns whether it committed its own plan, so only that transaction writes its exposures. The new integration test holds both transactions at the insert and reproduces 10 exposure rows when only 5 belong to the committed request. After the fix it retains 5 rows, matching the questions in both callback responses. A successful creator also returns its in-memory plan after the commit, skipping the former PostgreSQL JSON reread. This does not change plan replay, settlement inputs or wallet state. Rollback is a forward code revert and does not require a schema migration.
+
+Category Survival retains the selected versioned bank in DO storage after the original server pin. Its turn matcher uses canonical IDs and the pinned dictionary. The live WebSocket answer handler does not call PostgreSQL for every turn. That implementation and the existing optimized solo write paths were preserved. Room state transitions and outboxes remain committed before broadcasting. A per-mode count of WAL/rows and DO storage during reconnect, timeout and settlement remains open.
+
+- [PR #34](https://github.com/TzuChunHsu/quizman/pull/34) merged at `578edf2a5e25bcd2586279838a63d725b06591a0` with hosted storage diagnostics and media changes.
+- [PR #35](https://github.com/TzuChunHsu/quizman/pull/35) merged at `bd7841120f2388b39c6fce8f8338c2ad2e4895d5` with publication batching and local question scale benchmarks.
+
+### Economy storage boundary
+
+`credits.ts` projects regeneration on an account read and materializes it under a row lock only when needed for an operation. Ledger rows preserve policy version, component, source and transaction grouping. Lots retain the ordering and source amounts required to unwind mixed free/paid spends; settlement and refund dedupe depend on durable source identity. PostgreSQL TOAST or a small immutable receipt reference can reduce duplicated receipt payloads only if old replay responses, audit-linked amounts and unique constraints remain verifiable. Item reuse across backfill and expiry must remain idempotent. No financial retention, wallet, store, settlement or lot compaction is included. Measure receipt byte distributions and distinguish financial from ordinary activity dedupe before further changes.

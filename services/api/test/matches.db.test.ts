@@ -413,3 +413,63 @@ describe('room code guessing from one network (B11)', () => {
     expect((await guess('203.0.113.7')).body.error?.code).not.toBe('RATE_LIMITED');
   });
 });
+
+it('saves exposures only for the committed plan when two room requests race', async () => {
+  const matchId = uid();
+  const players = [uid(), uid()];
+  const planRequest = (userId: string) =>
+    signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      { matchId, kind: 'ROOM', answerMode: 'MULTIPLE_CHOICE', userIds: [userId], difficulty: 'EASY', questionCount: 5 },
+      SECRETS.serviceSigning,
+    );
+  const gate = 84654;
+  await h.admin.unsafe(`
+    CREATE FUNCTION game.test_hold_match_plan_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      PERFORM pg_advisory_xact_lock(${gate});
+      RETURN NEW;
+    END;
+    $$;
+    CREATE TRIGGER test_hold_match_plan_insert BEFORE INSERT ON game.match_plans
+      FOR EACH ROW EXECUTE FUNCTION game.test_hold_match_plan_insert();
+  `);
+  const requests: ReturnType<typeof planRequest>[] = [];
+  try {
+    await h.admin.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(${gate}::int8)`;
+      requests.push(...players.map(planRequest));
+      // Both requests must miss the first read and arrive at insertion before either can commit.
+      await expect
+        .poll(
+          async () => {
+            const [row] = await h.admin<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_locks
+            WHERE locktype = 'advisory' AND objid = ${gate}::oid AND NOT granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+            return row!.waiting;
+          },
+          { timeout: 5_000 },
+        )
+        .toBe(2);
+    });
+    const [a, b] = await Promise.all(requests);
+    expect([a!.status, b!.status]).toEqual([201, 201]);
+    expect(a!.body.data).toEqual(b!.body.data);
+    const rows = await h.admin<{ user_id: string; question_id: string }[]>`
+      SELECT user_id, question_id FROM game.question_exposures
+      WHERE context_id = ${matchId} ORDER BY question_index`;
+    expect(rows).toHaveLength(5);
+    expect(new Set(rows.map((row) => row.user_id)).size).toBe(1);
+    const plan = a!.body.data as { questions: { public: { questionId: string } }[] };
+    expect(rows.map((row) => row.question_id)).toEqual(plan.questions.map((q) => q.public.questionId));
+  } finally {
+    await Promise.allSettled(requests);
+    await h.admin.unsafe(`
+      DROP TRIGGER test_hold_match_plan_insert ON game.match_plans;
+      DROP FUNCTION game.test_hold_match_plan_insert();
+    `);
+  }
+});

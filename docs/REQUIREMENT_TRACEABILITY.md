@@ -351,3 +351,7 @@ that the project is complete.
 | Q4-18-01 | P1  | Docs updated                                                                                                          | PASS                  | Retention, backup, capacity, security, store, ADR 0025, known issues                                                       |
 | Q4-19-01 | P0  | `FINAL_PROJECT_AUDIT.md` and `OWNER_FINAL_CHECKLIST.md`                                                               | PASS                  | Both in `docs/`                                                                                                            |
 | Q4-20-01 | P1  | Work persisted, no stop between phases                                                                                | PASS                  | Commits on the branch, progress in `INTEGRATION_PROGRESS.md`                                                               |
+
+## Database optimization V4
+
+[DBOPT-01 through DBOPT-22](DATABASE_OPTIMIZATION_V4.md) track the database and infrastructure extension. They reference local test evidence, actual hosted metadata, simulated or estimated workloads, and outstanding acceptance independently of the v1.5 requirement statuses above.

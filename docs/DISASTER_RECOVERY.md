@@ -190,3 +190,13 @@ CMS 容器的磁碟不保存任何東西：資料在 Postgres，檔案與擴充�
 2. 關掉分頁等 6 分鐘以上（超過 5 分鐘閒置會休眠）。Worker 日誌應出現 `cms_container_stopped`。
 3. 重新開啟 CMS：草稿還在；`ka_cms_access_reports` 沒有新的一列（代表沒有任何權限需要變更）；日誌有 `cms_extension_synced` 且 `written` 為 0。
 4. 開發端之後更新 Directus 版本或權限版本時，重複第 3 步，報告會列出套用的版本。
+
+## V4 backup egress and restore evidence
+
+The approved Windows full-dump workflow and the 14 daily, 8 weekly and 6 monthly retention schedule are still the operational design. Encryption, archive verification, failure alerts and the 36-hour stale threshold are unchanged. Local PostgreSQL 17.12 regression runs restored the game and CMS fixtures from encrypted backups, checked schema and table counts, and verified accounts, ledger/wallet state, active content and editorial records. Local tests use loopback TCP in this development environment. Hosted authorization, R2 media restoration and Windows scheduling remain separate acceptance requirements.
+
+Measure daily database egress from Supabase's organization usage with game and CMS by origin, including shared pooler traffic if used. Take a before/after sample around a full backup run with its UTC timestamps and other traffic accounted for. The encrypted R2 archive size is a separate storage measure. The capacity model's backup egress is an estimate.
+
+A future immutable baseline may retain verified bank, private media and reproducible release artifacts with every daily mutable database snapshot. A full restore must prove update/delete consistency, auth, app state and active-release ordering. Timestamp-filtered exports alone cannot reconstruct deletions or cross-table dependencies. Keep full dumps until an isolated drill restores both databases, validates every referenced media checksum, and reconciles ledger/wallet/entitlement and unsettled records.
+
+With a successful daily schedule the nominal snapshot RPO is up to approximately 24 hours, plus any execution delay. It can be longer when the PC is offline or a job fails. The 36-hour alert detects a late backup but does not bound data loss. Planned RTO remains unverified for hosted data and depends on archive size, replay and media availability. No hosted PITR or automatic activation was requested by this increment.
