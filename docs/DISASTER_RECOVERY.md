@@ -211,3 +211,14 @@ node tools/backup/verify-media.mjs --target cms --derivatives /private-copy/game
 ```
 
 The tool streams the restored database's references and verifies file length and SHA-256 for derivatives. Directus originals and report files use file length because their restored file rows have no reference checksum. Keep the object backup's own SHA-256 inventory for full original-file integrity evidence. An invalid, missing or mismatched file produces a failing exit code. Reconnect the restored Worker and CMS to the corresponding private media copies during the restore drill and keep service validation and restore time with the drill record. The utility reads files and database metadata only.
+
+### Local database wire measurement
+
+Run `BENCH_BACKUP_TARGET=game BENCH_BACKUP_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54337/ka_test_backup_restore pnpm --filter @ka/api exec node --import tsx bench/backup-egress.ts` after the local backup/restore integration test, leaving its disposable game source cluster running. Set `BENCH_BACKUP_TARGET=cms` and use the URL of a separate disposable Directus fixture for the CMS run. Provide `PG_BIN` for the PostgreSQL client tools. The benchmark uses the same source snapshot checks and compressed `pg_dump` workflow as the backup runner.
+
+| Local sample               | Bytes from PostgreSQL | Compressed archive bytes |
+| -------------------------- | --------------------: | -----------------------: |
+| Game restore fixture       |             1,662,026 |                  486,092 |
+| 5,010 synthetic CMS drafts |             1,232,094 |                  219,202 |
+
+These PostgreSQL 17.12 loopback measurements include the snapshot checks and wire protocol. They exclude TLS overhead, destination restore, encryption and R2 transfer. Actual billed origin egress still requires the provider's usage data around a full Windows run. The local encrypted game restore also verified an active release that reuses another release's bank, with equivalent candidate results after restoration. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-backup-wire-local.jsonl)

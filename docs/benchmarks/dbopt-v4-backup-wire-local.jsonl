@@ -1,0 +1,2 @@
+{"target":"game","serverVersion":"17.12 (Debian 17.12-0+deb13u1)","tables":109,"originResponseBytes":1662026,"originRequestBytes":54761,"databaseRoundTrips":344,"connections":2,"compressedArchiveBytes":486092,"elapsedMs":1070.109148}
+{"target":"cms","serverVersion":"17.12 (Debian 17.12-0+deb13u1)","tables":1,"originResponseBytes":1232094,"originRequestBytes":16805,"databaseRoundTrips":80,"connections":2,"compressedArchiveBytes":219202,"elapsedMs":545.255837}
