@@ -29,8 +29,19 @@ const effects = {
   defeat: require('../../assets/audio/defeat.m4a'),
   draw: require('../../assets/audio/draw.m4a'),
   combo: require('../../assets/audio/combo_up.m4a'),
+  // Category Survival (逛三園); names match the asset ids, so the soundAssetIds allowlist applies as-is
+  cs_category_reveal: require('../../assets/audio/cs_category_reveal.m4a'),
+  cs_your_turn: require('../../assets/audio/cs_your_turn.m4a'),
+  cs_spotlight: require('../../assets/audio/cs_spotlight.m4a'),
+  cs_valid: require('../../assets/audio/cs_valid.m4a'),
+  cs_duplicate: require('../../assets/audio/cs_duplicate.m4a'),
+  cs_invalid: require('../../assets/audio/cs_invalid.m4a'),
+  cs_eliminated: require('../../assets/audio/cs_eliminated.m4a'),
+  cs_final_duel: require('../../assets/audio/cs_final_duel.m4a'),
+  cs_survivor: require('../../assets/audio/cs_survivor.m4a'),
+  cs_first_out: require('../../assets/audio/cs_first_out.m4a'),
 };
-type Cue = keyof typeof effects;
+export type Cue = keyof typeof effects;
 const players = new Map<Cue, AudioPlayer>();
 function player(c: Cue) {
   let p = players.get(c);
@@ -126,11 +137,14 @@ export function cue(c: Cue) {
   } catch {
     /* ignore */
   }
-  if (ch.haptic && ['correct', 'wrong', 'fever', 'lock'].includes(c)) {
+  if (
+    ch.haptic &&
+    ['correct', 'wrong', 'fever', 'lock', 'cs_your_turn', 'cs_valid', 'cs_invalid', 'cs_duplicate'].includes(c)
+  ) {
     const h =
-      c === 'correct' || c === 'fever'
+      c === 'correct' || c === 'fever' || c === 'cs_valid'
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        : c === 'wrong'
+        : c === 'wrong' || c === 'cs_invalid' || c === 'cs_duplicate'
           ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
           : Haptics.selectionAsync();
     h.catch(() => undefined);

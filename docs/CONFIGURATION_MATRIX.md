@@ -45,13 +45,13 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `classic.maxQuestions` | `300` | integer 5…500 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.maxSessionMs` | `14400000` | integer 600000…28800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
 | `classic.idleTimeoutMs` | `600000` | integer 60000…1800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
-| `classic.revive.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server: category-bank.ts, classic.ts, admin.ts, config-provider.ts +3 | READ |
+| `classic.revive.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, config-provider.ts +4 | READ |
 | `classic.revive.maxUses` | `2` | integer 0…2 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.revive.prices` | `[30,60]` | array len 0…2 of integer 1…10000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.revive.restoredLives` | `2` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.livesByUse` | `[2,3]` | array len 0…2 of integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.revive.keepStreak` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
-| `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server: category-bank.ts, classic.ts, admin.ts, config-provider.ts +3 | READ |
+| `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, config-provider.ts +4 | READ |
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
@@ -103,7 +103,7 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `pvp.validAnswerRatioPct` | `60` | integer 0…100 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `pvp.rematchRewardLimit` | `2` | integer 0…20 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `room.minPlayers` | `2` | number | ka_config#room | GameOps | rooms created after activation | server: category-survival.ts, category-banks.ts, matches.ts, room-core.ts | READ |
-| `room.maxPlayers` | `12` | integer 2…12 | ka_config#room | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +3 | READ |
+| `room.maxPlayers` | `12` | integer 2…12 | ka_config#room | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +4 | READ |
 | `room.allowedQuestionCounts` | `[10,15,20,30]` | array len 1…∞ of  | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
 | `room.allowedTimesMs.MULTIPLE_CHOICE` | `[10000,15000,20000,30000]` | array len 1…∞ of  | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
 | `room.allowedTimesMs.TEXT_ENTRY` | `[20000,25000,30000,40000]` | array len 1…∞ of  | ka_config#room | GameOps | rooms created after activation | server+app: matches.ts, room.tsx, remote-config.logic.ts | READ |
@@ -118,7 +118,7 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `room.revealMs` | `3000` | integer 1000…10000 | ka_config#room | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `room.comboClimaxDefault` | `true` | boolean | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
 | `room.textSpeedEnabledDefault` | `true` | boolean | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
-| `room.pressure.enabled` | `false` | boolean | ka_config#room | GameOps | rooms created after activation | server: category-bank.ts, classic.ts, admin.ts, config-provider.ts +3 | READ |
+| `room.pressure.enabled` | `false` | boolean | ka_config#room | GameOps | rooms created after activation | server+app: category-bank.ts, classic.ts, admin.ts, config-provider.ts +4 | READ |
 | `room.pressure.minElapsedMs` | `12000` | integer 5000…30000 | ka_config#room | GameOps | rooms created after activation | server: room-core.ts | READ |
 | `room.pressure.remainingMs` | `8000` | integer 3000…20000 | ka_config#room | GameOps | rooms created after activation | server+app: room-core.ts, [runId].tsx, QuestionView.tsx | READ |
 | `room.inviteTtlMs` | `3600000` | integer 60000…86400000 | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
@@ -147,7 +147,7 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +17 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +18 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -174,7 +174,7 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `rewards.rankedDailyCap` | `600` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.friendMatch` | `10` | integer 0…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.friendDailyCap` | `50` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
-| `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: category-bank.ts, classic.ts, admin.ts, config-provider.ts +3 | READ |
+| `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, config-provider.ts +4 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: clawback.ts, credits.ts, rewards.ts | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, liveops.tsx | READ |
@@ -263,7 +263,7 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `flags.weeklySupply` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, index.tsx, liveops.tsx | READ |
 | `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, solo.ts, index.tsx, [runId].tsx +2 | READ |
 | `flags.roomSharedEntry` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
-| `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, matches.ts, room-core.ts | READ |
+| `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: category-banks.ts, matches.ts, room-core.ts, room.tsx | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | — | NOT READ (KI-CFG-11) |
 | `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
 | `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
@@ -293,11 +293,11 @@ Summary: 287 keys in 25 groups; 273 statically read; 14 not read (known gaps). S
 | `copy.feedback.achievement` | `["解鎖新成就","又多一個勳章","收藏又多一個"]` | array len 1…40 of string chars 1…24 /^[^<>\n\r\t]+$/ | ka_config#copy | Content | next /v1/config fetch (app start) | app: feedback-copy.logic.ts | READ |
 | `ops.projectionIntervalS` | `60` | integer 30…600 | ka_config#ops | Ops | next request after activation | server: internal.ts | READ |
 | `ops.projectionBatchSize` | `500` | integer 100…1000 | ka_config#ops | Ops | next request after activation | server: internal.ts | READ |
-| `survival.turnSecondsOptions` | `[10,15,20,30]` | array len 1…∞ of  | ka_config#survival | GameOps | rooms created after activation | server: category-banks.ts, matches.ts | READ |
-| `survival.defaultTurnSeconds` | `15` |  | ka_config#survival | GameOps | rooms created after activation | server: category-banks.ts, matches.ts | READ |
-| `survival.maxPlayers` | `8` | integer 2…8 | ka_config#survival | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +3 | READ |
+| `survival.turnSecondsOptions` | `[10,15,20,30]` | array len 1…∞ of  | ka_config#survival | GameOps | rooms created after activation | server+app: category-banks.ts, matches.ts, room.tsx, survival.logic.ts | READ |
+| `survival.defaultTurnSeconds` | `15` |  | ka_config#survival | GameOps | rooms created after activation | server+app: category-banks.ts, matches.ts, room.tsx, survival.logic.ts | READ |
+| `survival.maxPlayers` | `8` | integer 2…8 | ka_config#survival | GameOps | rooms created after activation | server+app: category-survival.ts, category-banks.ts, matches.ts, room-core.ts +4 | READ |
 | `survival.revealMs` | `3000` | integer 1000…10000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.maxAttemptsPerTurn` | `12` | integer 1…50 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.minSubmitGapMs` | `250` | integer 100…2000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.maxAcceptedAnswers` | `400` | integer 20…1000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
-| `survival.maxAnswerChars` | `32` | integer 4…64 | ka_config#survival | GameOps | rooms created after activation | server: ws.ts, room-core.ts | READ |
+| `survival.maxAnswerChars` | `32` | integer 4…64 | ka_config#survival | GameOps | rooms created after activation | server+app: ws.ts, room-core.ts, [roomId].tsx | READ |

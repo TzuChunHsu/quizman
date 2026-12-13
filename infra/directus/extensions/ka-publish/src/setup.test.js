@@ -143,10 +143,11 @@ const seeds = read('seed-items.json');
 
 test('seed rows: the pack-only frame is created once, as a draft, and never touched again', async () => {
   const ops = planSetup({ collections, dashboards, seeds }, empty);
-  const seed = ops.filter((o) => o.op === 'createItem');
+  const created = ops.filter((o) => o.op === 'createItem');
+  assert.equal(created.length, seeds.items.length);
+  const seed = created.filter((o) => o.body.id === 'frame-geo-neon-corgi');
   assert.equal(seed.length, 1);
   assert.equal(seed[0].collection, 'ka_shop_items');
-  assert.equal(seed[0].body.id, 'frame-geo-neon-corgi');
   assert.equal(seed[0].body.status, 'draft');
   // the catalogue requires a price for a non-default item; the ended window keeps it out of sale
   assert.ok(seed[0].body.price > 0 && seed[0].body.currency);
@@ -154,13 +155,35 @@ test('seed rows: the pack-only frame is created once, as a draft, and never touc
   // items come after the collections they live in, and the staff field stays last
   assert.ok(ops.findIndex((o) => o.op === 'createItem') > ops.map((o) => o.op).lastIndexOf('createCollection'));
   assert.deepEqual(ops.at(-1), { op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
-  const present = { ...fullyApplied(), items: { ka_shop_items: ['frame-geo-neon-corgi'] } };
+  const allIds = seeds.items.map((x) => x.item.id);
+  const present = { ...fullyApplied(), items: { ka_shop_items: allIds } };
   assert.deepEqual(planSetup({ collections, dashboards, seeds }, present), []);
   // an editor deleting it later gets it back as a draft, nothing else changes
+  const withoutFrame = allIds.filter((id) => id !== 'frame-geo-neon-corgi');
   assert.deepEqual(
-    planSetup({ collections, dashboards, seeds }, { ...fullyApplied(), items: { ka_shop_items: [] } }).map((o) => o.op),
-    ['createItem'],
+    planSetup({ collections, dashboards, seeds }, { ...fullyApplied(), items: { ka_shop_items: withoutFrame } }).map(
+      (o) => [o.op, o.body?.id],
+    ),
+    [['createItem', 'frame-geo-neon-corgi']],
   );
+});
+
+test('seed rows: launch cosmetics are drafts with no price, sale window or default (Owner decisions)', () => {
+  const art = seeds.items.filter((x) => x.source === 'art-manifest');
+  assert.ok(art.length >= 70);
+  const ids = new Set(seeds.items.map((x) => x.item.id));
+  assert.equal(ids.size, seeds.items.length);
+  for (const { collection, item } of art) {
+    assert.equal(collection, 'ka_shop_items');
+    assert.equal(item.status, 'draft');
+    for (const k of ['price', 'currency', 'available_from', 'available_to', 'is_default'])
+      assert.equal(item[k], undefined, `${item.id}.${k}`);
+    assert.match(item.id, /^[a-z0-9_-]{1,64}$/);
+    assert.equal(item.asset_id, item.id);
+    for (const b of item.bundle_items ?? []) assert.ok(ids.has(b), `${item.id} bundles ${b}`);
+  }
+  // achievement titles are unlocked, never sold: they are not shop rows (KI-SHOP-01)
+  assert.ok(!art.some((x) => x.item.id === 'title-knowledge-collector'));
 });
 
 test('readSeedIds asks only collections that exist', async () => {
@@ -170,7 +193,7 @@ test('readSeedIds asks only collections that exist', async () => {
     return [{ id: 'frame-geo-neon-corgi' }];
   });
   assert.deepEqual(ids, { ka_shop_items: ['frame-geo-neon-corgi'] });
-  assert.deepEqual(asked, [['ka_shop_items', ['frame-geo-neon-corgi']]]);
+  assert.deepEqual(asked, [['ka_shop_items', seeds.items.map((x) => String(x.item.id))]]);
   assert.deepEqual(await readSeedIds(seeds, [], async () => assert.fail('not called')), { ka_shop_items: [] });
 });
 

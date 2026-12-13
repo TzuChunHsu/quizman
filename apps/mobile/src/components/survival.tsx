@@ -1,0 +1,283 @@
+/**
+ * Category Survival (逛三園) stage. Draws the server's public view only: whose turn it is, the countdown, the answers
+ * already accepted and who is out. The typed guess goes to the server (CS_SUBMIT); the client never judges it.
+ * Motion is limited to colour and a static spotlight, so Reduce Motion needs no special case and nothing here can
+ * delay a turn.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { serverClock } from '../lib/api';
+import { returnShouldSubmit } from '../lib/ime.logic';
+import { boardOrder, eliminationText, isMyTurn, outcomeLabel, secondsLeft, type CsView } from '../lib/survival.logic';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { Button } from './ui';
+
+export interface SurvivalStageProps {
+  view: CsView;
+  category: string;
+  meId: string | undefined;
+  nameOf: (userId: string) => string;
+  /** my last refusal from the judge, e.g. a duplicate */
+  notice: string | null;
+  ticker: string[];
+  maxChars: number;
+  onSubmit(text: string): void;
+  onPass(): void;
+}
+
+function useSeconds(view: CsView) {
+  const [s, setS] = useState(() => secondsLeft(view, serverClock.now()));
+  useEffect(() => {
+    setS(secondsLeft(view, serverClock.now()));
+    if (view.phase !== 'TURN') return;
+    const t = setInterval(() => setS(secondsLeft(view, serverClock.now())), 250);
+    return () => clearInterval(t);
+  }, [view]);
+  return s;
+}
+
+export function SurvivalStage(p: SurvivalStageProps) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const { view, meId } = p;
+  const mine = isMyTurn(view, meId);
+  const left = useSeconds(view);
+  const [text, setText] = useState('');
+  const lastChange = useRef(0);
+  // passing knocks me out, so it takes a second tap
+  const [confirmPass, setConfirmPass] = useState(false);
+  const meAlive = view.players.find((x) => x.id === meId)?.alive ?? false;
+  // a new turn clears what I was typing for the last one
+  useEffect(() => {
+    if (!mine) setText('');
+    setConfirmPass(false);
+  }, [mine, view.currentPlayerId]);
+  const submit = () => {
+    const t = text.trim();
+    if (!t || !mine) return;
+    p.onSubmit(t);
+    setText('');
+  };
+  const urgent = left !== null && left <= 3;
+  const current = view.currentPlayerId;
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.board} accessibilityRole="header" accessibilityLabel={`本局分類：${p.category}`}>
+        <Text style={styles.boardKicker}>逛三園・{outcomeLabel(view.settings.outcome)}</Text>
+        <Text style={styles.boardTitle} numberOfLines={2} adjustsFontSizeToFit>
+          {p.category}
+        </Text>
+        {view.finalDuel ? <Text style={styles.duel}>最終對決</Text> : null}
+      </View>
+
+      {view.phase === 'CATEGORY_REVEAL' ? (
+        <Text style={styles.reveal} accessibilityLiveRegion="polite">
+          分類揭曉！準備輪流說出屬於這個分類的答案。
+        </Text>
+      ) : null}
+
+      {view.phase === 'TURN' && current ? (
+        <View
+          style={[styles.spot, mine && styles.spotMine, urgent && styles.spotUrgent]}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${mine ? '輪到你' : `輪到 ${p.nameOf(current)}`}，剩 ${left ?? 0} 秒`}
+        >
+          <Text style={[styles.spotName, mine && styles.spotNameMine]} numberOfLines={1}>
+            {mine ? '輪到你！' : `輪到 ${p.nameOf(current)}`}
+          </Text>
+          <Text style={[styles.clock, mine && styles.spotNameMine, urgent && styles.clockUrgent]}>{left ?? 0}</Text>
+        </View>
+      ) : null}
+
+      <View style={styles.order} accessibilityLabel="出場順序">
+        {boardOrder(view).map((pl) => {
+          const on = pl.id === current && view.phase === 'TURN';
+          return (
+            <View
+              key={pl.id}
+              style={[styles.seat, on && styles.seatOn, !pl.alive && styles.seatOut]}
+              accessibilityLabel={`${pl.id === meId ? '你' : p.nameOf(pl.id)}，${
+                pl.alive ? `存活，答對 ${pl.accepted} 個` : `出局，${eliminationText[pl.eliminatedReason ?? 'TIMEOUT']}`
+              }`}
+            >
+              <Text style={[styles.seatName, !pl.alive && styles.seatNameOut]} numberOfLines={1}>
+                {pl.id === meId ? '你' : p.nameOf(pl.id)}
+              </Text>
+              <Text style={styles.seatMeta}>
+                {pl.alive ? `${pl.accepted}` : eliminationText[pl.eliminatedReason ?? 'TIMEOUT']}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {mine ? (
+        <View style={styles.answer}>
+          <TextInput
+            value={text}
+            onChangeText={(v) => {
+              lastChange.current = Date.now();
+              setText(v);
+            }}
+            placeholder="說出一個答案"
+            placeholderTextColor={palette.inkSoft}
+            maxLength={p.maxChars}
+            autoFocus
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="send"
+            submitBehavior="submit"
+            accessibilityLabel="你的答案"
+            onSubmitEditing={() => {
+              if (returnShouldSubmit(text, lastChange.current, Date.now())) submit();
+            }}
+            style={styles.input}
+          />
+          {p.notice ? (
+            <Text style={styles.notice} accessibilityLiveRegion="assertive">
+              {p.notice}
+            </Text>
+          ) : null}
+          <View style={styles.actions}>
+            <Button label="送出" icon="check" compact onPress={submit} disabled={!text.trim()} />
+            <Button
+              label={confirmPass ? '確定放棄並出局' : '放棄這回合'}
+              kind={confirmPass ? 'danger' : 'quiet'}
+              compact
+              onPress={() => (confirmPass ? p.onPass() : setConfirmPass(true))}
+              accessibilityHint="放棄會直接出局"
+            />
+          </View>
+        </View>
+      ) : view.phase === 'TURN' && !meAlive ? (
+        <Text style={styles.out}>你已出局，可以繼續觀戰到結束。</Text>
+      ) : null}
+
+      {p.ticker.length ? (
+        <View style={styles.ticker} accessibilityLabel="最新動態">
+          {p.ticker.map((l, i) => (
+            <Text key={`${i}-${l}`} style={[styles.tickerLine, i > 0 && styles.tickerOld]} numberOfLines={1}>
+              {l}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={styles.wall} accessibilityLabel={`已說過的答案，共 ${view.accepted.length} 個`}>
+        <Text style={styles.wallTitle}>已說過（{view.accepted.length}）</Text>
+        <View style={styles.wallItems}>
+          {view.accepted.length === 0 ? <Text style={styles.wallEmpty}>還沒有人答對。</Text> : null}
+          {[...view.accepted].reverse().map((a, i) => (
+            <Text key={`${a.canonical}-${i}`} style={[styles.word, a.playerId === meId && styles.wordMine]}>
+              {a.canonical}
+            </Text>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    wrap: { gap: space.md },
+    board: {
+      backgroundColor: palette.board,
+      borderRadius: radius.lg,
+      borderBottomWidth: lip.lg,
+      borderBottomColor: palette.boardDeep,
+      paddingVertical: space.lg,
+      paddingHorizontal: space.lg,
+      alignItems: 'center',
+      gap: space.xs,
+    },
+    boardKicker: { color: palette.chalkDeep, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
+    boardTitle: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.hero, textAlign: 'center' },
+    duel: {
+      marginTop: space.xs,
+      color: palette.ink,
+      backgroundColor: palette.gold,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      paddingHorizontal: space.md,
+      paddingVertical: space.xxs,
+      fontWeight: '900',
+      fontSize: font.small,
+    },
+    reveal: { color: palette.ink, fontSize: font.lead, fontWeight: '700', textAlign: 'center' },
+    spot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.md,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+    },
+    spotMine: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
+    spotUrgent: { borderColor: palette.wrong },
+    spotName: { flex: 1, color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title },
+    spotNameMine: { color: palette.white },
+    clock: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.display, minWidth: 44, textAlign: 'right' },
+    clockUrgent: { color: palette.wrong },
+    order: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    seat: {
+      minWidth: 72,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      borderRadius: radius.md,
+      backgroundColor: palette.plaster,
+      borderWidth: 1,
+      borderColor: palette.line,
+      alignItems: 'center',
+    },
+    seatOn: { borderColor: palette.corgi, borderWidth: 2, backgroundColor: palette.corgiSoft },
+    seatOut: { opacity: 0.55 },
+    seatName: { color: palette.ink, fontWeight: '800', fontSize: font.small, maxWidth: 96 },
+    seatNameOut: { textDecorationLine: 'line-through' },
+    seatMeta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    answer: {
+      gap: space.sm,
+      padding: space.md,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.lg,
+      borderWidth: 2,
+      borderColor: palette.corgi,
+    },
+    input: {
+      minHeight: 52,
+      fontSize: font.lead,
+      color: palette.ink,
+      borderBottomWidth: 2,
+      borderBottomColor: palette.line,
+      paddingHorizontal: space.sm,
+    },
+    notice: { color: palette.wrong, fontSize: font.small, fontWeight: '700' },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'space-between' },
+    out: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center' },
+    ticker: { gap: space.xxs },
+    tickerLine: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    tickerOld: { color: palette.inkSoft, fontWeight: '400', fontSize: font.small },
+    wall: { gap: space.sm },
+    wallTitle: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800' },
+    wallItems: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    wallEmpty: { color: palette.inkSoft, fontSize: font.small },
+    word: {
+      color: palette.ink,
+      backgroundColor: palette.plaster,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      paddingHorizontal: space.md,
+      paddingVertical: space.xxs,
+      fontSize: font.small,
+    },
+    wordMine: { borderColor: palette.corgi, backgroundColor: palette.corgiSoft },
+  }),
+);

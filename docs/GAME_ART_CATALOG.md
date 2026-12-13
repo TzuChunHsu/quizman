@@ -79,6 +79,11 @@ Each item has a `fallback`: the item the app shows when a file fails to load (fo
 1. Add the 84 cosmetics to `content.release_shop_items` through the CMS release flow (no schema change is needed).
    Every `type` in the manifest matches an existing `item_type`, every `rarity` an existing value, and every ID fits
    `^[a-z0-9_-]{1,64}$`. Use the manifest ID as `asset_id`, and a bundle's `contents` as `bundle_items`.
+   Done as drafts: `python3 tools/art/shop_seed.py` writes one draft `ka_shop_items` seed row per sellable cosmetic
+   (75 rows, plus the hand-written `frame-geo-neon-corgi`) into `infra/directus/schema/seed-items.json`. The CMS
+   creates each row once, as a draft with no price, currency, sale window or default flag, and never changes it again.
+   A release cannot approve a row until the Owner sets its price. CI runs the script with `--check`. The 8 achievement
+   titles are left out (KI-SHOP-01).
 2. Keep `frame-geo-neon-corgi` as the first top-up exclusive; it must not appear in the shop.
 3. The 8 achievement titles (`sellable: false`) unlock only through real achievements. Their conditions here are
    drafts to map to `docs/ACHIEVEMENTS.md`.

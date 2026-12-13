@@ -182,9 +182,12 @@ function DuelSide({ p, side, me, tick }: { p: SeatPlayer; side: 'red' | 'white';
 export function Standings({
   rows,
   meId,
+  unit = '分',
 }: {
   rows: { userId: string; nickname: string; total: number; rank: number }[];
   meId?: string;
+  /** spoken unit for the right-hand number (survival counts answers, not points) */
+  unit?: string;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -197,7 +200,7 @@ export function Standings({
             key={s.userId}
             style={[styles.stand, me && styles.standMe]}
             accessible
-            accessibilityLabel={`第 ${s.rank} 名 ${s.nickname}${me ? '（你）' : ''} ${s.total} 分`}
+            accessibilityLabel={`第 ${s.rank} 名 ${s.nickname}${me ? '（你）' : ''} ${s.total} ${unit}`}
           >
             <View style={[styles.rankDisc, s.rank === 1 && { backgroundColor: palette.gold }]}>
               <Text style={[styles.rankText, s.rank === 1 && { color: palette.white }]}>{s.rank}</Text>
