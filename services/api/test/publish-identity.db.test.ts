@@ -157,6 +157,26 @@ describe('question version identity', () => {
     expect(errors).toMatch(/used twice in this release/);
   });
 
+  it('rolls back earlier batches when a later batch reuses a published child', async () => {
+    const b = await syntheticPublishBody(
+      { releaseId: 'r-id-bulk-conflict', seq: 4, seed: 'bulk-identity-other', perTier: 50 },
+      { expectedActive: 'r-id-3' },
+    );
+    const last = b.manifest.questions.at(-1)!.variants[0]!;
+    for (const topic of b.manifest.topics)
+      topic.variantIds = topic.variantIds.map((id) => (id === last.variantId ? oldVariant : id));
+    last.variantId = oldVariant;
+    expect(b.manifest.questions.length).toBeGreaterThan(250);
+    const r = await publish(await rehash(b));
+    expect(r.body.error?.message).toMatch(/reuses published child id/);
+    expect(await active()).toBe('r-id-3');
+    expect(
+      await h.admin`
+      SELECT question_version_id FROM content.question_versions
+      WHERE question_version_id = ${b.manifest.questions[0]!.questionVersionId}`,
+    ).toEqual([]);
+  });
+
   it('rejects a wrong manifest hash and a concurrent publish of the same sequence', async () => {
     const b = await fresh('r-id-5', 5, 'r-id-3');
     b.manifestHash = 'f'.repeat(64);

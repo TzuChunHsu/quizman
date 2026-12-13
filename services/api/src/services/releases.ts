@@ -531,7 +531,7 @@ export function effectiveProfile(
 
 // Keep bind counts and individual request sizes bounded, including large topic memberships.
 const PUBLICATION_BATCH_QUESTIONS = 250;
-const PUBLICATION_BATCH_TOPIC_VARIANTS = 1_000;
+const PUBLICATION_BATCH_ROWS = 1_000;
 
 type PublishedQuestionVersion = {
   question_version_id: string;
@@ -541,78 +541,174 @@ type PublishedQuestionVersion = {
   content_hash: string | null;
 };
 
-async function ensureQuestionVersion(
+type Question = Manifest['questions'][number];
+type NewVersion = { q: Question; hash: string };
+
+async function verifyPublishedQuestionVersion(
   tx: TxSql,
-  q: Manifest['questions'][number],
-  config: GameConfig,
-  existing: PublishedQuestionVersion | undefined,
+  q: Question,
+  contentHash: string,
+  existing: PublishedQuestionVersion,
 ) {
-  // Existing versions are shared across releases. Reject edits and reused child ids before publishing membership.
-  const contentHash = await questionContentHash(q, config);
-  if (existing) {
-    const conflict = () =>
-      new ApiError('CONFLICT', `question version ${q.questionVersionId} already published with different content`, {
-        questionId: q.questionId,
-        hint: 'an edited question needs a new questionVersionId (the CMS derives it from the content)',
-      });
-    if (
-      existing.question_id !== q.questionId ||
-      existing.version !== q.version ||
-      existing.fact_family_id !== q.factFamilyId
-    )
-      throw conflict();
-    if (existing.content_hash === null) {
-      // published before content hashes existed: accept only if every child id already belongs to this version
-      const promptIds = q.prompts.map((p) => p.promptVersionId);
-      const variantIds = q.variants.map((v) => v.variantId);
-      const [c] = await tx<{ prompts: number; variants: number }[]>`
-        SELECT (SELECT count(*)::int FROM content.prompt_versions WHERE question_version_id = ${q.questionVersionId} AND prompt_version_id = ANY(${promptIds}::uuid[])) AS prompts,
-               (SELECT count(*)::int FROM content.answer_variants WHERE question_version_id = ${q.questionVersionId} AND variant_id = ANY(${variantIds}::uuid[])) AS variants`;
-      if (c!.prompts !== promptIds.length || c!.variants !== variantIds.length) throw conflict();
-      await tx`UPDATE content.question_versions SET content_hash = ${contentHash} WHERE question_version_id = ${q.questionVersionId}`;
-    } else if (existing.content_hash !== contentHash) throw conflict();
-  } else {
+  const conflict = () =>
+    new ApiError('CONFLICT', `question version ${q.questionVersionId} already published with different content`, {
+      questionId: q.questionId,
+      hint: 'an edited question needs a new questionVersionId (the CMS derives it from the content)',
+    });
+  if (
+    existing.question_id !== q.questionId ||
+    existing.version !== q.version ||
+    existing.fact_family_id !== q.factFamilyId
+  )
+    throw conflict();
+  if (existing.content_hash === null) {
+    // Published before hashes were stored. Match all child IDs before setting the immutable hash.
     const promptIds = q.prompts.map((p) => p.promptVersionId);
     const variantIds = q.variants.map((v) => v.variantId);
+    const [c] = await tx<{ prompts: number; variants: number }[]>`
+      SELECT (SELECT count(*)::int FROM content.prompt_versions WHERE question_version_id = ${q.questionVersionId} AND prompt_version_id = ANY(${promptIds}::uuid[])) AS prompts,
+             (SELECT count(*)::int FROM content.answer_variants WHERE question_version_id = ${q.questionVersionId} AND variant_id = ANY(${variantIds}::uuid[])) AS variants`;
+    if (c!.prompts !== promptIds.length || c!.variants !== variantIds.length) throw conflict();
+    await tx`UPDATE content.question_versions SET content_hash = ${contentHash} WHERE question_version_id = ${q.questionVersionId}`;
+  } else if (existing.content_hash !== contentHash) throw conflict();
+}
+
+async function insertRows(
+  tx: TxSql,
+  table:
+    | 'question_versions'
+    | 'prompt_versions'
+    | 'answer_variants'
+    | 'variant_options'
+    | 'answer_aliases'
+    | 'answer_negatives',
+  rows: Record<string, string | number | boolean | null>[],
+) {
+  for (let offset = 0; offset < rows.length; offset += PUBLICATION_BATCH_ROWS) {
+    await tx`INSERT INTO ${tx(`content.${table}`)} ${tx(rows.slice(offset, offset + PUBLICATION_BATCH_ROWS))}`;
+  }
+}
+
+async function insertNewVersions(tx: TxSql, versions: NewVersion[], config: GameConfig) {
+  if (!versions.length) return;
+  const childOwners = new Map<string, Question>();
+  const promptIds: string[] = [];
+  const variantIds: string[] = [];
+  for (const { q } of versions) {
+    for (const p of q.prompts) promptIds.push(p.promptVersionId);
+    for (const v of q.variants) variantIds.push(v.variantId);
+    for (const id of [...q.prompts.map((p) => p.promptVersionId), ...q.variants.map((v) => v.variantId)]) {
+      if (childOwners.has(id.toLowerCase()))
+        throw new ApiError('CONFLICT', `question version ${q.questionVersionId} reuses child id ${id}`, {
+          questionId: q.questionId,
+        });
+      childOwners.set(id.toLowerCase(), q);
+    }
+  }
+  const childCount = Math.max(promptIds.length, variantIds.length);
+  for (let offset = 0; offset < childCount; offset += PUBLICATION_BATCH_ROWS) {
+    const prompts = promptIds.slice(offset, offset + PUBLICATION_BATCH_ROWS);
+    const variants = variantIds.slice(offset, offset + PUBLICATION_BATCH_ROWS);
     const [reused] = await tx<{ id: string }[]>`
-      SELECT prompt_version_id::text AS id FROM content.prompt_versions WHERE prompt_version_id = ANY(${promptIds}::uuid[])
+      SELECT prompt_version_id::text AS id FROM content.prompt_versions WHERE prompt_version_id = ANY(${prompts}::uuid[])
       UNION ALL
-      SELECT variant_id::text FROM content.answer_variants WHERE variant_id = ANY(${variantIds}::uuid[])
+      SELECT variant_id::text FROM content.answer_variants WHERE variant_id = ANY(${variants}::uuid[])
       LIMIT 1`;
-    if (reused)
+    if (reused) {
+      const q = childOwners.get(reused.id)!;
       throw new ApiError('CONFLICT', `question version ${q.questionVersionId} reuses published child id ${reused.id}`, {
         questionId: q.questionId,
       });
-    await tx`INSERT INTO content.question_versions (question_version_id, question_id, version, fact_family_id, primary_category, locale, region, explanation, source_text, source_url, license, valid_from, valid_to, verified_at, reviewer, content_hash)
-             VALUES (${q.questionVersionId}, ${q.questionId}, ${q.version}, ${q.factFamilyId}, ${q.category}, ${q.locale}, ${q.region}, ${q.explanation}, ${q.source.text}, ${q.source.url ?? null},
-                     ${q.license}, ${q.validFrom ?? null}, ${q.validTo ?? null}, ${q.verifiedAt}, ${q.reviewer}, ${contentHash})`;
-    for (const p of q.prompts) {
-      await tx`INSERT INTO content.prompt_versions (prompt_version_id, question_version_id, prompt_type, prompt_text, media_version_id, instruction_key)
-               VALUES (${p.promptVersionId}, ${q.questionVersionId}, ${p.type}, ${p.text ?? null}, ${p.mediaVersionId ?? null}, ${p.instructionKey ?? null})`;
-    }
-    for (const v of q.variants) {
-      await tx`INSERT INTO content.answer_variants (variant_id, question_version_id, prompt_version_id, answer_mode, difficulty, ranked_eligible, canonical_answer, normalization_profile, category_label, length_hint_kind, length_min, length_max)
-               VALUES (${v.variantId}, ${q.questionVersionId}, ${v.promptVersionId}, ${v.answerMode}, ${v.difficulty}, ${v.rankedEligible},
-                       ${v.text?.canonical ?? null}, ${v.text ? effectiveProfile(v.text, config)! : null}, ${v.text?.categoryLabel ?? null}, ${v.text?.lengthHint?.kind ?? null},
-                       ${v.text?.lengthHint?.min ?? null}, ${v.text?.lengthHint?.max ?? null})`;
-      if (v.options?.length) {
-        const options = v.options.map((o) => ({
-          variant_id: v.variantId,
-          option_id: o.id,
-          text: o.text,
-          is_correct: o.correct,
-        }));
-        await tx`INSERT INTO content.variant_options ${tx(options)}`;
-      }
-      if (v.text?.aliases.length)
-        await tx`INSERT INTO content.answer_aliases (variant_id, value)
-          SELECT ${v.variantId}, value FROM unnest(${v.text.aliases}::text[]) AS a(value)`;
-      if (v.text?.negatives.length)
-        await tx`INSERT INTO content.answer_negatives (variant_id, value)
-          SELECT ${v.variantId}, value FROM unnest(${v.text.negatives}::text[]) AS n(value)`;
     }
   }
-  return contentHash;
+
+  await insertRows(
+    tx,
+    'question_versions',
+    versions.map(({ q, hash }) => ({
+      question_version_id: q.questionVersionId,
+      question_id: q.questionId,
+      version: q.version,
+      fact_family_id: q.factFamilyId,
+      primary_category: q.category,
+      locale: q.locale,
+      region: q.region,
+      explanation: q.explanation,
+      source_text: q.source.text,
+      source_url: q.source.url ?? null,
+      license: q.license,
+      valid_from: q.validFrom ?? null,
+      valid_to: q.validTo ?? null,
+      verified_at: q.verifiedAt,
+      reviewer: q.reviewer,
+      content_hash: hash,
+    })),
+  );
+  await insertRows(
+    tx,
+    'prompt_versions',
+    versions.flatMap(({ q }) =>
+      q.prompts.map((p) => ({
+        prompt_version_id: p.promptVersionId,
+        question_version_id: q.questionVersionId,
+        prompt_type: p.type,
+        prompt_text: p.text ?? null,
+        media_version_id: p.mediaVersionId ?? null,
+        instruction_key: p.instructionKey ?? null,
+      })),
+    ),
+  );
+  const variants = versions.flatMap(({ q }) => q.variants.map((v) => ({ questionVersionId: q.questionVersionId, v })));
+  await insertRows(
+    tx,
+    'answer_variants',
+    variants.map(({ questionVersionId, v }) => ({
+      variant_id: v.variantId,
+      question_version_id: questionVersionId,
+      prompt_version_id: v.promptVersionId,
+      answer_mode: v.answerMode,
+      difficulty: v.difficulty,
+      ranked_eligible: v.rankedEligible,
+      canonical_answer: v.text?.canonical ?? null,
+      normalization_profile: v.text ? effectiveProfile(v.text, config)! : null,
+      category_label: v.text?.categoryLabel ?? null,
+      length_hint_kind: v.text?.lengthHint?.kind ?? null,
+      length_min: v.text?.lengthHint?.min ?? null,
+      length_max: v.text?.lengthHint?.max ?? null,
+    })),
+  );
+  await insertRows(
+    tx,
+    'variant_options',
+    variants.flatMap(({ v }) =>
+      (v.options ?? []).map((o) => ({
+        variant_id: v.variantId,
+        option_id: o.id,
+        text: o.text,
+        is_correct: o.correct,
+      })),
+    ),
+  );
+  await insertRows(
+    tx,
+    'answer_aliases',
+    variants.flatMap(({ v }) =>
+      (v.text?.aliases ?? []).map((value) => ({
+        variant_id: v.variantId,
+        value,
+      })),
+    ),
+  );
+  await insertRows(
+    tx,
+    'answer_negatives',
+    variants.flatMap(({ v }) =>
+      (v.text?.negatives ?? []).map((value) => ({
+        variant_id: v.variantId,
+        value,
+      })),
+    ),
+  );
 }
 
 function variantMembership(q: Manifest['questions'][number]) {
@@ -663,8 +759,8 @@ async function bankHash(m: Manifest, topics: ReturnType<typeof publishedTopics>)
   for (const { topic } of [...topics].sort((a, b) => compareIds(a.topic.topicId, b.topic.topicId))) {
     const chunks: string[] = [];
     const ids = [...new Set(topic.variantIds)].sort(compareIds);
-    for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_TOPIC_VARIANTS) {
-      chunks.push(await sha256(canonicalJson(ids.slice(offset, offset + PUBLICATION_BATCH_TOPIC_VARIANTS))));
+    for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_ROWS) {
+      chunks.push(await sha256(canonicalJson(ids.slice(offset, offset + PUBLICATION_BATCH_ROWS))));
     }
     topicHashes.push(await sha256(canonicalJson({ id: topic.topicId, chunks })));
   }
@@ -718,20 +814,18 @@ async function insertManifest(
       FROM content.question_versions
       WHERE question_version_id = ANY(${ids}::uuid[])`;
     const existingById = new Map(published.map((q) => [q.question_version_id, q]));
-    for (const question of batch) {
-      const id = question.questionVersionId.toLowerCase();
+    const newVersions: NewVersion[] = [];
+    const seen = new Set<string>();
+    for (const q of batch) {
+      const id = q.questionVersionId.toLowerCase();
+      if (seen.has(id)) throw new ApiError('CONFLICT', `question version ${q.questionVersionId} is repeated`);
+      seen.add(id);
+      const contentHash = await questionContentHash(q, config);
       const existing = existingById.get(id);
-      const contentHash = await ensureQuestionVersion(tx, question, config, existing);
-      if (!existing) {
-        existingById.set(id, {
-          question_version_id: id,
-          question_id: question.questionId.toLowerCase(),
-          version: question.version,
-          fact_family_id: question.factFamilyId.toLowerCase(),
-          content_hash: contentHash,
-        });
-      }
+      if (existing) await verifyPublishedQuestionVersion(tx, q, contentHash, existing);
+      else newVersions.push({ q, hash: contentHash });
     }
+    await insertNewVersions(tx, newVersions, config);
     if (!owner) {
       const rows = batch.flatMap((q) => variantMembership(q).map((row) => ({ release_id: m.releaseId, ...row })));
       await tx`INSERT INTO content.release_variants ${tx(rows)}`;
@@ -744,8 +838,8 @@ async function insertManifest(
                      ${t.coverMediaVersionId ?? null}, ${t.coverThumbMediaVersionId ?? null}, ${t.featuredRank ?? null}, ${t.showPlayCount ?? true}, ${t.showPassRate ?? false})`;
     if (owner) continue;
     const ids = [...new Set(t.variantIds)];
-    for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_TOPIC_VARIANTS) {
-      const batch = ids.slice(offset, offset + PUBLICATION_BATCH_TOPIC_VARIANTS);
+    for (let offset = 0; offset < ids.length; offset += PUBLICATION_BATCH_ROWS) {
+      const batch = ids.slice(offset, offset + PUBLICATION_BATCH_ROWS);
       await tx`INSERT INTO content.release_topic_variants (release_id, topic_id, variant_id)
         SELECT ${m.releaseId}, ${t.topicId}, variant_id FROM unnest(${batch}::uuid[]) AS v(variant_id)`;
     }

@@ -1,0 +1,12 @@
+{"operation":"first","reuseContentBanks":true,"questions":5010,"wallMs":3723.134946,"roundTrips":222,"statements":222,"bytesFromServer":2059017,"bytesToServer":17119056}
+{"operation":"metadata-only","reuseContentBanks":true,"questions":5010,"wallMs":2111.1801130000003,"roundTrips":40,"statements":40,"bytesFromServer":1007916,"bytesToServer":1529169}
+{"operation":"retry","reuseContentBanks":true,"questions":5010,"wallMs":377.1678370000009,"roundTrips":4,"statements":4,"bytesFromServer":344,"bytesToServer":300}
+{"variant_bytes":2351104,"topic_variant_bytes":2342912,"membership_rows":10020,"topic_membership_rows":10020}
+{"operation":"first","reuseContentBanks":true,"questions":20004,"wallMs":16267.517381,"roundTrips":792,"statements":792,"bytesFromServer":8214451,"bytesToServer":68434171}
+{"operation":"metadata-only","reuseContentBanks":true,"questions":20004,"wallMs":8937.700385,"roundTrips":100,"statements":100,"bytesFromServer":4019195,"bytesToServer":6056177}
+{"operation":"retry","reuseContentBanks":true,"questions":20004,"wallMs":1316.3140620000013,"roundTrips":4,"statements":4,"bytesFromServer":344,"bytesToServer":300}
+{"variant_bytes":9297920,"topic_variant_bytes":9232384,"membership_rows":40008,"topic_membership_rows":40008}
+{"operation":"first","reuseContentBanks":true,"questions":50004,"wallMs":38834.789564,"roundTrips":1932,"statements":1932,"bytesFromServer":20530231,"bytesToServer":171203946}
+{"operation":"metadata-only","reuseContentBanks":true,"questions":50004,"wallMs":27396.585187999997,"roundTrips":220,"statements":220,"bytesFromServer":10044155,"bytesToServer":15113777}
+{"operation":"retry","reuseContentBanks":true,"questions":50004,"wallMs":4618.643073999992,"roundTrips":4,"statements":4,"bytesFromServer":344,"bytesToServer":300}
+{"variant_bytes":22970368,"topic_variant_bytes":23166976,"membership_rows":100008,"topic_membership_rows":100008}

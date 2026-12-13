@@ -43,3 +43,21 @@ Initial publication used 45,162 versus 45,165 trips. Same-manifest retries used 
 3. Disable the flag to resume complete membership on new publishes. The active pointer can be rolled back with the existing CAS to a verified release. Keep pointer-aware readers for reused releases and pinned games. Rolling back to an older reader requires validated full membership for every referenced release it can serve.
 
 The first opted-in release registers a complete bank. Earlier releases retain their existing snapshots. Whole-manifest validation and the single publish transaction still limit the maximum practical publication size. Large-bank streaming or staged publishing, partial uploads, hosted restore and activation remain open. There is no automatic content retirement in this migration.
+
+## Batched first publication
+
+New immutable versions use batched child-ID checks and inserts for question versions, prompts, variants, options, aliases and negative matches. The transaction validates the existing question hashes and still handles a legacy version with a missing hash individually. A new published child ID collision aborts publication, including rows inserted by earlier batches. PostgreSQL requests for those inserts and child checks carry up to 1,000 rows or IDs at a time. The release transaction and activation CAS remain atomic.
+
+| Local operation | Questions | Before, SQL trips | Batched, SQL trips |
+| --------------- | --------: | ----------------: | -----------------: |
+| First publish   |     5,010 |            45,165 |                222 |
+| Metadata update |     5,010 |                40 |                 40 |
+| Previous retry  |     5,010 |                 4 |                  4 |
+| First publish   |    20,004 |        Unmeasured |                792 |
+| Metadata update |    20,004 |        Unmeasured |                100 |
+| Previous retry  |    20,004 |        Unmeasured |                  4 |
+| First publish   |    50,004 |        Unmeasured |              1,932 |
+| Metadata update |    50,004 |        Unmeasured |                220 |
+| Previous retry  |    50,004 |        Unmeasured |                  4 |
+
+Actual local PostgreSQL 17.12 with two variants per question and reusable banks enabled. The 5,010-question initial publication sent 17,119,056 client bytes and received 2,059,017 server bytes, compared with 27,487,370 and 4,180,924 in the previous reusable-bank run. Request bounds apply to individual statements. A complete manifest still shares one Worker request and one transaction, so hosted Worker memory and publish limits require separate acceptance evidence. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-bulk-publish-local.jsonl)
