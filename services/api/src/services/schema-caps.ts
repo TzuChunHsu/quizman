@@ -27,6 +27,14 @@ export async function cleanupRoleAvailable(sql: AnySql): Promise<boolean> {
   return !!row?.ok;
 }
 
+/** Migration 0038 applied: the Retention V3 cleanup functions exist (they run only while flags.retentionV3 is on). */
+export async function retentionV3Available(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regprocedure('cleanup.purge_solo_runs_v3(uuid[])') IS NOT NULL
+       AND to_regprocedure('cleanup.purge_matches_v3(uuid[])') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
 /**
  * Migration 0033 applied (2026Q4 economy rework): rewarded-ad sessions, club passes, store bundle grants and the
  * weekly supply. Without it those features answer FEATURE_UNAVAILABLE and nothing else changes.

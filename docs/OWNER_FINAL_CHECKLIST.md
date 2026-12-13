@@ -66,10 +66,10 @@
 - **風險**：若授權沒生效，Directus 只允許 25 個資料表，QuizMan 需要 30 個，CMS 會停在建表。不要更換 `DIRECTUS_SECRET`，也不要重建 CMS 資料庫，否則授權要重新啟用。
 - **費用**：免費。
 
-### 5. 在測試庫試跑遷移 0027–0035
+### 5. 在測試庫試跑遷移 0027–0038
 
 - **步驟**：做完 1、2 之後，在 SQL Editor 先查 `SELECT name, applied_at FROM public.schema_migrations ORDER BY name DESC LIMIT 6;`，再貼整份 `supabase/bundle/apply_migrations.sql`（只會套用還沒套用的），接著貼 `supabase/checks/security_validation.sql`。
-- **預期結果**：最新一筆是 `0035_deleted_supply_cleanup`；安全檢查每一列都是 `true`。
+- **預期結果**：最新一筆是 `0038_retention_v3_history_cleanup`；安全檢查每一列都是 `true`。0038 只新增兩個清理函式，套用時不刪任何資料；新的保存期限要等第 17 項打開旗標才生效。
 - **驗證**：之後幾天查 `ops.job_runs`，各清理工作的 `consecutive_failures` 是 0。
 - **風險**：0030–0032 會刪除超過保留期的作答明細與舊紀錄，刪了只能從備份還原，所以一定要先完成 1、2。目前 Worker 用的就是這個資料庫，建議離峰時做。
 - **費用**：免費。
@@ -142,12 +142,11 @@
 - **風險**：刪表不可逆，只能從備份還原。
 - **費用**：免費。
 
-### 14. 授權合併與部署
+### 14. 合併與部署（已改由整合任務處理）
 
-- **步驟**：PR #13 已合併（內容到 `a151a97`），Workers Builds 應該已經部署那個版本；請在 Cloudflare → Workers & Pages → 各 Worker → Deployments 確認目前上線的 commit。之後的工作在草稿 PR #14：以上通過後把它改為可審，確認最新 commit 的檢查結果，然後合併。不要再合併 #10、#11、#12。
-- **預期結果**：Workers Builds 自動部署三個 Worker 與 CMS。
-- **驗證**：照 [PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md) 的上線後檢查。
-- **風險**：合併 main 就會部署到正式環境。合併前確認 PR #14 最新 commit 的三項 GitHub 檢查（checks、security、mobile）都是綠色。
+- **現況**：依你 2026-12-12 的指示，驗證通過的工作由整合任務直接合併 main，每次合併後確認 GitHub 檢查與四個 Workers Builds（api、cms、realtime、invite）都成功，並記在 [FINAL_COMPLETION_TRACKER.md](FINAL_COMPLETION_TRACKER.md) 的合併紀錄。你不需要再按合併。
+- **你可以做的**：想確認時，到 Cloudflare → Workers & Pages → 各 Worker → Deployments 看目前上線的 commit 是否和合併紀錄一致。
+- **風險**：合併 main 會自動部署到正式環境，所以需要遷移的新功能都留在關閉的旗標後面；正式資料庫仍在 0026，遷移要等你照第 5 項套用。
 - **費用**：依當時方案。
 
 ### 15. 商店送審
@@ -164,6 +163,14 @@
 - **步驟**：DAU 接近這個範圍時，決定是改成每兩天備份一次、升級 Supabase Pro，還是接受停用。
 - **風險**：降低頻率會讓可能遺失的資料變多；超過額度時 Free 專案會被限制。
 - **費用**：Supabase Pro 依官方價格頁。
+
+### 17. 開啟資料保存 V3（issue #15）
+
+- **步驟**：第 1、2 項（備份與完整還原）通過，且測試庫與正式庫都套用到 0038 之後，在 CMS 的設定版本把 `flags.retentionV3` 改成 `true`，照兩人核准流程發布。
+- **預期結果**：排程改用新期限：單人與排位紀錄 14 天、好友房 7 天（兩者共用最新 20 場）、已關閉房間 7 天、主題逐題明細 14 天、出題紀錄最多 30 天。
+- **驗證**：之後幾天看 `ops.job_runs` 的 `historyPurge`、`lifecycle`、`analyticsDetailPurge` 沒有失敗；戰績頁只顯示新期限內的紀錄；成就、最高分、排行榜、錢包都不變。
+- **風險**：打開後超過新期限的舊紀錄會被刪除，只能從備份還原。若要立刻停用，用 runtime kill switch 關掉 `retentionV3`，已刪的不會回來。
+- **費用**：免費。
 
 ## 驗收概要（原清單）
 

@@ -469,6 +469,13 @@ export const FlagsSchema = z.strictObject({
   roomSharedEntry: z.boolean(),
   /** Category Survival (逛三園) friend-room mode (Owner policy P4). */
   categorySurvival: z.boolean(),
+  /**
+   * Retention V3 (Owner approval 2026-12-12, issue #15): history windows of 14 days (solo, ranked) and 7 days (friend
+   * rooms) with one shared 20-match limit, 7-day closed rooms, 14-day topic answer detail and a hard 30-day exposure
+   * expiry. Shortens what the scheduler deletes, so it stays off until the backup, restore and activation gates in
+   * docs/DATA_RETENTION_POLICY.md pass. Without migration 0038 the server keeps the earlier windows even when on.
+   */
+  retentionV3: z.boolean(),
   /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
   customRedeem: z.literal(false),
 });
@@ -777,6 +784,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     dailyPlays: true,
     roomSharedEntry: false,
     categorySurvival: false,
+    retentionV3: false,
     customRedeem: false,
   },
   resources: {

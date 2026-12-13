@@ -13,7 +13,14 @@ import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
 import { supportRequestsPresent } from '../services/schema-caps';
-import { pruneLifecycle, purgeHistory, purgeMatchPlans, purgeSoloRuns } from './lifecycle';
+import {
+  activeRetention,
+  OPEN_REPORT_STATUSES,
+  pruneLifecycle,
+  purgeHistory,
+  purgeMatchPlans,
+  purgeSoloRuns,
+} from './lifecycle';
 
 const DAY = 86_400_000;
 /**
@@ -190,8 +197,10 @@ export async function pruneEphemeral(sql: Sql, now: number) {
         ).count,
     );
   }
-  // the 90-day rule always runs; with 0028 the selection-aware walk also removes unreadable rows after 30 days
-  const exposureCutoff = new Date(now - EXPOSURE_FALLBACK_RETENTION_DAYS * DAY);
+  // the age rule always runs (90 days; Retention V3: a hard 30 days); with 0028 the selection-aware walk also removes
+  // rows selection can never read. A player back after a long break may therefore see a question again.
+  const policy = await activeRetention(sql, now);
+  const exposureCutoff = new Date(now - Math.min(policy.exposureMaxDays, EXPOSURE_FALLBACK_RETENTION_DAYS) * DAY);
   let exposures = await inBatches(
     async (n) =>
       (
@@ -200,11 +209,30 @@ export async function pruneEphemeral(sql: Sql, now: number) {
       ).count,
   );
   if (migrated) exposures += (await pruneExposures(sql, now)).removed;
+  // Typed text that a hold or an open report names is evidence and stays until the case closes (issue #15). The
+  // holds table exists from migration 0030; before it only reports can protect a run.
+  const [caps] = await sql<{ holds: boolean; support: boolean }[]>`
+    SELECT to_regclass('ops.data_holds') IS NOT NULL AS holds, to_regclass('ops.support_requests') IS NOT NULL AS support`;
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
-      SELECT run_id, question_index FROM game.solo_answers
-      WHERE private_text IS NOT NULL AND received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
+      SELECT a.run_id, a.question_index FROM game.solo_answers a JOIN game.solo_runs r ON r.run_id = a.run_id
+      WHERE a.private_text IS NOT NULL AND a.received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
+        AND NOT EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = a.run_id
+                          AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
+        ${
+          caps?.holds
+            ? sql`AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
+                    AND ((h.subject_type = 'SOLO_RUN' AND h.subject_id = a.run_id)
+                      OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))`
+            : sql``
+        }
+        ${
+          caps?.support
+            ? sql`AND NOT EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[a.run_id::text]
+                    AND s.status NOT IN ('RESOLVED', 'CLOSED', 'REJECTED'))`
+            : sql``
+        }
       LIMIT ${PURGE_BATCH})`;
   return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count };
 }

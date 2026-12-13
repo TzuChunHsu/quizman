@@ -81,6 +81,7 @@ export const FLAGS_ADDED_OFF = [
   'dailyPlays',
   'roomSharedEntry',
   'categorySurvival',
+  'retentionV3',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */

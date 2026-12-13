@@ -276,3 +276,38 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 - `game.rating_history`、`ops.support_requests` 的移除 migration 已備妥但**不在 migrations 資料夾**：
   `supabase/prepared/0036_retire_rating_history_and_support_requests.sql`，操作順序見
   `docs/RETIRE_RATING_HISTORY_AND_SUPPORT_GUIDE.md`，唯讀檢查 `supabase/checks/retire_tables_precheck.sql`。
+
+## Retention V3 (Owner approval 2026-12-12, issue #15, DBL-15): built, not active
+
+Behind `flags.retentionV3` (default off, Owner + Security approval) and migration
+`0038_retention_v3_history_cleanup.sql`. The server uses V3 only when both are present; otherwise every job keeps the
+windows above (LEGACY). A runtime kill switch on `retentionV3` returns to LEGACY at once. Code:
+`services/api/src/jobs/lifecycle.ts` (`RetentionPolicy`, `activeRetention`), tests:
+`services/api/test/retention-v3.db.test.ts`.
+
+| Data                                                                                                     | LEGACY (today)                        | V3                                                                               |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| Classic and topic solo history                                                                           | newest 20, at most 30 days            | newest 20, at most 14 days                                                       |
+| Ranked history                                                                                           | newest 20 matches, at most 30 days    | at most 14 days, sharing the newest 20 with friend rooms                         |
+| Friend-room history                                                                                      | same 20, at most 30 days              | at most 7 days, inside the shared 20                                             |
+| Solo answer detail, typed text                                                                           | 7 days                                | 7 days; typed text stays while a hold or open report names the run (now in both) |
+| Match plans                                                                                              | 7 days after settlement, 14 unsettled | unchanged                                                                        |
+| Topic per-question detail                                                                                | 30 days, then daily aggregate         | 14 days, then daily aggregate (built before any delete)                          |
+| Closed room rows                                                                                         | 30 days                               | 7 days                                                                           |
+| Question exposure                                                                                        | count caps + 90 days                  | count caps + hard 30 days                                                        |
+| Activity-lock events, ad sessions                                                                        | 90 days                               | unchanged (90 days)                                                              |
+| Stats, bests, boards, levels, achievements, progress, accounts, wallets, entitlements, ledgers, receipts | kept                                  | kept                                                                             |
+
+Rules that do not change: a row is kept for a player when it is among their newest 20 (counted over rows of every
+age, and for matches over both kinds) **and** inside its own age window; it is deleted only after the 7-day settlement
+floor, with no plan or answers left, no unrefunded entry, no hold, no open report or support request, topic runs
+counted in the analytics, and (for a match) when no participant keeps it. Deletion happens on a later scheduler tick,
+never at the exact expiry instant. No account is deleted automatically.
+
+A player back after a long break may see a question again, because exposure rows older than 30 days are removed.
+
+Activation gates, in order: (1) daily backup running and one full restore done (OWNER_FINAL_CHECKLIST items 1–2);
+(2) 0038 applied on staging, `security_validation.sql` all true, a staging day with the flag on and `ops.job_runs`
+clean; (3) 0038 on production; (4) the Owner turns the flag on (checklist item 17). Live row deletion does not shrink
+PostgreSQL files at once: dead tuples are reused after autovacuum, and VACUUM FULL is not part of this plan, so the
+bill may not drop right away. Production effect is not measured yet.

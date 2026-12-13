@@ -8,6 +8,7 @@
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, dayKey } from '@ka/shared';
+import { activeRetention } from '../jobs/lifecycle';
 
 const TZ = 'Asia/Taipei';
 /** Runs can be finished with a time slightly in the past (deadline, sweep); look this far back for missing ones. */
@@ -472,16 +473,22 @@ export async function checkQuestionDaily(sql: Sql, fromDay: string, toDay: strin
 }
 
 /**
- * Deletes per-question detail older than DETAIL_RETENTION_DAYS Taipei days (DBL-09), one day at a time, oldest first.
+ * Deletes per-question detail older than the policy's detail window in Taipei days (DBL-09: DETAIL_RETENTION_DAYS;
+ * Retention V3: 14), one day at a time, oldest first.
  * The day's aggregate is rebuilt from its complete detail and the horizon moved past it in one transaction, before
  * any of its detail is deleted; the deletion then runs in short batches and resumes on the next tick if cut off.
  */
-export async function purgeTopicAnswers(sql: Sql, now: number, opts: { batch?: number; maxBatches?: number } = {}) {
+export async function purgeTopicAnswers(
+  sql: Sql,
+  now: number,
+  opts: { batch?: number; maxBatches?: number; detailDays?: number } = {},
+) {
   if (!(await aggregatesAvailable(sql))) return { applied: false as const };
   const v32 = await playerAggregateAvailable(sql);
   const batch = opts.batch ?? 5000;
   let budget = opts.maxBatches ?? 20;
-  const cutoff = dayKey(now - DETAIL_RETENTION_DAYS * 86_400_000);
+  // Retention V3 shortens the detail window to 14 days; the per-day aggregate is still built before any delete
+  const cutoff = dayKey(now - (opts.detailDays ?? (await activeRetention(sql, now)).analyticsDetailDays) * 86_400_000);
   let daysAggregated = 0;
   let removed = 0;
   // 1. move the horizon to the cutoff, a day at a time, aggregating each day first
