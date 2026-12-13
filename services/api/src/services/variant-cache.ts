@@ -47,11 +47,12 @@ export function clearVariantCache() {
 }
 
 function remember(v: VariantContent) {
+  const { categoryLabel } = v;
   const strings = [
     v.variantId,
     v.promptText,
     v.instructionKey,
-    v.categoryLabel,
+    categoryLabel,
     v.canonical,
     v.profile,
     v.explanation,

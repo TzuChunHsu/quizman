@@ -9,7 +9,7 @@ export class WeightedCache<T> {
 
   constructor(
     private readonly maxRows: number,
-    private readonly maxBytes: number,
+    private readonly byteLimit: number,
   ) {}
 
   has(key: string): boolean {
@@ -25,12 +25,12 @@ export class WeightedCache<T> {
   }
 
   set(key: string, value: T, rows: number, bytes: number): void {
-    if (rows > this.maxRows || bytes > this.maxBytes) return;
+    if (rows > this.maxRows || bytes > this.byteLimit) return;
     this.remove(key);
     this.entries.set(key, { value, rows, bytes });
     this.rows += rows;
     this.bytes += bytes;
-    while (this.rows > this.maxRows || this.bytes > this.maxBytes) this.remove(this.entries.keys().next().value!);
+    while (this.rows > this.maxRows || this.bytes > this.byteLimit) this.remove(this.entries.keys().next().value!);
   }
 
   clear(): void {
