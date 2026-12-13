@@ -15,6 +15,1063 @@
         "available_to": "2026-01-01T00:00:00Z",
         "status": "draft"
       }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-classic",
+        "type": "avatar",
+        "name": "經典柯基",
+        "description": "繫著黃色領巾的招牌柯基。",
+        "rarity": "common",
+        "asset_id": "avatar-corgi-classic",
+        "sort": 101,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-smile",
+        "type": "avatar",
+        "name": "微笑柯基",
+        "description": "笑到眼睛瞇成一條線。",
+        "rarity": "common",
+        "asset_id": "avatar-corgi-smile",
+        "sort": 102,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-calm",
+        "type": "avatar",
+        "name": "冷靜柯基",
+        "description": "先喝口茶，答案自然就來。",
+        "rarity": "common",
+        "asset_id": "avatar-corgi-calm",
+        "sort": 103,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-commuter",
+        "type": "avatar",
+        "name": "通勤柯基",
+        "description": "耳機一戴，捷運上也能刷題。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-commuter",
+        "sort": 104,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-coffee",
+        "type": "avatar",
+        "name": "咖啡柯基",
+        "description": "第一杯咖啡下肚才開機。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-coffee",
+        "sort": 105,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-suit",
+        "type": "avatar",
+        "name": "西裝柯基",
+        "description": "上班西裝筆挺，下班照樣搶答。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-suit",
+        "sort": 106,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-boba",
+        "type": "avatar",
+        "name": "珍奶柯基",
+        "description": "半糖少冰，珍珠加倍。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-boba",
+        "sort": 107,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-night-market",
+        "type": "avatar",
+        "name": "夜市柯基",
+        "description": "一手香腸，一手搶答鈴。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-night-market",
+        "sort": 108,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-scooter",
+        "type": "avatar",
+        "name": "機車柯基",
+        "description": "安全帽戴好，出發去答題。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-scooter",
+        "sort": 109,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-detective",
+        "type": "avatar",
+        "name": "偵探柯基",
+        "description": "線索都在題目裡。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-detective",
+        "sort": 110,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-scientist",
+        "type": "avatar",
+        "name": "科學家柯基",
+        "description": "假設、實驗、答對。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-scientist",
+        "sort": 111,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-bookstore",
+        "type": "avatar",
+        "name": "書店柯基",
+        "description": "住在書店裡的那隻柯基。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-bookstore",
+        "sort": 112,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-host",
+        "type": "avatar",
+        "name": "主持人柯基",
+        "description": "下一題，準備好了嗎？",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-host",
+        "sort": 113,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-neon",
+        "type": "avatar",
+        "name": "霓虹柯基",
+        "description": "在霓虹燈下發光。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-neon",
+        "sort": 114,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-champion",
+        "type": "avatar",
+        "name": "冠軍柯基",
+        "description": "獎盃與獎牌都到手。",
+        "rarity": "legendary",
+        "asset_id": "avatar-corgi-champion",
+        "sort": 115,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-space",
+        "type": "avatar",
+        "name": "太空柯基",
+        "description": "在軌道上也要答題。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-space",
+        "sort": 116,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-pixel",
+        "type": "avatar",
+        "name": "像素柯基",
+        "description": "32 × 32 的復古柯基。",
+        "rarity": "rare",
+        "asset_id": "avatar-corgi-pixel",
+        "sort": 117,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "avatar-corgi-mono",
+        "type": "avatar",
+        "name": "黑白極簡柯基",
+        "description": "一半白、一半黑的線條柯基。",
+        "rarity": "epic",
+        "asset_id": "avatar-corgi-mono",
+        "sort": 118,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-classic-silver",
+        "type": "frame",
+        "name": "經典銀環",
+        "description": "細刻度的銀色圓環。",
+        "rarity": "common",
+        "asset_id": "frame-classic-silver",
+        "sort": 201,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-matte-black",
+        "type": "frame",
+        "name": "霧黑圓環",
+        "description": "霧面黑環，頂端一點搶答紅。",
+        "rarity": "common",
+        "asset_id": "frame-matte-black",
+        "sort": 202,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-warm-geometric",
+        "type": "frame",
+        "name": "暖白幾何",
+        "description": "暖白底上的小幾何圖形。",
+        "rarity": "rare",
+        "asset_id": "frame-warm-geometric",
+        "sort": 203,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-city-night",
+        "type": "frame",
+        "name": "都會夜景",
+        "description": "沿著框長出的夜間天際線。",
+        "rarity": "rare",
+        "asset_id": "frame-city-night",
+        "sort": 204,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-taipei-streetlight",
+        "type": "frame",
+        "name": "台北街燈",
+        "description": "五盞暖黃路燈照著你。",
+        "rarity": "rare",
+        "asset_id": "frame-taipei-streetlight",
+        "sort": 205,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-amber-glow",
+        "type": "frame",
+        "name": "琥珀微光",
+        "description": "琥珀色的柔和光暈。",
+        "rarity": "rare",
+        "asset_id": "frame-amber-glow",
+        "sort": 206,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-spotlight-ring",
+        "type": "frame",
+        "name": "聚光之環",
+        "description": "三盞舞台燈對準你。",
+        "rarity": "epic",
+        "asset_id": "frame-spotlight-ring",
+        "sort": 207,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-electric-pulse",
+        "type": "frame",
+        "name": "電光脈衝",
+        "description": "繞著頭像跳動的脈衝線。",
+        "rarity": "epic",
+        "asset_id": "frame-electric-pulse",
+        "sort": 208,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-arena-blue",
+        "type": "frame",
+        "name": "競技藍光",
+        "description": "競技場風格的藍色箭頭環。",
+        "rarity": "epic",
+        "asset_id": "frame-arena-blue",
+        "sort": 209,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-midnight-black-gold",
+        "type": "frame",
+        "name": "午夜黑金",
+        "description": "黑底配裝飾藝術風扇形紋。",
+        "rarity": "epic",
+        "asset_id": "frame-midnight-black-gold",
+        "sort": 210,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "frame-glory-crown",
+        "type": "frame",
+        "name": "榮耀冠冕",
+        "description": "桂冠與小皇冠。",
+        "rarity": "legendary",
+        "asset_id": "frame-glory-crown",
+        "sort": 212,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-classic-editorial",
+        "type": "nameplate",
+        "name": "經典編輯",
+        "description": "雜誌版面般的黑白紅名牌。",
+        "rarity": "common",
+        "asset_id": "nameplate-classic-editorial",
+        "sort": 301,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-midnight-stage",
+        "type": "nameplate",
+        "name": "午夜舞台",
+        "description": "聚光燈與紅幕的舞台名牌。",
+        "rarity": "epic",
+        "asset_id": "nameplate-midnight-stage",
+        "sort": 302,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-city-nightwalk",
+        "type": "nameplate",
+        "name": "都會夜行",
+        "description": "夜晚亮燈的城市剪影。",
+        "rarity": "rare",
+        "asset_id": "nameplate-city-nightwalk",
+        "sort": 303,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-electric-arena",
+        "type": "nameplate",
+        "name": "電光競技",
+        "description": "閃電徽章與雙線光條。",
+        "rarity": "epic",
+        "asset_id": "nameplate-electric-arena",
+        "sort": 304,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-knowledge-light",
+        "type": "nameplate",
+        "name": "知識之光",
+        "description": "翻開的書，透出光線。",
+        "rarity": "rare",
+        "asset_id": "nameplate-knowledge-light",
+        "sort": 305,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-taipei-neon",
+        "type": "nameplate",
+        "name": "台北霓虹",
+        "description": "柯基耳朵的霓虹招牌。",
+        "rarity": "epic",
+        "asset_id": "nameplate-taipei-neon",
+        "sort": 306,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-amber-moment",
+        "type": "nameplate",
+        "name": "琥珀時刻",
+        "description": "琥珀色的沙漏時刻。",
+        "rarity": "rare",
+        "asset_id": "nameplate-amber-moment",
+        "sort": 307,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-star-signal",
+        "type": "nameplate",
+        "name": "星際訊號",
+        "description": "行星與訊號波。",
+        "rarity": "epic",
+        "asset_id": "nameplate-star-signal",
+        "sort": 308,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-streak-breaker",
+        "type": "nameplate",
+        "name": "連勝終結",
+        "description": "盾牌閃電，終結對手連勝。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-streak-breaker",
+        "sort": 309,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "nameplate-minimal-mono",
+        "type": "nameplate",
+        "name": "極簡黑白",
+        "description": "只用黑與白。",
+        "rarity": "common",
+        "asset_id": "nameplate-minimal-mono",
+        "sort": 310,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "title-quiz-you",
+        "type": "title",
+        "name": "我來考考你",
+        "description": "稱號「我來考考你」。",
+        "rarity": "common",
+        "asset_id": "title-quiz-you",
+        "sort": 401,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "title-studied-today",
+        "type": "title",
+        "name": "今天有讀書",
+        "description": "稱號「今天有讀書」。",
+        "rarity": "common",
+        "asset_id": "title-studied-today",
+        "sort": 402,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "title-almost-there",
+        "type": "title",
+        "name": "差一點就會了",
+        "description": "稱號「差一點就會了」。",
+        "rarity": "common",
+        "asset_id": "title-almost-there",
+        "sort": 403,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "title-i-know-this",
+        "type": "title",
+        "name": "這題我真的會",
+        "description": "稱號「這題我真的會」。",
+        "rarity": "rare",
+        "asset_id": "title-i-know-this",
+        "sort": 404,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "emote-pack-corgi-daily",
+        "type": "emote_pack",
+        "name": "柯基日常",
+        "description": "柯基日常表情包，共 6 張。",
+        "rarity": "common",
+        "asset_id": "emote-pack-corgi-daily",
+        "sort": 501,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "emote-pack-buzzer-moments",
+        "type": "emote_pack",
+        "name": "搶答時刻",
+        "description": "搶答時刻表情包，共 6 張。",
+        "rarity": "rare",
+        "asset_id": "emote-pack-buzzer-moments",
+        "sort": 502,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "emote-pack-taiwan-players",
+        "type": "emote_pack",
+        "name": "台灣玩家",
+        "description": "台灣玩家表情包，共 6 張。",
+        "rarity": "rare",
+        "asset_id": "emote-pack-taiwan-players",
+        "sort": 503,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "emote-pack-stage-players",
+        "type": "emote_pack",
+        "name": "舞台玩家",
+        "description": "舞台玩家表情包，共 6 張。",
+        "rarity": "epic",
+        "asset_id": "emote-pack-stage-players",
+        "sort": 504,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-editorial-morning",
+        "type": "profile_background",
+        "name": "暖白編輯",
+        "description": "暖白水磨石與幾何色塊。",
+        "rarity": "common",
+        "asset_id": "profile-bg-editorial-morning",
+        "sort": 701,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-taipei-dusk",
+        "type": "profile_background",
+        "name": "台北黃昏",
+        "description": "黃昏天色下的城市天際線。",
+        "rarity": "rare",
+        "asset_id": "profile-bg-taipei-dusk",
+        "sort": 702,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-library-afternoon",
+        "type": "profile_background",
+        "name": "書頁午後",
+        "description": "午後陽光灑進書架。",
+        "rarity": "rare",
+        "asset_id": "profile-bg-library-afternoon",
+        "sort": 703,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-neon-alley",
+        "type": "profile_background",
+        "name": "霓虹巷弄",
+        "description": "掛滿霓虹招牌的小巷。",
+        "rarity": "epic",
+        "asset_id": "profile-bg-neon-alley",
+        "sort": 704,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-star-route",
+        "type": "profile_background",
+        "name": "星際航道",
+        "description": "繞著行星的航道。",
+        "rarity": "epic",
+        "asset_id": "profile-bg-star-route",
+        "sort": 705,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "profile-bg-corgi-meadow",
+        "type": "profile_background",
+        "name": "柯基草原",
+        "description": "柯基在草原上散步的背影。",
+        "rarity": "rare",
+        "asset_id": "profile-bg-corgi-meadow",
+        "sort": 706,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "battle-bg-midnight-stage",
+        "type": "battle_background",
+        "name": "午夜舞台",
+        "description": "三盞聚光燈的暗色主舞台。",
+        "rarity": "rare",
+        "asset_id": "battle-bg-midnight-stage",
+        "sort": 801,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "battle-bg-electric-arena",
+        "type": "battle_background",
+        "name": "電光競技場",
+        "description": "藍色透視地板與燈柱。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-electric-arena",
+        "sort": 802,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "battle-bg-night-market-stage",
+        "type": "battle_background",
+        "name": "夜市舞台",
+        "description": "燈籠下的夜市擂台。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-night-market-stage",
+        "sort": 803,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "battle-bg-star-studio",
+        "type": "battle_background",
+        "name": "星際演播室",
+        "description": "行星弧線上的演播室。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-star-studio",
+        "sort": 804,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-classic-duel",
+        "type": "vs_banner",
+        "name": "經典對決",
+        "description": "紅藍斜切的經典對決。",
+        "rarity": "common",
+        "asset_id": "vs-banner-classic-duel",
+        "sort": 901,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-spotlight-duel",
+        "type": "vs_banner",
+        "name": "聚光對決",
+        "description": "兩道聚光燈各照一方。",
+        "rarity": "rare",
+        "asset_id": "vs-banner-spotlight-duel",
+        "sort": 902,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-neon-duel",
+        "type": "vs_banner",
+        "name": "霓虹對決",
+        "description": "青色對上洋紅。",
+        "rarity": "epic",
+        "asset_id": "vs-banner-neon-duel",
+        "sort": 903,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-night-market-duel",
+        "type": "vs_banner",
+        "name": "夜市對決",
+        "description": "燈籠下的夜市擂台。",
+        "rarity": "rare",
+        "asset_id": "vs-banner-night-market-duel",
+        "sort": 904,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-electric-duel",
+        "type": "vs_banner",
+        "name": "電光對決",
+        "description": "一道閃電劈開兩方。",
+        "rarity": "epic",
+        "asset_id": "vs-banner-electric-duel",
+        "sort": 905,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "vs-banner-galaxy-duel",
+        "type": "vs_banner",
+        "name": "星河對決",
+        "description": "兩顆行星隔著銀河對峙。",
+        "rarity": "epic",
+        "asset_id": "vs-banner-galaxy-duel",
+        "sort": 906,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-ring-bloom",
+        "type": "answer_effect",
+        "name": "光圈綻放",
+        "description": "答對時展開一圈柔光。",
+        "rarity": "common",
+        "asset_id": "answer-effect-ring-bloom",
+        "sort": 1001,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-paw-pop",
+        "type": "answer_effect",
+        "name": "柯基爪印",
+        "description": "三個爪印依序跳出。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-paw-pop",
+        "sort": 1002,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-electric-tick",
+        "type": "answer_effect",
+        "name": "電光閃現",
+        "description": "六道短電光向外展開。",
+        "rarity": "epic",
+        "asset_id": "answer-effect-electric-tick",
+        "sort": 1003,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-paper-burst",
+        "type": "answer_effect",
+        "name": "紙片綻放",
+        "description": "十片紙片輕輕散開。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-paper-burst",
+        "sort": 1004,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-boba-bounce",
+        "type": "answer_effect",
+        "name": "珍珠彈跳",
+        "description": "珍珠彈起又落下。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-boba-bounce",
+        "sort": 1005,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "answer-effect-star-glint",
+        "type": "answer_effect",
+        "name": "星芒",
+        "description": "幾顆星星輪流閃一下。",
+        "rarity": "epic",
+        "asset_id": "answer-effect-star-glint",
+        "sort": 1006,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "victory-spotlight-champion",
+        "type": "victory_animation",
+        "name": "冠軍聚光",
+        "description": "聚光燈亮起，獎盃升起。",
+        "rarity": "epic",
+        "asset_id": "victory-spotlight-champion",
+        "sort": 1101,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "victory-corgi-jump",
+        "type": "victory_animation",
+        "name": "柯基跳跳",
+        "description": "柯基開心跳兩下。",
+        "rarity": "rare",
+        "asset_id": "victory-corgi-jump",
+        "sort": 1102,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "victory-night-fireworks",
+        "type": "victory_animation",
+        "name": "煙火夜空",
+        "description": "三朵柔和的煙火。",
+        "rarity": "epic",
+        "asset_id": "victory-night-fireworks",
+        "sort": 1103,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "victory-curtain-reveal",
+        "type": "victory_animation",
+        "name": "布幕揭曉",
+        "description": "紅幕拉開，星星徽章登場。",
+        "rarity": "epic",
+        "asset_id": "victory-curtain-reveal",
+        "sort": 1104,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "bundle-midnight-stage-black-gold",
+        "type": "bundle",
+        "name": "午夜舞台黑金套組",
+        "description": "主持人柯基、黑金框、午夜舞台名牌與舞台玩家表情包。",
+        "rarity": "epic",
+        "asset_id": "bundle-midnight-stage-black-gold",
+        "sort": 601,
+        "status": "draft",
+        "bundle_items": [
+          "avatar-corgi-host",
+          "frame-midnight-black-gold",
+          "nameplate-midnight-stage",
+          "emote-pack-stage-players"
+        ]
+      }
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "art-manifest",
+      "item": {
+        "id": "bundle-urban-corgi-premium",
+        "type": "bundle",
+        "name": "都會柯基精選套組",
+        "description": "西裝柯基、通勤柯基、城市夜景框與都會夜行名牌。",
+        "rarity": "epic",
+        "asset_id": "bundle-urban-corgi-premium",
+        "sort": 602,
+        "status": "draft",
+        "bundle_items": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"]
+      }
     }
   ]
 }

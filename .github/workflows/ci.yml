@@ -70,6 +70,8 @@ jobs:
         run: node --test infra/directus/extensions/ka-publish/src/*.test.js
       - name: Capacity model tables are current
         run: python3 tools/capacity/model_q4.py --check
+      - name: Draft shop rows match the art manifest
+        run: python3 tools/art/shop_seed.py --check
 
   mobile:
     runs-on: ubuntu-24.04
