@@ -286,3 +286,7 @@ UNLOGGED 表剩下的 40 位元組是交易的提交紀錄。
 每題合計取題與交卷，包含這兩個請求內發生的檢查點與自動結算。兩個操作各自最常見的往返次數是 2 和 1。快取命中時交卷在同一個 SQL 內檢查版本、帳號、時限、題目計畫與限流。競態或快取未命中可退回原流程。平均值達標，單題仍可能超標。
 
 另計入場報價、建局、手動結算、復活與其他端點。經典建局平均 22.7 次往返、93.91 KiB。這次只量資料庫回傳的協定位元組，尚無雲端端到端延遲或帳單結果。
+
+## V4 question bank scale
+
+[Question bank scalability](QUESTION_BANK_SCALABILITY.md) records local PostgreSQL wire response bytes for six synthetic bank sizes from 5,000 to 1,000,000 questions, the indexed alternative and the bias gate. These separate candidate-only measurements leave the existing per-question MC and text baselines intact.

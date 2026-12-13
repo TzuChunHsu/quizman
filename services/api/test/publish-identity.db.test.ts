@@ -290,3 +290,33 @@ describe('topic.enabledAnswerModesDefault (KI-CFG-01)', () => {
     clearConfigCache();
   });
 });
+
+it('rolls back earlier membership batches when a later question conflicts', async () => {
+  const seed = 'membership-batch-boundary';
+  const good = await syntheticPublishBody(
+    { releaseId: 'r-batch-good', seq: 1, seed, perTier: 85 },
+    {
+      expectedActive: null,
+    },
+  );
+  const bad = await syntheticPublishBody(
+    { releaseId: 'r-batch-bad', seq: 2, seed, perTier: 85 },
+    {
+      expectedActive: 'r-batch-good',
+    },
+  );
+  const isolated = await setup('publish_batch_boundary');
+  try {
+    const submit = (body: Body) =>
+      signedCall(isolated, 'POST', '/internal/releases/publish', body, SECRETS.publishSigning);
+    expect((await submit(good)).status).toBe(201);
+    bad.manifest.questions.at(-1)!.explanation = '違反不可變版本的測試內容';
+    expect((await submit(await rehash(bad))).body.error?.code).toBe('CONFLICT');
+    const [row] = await isolated.admin`
+      SELECT (SELECT release_id FROM content.active_release) AS active,
+        (SELECT count(*)::int FROM content.release_variants WHERE release_id = 'r-batch-bad') AS partial_rows`;
+    expect(row).toMatchObject({ active: 'r-batch-good', partial_rows: 0 });
+  } finally {
+    await isolated.close();
+  }
+});
