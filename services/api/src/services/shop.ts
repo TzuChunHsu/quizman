@@ -28,35 +28,87 @@ interface ItemRow {
 const available = (i: ItemRow, now: number) =>
   (!i.available_from || i.available_from.getTime() <= now) && (!i.available_to || i.available_to.getTime() > now);
 
+interface CatalogCursor {
+  releaseId: string;
+  sort: number;
+  itemId: string;
+}
+
+interface CatalogPageRequest {
+  limit: number;
+  type?: string;
+  cursor?: CatalogCursor;
+}
+
+type CatalogRow = Omit<ItemRow, 'price_version' | 'available_from'> & { owned: boolean };
+
+function visibleCatalog(sql: Sql, releaseId: string, userId: string | null, now: number) {
+  const at = new Date(now);
+  return sql`
+    FROM content.release_shop_items i
+    LEFT JOIN economy.inventory inventory ON inventory.user_id = ${userId}::uuid AND inventory.item_id = i.item_id
+    WHERE i.release_id = ${releaseId}
+      AND (i.is_default OR inventory.item_id IS NOT NULL
+        OR ((i.available_from IS NULL OR i.available_from <= ${at})
+          AND (i.available_to IS NULL OR i.available_to > ${at})))`;
+}
+
+function catalogItem(i: CatalogRow) {
+  return {
+    itemId: i.item_id,
+    type: i.item_type,
+    name: i.name,
+    description: i.description,
+    rarity: i.rarity,
+    currency: i.currency,
+    price: i.price,
+    assetId: i.asset_id,
+    bundleItems: i.bundle_items,
+    owned: i.owned,
+    isDefault: i.is_default,
+    availableTo: i.available_to?.toISOString() ?? null,
+  };
+}
+
+async function catalogRows(sql: Sql, releaseId: string, userId: string | null, now: number, page?: CatalogPageRequest) {
+  const cursor = page?.cursor;
+  return sql<CatalogRow[]>`
+    SELECT i.item_id, i.item_type, i.name, i.description, i.rarity, i.currency, i.price,
+      i.asset_id, i.sort, i.available_to, i.is_default, i.bundle_items,
+      (i.is_default OR inventory.item_id IS NOT NULL) AS owned
+    ${visibleCatalog(sql, releaseId, userId, now)}
+    ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
+    ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
+    ORDER BY i.sort, i.item_id
+    ${page ? sql`LIMIT ${page.limit + 1}` : sql``}`;
+}
+
 export async function listShop(sql: Sql, releaseId: string, userId: string | null, now: number) {
-  const items = await sql<
-    ItemRow[]
-  >`SELECT * FROM content.release_shop_items WHERE release_id = ${releaseId} ORDER BY sort, item_id`;
-  const owned = userId
-    ? new Set(
-        (await sql<{ item_id: string }[]>`SELECT item_id FROM economy.inventory WHERE user_id = ${userId}`).map(
-          (r) => r.item_id,
-        ),
-      )
-    : new Set<string>();
-  // an item the player owns stays listed after its sale window (a limited item, or a starter-pack extra that is never
-  // for sale); quote() still refuses anything outside its window
-  return items
-    .filter((i) => i.is_default || owned.has(i.item_id) || available(i, now))
-    .map((i) => ({
-      itemId: i.item_id,
-      type: i.item_type,
-      name: i.name,
-      description: i.description,
-      rarity: i.rarity,
-      currency: i.currency,
-      price: i.price,
-      assetId: i.asset_id,
-      bundleItems: i.bundle_items,
-      owned: i.is_default || owned.has(i.item_id),
-      isDefault: i.is_default,
-      availableTo: i.available_to?.toISOString() ?? null,
-    }));
+  return (await catalogRows(sql, releaseId, userId, now)).map(catalogItem);
+}
+
+export async function listCatalogPage(
+  sql: Sql,
+  releaseId: string,
+  userId: string,
+  now: number,
+  page: CatalogPageRequest,
+) {
+  if (page.cursor && page.cursor.releaseId !== releaseId)
+    throw new ApiError('CONFLICT', 'catalog changed; start again from the first page');
+  const rows = await catalogRows(sql, releaseId, userId, now, page);
+  const last = rows.length > page.limit ? rows[page.limit - 1] : undefined;
+  const types = page.cursor
+    ? []
+    : (
+        await sql<{ item_type: string }[]>`
+        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now)} ORDER BY i.item_type`
+      ).map((r) => r.item_type);
+  return {
+    items: rows.slice(0, page.limit).map(catalogItem),
+    types,
+    nextCursor: last ? { releaseId, sort: last.sort, itemId: last.item_id } : null,
+  };
 }
 
 export async function quote(

@@ -37,6 +37,7 @@ migration is applied to production by a merge, and features that need a later mi
 | #32 | c4ae8f6 | SBOM and CMS image scanning                                       | GitHub CI passed; Workers dashboard unverified |
 | #34 | 578edf2 | V4 hosted inventory, media handling and health report             | CI passed; public health reachable             |
 | #35 | bd78411 | Batched release publishing and local indexed selection experiment | PR CI passed; live build check separate        |
+| #36 | 77b9a2d | Match exposure race fix, cost and retention evidence              | PR CI passed; live build check separate        |
 
 ## Final spec sections
 

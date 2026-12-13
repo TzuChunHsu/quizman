@@ -34,7 +34,10 @@ export default function StoreScreen() {
   const club = d.clubPass;
   const me = useSession((s) => s.me);
   const qc = useQueryClient();
-  const shop = useQuery({ queryKey: ['shop'], queryFn: () => api<ShopView>('/v1/shop') });
+  const shop = useQuery({
+    queryKey: ['shop', 'store', me?.userId],
+    queryFn: () => api<ShopView>('/v1/shop?includeItems=false'),
+  });
   const sorted = sortStore(shop.data?.gemPacks ?? [], storePlatform);
   const ids = [sorted.starter, sorted.club, ...sorted.packs].filter(Boolean).map((r) => r!.product_id);
   const prices = useQuery({

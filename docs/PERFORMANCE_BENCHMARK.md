@@ -290,3 +290,7 @@ UNLOGGED 表剩下的 40 位元組是交易的提交紀錄。
 ## V4 question bank scale
 
 [Question bank scalability](QUESTION_BANK_SCALABILITY.md) records local PostgreSQL wire response bytes for six synthetic bank sizes from 5,000 to 1,000,000 questions, the indexed alternative and the bias gate. These separate candidate-only measurements leave the existing per-question MC and text baselines intact.
+
+### V4 solo regression replay
+
+The [local PostgreSQL 17.12 replay](benchmarks/dbopt-v4-solo-2026-12-13.json) used the same 2 ms simulated RTT, 1,015,000 exposures and 2,880 release variants as the earlier PostgreSQL 16 run. MC finished at 4.97 SQL round trips and 1.98 KiB per open-plus-submit. Text finished at 4.70 and 1.89 KiB. This verifies the same wire figures under the repeat workload. It is not a Worker CPU measurement or a hosted throughput claim.

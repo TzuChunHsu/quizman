@@ -57,7 +57,7 @@ import {
   patchSettings,
   requestDeletion,
 } from '../services/profiles';
-import { equip, listShop, purchase, quote } from '../services/shop';
+import { equip, listCatalogPage, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
@@ -507,6 +507,44 @@ export function playerRoutes() {
   });
 
   // ---------------------------------------------------------------- shop
+  r.get('/shop/catalog', async (c) => {
+    const input = query(
+      c,
+      z.object({
+        type: z
+          .string()
+          .regex(/^[a-z_]{1,40}$/)
+          .optional(),
+        limit: z.coerce.number().int().min(1).max(50).default(24),
+        releaseId: z
+          .string()
+          .regex(/^[A-Za-z0-9._-]{3,64}$/)
+          .optional(),
+        sort: z.coerce.number().int().min(-2147483648).max(2147483647).optional(),
+        itemId: z
+          .string()
+          .regex(/^[a-z0-9_-]{1,64}$/)
+          .optional(),
+      }),
+    );
+    const parts = [input.releaseId, input.sort, input.itemId];
+    if (parts.some((part) => part !== undefined) && parts.some((part) => part === undefined))
+      throw new ApiError('VALIDATION_FAILED', 'incomplete catalog cursor');
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
+      limit: input.limit,
+      ...(input.type ? { type: input.type } : {}),
+      ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
+        ? { cursor: { releaseId: input.releaseId, sort: input.sort, itemId: input.itemId } }
+        : {}),
+    });
+    return ok(c, { ...catalog, purchasesEnabled: active.config.flags.purchases }, 200, {
+      'Cache-Control': 'private, no-store',
+    });
+  });
+
   r.get('/shop', async (c) => {
     const d = c.get('deps');
     const now = d.now();
@@ -566,7 +604,10 @@ export function playerRoutes() {
       : [];
     return ok(c, {
       purchasesEnabled: active.config.flags.purchases,
-      items: await listShop(d.sql, active.releaseId, c.get('user').userId, now),
+      items:
+        c.req.query('includeItems') === 'false'
+          ? []
+          : await listShop(d.sql, active.releaseId, c.get('user').userId, now),
       // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
       gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,

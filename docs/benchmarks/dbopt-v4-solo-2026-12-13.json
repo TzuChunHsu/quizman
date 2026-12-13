@@ -1,0 +1,343 @@
+{
+  "environment": "local PostgreSQL 17.12 via wire proxy, API app in-process",
+  "rttMs": 2,
+  "exposures": 1015000,
+  "releaseVariants": 2880,
+  "seedSeconds": 10.7,
+  "perQuestion": {
+    "MULTIPLE_CHOICE": {
+      "roundTrips": 4.97,
+      "kbFromDb": 1.98
+    },
+    "TEXT_ENTRY": {
+      "roundTrips": 4.7,
+      "kbFromDb": 1.89
+    }
+  },
+  "ops": [
+    {
+      "op": "entryQuote",
+      "n": 8,
+      "roundTripsAvg": 16.4,
+      "roundTripsMax": 23,
+      "statementsAvg": 16.4,
+      "kbFromDbAvg": 3.13,
+      "kbFromDbMax": 4.1,
+      "bytesByTypeAvg": {
+        "1": 75,
+        "2": 75,
+        "t": 263,
+        "T": 1736,
+        "D": 718,
+        "C": 227,
+        "Z": 98,
+        "n": 18
+      },
+      "roundTripsHistogram": {
+        "11": 3,
+        "14": 1,
+        "15": 1,
+        "23": 3
+      },
+      "commonCase": {
+        "roundTrips": 11,
+        "share": 0.38,
+        "kbFromDbAvg": 2.25,
+        "bytesByTypeAvg": {
+          "1": 50,
+          "2": 50,
+          "t": 158,
+          "T": 1343,
+          "D": 480,
+          "C": 151,
+          "Z": 66,
+          "n": 10
+        }
+      },
+      "kbEach": [2.25, 2.25, 2.25, 2.9, 3.12, 4.1, 4.1, 4.1],
+      "msP50": 101.8,
+      "msP95": 121.3
+    },
+    {
+      "op": "createRun:CLASSIC",
+      "n": 3,
+      "roundTripsAvg": 22.7,
+      "roundTripsMax": 23,
+      "statementsAvg": 22.7,
+      "kbFromDbAvg": 93.92,
+      "kbFromDbMax": 134.11,
+      "bytesByTypeAvg": {
+        "1": 108,
+        "2": 108,
+        "t": 634,
+        "T": 3629,
+        "D": 91194,
+        "C": 321,
+        "Z": 136,
+        "n": 38
+      },
+      "roundTripsHistogram": {
+        "22": 1,
+        "23": 2
+      },
+      "commonCase": {
+        "roundTrips": 23,
+        "share": 0.67,
+        "kbFromDbAvg": 133.71,
+        "bytesByTypeAvg": {
+          "1": 110,
+          "2": 110,
+          "t": 638,
+          "T": 3660,
+          "D": 131904,
+          "C": 326,
+          "Z": 138,
+          "n": 38
+        }
+      },
+      "kbEach": [134.11, 14.32, 133.32],
+      "msP50": 128.4,
+      "msP95": 131.6
+    },
+    {
+      "op": "openNext:MULTIPLE_CHOICE",
+      "n": 100,
+      "roundTripsAvg": 2.1,
+      "roundTripsMax": 3,
+      "statementsAvg": 2.1,
+      "kbFromDbAvg": 1.37,
+      "kbFromDbMax": 10.95,
+      "bytesByTypeAvg": {
+        "1": 11,
+        "2": 11,
+        "t": 110,
+        "T": 151,
+        "D": 1078,
+        "C": 29,
+        "Z": 13
+      },
+      "roundTripsHistogram": {
+        "2": 90,
+        "3": 10
+      },
+      "commonCase": {
+        "roundTrips": 2,
+        "share": 0.9,
+        "kbFromDbAvg": 0.76,
+        "bytesByTypeAvg": {
+          "1": 10,
+          "2": 10,
+          "t": 110,
+          "T": 54,
+          "D": 550,
+          "C": 28,
+          "Z": 12
+        }
+      },
+      "msP50": 14.2,
+      "msP95": 34.2
+    },
+    {
+      "op": "submitAnswer:MULTIPLE_CHOICE",
+      "n": 100,
+      "roundTripsAvg": 2.9,
+      "roundTripsMax": 30,
+      "statementsAvg": 2.9,
+      "kbFromDbAvg": 0.61,
+      "kbFromDbMax": 5.45,
+      "bytesByTypeAvg": {
+        "1": 14,
+        "2": 14,
+        "t": 208,
+        "T": 167,
+        "D": 164,
+        "C": 41,
+        "Z": 17,
+        "n": 3
+      },
+      "roundTripsHistogram": {
+        "1": 81,
+        "2": 11,
+        "16": 4,
+        "30": 4
+      },
+      "commonCase": {
+        "roundTrips": 1,
+        "share": 0.81,
+        "kbFromDbAvg": 0.27,
+        "bytesByTypeAvg": {
+          "1": 5,
+          "2": 5,
+          "t": 155,
+          "T": 70,
+          "D": 22,
+          "C": 14,
+          "Z": 6
+        }
+      },
+      "msP50": 7.8,
+      "msP95": 86
+    },
+    {
+      "op": "finish",
+      "n": 3,
+      "roundTripsAvg": 14.3,
+      "roundTripsMax": 15,
+      "statementsAvg": 14.3,
+      "kbFromDbAvg": 4.07,
+      "kbFromDbMax": 4.13,
+      "bytesByTypeAvg": {
+        "1": 67,
+        "2": 67,
+        "t": 421,
+        "T": 905,
+        "D": 2387,
+        "C": 204,
+        "Z": 86,
+        "n": 30
+      },
+      "roundTripsHistogram": {
+        "14": 2,
+        "15": 1
+      },
+      "commonCase": {
+        "roundTrips": 14,
+        "share": 0.67,
+        "kbFromDbAvg": 4.04,
+        "bytesByTypeAvg": {
+          "1": 65,
+          "2": 65,
+          "t": 419,
+          "T": 896,
+          "D": 2380,
+          "C": 199,
+          "Z": 84,
+          "n": 30
+        }
+      },
+      "kbEach": [4.13, 4.05, 4.03],
+      "msP50": 74.5,
+      "msP95": 75.7
+    },
+    {
+      "op": "openNext:TEXT_ENTRY",
+      "n": 40,
+      "roundTripsAvg": 2.1,
+      "roundTripsMax": 3,
+      "statementsAvg": 2.1,
+      "kbFromDbAvg": 1.32,
+      "kbFromDbMax": 6.74,
+      "bytesByTypeAvg": {
+        "1": 11,
+        "2": 11,
+        "t": 110,
+        "T": 175,
+        "D": 1006,
+        "C": 30,
+        "Z": 13
+      },
+      "roundTripsHistogram": {
+        "2": 35,
+        "3": 5
+      },
+      "commonCase": {
+        "roundTrips": 2,
+        "share": 0.88,
+        "kbFromDbAvg": 0.63,
+        "bytesByTypeAvg": {
+          "1": 10,
+          "2": 10,
+          "t": 110,
+          "T": 54,
+          "D": 425,
+          "C": 28,
+          "Z": 12
+        }
+      },
+      "msP50": 14.9,
+      "msP95": 28.6
+    },
+    {
+      "op": "submitAnswer:TEXT_ENTRY",
+      "n": 40,
+      "roundTripsAvg": 2.6,
+      "roundTripsMax": 30,
+      "statementsAvg": 2.6,
+      "kbFromDbAvg": 0.56,
+      "kbFromDbMax": 5.41,
+      "bytesByTypeAvg": {
+        "1": 13,
+        "2": 13,
+        "t": 200,
+        "T": 153,
+        "D": 146,
+        "C": 37,
+        "Z": 15,
+        "n": 3
+      },
+      "roundTripsHistogram": {
+        "1": 33,
+        "2": 4,
+        "16": 2,
+        "30": 1
+      },
+      "commonCase": {
+        "roundTrips": 1,
+        "share": 0.82,
+        "kbFromDbAvg": 0.27,
+        "bytesByTypeAvg": {
+          "1": 5,
+          "2": 5,
+          "t": 155,
+          "T": 70,
+          "D": 22,
+          "C": 14,
+          "Z": 6
+        }
+      },
+      "msP50": 8.5,
+      "msP95": 82.1
+    },
+    {
+      "op": "createRun:TOPIC",
+      "n": 5,
+      "roundTripsAvg": 21.8,
+      "roundTripsMax": 23,
+      "statementsAvg": 21.8,
+      "kbFromDbAvg": 15.56,
+      "kbFromDbMax": 25.04,
+      "bytesByTypeAvg": {
+        "1": 104,
+        "2": 104,
+        "t": 841,
+        "T": 3599,
+        "D": 10805,
+        "C": 309,
+        "Z": 131,
+        "n": 37
+      },
+      "roundTripsHistogram": {
+        "21": 3,
+        "23": 2
+      },
+      "commonCase": {
+        "roundTrips": 21,
+        "share": 0.6,
+        "kbFromDbAvg": 9.74,
+        "bytesByTypeAvg": {
+          "1": 100,
+          "2": 100,
+          "t": 816,
+          "T": 3567,
+          "D": 4936,
+          "C": 297,
+          "Z": 126,
+          "n": 35
+        }
+      },
+      "kbEach": [25.04, 23.51, 9.6, 8.7, 10.93],
+      "msP50": 101.2,
+      "msP95": 165.7
+    }
+  ]
+}

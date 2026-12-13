@@ -130,3 +130,46 @@ describe('launch cosmetic catalog', () => {
     }
   });
 });
+
+it('paginates a release with stable ordering, exact ownership and stale cursor handling', async () => {
+  const { id, tok } = await player();
+  await h.admin`INSERT INTO content.release_shop_items
+    (release_id, item_id, item_type, name, rarity, asset_id, sort, currency, price, available_to)
+    VALUES (${rel}, 'test-expired-avatar', 'avatar', '已停售的測試頭像', 'rare', 'test-asset', 1, 'coins', 10,
+            ${new Date(h.clock.now() - 1)}),
+           (${rel}, 'test-expired-hidden', 'avatar', '不可見的測試頭像', 'rare', 'test-asset', 1, 'coins', 10,
+            ${new Date(h.clock.now() - 1)})`;
+  await h.admin`INSERT INTO economy.inventory (user_id, item_id, source)
+    VALUES (${id}, 'test-expired-avatar', 'REWARD')`;
+
+  const original = await call(h, 'GET', '/v1/shop', { token: tok });
+  expect(original.status).toBe(200);
+  const expected = original.body.data.items as { itemId: string; type: string; owned: boolean }[];
+  expect(expected.find((i) => i.itemId === 'test-expired-avatar')?.owned).toBe(true);
+  expect(expected.some((i) => i.itemId === 'test-expired-hidden')).toBe(false);
+  const items = [];
+  let cursor: { releaseId: string; sort: number; itemId: string } | null = null;
+  do {
+    const q = new URLSearchParams({ limit: '11' });
+    if (cursor) {
+      q.set('releaseId', cursor.releaseId);
+      q.set('sort', String(cursor.sort));
+      q.set('itemId', cursor.itemId);
+    }
+    const page = await call(h, 'GET', `/v1/shop/catalog?${q}`, { token: tok });
+    expect(page.status).toBe(200);
+    expect(page.body.data.items.length).toBeLessThanOrEqual(11);
+    if (!cursor) expect(new Set(page.body.data.types)).toEqual(new Set(TYPES));
+    items.push(...page.body.data.items);
+    cursor = page.body.data.nextCursor;
+  } while (cursor && items.length <= expected.length);
+  expect(items).toEqual(expected);
+  const avatars = await call(h, 'GET', '/v1/shop/catalog?type=avatar&limit=50', { token: tok });
+  expect(avatars.body.data.items).toEqual(expected.filter((i) => i.type === 'avatar'));
+  expect((await call(h, 'GET', '/v1/shop/catalog?sort=0', { token: tok })).status).toBe(400);
+  expect(
+    (await call(h, 'GET', '/v1/shop/catalog?releaseId=old-release&sort=0&itemId=old-item', { token: tok })).status,
+  ).toBe(409);
+  const store = await call(h, 'GET', '/v1/shop?includeItems=false', { token: tok });
+  expect(store.body.data).toEqual({ ...original.body.data, items: [] });
+});

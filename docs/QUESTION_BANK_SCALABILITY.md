@@ -35,3 +35,9 @@ An indexed ring avoids ordering every eligible row randomly and transfers bounde
 Dense, snapshot-scoped family ordinals per stratum can support uniform draws without replacement and avoid gap bias, at the cost of maintaining a materialized index when content changes. Count-only random OFFSET uses fewer structures but can walk large ranges on every draw. A filter-wide random sort has poor large-bank scaling. The next acceptance test for indexed sampling requires a rare/small pool matrix, cross-stratum family placement, exact recent-exposure relaxation and fallback without falsely identifying a valid pool as exhausted. SQL filtering can cap returned rows while still scanning too many rows for sparse topics or depleted pools, so query plans and expanded CPU bounds need separate measurement.
 
 Private R2 shards and PostgreSQL partitions remain conditional. The local study justifies continuing indexed PostgreSQL work but does not approve deploying the ring or adding a new service.
+
+### Two variants per question
+
+A follow-up local run at 100,000 questions with one variant in each answer mode yielded 98,288 eligible rows per mode, above the 60,000-row admission limit. The legacy repeated read transferred about 8.05 MiB. The same bounded ring still returned 672 rows and 97.9 KiB. The sampling index occupied 34.84 MiB and the database occupied 164.28 MiB, including existing schema overhead. [Raw two-variant results](benchmarks/dbopt-v4-selection-two-variants-2026-12-13.jsonl)
+
+Both variants share a fact family, but the fixture has only one variant per answer mode and keeps the family in a single stratum. This supports the transfer finding, while the biased indexed experiment and same-mode cross-stratum acceptance gate stay as described above.
