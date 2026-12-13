@@ -16,11 +16,12 @@
  * manifest and prints what differs. The database URL is read from the environment so it stays out of shell history.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { decryptFile } from '../../services/backup/container/backup.mjs';
+import { sha256File } from './verify-media.mjs';
 
 // Supabase creates and owns these in every project; their rows must not be copied over the new project's
 export const SUPABASE_OWNED_TABLES = ['auth.schema_migrations', 'public.schema_migrations'];
@@ -52,7 +53,7 @@ export async function restore({ key, input, manifest, url, mode, bin = process.e
   try {
     const plain = join(dir, 'backup.dump');
     await decryptFile(input, plain, key);
-    const hash = createHash('sha256').update(readFileSync(plain)).digest('hex');
+    const hash = await sha256File(plain);
     if (hash !== manifest.dump.sha256) throw new Error('the decrypted dump does not match the manifest (SHA-256)');
     const list = join(dir, 'restore.list');
     writeFileSync(list, restoreList(execFileSync(tool('pg_restore'), ['-l', plain]).toString(), mode));
@@ -83,7 +84,7 @@ export async function restore({ key, input, manifest, url, mode, bin = process.e
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (n) => {
     const i = process.argv.indexOf(`--${n}`);
     return i > 0 ? process.argv[i + 1] : undefined;

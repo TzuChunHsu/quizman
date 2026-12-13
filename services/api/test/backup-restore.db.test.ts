@@ -8,18 +8,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, type Sql } from '@ka/db';
 import { migrate } from '@ka/db/tooling';
 import { newId } from '../src/lib/ids';
 import { credit } from '../src/services/wallet';
-import { ADMIN_URL, call, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { syntheticManifest } from '../src/dev/synthetic';
+import { ManifestZ, manifestHash, publish } from '../src/services/releases';
+import { ADMIN_URL, call, setup, token, uid, type Harness } from './helpers';
 // @ts-expect-error plain ESM module without types (runs inside the backup container)
 import * as backup from '../../backup/container/backup.mjs';
 // @ts-expect-error plain ESM module without types (the Owner's restore tool)
 import { restore, restoreList } from '../../../tools/backup/restore.mjs';
+// @ts-expect-error plain ESM module without types (the Owner's media verification tool)
+import { verifyRestoredMedia } from '../../../tools/backup/verify-media.mjs';
 
 const PG_BIN = process.env.PG_BIN ?? '/usr/lib/postgresql/16/bin';
 const withDb = (db: string) => {
@@ -45,10 +49,42 @@ let h: Harness;
 let root: Sql;
 const work = mkdtempSync(join(tmpdir(), 'qm-backup-test-'));
 const players = [uid(), uid()];
+const mediaVersionId = uid();
+const sampleImage = Buffer.from('synthetic media fixture');
+const mediaHash = createHash('sha256').update(sampleImage).digest('hex');
+const objectKey = `${mediaHash}.webp`;
+const originalKey = 'draft-source.png';
+const derivatives = join(work, 'derivatives');
+const cmsFiles = join(work, 'cms-files');
 
 beforeAll(async () => {
   h = await setup('backup_restore');
-  await publishSynthetic(h, { releaseId: 'r-backup-1', seq: 1 });
+  mkdirSync(derivatives);
+  mkdirSync(cmsFiles);
+  writeFileSync(join(derivatives, objectKey), sampleImage);
+  writeFileSync(join(cmsFiles, originalKey), sampleImage);
+  const manifest = ManifestZ.parse(syntheticManifest({ releaseId: 'r-backup-1', seq: 1 }));
+  manifest.media.push({
+    mediaVersionId,
+    objectKey,
+    sha256: mediaHash,
+    mime: 'image/webp',
+    width: 640,
+    height: 360,
+    bytes: sampleImage.length,
+    alt: '測試圖片',
+    rightsRef: 'test-generated',
+  });
+  manifest.topics[0]!.coverMediaVersionId = mediaVersionId;
+  await publish(
+    h.api,
+    { manifest, manifestHash: await manifestHash(manifest) },
+    {
+      poolGate: 'warn',
+      activate: { expectedActive: null },
+      actor: 'test',
+    },
+  );
   // what Supabase provides in a hosted project: the auth schema and the extensions schema
   await h.admin.unsafe(SUPABASE_AUTH);
   for (const [i, id] of players.entries()) {
@@ -59,6 +95,8 @@ beforeAll(async () => {
       credit(tx, id, 'coins', 100 + i, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
     );
   }
+  await h.admin`INSERT INTO economy.inventory (user_id, item_id, source)
+    VALUES (${players[0]!}, 'frame_chalk', 'REWARD')`;
   // a CMS database: Directus tables and a draft question
   root = connect({ url: ADMIN_URL, max: 1 });
   for (const db of ['ka_test_backup_cms', 'ka_test_backup_game_restored', 'ka_test_backup_cms_restored'])
@@ -70,6 +108,8 @@ beforeAll(async () => {
     CREATE TABLE directus_policies (id uuid PRIMARY KEY, name text, enforce_tfa boolean);
     CREATE TABLE directus_permissions (id serial PRIMARY KEY, policy uuid REFERENCES directus_policies(id), collection text, action text);
     CREATE TABLE directus_users (id uuid PRIMARY KEY, email text, role uuid REFERENCES directus_roles(id), tfa_secret text);
+    CREATE TABLE directus_files (id uuid PRIMARY KEY, filename_disk text, filesize bigint);
+    CREATE TABLE ka_media (id uuid PRIMARY KEY, object_key text, sha256 text, bytes int, source uuid REFERENCES directus_files);
     CREATE TABLE ka_questions (id uuid PRIMARY KEY, status text, explanation text, date_updated timestamptz);
     CREATE TABLE ka_variants (id uuid PRIMARY KEY, question uuid REFERENCES ka_questions(id), text text);
     CREATE TABLE ka_options (id uuid PRIMARY KEY, variant uuid REFERENCES ka_variants(id), text text, correct boolean);
@@ -86,6 +126,10 @@ beforeAll(async () => {
     INSERT INTO ka_releases VALUES ('00000000-0000-4000-8000-000000000007', 'in_review', 'abc');
     INSERT INTO ka_mail_campaigns VALUES ('00000000-0000-4000-8000-000000000008', '週末活動', 50);
     INSERT INTO ka_cms_migrations VALUES ('0001', 'x'), ('0002', 'y');`);
+  const file = uid();
+  await cms`INSERT INTO directus_files (id, filename_disk, filesize) VALUES (${file}, ${originalKey}, ${sampleImage.length})`;
+  await cms`INSERT INTO ka_media (id, object_key, sha256, bytes, source)
+    VALUES (${mediaVersionId}, ${objectKey}, ${mediaHash}, ${sampleImage.length}, ${file})`;
   await cms.end();
 }, 120_000);
 
@@ -173,6 +217,22 @@ describe('daily backup and restore', () => {
         const [w] = await r`SELECT balance FROM economy.wallets WHERE user_id = ${id} AND currency = 'coins'`;
         expect(Number(w!.balance)).toBeGreaterThanOrEqual(100 + i);
       }
+      expect(
+        await r`SELECT item_id, source FROM economy.inventory WHERE user_id = ${players[0]!} AND item_id = 'frame_chalk'`,
+      ).toEqual([{ item_id: 'frame_chalk', source: 'REWARD' }]);
+      expect(
+        await r`
+        SELECT m.object_key FROM content.active_release a JOIN content.release_topics t USING (release_id)
+        JOIN content.media_versions m ON m.media_version_id = t.cover_media_id`,
+      ).toEqual([{ object_key: objectKey }]);
+      const media = { target: 'game', url: withDb('ka_test_backup_game_restored'), derivatives, bin: PG_BIN };
+      expect(await verifyRestoredMedia(media)).toMatchObject({ ok: true, derivatives: { verified: 1 } });
+      try {
+        writeFileSync(join(derivatives, objectKey), Buffer.alloc(sampleImage.length));
+        expect(await verifyRestoredMedia(media)).toMatchObject({ ok: false, derivatives: { mismatched: 1 } });
+      } finally {
+        writeFileSync(join(derivatives, objectKey), sampleImage);
+      }
       // the ledger still adds up to every wallet after the restore
       const bad = await r`
         SELECT w.user_id FROM economy.wallets w LEFT JOIN economy.ledger l ON l.user_id = w.user_id AND l.currency = w.currency
@@ -205,6 +265,14 @@ describe('daily backup and restore', () => {
       const [o] = await r`SELECT text, correct FROM ka_options`;
       expect(o).toEqual({ text: '玉山', correct: true });
       expect((await r`SELECT status FROM ka_releases`)[0]!.status).toBe('in_review');
+      const media = { target: 'cms', url: withDb('ka_test_backup_cms_restored'), derivatives, cmsFiles, bin: PG_BIN };
+      expect(await verifyRestoredMedia(media)).toMatchObject({
+        ok: true,
+        derivatives: { verified: 1 },
+        cmsFiles: { sizeOnly: 1 },
+      });
+      rmSync(join(cmsFiles, originalKey));
+      expect(await verifyRestoredMedia(media)).toMatchObject({ ok: false, cmsFiles: { missing: 1 } });
       expect((await r`SELECT version FROM ka_cms_migrations ORDER BY 1`).map((x) => x.version)).toEqual([
         '0001',
         '0002',
