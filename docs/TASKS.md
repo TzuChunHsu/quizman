@@ -260,3 +260,7 @@ Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 | LIVEOPS-11 | Vertical share-card image                                                | Built · portrait PNG and text fallback. Device share pending                                            |
 | LIVEOPS-12 | Trial migration 0033 on staging                                          | Owner/External                                                                                          |
 | LIVEOPS-13 | Create item `frame-geo-neon-corgi` in Directus                           | Built · seeded as a draft; the pack is not offered until it is published. Owner approves art and rights |
+
+## Database optimization V4
+
+The Owner authorized DBOPT-01 through DBOPT-22 on 2026-12-13. The [V4 ledger](DATABASE_OPTIMIZATION_V4.md) records evidence, activation limits, and pending acceptance by task. DBOPT-10 extends [Issue #15](https://github.com/TzuChunHsu/quizman/issues/15).

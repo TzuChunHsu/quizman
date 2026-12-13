@@ -755,11 +755,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }).catch((e) => ({ error: `處理失敗：${e?.message ?? e}` }));
     if (r.error) return fail(r.error);
     const main = r.results.cover ?? r.results.image;
-    await media.updateOne(id, rowFields(main, sizeNote(main)), { emitEvents: false });
+    await media.updateOne(id, rowFields(main, sizeNote(main, r.results.cover ? 'cover' : 'image')), {
+      emitEvents: false,
+    });
     const t = r.results.thumb;
     if (!t) return;
     const thumb = {
-      ...rowFields(t, `${sizeNote(t)}（由封面自動產生，核准狀態跟著封面）`),
+      ...rowFields(t, `${sizeNote(t, 'thumb')}（由封面自動產生，核准狀態跟著封面）`),
       kind: 'thumb',
       alt: row.alt,
       rights_ref: row.rights_ref,

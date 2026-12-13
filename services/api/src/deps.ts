@@ -25,6 +25,7 @@ export interface RealtimeClient {
 /** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */
 export interface MediaStore {
   get(key: string): Promise<{ body: ReadableStream | ArrayBuffer | Uint8Array; contentType: string } | null>;
+  putIfAbsent?(key: string, bytes: Uint8Array, contentType: string): Promise<boolean>;
   put?(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
 }
 

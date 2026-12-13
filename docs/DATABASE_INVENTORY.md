@@ -1,5 +1,16 @@
 # 資料庫資產清冊（DBL-01，§9 最終分類）
 
+## V4 hosted metadata sample (2026-12-13)
+
+| Environment          | PostgreSQL database bytes | User tables sampled | Estimated live tuples | Estimated dead tuples |
+| -------------------- | ------------------------: | ------------------: | --------------------: | --------------------: |
+| QuizMan game staging |                14,677,683 |                  87 |                    27 |                    46 |
+| QuizMan CMS          |                13,891,251 |                  62 |                   707 |                    27 |
+
+[Hosted inventory CSV](../reports/database/hosted-inventory-2026-12-13.csv) contains table, index and TOAST bytes plus tuple stats. Table bytes include TOAST and auxiliary forks; the TOAST column is a subset. Database bytes include system and managed schemas. The CSV excludes managed auth, storage, vault, realtime and migration schemas from its per-table sample. Tuple counts come from PostgreSQL estimates and modifications are counters since the last reset. These nearly empty hosted databases establish deployed schema and allocation observations. They do not measure production throughput or future cardinality.
+
+Run `psql -X -v ON_ERROR_STOP=1 -f tools/db-inventory/health.sql` against each database separately with an authorized read-only connection. It reports PostgreSQL sizes, cluster-wide WAL counters, autovacuum, old transactions, and replication-slot WAL where visible to the role. Use the Supabase dashboard for volume provision/physical usage and network bytes. Dead tuple cleanup can make relation pages reusable while allocated disk and billing stay the same. Use separate samples with matching statistics reset times for rates. See the [V4 ledger](DATABASE_OPTIMIZATION_V4.md) for workload gaps.
+
 最後更新：2026-12-12 · 分支 `claude/db-lifecycle-dbl`（PR #10）· 遷移 0001–0030 · 決策：[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md)、[ADR 0022](adr/0022-bounded-solo-plan-lifecycle.md)
 
 Owner 2026-12-12 的最終原則：沒有長期價值的資料，在完成必要用途後直接刪除，不搬到 R2 繼續保存。玩家戰績、成就、最高分、財務與重要權益不因清理而遺失。

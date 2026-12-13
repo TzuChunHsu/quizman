@@ -168,6 +168,8 @@ export function QuestionView({
           <View style={styles.media}>
             <Image
               source={{ uri: q.media.url }}
+              cachePolicy="none"
+              recyclingKey={q.media.url}
               style={{ width: '100%', aspectRatio: q.media.width / q.media.height }}
               accessibilityLabel={q.media.alt}
               contentFit="contain"
