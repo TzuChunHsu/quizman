@@ -54,6 +54,11 @@ result is in the job's step summary and never blocks a merge). Note that product
 digest and the deployed image can differ if the tag moves. Pinning the deployed image by digest is open under
 KI-SEC-01; it is not changed here because a failed image reference would stop the CMS deploy.
 
+The first CI run of that scan (commit 805e9e9, 2026-12-13) produced a 29-line report. The rows visible in the job
+log are Alpine v3.24 `openssl` 3.5.9-r0 findings (CVSS 6.5 to 8.1) with fixed packages 3.5.9-r1 / 3.5.10-r0. They
+come from the Directus base image, so the fix is a newer Directus image, which changes the production CMS on merge
+and needs a staging trial first (KI-SEC-01).
+
 These images are not deployable as-is (KI-SEC-01). Dependabot has opened updates to `postgres:18.6-alpine`; that is a
 major database version and needs a migration test before adoption. Hosted Supabase/Postgres in staging would replace
 the local image; Directus needs a patched, pinned release and a fresh scan.
