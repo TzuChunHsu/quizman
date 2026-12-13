@@ -12,6 +12,7 @@
  */
 import type { AnySql } from '@ka/db';
 import { ApiError } from '@ka/shared';
+import { WeightedCache } from './weighted-cache';
 
 export interface VariantContent {
   variantId: string;
@@ -35,9 +36,10 @@ export interface VariantContent {
   sourceUrl: string | null;
 }
 
-/** At most this many variants per isolate (about 1–2 KB each), least recently used evicted first. */
+/** Bound both entry count and estimated retained data for long prompts and alias lists. */
 export const VARIANT_CACHE_MAX = 5000;
-const cache = new Map<string, VariantContent>();
+export const VARIANT_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const cache = new WeightedCache<VariantContent>(VARIANT_CACHE_MAX, VARIANT_CACHE_MAX_BYTES);
 
 export function clearVariantCache() {
   cache.clear();
@@ -45,9 +47,24 @@ export function clearVariantCache() {
 }
 
 function remember(v: VariantContent) {
-  cache.delete(v.variantId);
-  cache.set(v.variantId, v);
-  while (cache.size > VARIANT_CACHE_MAX) cache.delete(cache.keys().next().value!);
+  const strings = [
+    v.variantId,
+    v.promptText,
+    v.instructionKey,
+    v.categoryLabel,
+    v.canonical,
+    v.profile,
+    v.explanation,
+    v.sourceText,
+    v.sourceUrl,
+    v.media?.objectKey,
+    v.media?.alt,
+    v.media?.mediaVersionId,
+  ];
+  const text = strings.reduce((size, value) => size + (value ? 32 + value.length * 2 : 0), 0);
+  const variants = [...v.aliases, ...v.negatives].reduce((size, value) => size + 40 + value.length * 2, 0);
+  const options = v.options.reduce((size, option) => size + 128 + 2 * (option.id.length + option.text.length), 0);
+  cache.set(v.variantId, v, 448 + text + variants + options);
 }
 
 interface Row {
@@ -125,7 +142,11 @@ export async function prefetchVariants(sql: AnySql, variantIds: string[]): Promi
 
 /** Cache one variant row as returned by VARIANT_SELECT (also used for rows that arrive inside a hot-path query). */
 export function rememberRow(r: Row): void {
-  remember({
+  remember(decodeRow(r));
+}
+
+function decodeRow(r: Row): VariantContent {
+  return {
     variantId: r.variant_id,
     answerMode: r.answer_mode,
     promptType: r.prompt_type,
@@ -153,15 +174,15 @@ export function rememberRow(r: Row): void {
     explanation: r.explanation,
     sourceText: r.source_text,
     sourceUrl: r.source_url,
-  });
+  };
 }
 
 export async function variantContent(sql: AnySql, variantId: string): Promise<VariantContent> {
-  let v = cache.get(variantId);
-  if (!v) {
-    await prefetchVariants(sql, [variantId]);
-    v = cache.get(variantId);
-  } else remember(v);
-  if (!v) throw new ApiError('NOT_FOUND', 'variant not found');
-  return v;
+  const cached = cache.get(variantId);
+  if (cached) return cached;
+  const [row] = await sql<Row[]>`${VARIANT_SELECT(sql)} WHERE av.variant_id = ${variantId}::uuid`;
+  if (!row) throw new ApiError('NOT_FOUND', 'variant not found');
+  const value = decodeRow(row);
+  remember(value);
+  return value;
 }

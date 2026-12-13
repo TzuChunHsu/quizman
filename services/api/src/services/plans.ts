@@ -21,6 +21,7 @@ import {
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
 import { prefetchVariants, variantContent } from './variant-cache';
+import { WeightedCache } from './weighted-cache';
 
 export interface PoolFilter {
   releaseId: string;
@@ -57,14 +58,13 @@ interface PoolRow extends Candidate {
   volatile: boolean;
 }
 
-/** Bounded in-memory cache: at most POOL_CACHE_MAX_ROWS rows over all keys, least recently used evicted first. */
+/** Per-isolate limit for immutable pool metadata. Estimate UTF-16 data plus decoded record and index overhead. */
 export const POOL_CACHE_MAX_ROWS = 60_000;
-const poolCache = new Map<string, PoolRow[]>();
-let poolCacheRows = 0;
+export const POOL_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+const poolCache = new WeightedCache<PoolRow[]>(POOL_CACHE_MAX_ROWS, POOL_CACHE_MAX_BYTES);
 
 export function clearPoolCache() {
   poolCache.clear();
-  poolCacheRows = 0;
 }
 
 function poolKey(f: PoolFilter) {
@@ -83,12 +83,7 @@ function poolKey(f: PoolFilter) {
 export async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
   const key = poolKey(f);
   const hit = poolCache.get(key);
-  if (hit) {
-    // refresh recency
-    poolCache.delete(key);
-    poolCache.set(key, hit);
-    return hit;
-  }
+  if (hit) return hit;
   // One row back, not one per variant: each variant is a 62-byte binary record (three uuids, difficulty and category
   // as indexes into a dictionary, the volatile flag, verified_at in epoch ms or -1), base64 packed; the rare validity
   // windows come as a short sparse list. Same rows and values as the column-per-field read it replaces, about a third
@@ -143,15 +138,25 @@ export async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
     out[i]!.validFrom = from === null ? null : Number(from);
     out[i]!.validTo = to === null ? null : Number(to);
   }
-  if (out.length <= POOL_CACHE_MAX_ROWS) {
-    poolCache.set(key, out);
-    poolCacheRows += out.length;
-    for (const [k, v] of poolCache) {
-      if (poolCacheRows <= POOL_CACHE_MAX_ROWS) break;
-      poolCache.delete(k);
-      poolCacheRows -= v.length;
-    }
-  }
+  // An overlapping request can finish its fill first. Cache only resolved data and never share SQL I/O.
+  const filled = poolCache.get(key);
+  if (filled) return filled;
+  const bytes =
+    128 +
+    key.length * 2 +
+    out.reduce(
+      (sum, row) =>
+        sum +
+        240 +
+        2 *
+          (row.questionId.length +
+            row.variantId.length +
+            row.factFamilyId.length +
+            row.category.length +
+            row.difficulty.length),
+      0,
+    );
+  poolCache.set(key, out, out.length, bytes);
   return out;
 }
 
