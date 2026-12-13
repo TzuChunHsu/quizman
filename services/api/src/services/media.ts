@@ -37,7 +37,8 @@ export async function storeMedia(
   store: MediaStore | null,
   input: { editedBy: string; dataBase64: string },
 ): Promise<StoredMedia> {
-  if (!store?.put) throw new ApiError('MEDIA_UNAVAILABLE', 'media storage is not configured');
+  if (!store || (!store.putIfAbsent && !store.put))
+    throw new ApiError('MEDIA_UNAVAILABLE', 'media storage is not configured');
   const [staff] = await sql<{ role: string }[]>`
     SELECT role FROM ops.staff WHERE user_id = ${input.editedBy}::uuid AND active`;
   if (!staff || !UPLOAD_ROLES.includes(staff.role))
@@ -57,8 +58,10 @@ export async function storeMedia(
     .map((x) => x.toString(16).padStart(2, '0'))
     .join('');
   const objectKey = `${hash}.webp`;
-  const created = !(await store.get(objectKey));
-  if (created) await store.put(objectKey, bytes, 'image/webp');
+  const created = store.putIfAbsent
+    ? await store.putIfAbsent(objectKey, bytes, 'image/webp')
+    : !(await store.get(objectKey));
+  if (!store.putIfAbsent && created) await store.put!(objectKey, bytes, 'image/webp');
   await sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail)
             VALUES (${input.editedBy}, ${staff.role}, 'media.upload', ${objectKey},
                     ${sql.json({ bytes: bytes.length, width: info.width, height: info.height, created } as never)})`;

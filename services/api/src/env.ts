@@ -41,10 +41,11 @@ interface R2Like {
     httpMetadata?: { contentType?: string };
     arrayBuffer(): Promise<ArrayBuffer>;
   } | null>;
+  head(key: string): Promise<unknown | null>;
   put(
     key: string,
     value: Uint8Array,
-    options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> },
+    options?: { httpMetadata?: { contentType?: string }; onlyIf?: { etagDoesNotMatch: string } },
   ): Promise<unknown>;
 }
 
@@ -139,8 +140,13 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
           const o = await env.MEDIA_BUCKET!.get(key);
           return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? 'application/octet-stream' } : null;
         },
-        async put(key, bytes, contentType) {
-          await env.MEDIA_BUCKET!.put(key, bytes, { httpMetadata: { contentType } });
+        async putIfAbsent(key, bytes, contentType) {
+          const bucket = env.MEDIA_BUCKET!;
+          if (await bucket.head(key)) return false;
+          return (
+            (await bucket.put(key, bytes, { httpMetadata: { contentType }, onlyIf: { etagDoesNotMatch: '*' } })) !==
+            null
+          );
         },
       }
     : null;

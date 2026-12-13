@@ -419,3 +419,13 @@ Supabase 運算規格（每月價格，Pro 的 10 美元額度可抵）：Micro 
 - Durable Objects 一欄是上限估計（`model.py` 的 `do_usd`，按對戰次數縮放），對戰少時會更低。
 - 若要讓免費方案撐久一點，可以把每日完整備份改成每週完整加每日只備份帳本與玩家資料。這會改變 Owner 已確認的備份方案（RPO 從 24 小時變長），所以我沒有改，只列在 `OWNER_FINAL_CHECKLIST.md` 當作選項。
 - 表中沒有任何一列代表「已驗證可支援」。上線兩週後要用 `PRODUCTION_MONITORING.md` 的實際數字替換 ASSUMED 欄位，再重跑此腳本。
+
+## V4 provider inputs reviewed on 2026-12-13
+
+Cloudflare R2 Standard storage is currently $0.015/GB-month. New pay-as-you-go subscriptions from January 1, 2027 pay $0.0185/GB-month. Existing pre-January pay-as-you-go subscriptions transition on March 15, 2027. Standard Class A/B operations are $4.50/$0.36 per million over included usage. Internet egress is free, with separate storage, operation and Worker costs. [R2 pricing](https://developers.cloudflare.com/r2/pricing/)
+
+Workers Standard includes 10 million requests and 30 million CPU milliseconds monthly. Overages are $0.30 and $0.02 per million respectively. Paid DO includes 1 million requests and 400,000 GB-seconds, plus separate storage dimensions. Hyperdrive Free includes 100,000 queries per day; paid query count is unlimited under the pricing schedule. Account totals can include Songla. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) · [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Hyperdrive pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing/)
+
+Supabase Free includes 500 MB of database size per project and 5 GB of uncached egress plus a separate 5 GB cached allowance per organization. Pro includes 8 GB of provisioned disk per project and 250 GB of uncached egress per organization; overage rates are $0.125/GB-month for gp3 disk and $0.09/GB uncached egress where billing is enabled. Logical database size and physical disk allocation need separate tracking. [Supabase billing](https://supabase.com/docs/guides/platform/billing-on-supabase) · [Disk size](https://supabase.com/docs/guides/platform/manage-your-usage/disk-size) · [Egress](https://supabase.com/docs/guides/platform/manage-your-usage/egress)
+
+These official inputs update the assumptions for the next projection run. The baseline tables above retain their original scenario assumptions.

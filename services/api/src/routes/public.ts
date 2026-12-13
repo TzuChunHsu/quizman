@@ -44,12 +44,17 @@ export function publicRoutes() {
     // archive/ held answer archives (removed 2026-12-12); anything left there awaits the Owner's cleanup and is never
     // served, whatever the signature says
     if (key.startsWith(ARCHIVE_PREFIX)) throw new ApiError('NOT_FOUND', 'media not found');
-    const exp = Number(c.req.query('exp'));
-    const sig = c.req.query('sig') ?? '';
+    const expiry = c.req.queries('exp');
+    const signatures = c.req.queries('sig');
+    const exp = Number(expiry?.[0]);
+    const now = d.now();
+    // Retain the full signed URL as the cache identity and check its expiry before touching R2.
     if (
-      !Number.isFinite(exp) ||
-      exp < d.now() ||
-      !timingSafeEqualHex(await hmacHex(d.media.secret, `${key}.${exp}`), sig)
+      expiry?.length !== 1 ||
+      signatures?.length !== 1 ||
+      !Number.isSafeInteger(exp) ||
+      exp <= now ||
+      !timingSafeEqualHex(await hmacHex(d.media.secret, `${key}.${exp}`), signatures[0]!)
     )
       throw new ApiError('FORBIDDEN', 'invalid or expired media link');
     const obj = await d.mediaStore.get(key);
@@ -57,7 +62,7 @@ export function publicRoutes() {
     return new Response(obj.body as BodyInit, {
       headers: {
         'Content-Type': obj.contentType,
-        'Cache-Control': 'private, max-age=300',
+        'Cache-Control': `private, max-age=${Math.max(0, Math.min(300, Math.floor((exp - d.now()) / 1000)))}, must-revalidate`,
         'X-Content-Type-Options': 'nosniff',
       },
     });

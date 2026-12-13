@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COVER, IMAGE_MAX_SIDE, mediaPlan, processMedia, QUALITIES, rowFields, TARGET_BYTES } from './media.js';
+import {
+  COVER,
+  IMAGE_MAX_SIDE,
+  mediaPlan,
+  processMedia,
+  QUALITIES,
+  rowFields,
+  sizeNote,
+  TARGET_BYTES,
+} from './media.js';
 
 const file = (width, height, type = 'image/jpeg') => ({ id: 'f1', type, width, height });
 
@@ -83,4 +92,17 @@ test('processMedia renders each output, lowers quality until it fits, and checks
     upload: async () => ({ ok: true, data: { width: 10, height: 10 } }),
   });
   assert.match(wrongSize.error, /輸出尺寸不符/);
+});
+
+test('rejects source pixel bombs before rendering and flags oversized derivatives for review', async () => {
+  const rejected = await processMedia({
+    kind: 'image',
+    file: file(10_000, 10_000),
+    render: () => assert.fail('oversized source must never reach the renderer'),
+    upload: () => assert.fail('oversized source must never reach storage'),
+  });
+  assert.match(rejected.error, /像素過多/);
+  assert.match(mediaPlan('image', file(Infinity, 1000)).error, /尺寸/);
+  assert.match(sizeNote({ width: 480, height: 270, bytes: 61_000 }, 'thumb'), /超過建議大小/);
+  assert.doesNotMatch(sizeNote({ width: 480, height: 270, bytes: 60_000 }, 'thumb'), /超過建議大小/);
 });

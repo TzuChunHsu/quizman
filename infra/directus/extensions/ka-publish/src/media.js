@@ -8,6 +8,9 @@
 export const COVER = { maxWidth: 1280, minWidth: 640, thumbWidth: 480 };
 export const IMAGE_MAX_SIDE = 1600;
 export const TARGET_BYTES = 450_000;
+export const SOURCE_MAX_SIDE = 12_000;
+export const SOURCE_MAX_PIXELS = 40_000_000;
+const REVIEW_BYTES = { cover: 150_000, thumb: 60_000, image: 300_000 };
 export const QUALITIES = [82, 72, 62];
 const INPUT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/tiff', 'image/avif'];
 
@@ -22,7 +25,10 @@ export function mediaPlan(kind, file) {
     return { error: `不支援的檔案格式（${file?.type ?? '未知'}），請上傳 JPG、PNG 或 WebP。` };
   const w = Number(file.width);
   const h = Number(file.height);
-  if (!(w > 0 && h > 0)) return { error: '讀不到圖片尺寸，請重新上傳。' };
+  if (!(Number.isSafeInteger(w) && Number.isSafeInteger(h) && w > 0 && h > 0))
+    return { error: '讀不到圖片尺寸，請重新上傳。' };
+  if (Math.max(w, h) > SOURCE_MAX_SIDE || w * h > SOURCE_MAX_PIXELS)
+    return { error: '原始圖片像素過多，請縮小後重新上傳。' };
   if (kind === 'cover') {
     const cropWidth = Math.min(w, Math.floor((h * 16) / 9));
     if (cropWidth < COVER.minWidth)
@@ -36,7 +42,9 @@ export function mediaPlan(kind, file) {
     };
   }
   const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(w, h));
-  return { outputs: [{ role: 'image', width: Math.round(w * scale), height: Math.round(h * scale) }] };
+  return {
+    outputs: [{ role: 'image', width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) }],
+  };
 }
 
 /** Directus transformation parameters for one output: cover fit keeps the file's focal point (set in Directus). */
@@ -87,4 +95,7 @@ export const rowFields = (stored, note) => ({
   process_note: note,
 });
 
-export const sizeNote = (s) => `${s.width}×${s.height} WebP，${Math.round(s.bytes / 1024)} KB`;
+export function sizeNote(asset, role) {
+  const size = `${asset.width}×${asset.height} WebP，${Math.round(asset.bytes / 1024)} KiB`;
+  return asset.bytes > REVIEW_BYTES[role] ? `${size}（超過建議大小，請確認畫質與檔案大小）` : size;
+}
