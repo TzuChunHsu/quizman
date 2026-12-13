@@ -51,8 +51,9 @@ let rel: string;
 beforeAll(async () => {
   h = await setup('shop_catalog');
   await publishSynthetic(h, { releaseId: 'r-cat-1', seq: 1, shop: false });
-  [{ release_id: rel }] = await h.admin<{ release_id: string }[]>`
+  const [active] = await h.admin<{ release_id: string }[]>`
     SELECT release_id FROM content.active_release WHERE id = 1`;
+  rel = active!.release_id;
   for (const i of art)
     await h.admin`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity,
                     currency, price, asset_id, sort, bundle_items)
