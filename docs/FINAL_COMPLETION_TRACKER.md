@@ -31,8 +31,8 @@ migration is applied to production by a merge, and features that need a later mi
 | #26 | 97b025d | Motion-aware feedback, accessible invites                  | green               |
 | #27 | 716dbf6 | Serialized room entry payments, room expiry                | green               |
 | #28 | 230e8b2 | Category Survival rooms, server side, flag off             | green (4 builds)    |
-| #29 | open    | Category Survival app screens                              | pending             |
-| #30 | open    | 75 launch cosmetics as draft shop rows, 11-type shop tests | pending             |
+| #29 | 73ecd77 | Category Survival app screens                              | green (4 builds)    |
+| #30 | 9294177 | 75 launch cosmetics as draft shop rows, 11-type shop tests | green (4 builds)    |
 
 ## Final spec sections
 
@@ -85,4 +85,4 @@ Counts from [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md) on 2026-1
 | Reviewed content                   | KI-QB-02, T08-07, T08-V13-02, KI-CS-01                                                                                                                                                                                                        | Editors          |
 | Engineering this task can still do | SBOM (T01-V13-01), image scan in CI (T01-V13-02), typed CMS forms (KI-CMS-01, T02A-08), 22 unread config keys (T06-11), 9-star badge (KI-UX-02), Retention V3 behind a flag, Maestro flows, rank-up and personal-best moments, low-power mode | Integration task |
 
-The last row is the work queue for this task after #29 and #30.
+The last row is the work queue for this task.
