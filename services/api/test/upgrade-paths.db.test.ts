@@ -191,6 +191,9 @@ describe('migration upgrade paths', () => {
     const me = await call(g, 'GET', '/v1/me', { token: await token(g, old) });
     expect(me.status, JSON.stringify(me.body.error)).toBe(200);
     expect(me.body.data.wallet).toMatchObject({ coins: 321, gems: 12 });
+    const shop = await call(g, 'GET', '/v1/shop/catalog', { token: await token(g, old) });
+    expect(shop.status, JSON.stringify(shop.body.error)).toBe(200);
+    expect(shop.body.data).toMatchObject({ items: expect.any(Array), types: expect.any(Array) });
     const tok = await token(g, randomUUID());
     const q = await call(g, 'POST', '/v1/solo/entry-quotes', {
       token: tok,

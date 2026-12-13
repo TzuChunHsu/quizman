@@ -4,7 +4,7 @@
  * category (頭像 / 頭像框 / 個人名牌 / 稱號 / 表情包 / 組合包 first). Item prices come from a server quote and are
  * confirmed before charging. Platform purchases live on the store page (app/store.tsx).
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -50,6 +50,12 @@ const RARITY: Record<string, { label: string; tone: 'navy' | 'corgi' | 'green' |
   legendary: { label: '傳說', tone: 'gold' },
 };
 
+interface CatalogCursor {
+  releaseId: string;
+  sort: number;
+  itemId: string;
+}
+
 interface Shop {
   purchasesEnabled: boolean;
   items: {
@@ -62,7 +68,8 @@ interface Shop {
     owned: boolean;
     isDefault: boolean;
   }[];
-  gemPacks: { platform: string; product_id: string; gems: number }[];
+  types: string[];
+  nextCursor: CatalogCursor | null;
 }
 
 export default function ShopScreen() {
@@ -74,7 +81,6 @@ export default function ShopScreen() {
   const router = useRouter();
   const liveops = useLiveOps();
   const me = useSession((s) => s.me);
-  const shop = useQuery({ queryKey: ['shop'], queryFn: () => api<Shop>('/v1/shop') });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [confirm, setConfirm] = useState<{
     quoteId: string;
@@ -87,9 +93,26 @@ export default function ShopScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [needLink, setNeedLink] = useState(false);
-  const types = [...new Set(shop.data?.items.map((i) => i.type) ?? [])].sort(byCategory);
-  const items = (shop.data?.items ?? []).filter((i) => !type || i.type === type);
-  const open = !!shop.data?.purchasesEnabled;
+  const catalogKey = ['shop', 'catalog', me?.userId, type] as const;
+  const shop = useInfiniteQuery({
+    queryKey: catalogKey,
+    initialPageParam: null as CatalogCursor | null,
+    queryFn: ({ pageParam }) => {
+      const q = new URLSearchParams();
+      if (type) q.set('type', type);
+      if (pageParam) {
+        q.set('releaseId', pageParam.releaseId);
+        q.set('sort', String(pageParam.sort));
+        q.set('itemId', pageParam.itemId);
+      }
+      return api<Shop>(`/v1/shop/catalog?${q}`);
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const firstPage = shop.data?.pages[0];
+  const types = [...(firstPage?.types ?? [])].sort(byCategory);
+  const items = shop.data?.pages.flatMap((page) => page.items) ?? [];
+  const open = !!firstPage?.purchasesEnabled;
 
   const quote = async (i: Shop['items'][number]) => {
     // guests buy with 柯基幣 only; 汪鑽 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
@@ -183,7 +206,7 @@ export default function ShopScreen() {
       <SectionTitle>造型</SectionTitle>
       {shop.isLoading ? (
         <SkeletonRows rows={3} />
-      ) : shop.error ? (
+      ) : shop.error && !firstPage ? (
         <ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
       ) : (
         <>
@@ -244,6 +267,19 @@ export default function ShopScreen() {
               );
             })}
           </View>
+          {shop.isFetchNextPageError ? (
+            <ErrorView
+              text={errorText(shop.error)}
+              onRetry={() => void qc.resetQueries({ queryKey: catalogKey, exact: true })}
+            />
+          ) : shop.hasNextPage ? (
+            <Button
+              label="載入更多造型"
+              kind="secondary"
+              busy={shop.isFetchingNextPage}
+              onPress={() => void shop.fetchNextPage()}
+            />
+          ) : null}
         </>
       )}
 

@@ -28,7 +28,7 @@ The baseline is `c4ae8f62bcef4d598df7c5e70a02e9409a4a4c3e`. Retention V3 is alre
 | DBOPT-05 | Partial     | Read-only retention and dependency report. Backup-aware inventory, object quarantine, full incident coverage and owner policy remain open.                             |
 | DBOPT-06 | Partial     | At upload, source pixel/side budget and derivative-size review notes. R2 dedup uses metadata reads and conditional writes.                                             |
 | DBOPT-07 | Partial     | Signed route checks one signature and expiry before storage. Private cache freshness is limited by the signature; public CDN remains pending.                          |
-| DBOPT-08 | Partial     | Restricted question images use current signed URLs and skip native image caching. Topic image cache remains native-managed.                                            |
+| DBOPT-08 | Partial     | Restricted question images skip native image caching, and the mobile cosmetics shelf uses 24-row pages. Native cache/device measurements remain open.                  |
 | DBOPT-09 | Partial     | Keep multiplayer exposure writes with the committed plan and eliminate one post-insert plan read. Full write census still pending.                                     |
 | DBOPT-10 | Partial     | #33 code is already merged. Backup, restore, activation and scheduler gates remain.                                                                                    |
 | DBOPT-11 | Partial     | [Tiered design and cardinality report](ANALYTICS_RETENTION_DESIGN.md). Historical distinct behavior and any destructive policy remain owner-gated.                     |
@@ -58,3 +58,5 @@ Category Survival retains the selected versioned bank in DO storage after the or
 ### Economy storage boundary
 
 `credits.ts` projects regeneration on an account read and materializes it under a row lock only when needed for an operation. Ledger rows preserve policy version, component, source and transaction grouping. Lots retain the ordering and source amounts required to unwind mixed free/paid spends; settlement and refund dedupe depend on durable source identity. PostgreSQL TOAST or a small immutable receipt reference can reduce duplicated receipt payloads only if old replay responses, audit-linked amounts and unique constraints remain verifiable. Item reuse across backfill and expiry must remain idempotent. No financial retention, wallet, store, settlement or lot compaction is included. Measure receipt byte distributions and distinguish financial from ordinary activity dedupe before further changes.
+
+- [PR #36](https://github.com/TzuChunHsu/quizman/pull/36) merged at `77b9a2d7ef742f6a517b0043729e0b545892ab10` with the exposure race fix, cost model and diagnostic reports. The subsequent [solo replay](PERFORMANCE_BENCHMARK.md#v4-solo-regression-replay) matched the previous wire baseline.

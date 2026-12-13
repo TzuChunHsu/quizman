@@ -37,6 +37,7 @@ async function main() {
   const { setup, publishSynthetic, call, token, uid, idemKey } = await import('../test/helpers');
 
   const h = await setup('bench_solo');
+  const [pg] = await h.admin<{ version: string }[]>`SELECT current_setting('server_version') AS version`;
   const pub = await publishSynthetic(h, { releaseId: 'r-bench-1', seq: 1, topics: TOPICS, perTier: PER_TIER });
   const topicId = pub.manifest.topics[0]!.topicId;
 
@@ -206,8 +207,7 @@ async function main() {
   console.log(
     JSON.stringify(
       {
-        environment:
-          'local PostgreSQL 16 via wire proxy, API app in-process (not Workers, not Hyperdrive, not Supabase)',
+        environment: `local PostgreSQL ${pg!.version} via wire proxy, API app in-process`,
         rttMs: RTT,
         exposures: EXPOSURES + heavy.length * HEAVY_HISTORY,
         releaseVariants: TOPICS * 3 * PER_TIER * 2,

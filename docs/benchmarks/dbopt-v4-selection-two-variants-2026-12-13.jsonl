@@ -1,0 +1,11 @@
+{"size":100000,"variants":2,"incrementalSeedMs":14676.151518,"database_bytes":172258995,"membership_bytes":86720512,"sampling_index_bytes":36528128}
+{"size":100000,"variants":2,"answerMode":"MULTIPLE_CHOICE","method":"legacy-cold","ms":2044.7984279999982,"rows":98288,"bytesFromServer":8447919,"bytesToServer":2099,"roundTrips":2,"statements":2,"heapUsedBytes":251986456}
+{"size":100000,"variants":2,"answerMode":"MULTIPLE_CHOICE","method":"legacy-repeat","ms":951.269186999998,"rows":98288,"bytesFromServer":8437655,"bytesToServer":1741,"roundTrips":1,"statements":1,"heapUsedBytes":251498424}
+{"size":100000,"variants":2,"answerMode":"MULTIPLE_CHOICE","method":"index-32","ms":60.90629199999967,"rows":672,"bytesFromServer":100290,"bytesToServer":4540,"roundTrips":1,"statements":1,"heapUsedBytes":253067704}
+{"size":100000,"variants":2,"answerMode":"MULTIPLE_CHOICE","method":"index-32","ms":50.908643999999185,"rows":672,"bytesFromServer":100290,"bytesToServer":5318,"roundTrips":1,"statements":1,"heapUsedBytes":254604904}
+{"size":100000,"variants":2,"answerMode":"MULTIPLE_CHOICE","method":"index-32","ms":46.91533399999753,"rows":672,"bytesFromServer":100290,"bytesToServer":6098,"roundTrips":1,"statements":1,"heapUsedBytes":255818200}
+{"size":100000,"variants":2,"answerMode":"TEXT_ENTRY","method":"legacy-cold","ms":748.2689410000021,"rows":98288,"bytesFromServer":8437690,"bytesToServer":1736,"roundTrips":1,"statements":1,"heapUsedBytes":214455616}
+{"size":100000,"variants":2,"answerMode":"TEXT_ENTRY","method":"legacy-repeat","ms":926.5088660000001,"rows":98288,"bytesFromServer":8437690,"bytesToServer":1736,"roundTrips":1,"statements":1,"heapUsedBytes":228294696}
+{"size":100000,"variants":2,"answerMode":"TEXT_ENTRY","method":"index-32","ms":47.85729899999933,"rows":672,"bytesFromServer":100290,"bytesToServer":4530,"roundTrips":1,"statements":1,"heapUsedBytes":228935912}
+{"size":100000,"variants":2,"answerMode":"TEXT_ENTRY","method":"index-32","ms":47.40905500000008,"rows":672,"bytesFromServer":100290,"bytesToServer":5308,"roundTrips":1,"statements":1,"heapUsedBytes":229853440}
+{"size":100000,"variants":2,"answerMode":"TEXT_ENTRY","method":"index-32","ms":46.997237999999925,"rows":672,"bytesFromServer":100290,"bytesToServer":6088,"roundTrips":1,"statements":1,"heapUsedBytes":230772104}
