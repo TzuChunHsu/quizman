@@ -15,6 +15,7 @@ import { connect, type Sql } from '@ka/db';
 import { migrate } from '@ka/db/tooling';
 import { newId } from '../src/lib/ids';
 import { credit } from '../src/services/wallet';
+import { loadCandidates } from '../src/services/plans';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ManifestZ, manifestHash, publish } from '../src/services/releases';
 import { ADMIN_URL, call, setup, token, uid, type Harness } from './helpers';
@@ -82,8 +83,20 @@ beforeAll(async () => {
     {
       poolGate: 'warn',
       activate: { expectedActive: null },
+      reuseContentBanks: true,
       actor: 'test',
     },
+  );
+  const metadataUpdate = {
+    ...manifest,
+    releaseId: 'r-backup-2',
+    seq: 2,
+    topics: manifest.topics.map((t) => ({ ...t, description: '更新主題' })),
+  };
+  await publish(
+    h.api,
+    { manifest: metadataUpdate, manifestHash: await manifestHash(metadataUpdate) },
+    { poolGate: 'warn', activate: { expectedActive: manifest.releaseId }, actor: 'test', reuseContentBanks: true },
   );
   // what Supabase provides in a hosted project: the auth schema and the extensions schema
   await h.admin.unsafe(SUPABASE_AUTH);
@@ -225,6 +238,15 @@ describe('daily backup and restore', () => {
         SELECT m.object_key FROM content.active_release a JOIN content.release_topics t USING (release_id)
         JOIN content.media_versions m ON m.media_version_id = t.cover_media_id`,
       ).toEqual([{ object_key: objectKey }]);
+      expect(
+        await r`
+        SELECT a.release_id, b.owner_release_id FROM content.active_release a JOIN content.releases p USING (release_id)
+        JOIN content.question_banks b ON b.owner_release_id = p.bank_owner_release_id`,
+      ).toEqual([{ release_id: 'r-backup-2', owner_release_id: 'r-backup-1' }]);
+      const filter = { releaseId: 'r-backup-2', answerMode: 'MULTIPLE_CHOICE' as const, locale: 'zh-TW', region: 'TW' };
+      const restored = await loadCandidates(r, filter);
+      expect(restored.length).toBeGreaterThan(0);
+      expect(restored).toEqual(await loadCandidates(h.api, filter));
       const media = { target: 'game', url: withDb('ka_test_backup_game_restored'), derivatives, bin: PG_BIN };
       expect(await verifyRestoredMedia(media)).toMatchObject({ ok: true, derivatives: { verified: 1 } });
       try {
