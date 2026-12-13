@@ -5,15 +5,16 @@
  * - Ranked summary is per season × answer mode: current rating, peak rating, W/L/D, win rate, current and best
  *   win streak. Win rate is null when the player has no decided games ("no record"), never 0.
  * - Only the caller's own rows are read; other players' ids are never returned.
- * - Retention (P0-04, docs/DATA_RETENTION_POLICY.md): a player keeps their newest HISTORY_KEEP solo runs and newest
- *   HISTORY_KEEP matches, none older than HISTORY_MAX_DAYS. History shows exactly that window, so a row that is past
- *   it but not yet deleted by the scheduler never appears and then disappears.
+ * - Retention (P0-04, DBL-15, docs/DATA_RETENTION_POLICY.md): a player keeps their newest `keep` solo runs and newest
+ *   `keep` matches (ranked and friend rooms counted together), each inside its own age window (LEGACY 30 days; V3
+ *   solo and ranked 14 days, friend rooms 7 days). History shows exactly that window, so a row that is past it but not
+ *   yet deleted by the scheduler never appears and then disappears.
  * - After migration 0031 the ranked summary is read from game.ratings (peak, streaks) and a match row carries its own
  *   rating change; game.rating_history is no longer read or written.
  */
 import type { AnySql } from '@ka/db';
 import { fail } from '../lib/http';
-import { HISTORY_KEEP, HISTORY_MAX_DAYS } from '../jobs/lifecycle';
+import { activeRetention, matchSince, type RetentionPolicy } from '../jobs/lifecycle';
 import { minimizationV2Available } from './schema-caps';
 
 export interface HistoryQuery {
@@ -26,6 +27,8 @@ export interface HistoryQuery {
   matchesBefore?: string;
   /** server time (ms) for the retention window; history() uses Date.now() when it is not given */
   now?: number;
+  /** windows in force; history() reads activeRetention() when it is not given */
+  policy?: RetentionPolicy;
 }
 
 const encode = (at: Date, id: string) =>
@@ -51,7 +54,9 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
   const wantMatches = q.type !== 'SOLO' && !soloMode;
   const take = q.limit + 1;
   const v31 = await minimizationV2Available(sql);
-  const since = new Date((q.now ?? Date.now()) - HISTORY_MAX_DAYS * 86_400_000);
+  const now = q.now ?? Date.now();
+  const policy = q.policy ?? (await activeRetention(sql, now));
+  const since = new Date(now - policy.soloMaxDays * 86_400_000);
 
   let runs: Record<string, unknown>[] = [];
   let nextRunsCursor: string | null = null;
@@ -82,7 +87,7 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
           v31
             ? sql`AND started_at >= ${since} AND run_id IN (
                 SELECT k.run_id FROM game.solo_runs k WHERE k.user_id = ${userId}
-                ORDER BY k.started_at DESC, k.run_id DESC LIMIT ${HISTORY_KEEP})`
+                ORDER BY k.started_at DESC, k.run_id DESC LIMIT ${policy.keep})`
             : sql``
         }
       ORDER BY started_at DESC, run_id DESC LIMIT ${take}`;
@@ -128,9 +133,9 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
         ${c ? sql`AND (m.ended_at, m.match_id) < (${c.at}, ${c.id})` : sql``}
         ${
           v31
-            ? sql`AND m.ended_at >= ${since} AND m.match_id IN (
+            ? sql`AND m.ended_at >= ${matchSince(sql, policy, now)} AND m.match_id IN (
                 SELECT k.match_id FROM game.match_players kp JOIN game.matches k ON k.match_id = kp.match_id
-                WHERE kp.user_id = ${userId} ORDER BY k.ended_at DESC, k.match_id DESC LIMIT ${HISTORY_KEEP})`
+                WHERE kp.user_id = ${userId} ORDER BY k.ended_at DESC, k.match_id DESC LIMIT ${policy.keep})`
             : sql``
         }
       ORDER BY m.ended_at DESC, m.match_id DESC LIMIT ${take}`;

@@ -33,10 +33,12 @@
  * and never becomes one long transaction. Nothing runs until migration 0030 is applied.
  */
 import type { AnySql, Sql } from '@ka/db';
+import { loadActiveConfig } from '../services/config-provider';
 import {
   cleanupRoleAvailable,
   deletedSupplyCleanupAvailable,
   minimizationV2Available,
+  retentionV3Available,
   supportRequestsKnownPresent,
   supportRequestsPresent,
 } from '../services/schema-caps';
@@ -48,6 +50,7 @@ export const RUN_DETAIL_RETENTION_DAYS = 7;
 export const PLAN_RETENTION_DAYS = RUN_DETAIL_RETENTION_DAYS;
 export const MATCH_PLAN_RETENTION_DAYS = 7;
 export const UNSETTLED_MATCH_PLAN_DAYS = 14;
+/** @deprecated LEGACY_RETENTION.closedRoomDays; Retention V3 uses 7. */
 export const CLOSED_ROOM_RETENTION_DAYS = 30;
 /** Unused quotes are deleted this long after they expire (P0-11: 24 hours; 7 days before migration 0031). */
 export const QUOTE_RETENTION_HOURS = 24;
@@ -61,6 +64,69 @@ export const AD_SESSION_RETENTION_DAYS = 90;
 /** Support request statuses that end a dispute; any other status (OPEN by default) keeps protecting. */
 export const CLOSED_SUPPORT_STATUSES = ['RESOLVED', 'CLOSED', 'REJECTED'];
 export const OPEN_REPORT_STATUSES = ['OPEN', 'TRIAGED'];
+
+/**
+ * History and detail windows. LEGACY is what runs today (P0-04 and DBL-*). V3 is the Owner's 2026-12-12 approval
+ * (issue #15, DBL-15): solo history 14 days, ranked 14 days and friend rooms 7 days with one 20-match limit shared by
+ * ranked and friend rooms, closed rooms 7 days, topic answer detail 14 days, exposure rows at most 30 days.
+ *
+ * Visible history and deletion use the same rule, in this order: a row is kept for a player only if it is among
+ * their newest `keep` rows (counted over rows of every age and, for matches, of both kinds) AND it is inside its own
+ * age window. Deletion additionally needs the 7-day settlement floor, no detail, no hold or open case, and (for a
+ * match) that no participant keeps it.
+ */
+export interface RetentionPolicy {
+  version: 'LEGACY' | 'V3';
+  keep: number;
+  soloMaxDays: number;
+  rankedMaxDays: number;
+  roomMaxDays: number;
+  closedRoomDays: number;
+  analyticsDetailDays: number;
+  exposureMaxDays: number;
+}
+export const LEGACY_RETENTION: RetentionPolicy = {
+  version: 'LEGACY',
+  keep: 20,
+  soloMaxDays: 30,
+  rankedMaxDays: 30,
+  roomMaxDays: 30,
+  closedRoomDays: 30,
+  analyticsDetailDays: 30,
+  exposureMaxDays: 90,
+};
+export const RETENTION_V3: RetentionPolicy = {
+  version: 'V3',
+  keep: 20,
+  soloMaxDays: 14,
+  rankedMaxDays: 14,
+  roomMaxDays: 7,
+  closedRoomDays: 7,
+  analyticsDetailDays: 14,
+  exposureMaxDays: 30,
+};
+
+/**
+ * The policy in force: V3 only when the active release sets flags.retentionV3 (a runtime kill switch can turn it off)
+ * AND migration 0038 is applied; otherwise LEGACY. Any failure to read either falls back to LEGACY, the longer windows.
+ */
+export async function activeRetention(sql: AnySql, now: number): Promise<RetentionPolicy> {
+  try {
+    const { config } = await loadActiveConfig(sql, now);
+    if (!config.flags.retentionV3) return LEGACY_RETENTION;
+    return (await retentionV3Available(sql)) ? RETENTION_V3 : LEGACY_RETENTION;
+  } catch {
+    return LEGACY_RETENTION;
+  }
+}
+
+/** SQL over game.matches aliased `m`: the oldest ended_at a match of its kind may have to stay in history. */
+export function matchSince(sql: AnySql, p: RetentionPolicy, now: number, alias = 'm') {
+  const ranked = new Date(now - p.rankedMaxDays * DAY);
+  const room = new Date(now - p.roomMaxDays * DAY);
+  if (p.rankedMaxDays === p.roomMaxDays) return sql`${ranked}::timestamptz`;
+  return sql`(CASE WHEN ${sql(alias)}.kind = 'ROOM' THEN ${room}::timestamptz ELSE ${ranked}::timestamptz END)`;
+}
 
 /** Runs looked at per page, pages per tick, runs per delete transaction, and the job's share of a tick. */
 export const RUN_PAGE = 1000;
@@ -337,8 +403,9 @@ async function drain(stmt: (n: number) => Promise<number>) {
  * Fixed-end data (DBL-05..DBL-07). Each statement repeats its condition in the outer WHERE, so a row that changed
  * since the inner select is left alone; the RESTRICTIVE policies of migration 0030 enforce the same ends.
  */
-export async function pruneLifecycle(sql: Sql, now: number) {
+export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: RetentionPolicy } = {}) {
   if (!(await lifecycleAvailable(sql))) return { applied: false };
+  const policy = opts.policy ?? (await activeRetention(sql, now));
   // the database policy allows 24 hours from migration 0031 on and 7 days before it
   const quoteCut = new Date(
     now - ((await minimizationV2Available(sql)) ? QUOTE_RETENTION_HOURS * 3_600_000 : QUOTE_RETENTION_DAYS * DAY),
@@ -374,7 +441,7 @@ export async function pruneLifecycle(sql: Sql, now: number) {
           SELECT ctid FROM game.stat_events WHERE applied_at < ${statCut} LIMIT ${n}))`
       ).count,
   );
-  const roomCut = new Date(now - CLOSED_ROOM_RETENTION_DAYS * DAY);
+  const roomCut = new Date(now - policy.closedRoomDays * DAY);
   const rooms = await drain(
     async (n) =>
       (
@@ -460,7 +527,10 @@ export async function pruneOutbox(sql: Sql, now: number) {
 
 // ------------------------------------------------------------------------------------------------ history (P0-04)
 
-/** Each player keeps their newest HISTORY_KEEP solo runs and matches (each), none older than HISTORY_MAX_DAYS. */
+/**
+ * LEGACY: each player keeps their newest HISTORY_KEEP solo runs and matches (each), none older than HISTORY_MAX_DAYS.
+ * The windows in force come from activeRetention() (RetentionPolicy); these stay for the 0032 functions and old tests.
+ */
 export const HISTORY_KEEP = 20;
 export const HISTORY_MAX_DAYS = 30;
 /** Nothing settled more recently than this is deleted, whatever the count (the database enforces it too, 0031). */
@@ -501,7 +571,7 @@ function runRowPurgeable(sql: AnySql, settledBefore: Date) {
  * HISTORY_MAX_DAYS or has HISTORY_KEEP newer matches of theirs), it settled long enough ago, its plan is gone and
  * nothing disputes it.
  */
-function matchRowPurgeable(sql: AnySql, since: Date, settledBefore: Date) {
+function matchRowPurgeable(sql: AnySql, p: RetentionPolicy, now: number, settledBefore: Date) {
   return sql`
     m.settled_at < ${settledBefore}
     AND NOT EXISTS (SELECT 1 FROM game.match_plans p WHERE p.match_id = m.match_id)
@@ -513,11 +583,11 @@ function matchRowPurgeable(sql: AnySql, since: Date, settledBefore: Date) {
     )}
     AND NOT EXISTS (
       SELECT 1 FROM game.match_players o
-      WHERE o.match_id = m.match_id AND m.ended_at >= ${since}
+      WHERE o.match_id = m.match_id AND m.ended_at >= ${matchSince(sql, p, now)}
         AND (SELECT count(*) FROM (
                SELECT 1 FROM game.match_players q JOIN game.matches qm ON qm.match_id = q.match_id
                WHERE q.user_id = o.user_id AND (qm.ended_at, qm.match_id) > (m.ended_at, m.match_id)
-               LIMIT ${HISTORY_KEEP}) newer) < ${HISTORY_KEEP})`;
+               LIMIT ${p.keep}) newer) < ${p.keep})`;
 }
 
 /**
@@ -530,7 +600,13 @@ function matchRowPurgeable(sql: AnySql, since: Date, settledBefore: Date) {
 export async function purgeHistory(
   sql: Sql,
   now: number,
-  opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number } = {},
+  opts: {
+    pageUsers?: number;
+    maxPages?: number;
+    budgetMs?: number;
+    clock?: () => number;
+    policy?: RetentionPolicy;
+  } = {},
 ): Promise<HistoryPurgeResult> {
   const out: HistoryPurgeResult = {
     applied: false,
@@ -547,9 +623,12 @@ export async function purgeHistory(
   // From migration 0032 the API role cannot delete result rows: the cleanup functions delete them, re-checking every
   // rule below themselves (DBL-10).
   const viaCleanup = await cleanupRoleAvailable(sql);
+  // V3 (0038) deletes through its own functions; activeRetention() returns V3 only when they exist
+  const policy = opts.policy ?? (await activeRetention(sql, now));
+  const v3 = policy.version === 'V3';
   const clock = opts.clock ?? Date.now;
   const t0 = clock();
-  const since = new Date(now - HISTORY_MAX_DAYS * DAY);
+  const since = new Date(now - policy.soloMaxDays * DAY);
   const settledBefore = new Date(now - HISTORY_MIN_SETTLED_DAYS * DAY);
   const pageUsers = opts.pageUsers ?? HISTORY_PAGE_USERS;
   const [cur] = await sql<{ position: string }[]>`SELECT position FROM ops.job_cursors WHERE name = ${HISTORY_CURSOR}`;
@@ -576,7 +655,7 @@ export async function purgeHistory(
                  row_number() OVER (PARTITION BY x.user_id ORDER BY x.started_at DESC, x.run_id DESC) AS rn
           FROM game.solo_runs x WHERE x.user_id = ANY(${users}::uuid[])) k
         JOIN game.solo_runs r ON r.run_id = k.run_id
-        WHERE (k.rn > ${HISTORY_KEEP} OR k.started_at < ${since}) AND ${runRowPurgeable(sql, settledBefore)}`
+        WHERE (k.rn > ${policy.keep} OR k.started_at < ${since}) AND ${runRowPurgeable(sql, settledBefore)}`
     ).map((r) => r.run_id);
     for (let i = 0; i < runs.length; i += HISTORY_TX_CHUNK) {
       const chunk = runs.slice(i, i + HISTORY_TX_CHUNK);
@@ -591,6 +670,10 @@ export async function purgeHistory(
               FOR UPDATE OF r SKIP LOCKED`
           ).map((r) => r.run_id);
           if (!ok.length) return 0;
+          if (v3) {
+            const [r] = await tx<{ n: number }[]>`SELECT cleanup.purge_solo_runs_v3(${ok}::uuid[]) AS n`;
+            return r?.n ?? 0;
+          }
           if (viaCleanup) {
             const [r] = await tx<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${ok}::uuid[]) AS n`;
             return r?.n ?? 0;
@@ -610,7 +693,8 @@ export async function purgeHistory(
           FROM game.match_players mp JOIN game.matches x ON x.match_id = mp.match_id
           WHERE mp.user_id = ANY(${users}::uuid[])) k
         JOIN game.matches m ON m.match_id = k.match_id
-        WHERE (k.rn > ${HISTORY_KEEP} OR k.ended_at < ${since}) AND ${matchRowPurgeable(sql, since, settledBefore)}`
+        WHERE (k.rn > ${policy.keep} OR k.ended_at < ${matchSince(sql, policy, now)})
+          AND ${matchRowPurgeable(sql, policy, now, settledBefore)}`
     ).map((r) => r.match_id);
     for (let i = 0; i < matches.length; i += HISTORY_TX_CHUNK) {
       const chunk = matches.slice(i, i + HISTORY_TX_CHUNK);
@@ -621,13 +705,13 @@ export async function purgeHistory(
           const ok = (
             await tx<{ match_id: string }[]>`
               SELECT m.match_id::text FROM game.matches m
-              WHERE m.match_id = ANY(${chunk}::uuid[]) AND ${matchRowPurgeable(tx, since, settledBefore)}
+              WHERE m.match_id = ANY(${chunk}::uuid[]) AND ${matchRowPurgeable(tx, policy, now, settledBefore)}
               FOR UPDATE OF m SKIP LOCKED`
           ).map((m) => m.match_id);
           if (!ok.length) return { matches: 0, players: 0, history: 0 };
-          if (viaCleanup) {
+          if (viaCleanup || v3) {
             const [res] = await tx<{ r: { ids: string[]; matches: number; players: number; history: number } }[]>`
-              SELECT cleanup.purge_matches(${ok}::uuid[]) AS r`;
+              SELECT ${v3 ? tx`cleanup.purge_matches_v3` : tx`cleanup.purge_matches`}(${ok}::uuid[]) AS r`;
             const r = res!.r;
             if (r.ids.length)
               await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op)

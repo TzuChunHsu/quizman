@@ -344,9 +344,13 @@ checks AS (
                           THEN 1 ELSE 0 END
                    + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0035_deleted_supply_cleanup.sql')
                           THEN 1 ELSE 0 END
+                   + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations
+                                       WHERE name='0038_retention_v3_history_cleanup.sql')
+                          THEN 2 ELSE 0 END
                  AND bool_and(p.oid::regprocedure::text IN ('cleanup.purge_solo_runs(uuid[])',
                               'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)',
-                              'cleanup.forget_deleted_supply(uuid[])')
+                              'cleanup.forget_deleted_supply(uuid[])','cleanup.purge_solo_runs_v3(uuid[])',
+                              'cleanup.purge_matches_v3(uuid[])')
                               AND has_function_privilege('ka_api', p.oid, 'EXECUTE')
                               AND p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
                                             AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']
