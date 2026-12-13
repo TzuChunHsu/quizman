@@ -6,6 +6,7 @@ import { DIFFICULTIES, selectQuestions, type AnswerMode, type Candidate } from '
 import { clearPoolCache, loadCandidates, type PoolFilter } from '../src/services/plans';
 import { indexedCandidates, samplingAnchor } from './indexed-candidates';
 import { startWireProxy } from './wire-proxy';
+import { installOrdinalCatalog, ordinalCandidates, ordinalStrata, rebuildOrdinalCatalog } from './ordinal-candidates';
 
 const DEFAULT_SIZES = [5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000];
 const sizes = process.env.BENCH_BANK_SIZES?.split(',').map(Number) ?? DEFAULT_SIZES;
@@ -111,6 +112,8 @@ async function main() {
       await h.admin`
         CREATE INDEX dbopt_sample_bench ON content.release_variants
           (release_id, answer_mode, locale, region, difficulty, category, (md5(fact_family_id::text) COLLATE "C"), variant_id)`;
+      const compareOrdinals = process.env.BENCH_ORDINALS === '1';
+      if (compareOrdinals) await installOrdinalCatalog(h.admin);
       let prior = 0;
       for (const size of sizes) {
         const startSeed = performance.now();
@@ -122,6 +125,11 @@ async function main() {
             pg_total_relation_size('content.release_variants') AS membership_bytes,
             pg_relation_size('content.dbopt_sample_bench') AS sampling_index_bytes`;
         console.log(JSON.stringify({ size, variants, incrementalSeedMs: performance.now() - startSeed, ...storage }));
+        if (compareOrdinals) {
+          const started = performance.now();
+          const stats = await rebuildOrdinalCatalog(h.admin);
+          console.log(JSON.stringify({ size, variants, ordinalBuildMs: performance.now() - started, ...stats }));
+        }
         for (const answerMode of ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as AnswerMode[]) {
           const f: PoolFilter = {
             releaseId,
@@ -162,6 +170,50 @@ async function main() {
           clearPoolCache();
           await measure('legacy-cold', () => loadCandidates(h.api, f, new Set()));
           await measure('legacy-repeat', () => loadCandidates(h.api, f, new Set()));
+          if (compareOrdinals) {
+            const strata = await ordinalStrata(h.api, f);
+            const measureOrdinals = async (scenario: string, recentFamilies: string[]) => {
+              proxy.reset();
+              const started = performance.now();
+              const { candidates, ...sample } = await ordinalCandidates(h.api, f, strata, {
+                categoryQuota,
+                difficultyQuota,
+                recentFamilies,
+                rng,
+              });
+              const ms = performance.now() - started;
+              const { bytesFromServer, bytesToServer, roundTrips } = proxy.snapshot();
+              console.log(
+                JSON.stringify({
+                  size,
+                  variants,
+                  answerMode,
+                  method: 'ordinal-sampling',
+                  scenario,
+                  ms,
+                  ...sample,
+                  rows: candidates.length,
+                  bytesFromServer,
+                  bytesToServer,
+                  roundTrips,
+                }),
+              );
+              if (scenario === 'typical') {
+                assert.equal(sample.exactCapacity, true);
+                const picks = selectQuestions({ candidates, count: 10, difficultyQuota, categoryQuota, rng }).picks;
+                assert.equal(new Set(picks.map((p) => p.factFamilyId)).size, 10);
+              }
+            };
+            await measureOrdinals('typical', []);
+            const exposed = await h.admin<{ fact_family_id: string }[]>`
+              SELECT fact_family_id FROM content.release_variants WHERE release_id = ${releaseId}
+                AND answer_mode = ${answerMode} AND category = 'sports'
+                AND get_byte(uuid_send(fact_family_id), 0) < 240 ORDER BY fact_family_id LIMIT 2000`;
+            await measureOrdinals(
+              'concentrated-exposure',
+              exposed.map((r) => r.fact_family_id),
+            );
+          }
           const exclusions = { questions: [] as string[], families: [] as string[] };
           for (let attempt = 0; attempt < 3; attempt++) {
             const strata = categories.flatMap((category) =>
