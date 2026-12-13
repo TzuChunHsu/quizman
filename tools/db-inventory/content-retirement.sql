@@ -16,6 +16,9 @@ WITH rollback_releases AS (
     EXISTS (SELECT 1 FROM content.active_release a WHERE a.release_id = r.release_id) AS active,
     EXISTS (SELECT 1 FROM rollback_releases b WHERE b.release_id = r.release_id) AS rollback_floor,
     greatest(r.created_at, r.verified_at) >= CURRENT_TIMESTAMP - interval '30 days' AS recent,
+    r.summary->>'bankMembershipReleaseId' AS bank_membership_release,
+    EXISTS (SELECT 1 FROM content.releases consumer
+            WHERE consumer.summary->>'bankMembershipReleaseId' = r.release_id) AS recurring_bank_reference,
     EXISTS (SELECT 1 FROM game.solo_runs s WHERE s.release_id = r.release_id) AS solo_run_reference,
     EXISTS (SELECT 1 FROM game.match_plans m WHERE m.release_id = r.release_id) AS match_plan_reference,
     EXISTS (SELECT 1 FROM game.rooms g WHERE g.release_id = r.release_id) AS room_reference,

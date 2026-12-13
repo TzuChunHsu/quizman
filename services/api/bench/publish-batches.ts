@@ -17,6 +17,7 @@ if (
 )
   throw new Error('Use a disposable local PostgreSQL cluster on an explicit loopback port');
 
+const reuseContentBanks = process.env.BENCH_REUSE_CONTENT_BANKS === '1';
 const perTier = Number(process.env.BENCH_PUBLISH_PER_TIER ?? 835);
 if (!Number.isSafeInteger(perTier) || perTier < 30 || perTier > 10000) throw new RangeError('Invalid question count');
 const proxy = await startWireProxy({ targetHost: local.hostname, targetPort: Number(local.port) });
@@ -26,7 +27,7 @@ try {
   const { setup } = await import('../test/helpers');
   const h = await setup(`publish_bench_${process.pid}`);
   try {
-    const opts = { poolGate: 'warn' as const, actor: 'bench', now: h.clock.now() };
+    const opts = { poolGate: 'warn' as const, actor: 'bench', now: h.clock.now(), reuseContentBanks };
     const manifestOptions = { topics: 2, perTier, seed: 'publish-batches-fixture' };
     const first = await syntheticPublishBody(
       { ...manifestOptions, releaseId: 'batch-r1', seq: 1 },
@@ -64,6 +65,7 @@ try {
       console.log(
         JSON.stringify({
           operation,
+          reuseContentBanks,
           questions: first.manifest.questions.length,
           wallMs: performance.now() - start,
           roundTrips,

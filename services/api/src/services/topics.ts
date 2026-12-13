@@ -9,6 +9,7 @@
  * The two answer modes keep their own stars, records and 9-star mastery; media types (TEXT / IMAGE / IMAGE_TEXT)
  * only describe a topic and do not split progress or rewards (Owner addendum §2).
  */
+import { membershipRelease } from './bank-membership';
 import type { AnySql } from '@ka/db';
 import type { GameConfig } from '@ka/shared';
 import { signedMediaUrl, type MediaSigner } from './content';
@@ -134,7 +135,7 @@ export async function publicTopics(
     SELECT tv.topic_id, rv.answer_mode, rv.difficulty, rv.prompt_type, count(DISTINCT rv.fact_family_id)::int AS families
     FROM content.release_topic_variants tv
     JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
-    WHERE tv.release_id = ${releaseId}
+    WHERE tv.release_id = ${membershipRelease(sql, releaseId)}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}
@@ -145,7 +146,7 @@ export async function publicTopics(
     SELECT tv.topic_id, rv.answer_mode, rv.difficulty, count(DISTINCT rv.fact_family_id)::int AS families
     FROM content.release_topic_variants tv
     JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
-    WHERE tv.release_id = ${releaseId}
+    WHERE tv.release_id = ${membershipRelease(sql, releaseId)}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}

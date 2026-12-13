@@ -187,7 +187,7 @@ describe('migration upgrade paths', () => {
     clearConfigCache();
     const g = await attach(name, { start: Date.now() });
     harnesses.push(g);
-    await publishSynthetic(g, { releaseId: 'r-before-0026', seq: 1 });
+    await publishSynthetic(g, { releaseId: 'r-before-0026', seq: 1 }, null, true);
     const me = await call(g, 'GET', '/v1/me', { token: await token(g, old) });
     expect(me.status, JSON.stringify(me.body.error)).toBe(200);
     expect(me.body.data.wallet).toMatchObject({ coins: 321, gems: 12 });
