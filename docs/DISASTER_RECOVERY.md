@@ -200,3 +200,14 @@ Measure daily database egress from Supabase's organization usage with game and C
 A future immutable baseline may retain verified bank, private media and reproducible release artifacts with every daily mutable database snapshot. A full restore must prove update/delete consistency, auth, app state and active-release ordering. Timestamp-filtered exports alone cannot reconstruct deletions or cross-table dependencies. Keep full dumps until an isolated drill restores both databases, validates every referenced media checksum, and reconciles ledger/wallet/entitlement and unsettled records.
 
 With a successful daily schedule the nominal snapshot RPO is up to approximately 24 hours, plus any execution delay. It can be longer when the PC is offline or a job fails. The 36-hour alert detects a late backup but does not bound data loss. Planned RTO remains unverified for hosted data and depends on archive size, replay and media availability. No hosted PITR or automatic activation was requested by this increment.
+
+### Verify restored media copies
+
+After restoring to isolated game and CMS databases, use a private snapshot of game-media derivatives and the corresponding private Directus file snapshot. Use the snapshot paired with the database backup date and retain the originals and derivatives required by the oldest retained database backup. Run for each restored database with `RESTORE_DATABASE_URL` pointing to the corresponding isolated database:
+
+```sh
+node tools/backup/verify-media.mjs --target game --derivatives /private-copy/game-media
+node tools/backup/verify-media.mjs --target cms --derivatives /private-copy/game-media --cms-files /private-copy/cms-files
+```
+
+The tool streams the restored database's references and verifies file length and SHA-256 for derivatives. Directus originals and report files use file length because their restored file rows have no reference checksum. Keep the object backup's own SHA-256 inventory for full original-file integrity evidence. An invalid, missing or mismatched file produces a failing exit code. Reconnect the restored Worker and CMS to the corresponding private media copies during the restore drill and keep service validation and restore time with the drill record. The utility reads files and database metadata only.
