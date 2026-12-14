@@ -13,6 +13,7 @@ export interface SettingsLike {
   volume?: number;
   haptics?: boolean;
   reduceMotion?: boolean;
+  lowPowerMode?: boolean;
   hideOthersEffects?: boolean;
   muteEmotes?: boolean;
   leaderboardAlias?: boolean;
@@ -27,6 +28,7 @@ export type ToggleKey =
   | 'lockSfx'
   | 'haptics'
   | 'reduceMotion'
+  | 'lowPowerMode'
   | 'hideOthersEffects'
   | 'muteEmotes'
   | 'leaderboardAlias'
@@ -64,6 +66,7 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
   {
     title: '畫面',
     toggles: [
+      { key: 'lowPowerMode', label: '省電模式', effect: '暫停背景音樂，遊戲特效改為靜態顯示。答題與倒數照常。' },
       { key: 'reduceMotion', label: '減少動態效果', effect: '略過「讓我考考你！」開場動畫；系統的減少動態也會生效' },
       { key: 'hideOthersEffects', label: '隱藏他人特效', effect: '對戰時對手鎖定不發出聲音或震動，也不顯示對手的表情' },
       { key: 'muteEmotes', label: '關閉表情', effect: '對戰時不顯示其他玩家的表情' },
@@ -82,6 +85,10 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
     ],
   },
 ];
+
+export function prefersStaticGameplay(settings: SettingsLike) {
+  return settings.reduceMotion === true || settings.lowPowerMode === true;
+}
 
 /** The value a switch shows: what the app will actually do with the current settings and published defaults. */
 export function toggleValue(s: SettingsLike, d: DisplayConfig, key: ToggleKey): boolean {

@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: Guest practice opens a four-choice question
+---
+- launchApp:
+    clearState: false
+- openLink: knowledgearena://tutorial
+- assertVisible: 先練習五題
+- tapOn: 開始練習
+- assertVisible:
+    id: answer-option-0
+- assertVisible:
+    id: answer-option-3
+- tapOn:
+    id: answer-option-0
+- assertVisible: 下一題

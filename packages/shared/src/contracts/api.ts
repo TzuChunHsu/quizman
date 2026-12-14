@@ -131,6 +131,7 @@ export const SettingsPatchZ = z.strictObject({
   volume: z.number().int().min(0).max(100).optional(),
   haptics: z.boolean().optional(),
   reduceMotion: z.boolean().optional(),
+  lowPowerMode: z.boolean().optional(),
   hideOthersEffects: z.boolean().optional(),
   muteEmotes: z.boolean().optional(),
   theme: z.enum(['system', 'light', 'dark']).optional(),

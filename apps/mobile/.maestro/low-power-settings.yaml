@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+name: Authenticated tester can access low-power settings
+---
+- launchApp:
+    clearState: false
+- openLink: knowledgearena://settings
+- scrollUntilVisible:
+    element:
+      text: 省電模式
+- assertVisible: 省電模式
+- tapOn: 省電模式
+- assertVisible: 暫停背景音樂，遊戲特效改為靜態顯示。答題與倒數照常。
+- tapOn: 省電模式

@@ -9,6 +9,7 @@ export interface Settings {
   volume?: number;
   haptics?: boolean;
   reduceMotion?: boolean;
+  lowPowerMode?: boolean;
   hideOthersEffects?: boolean;
   muteEmotes?: boolean;
   theme?: 'system' | 'light' | 'dark';

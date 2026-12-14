@@ -158,3 +158,14 @@ If D-IME-01 fails on any keyboard, the app needs a submit-button-only mode for T
 ## Automating later
 
 Maestro flows for D-ACC-01/02, D-SOL-01..05, D-ROM-01/03 and D-SHP-01 once builds are stable (T08-01).
+
+## Native smoke flows (Phase 2)
+
+The flows are in `apps/mobile/.maestro`. Use an installed development or closed-test build pointed at the isolated API. Use a disposable, signed-in test account for the settings flow, and keep production purchases and ads out of the test suite. Test the guest tutorial independently on both platforms.
+
+```sh
+maestro test -e APP_ID=<installed-bundle-or-package-id> apps/mobile/.maestro/guest-tutorial.yaml
+maestro test -e APP_ID=<installed-bundle-or-package-id> apps/mobile/.maestro/low-power-settings.yaml
+```
+
+Record the OS, device, build, release, app text scale and system accessibility settings. Verify the long text plus 16:9 fixture, four visible answer targets, reduced motion, short countdown, Traditional Chinese IME input, SFX, haptics and the system's privacy settings. The low-power toggle makes gameplay effects static and pauses background music, while the usual countdown and input remain interactive. No native-device test, frame-pacing benchmark or power measurement is recorded for these flows yet.

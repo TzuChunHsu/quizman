@@ -130,6 +130,7 @@ describe('ranked match flow', () => {
     const sp = settlementPayload(s);
     expect(sp).toMatchObject({ kind: 'RANKED', status: 'COMPLETED', questionCount: 10, seasonId: 's1' });
     expect(sp.players.find((p) => p.userId === A)!.correct).toBe(10);
+    expect(snapshotFor(s, A).result).toMatchObject({ status: 'COMPLETED', standings: st });
   });
 
   it('resumes with public speed thresholds and shows awarded bonuses and broken streaks only at reveal', () => {
@@ -877,6 +878,8 @@ describe('Category Survival rooms (spec §23)', () => {
     expect(r.state.endStatus).toBe('COMPLETED');
     const end = r.out.find((o) => o.type === 'MATCH_END')!;
     expect(end.payload).toMatchObject({ mode: 'CATEGORY_SURVIVAL', status: 'COMPLETED' });
+    expect(snapshotFor(r.state, A).result).toEqual(end.payload);
+    expect(snapshotFor(s, A)).not.toHaveProperty('result');
     const winner = current(s) === A ? B : A;
     expect((end.payload as { standings: { userId: string; won: boolean; rank: number }[] }).standings).toContainEqual(
       expect.objectContaining({ userId: winner, won: true, rank: 1 }),
