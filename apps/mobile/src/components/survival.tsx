@@ -1,16 +1,18 @@
 /**
  * Category Survival (逛三園) stage. Draws the server's public view only: whose turn it is, the countdown, the answers
  * already accepted and who is out. The typed guess goes to the server (CS_SUBMIT); the client never judges it.
- * Motion is limited to colour and a static spotlight, so Reduce Motion needs no special case and nothing here can
- * delay a turn.
+ * The visual timer follows the server deadline and runs independently of turn submissions.
  */
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
-import { boardOrder, eliminationText, isMyTurn, outcomeLabel, secondsLeft, type CsView } from '../lib/survival.logic';
+import { boardOrder, eliminationText, isMyTurn, outcomeLabel, type CsView } from '../lib/survival.logic';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { Button } from './ui';
+import { GOLD, useGameplayReduceMotion } from './play-feedback';
+import { useRemaining } from './QuestionView';
+import { lightHaptic } from '../lib/feedback';
 
 export interface SurvivalStageProps {
   view: CsView;
@@ -25,15 +27,87 @@ export interface SurvivalStageProps {
   onPass(): void;
 }
 
-function useSeconds(view: CsView) {
-  const [s, setS] = useState(() => secondsLeft(view, serverClock.now()));
+function TurnSpotlight({
+  deadline,
+  totalMs,
+  mine,
+  name,
+}: {
+  deadline: number;
+  totalMs: number;
+  mine: boolean;
+  name: string;
+}) {
+  const styles = useStyles();
+  const reduce = useGameplayReduceMotion();
+  const left = useRemaining(deadline, true);
+  const seconds = Math.ceil(left / 1000);
+  const urgent = seconds > 0 && seconds <= 3;
+  const time = useRef(new Animated.Value(1)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
+  const crossed = useRef<string | null>(null);
+
   useEffect(() => {
-    setS(secondsLeft(view, serverClock.now()));
-    if (view.phase !== 'TURN') return;
-    const t = setInterval(() => setS(secondsLeft(view, serverClock.now())), 250);
-    return () => clearInterval(t);
-  }, [view]);
-  return s;
+    const ms = serverClock.remainingMs(deadline);
+    time.setValue(Math.max(0, Math.min(1, ms / totalMs)));
+    if (reduce || !ms) return;
+    const frame = Animated.timing(time, {
+      toValue: 0,
+      duration: ms,
+      easing: Easing.linear,
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    frame.start();
+    return () => frame.stop();
+  }, [deadline, reduce, time, totalMs]);
+
+  useEffect(() => {
+    pulse.setValue(0);
+    if (!urgent || reduce) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 280, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(pulse, { toValue: 0, duration: 330, useNativeDriver: true, isInteraction: false }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduce, urgent]);
+
+  useEffect(() => {
+    const key = `${deadline}:${seconds}`;
+    if (mine && urgent && crossed.current !== key) {
+      crossed.current = key;
+      lightHaptic();
+    }
+  }, [deadline, mine, seconds, urgent]);
+
+  return (
+    <View style={[styles.spot, mine && styles.spotMine, urgent && styles.spotUrgent]}>
+      {urgent && !reduce && <Animated.View pointerEvents="none" style={[styles.urgentBorder, { opacity: pulse }]} />}
+      <Text style={[styles.spotName, mine && styles.spotNameMine]} numberOfLines={1}>
+        {mine ? '輪到你！' : `輪到 ${name}`}
+      </Text>
+      <View
+        style={styles.spotTrack}
+        accessibilityRole="progressbar"
+        accessibilityLabel="本回合剩餘時間"
+        accessibilityValue={{ min: 0, max: totalMs / 1000, now: seconds }}
+      >
+        <Animated.View
+          style={[
+            styles.spotFill,
+            {
+              backgroundColor: urgent ? '#FF9C82' : GOLD,
+              transform: [{ scaleX: reduce ? Math.max(0, Math.min(1, left / totalMs)) : time }],
+            },
+          ]}
+        />
+      </View>
+      <Text style={[styles.clock, mine && styles.spotNameMine]}>{seconds} 秒</Text>
+    </View>
+  );
 }
 
 export function SurvivalStage(p: SurvivalStageProps) {
@@ -41,7 +115,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const palette = usePalette();
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
-  const left = useSeconds(view);
   const [text, setText] = useState('');
   const lastChange = useRef(0);
   // passing knocks me out, so it takes a second tap
@@ -58,7 +131,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
     p.onSubmit(t);
     setText('');
   };
-  const urgent = left !== null && left <= 3;
   const current = view.currentPlayerId;
 
   return (
@@ -77,17 +149,13 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </Text>
       ) : null}
 
-      {view.phase === 'TURN' && current ? (
-        <View
-          style={[styles.spot, mine && styles.spotMine, urgent && styles.spotUrgent]}
-          accessibilityLiveRegion="polite"
-          accessibilityLabel={`${mine ? '輪到你' : `輪到 ${p.nameOf(current)}`}，剩 ${left ?? 0} 秒`}
-        >
-          <Text style={[styles.spotName, mine && styles.spotNameMine]} numberOfLines={1}>
-            {mine ? '輪到你！' : `輪到 ${p.nameOf(current)}`}
-          </Text>
-          <Text style={[styles.clock, mine && styles.spotNameMine, urgent && styles.clockUrgent]}>{left ?? 0}</Text>
-        </View>
+      {view.phase === 'TURN' && current && view.turnDeadline !== null ? (
+        <TurnSpotlight
+          deadline={view.turnDeadline}
+          totalMs={view.settings.turnSeconds * 1000}
+          mine={mine}
+          name={p.nameOf(current)}
+        />
       ) : null}
 
       <View style={styles.order} accessibilityLabel="出場順序">
@@ -221,10 +289,27 @@ const useStyles = makeThemedStyles((palette) =>
     },
     spotMine: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
     spotUrgent: { borderColor: palette.wrong },
-    spotName: { flex: 1, color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title },
+    spotName: { flexShrink: 1, maxWidth: '49%', color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title },
     spotNameMine: { color: palette.white },
-    clock: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.display, minWidth: 44, textAlign: 'right' },
-    clockUrgent: { color: palette.wrong },
+    clock: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.body, minWidth: 43, textAlign: 'right' },
+    spotTrack: {
+      flex: 1,
+      height: 12,
+      backgroundColor: palette.navySoft,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+    },
+    spotFill: { height: 12, borderRadius: radius.pill, backgroundColor: GOLD, transformOrigin: 'left center' },
+    urgentBorder: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      borderWidth: 2,
+      borderRadius: radius.tile,
+      borderColor: '#FF9C82',
+    },
     order: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     seat: {
       minWidth: 72,

@@ -9,6 +9,8 @@ import { Body, Button, Card } from './ui';
 import { Icon } from './icons';
 import { Sheet } from './game';
 import { errorText } from '../lib/api';
+import { cue } from '../lib/feedback';
+import { Pop } from './play-feedback';
 import {
   adButton,
   canPlayAd,
@@ -92,6 +94,7 @@ export function SupplyCard({
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const [claimVersion, markClaim] = useState(0);
   const w = liveops?.weeklySupply;
   if (!w) return null;
   const today = w.nextDay ? w.days[w.nextDay - 1] : null;
@@ -109,28 +112,34 @@ export function SupplyCard({
           </View>
         ))}
       </View>
-      {today ? (
-        <Button
-          label={`領第 ${w.nextDay} 天：${supplyDayText(today, names)}`}
-          kind="secondary"
-          compact
-          busy={busy}
-          onPress={() => {
-            setBusy(true);
-            claimSupply()
-              .then(() => onMessage?.({ kind: 'success', text: '今天的補給領好了。' }))
-              .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
-              .finally(() => {
-                setBusy(false);
-                void refresh();
-              });
-          }}
-        />
-      ) : (
-        <Body muted small>
-          今天領過了，明天再來。
-        </Body>
-      )}
+      <Pop event={claimVersion || undefined}>
+        {today ? (
+          <Button
+            label={`領第 ${w.nextDay} 天：${supplyDayText(today, names)}`}
+            kind="secondary"
+            compact
+            busy={busy}
+            onPress={() => {
+              setBusy(true);
+              claimSupply()
+                .then(() => {
+                  markClaim((n) => n + 1);
+                  cue('gift_open');
+                  onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+                })
+                .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+                .finally(() => {
+                  setBusy(false);
+                  void refresh();
+                });
+            }}
+          />
+        ) : (
+          <Body muted small>
+            今天領過了，明天再來。
+          </Body>
+        )}
+      </Pop>
     </Card>
   );
 }
@@ -147,6 +156,7 @@ export function DailyPlaysCard({
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const [claimVersion, markClaim] = useState(0);
   const d = liveops?.dailyPlays;
   if (!d) return null;
   const next = nextPlaysTier(d);
@@ -162,32 +172,38 @@ export function DailyPlaysCard({
       <View style={s.track} accessibilityElementsHidden>
         <View style={[s.fill, { width: `${Math.min(100, (d.plays / max) * 100)}%` }]} />
       </View>
-      {next && next.reached ? (
-        <Button
-          label={`領 ${reward}`}
-          kind="secondary"
-          compact
-          busy={busy}
-          onPress={() => {
-            setBusy(true);
-            claimDailyPlays(next.plays)
-              .then(() => onMessage?.({ kind: 'success', text: `領到了 ${reward}` }))
-              .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
-              .finally(() => {
-                setBusy(false);
-                void refresh();
-              });
-          }}
-        />
-      ) : next ? (
-        <Body muted small>
-          再玩 {next.plays - d.plays} 局拿 {reward}
-        </Body>
-      ) : (
-        <Body muted small>
-          今天的進度獎勵都領完了。
-        </Body>
-      )}
+      <Pop event={claimVersion || undefined}>
+        {next && next.reached ? (
+          <Button
+            label={`領 ${reward}`}
+            kind="secondary"
+            compact
+            busy={busy}
+            onPress={() => {
+              setBusy(true);
+              claimDailyPlays(next.plays)
+                .then(() => {
+                  markClaim((n) => n + 1);
+                  cue(next.coins ? 'coin_claim' : 'spark_gain');
+                  onMessage?.({ kind: 'success', text: `領到了 ${reward}` });
+                })
+                .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+                .finally(() => {
+                  setBusy(false);
+                  void refresh();
+                });
+            }}
+          />
+        ) : next ? (
+          <Body muted small>
+            再玩 {next.plays - d.plays} 局拿 {reward}
+          </Body>
+        ) : (
+          <Body muted small>
+            今天的進度獎勵都領完了。
+          </Body>
+        )}
+      </Pop>
     </Card>
   );
 }
@@ -206,6 +222,7 @@ export function ClubCard({
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const [claimVersion, markClaim] = useState(0);
   const c = liveops?.clubPass;
   if (!c) return null;
   if (!c.active)
@@ -220,28 +237,34 @@ export function ClubCard({
   return (
     <Card style={s.bento}>
       <Text style={s.kicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
-      {c.dailyClaimed ? (
-        <Body muted small>
-          今天的 {c.dailyGems} {names.gems}領過了。
-        </Body>
-      ) : (
-        <Button
-          label={`領今天的 ${c.dailyGems} ${names.gems}`}
-          kind="secondary"
-          compact
-          busy={busy}
-          onPress={() => {
-            setBusy(true);
-            claimClubDaily()
-              .then(() => onMessage?.({ kind: 'success', text: `領到了 ${c.dailyGems} ${names.gems}` }))
-              .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
-              .finally(() => {
-                setBusy(false);
-                void refresh();
-              });
-          }}
-        />
-      )}
+      <Pop event={claimVersion || undefined}>
+        {c.dailyClaimed ? (
+          <Body muted small>
+            今天的 {c.dailyGems} {names.gems}領過了。
+          </Body>
+        ) : (
+          <Button
+            label={`領今天的 ${c.dailyGems} ${names.gems}`}
+            kind="secondary"
+            compact
+            busy={busy}
+            onPress={() => {
+              setBusy(true);
+              claimClubDaily()
+                .then(() => {
+                  markClaim((n) => n + 1);
+                  cue('gem_claim');
+                  onMessage?.({ kind: 'success', text: `領到了 ${c.dailyGems} ${names.gems}` });
+                })
+                .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+                .finally(() => {
+                  setBusy(false);
+                  void refresh();
+                });
+            }}
+          />
+        )}
+      </Pop>
       <Text style={s.caption}>免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張</Text>
     </Card>
   );

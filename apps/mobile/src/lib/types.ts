@@ -43,6 +43,7 @@ export interface RunDto {
     level: number;
     indexInLevel: number;
     questionsPerLevel: number;
+    checkpointEveryLevels?: number;
     lives: number;
     lifeCap: number;
     streak: number;
@@ -51,7 +52,14 @@ export interface RunDto {
     /** correct answers in the current (unfinished) level; shown separately, never part of the formal score */
     levelProgressCorrect?: number;
   };
-  topic: null | { answered: number; correct: number; questionCount: number; stars: number | null };
+  topic: null | {
+    answered: number;
+    correct: number;
+    questionCount: number;
+    stars: number | null;
+    streak?: number;
+    starThresholdsPct?: [number, number, number];
+  };
   revive: null | {
     price: number | null;
     currency: 'gems';

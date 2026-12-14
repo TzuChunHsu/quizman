@@ -281,6 +281,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       level: classic.level,
       indexInLevel: classic.indexInLevel,
       questionsPerLevel: cfg.classic.questionsPerLevel,
+      checkpointEveryLevels: cfg.classic.checkpoint.everyLevels,
       lives: classic.lives,
       lifeCap: cfg.classic.lifeCap,
       streak: classic.streak,
@@ -293,6 +294,8 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       answered: topic.answered,
       correct: topic.correct,
       questionCount: topic.questionCount,
+      streak: topic.streak,
+      starThresholdsPct: cfg.topic.starThresholdsPct,
       stars: run.stars,
     },
     revive:
@@ -356,12 +359,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     const pure = isPureRun(s);
     const revives = s.revivesUsed + (s.adRevivesUsed ?? 0);
     for (const kind of pure ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
-      await tx`
+      const write = await tx`
         INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
         VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${revives}, ${run.run_id}, ${new Date(now)})
         ON CONFLICT (user_id, mode, answer_mode, ruleset, kind) DO UPDATE
           SET score = EXCLUDED.score, levels = EXCLUDED.levels, revives = EXCLUDED.revives, run_id = EXCLUDED.run_id, achieved_at = EXCLUDED.achieved_at
           WHERE game.personal_bests.score < EXCLUDED.score`;
+      if (kind === 'ANY' && write.count && s.score > 0) out.personalBest = true;
     }
     out.score = s.score;
     out.pure = pure;
@@ -406,6 +410,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       runId: run.run_id,
     };
     out.stars = r.stars;
+    if (completed && t.correct > (prev?.best_correct ?? 0)) out.personalBest = true;
     out.firstClearCoins = await awardTopicFirst(
       tx,
       cfg,
@@ -419,7 +424,11 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       now,
     );
     if (r.firstThreeStarEvent) out.threeStarRefill = await awardThreeStarRefill(tx, cfg, base, now);
-    if (r.xp > 0) out.xp = (await grantXp(tx, cfg, run.user_id, r.xp, now, `topic:${run.run_id}`)).granted;
+    if (r.xp > 0) {
+      const xp = await grantXp(tx, cfg, run.user_id, r.xp, now, `topic:${run.run_id}`);
+      out.xp = xp.granted;
+      if (xp.leveledUp) out.levelUp = xp.level;
+    }
   }
   const answered = isClassic(run)
     ? { questions: run.engine_state.questionsAnswered, correct: run.engine_state.correctAnswers }
@@ -484,7 +493,13 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
   for (const e of events) {
     if (e.type === 'LEVEL_CLEARED') {
       const xp = await grantXp(tx, cfg, run.user_id, cfg.xp.classicLevel, now, `classic:${run.run_id}:L${e.level}`);
-      rewards.push({ type: 'LEVEL_CLEARED', level: e.level, levelScore: e.levelScore, xp: xp.granted });
+      rewards.push({
+        type: 'LEVEL_CLEARED',
+        level: e.level,
+        levelScore: e.levelScore,
+        xp: xp.granted,
+        ...(xp.leveledUp ? { levelUp: xp.level } : {}),
+      });
     } else if (e.type === 'CHECKPOINT') {
       const a = await awardCheckpoint(tx, cfg, run.user_id, run.run_id, e.checkpointIndex, e.breakdown, now);
       rewards.push({

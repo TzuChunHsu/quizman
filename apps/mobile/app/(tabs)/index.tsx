@@ -85,12 +85,19 @@ export default function HomeScreen() {
                 kind: 'play_credit' as const,
                 label: names.play_credit,
                 value: creditText(c),
+                balance: c.free + c.reserve,
                 onPress: () => router.push('/credits'),
               },
             ]
           : []),
-        { kind: 'coins', label: names.coins, value: compactCount(m.wallet.coins) },
-        { kind: 'gems', label: names.gems, value: compactCount(m.wallet.gems), onPress: () => router.push('/store') },
+        { kind: 'coins', label: names.coins, value: compactCount(m.wallet.coins), balance: m.wallet.coins },
+        {
+          kind: 'gems',
+          label: names.gems,
+          value: compactCount(m.wallet.gems),
+          balance: m.wallet.gems,
+          onPress: () => router.push('/store'),
+        },
       ]
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;

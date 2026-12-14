@@ -3,10 +3,17 @@
  * chart (座位表) for the lobby, the sports-day scoreboard for live play, and the standings list on the certificate.
  * Presentation only: every name, mark and number comes from server envelopes.
  */
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image } from 'expo-image';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
+import { Mascot } from './campus';
+import { multiplierLabel } from '../lib/campus.logic';
+import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
+import { cue } from '../lib/feedback';
+import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
 
 export interface SeatPlayer {
   userId: string;
@@ -14,6 +21,109 @@ export interface SeatPlayer {
   ready: boolean;
   connected: boolean;
   total: number;
+}
+
+const stickers = {
+  surprised: { title: '驚訝', image: require('../../assets/feedback/emote-pack-corgi-daily--shocked.thumb.png') },
+  sweat: { title: '冒汗', image: require('../../assets/feedback/emote-pack-corgi-daily--helpless.thumb.png') },
+  clap: { title: '鼓掌', image: require('../../assets/feedback/emote-pack-stage-players--applause.thumb.png') },
+  respect: { title: '致敬', image: require('../../assets/feedback/emote-pack-stage-players--salute.thumb.png') },
+  cheer: { title: '加油', image: require('../../assets/feedback/emote-pack-buzzer-moments--nice.thumb.png') },
+  gg: { title: '好局', image: require('../../assets/feedback/emote-pack-buzzer-moments--gg.thumb.png') },
+};
+
+export function stickerId(value: unknown): value is keyof typeof stickers {
+  return typeof value === 'string' && Object.hasOwn(stickers, value);
+}
+
+export type MatchSticker = { userId: string; id: keyof typeof stickers; sequence: number };
+
+function StickerBubble({ sticker }: { sticker: MatchSticker }) {
+  const styles = useStyles();
+  return (
+    <Pop event={sticker.sequence} style={styles.stickerBubble}>
+      <View accessible accessibilityRole="image" accessibilityLabel={stickers[sticker.id].title}>
+        <Image source={stickers[sticker.id].image} style={{ width: 40, height: 40 }} contentFit="contain" />
+      </View>
+    </Pop>
+  );
+}
+
+export function MatchEmotes({
+  reveal,
+  sendable,
+  onSend,
+  questionIndex,
+}: {
+  reveal?: boolean;
+  sendable: boolean;
+  onSend: (id: string) => void;
+  questionIndex?: number;
+}) {
+  const [expanded, setExpanded] = useState(!!reveal);
+  const styles = useStyles();
+  useEffect(() => setExpanded(!!reveal), [questionIndex, reveal]);
+  return (
+    <View style={styles.emoteDock}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={expanded ? '收起表情' : '開啟表情'}
+        style={styles.emoteTrigger}
+        onPress={() => {
+          cue('ui_tap');
+          setExpanded(!expanded);
+        }}
+      >
+        <Text style={styles.emoteTriggerLabel}>☺</Text>
+      </Pressable>
+      {expanded && (
+        <View style={styles.stickerPicker}>
+          {!sendable && <Text style={styles.stickerHint}>揭曉後可以送出表情</Text>}
+          {Object.entries(stickers).map(([id, sticker]) => (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={`送出表情 ${sticker.title}`}
+              accessibilityState={{ disabled: !sendable }}
+              disabled={!sendable}
+              onPress={() => {
+                cue('ui_tap');
+                onSend(id);
+                setExpanded(false);
+              }}
+              style={[styles.stickerButton, !sendable && { opacity: 0.55 }]}
+            >
+              <Image source={sticker.image} style={{ width: 31, height: 31 }} contentFit="contain" />
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function MatchProgress({ count, index, climax }: { count: number; index: number; climax: readonly number[] }) {
+  const styles = useStyles();
+  return (
+    <View
+      testID="match-progress"
+      style={styles.roundTrack}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`第 ${index + 1} / ${count} 題`}
+      accessibilityValue={{ min: 0, max: count, now: index + 1 }}
+    >
+      {matchProgressSegments(count, index, climax).map(({ tenths, reached }, slot) => {
+        const label = multiplierLabel(tenths);
+        return (
+          <View key={slot} style={[styles.roundCell, reached && styles.roundReached, label && styles.roundGold]}>
+            {label ? <Text style={styles.roundMultiplier}>{label}</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 /** The six-character room code, one letter per tile, big enough to read across a table. */
@@ -46,6 +156,7 @@ export function SeatChart({
   muted,
   onToggleMute,
   showReady,
+  sticker,
 }: {
   players: SeatPlayer[];
   hostId: string | null;
@@ -53,6 +164,7 @@ export function SeatChart({
   muted: ReadonlySet<string>;
   onToggleMute: (userId: string) => void;
   showReady: boolean;
+  sticker?: MatchSticker | null;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -69,7 +181,10 @@ export function SeatChart({
             accessible={false}
           >
             <Text style={styles.seatNo}>{String(i + 1).padStart(2, '0')}</Text>
-            <AvatarRing size={40} frame={me ? palette.navy : host ? palette.corgi : palette.line} />
+            <View>
+              <AvatarRing size={40} frame={me ? palette.navy : host ? palette.corgi : palette.line} />
+              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} />}
+            </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.deskName} numberOfLines={1}>
                 {p.nickname}
@@ -112,68 +227,177 @@ export function ScoreStrip({
   meId,
   answered,
   revealed,
+  sticker,
+  points,
+  burst,
+  children,
 }: {
   players: SeatPlayer[];
   meId?: string;
   answered: ReadonlySet<string>;
   revealed: boolean;
+  sticker?: MatchSticker | null;
+  points?: number;
+  burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
+  children?: React.ReactNode;
 }) {
   const palette = usePalette();
   const styles = useStyles();
-  if (players.length === 2) {
-    const [a, b] = players as [SeatPlayer, SeatPlayer];
+  const reduce = useGameplayReduceMotion();
+  const first = players.find((p) => p.userId === meId) ?? players[0];
+  const second = players.find((p) => p !== first);
+  const left =
+    first && second && first.total + second.total > 0
+      ? Math.max(0.08, Math.min(0.92, first.total / (first.total + second.total)))
+      : 0.5;
+  const energy = useRef(new Animated.Value(left)).current;
+  useEffect(() => {
+    if (reduce) {
+      energy.setValue(left);
+      return;
+    }
+    const move = Animated.timing(energy, {
+      toValue: left,
+      duration: 270,
+      useNativeDriver: false,
+      isInteraction: false,
+    });
+    move.start();
+    return () => move.stop();
+  }, [energy, left, reduce]);
+  if (players.length === 2 && first && second) {
     return (
-      <View style={styles.duel} accessibilityLabel={`${a.nickname} ${a.total} 分，${b.nickname} ${b.total} 分`}>
-        <DuelSide p={a} side="red" me={a.userId === meId} tick={!revealed && answered.has(a.userId)} />
-        <View style={styles.duelMid}>
+      <View testID="duel-stage" style={styles.duel}>
+        <DuelSide
+          player={first}
+          mine
+          leading={Math.sign(first.total - second.total)}
+          tick={!revealed && answered.has(first.userId)}
+          sticker={sticker}
+          points={points}
+          flare={burst ?? null}
+        />
+        <View
+          style={styles.duelMid}
+          accessibilityLabel={`${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
+        >
           <Text style={styles.duelVs}>VS</Text>
+          <View style={styles.energy}>
+            <Animated.View
+              style={[
+                styles.energyLeft,
+                {
+                  width: reduce
+                    ? `${left * 100}%`
+                    : energy.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+                },
+              ]}
+            >
+              {revealed && (
+                <Pop event={burst?.question} style={styles.collision}>
+                  <Text style={{ color: GOLD }}>✦</Text>
+                </Pop>
+              )}
+            </Animated.View>
+          </View>
+          {!revealed && answered.has(first.userId) && <Text style={styles.duelWaiting}>答案已鎖定</Text>}
         </View>
-        <DuelSide p={b} side="white" me={b.userId === meId} tick={!revealed && answered.has(b.userId)} />
+        <DuelSide
+          player={second}
+          leading={Math.sign(second.total - first.total)}
+          tick={!revealed && answered.has(second.userId)}
+          sticker={sticker}
+        />
+        {children}
       </View>
     );
   }
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plates}>
-      {players.map((p) => {
-        const me = p.userId === meId;
-        const tick = !revealed && answered.has(p.userId);
-        return (
-          <View
-            key={p.userId}
-            style={[styles.plate, me && styles.plateMe, !p.connected && { opacity: 0.5 }]}
-            accessible
-            accessibilityLabel={`${p.nickname}${me ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}${p.connected ? '' : '，離線'}`}
-          >
-            <Text style={[styles.plateName, me && { color: palette.white }]} numberOfLines={1}>
-              {p.nickname}
-            </Text>
-            <Text style={[styles.plateScore, me && { color: palette.chalk }]}>{p.total}</Text>
-            {tick ? (
-              <View style={styles.tick}>
-                <Icon name="check" size={11} color={palette.white} strokeWidth={3.5} />
+    <View style={styles.groupScore}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plates}>
+        {players.map((p) => {
+          const mine = p.userId === meId;
+          const tick = !revealed && answered.has(p.userId);
+          return (
+            <View
+              key={p.userId}
+              style={[styles.plate, mine && styles.plateMe, !p.connected && { opacity: 0.5 }]}
+              accessible
+              accessibilityLabel={`${p.nickname}${mine ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}`}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <AvatarRing size={18} frame={mine ? GOLD : palette.navy} />
+                <Text style={[styles.plateName, mine && { color: palette.white }]} numberOfLines={1}>
+                  {p.nickname}
+                </Text>
               </View>
-            ) : null}
-          </View>
-        );
-      })}
-    </ScrollView>
+              <Text style={[styles.plateScore, mine && { color: palette.chalk }]}>
+                {p.total.toLocaleString('zh-TW')}
+              </Text>
+              {mine && points !== undefined && (
+                <Text style={styles.groupPoints}>+{points.toLocaleString('zh-TW')}</Text>
+              )}
+              {tick && (
+                <View style={styles.tick}>
+                  <Icon name="check" size={11} color={palette.white} strokeWidth={3.5} />
+                </View>
+              )}
+              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} />}
+            </View>
+          );
+        })}
+      </ScrollView>
+      {children}
+    </View>
   );
 }
 
-function DuelSide({ p, side, me, tick }: { p: SeatPlayer; side: 'red' | 'white'; me: boolean; tick: boolean }) {
-  const palette = usePalette();
+function DuelSide({
+  player,
+  mine,
+  leading,
+  tick,
+  points,
+  sticker,
+  flare,
+}: {
+  player: SeatPlayer;
+  mine?: boolean;
+  leading: number;
+  tick: boolean;
+  points?: number;
+  sticker?: MatchSticker | null;
+  flare?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
+}) {
   const styles = useStyles();
-  const red = side === 'red';
   return (
-    <View style={[styles.duelSide, red ? styles.duelRed : styles.duelWhite, !p.connected && { opacity: 0.6 }]}>
-      <Text style={[styles.duelName, { color: palette.white }]} numberOfLines={1}>
-        {p.nickname}
-        {me ? '（你）' : ''}
+    <View style={[styles.duelSide, !player.connected && { opacity: 0.58 }]}>
+      <View style={[styles.metalFrame, !mine && styles.rivalFrame]}>
+        <Mascot size={29} mood={leading < 0 ? 'think' : 'happy'} />
+        {leading !== 0 && (
+          <Text style={styles.leadMark} accessibilityLabel={leading > 0 ? '領先' : '落後'}>
+            {leading > 0 ? '♛' : '💧'}
+          </Text>
+        )}
+        {tick && !mine && (
+          <Pop event={player.userId} style={styles.lockBubble}>
+            <Text style={styles.lockLabel}>已搶答</Text>
+          </Pop>
+        )}
+        {sticker?.userId === player.userId && <StickerBubble sticker={sticker} />}
+      </View>
+      <Text style={styles.duelName} numberOfLines={1}>
+        {player.connected ? player.nickname : `${player.nickname}・離線`}
       </Text>
-      <Text style={[styles.duelScore, { color: palette.white }]}>{p.total}</Text>
-      <Text style={[styles.duelNote, { color: red ? palette.buzzerSoft : palette.navySoft }]}>
-        {!p.connected ? '離線' : tick ? '已作答' : ' '}
-      </Text>
+      <Text style={styles.duelScore}>{player.total.toLocaleString('zh-TW')}</Text>
+      {points !== undefined && (
+        <Pop event={flare?.question} style={styles.points}>
+          <Text style={styles.pointsText}>
+            {flare?.overtook ? '逆轉超車！ ' : ''}+{points.toLocaleString('zh-TW')}
+          </Text>
+          {flare?.brokeStreak && <Text style={styles.pointsText}>斷連勝！</Text>}
+        </Pop>
+      )}
     </View>
   );
 }
@@ -261,20 +485,123 @@ const useStyles = makeThemedStyles((palette) =>
     },
     muteOn: { backgroundColor: palette.inkSoft, borderColor: palette.inkSoft },
     duel: {
+      height: 80,
       flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 6,
+      backgroundColor: palette.board,
       borderRadius: radius.tile,
-      overflow: 'hidden',
-      borderBottomWidth: lip.md,
-      borderBottomColor: palette.navyDeep,
+      zIndex: 3,
     },
-    duelSide: { flex: 1, paddingVertical: space.sm, paddingHorizontal: space.md, gap: 0 },
-    duelRed: { backgroundColor: palette.teamRed },
-    duelWhite: { backgroundColor: palette.teamWhite, alignItems: 'flex-end' },
-    duelMid: { width: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.navyFill },
-    duelVs: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.body },
-    duelName: { fontSize: font.small, fontWeight: '800' },
-    duelScore: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, fontVariant: ['tabular-nums'] },
-    duelNote: { fontSize: font.caption, fontWeight: '700' },
+    duelSide: { width: '28%', alignItems: 'center', justifyContent: 'center', height: '100%' },
+    metalFrame: {
+      width: 38,
+      height: 38,
+      borderRadius: 20,
+      borderWidth: 3,
+      borderTopColor: '#FFF3BC',
+      borderRightColor: GOLD,
+      borderLeftColor: GOLD,
+      borderBottomColor: '#9D6C2A',
+      backgroundColor: palette.plaster,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rivalFrame: {
+      borderTopColor: '#F4F9FF',
+      borderLeftColor: '#AFC2D8',
+      borderRightColor: '#AFC2D8',
+      borderBottomColor: '#6B8099',
+    },
+    leadMark: { position: 'absolute', top: -10, left: -5, color: GOLD, fontSize: 15 },
+    duelName: { color: palette.white, fontWeight: '700', fontSize: 11, maxWidth: '100%' },
+    duelScore: {
+      color: palette.chalk,
+      fontFamily: DISPLAY_FONT,
+      fontSize: 17,
+      fontVariant: ['tabular-nums'],
+      lineHeight: 20,
+    },
+    duelMid: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, paddingRight: 9 },
+    duelVs: { color: GOLD, textAlign: 'center', fontFamily: DISPLAY_FONT, fontSize: 13 },
+    duelWaiting: { color: palette.chalk, fontSize: 10, textAlign: 'center' },
+    energy: { height: 8, borderRadius: 5, backgroundColor: '#789BE1' },
+    energyLeft: { height: 8, borderRadius: 5, backgroundColor: '#FF786D' },
+    collision: { position: 'absolute', right: -4, top: -8 },
+    lockBubble: {
+      position: 'absolute',
+      top: 0,
+      right: 28,
+      backgroundColor: palette.navyFill,
+      borderRadius: 6,
+      padding: 3,
+      zIndex: 4,
+    },
+    lockLabel: { color: palette.white, fontSize: 10, fontWeight: '700' },
+    points: {
+      position: 'absolute',
+      bottom: 14,
+      left: '72%',
+      borderRadius: 6,
+      paddingHorizontal: 5,
+      backgroundColor: palette.board,
+      zIndex: 4,
+      minWidth: 47,
+    },
+    pointsText: { color: GOLD, fontSize: 10, fontWeight: '900' },
+    groupPoints: { color: palette.chalk, fontSize: 11, fontWeight: '900' },
+    groupScore: { paddingRight: 34, zIndex: 3 },
+    roundTrack: { flexDirection: 'row', height: 18, gap: 3 },
+    roundCell: {
+      flex: 1,
+      backgroundColor: palette.navySoft,
+      borderRadius: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    roundReached: { backgroundColor: palette.navyFill },
+    roundGold: { backgroundColor: GOLD },
+    roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: '#271D0A' },
+    emoteDock: { position: 'absolute', top: 0, right: 0, zIndex: 9 },
+    emoteTrigger: {
+      width: 36,
+      height: 36,
+      alignSelf: 'flex-end',
+      borderRadius: 18,
+      backgroundColor: palette.navyFill,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emoteTriggerLabel: { color: palette.chalk, fontSize: 21 },
+    stickerPicker: {
+      position: 'absolute',
+      top: 37,
+      right: 0,
+      width: 184,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 2,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderRadius: radius.tile,
+      padding: 5,
+      backgroundColor: palette.plaster,
+    },
+    stickerHint: { width: '100%', color: palette.inkSoft, textAlign: 'center', fontSize: 12 },
+    stickerButton: { width: 53, height: 44, alignItems: 'center', justifyContent: 'center' },
+    stickerBubble: {
+      zIndex: 6,
+      elevation: 4,
+      backgroundColor: palette.plaster,
+      borderRadius: 13,
+      position: 'absolute',
+      top: -1,
+      left: 32,
+      borderWidth: 1,
+      borderColor: palette.line,
+    },
     plates: { gap: space.xs, paddingVertical: 2 },
     plate: {
       minWidth: 76,

@@ -36,15 +36,17 @@ export function Screen({
   edges = ['bottom'],
   footer,
   padded = true,
+  compactStage = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   footer?: ReactNode;
   padded?: boolean;
+  compactStage?: boolean;
 }) {
   const styles = useStyles();
-  const pad = padded ? styles.content : styles.contentFlush;
+  const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
   return (
     <Floor>
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
@@ -348,6 +350,7 @@ const useTones = makeThemedStyles(
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    compactStage: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
     content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
     contentFlush: { gap: space.md, paddingBottom: space.xxl },
     footer: {

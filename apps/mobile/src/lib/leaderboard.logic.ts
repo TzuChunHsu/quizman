@@ -6,6 +6,21 @@
 export type BoardKind = 'ranked' | 'classic';
 type Mode = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
 
+const TIER: Record<string, string> = {
+  BRONZE: '銅',
+  SILVER: '銀',
+  GOLD: '金',
+  PLATINUM: '白金',
+  DIAMOND: '鑽石',
+  MASTER: '大師',
+  GRANDMASTER: '宗師',
+  LEGEND: '傳奇',
+};
+
+export function rankTierLabel(tier?: string | null) {
+  return tier && Object.hasOwn(TIER, tier) ? TIER[tier] : null;
+}
+
 export interface MyRankEntry {
   rank: number;
   rating?: number;

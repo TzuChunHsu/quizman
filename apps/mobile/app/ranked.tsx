@@ -6,6 +6,7 @@ import { Segmented } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText } from '../src/lib/api';
+import { cue } from '../src/lib/feedback';
 import { apiErrorText } from '../src/lib/errors.logic';
 import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
@@ -28,7 +29,7 @@ export default function Ranked() {
   const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,7 @@ export default function Ranked() {
   const pending = useRef<Promise<Admission> | null>(null);
   const cancelling = useRef(false);
   const mounted = useRef(true);
+  const requeued = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -50,6 +52,7 @@ export default function Ranked() {
   const openMatch = (roomId: string, ws: Admission['ws']) => {
     sock.current?.close();
     sock.current = null;
+    cue('match_found');
     setTicket({ roomId, url: ws.url, ticket: ws.ticket });
     router.replace(`/match/${roomId}`);
   };
@@ -144,6 +147,13 @@ export default function Ranked() {
   };
 
   const open = queueOpenNow(schedule[mode], Date.now());
+  useEffect(() => {
+    if (params.requeue !== '1' || requeued.current || !open) return;
+    requeued.current = true;
+    void join();
+    // The explicit result-screen action consumes the auto-queue intent once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, params.requeue]);
   return (
     <Screen
       footer={

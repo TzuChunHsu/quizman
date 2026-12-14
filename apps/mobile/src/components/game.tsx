@@ -2,7 +2,7 @@
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
@@ -10,6 +10,7 @@ import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, t
 import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
 import { Button, Display } from './ui';
+import { Pop, useGameplayReduceMotion } from './play-feedback';
 
 // ---------------------------------------------------------------- HUD
 
@@ -17,6 +18,7 @@ export interface HudResource {
   kind: ResourceKind;
   label: string;
   value: string;
+  balance?: number;
   onPress?: () => void;
 }
 
@@ -25,16 +27,26 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
   const palette = usePalette();
   const styles = useStyles();
   const f = useFont(font.body);
+  const previous = useRef(r.balance);
+  const [rise, setRise] = useState<number>();
+  useEffect(() => {
+    const prior = previous.current;
+    previous.current = r.balance;
+    if (prior !== undefined && r.balance !== undefined && r.balance > prior) setRise(r.balance);
+    else if (prior !== r.balance) setRise(undefined);
+  }, [r.balance]);
   const inner = (
     <>
       <ResourceIcon kind={r.kind} size={22} />
-      <Text
-        style={[styles.hudNum, f, { color: dark ? palette.white : palette.ink }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {r.value}
-      </Text>
+      <Pop event={rise} style={{ flexShrink: 1 }}>
+        <Text
+          style={[styles.hudNum, f, { color: dark ? palette.white : palette.ink }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {r.value}
+        </Text>
+      </Pop>
       {r.onPress ? (
         <View style={styles.hudPlus}>
           <Icon name="plus" size={11} color={palette.navy} strokeWidth={3.5} />
@@ -552,8 +564,9 @@ export function Sheet({
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const reduce = useGameplayReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose}>
       <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
         <View style={styles.grabber} />
@@ -579,8 +592,9 @@ export function Dialog({
   onClose?: () => void;
 }) {
   const styles = useStyles();
+  const reduce = useGameplayReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={styles.dialogScrim}>
         <View style={styles.dialog} accessibilityViewIsModal>
           <Display size={font.title} header>

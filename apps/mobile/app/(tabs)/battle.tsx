@@ -9,22 +9,12 @@ import { SectionTitle } from '../../src/components/campus';
 import { MenuGroup, MenuRow, Tag } from '../../src/components/game';
 import { Icon } from '../../src/components/icons';
 import { Banner, Button, Screen } from '../../src/components/ui';
+import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { queueOpenNow, scheduleText } from '../../src/lib/remote-config.logic';
 import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
-
-const TIER: Record<string, string> = {
-  BRONZE: '銅',
-  SILVER: '銀',
-  GOLD: '金',
-  PLATINUM: '白金',
-  DIAMOND: '鑽石',
-  MASTER: '大師',
-  GRANDMASTER: '宗師',
-  LEGEND: '傳奇',
-};
 
 const MODES: AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
 const BLURB: Record<AnswerMode, string> = {
@@ -66,7 +56,7 @@ export default function Battle() {
                 <Text style={styles.ratingMode}>{d.ui.answerModeLabels[m]}</Text>
                 <Text style={styles.ratingNum}>{r ? r.rating : '—'}</Text>
                 <Text style={styles.ratingNote}>
-                  {r ? `${TIER[r.tier] ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}
+                  {r ? `${rankTierLabel(r.tier) ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}
                 </Text>
               </View>
             );

@@ -1,14 +1,14 @@
 /**
  * Result certificate (獎狀) for solo runs and matches (docs/DESIGN_SYSTEM.md §Results). A gold double frame, the
  * outcome stamped in red ink, one big number, the stat line and the reward list. The stamp animates once and can
- * be skipped by tapping; rewards are listed as they were settled by the server, nothing is counted up locally.
+ * be skipped by tapping; the displayed score counts up to the settled value and rewards use the server's totals.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSession } from '../state/session';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
-import { Mascot, RedStamp, Stars } from './campus';
-import { ResourceIcon, type ResourceKind } from './icons';
+import { Mascot, RedStamp } from './campus';
+import { ResourceIcon, StarMark, type ResourceKind } from './icons';
+import { AnimatedNumber, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
 
 export interface ResultStat {
   label: string;
@@ -49,54 +49,70 @@ export function Certificate({
   const styles = useStyles();
   const scale = useRef(new Animated.Value(1.8)).current;
   const opacity = useRef(new Animated.Value(0)).current;
-  const appReduce = useSession((x) => !!x.settings.reduceMotion);
-  const skip = () => {
-    scale.stopAnimation();
-    opacity.stopAnimation();
-    scale.setValue(1);
-    opacity.setValue(1);
-  };
+  const reduce = useGameplayReduceMotion();
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((sys) => {
-        if (cancelled) return;
-        if (sys || appReduce) return skip();
-        Animated.parallel([
-          Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 10 }),
-          Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-        ]).start();
-      });
-    return () => {
-      cancelled = true;
-    };
-    // run once per certificate
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (reduce || skipped) {
+      scale.setValue(1);
+      opacity.setValue(1);
+      return;
+    }
+    const animation = Animated.parallel([
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 10, isInteraction: false }),
+      Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true, isInteraction: false }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [opacity, reduce, scale, skipped]);
   const stampColor = outcome === 'lose' ? palette.inkSoft : palette.buzzer;
   return (
     <View style={styles.outer}>
       <View style={styles.inner}>
         <View style={styles.head}>
-          <Mascot size={48} mood={outcome === 'lose' ? 'sad' : 'happy'} />
+          {outcome === 'win' ? (
+            <PlaySprite kind="victory" size={56} skip={skipped} />
+          ) : (
+            <Mascot size={48} mood={outcome === 'lose' ? 'sad' : 'happy'} />
+          )}
           <Text style={styles.heading} accessibilityRole="header">
             {heading}
           </Text>
         </View>
 
-        <Pressable onPress={skip} accessibilityRole="text" accessibilityLabel={`${stamp}，${big}${unit ?? ''}`}>
+        <Pressable
+          onPress={() => setSkipped(true)}
+          accessibilityRole="button"
+          accessibilityHint="點擊跳過結果動畫"
+          accessibilityLabel={`${stamp}，${big}${unit ?? ''}`}
+        >
           <View style={styles.scoreRow}>
             <Text style={styles.big}>
-              {big}
+              {/^\d+$/.test(big) ? <AnimatedNumber value={Number(big)} skip={skipped} /> : big}
               {unit ? <Text style={styles.unit}> {unit}</Text> : null}
             </Text>
-            <Animated.View style={{ transform: [{ scale }, { rotate: '-10deg' }], opacity }}>
+            <Animated.View
+              style={{
+                transform: [{ scale: reduce || skipped ? 1 : scale }, { rotate: '-10deg' }],
+                opacity: reduce || skipped ? 1 : opacity,
+              }}
+            >
               <RedStamp text={stamp} size={font.title} color={stampColor} rotate={0} />
             </Animated.View>
           </View>
         </Pressable>
-        {stars !== undefined && stars !== null ? <Stars count={stars} size={30} /> : null}
+        {stars != null && (
+          <View
+            style={{ flexDirection: 'row', gap: 3, justifyContent: 'center' }}
+            accessible
+            accessibilityLabel={`${stars} 顆星，滿分 3`}
+          >
+            {[0, 1, 2].map((i) => (
+              <Pop key={i} delay={i * 105} event={!skipped && i < stars ? i : undefined}>
+                <StarMark on={i < stars} size={30} />
+              </Pop>
+            ))}
+          </View>
+        )}
 
         <View style={styles.stats}>
           {stats.map((s) => (
