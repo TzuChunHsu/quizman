@@ -403,16 +403,18 @@ export function ChargeProgress({
   total,
   label,
   marks = [],
+  runner = false,
 }: {
   value: number;
   total: number;
   label: string;
   marks?: readonly { at: number; label: string }[];
+  runner?: boolean;
 }) {
   const palette = usePalette();
   const reduce = useGameplayReduceMotion();
   const ratio = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0;
-  const width = useRef(new Animated.Value(ratio)).current;
+  const width = useRef(new Animated.Value(runner ? 0 : ratio)).current;
   useEffect(() => {
     if (reduce) {
       width.setValue(ratio);
@@ -420,26 +422,38 @@ export function ChargeProgress({
     }
     const animation = Animated.timing(width, {
       toValue: ratio,
-      duration: 220,
+      duration: runner ? 560 : 220,
       useNativeDriver: false,
       isInteraction: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [ratio, reduce, width]);
+  }, [ratio, reduce, runner, width]);
+  const fill = reduce
+    ? (`${ratio * 100}%` as const)
+    : width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: total, now: Math.min(value, total) }}
     >
+      {runner && (
+        <View style={{ height: 23, marginHorizontal: 12 }} pointerEvents="none" accessibilityElementsHidden>
+          <Animated.View style={{ position: 'absolute', left: fill, bottom: 0, marginLeft: -12 }}>
+            <Pop event={value}>
+              <Mascot size={24} />
+            </Pop>
+          </Animated.View>
+        </View>
+      )}
       <View style={{ height: 6, borderRadius: 4, backgroundColor: palette.navySoft }}>
         <Animated.View
           style={{
             height: 6,
             borderRadius: 4,
             backgroundColor: GOLD,
-            width: reduce ? `${ratio * 100}%` : width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+            width: fill,
           }}
         />
       </View>

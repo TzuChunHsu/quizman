@@ -38,7 +38,7 @@ import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
-import { Pop, GOLD } from '../../src/components/play-feedback';
+import { GOLD } from '../../src/components/play-feedback';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface AnswerResult {
@@ -767,9 +767,6 @@ function ProgressHook({
   if (!starGoal && !nearLevel && (!daily || !tier)) return null;
   return (
     <View style={styles.goal}>
-      <Pop event={starGoal || nearLevel || left === 1 ? 1 : undefined}>
-        <Mascot size={28} />
-      </Pop>
       <View style={{ flex: 1, gap: 5 }}>
         <Text style={styles.goalTitle}>
           {starGoal
@@ -782,6 +779,7 @@ function ProgressHook({
           <Text style={styles.goalBody}>{left ? `再玩 ${left} 局可領 ${rewards}` : `回首頁可領 ${rewards}`}</Text>
         )}
         <ChargeProgress
+          runner
           value={starGoal ? starGoal.value : nearLevel ? xp!.intoLevel : daily!.plays}
           total={starGoal ? starGoal.total : nearLevel ? xp!.toNext! : tier!.plays}
           label={starGoal ? '三星所需答對題數' : nearLevel ? '升級進度' : '今日場次'}
