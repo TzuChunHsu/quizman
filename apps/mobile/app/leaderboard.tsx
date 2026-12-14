@@ -16,6 +16,7 @@ import {
   myRankPath,
   myRankText,
   myRankUpdatedText,
+  rankTierLabel,
   PURE_NOTE,
   type BoardKind,
   type MyRankEntry,
@@ -23,17 +24,6 @@ import {
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
-
-const TIER: Record<string, string> = {
-  BRONZE: '銅',
-  SILVER: '銀',
-  GOLD: '金',
-  PLATINUM: '白金',
-  DIAMOND: '鑽石', // rank tier name, not the retired currency
-  MASTER: '大師',
-  GRANDMASTER: '宗師',
-  LEGEND: '傳奇',
-};
 
 interface Entry {
   rank: number;
@@ -62,7 +52,7 @@ export default function Leaderboard() {
     queryFn: () => api<{ entry: MyRankEntry | null }>(minePath),
   });
   const value = (e: Entry) => (kind === 'ranked' ? `${e.rating ?? '—'}` : `${e.score ?? 0}`);
-  const sub = (e: Entry) => (kind === 'ranked' ? (TIER[e.tier ?? ''] ?? '') : '分');
+  const sub = (e: Entry) => (kind === 'ranked' ? (rankTierLabel(e.tier) ?? '') : '分');
   const entries = q.data?.entries ?? [];
   const top = entries.filter((e) => e.rank <= 3).slice(0, 3);
   const rest = entries.filter((e) => !top.includes(e));

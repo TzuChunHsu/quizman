@@ -15,7 +15,7 @@ The Expo web fixture used the shipping question, score, progress and result comp
 | 320 × 568 |            466 |             520 |                            540 |                          537 |
 | 390 × 844 |            602 |             654 |                            772 |                          725 |
 
-The duel panel measured 80 CSS pixels. The portrait image-question area reached 164 CSS pixels and used containment. With both four lines and an image at 320 × 568 it measured 70 CSS pixels in a duel, with two columns for the four choices. The results fixture displayed the final formatted score in all three motion modes. Longer answer labels, enlarged text and expanded explanations can use the screen's scroll layout.
+The duel panel measured 80 CSS pixels. The portrait image-question area reached 164 CSS pixels and used containment. With both four lines and an image at 320 × 568 it measured 70 CSS pixels in a duel, with two columns for the four choices. The result score immediately displayed its final formatted value after a tap, and the goal marker rendered in all three motion modes. The reveal fixture displayed both players' option markers, the actual points, the speed label and the sticker tray. The live timer continued to decrement with normal and reduced motion. Longer answer labels, enlarged text and expanded explanations can use the screen's scroll layout.
 
 ## Regression and deployment coverage
 

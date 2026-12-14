@@ -33,6 +33,7 @@ import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { cue, resultMusic } from '../../src/lib/feedback';
+import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import {
   categoryName,
   cuesFor,
@@ -703,7 +704,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             />
           )}
           {err && <Banner kind="error" text={err} />}
-          {rankPromoted && <Banner kind="success" text={`升段了！${rankPromoted}`} />}
+          {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
           {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
           <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
           <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
