@@ -32,6 +32,7 @@ import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
+import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import {
@@ -127,6 +128,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const qc = useQueryClient();
   const reaction = useReaction();
   const router = useRouter();
+  const outfit = useCosmeticEquipment();
   const ticket = useMatchTicket((s) => s.t);
   const setTicket = useMatchTicket((s) => s.set);
   const me = useSession((s) => s.me);
@@ -721,6 +723,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <View style={{ gap: 4 }}>
           <ScoreStrip
             players={board}
+            outfit={outfit.data}
             meId={me?.userId}
             answered={
               settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds

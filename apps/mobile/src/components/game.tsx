@@ -7,6 +7,8 @@ import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
+import { CosmeticAvatar, CosmeticNameplate } from './cosmetics';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
 import { Button, Display } from './ui';
@@ -266,6 +268,7 @@ export function StudentId({
   xpLabel,
   tags,
   onEdit,
+  outfit,
 }: {
   name: string;
   alias: string;
@@ -274,13 +277,18 @@ export function StudentId({
   xpLabel: string;
   tags?: ReactNode;
   onEdit?: () => void;
+  outfit?: EquipmentArt;
 }) {
   const palette = usePalette();
   const styles = useStyles();
   return (
     <View style={styles.sid}>
       <View style={styles.sidBody}>
-        <AvatarRing level={level} size={76} frame={palette.chalk} />
+        <CosmeticAvatar
+          size={76}
+          outfit={outfit}
+          fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />}
+        />
         <View style={{ flex: 1, gap: 4 }}>
           <Display size={font.title} color={palette.white} numberOfLines={1}>
             {name}
@@ -302,6 +310,7 @@ export function StudentId({
           </Pressable>
         ) : null}
       </View>
+      <CosmeticNameplate name={name} assetId={outfit?.nameplate?.assetId} title={outfit?.title?.name} />
       <View style={styles.sidXp}>
         <Text style={styles.sidXpText}>{xpLabel}</Text>
         <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />

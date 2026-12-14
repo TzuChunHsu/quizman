@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
+import { CosmeticAvatar, CosmeticNameplate } from './cosmetics';
+import { cosmeticCdnRoot } from '../lib/cosmetics';
+import { cosmeticUrl, type EquipmentArt } from '../lib/cosmetics.logic';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
 import { Mascot } from './campus';
@@ -231,6 +234,7 @@ export function ScoreStrip({
   points,
   burst,
   children,
+  outfit,
 }: {
   players: SeatPlayer[];
   meId?: string;
@@ -240,6 +244,7 @@ export function ScoreStrip({
   points?: number;
   burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
   children?: React.ReactNode;
+  outfit?: EquipmentArt;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -271,6 +276,7 @@ export function ScoreStrip({
         <DuelSide
           player={first}
           mine
+          outfit={outfit}
           leading={Math.sign(first.total - second.total)}
           tick={!revealed && answered.has(first.userId)}
           sticker={sticker}
@@ -360,9 +366,11 @@ function DuelSide({
   points,
   sticker,
   flare,
+  outfit,
 }: {
   player: SeatPlayer;
   mine?: boolean;
+  outfit?: EquipmentArt;
   leading: number;
   tick: boolean;
   points?: number;
@@ -370,10 +378,16 @@ function DuelSide({
   flare?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
 }) {
   const styles = useStyles();
+  const name = player.connected ? player.nickname : `${player.nickname}・離線`;
+  const nameplate = outfit?.nameplate?.assetId;
   return (
     <View style={[styles.duelSide, !player.connected && { opacity: 0.58 }]}>
       <View style={[styles.metalFrame, !mine && styles.rivalFrame]}>
-        <Mascot size={29} mood={leading < 0 ? 'think' : 'happy'} />
+        <CosmeticAvatar
+          size={29}
+          outfit={outfit}
+          fallback={<Mascot size={29} mood={leading < 0 ? 'think' : 'happy'} />}
+        />
         {leading !== 0 && (
           <Text style={styles.leadMark} accessibilityLabel={leading > 0 ? '領先' : '落後'}>
             {leading > 0 ? '♛' : '💧'}
@@ -386,9 +400,13 @@ function DuelSide({
         )}
         {sticker?.userId === player.userId && <StickerBubble sticker={sticker} />}
       </View>
-      <Text style={styles.duelName} numberOfLines={1}>
-        {player.connected ? player.nickname : `${player.nickname}・離線`}
-      </Text>
+      {cosmeticUrl(cosmeticCdnRoot, 'nameplate', nameplate) ? (
+        <CosmeticNameplate compact assetId={nameplate} name={name} />
+      ) : (
+        <Text style={styles.duelName} numberOfLines={1}>
+          {name}
+        </Text>
+      )}
       <Text style={styles.duelScore}>{player.total.toLocaleString('zh-TW')}</Text>
       {points !== undefined && (
         <Pop event={flare?.question} style={styles.points}>
