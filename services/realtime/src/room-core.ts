@@ -21,6 +21,7 @@ import {
   submitCs,
   tickCs,
   scoreQuestion,
+  speedBonus,
   validateInput,
   type AnswerMode,
   type CategoryIndex,
@@ -402,6 +403,17 @@ export function envelopeSeq(s: { seq: number } | null, type: string): number {
   return s.seq;
 }
 
+function presentationRules(rules: PvpScoringRules) {
+  return {
+    speedEnabled: rules.speedEnabled,
+    climax: rules.climaxTenths,
+    baseScore: rules.baseScore,
+    answerTimeMs: rules.answerTimeMs,
+    speedThresholdsMs: rules.speedThresholdsMs,
+    speedBonuses: rules.speedBonuses,
+  };
+}
+
 /** Per-player snapshot for RESUME: never contains other players' answers or the correct answer before reveal. */
 export function snapshotFor(s: RoomState, userId: string) {
   const q = s.plan && s.qIndex >= 0 ? s.plan.questions[s.qIndex] : null;
@@ -411,6 +423,7 @@ export function snapshotFor(s: RoomState, userId: string) {
     matchId: s.matchId,
     questionIndex: s.qIndex,
     questionCount: s.plan?.questions.length ?? s.settings.questionCount,
+    ...(s.rules ? { rules: presentationRules(s.rules) } : {}),
     question:
       q && (s.phase === 'QUESTION' || s.phase === 'REVEAL')
         ? { ...q.public, opensAt: s.qOpenedAt, deadlineAt: s.qDeadline }
@@ -435,6 +448,11 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
     officialAnswer: q.key.canonical,
     results: Object.values(s.players).map((p) => {
       const a = p.answers[q.index];
+      const speed = a?.correct && a.elapsedMs !== null && s.rules ? speedBonus(s.rules, a.elapsedMs) : 0;
+      let previousStreak = 0;
+      if (!a?.correct) {
+        for (let i = q.index - 1; i >= 0 && p.answers[i]?.correct; i--) previousStreak++;
+      }
       return {
         userId: p.userId,
         correct: a?.correct ?? false,
@@ -442,6 +460,8 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
         total: p.total,
         streak: p.streak,
         optionId: a?.optionId ?? null,
+        ...(speed > 0 ? { speedBonus: speed } : {}),
+        ...(previousStreak > 0 ? { previousStreak } : {}),
       };
     }),
   };
@@ -667,14 +687,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
           answerMode: s.settings.answerMode,
           startsAt: s.phaseEndsAt,
           // fixed for the whole match and shown to players before the first question (v1.5 §03)
-          rules: {
-            speedEnabled: s.rules.speedEnabled,
-            climax: s.rules.climaxTenths,
-            baseScore: s.rules.baseScore,
-            answerTimeMs: s.rules.answerTimeMs,
-            speedThresholdsMs: s.rules.speedThresholdsMs,
-            speedBonuses: s.rules.speedBonuses,
-          },
+          rules: presentationRules(s.rules),
           players: active.map((p) => ({ userId: p.userId, nickname: p.nickname })),
         },
       },

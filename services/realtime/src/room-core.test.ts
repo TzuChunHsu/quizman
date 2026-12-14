@@ -132,6 +132,28 @@ describe('ranked match flow', () => {
     expect(sp.players.find((p) => p.userId === A)!.correct).toBe(10);
   });
 
+  it('resumes with public speed thresholds and shows awarded bonuses and broken streaks only at reveal', () => {
+    let s = tick(cfg, ranked(), cfg.room.countdownMs).state;
+    for (let i = 0; i < 4; i++) {
+      const first = answer(cfg, s, A, ans(i, 'a'), s.qOpenedAt + 1000);
+      const during = snapshotFor(first.state, B);
+      expect(during).toMatchObject({ rules: { speedEnabled: true, speedThresholdsMs: [3000, 7000] }, reveal: null });
+      expect(JSON.stringify(first.out.filter((o) => o.to === 'all'))).not.toMatch(/optionId|speedBonus|previousStreak/);
+      const last = answer(cfg, first.state, B, ans(i, i < 3 ? 'a' : 'b'), s.qOpenedAt + 4000);
+      const reveal = last.out.find((o) => o.type === 'REVEAL')?.payload;
+      expect(reveal).toMatchObject({
+        results: [
+          { userId: A, optionId: 'a', points: last.state.players[A]!.answers[i]!.points, speedBonus: 200 },
+          i < 3
+            ? { userId: B, optionId: 'a', points: last.state.players[B]!.answers[i]!.points, speedBonus: 100 }
+            : { userId: B, optionId: 'b', points: 0, previousStreak: 3 },
+        ],
+      });
+      expect(snapshotFor(last.state, A).reveal).toEqual(reveal);
+      s = tick(cfg, last.state, last.state.phaseEndsAt).state;
+    }
+  });
+
   it('duplicate answers keep the first; late answers are rejected; timeouts score 0', () => {
     let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
     const t0 = s.qOpenedAt;

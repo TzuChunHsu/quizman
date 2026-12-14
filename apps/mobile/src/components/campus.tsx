@@ -3,7 +3,7 @@
  * counters, lives / progress / Fever / multiplier badges and the load / empty / error states with the corgi host.
  * Presentation only: every number shown comes from the server.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { stickerCardSummary, stickerGrid } from '../lib/campus.logic';
 import { useSession } from '../state/session';
@@ -11,6 +11,8 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { Button, Display } from './ui';
+import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { cue } from '../lib/feedback';
 
 const mascot = require('../../assets/brand/mascot-256.png');
 
@@ -265,6 +267,16 @@ export function StickerCard({
 }) {
   const palette = usePalette();
   const s = useStyles();
+  const previous = useRef(stickers);
+  const [stamp, setStamp] = useState<number>();
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = stickers;
+    if (stickers > old) {
+      cue('gift_open');
+      setStamp(stickers);
+    } else if (stickers < old) setStamp(undefined);
+  }, [stickers]);
   const g = stickerGrid(stickers, capStickers, perRow);
   const fSmall = useFont(font.small, 18);
   return (
@@ -289,9 +301,13 @@ export function StickerCard({
             if (i >= g.total) return <View key={c} style={s.stickerCellEmpty} />;
             const on = i < g.filled;
             return (
-              <View key={c} style={[s.stickerCell, on ? s.stickerOn : s.stickerOff]}>
+              <Pop
+                key={c}
+                event={stamp === i + 1 ? stamp : undefined}
+                style={[s.stickerCell, on ? s.stickerOn : s.stickerOff]}
+              >
                 {on ? <ResourceIcon kind="coins" size={18} /> : null}
-              </View>
+              </Pop>
             );
           })}
         </View>
@@ -377,6 +393,86 @@ export function ProgressDots({ total, current }: { total: number; current: numbe
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={[s.dot, i < current && s.dotDone, i === current && s.dotNow]} />
       ))}
+    </View>
+  );
+}
+
+/** Continuous progress using confirmed counts and the run's pinned goal thresholds. */
+export function ChargeProgress({
+  value,
+  total,
+  label,
+  marks = [],
+}: {
+  value: number;
+  total: number;
+  label: string;
+  marks?: readonly { at: number; label: string }[];
+}) {
+  const palette = usePalette();
+  const reduce = useGameplayReduceMotion();
+  const ratio = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0;
+  const width = useRef(new Animated.Value(ratio)).current;
+  useEffect(() => {
+    if (reduce) {
+      width.setValue(ratio);
+      return;
+    }
+    const animation = Animated.timing(width, {
+      toValue: ratio,
+      duration: 220,
+      useNativeDriver: false,
+      isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [ratio, reduce, width]);
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: total, now: Math.min(value, total) }}
+    >
+      <View style={{ height: 6, borderRadius: 4, backgroundColor: palette.navySoft }}>
+        <Animated.View
+          style={{
+            height: 6,
+            borderRadius: 4,
+            backgroundColor: GOLD,
+            width: reduce ? `${ratio * 100}%` : width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+          }}
+        />
+      </View>
+      {marks.length > 0 && (
+        <View style={{ height: 13 }}>
+          {marks.map((mark, i) => {
+            const near = mark.at === value + 1;
+            return (
+              <Pop
+                key={mark.label}
+                event={near ? value : undefined}
+                delay={i * 25}
+                style={{
+                  position: 'absolute',
+                  right: `${Math.max(0, (1 - mark.at / Math.max(total, 1)) * 100)}%`,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: '800',
+                    color: GOLD,
+                    backgroundColor: near ? palette.navyDeep : undefined,
+                  }}
+                >
+                  {near ? '✦' : ''}
+                  {mark.label}
+                </Text>
+              </Pop>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -501,7 +597,7 @@ export function Mascot({ size = 72, mood = 'happy' }: { size?: number; mood?: 'h
 export function LoadingView({ text = '準備中…' }: { text?: string }) {
   const s = useStyles();
   const pulse = useRef(new Animated.Value(0.55)).current;
-  const reduce = useSession((x) => !!x.settings.reduceMotion);
+  const reduce = useGameplayReduceMotion();
   useEffect(() => {
     if (reduce) return;
     const loop = Animated.loop(
@@ -515,7 +611,7 @@ export function LoadingView({ text = '準備中…' }: { text?: string }) {
   }, [pulse, reduce]);
   return (
     <View style={s.state} accessibilityLiveRegion="polite" accessibilityLabel={text}>
-      <Animated.View style={{ opacity: pulse }}>
+      <Animated.View style={{ opacity: reduce ? 1 : pulse }}>
         <Mascot size={64} mood="think" />
       </Animated.View>
       <Text style={s.stateText}>{text}</Text>

@@ -13,6 +13,25 @@ import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
 
 const effects = {
+  fast_correct: require('../../assets/audio/fast_correct.m4a'),
+  opponent_overtaken: require('../../assets/audio/opponent_overtaken.m4a'),
+  streak_breaker: require('../../assets/audio/streak_breaker.m4a'),
+  final_question: require('../../assets/audio/final_question.m4a'),
+  combo_start: require('../../assets/audio/combo_start.m4a'),
+  fever_end: require('../../assets/audio/fever_end.m4a'),
+  personal_best: require('../../assets/audio/personal_best.m4a'),
+  level_up: require('../../assets/audio/level_up.m4a'),
+  rank_up: require('../../assets/audio/rank_up.m4a'),
+  achievement: require('../../assets/audio/achievement.m4a'),
+  match_found: require('../../assets/audio/match_found.m4a'),
+  coin_claim: require('../../assets/audio/coin_claim.m4a'),
+  gem_claim: require('../../assets/audio/gem_claim.m4a'),
+  gift_open: require('../../assets/audio/gift_open.m4a'),
+  ui_tap: require('../../assets/audio/ui_tap.m4a'),
+  cs_last_three: require('../../assets/audio/cs_last_three.m4a'),
+  cs_record: require('../../assets/audio/cs_record.m4a'),
+  spark_gain: require('../../assets/audio/spark_gain.m4a'),
+  buzz_in: require('../../assets/audio/buzz_in.m4a'),
   countdown_tick: require('../../assets/audio/countdown_tick.m4a'),
   timeout: require('../../assets/audio/timeout.m4a'),
   correct: require('../../assets/audio/correct.m4a'),
@@ -122,9 +141,13 @@ const assetNames: Partial<Record<Cue, string>> = {
 export function cue(c: Cue) {
   const ids = useDisplay.getState().display.presentation.soundAssetIds;
   const settings = useSession.getState().settings;
-  const ch = cueChannels(settings, useDisplay.getState().display, c === 'fever' || c === 'lock' ? c : 'stamp');
+  const ch = cueChannels(
+    settings,
+    useDisplay.getState().display,
+    c === 'fever_end' ? 'fever' : c === 'buzz_in' ? 'lock' : c === 'fever' || c === 'lock' ? c : 'stamp',
+  );
   try {
-    if (ch.sound && (!ids || ids.includes(assetNames[c] ?? c))) {
+    if (ch.sound && AppState.currentState === 'active' && (!ids || ids.includes(assetNames[c] ?? c))) {
       const p = player(c);
       p.volume = volumeFraction(settings);
       void p
@@ -139,14 +162,32 @@ export function cue(c: Cue) {
   }
   if (
     ch.haptic &&
-    ['correct', 'wrong', 'fever', 'lock', 'cs_your_turn', 'cs_valid', 'cs_invalid', 'cs_duplicate'].includes(c)
+    AppState.currentState === 'active' &&
+    [
+      'correct',
+      'wrong',
+      'fever',
+      'lock',
+      'buzz_in',
+      'fast_correct',
+      'cs_your_turn',
+      'cs_valid',
+      'cs_invalid',
+      'cs_duplicate',
+    ].includes(c)
   ) {
     const h =
-      c === 'correct' || c === 'fever' || c === 'cs_valid'
+      c === 'correct' || c === 'fast_correct' || c === 'fever' || c === 'cs_valid'
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         : c === 'wrong' || c === 'cs_invalid' || c === 'cs_duplicate'
           ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
           : Haptics.selectionAsync();
     h.catch(() => undefined);
   }
+}
+
+export function lightHaptic() {
+  const { settings } = useSession.getState();
+  if (AppState.currentState === 'active' && cueChannels(settings, useDisplay.getState().display, 'stamp').haptic)
+    void Haptics.selectionAsync().catch(() => undefined);
 }

@@ -4,27 +4,32 @@
  * correctness), fixed rules shown before the first question, final-question multiplier badge, emotes that the
  * player can mute per opponent.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  ErrorView,
-  LoadingView,
-  MultiplierBadge,
-  PaperSheet,
-  ReactionLine,
-  SectionTitle,
-} from '../../src/components/campus';
+import { StyleSheet, Text, View } from 'react-native';
+import { ErrorView, LoadingView, PaperSheet, ReactionLine, SectionTitle } from '../../src/components/campus';
 import { useReaction } from '../../src/lib/use-reaction';
 import { VsBanner } from '../../src/components/game';
-import { RoomCode, ScoreStrip, SeatChart, Standings } from '../../src/components/match';
+import {
+  MatchEmotes,
+  MatchProgress,
+  RoomCode,
+  ScoreStrip,
+  SeatChart,
+  Standings,
+  stickerId,
+  type MatchSticker,
+} from '../../src/components/match';
+import { duelTurn, speedZones, topSpeedBonus, type RevealedPlayer } from '../../src/lib/gameplay-feedback.logic';
+import { useDisplay } from '../../src/state/display';
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
 import { SurvivalStage } from '../../src/components/survival';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
-import { climaxTenthsAt, matchRulesLines, multiplierLabel, type MatchRulesView } from '../../src/lib/campus.logic';
+import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { cue, resultMusic } from '../../src/lib/feedback';
@@ -42,7 +47,7 @@ import {
   type CsStanding,
   type CsView,
 } from '../../src/lib/survival.logic';
-import type { PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
+import type { AnswerMode, Me, PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
@@ -68,7 +73,21 @@ interface Lobby {
   hostId: string | null;
   settings?: {
     mode?: string;
-    survival?: { categoryId: string; outcome: 'FIRST_OUT' | 'LAST_SURVIVOR'; turnSeconds: number };
+    answerMode?: AnswerMode;
+    topicIds?: string[];
+    difficulty?: string;
+    questionCount?: number;
+    timeLimitMs?: number;
+    maxPlayers?: number;
+    comboClimax?: boolean;
+    speedEnabled?: boolean;
+    pressureTrial?: boolean;
+    survival?: {
+      categoryId: string;
+      outcome: 'FIRST_OUT' | 'LAST_SURVIVOR';
+      turnSeconds: number;
+      allowSpectators?: boolean;
+    };
   };
   players: { userId: string; nickname: string; ready: boolean; connected: boolean; total: number }[];
 }
@@ -76,28 +95,39 @@ interface RevealMsg {
   questionIndex: number;
   correctOptionId: string | null;
   officialAnswer: string | null;
-  results: { userId: string; correct: boolean; points: number; total: number; streak: number }[];
+  results: RevealedPlayer[];
 }
 
 /** survival.maxAnswerChars default; the server re-checks the published value and refuses longer answers */
 const CS_MAX_ANSWER_CHARS = 32;
 
-/** ids must match config.emotes.defaultIds (server-validated) */
-const EMOTES: Record<string, string> = {
-  surprised: '😮',
-  sweat: '😅',
-  clap: '👏',
-  respect: '🫡',
-  cheer: '📣',
-  gg: '🤝',
-};
+function matchRules(count: number, raw: Partial<MatchRulesView>): MatchRulesView {
+  return {
+    questionCount: count,
+    answerTimeMs: raw.answerTimeMs ?? 0,
+    baseScore: raw.baseScore ?? 0,
+    speedEnabled: !!raw.speedEnabled,
+    speedBonuses: raw.speedBonuses,
+    speedThresholdsMs: raw.speedThresholdsMs,
+    climax: raw.climax ?? [],
+  };
+}
 
-export default function MatchScreen() {
-  const styles = useStyles();
+export default function MatchRoute() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
+  return <MatchScreen key={roomId} roomId={roomId} />;
+}
+
+function MatchScreen({ roomId }: { roomId: string }) {
+  useEffect(() => {
+    resultMusic(false);
+  }, []);
+  const styles = useStyles();
+  const qc = useQueryClient();
   const reaction = useReaction();
   const router = useRouter();
   const ticket = useMatchTicket((s) => s.t);
+  const setTicket = useMatchTicket((s) => s.set);
   const me = useSession((s) => s.me);
   const settings = useSession((s) => s.settings);
   const [status, setStatus] = useState('connecting');
@@ -126,7 +156,25 @@ export default function MatchScreen() {
     enabled: !!cs || lobby?.settings?.mode === 'CATEGORY_SURVIVAL',
     retry: false,
   });
-  const [emote, setEmote] = useState<string | null>(null);
+  const [emote, setEmote] = useState<MatchSticker | null>(null);
+  const [totals, setTotals] = useState<ReadonlyMap<string, number>>(new Map());
+  const [streak, setStreak] = useState(0);
+  const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
+  const [survivalRecord, setSurvivalRecord] = useState(false);
+  const [rematching, setRematching] = useState(false);
+  const [rankPromoted, setRankPromoted] = useState<string | null>(null);
+  const endPlayed = useRef(false);
+  const initialRatings = useRef(me?.ratings);
+  const rulesRef = useRef<MatchRulesView | null>(null);
+  const played = useRef({
+    index: -1,
+    revealed: -1,
+    locked: new Set<string>(),
+    streaks: new Map<string, number>(),
+    lastThree: false,
+  });
+  const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
+
   const sock = useRef<MatchSocket | null>(null);
   const muted = useMuted((s) => s.ids);
   const toggleMute = useMuted((s) => s.toggle);
@@ -173,8 +221,9 @@ export default function MatchScreen() {
     }
     sock.current?.send('ENTRY_CLAIM', { quoteId: quote.quoteId, consent: true });
   }
-  const live = useRef({ settings, muted, lobby, me });
-  live.current = { settings, muted, lobby, me };
+  const visibleSticker = emote && shouldShowEmote(settings, muted, emote.userId, me?.userId) ? emote : null;
+  const live = useRef({ settings, muted, lobby, me, feverThreshold });
+  live.current = { settings, muted, lobby, me, feverThreshold };
 
   // emotes are transient (3 s), never sticky
   useEffect(() => {
@@ -199,10 +248,26 @@ export default function MatchScreen() {
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
               survival?: unknown;
+              questionCount?: number;
+              rules?: MatchRulesView;
             };
             setLobby(snap);
             setCs(parseCsView(snap.survival));
-            if (snap.question) setQuestion(snap.question);
+            if (snap.rules) {
+              rulesRef.current = matchRules(snap.questionCount ?? 10, snap.rules);
+              setRules(rulesRef.current);
+            }
+            const prev = played.current;
+            prev.index = snap.question?.questionIndex ?? prev.index;
+            prev.locked = new Set(snap.lockedUserIds ?? []);
+            setQuestion(snap.question);
+            setTotals(new Map(snap.players.map((player) => [player.userId, player.total])));
+            if (snap.reveal) {
+              prev.revealed = snap.reveal.questionIndex;
+              prev.streaks = new Map(snap.reveal.results.map((player) => [player.userId, player.streak]));
+              setStreak(prev.streaks.get(live.current.me?.userId ?? '') ?? 0);
+            }
+            setMyOption(snap.reveal?.results.find((x) => x.userId === live.current.me?.userId)?.optionId ?? null);
             setLocked(!!snap.myAnswer?.locked);
             setReveal(snap.reveal ?? null);
             setLockedIds(new Set(snap.lockedUserIds ?? []));
@@ -215,38 +280,41 @@ export default function MatchScreen() {
           case 'MATCH_START': {
             resultMusic(false);
             cue('start');
+            setLobby((current) => (current ? { ...current, phase: 'COUNTDOWN' } : current));
             setErr(null);
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
             const r = (p.rules ?? {}) as Partial<MatchRulesView>;
-            setRules({
-              questionCount: Number(p.questionCount ?? 10),
-              baseScore: Number(r.baseScore ?? 0),
-              answerTimeMs: Number(r.answerTimeMs ?? 0),
-              speedEnabled: !!r.speedEnabled,
-              speedThresholdsMs: r.speedThresholdsMs,
-              speedBonuses: r.speedBonuses,
-              climax: Array.isArray(r.climax) ? r.climax : [],
-            });
+            rulesRef.current = matchRules(Number(p.questionCount ?? 10), r);
+            setRules(rulesRef.current);
             break;
           }
-          case 'QUESTION':
-            cue('question');
-            setQuestion(p as unknown as PublicQuestion);
+          case 'QUESTION': {
+            const next = p as unknown as PublicQuestion;
+            const previous = played.current;
+            const r = rulesRef.current;
+            const climax = r && climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10;
+            if (previous.index !== next.questionIndex) cue(climax ? 'final_question' : 'question');
+            previous.index = next.questionIndex;
+            previous.locked = new Set();
+            setQuestion(next);
             setLocked(false);
-            setLockedIds(new Set());
+            setLockedIds(previous.locked);
             setMyOption(null);
             setReveal(null);
+            setTurn(null);
             break;
-          case 'PLAYER_LOCKED':
-            // one message may name several players (rooms of 3+ send locks in short batches); one cue per message
-            setLockedIds((ids) => {
-              const fresh = lockedUserIds(p).filter((uid) => !ids.has(uid));
-              if (!fresh.length) return ids;
-              if (fresh.some((uid) => uid !== live.current.me?.userId) && !live.current.settings.hideOthersEffects)
-                cue('lock');
-              return new Set([...ids, ...fresh]);
-            });
+          }
+          case 'PLAYER_LOCKED': {
+            const state = played.current;
+            if (typeof p.questionIndex === 'number' && p.questionIndex !== state.index) break;
+            const fresh = lockedUserIds(p).filter((uid) => !state.locked.has(uid));
+            if (!fresh.length) break;
+            state.locked = new Set([...state.locked, ...fresh]);
+            setLockedIds(state.locked);
+            if (fresh.some((uid) => uid !== live.current.me?.userId) && !live.current.settings.hideOthersEffects)
+              cue('buzz_in');
             break;
+          }
           case 'ANSWER_ACK':
             setLocked(true);
             break;
@@ -255,17 +323,38 @@ export default function MatchScreen() {
             break;
           case 'REVEAL': {
             const r = p as unknown as RevealMsg;
+            const state = played.current;
+            if (r.questionIndex !== state.index || state.revealed >= r.questionIndex) break;
+            state.revealed = r.questionIndex;
+            const { me: player, feverThreshold, settings: prefs } = live.current;
+            const mine = r.results.find((x) => x.userId === player?.userId);
+            const beat = duelTurn(r.results, state.streaks, player?.userId);
+            const prior = mine ? (mine.previousStreak ?? state.streaks.get(mine.userId) ?? 0) : 0;
+            setTurn({
+              question: r.questionIndex,
+              overtook: beat.overtook,
+              brokeStreak: !prefs.hideOthersEffects && beat.brokeStreak,
+            });
+            state.streaks = new Map(r.results.map((x) => [x.userId, x.streak]));
+            if (mine && mine.optionId !== undefined) setMyOption(mine.optionId);
+            setStreak(mine?.streak ?? 0);
             setReveal(r);
-            const mine = r.results.find((x) => x.userId === live.current.me?.userId);
-            if (mine) cue(mine.correct ? 'correct' : 'wrong');
+            setTotals(new Map(r.results.map((x) => [x.userId, x.total])));
+            if (!mine) break;
+            cue(mine.correct ? (topSpeedBonus(mine, rulesRef.current) ? 'fast_correct' : 'correct') : 'wrong');
+            if (beat.overtook) cue('opponent_overtaken');
+            if (beat.brokeStreak && !prefs.hideOthersEffects) cue('streak_breaker');
+            if (!mine.correct && prior >= feverThreshold) cue('fever_end');
+            else if (mine.streak >= feverThreshold && prior < feverThreshold) cue('fever');
+            if (mine.streak === 2) cue('combo_start');
             break;
           }
           case 'EMOTE': {
             const l = live.current;
-            if (shouldShowEmote(l.settings, l.muted, String(p.userId), l.me?.userId))
-              setEmote(
-                `${l.lobby?.players.find((x) => x.userId === p.userId)?.nickname ?? ''} ${EMOTES[String(p.emoteId)] ?? ''}`,
-              );
+            const id = p.emoteId;
+            const sender = String(p.userId);
+            if (stickerId(id) && shouldShowEmote(l.settings, l.muted, sender, l.me?.userId))
+              setEmote({ userId: sender, id, sequence: m.seq });
             break;
           }
           case 'MATCH_END':
@@ -283,6 +372,14 @@ export default function MatchScreen() {
             setCs(view);
             setErr(null);
             for (const c of cuesFor(events, meId, !!l.settings.hideOthersEffects)) cue(c);
+            if (
+              !played.current.lastThree &&
+              view.players.filter((player) => player.alive).length === 3 &&
+              events.some((event) => event.type === 'eliminated')
+            ) {
+              played.current.lastThree = true;
+              cue('cs_last_three');
+            }
             const rejected = myRejection(events, meId);
             if (rejected) setCsNotice(rejected);
             else if (events.some((e) => e.type === 'turn')) setCsNotice(null);
@@ -317,25 +414,156 @@ export default function MatchScreen() {
   };
 
   const isHost = lobby?.hostId === me?.userId;
-  const board = useMemo(() => {
-    const totals = new Map(reveal?.results.map((r) => [r.userId, r.total]) ?? []);
-    return (lobby?.players ?? []).map((p) => ({ ...p, total: totals.get(p.userId) ?? p.total }));
-  }, [reveal, lobby]);
-
-  const mult =
-    rules && question
-      ? multiplierLabel(climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex))
-      : null;
+  const board = useMemo(
+    () => (lobby?.players ?? []).map((p) => ({ ...p, total: totals.get(p.userId) ?? p.total })),
+    [lobby, totals],
+  );
+  const voters = useMemo(() => {
+    const groups = new Map<string, { userId: string; nickname: string; color: string }[]>();
+    for (const result of reveal?.results ?? []) {
+      if (!result.optionId) continue;
+      const player = board.find((p) => p.userId === result.userId);
+      if (!player) continue;
+      const group = groups.get(result.optionId) ?? [];
+      group.push({
+        userId: player.userId,
+        nickname: player.nickname,
+        color: player.userId === me?.userId ? '#285486' : '#923644',
+      });
+      groups.set(result.optionId, group);
+    }
+    return groups;
+  }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = lobby?.kind === 'RANKED';
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   useEffect(() => {
-    if (end?.status === 'COMPLETED' && myRank !== undefined) {
+    if (end?.status === 'COMPLETED' && myRank !== undefined && !endPlayed.current) {
+      endPlayed.current = true;
       resultMusic(true);
       cue(allTied ? 'draw' : myRank === 1 ? 'victory' : 'defeat');
     }
   }, [end?.status, myRank, allTied]);
+  const csCategory = cs?.categoryId;
+  const csOutcome = cs?.settings.outcome;
+  const csTurnSeconds = cs?.settings.turnSeconds;
+  useEffect(() => {
+    if (!csEnd || csEnd.status !== 'COMPLETED' || endPlayed.current || !me?.userId) return;
+    const own = csEnd.standings.find((stand) => stand.userId === me.userId);
+    if (!own) return;
+    endPlayed.current = true;
+    const tied = csEnd.standings.length > 1 && csEnd.standings.every((x) => x.rank === own.rank);
+    cue(tied ? 'draw' : own.won ? 'victory' : 'defeat');
+  }, [csEnd, me?.userId]);
+  useEffect(() => {
+    if (csEnd?.status !== 'COMPLETED' || !csCategory || !me?.userId) return;
+    const own = csEnd.standings.find((stand) => stand.userId === me.userId);
+    if (!own?.accepted) return;
+    let current = true;
+    const key = `quizman:cs-record:${me.userId}:${csCategory}:${csOutcome}:${csTurnSeconds}`;
+    void AsyncStorage.getItem(key)
+      .then(async (saved) => {
+        if (!(own.accepted > Number(saved ?? 0))) return;
+        await AsyncStorage.setItem(key, String(own.accepted));
+        if (current) {
+          setSurvivalRecord(true);
+          cue('cs_record');
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [csEnd, csCategory, csOutcome, csTurnSeconds, me?.userId]);
+
+  // Settlement may arrive after MATCH_END. Confirm promotion using the server's updated rating, not the score.
+  useEffect(() => {
+    if (!ranked || end?.status !== 'COMPLETED' || myRank !== 1 || allTied) return;
+    const mode = question?.answerMode ?? lobby?.settings?.answerMode;
+    const before = initialRatings.current?.find((x) => x.answerMode === mode);
+    if (!before) return;
+    let open = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    const read = async () => {
+      const profile = await api<Me>('/v1/me', { retries: 0 }).catch(() => null);
+      if (!open) return;
+      const rating = profile?.ratings.find((x) => x.answerMode === mode);
+      if (profile && rating && rating.games > before.games) {
+        qc.setQueryData(['me'], profile);
+        useSession.getState().setMe(profile);
+        if (rating.tier !== before.tier && rating.rating > before.rating) {
+          setRankPromoted(rating.tier);
+          cue('rank_up');
+        }
+      } else if (++attempt < 4) timer = setTimeout(() => void read(), 900 * attempt);
+    };
+    timer = setTimeout(() => void read(), 400);
+    return () => {
+      open = false;
+      clearTimeout(timer);
+    };
+  }, [allTied, end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked]);
+
+  async function rematch() {
+    if (rematching) return;
+    const config = lobby?.settings;
+    if (!isHost || !config) {
+      router.replace('/room');
+      return;
+    }
+    setRematching(true);
+    setErr(null);
+    try {
+      const body =
+        config.mode === 'CATEGORY_SURVIVAL' && config.survival
+          ? { mode: config.mode, maxPlayers: config.maxPlayers, ...config.survival }
+          : {
+              answerMode: config.answerMode,
+              topicIds: config.topicIds,
+              difficulty: config.difficulty,
+              questionCount: config.questionCount,
+              timeLimitMs: config.timeLimitMs,
+              maxPlayers: config.maxPlayers,
+              comboClimax: config.comboClimax,
+              speedEnabled: config.speedEnabled,
+              pressureTrial: config.pressureTrial,
+            };
+      const room = await api<{ roomId: string; code: string; inviteUrl: string; ws: { url: string; ticket: string } }>(
+        '/v1/rooms',
+        { method: 'POST', body },
+      );
+      sock.current?.close();
+      setTicket({
+        roomId: room.roomId,
+        url: room.ws.url,
+        ticket: room.ws.ticket,
+        code: room.code,
+        inviteUrl: room.inviteUrl,
+      });
+      router.replace(`/match/${room.roomId}`);
+      void shareInvite(room.code, room.inviteUrl).catch(() => undefined);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setRematching(false);
+    }
+  }
+  const friendAgain = (
+    <Button
+      label={isHost ? '邀原班人馬再戰' : '加入好友再戰'}
+      icon="refresh"
+      busy={rematching}
+      onPress={() => void rematch()}
+    />
+  );
+  const quickQueue = () =>
+    router.replace({
+      pathname: '/ranked',
+      params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
+    });
+
   if (!ticket)
     return (
       <Screen>
@@ -347,7 +575,7 @@ export default function MatchScreen() {
   const myReveal = reveal?.results.find((r) => r.userId === me?.userId);
 
   const connection =
-    status === 'closed' && !end ? (
+    status === 'closed' && !end && !csEnd ? (
       <Banner kind="error" text="連線已結束，無法回到這一局。" action={{ label: '回首頁', onPress: leave }} />
     ) : status !== 'open' && status !== 'closed' ? (
       <Banner kind="warn" text={status === 'reconnecting' ? '重新連線中…作答不會遺失。' : '連線中…'} />
@@ -376,7 +604,13 @@ export default function MatchScreen() {
           ]}
           rewards={[]}
           emptyRewards="逛三園是好友間的對決，這一局不發獎勵。"
-          note={done ? settledText(cs?.settledReason ?? null) || undefined : undefined}
+          note={
+            survivalRecord
+              ? '打破這台裝置的個人紀錄！'
+              : done
+                ? settledText(cs?.settledReason ?? null) || undefined
+                : undefined
+          }
         >
           <Standings
             unit="個答案"
@@ -388,7 +622,9 @@ export default function MatchScreen() {
               rank: s.rank || csEnd.standings.length,
             }))}
           />
-          <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
+          {err && <Banner kind="error" text={err} />}
+          {friendAgain}
+          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
           <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
         </Certificate>
       </Screen>
@@ -466,7 +702,10 @@ export default function MatchScreen() {
               }}
             />
           )}
-          <Button label="回對戰頁" icon="buzzer" onPress={() => router.replace('/battle')} />
+          {err && <Banner kind="error" text={err} />}
+          {rankPromoted && <Banner kind="success" text={`升段了！${rankPromoted}`} />}
+          {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
+          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
           <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
         </Certificate>
       </Screen>
@@ -474,20 +713,44 @@ export default function MatchScreen() {
 
   if (question)
     return (
-      <Screen>
+      <Screen compactStage>
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
-        <ScoreStrip players={board} meId={me?.userId} answered={lockedIds} revealed={!!reveal} />
-        {(mult || (locked && !reveal)) && (
-          <View style={styles.statusRow}>
-            <MultiplierBadge label={mult} />
-            {locked && !reveal ? <Text style={styles.waiting}>已送出，等其他人作答…</Text> : null}
-          </View>
-        )}
+        <View style={{ gap: 4 }}>
+          <ScoreStrip
+            players={board}
+            meId={me?.userId}
+            answered={
+              settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
+            }
+            revealed={!!reveal}
+            points={myReveal?.points}
+            burst={turn}
+            sticker={visibleSticker}
+          >
+            <MatchEmotes
+              reveal={!!reveal}
+              questionIndex={question.questionIndex}
+              sendable={!!reveal && status === 'open'}
+              onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+            />
+          </ScoreStrip>
+          <MatchProgress
+            count={rules?.questionCount ?? lobby?.settings?.questionCount ?? 10}
+            index={question.questionIndex}
+            climax={rules?.climax ?? []}
+          />
+        </View>
         <QuestionView
           key={question.questionIndex}
-          streak={myReveal?.streak}
+          streak={streak}
+          total={rules?.questionCount ?? lobby?.settings?.questionCount}
+          stageHeight={216}
+          speedZones={speedZones(rules, question.limitMs)}
+          fastBonus={topSpeedBonus(myReveal, rules)}
+          voters={voters}
+          answerCorrect={myReveal?.correct}
           question={question}
           locked={locked}
           reveal={
@@ -527,26 +790,6 @@ export default function MatchScreen() {
             tone={myReveal.correct ? 'good' : 'bad'}
           />
         ) : null}
-        {reveal && (
-          <View style={styles.emotes} accessibilityLabel="送出表情">
-            {Object.entries(EMOTES).map(([id, e]) => (
-              <Pressable
-                key={id}
-                onPress={() => sock.current?.send('EMOTE', { emoteId: id })}
-                accessibilityRole="button"
-                accessibilityLabel={`送出表情 ${EMOTE_NAMES[id] ?? id}`}
-                style={({ pressed }) => [styles.emote, pressed && { transform: [{ scale: 0.92 }] }]}
-              >
-                <Text style={styles.emoteText}>{e}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {emote && (
-          <View style={styles.toast} accessibilityLiveRegion="polite">
-            <Text style={styles.toastText}>{emote}</Text>
-          </View>
-        )}
       </Screen>
     );
 
@@ -643,7 +886,15 @@ export default function MatchScreen() {
       )}
       {lobby && (
         <>
-          <SectionTitle right={<Text style={styles.count}>{lobby.players.length} 人</Text>}>座位表</SectionTitle>
+          <View style={{ paddingRight: 44, minHeight: 37, zIndex: 4 }}>
+            <SectionTitle right={<Text style={styles.count}>{lobby.players.length} 人</Text>}>座位表</SectionTitle>
+            {['LOBBY', 'WAITING'].includes(lobby.phase) && (
+              <MatchEmotes
+                sendable={status === 'open'}
+                onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+              />
+            )}
+          </View>
           <SeatChart
             players={lobby.players}
             hostId={lobby.hostId}
@@ -651,6 +902,7 @@ export default function MatchScreen() {
             muted={muted}
             onToggleMute={toggleMute}
             showReady={lobby.kind === 'ROOM'}
+            sticker={visibleSticker}
           />
           {lobby.kind === 'ROOM' && (
             <Body muted small>
@@ -664,41 +916,8 @@ export default function MatchScreen() {
   );
 }
 
-/** spoken names for the emote buttons (screen readers do not read every emoji well) */
-const EMOTE_NAMES: Record<string, string> = {
-  surprised: '驚訝',
-  sweat: '冒汗',
-  clap: '拍手',
-  respect: '敬禮',
-  cheer: '加油',
-  gg: '好比賽',
-};
-
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-    waiting: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    emotes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
-    emote: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-      backgroundColor: palette.plaster,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emoteText: { fontSize: 26 },
-    toast: {
-      alignSelf: 'center',
-      backgroundColor: palette.navyFill,
-      borderRadius: radius.pill,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.sm,
-    },
-    toastText: { color: palette.white, fontSize: font.body, fontWeight: '700' },
     door: {
       alignItems: 'center',
       gap: space.sm,

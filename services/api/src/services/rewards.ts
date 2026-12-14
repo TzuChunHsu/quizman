@@ -17,7 +17,7 @@ export async function grantXp(
   requested: number,
   now: number,
   sourceKey: string,
-): Promise<{ granted: number; level: number; milestones: number[] }> {
+): Promise<{ granted: number; level: number; milestones: number[]; leveledUp?: boolean }> {
   const dk = dayKey(now, cfg.global.rewardTimezone);
   // de-duplicate XP per source via a 1-valued counter (source keys are unique per run/match/level)
   // a zero request grants nothing and leaves the marker unclaimed (as before: the marker stayed 0)
@@ -61,7 +61,7 @@ export async function grantXp(
       });
     }
   }
-  return { granted, level, milestones };
+  return { granted, level, milestones, leveledUp: level > p.level };
 }
 
 /** Deterministic checkpoint chest: auto-credited, unique (run, checkpoint), shared daily caps. */

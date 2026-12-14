@@ -8,21 +8,21 @@
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { useReducedMotion } from 'react-native-reanimated';
-import { useSession } from '../state/session';
 import { useDisplay } from '../state/display';
 import { cue } from '../lib/feedback';
 import { countdownCue, stageTime } from '../lib/stage.logic';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion, Reveal } from '../lib/types';
-import { useFont } from '../state/text-scale';
+import { useFont, useTextScale } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
-import { GradeMark, Icon } from './icons';
+import { GradeMark } from './icons';
 import { Button } from './ui';
+import { GOLD, PlaySprite, useGameplayReduceMotion } from './play-feedback';
+import { questionSizing, type SpeedZone } from '../lib/gameplay-feedback.logic';
 
 export interface QuestionViewProps {
   streak?: number;
@@ -34,6 +34,13 @@ export interface QuestionViewProps {
   onAnswerText(text: string, pass: boolean): void;
   /** answer-mark shown over the board after judging (solo) */
   graded?: boolean | null;
+  total?: number;
+  position?: number;
+  stageHeight?: number;
+  speedZones?: readonly SpeedZone[];
+  fastBonus?: number;
+  answerCorrect?: boolean;
+  voters?: ReadonlyMap<string, readonly { userId: string; nickname: string; color: string }[]>;
 }
 
 export function useRemaining(deadline: string | number, active: boolean) {
@@ -52,27 +59,53 @@ export function useRemaining(deadline: string | number, active: boolean) {
   return ms;
 }
 
-/** A continuous light strip, with a numeric time and a non-flashing urgency cue. */
-export function TimerBar({ remainingMs, limitMs }: { remainingMs: number; limitMs: number }) {
+/** Speed markers represent elapsed time on the remaining-time track. */
+export function TimerBar({
+  remainingMs,
+  limitMs,
+  position,
+  zones = [],
+}: {
+  remainingMs: number;
+  limitMs: number;
+  position: string;
+  zones?: readonly SpeedZone[];
+}) {
   const palette = usePalette();
   const styles = useStyles();
   const { fraction: pct, seconds: sec, urgent, max } = stageTime(remainingMs, limitMs);
   return (
-    <View
-      style={styles.timer}
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max, now: sec }}
-      accessibilityLabel={`剩下 ${sec} 秒`}
-    >
-      <Icon name="clock" size={18} color={urgent ? palette.chalk : palette.boardText} />
-      <View style={styles.timerTrack}>
-        <View
-          style={[styles.timerFill, { width: `${pct * 100}%`, backgroundColor: urgent ? '#FF8768' : palette.chalk }]}
-        >
-          {pct > 0 && <View style={styles.tip} />}
+    <View style={styles.timer}>
+      <Text style={styles.qnum}>{position}</Text>
+      <View
+        style={styles.timerReadout}
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max, now: sec }}
+        accessibilityLabel={`剩下 ${sec} 秒${zones.map((z) => `，${z.elapsedMs / 1000} 秒內加 ${z.bonus} 分`).join('')}`}
+      >
+        <View style={[styles.trackStack, zones.length > 0 && { paddingTop: 12 }]}>
+          <View style={styles.timerTrack}>
+            <View
+              style={[
+                styles.timerFill,
+                { width: `${pct * 100}%`, backgroundColor: urgent ? '#FF8768' : palette.chalk },
+              ]}
+            />
+          </View>
+          {zones.slice(0, 3).map((zone, index) => {
+            const at = (1 - zone.elapsedMs / limitMs) * 100;
+            return (
+              <View key={zone.elapsedMs} pointerEvents="none" style={[styles.speedMark, { right: `${100 - at}%` }]}>
+                <Text style={styles.speedText}>
+                  {index === 0 ? '⚡' : ''}+{zone.bonus}
+                </Text>
+                <View style={styles.speedLine} />
+              </View>
+            );
+          })}
         </View>
+        <Text style={[styles.timerNum, urgent && { color: '#FFAA92' }]}>{sec}</Text>
       </View>
-      <Text style={[styles.timerNum, urgent && { color: palette.chalk }]}>{sec}</Text>
     </View>
   );
 }
@@ -88,6 +121,13 @@ export function QuestionView({
   onAnswerOption,
   onAnswerText,
   graded,
+  total,
+  position,
+  stageHeight = 110,
+  speedZones,
+  fastBonus = 0,
+  answerCorrect = graded ?? undefined,
+  voters,
 }: QuestionViewProps) {
   const palette = usePalette();
   const styles = useStyles();
@@ -97,9 +137,7 @@ export function QuestionView({
   const disabled = locked || !!reveal || remaining <= 0;
   const threshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const fever = streak >= threshold;
-  const systemReduce = useReducedMotion();
-  const appReduce = useSession((s) => !!s.settings.reduceMotion);
-  const reduce = systemReduce || appReduce;
+  const reduce = useGameplayReduceMotion();
   const beat = stageTime(remaining, q.limitMs).seconds;
   const lastBeat = useRef(beat);
   useEffect(() => {
@@ -135,42 +173,69 @@ export function QuestionView({
     mark.start();
     return () => mark.stop();
   }, [graded, stamp, reduce, q.questionId]);
-  const fPrompt = useFont(font.title, 32);
-  const fOption = useFont(font.lead, 25);
+  const viewport = useWindowDimensions();
+  const textScale = useTextScale();
+  const layout = questionSizing(
+    viewport.height,
+    viewport.width - 54,
+    stageHeight,
+    q.media,
+    !!q.promptText,
+    viewport.fontScale * textScale,
+    q.options?.length ?? 0,
+  );
+  const fPrompt = useFont(layout.tight ? 19 : font.title, layout.line);
+  const fOption = useFont(layout.tight ? font.body : font.lead, layout.tight ? 21 : 23);
+  const offset = useRef(new Animated.Value(0)).current;
+  const wrongOption = !!reveal && !!myOptionId && myOptionId !== reveal.correctOptionId;
+  useEffect(() => {
+    offset.setValue(0);
+    if (reduce || !wrongOption) return;
+    const shake = Animated.sequence(
+      [-4, 4, -3, 3, 0].map((toValue) =>
+        Animated.timing(offset, { toValue, duration: 40, useNativeDriver: true, isInteraction: false }),
+      ),
+    );
+    shake.start();
+    return () => shake.stop();
+  }, [offset, reduce, wrongOption]);
+  const positionText = total ? `第 ${position ?? q.questionIndex + 1} / ${total} 題` : `第 ${q.questionIndex + 1} 題`;
+
   const fBody = useFont(font.body, 24);
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   return (
-    <View style={{ gap: space.md }}>
-      <View style={[styles.board, fever && { borderColor: palette.chalk }]}>
+    <View testID="quiz-stage" style={{ gap: 6 }}>
+      <View style={[styles.board, layout.tight && styles.tightBoard, fever && { borderColor: GOLD }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
           <Svg width="100%" height="100%">
             <Defs>
               <RadialGradient id="spot" cx="50%" cy="0%" rx="65%" ry="108%">
-                <Stop offset="0" stopColor={fever ? palette.chalk : '#90B9FF'} stopOpacity={0.25} />
+                <Stop offset="0" stopColor={fever ? GOLD : '#90B9FF'} stopOpacity={0.25} />
                 <Stop offset="1" stopColor={palette.board} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#spot)" />
           </Svg>
         </Animated.View>
-        {!reveal ? <TimerBar remainingMs={remaining} limitMs={q.limitMs} /> : null}
-        <View style={styles.boardHead}>
-          <Text style={styles.qnum}>第 {q.questionIndex + 1} 題</Text>
-          {fever && (
-            <Text accessibilityLiveRegion="polite" style={styles.qnum}>
-              Fever · 連對 {streak} 題
-            </Text>
-          )}
-          {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
-        </View>
+        {reveal ? (
+          <Text style={styles.qnum}>{positionText}</Text>
+        ) : (
+          <TimerBar remainingMs={remaining} limitMs={q.limitMs} position={positionText} zones={speedZones} />
+        )}
+        {(fever || q.categoryLabel) && (
+          <View style={styles.boardMeta}>
+            {fever ? <Text style={styles.fever}>Fever · 連對 {streak} 題</Text> : null}
+            {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
+          </View>
+        )}
         {q.media && (
-          <View style={styles.media}>
+          <View style={styles.media} testID="question-media">
             <Image
               source={{ uri: q.media.url }}
               cachePolicy="none"
               recyclingKey={q.media.url}
-              style={{ width: '100%', aspectRatio: q.media.width / q.media.height }}
+              style={{ width: '100%', height: layout.imageHeight, maxHeight: 164 }}
               accessibilityLabel={q.media.alt}
               contentFit="contain"
               transition={0}
@@ -190,16 +255,18 @@ export function QuestionView({
             accessible
             accessibilityLabel={graded ? '答對了' : '答錯了'}
           >
-            <GradeMark ok={graded} size={64} />
+            <GradeMark ok={graded} size={30} />
           </Animated.View>
         ) : null}
       </View>
 
       {q.answerMode === 'MULTIPLE_CHOICE' && (
-        <View style={styles.sheet} accessibilityLabel="答案卡">
+        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="答案卡">
           {(q.options ?? []).map((o, i) => {
             const isCorrect = reveal?.correctOptionId === o.id;
             const isMine = myOptionId === o.id;
+            const people = reveal ? (voters?.get(o.id) ?? []) : [];
+            const celebrate = !!reveal && !!answerCorrect && isCorrect && (fastBonus > 0 || fever);
             const tone = reveal
               ? isCorrect
                 ? styles.optCorrect
@@ -210,33 +277,69 @@ export function QuestionView({
                 ? styles.optMine
                 : null;
             return (
-              <Pressable
+              <Animated.View
                 key={o.id}
-                accessibilityRole="button"
-                accessibilityState={{ disabled, selected: isMine }}
-                accessibilityLabel={`選項 ${KEYS[i]}：${o.text}${reveal && isCorrect ? '，正確答案' : ''}${reveal && isMine && !isCorrect ? '，你的答案' : ''}`}
-                disabled={disabled}
-                onPress={() => onAnswerOption(o.id)}
-                style={({ pressed }) => [styles.option, tone, pressed && !disabled && styles.optPressed]}
+                style={[
+                  layout.twoColumns && styles.optionColumn,
+                  wrongOption && isMine && !reduce && { transform: [{ translateX: offset }] },
+                ]}
               >
-                <View style={[styles.oval, isMine && styles.ovalFilled]}>
-                  <Text style={[styles.ovalKey, isMine && { color: palette.white }]}>{KEYS[i]}</Text>
-                </View>
-                <Text style={[styles.optionText, fOption]}>{o.text}</Text>
-                {reveal && isCorrect ? (
-                  <View style={styles.markWrap}>
-                    <GradeMark ok size={30} />
-                    <Text style={[styles.markText, { color: palette.correct }]}>正解</Text>
+                <Pressable
+                  testID={`answer-option-${i}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled, selected: isMine }}
+                  accessibilityLabel={`選項 ${KEYS[i]}：${o.text}${reveal && isCorrect ? '，正確答案' : ''}${reveal && isMine && !isCorrect ? '，你的答案' : ''}`}
+                  disabled={disabled}
+                  onPress={() => onAnswerOption(o.id)}
+                  style={({ pressed }) => [
+                    styles.option,
+                    layout.tight && styles.tightOption,
+                    layout.twoColumns && styles.columnOption,
+                    tone,
+                    pressed && !disabled && styles.optPressed,
+                  ]}
+                >
+                  <View style={[styles.oval, isMine && styles.ovalFilled]}>
+                    <Text style={[styles.ovalKey, isMine && { color: palette.white }]}>{KEYS[i]}</Text>
                   </View>
-                ) : reveal && isMine ? (
-                  <View style={styles.markWrap}>
-                    <GradeMark ok={false} size={26} />
-                    <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>
-                  </View>
-                ) : isMine ? (
-                  <Text style={styles.locked}>已劃記</Text>
-                ) : null}
-              </Pressable>
+                  <Text style={[styles.optionText, fOption]}>{o.text}</Text>
+                  {reveal && isCorrect ? (
+                    <View style={styles.markWrap}>
+                      <GradeMark ok size={21} />
+                      {!layout.twoColumns && <Text style={[styles.markText, { color: palette.correct }]}>正解</Text>}
+                    </View>
+                  ) : reveal && isMine ? (
+                    <View style={styles.markWrap}>
+                      <GradeMark ok={false} size={20} />
+                      {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
+                    </View>
+                  ) : isMine && !layout.twoColumns ? (
+                    <Text style={styles.locked}>已劃記</Text>
+                  ) : null}
+                  {people.length ? (
+                    <View
+                      style={[styles.voters, layout.twoColumns && styles.columnVoters]}
+                      accessible
+                      accessibilityLabel={people.map((p) => p.nickname).join('、')}
+                    >
+                      {people.map((p) => (
+                        <View
+                          key={p.userId}
+                          style={[styles.voter, layout.twoColumns && styles.columnVoter, { backgroundColor: p.color }]}
+                        >
+                          <Text style={styles.voterLabel}>{Array.from(p.nickname)[0]}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {celebrate ? (
+                    <View style={styles.spark} pointerEvents="none">
+                      <PlaySprite kind="spark" size={50} />
+                      {fastBonus > 0 && <Text style={styles.fast}>⚡ 極速 +{fastBonus}</Text>}
+                    </View>
+                  ) : null}
+                </Pressable>
+              </Animated.View>
             );
           })}
         </View>
@@ -279,7 +382,7 @@ export function QuestionView({
         </View>
       )}
 
-      {reveal && (
+      {reveal && (reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
         <View style={styles.reveal}>
           <Text style={styles.revealTitle}>解析</Text>
           {reveal.officialAnswer ? (
@@ -303,12 +406,43 @@ const useStyles = makeThemedStyles((palette) =>
       overflow: 'hidden',
       borderWidth: 1.5,
       borderColor: '#414D69',
-      padding: space.lg,
-      gap: space.sm,
-      minHeight: 160,
+      padding: 10,
+      gap: 6,
     },
-    boardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-    qnum: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    tightBoard: { padding: 8, gap: 4 },
+    boardMeta: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 5 },
+    fever: { color: GOLD, fontSize: 11, fontWeight: '800' },
+    trackStack: { flex: 1 },
+    timerReadout: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
+    speedMark: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
+    speedLine: { width: 1, height: 6, backgroundColor: palette.boardText },
+    speedText: { color: GOLD, fontWeight: '800', fontSize: 9, lineHeight: 11 },
+    voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '40%' },
+    columnVoters: { maxWidth: 52 },
+    voter: {
+      width: 21,
+      height: 21,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: palette.white,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginLeft: -3,
+    },
+    columnVoter: { width: 16, height: 16, borderRadius: 8 },
+    voterLabel: { color: palette.white, fontSize: 11, fontWeight: '800' },
+    spark: { position: 'absolute', right: 8, top: -14, flexDirection: 'row', alignItems: 'center' },
+    fast: {
+      color: palette.ink,
+      overflow: 'hidden',
+      borderRadius: 7,
+      backgroundColor: GOLD,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      fontSize: 11,
+      fontWeight: '900',
+    },
+    qnum: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 13 },
     category: {
       color: palette.boardText,
       fontSize: font.caption,
@@ -321,47 +455,50 @@ const useStyles = makeThemedStyles((palette) =>
     media: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: palette.plaster },
     prompt: { fontFamily: DISPLAY_FONT, color: palette.boardText },
     hint: { color: palette.chalk, fontSize: font.small },
-    grade: { position: 'absolute', right: space.md, bottom: space.sm, transform: [{ rotate: '-8deg' }] },
-    timer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
+    timer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     timerTrack: {
-      flex: 1,
-      height: 8,
+      height: 6,
       backgroundColor: 'rgba(243,241,231,0.18)',
       borderRadius: 4,
       overflow: 'hidden',
     },
-    tip: { backgroundColor: '#FFF5DF', width: 4, height: 8, borderRadius: 3 },
-    timerFill: { height: 8, borderRadius: 4, alignItems: 'flex-end', overflow: 'hidden' },
+    timerFill: { height: 6, borderRadius: 4, alignItems: 'flex-end', overflow: 'hidden' },
     timerNum: {
-      minWidth: 30,
+      minWidth: 22,
       textAlign: 'right',
       color: palette.boardText,
       fontFamily: DISPLAY_FONT,
-      fontSize: font.title,
+      fontSize: font.body,
+      lineHeight: 19,
       fontVariant: ['tabular-nums'],
     },
-    sheet: { gap: space.sm },
+    sheet: { gap: 4 },
+    sheetColumns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
+    optionColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
+    columnOption: { flex: 1, paddingHorizontal: 5, gap: 4 },
     option: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.md,
+      gap: 8,
       backgroundColor: palette.plaster,
       borderWidth: 1.5,
       borderColor: palette.line,
       borderBottomWidth: 1.5 + lip.md,
       borderRadius: radius.tile,
-      paddingVertical: space.md,
-      paddingHorizontal: space.md,
-      minHeight: 62,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      minHeight: 50,
     },
-    optPressed: { borderBottomWidth: 1.5, marginTop: lip.md, backgroundColor: palette.navySoft },
+    tightOption: { minHeight: 48, paddingVertical: 4 },
+    optPressed: { backgroundColor: palette.navySoft },
     optMine: { borderColor: palette.navy, backgroundColor: palette.navySoft },
     optCorrect: { borderColor: palette.correct, backgroundColor: palette.correctSoft },
     optWrong: { borderColor: palette.wrong, backgroundColor: palette.wrongSoft },
     optDim: { opacity: 0.6 },
     oval: {
-      width: 40,
-      height: 28,
+      width: 30,
+      height: 24,
       borderRadius: 14,
       borderWidth: 2,
       borderColor: palette.buzzer,
