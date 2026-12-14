@@ -190,6 +190,16 @@ export async function purchase(tx: TxSql, activeReleaseId: string, userId: strin
   };
 }
 
+/** Only the signed-in player's equipped assets from the current public catalog. */
+export async function equippedArt(sql: Sql, releaseId: string, userId: string) {
+  const entries = await sql<{ slot: string; asset_id: string; name: string }[]>`
+    SELECT e.slot, i.asset_id, i.name
+    FROM economy.equipment e
+    JOIN content.release_shop_items i ON i.item_id = e.item_id AND i.item_type = e.slot AND i.release_id = ${releaseId}
+    WHERE e.user_id = ${userId} AND e.slot IN ('avatar', 'frame', 'nameplate', 'title')`;
+  return Object.fromEntries(entries.map((entry) => [entry.slot, { assetId: entry.asset_id, name: entry.name }]));
+}
+
 export async function equip(tx: TxSql, releaseId: string, userId: string, slot: string, itemId: string | null) {
   if (itemId === null) {
     await tx`DELETE FROM economy.equipment WHERE user_id = ${userId} AND slot = ${slot}`;

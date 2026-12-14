@@ -9,12 +9,14 @@ import { Banner, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
+import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { xpFraction } from '../../src/lib/campus.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 
 export default function Profile() {
   const router = useRouter();
+  const outfit = useCosmeticEquipment();
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   if (!me) return <Screen edges={[]}>{null}</Screen>;
@@ -26,6 +28,7 @@ export default function Profile() {
     <Screen edges={[]}>
       <StudentId
         name={me.nickname}
+        outfit={outfit.data}
         alias={me.isGuest ? '訪客（尚未綁定）' : me.publicAlias}
         level={me.xp.level}
         xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}

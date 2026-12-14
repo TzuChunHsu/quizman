@@ -8,12 +8,15 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CosmeticAvatar, CosmeticImage, CosmeticNameplate } from '../../src/components/cosmetics';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
 import { CostLine, HudCounter, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
+import { cosmeticCdnRoot, useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
 import { cue } from '../../src/lib/feedback';
 import { api, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
@@ -60,6 +63,7 @@ interface Shop {
   purchasesEnabled: boolean;
   items: {
     itemId: string;
+    assetId?: string;
     type: string;
     name: string;
     rarity: string;
@@ -90,6 +94,8 @@ export default function ShopScreen() {
     currency: 'coins' | 'gems';
     key: string;
   } | null>(null);
+  const outfit = useCosmeticEquipment();
+  const [preview, setPreview] = useState<Shop['items'][number] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [needLink, setNeedLink] = useState(false);
@@ -156,6 +162,7 @@ export default function ShopScreen() {
     try {
       await api('/v1/me/equipment', { method: 'POST', body: { slot: i.type, itemId: i.itemId } });
       cue('equip');
+      void qc.invalidateQueries({ queryKey: ['equipment', me?.userId] });
       setMsg({ kind: 'success', text: `已裝備「${i.name}」。` });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
@@ -228,14 +235,20 @@ export default function ShopScreen() {
               const r = RARITY[i.rarity];
               return (
                 <View key={i.itemId} style={styles.item}>
-                  <View style={styles.preview} accessible accessibilityLabel={`${t?.label ?? i.type}預覽`}>
+                  <Pressable
+                    style={styles.preview}
+                    accessibilityRole="button"
+                    accessibilityLabel={`試穿${i.name}`}
+                    onPress={() => setPreview(i)}
+                  >
                     <Icon name={t?.icon ?? 'star'} size={34} color={palette.navy} />
+                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} />}
                     {i.owned ? (
                       <View style={styles.owned}>
                         <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
                       </View>
                     ) : null}
-                  </View>
+                  </Pressable>
                   <Text style={styles.itemName} numberOfLines={2}>
                     {i.name}
                   </Text>
@@ -283,6 +296,49 @@ export default function ShopScreen() {
         </>
       )}
 
+      <Sheet visible={!!preview && !confirm} onClose={() => setPreview(null)} title={preview?.name ?? '試穿'}>
+        {preview && (
+          <>
+            <View style={styles.tryOn}>
+              {preview.type === 'nameplate' ? (
+                <>
+                  <CosmeticNameplate
+                    assetId={preview.assetId}
+                    name={me?.nickname ?? '玩家'}
+                    title={outfit.data?.title?.name}
+                  />
+                  {!cosmeticUrl(cosmeticCdnRoot, 'nameplate', preview.assetId) && (
+                    <Text style={styles.itemName}>{me?.nickname}</Text>
+                  )}
+                </>
+              ) : preview.type === 'avatar' || preview.type === 'frame' ? (
+                <CosmeticAvatar
+                  size={112}
+                  outfit={{
+                    ...outfit.data,
+                    ...(preview.assetId && { [preview.type]: { assetId: preview.assetId, name: preview.name } }),
+                  }}
+                  fallback={<Icon name="idcard" size={50} color={palette.navy} />}
+                />
+              ) : (
+                <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
+              )}
+            </View>
+            {preview.owned ? (
+              <Button
+                label="裝備"
+                busy={busy === preview.itemId}
+                onPress={() => {
+                  void equip(preview);
+                  setPreview(null);
+                }}
+              />
+            ) : preview.currency && preview.price && open ? (
+              <Button label="查看購買價格" busy={busy === preview.itemId} onPress={() => void quote(preview)} />
+            ) : null}
+          </>
+        )}
+      </Sheet>
       <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="確定要買？">
         {confirm && (
           <>
@@ -373,6 +429,7 @@ const useStyles = makeThemedStyles((palette) =>
       padding: space.sm + 2,
       gap: space.xs + 2,
     },
+    tryOn: { minHeight: 123, justifyContent: 'center', alignItems: 'center', gap: 4 },
     preview: {
       height: 84,
       minWidth: 84,

@@ -10,6 +10,8 @@ Output is deterministic for a given font and library version (seeded randomness 
 
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -62,7 +64,30 @@ def all_files(entry):
     return files
 
 
+def protect_supplied_cosmetics() -> None:
+    manifest_path = ART / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    if manifest.get("build_protected"):
+        raise SystemExit("This manifest protects supplied artwork from regeneration.")
+    known = {
+        f["path"]: f["sha256"]
+        for item in manifest.get("items", [])
+        for f in all_files(item).values()
+        if f.get("sha256")
+    }
+    # The launch renderer clears its output directory. Refuse to delete or overwrite external cosmetics
+    # staged there by an editor, including replacements that reuse a legacy filename.
+    for kind in ("avatar", "frame", "nameplate", "sticker"):
+        for path in (DIST / kind).glob("**/*"):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(REPO).as_posix()
+            if known.get(rel) != hashlib.sha256(path.read_bytes()).hexdigest():
+                raise SystemExit(f"Supplied cosmetic must be preserved: {rel}. Run Phase 2 intake from a separate folder.")
+
+
 def main() -> None:
+    protect_supplied_cosmetics()
     for d in (SRC, DIST):
         if d.exists():
             shutil.rmtree(d)

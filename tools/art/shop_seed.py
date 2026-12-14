@@ -15,6 +15,7 @@ Left out of the seed:
   keep their hand-written values.
 
 Usage: python3 tools/art/shop_seed.py [--check]
+       python3 tools/art/shop_seed.py --phase2 MANIFEST PRICING ARCHIVES [--draft-output FILE]
 """
 from __future__ import annotations
 
@@ -92,6 +93,9 @@ def build() -> str:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["--phase2"]:
+        from phase2 import main as phase2_main
+        raise SystemExit(phase2_main(sys.argv[2:]))
     text = build()
     if "--check" in sys.argv:
         current = SEEDS.read_text(encoding="utf-8")

@@ -109,6 +109,26 @@ describe('launch cosmetic catalog', () => {
     expect(again.body.error?.code).toBe('ALREADY_OWNED');
   });
 
+  it('projects current cosmetic artwork only for the authenticated player who equipped it', async () => {
+    const avatar = art.find((item) => item.type === 'avatar')!;
+    const owner = await player();
+    const other = await player();
+    expect((await buy(owner.tok, avatar.id)).status).toBe(200);
+    expect(
+      (
+        await call(h, 'POST', '/v1/me/equipment', {
+          token: owner.tok,
+          body: { slot: 'avatar', itemId: avatar.id },
+        })
+      ).status,
+    ).toBe(200);
+    const mine = await call(h, 'GET', '/v1/me/equipment', { token: owner.tok });
+    expect(mine.body.data).toEqual({ avatar: { assetId: avatar.asset_id, name: avatar.name } });
+    const theirs = await call(h, 'GET', '/v1/me/equipment', { token: other.tok });
+    expect(theirs.body.data).toEqual({});
+    expect((await call(h, 'GET', '/v1/me/equipment')).status).toBe(401);
+  });
+
   it('each equippable type fits only its own slot', async () => {
     const { tok } = await player();
     for (const type of TYPES.filter((t) => t !== 'bundle' && t !== 'emote_pack')) {

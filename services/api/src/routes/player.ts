@@ -57,7 +57,7 @@ import {
   patchSettings,
   requestDeletion,
 } from '../services/profiles';
-import { equip, listCatalogPage, listShop, purchase, quote } from '../services/shop';
+import { equip, equippedArt, listCatalogPage, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
@@ -334,6 +334,12 @@ export function playerRoutes() {
         now: d.now(),
       }),
     });
+  });
+
+  r.get('/me/equipment', async (c) => {
+    const d = c.get('deps');
+    const { releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await equippedArt(d.sql, releaseId, c.get('user').userId));
   });
 
   r.post('/me/equipment', async (c) => {
