@@ -1,0 +1,22 @@
+{
+  "android": {
+    "appId": "ca-app-pub-2512900918403292~5679868243",
+    "units": {
+      "shopFreeCoins": "ca-app-pub-2512900918403292/9144324743",
+      "shopDailyGems": "ca-app-pub-2512900918403292/5077233014",
+      "resultCoinsDouble": "ca-app-pub-2512900918403292/7775402759",
+      "sparksRecharge": "ca-app-pub-2512900918403292/1142032447",
+      "reviveClassic": "ca-app-pub-2512900918403292/2451069673"
+    }
+  },
+  "ios": {
+    "appId": "ca-app-pub-2512900918403292~7448099693",
+    "units": {
+      "shopFreeCoins": "ca-app-pub-2512900918403292/8705341045",
+      "shopDailyGems": "ca-app-pub-2512900918403292/9950460751",
+      "resultCoinsDouble": "ca-app-pub-2512900918403292/2139932694",
+      "sparksRecharge": "ca-app-pub-2512900918403292/7511824666",
+      "reviveClassic": "ca-app-pub-2512900918403292/9826851024"
+    }
+  }
+}

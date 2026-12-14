@@ -9,7 +9,8 @@
     },
     "closed-test": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "env": { "QUIZMAN_ADMOB_MODE": "registered-test" }
     },
     "production": {
       "distribution": "store",

@@ -5,7 +5,13 @@ import type { AppEnv } from '../app';
 import { ok } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
 import { handleRevenueCatEvent, verifyWebhookAuth } from '../services/iap';
-import { admobKeys, verifyAdPlacement, verifyAdmobSsv } from '../services/ads';
+import {
+  ADMOB_SETUP_MARKER,
+  admobKeys,
+  parseSignedAdmobQuery,
+  verifyAdPlacement,
+  verifyAdmobSsv,
+} from '../services/ads';
 
 export function webhookRoutes() {
   const r = new Hono<AppEnv>();
@@ -29,20 +35,28 @@ export function webhookRoutes() {
     d.log('info', 'revenuecat webhook', { status: out.status });
     return ok(c, out);
   });
-  /**
-   * AdMob rewarded-ad server-side verification callback (GET, signed by Google, no shared secret). Only used when
-   * config shop.ads.provider = 'admob'. Only the opaque session ID is sent as custom_data.
-   * NOT VERIFIED end to end: no AdMob account or ad unit exists yet (docs/ADS_AND_IAP_INTEGRATION_STATUS.md).
-   */
+  /** Google-signed rewarded callback. A signed setup probe has no session and cannot touch the database. */
   r.get('/admob-ssv', async (c) => {
+    c.header('Cache-Control', 'no-store');
     const d = c.get('deps');
     const now = d.now();
-    const { config } = await loadActiveConfig(d.sql, now);
-    if (config.shop.ads.provider !== 'admob') throw new ApiError('FEATURE_UNAVAILABLE', 'AdMob is not enabled');
+    const units = d.admobUnits ?? {};
     const rawQuery = new URL(c.req.url).search;
-    const params = await verifyAdmobSsv(rawQuery, await admobKeys(fetch, now));
+    const signed = parseSignedAdmobQuery(rawQuery);
+    if (!signed) throw new ApiError('SIGNATURE_INVALID', 'malformed AdMob signature');
+    const params = await verifyAdmobSsv(rawQuery, await admobKeys(fetch, now, signed.keyId));
     if (!params) throw new ApiError('SIGNATURE_INVALID', 'bad AdMob signature');
-    const status = await d.sql.begin((tx) => verifyAdPlacement(tx, params, d.admobUnits ?? {}, now));
+    if (params.custom_data === ADMOB_SETUP_MARKER) {
+      if (!Object.values(units).some((allowed) => allowed.includes(params.ad_unit ?? '')))
+        throw new ApiError('FORBIDDEN', 'unknown AdMob setup unit');
+      d.log('info', 'admob ssv', { status: 'SETUP_VERIFIED' });
+      return ok(c, { status: 'SETUP_VERIFIED' });
+    }
+
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!config.flags.rewardedAds || config.shop.ads.provider !== 'admob')
+      throw new ApiError('FEATURE_UNAVAILABLE', 'AdMob is not enabled');
+    const status = await d.sql.begin((tx) => verifyAdPlacement(tx, params, units, now));
     d.log('info', 'admob ssv', { status });
     return ok(c, { status });
   });
