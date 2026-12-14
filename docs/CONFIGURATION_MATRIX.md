@@ -257,7 +257,7 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `flags.officialOffers` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, releases.ts | READ |
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `flags.officialMail` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
-| `flags.rewardedAds` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: ads.ts, solo.ts | READ |
+| `flags.rewardedAds` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: webhooks.ts, ads.ts, solo.ts | READ |
 | `flags.clubPass` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, ads.ts, club.ts, credits.ts +5 | READ |
 | `flags.starterPack` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, iap.ts | READ |
 | `flags.weeklySupply` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, index.tsx, liveops.tsx | READ |

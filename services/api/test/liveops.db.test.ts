@@ -10,6 +10,7 @@ import { newId } from '../src/lib/ids';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { grantXp } from '../src/services/rewards';
 import { credit } from '../src/services/wallet';
+import { verifyAdPlacement } from '../src/services/ads';
 import { loadActiveConfig } from '../src/services/config-provider';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -514,4 +515,29 @@ describe('升級 +靈感', () => {
       SELECT count(*)::int AS n FROM economy.play_credit_ledger WHERE user_id = ${id} AND source_type = 'LEVEL_UP'`;
     expect(n).toBeGreaterThan(0);
   });
+});
+
+it('accepts one timestamped AdMob transaction per bound session', async () => {
+  const { id } = await player();
+  const now = h.clock.now();
+  const session = newId();
+  const other = newId();
+  const day = new Date(now).toISOString().slice(0, 10);
+  for (const pending of [session, other]) {
+    await h.admin`INSERT INTO economy.ad_sessions
+      (session_id, user_id, placement, method, provider, status, context, day_key, created_at, expires_at)
+      VALUES (${pending}, ${id}, 'shopFreeCoins', 'AD', 'admob', 'ISSUED', '{}'::jsonb,
+              ${day}, ${new Date(now)}, ${new Date(now + 900_000)})`;
+  }
+  const event = { custom_data: session, transaction_id: newId(), ad_unit: '1234567890', timestamp: String(now) };
+  const run = (e: typeof event) =>
+    h.admin.begin((tx) => verifyAdPlacement(tx, e, { shopFreeCoins: ['1234567890'] }, now));
+  await expect(run({ ...event, ad_unit: '9876543210' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(run({ ...event, timestamp: String(now - 180_000) })).rejects.toMatchObject({
+    code: 'VALIDATION_FAILED',
+  });
+  await expect(run(event)).resolves.toBe('VERIFIED');
+  await expect(run(event)).resolves.toBe('ALREADY');
+  await expect(run({ ...event, transaction_id: newId() })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(run({ ...event, custom_data: other })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 });

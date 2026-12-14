@@ -30,7 +30,7 @@ import { cue, resultMusic } from '../../src/lib/feedback';
 import { answerCategory } from '../../src/lib/feedback-copy.logic';
 import { eventText } from '../../src/lib/remote-config.logic';
 import { useReaction } from '../../src/lib/use-reaction';
-import { startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
+import { clearPendingRevive, startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
@@ -309,6 +309,7 @@ function RunScreen({ runId }: { runId: string }) {
   const revive = async (method: 'GEMS' | 'AD' = 'GEMS', useTicket = false) => {
     if (!run?.revive) return;
     if (method === 'GEMS' && !run.revive.price) return;
+    const userId = useSession.getState().me?.userId;
     setBusy(true);
     try {
       const adSessionId =
@@ -321,6 +322,7 @@ function RunScreen({ runId }: { runId: string }) {
         idempotencyKey: reviveKey.current,
       });
       setRun(r.run);
+      if (userId && adSessionId) void clearPendingRevive(userId, run.runId, adSessionId);
       reviveKey.current = newKey();
       void liveops.refetch();
     } catch (e) {

@@ -1,14 +1,15 @@
 import { playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, newKey } from './api';
+import { ApiError, api, newKey } from './api';
 import type { AdPlacement, LiveOps } from './liveops.logic';
 import { useSession } from '../state/session';
 
 export function useLiveOps() {
   const me = useSession((s) => s.me);
   return useQuery({
-    queryKey: ['liveops'],
+    queryKey: ['liveops', me?.userId],
     queryFn: () => api<LiveOps>('/v1/liveops'),
     enabled: !!me,
     staleTime: 30_000,
@@ -33,51 +34,120 @@ interface Started {
   provider: string;
   allowedUnits?: string[];
 }
+type AdOptions = { useTicket?: boolean; recoverOnly?: boolean; context?: Record<string, string | number> };
+type AdStatus = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
 
-/**
- * Start an ad session and get it verified. A club ticket comes back VERIFIED at once. The mock provider is finished
- * by the development server. An AdMob reward waits for the signed provider callback.
- * Each call uses fresh idempotency keys: one press is one session.
- */
-export async function startVerifiedAd(
-  placement: AdPlacement,
-  opts: { useTicket?: boolean; context?: Record<string, string | number> } = {},
-): Promise<string> {
-  const s = await api<Started>('/v1/ads/sessions', {
-    method: 'POST',
-    body: { placement, useTicket: opts.useTicket || undefined, context: opts.context },
-    idempotencyKey: newKey(),
-  });
-  if (s.status === 'VERIFIED') return s.sessionId;
-  if (s.provider === 'mock' && __DEV__) {
-    await api(`/v1/ads/sessions/${s.sessionId}/mock-complete`, { method: 'POST' });
-    return s.sessionId;
-  }
-  if (s.provider === 'admob') {
-    const unit = rewardUnit(placement);
-    if (!unit || !s.allowedUnits?.includes(unit.split('/')[1]!)) throw new Error('廣告獎勵尚未開放');
-    await playRewarded(placement, s.sessionId);
-    for (const delay of [0, 500, 1000, 2000, 3000, 5000, 8000]) {
-      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      const check = await api<{ status: string }>(`/v1/ads/sessions/${s.sessionId}`, { retries: 1 });
-      if (check.status === 'VERIFIED') return s.sessionId;
-      if (check.status !== 'ISSUED') break;
-    }
-    throw new Error('尚未收到廣告驗證，請稍後再試。');
-  }
-  throw new Error('廣告獎勵尚未開放');
+function pendingAdKey(userId: string, placement: AdPlacement, context?: AdOptions['context']) {
+  const scope =
+    placement === 'reviveClassic'
+      ? context?.runId
+      : placement === 'resultCoinsDouble'
+        ? `${context?.kind ?? 'run'}:${context?.id ?? ''}`
+        : '';
+  return `quizman:pending-ad:${userId}:${placement}:${scope ?? ''}`;
 }
 
-/** Watch (or use a ticket) and claim the reward in one go. Not for reviveClassic: the revive call consumes that one. */
-export async function watchAndClaim(
-  placement: Exclude<AdPlacement, 'reviveClassic'>,
-  opts: { useTicket?: boolean; context?: Record<string, string | number> } = {},
-) {
-  const id = await startVerifiedAd(placement, opts);
-  return api<{ reward: Record<string, unknown>; replayed: boolean }>(`/v1/ads/sessions/${id}/claim`, {
-    method: 'POST',
-    idempotencyKey: newKey(),
+async function clearPending(key: string, session: string) {
+  if ((await AsyncStorage.getItem(key)) === session) await AsyncStorage.removeItem(key);
+}
+
+export async function clearPendingRevive(userId: string, runId: string, session: string) {
+  await clearPending(pendingAdKey(userId, 'reviveClassic', { runId }), session).catch(() => undefined);
+}
+
+export function usePendingAd(placement: AdPlacement, context?: AdOptions['context']) {
+  const userId = useSession((s) => s.me?.userId);
+  const key = userId ? pendingAdKey(userId, placement, context) : undefined;
+  return useQuery({
+    queryKey: ['pending-ad', key],
+    queryFn: () => AsyncStorage.getItem(key!),
+    enabled: !!key,
   });
+}
+
+async function readAdStatus(id: string): Promise<AdStatus> {
+  try {
+    const result = await api<{ status: AdStatus }>(`/v1/ads/sessions/${id}`, { retries: 1 });
+    return result.status;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'NOT_FOUND') return 'EXPIRED';
+    throw error;
+  }
+}
+
+const waiting = () => new Error('廣告獎勵還在驗證。稍後按「確認上次獎勵」即可繼續。');
+const adAction = new Set<string>();
+
+/**
+ * Only the server can verify an ad. Keep one session per account and context before opening the ad so a late
+ * callback can be recovered after restarting the app. Another tap checks the existing session first.
+ */
+export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = {}): Promise<string> {
+  const userId = useSession.getState().me?.userId;
+  if (!userId) throw new Error('請先登入再領取獎勵。');
+  const key = pendingAdKey(userId, placement, opts.context);
+  if (adAction.has(key)) throw new Error('廣告獎勵處理中。');
+  adAction.add(key);
+  try {
+    if (!opts.useTicket) {
+      const existing = await AsyncStorage.getItem(key);
+      if (existing) {
+        const status = await readAdStatus(existing);
+        if (status === 'VERIFIED' || status === 'CLAIMED') return existing;
+        if (status === 'ISSUED') throw waiting();
+        await clearPending(key, existing);
+      }
+    }
+    if (opts.recoverOnly) throw new Error('這次廣告驗證已過期，可重新選擇觀看。');
+    const s = await api<Started>('/v1/ads/sessions', {
+      method: 'POST',
+      body: { placement, useTicket: opts.useTicket || undefined, context: opts.context },
+      idempotencyKey: newKey(),
+    });
+    if (s.status === 'VERIFIED') return s.sessionId;
+    if (s.provider === 'mock' && __DEV__) {
+      await api(`/v1/ads/sessions/${s.sessionId}/mock-complete`, { method: 'POST' });
+      return s.sessionId;
+    }
+    if (s.provider !== 'admob') throw new Error('廣告獎勵尚未開放');
+    const unit = rewardUnit(placement);
+    if (!unit || !s.allowedUnits?.includes(unit.split('/')[1]!)) throw new Error('廣告獎勵尚未開放');
+    await AsyncStorage.setItem(key, s.sessionId);
+    try {
+      await playRewarded(placement, s.sessionId);
+    } catch (error) {
+      // Even a native interruption can race a valid callback. Retain the session if its outcome is ambiguous.
+      if (error instanceof Error && error.name === 'RewardedAdIncomplete')
+        await clearPending(key, s.sessionId).catch(() => undefined);
+      throw error;
+    }
+    for (const delay of [0, 500, 1000, 2000, 3000, 5000, 8000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (useSession.getState().me?.userId !== userId) throw new Error('帳號已切換，請回原帳號領獎。');
+      const status = await readAdStatus(s.sessionId);
+      if (status === 'VERIFIED' || status === 'CLAIMED') return s.sessionId;
+      if (status === 'EXPIRED') {
+        await clearPending(key, s.sessionId);
+        throw new Error('本次廣告驗證已過期，請再試一次。');
+      }
+    }
+    throw waiting();
+  } finally {
+    adAction.delete(key);
+  }
+}
+
+/** Watch, use a ticket or resume a prior session, then claim. A revive is consumed by the run endpoint. */
+export async function watchAndClaim(placement: Exclude<AdPlacement, 'reviveClassic'>, opts: AdOptions = {}) {
+  const userId = useSession.getState().me?.userId;
+  const id = await startVerifiedAd(placement, opts);
+  if (!userId || useSession.getState().me?.userId !== userId) throw new Error('帳號已切換，請回原帳號領獎。');
+  const receipt = await api<{ reward: Record<string, unknown>; replayed: boolean }>(`/v1/ads/sessions/${id}/claim`, {
+    method: 'POST',
+    idempotencyKey: id,
+  });
+  await clearPending(pendingAdKey(userId, placement, opts.context), id).catch(() => undefined);
+  return receipt;
 }
 
 export const claimClubDaily = () => api('/v1/club/daily', { method: 'POST', idempotencyKey: newKey() });

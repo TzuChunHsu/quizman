@@ -367,32 +367,32 @@ export async function consumeReviveSession(
  * Verify an AdMob rewarded-ad SSV callback (https://developers.google.com/admob/android/ssv). Google signs the query
  * string (everything before `&signature=`) with ECDSA P-256 / SHA-256; the public keys are published at
  * https://www.gstatic.com/admob/reward/verifier-keys.json and need no secret. Returns the parsed parameters when the
- * signature is valid, null otherwise. NOT verified end to end: no ad unit exists yet (BLOCKED, see the status doc).
+ * signature is valid, null otherwise.
  */
-export async function verifyAdmobSsv(
-  rawQuery: string,
-  keys: { keyId: number; pem: string }[],
-): Promise<Record<string, string> | null> {
+export function parseSignedAdmobQuery(rawQuery: string) {
+  if (rawQuery.length > 4096) return null;
   const q = rawQuery.startsWith('?') ? rawQuery.slice(1) : rawQuery;
   const at = q.indexOf('&signature=');
   if (at < 0) return null;
   const message = q.slice(0, at);
-  // Interpret only signed fields. Never let an unsigned duplicate override a signed session or transaction.
-  const suffix = /^&signature=([A-Za-z0-9_-]+={0,2})&key_id=(\d+)$/.exec(q.slice(at));
+  const suffix = /^&signature=([A-Za-z0-9_-]{8,100}={0,2})&key_id=(\d{1,10})$/.exec(q.slice(at));
   if (!suffix) return null;
   const signed = new URLSearchParams(message);
+  // Interpret only signed fields. Refuse duplicate fields even if a sender signed them.
   if (signed.has('key_id') || signed.has('signature') || new Set(signed.keys()).size !== signed.size) return null;
-  const params = Object.fromEntries(signed);
-  params.signature = suffix[1]!;
-  params.key_id = suffix[2]!;
-  const keyId = Number(params.key_id);
-  const sig = params.signature;
+  return { message, signature: suffix[1]!, keyId: Number(suffix[2]), params: Object.fromEntries(signed) };
+}
+
+export async function verifyAdmobSsv(rawQuery: string, keys: { keyId: number; pem: string }[]) {
+  const signed = parseSignedAdmobQuery(rawQuery);
+  if (!signed) return null;
+  const { params, message, signature, keyId } = signed;
   const key = keys.find((k) => k.keyId === keyId);
-  if (!key || !sig) return null;
+  if (!key) return null;
   try {
     const spki = pemToDer(key.pem);
     const pub = await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    const raw = derToRawSignature(base64UrlDecode(sig));
+    const raw = derToRawSignature(base64UrlDecode(signature));
     const ok = await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       pub,
@@ -448,17 +448,43 @@ export function derToRawSignature(der: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 const ADMOB_KEYS_URL = 'https://www.gstatic.com/admob/reward/verifier-keys.json';
-let keyCache: { at: number; keys: { keyId: number; pem: string }[] } | null = null;
+const DAY_MS = 86_400_000;
+const REFRESH_GAP_MS = 60_000;
+type AdmobKey = { keyId: number; pem: string };
+let keyCache: { at: number; keys: AdmobKey[] } | null = null;
+let attemptedAt: number | undefined;
+let pendingKeys: Promise<AdmobKey[]> | undefined;
 
-/** Google's public verifier keys, cached for 24 hours per isolate. */
-export async function admobKeys(fetchImpl: typeof fetch, now: number): Promise<{ keyId: number; pem: string }[]> {
-  if (keyCache && now - keyCache.at < 86_400_000) return keyCache.keys;
-  const res = await fetchImpl(ADMOB_KEYS_URL);
-  if (!res.ok) throw new ApiError('TEMPORARY_UNAVAILABLE', 'verifier keys unavailable');
-  const body = (await res.json()) as { keys?: { keyId: number; pem: string }[] };
-  keyCache = { at: now, keys: (body.keys ?? []).map((k) => ({ keyId: Number(k.keyId), pem: String(k.pem) })) };
-  return keyCache.keys;
+/** Reuse current keys, with a throttled single-flight refresh for key rotation and outages. */
+export function admobKeys(fetchImpl: typeof fetch, now: number, keyId: number): Promise<AdmobKey[]> {
+  const current = keyCache && now - keyCache.at < DAY_MS ? keyCache.keys : undefined;
+  if (current?.some((key) => key.keyId === keyId)) return Promise.resolve(current);
+  if (pendingKeys) return pendingKeys;
+  if (attemptedAt !== undefined && now - attemptedAt < REFRESH_GAP_MS) {
+    if (current) return Promise.resolve(current);
+    return Promise.reject(new ApiError('TEMPORARY_UNAVAILABLE', 'verifier keys unavailable'));
+  }
+  attemptedAt = now;
+  pendingKeys = (async () => {
+    try {
+      const response = await fetchImpl(ADMOB_KEYS_URL, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw new Error('key fetch failed');
+      const body = (await response.json()) as { keys?: AdmobKey[] };
+      const keys = body.keys?.filter((k) => Number.isSafeInteger(k.keyId) && /^-----BEGIN PUBLIC KEY-----/.test(k.pem));
+      if (!keys?.length) throw new Error('no verifier keys');
+      keyCache = { at: now, keys };
+      return keys;
+    } catch {
+      if (current) return current;
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'verifier keys unavailable');
+    }
+  })().finally(() => {
+    pendingKeys = undefined;
+  });
+  return pendingKeys;
 }
+
+export const ADMOB_SETUP_MARKER = 'quizman-ssv-setup';
 
 /** Bind the provider event to the server-created session without sending a player ID to the ad network. */
 export async function verifyAdPlacement(
@@ -468,11 +494,24 @@ export async function verifyAdPlacement(
   now: number,
 ) {
   const { custom_data: id, transaction_id: tid, ad_unit: unit } = params;
-  if (!id || !UUID.test(id) || !tid || tid.length > 256 || !unit)
+  const timestamp = Number(params.timestamp);
+  if (!id || !UUID.test(id) || !tid || tid.length > 256 || !unit || !Number.isSafeInteger(timestamp))
     throw new ApiError('VALIDATION_FAILED', 'invalid ad event');
   const [row] = await tx<
-    { user_id: string; placement: AdPlacement }[]
-  >`SELECT user_id,placement FROM economy.ad_sessions WHERE session_id=${id} AND provider='admob'`;
+    { user_id: string; placement: AdPlacement; created_at: Date; provider_tx_id: string | null }[]
+  >`SELECT user_id, placement, created_at, provider_tx_id
+    FROM economy.ad_sessions WHERE session_id=${id} AND provider='admob' FOR UPDATE`;
   if (!row || !units[row.placement]?.includes(unit)) throw new ApiError('FORBIDDEN', 'invalid ad placement');
-  return markVerified(tx, id, row.user_id, tid, now, 'admob');
+  const skew = 120_000;
+  if (timestamp < row.created_at.getTime() - skew || timestamp > now + skew)
+    throw new ApiError('VALIDATION_FAILED', 'ad event time is outside the session');
+  if (row.provider_tx_id && row.provider_tx_id !== tid)
+    throw new ApiError('FORBIDDEN', 'ad session already has a different transaction');
+  try {
+    return await markVerified(tx, id, row.user_id, tid, now, 'admob');
+  } catch (error) {
+    if (typeof error === 'object' && error && 'code' in error && error.code === '23505')
+      throw new ApiError('FORBIDDEN', 'ad transaction already used');
+    throw error;
+  }
 }

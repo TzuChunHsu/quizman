@@ -20,7 +20,14 @@ import {
   type AdPlacement,
   type LiveOps,
 } from '../lib/liveops.logic';
-import { claimDailyPlays, claimSupply, claimClubDaily, useRefreshRewards, watchAndClaim } from '../lib/liveops';
+import {
+  claimDailyPlays,
+  claimSupply,
+  claimClubDaily,
+  usePendingAd,
+  useRefreshRewards,
+  watchAndClaim,
+} from '../lib/liveops';
 import { useDisplay } from '../state/display';
 import { font, usePalette, makeThemedStyles, radius, space } from '../theme';
 
@@ -47,6 +54,7 @@ export function AdRewardButton({
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const pending = usePendingAd(which, context);
   const p = placement(liveops, which);
   const b = adButton(p, names, {
     canPlay: canPlayAd(liveops?.ads.provider ?? 'none', __DEV__, rewardUnit(which)),
@@ -55,8 +63,15 @@ export function AdRewardButton({
   const go = async () => {
     setBusy(true);
     try {
-      await watchAndClaim(which, { useTicket: b.kind === 'ticket', context });
-      onMessage?.({ kind: 'success', text: `領到了 ${b.label.replace(/^(看廣告|用免廣告券) /, '')}` });
+      await watchAndClaim(which, {
+        useTicket: !pending.data && b.kind === 'ticket',
+        recoverOnly: !!pending.data,
+        context,
+      });
+      onMessage?.({
+        kind: 'success',
+        text: pending.data ? '廣告獎勵已入帳。' : `領到了 ${b.label.replace(/^(看廣告|用免廣告券) /, '')}`,
+      });
       await refresh();
       onDone?.();
     } catch (e) {
@@ -64,19 +79,20 @@ export function AdRewardButton({
       await refresh();
     } finally {
       setBusy(false);
+      void pending.refetch();
     }
   };
   return (
     <View style={{ gap: 4 }}>
       <Button
-        label={b.label}
+        label={pending.data ? '確認上次獎勵' : b.label}
         kind="secondary"
         icon={b.kind === 'ticket' ? 'star' : 'play'}
-        disabled={b.kind === 'off'}
+        disabled={!pending.data && b.kind === 'off'}
         busy={busy}
         onPress={() => void go()}
       />
-      <Text style={s.caption}>{b.caption}</Text>
+      <Text style={s.caption}>{pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}</Text>
     </View>
   );
 }

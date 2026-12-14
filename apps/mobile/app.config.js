@@ -1,3 +1,5 @@
+const registeredAdMob = require('./admob-public.json');
+
 function requireField(name, valid) {
   const value = process.env[name];
   if (!value || !valid(value)) throw new Error('Missing or invalid store build setting: ' + name);
@@ -66,8 +68,19 @@ module.exports = ({ config }) => {
     config.android.package,
   );
   const host = setting('INVITE_HOST', publicHost, null);
-  const android = process.env.ADMOB_ANDROID_APP_ID;
-  const ios = process.env.ADMOB_IOS_APP_ID;
+  const adMode = process.env.QUIZMAN_ADMOB_MODE ?? 'off';
+  if (!['off', 'registered-test', 'live'].includes(adMode)) throw new Error('Invalid QUIZMAN_ADMOB_MODE');
+  if (adMode === 'live' && !store) throw new Error('Live AdMob requests require a store build');
+  if (adMode === 'registered-test' && store) throw new Error('Test AdMob configuration is only for internal builds');
+  const testDeviceIds = (process.env.ADMOB_TEST_DEVICE_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim().toUpperCase())
+    .filter(Boolean);
+  if (adMode === 'registered-test' && testDeviceIds.some((id) => !/^(?:EMULATOR|[A-F0-9]{32})$/.test(id)))
+    throw new Error('Invalid AdMob test device identifier');
+  const android = process.env.ADMOB_ANDROID_APP_ID ?? registeredAdMob.android.appId;
+  const ios = process.env.ADMOB_IOS_APP_ID ?? registeredAdMob.ios.appId;
+  const adEnabled = adMode === 'live' || (adMode === 'registered-test' && testDeviceIds.length > 0);
   const valid = (id) => /^ca-app-pub-\d{16}~\d{10}$/.test(id ?? '') && !id.includes('3940256099942544');
   return {
     ...config,
@@ -99,9 +112,11 @@ module.exports = ({ config }) => {
     ],
     extra: {
       ...config.extra,
+      admobMode: adMode,
+      admobTestDeviceIds: adMode === 'registered-test' ? testDeviceIds : [],
       adPublisher: {
-        ios: valid(ios) ? ios.split('~')[0] : null,
-        android: valid(android) ? android.split('~')[0] : null,
+        ios: adEnabled && valid(ios) ? ios.split('~')[0] : null,
+        android: adEnabled && valid(android) ? android.split('~')[0] : null,
       },
     },
   };

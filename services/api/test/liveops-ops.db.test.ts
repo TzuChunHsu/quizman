@@ -37,7 +37,7 @@ it('requires the bound ad unit, verifies once and projects only aggregate fields
     h.api.begin((tx) =>
       verifyAdPlacement(
         tx,
-        { custom_data: session, transaction_id: 'first', ad_unit: unit },
+        { custom_data: session, transaction_id: 'first', ad_unit: unit, timestamp: String(h.clock.now()) },
         { shopDailyGems: ['1234567890'] },
         h.clock.now(),
       ),
