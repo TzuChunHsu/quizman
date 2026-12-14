@@ -1033,10 +1033,10 @@ function endMatch(
 }
 
 function resultPayload(s: RoomState) {
-  const base = { matchId: s.matchId, status: s.endStatus };
+  const summary = { matchId: s.matchId, status: s.endStatus };
   return s.cs
-    ? { ...base, mode: 'CATEGORY_SURVIVAL', standings: survivalStandings(s) }
-    : { ...base, standings: standings(s) };
+    ? { ...summary, mode: 'CATEGORY_SURVIVAL', standings: survivalStandings(s) }
+    : { ...summary, standings: standings(s) };
 }
 
 export function standings(s: RoomState) {
