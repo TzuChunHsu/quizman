@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
+import { prefersStaticGameplay } from '../lib/settings.logic';
 import { useSession } from '../state/session';
 
 export function useGameplayReduceMotion() {
   const system = useReducedMotion();
-  const preference = useSession((s) => !!s.settings.reduceMotion);
+  const preference = useSession((s) => prefersStaticGameplay(s.settings));
   return system || preference;
 }
 

@@ -148,7 +148,7 @@ export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone
   const s = useStyles();
   const scale = useRef(new Animated.Value(1.6)).current;
   const opacity = useRef(new Animated.Value(0)).current;
-  const appReduce = useSession((x) => !!x.settings.reduceMotion);
+  const appReduce = useSession((x) => !!x.settings.reduceMotion || !!x.settings.lowPowerMode);
   const done = useRef(onDone);
   done.current = onDone;
   const fired = useRef(false);

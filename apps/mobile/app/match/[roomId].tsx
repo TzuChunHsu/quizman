@@ -237,6 +237,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!ticket || ticket.roomId !== roomId) return;
+    const showResult = (result: Record<string, unknown>) => {
+      const status = String(result.status ?? '');
+      if (result.mode === 'CATEGORY_SURVIVAL') {
+        resultMusic(true);
+        setCsEnd({ status, standings: parseStandings(result.standings) });
+      } else if (Array.isArray(result.standings)) {
+        setEnd({ status, standings: result.standings });
+      }
+    };
     const s = new MatchSocket(
       ticket.url,
       ticket.ticket,
@@ -251,11 +260,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
               survival?: unknown;
+              result?: Record<string, unknown>;
               questionCount?: number;
               rules?: MatchRulesView;
             };
             setLobby(snap);
             setCs(parseCsView(snap.survival));
+            if (snap.result) showResult(snap.result);
             if (snap.rules) {
               rulesRef.current = matchRules(snap.questionCount ?? 10, snap.rules);
               setRules(rulesRef.current);
@@ -361,10 +372,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           }
           case 'MATCH_END':
-            if (p.mode === 'CATEGORY_SURVIVAL') {
-              resultMusic(true);
-              setCsEnd({ status: String(p.status ?? ''), standings: parseStandings(p.standings) });
-            } else setEnd(p as never);
+            showResult(p);
             break;
           case 'CS_UPDATE': {
             const view = parseCsView(p.survival);

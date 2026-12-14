@@ -11,9 +11,16 @@ const units =
 export const rewardUnit = (p: AdPlacement) => unitFor(pub, units, p);
 export const hasAdConfig = !!pub && !!units;
 let active = false;
+const testDeviceIdentifiers = Constants.expoConfig?.extra?.admobTestDeviceIds as string[] | undefined;
+
+export async function prepareAdPrivacy() {
+  if (!hasAdConfig) return;
+  const { AdsConsent } = await import('react-native-google-mobile-ads');
+  await AdsConsent.requestInfoUpdate({ testDeviceIdentifiers });
+}
 export async function privacyOptions() {
   const { AdsConsent, AdsConsentPrivacyOptionsRequirementStatus } = await import('react-native-google-mobile-ads');
-  const info = await AdsConsent.requestInfoUpdate();
+  const info = await AdsConsent.requestInfoUpdate({ testDeviceIdentifiers });
   if (info.privacyOptionsRequirementStatus !== AdsConsentPrivacyOptionsRequirementStatus.REQUIRED) return false;
   await AdsConsent.showPrivacyOptionsForm();
   return true;
@@ -32,10 +39,13 @@ export async function playRewarded(placement: AdPlacement, session: string) {
       RewardedAdEventType,
       AdEventType,
     } = await import('react-native-google-mobile-ads');
-    const testDeviceIdentifiers = Constants.expoConfig?.extra?.admobTestDeviceIds as string[] | undefined;
     if (testDeviceIdentifiers?.length) await mobileAds().setRequestConfiguration({ testDeviceIdentifiers });
-    const consent = await AdsConsent.gatherConsent();
-    if (!consent.canRequestAds) throw new Error('目前無法請求廣告');
+    const consent = await AdsConsent.gatherConsent({ testDeviceIdentifiers });
+    if (!consent.canRequestAds) {
+      const error = new Error('目前無法請求廣告');
+      error.name = 'RewardedAdIncomplete';
+      throw error;
+    }
     await mobileAds().initialize();
     const ad = RewardedAd.createForAdRequest(unit, {
       requestNonPersonalizedAdsOnly: true,

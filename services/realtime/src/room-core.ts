@@ -438,6 +438,7 @@ export function snapshotFor(s: RoomState, userId: string) {
     reveal: s.phase === 'REVEAL' && q ? revealPayload(s, q) : null,
     phaseEndsAt: s.phaseEndsAt,
     ...(s.cs ? { survival: publicCsView(s.cs) } : {}),
+    ...(s.endStatus ? { result: resultPayload(s) } : {}),
   };
 }
 
@@ -1013,7 +1014,7 @@ function endMatch(
   s.phase = status === 'COMPLETED' ? 'FINISHED' : 'ABORTED';
   s.endStatus = status;
   s.endedAt = now;
-  out.push({ to: 'all', type: 'MATCH_END', payload: { matchId: s.matchId, status, standings: standings(s) } });
+  out.push({ to: 'all', type: 'MATCH_END', payload: resultPayload(s) });
   // participants: everyone still in, plus those who forfeited; lobby leavers already ended their lock
   const participants = Object.values(s.players)
     .filter((p) => !p.left || p.abandoned)
@@ -1029,6 +1030,13 @@ function endMatch(
   if (settles) effects.push({ kind: 'SETTLE', matchId: s.matchId! });
   else effects.push(...releaseEntry(s, 'START_FAILED')); // the match never started: the shared entry is refunded
   return step(s, out, effects);
+}
+
+function resultPayload(s: RoomState) {
+  const summary = { matchId: s.matchId, status: s.endStatus };
+  return s.cs
+    ? { ...summary, mode: 'CATEGORY_SURVIVAL', standings: survivalStandings(s) }
+    : { ...summary, standings: standings(s) };
 }
 
 export function standings(s: RoomState) {
@@ -1308,7 +1316,7 @@ function endSurvival(s: RoomState, now: number, out: Outbound[]): Step {
   out.push({
     to: 'all',
     type: 'MATCH_END',
-    payload: { matchId: s.matchId, mode: 'CATEGORY_SURVIVAL', status: s.endStatus, standings: survivalStandings(s) },
+    payload: resultPayload(s),
   });
   const participants = Object.values(s.players)
     .filter((p) => !p.left || p.abandoned)

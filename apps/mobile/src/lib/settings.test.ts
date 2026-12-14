@@ -8,6 +8,7 @@ import {
   toggleDisabled,
   toggleValue,
   visibleSettingGroups,
+  prefersStaticGameplay,
   volumeFraction,
   type ToggleKey,
 } from './settings.logic';
@@ -29,6 +30,7 @@ describe('settings page (NEW-UI-04)', () => {
         'leaderboardAlias',
         'lockSfx',
         'lowDataMode',
+        'lowPowerMode',
         'muteEmotes',
         'reduceMotion',
         'sfx',
@@ -54,6 +56,13 @@ describe('settings page (NEW-UI-04)', () => {
         }
     expect(toggleValue({}, FALLBACK_DISPLAY, 'reduceMotion')).toBe(false);
     expect(toggleValue({ lowDataMode: true }, FALLBACK_DISPLAY, 'lowDataMode')).toBe(true);
+  });
+
+  it('keeps low-data mode independent from the static gameplay preference', () => {
+    expect(prefersStaticGameplay({ lowDataMode: true })).toBe(false);
+    expect(prefersStaticGameplay({ reduceMotion: true })).toBe(true);
+    expect(prefersStaticGameplay({ lowPowerMode: true })).toBe(true);
+    expect(toggleValue({ lowPowerMode: true }, FALLBACK_DISPLAY, 'lowPowerMode')).toBe(true);
   });
 
   it('greys out Fever and lock sounds while sound is off', () => {
