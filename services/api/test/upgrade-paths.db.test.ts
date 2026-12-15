@@ -28,7 +28,7 @@ function forgetSchemaChecks() {
   resetRateLimitTableCache();
 }
 import { clearConfigCache } from '../src/services/config-provider';
-import { attach, call, idemKey, publishSynthetic, token, type Harness } from './helpers';
+import { attach, call, idemKey, publishSynthetic, token, withTestMigrationLock, type Harness } from './helpers';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
 const withDb = (url: string, db: string) => url.replace(/\/[^/]*$/, `/${db}`);
@@ -120,11 +120,14 @@ describe('migration upgrade paths', () => {
       await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${old}, 'old', ${`o${start}`})`;
       await adm`INSERT INTO economy.wallets (user_id, currency, balance) VALUES (${old}, 'coins', 777), (${old}, 'gems', 55)`;
 
-      const done = await migrate(adm);
+      const done = await withTestMigrationLock(async () => {
+        const applied = await migrate(adm);
+        await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+        await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+        return applied;
+      });
       expect(done.at(-1)).toBe(LATEST);
       expect(done.every((m) => m.slice(0, 4) > start)).toBe(true);
-      await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
-      await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
       open.push(adm);
 
       expect(await fingerprint(adm)).toEqual(reference);
@@ -176,8 +179,10 @@ describe('migration upgrade paths', () => {
   it('the current API on a 0026 database (deployed before its migrations): profile, wallet and a solo run work', async () => {
     const name = 'api_before_0026';
     const adm = await createAt(`ka_test_${name}`, '0026');
-    await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
-    await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+    await withTestMigrationLock(async () => {
+      await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+      await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+    });
     open.push(adm);
     const old = randomUUID();
     await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${old}, 'old', 'obefore')`;
@@ -225,7 +230,7 @@ describe('migration upgrade paths', () => {
     open.push(adm);
     const before = await adm<{ name: string; applied_at: Date }[]>`
       SELECT name, applied_at FROM public.schema_migrations ORDER BY name`;
-    await adm.unsafe(buildBundle());
+    await withTestMigrationLock(() => adm.unsafe(buildBundle()));
     const after = await adm<{ name: string; applied_at: Date }[]>`
       SELECT name, applied_at FROM public.schema_migrations ORDER BY name`;
     expect(after.map((r) => r.name)).toEqual(listMigrations().map((m) => m.name));
@@ -234,7 +239,7 @@ describe('migration upgrade paths', () => {
     expect(await fingerprint(adm)).toEqual(reference);
     expect(failed(await verifyDatabase(adm))).toEqual([]);
     // a second run of the bundle changes nothing
-    await adm.unsafe(buildBundle());
+    await withTestMigrationLock(() => adm.unsafe(buildBundle()));
     expect(await fingerprint(adm)).toEqual(reference);
   });
 });

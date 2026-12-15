@@ -54,6 +54,17 @@ function withDb(url: string, db: string) {
   return u.toString();
 }
 
+/** Serialize cluster-wide role DDL across test databases, including backup restoration. */
+export async function withTestMigrationLock<T>(work: () => Promise<T>): Promise<T> {
+  const root = connect({ url: ADMIN_URL, max: 1 });
+  try {
+    await root.unsafe('SELECT pg_advisory_lock(7071107)');
+    return await work();
+  } finally {
+    await root.end();
+  }
+}
+
 export async function setup(name: string, opts: { start?: number; overrides?: Partial<Deps> } = {}): Promise<Harness> {
   const db = `ka_test_${name}`.replace(/[^a-z0-9_]/g, '_');
   // Roles are cluster-wide and 0001_roles creates them, so parallel test files racing through the first migration hit

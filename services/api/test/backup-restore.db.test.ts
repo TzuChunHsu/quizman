@@ -18,7 +18,7 @@ import { credit } from '../src/services/wallet';
 import { loadCandidates } from '../src/services/plans';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ManifestZ, manifestHash, publish } from '../src/services/releases';
-import { ADMIN_URL, call, setup, token, uid, type Harness } from './helpers';
+import { ADMIN_URL, call, setup, token, uid, withTestMigrationLock, type Harness } from './helpers';
 // @ts-expect-error plain ESM module without types (runs inside the backup container)
 import * as backup from '../../backup/container/backup.mjs';
 // @ts-expect-error plain ESM module without types (the Owner's restore tool)
@@ -170,7 +170,7 @@ async function ownerRestores(file: string, manifest: any, db: string, mode: 'sup
   if (mode === 'supabase-data') {
     // a new Supabase project: Supabase's own auth schema, then the QuizMan structure from the migrations
     await target.unsafe(SUPABASE_AUTH);
-    await migrate(target);
+    await withTestMigrationLock(() => migrate(target));
   }
   const res = await restore({ key: privateKey, input: file, manifest, url: withDb(db), mode, bin: PG_BIN });
   expect(res.differences).toEqual([]);
