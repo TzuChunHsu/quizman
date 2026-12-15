@@ -1,35 +1,57 @@
-# Dependabot proposes updates for review. GitHub repository auto-merge stays disabled.
+# Routine maintenance is grouped and monthly; mobile version updates are manual.
+# Security PRs remain enabled separately in repository settings. Never auto-merge.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    allow:
+      - dependency-name: '*'
+        update-types: [version-update:semver-minor, version-update:semver-patch]
+    groups:
+      workspace-maintenance:
+        patterns: ['*']
+      workspace-security:
+        applies-to: security-updates
+        patterns: ['*']
   - package-ecosystem: npm
     directory: /apps/mobile
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    # Expo SDK and native peer dependencies must be upgraded together after review.
+    # Zero disables routine version PRs, not security PRs.
+    open-pull-requests-limit: 0
     groups:
-      react:
-        patterns: [react, react-dom, '@types/react', '@types/react-dom']
-      expo-native:
-        patterns: [expo, 'expo-*', '@expo/*', react-native, 'react-native-*', '@react-native/*']
       react-security:
         applies-to: security-updates
         patterns: [react, react-dom, '@types/react', '@types/react-dom']
       expo-native-security:
         applies-to: security-updates
         patterns: [expo, 'expo-*', '@expo/*', react-native, 'react-native-*', '@react-native/*']
+      mobile-security:
+        applies-to: security-updates
+        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    allow:
+      - dependency-name: '*'
+        update-types: [version-update:semver-minor, version-update:semver-patch]
+    groups:
+      actions-maintenance:
+        patterns: ['*']
+      actions-security:
+        applies-to: security-updates
+        patterns: ['*']
   - package-ecosystem: docker-compose
     directories: [/infra/dev, /infra/directus]
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    # Major database and CMS upgrades require compatibility and restore rehearsals.
+    allow:
+      - dependency-name: '*'
+        update-types: [version-update:semver-minor, version-update:semver-patch]
     groups:
-      postgres:
-        patterns: [postgres]
-    ignore:
-      # Major upgrades require a separately reviewed database and volume migration.
-      - dependency-name: postgres
-        update-types: [version-update:semver-major]
+      compose-maintenance:
+        patterns: ['*']
