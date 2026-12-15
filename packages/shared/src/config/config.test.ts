@@ -18,6 +18,13 @@ describe('config contract (T01-12)', () => {
     expect(() => validateConfig(DEFAULT_CONFIG)).not.toThrow();
   });
 
+  it('uses one Traditional Chinese gameplay pool for every storefront', () => {
+    expect(DEFAULT_CONFIG.global.locales).toEqual(['zh-TW']);
+    expect(DEFAULT_CONFIG.global.regions).toEqual(['TW']);
+    expect(() => resolveConfig({ global: { locales: ['zh-HK'] } } as never)).toThrow();
+    expect(() => resolveConfig({ global: { regions: ['TW', 'HK'] } } as never)).toThrow();
+  });
+
   it('changing one timing value yields a new valid snapshot with a different hash', async () => {
     const a = resolveConfig(undefined);
     const b = resolveConfig({ classic: { idleTimeoutMs: 300_000 } });

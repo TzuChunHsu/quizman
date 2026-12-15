@@ -212,7 +212,6 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       mode: 'CLASSIC',
       topicId: '',
       difficulty: 'ALL',
-      market: 'TW',
       questionPicks: 10,
       exactRepeats: 0,
       familyRepeats: 0,
@@ -225,7 +224,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     });
     const [tel] = await h.api<{ selection_count: number; unseen_picks: number }[]>`
       SELECT selection_count, unseen_picks FROM game.selection_telemetry_daily
-      WHERE day_key = '2026-12-15'::date AND mode = 'CLASSIC' AND market = 'TW'
+      WHERE day_key = '2026-12-15'::date AND mode = 'CLASSIC'
     `;
     expect(tel?.selection_count).toBe(1);
     expect(tel?.unseen_picks).toBe(10);

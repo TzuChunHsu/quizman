@@ -11,9 +11,9 @@
 
 ## Permanent vs. Club Entitlement Separation (B02, B06)
 
-- `shop.cosmetic_entitlements_v5` stores `grant_kind IN ('PERMANENT', 'CLUB_ACCESS')` with primary key `(user_id, item_id, grant_kind)`.
+- Permanent ownership belongs exclusively to `economy.inventory`; the existing `economy.club_passes` determines Club eligibility. No separate permanent entitlement table is created.
 - `resolveEffectiveCosmeticAccess` (`services/api/src/services/cosmetic-collections.ts`) guarantees that expiring `CLUB_ACCESS` NEVER revokes a `PERMANENT` purchase, and delisted items remain permanently usable by owners.
-- All purchases reuse the existing wallet, inventory, RevenueCat, and append-only ledger — zero second economy.
+- All purchases use the existing wallet, inventory, equipment, orders and append-only ledger. Separate V5 collection tables are not required; use the existing shop bundle catalog. The optional collection quote helper is not a separate purchase path.
 
 ## Collection Bundle Pricing & Anti-Duplicate Charge (B04)
 

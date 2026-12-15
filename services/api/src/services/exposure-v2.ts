@@ -255,7 +255,6 @@ export interface SelectionTelemetryDelta {
   mode: string;
   topicId: string;
   difficulty: string;
-  market: 'TW' | 'HK' | 'MO';
   questionPicks: number;
   exactRepeats: number;
   familyRepeats: number;
@@ -274,7 +273,6 @@ export function buildSelectionTelemetryDelta(
     mode: string;
     topicId?: string;
     difficulty?: string;
-    market?: 'TW' | 'HK' | 'MO';
     latencyMs: number;
   },
   result: SelectionResult | null,
@@ -285,7 +283,6 @@ export function buildSelectionTelemetryDelta(
       mode: meta.mode,
       topicId: meta.topicId ?? '',
       difficulty: meta.difficulty ?? 'ALL',
-      market: meta.market ?? 'TW',
       questionPicks: 0,
       exactRepeats: 0,
       familyRepeats: 0,
@@ -312,7 +309,6 @@ export function buildSelectionTelemetryDelta(
     mode: meta.mode,
     topicId: meta.topicId ?? '',
     difficulty: meta.difficulty ?? 'ALL',
-    market: meta.market ?? 'TW',
     questionPicks: result.picks.length,
     exactRepeats,
     familyRepeats,
@@ -330,17 +326,17 @@ export async function recordSelectionTelemetryPg(sql: Sql, d: SelectionTelemetry
   try {
     await sql`
       INSERT INTO game.selection_telemetry_daily (
-        day_key, mode, topic_id, difficulty, market,
+        day_key, mode, topic_id, difficulty,
         selection_count, question_picks, exact_repeats, family_repeats,
         unseen_picks, recent_repeats, fallback_count, pool_exhaustion_count,
         familiarity_imbalance_bps_sum, latency_ms_sum
       ) VALUES (
-        ${d.dayKey}::date, ${d.mode}, ${d.topicId}, ${d.difficulty}, ${d.market},
+        ${d.dayKey}::date, ${d.mode}, ${d.topicId}, ${d.difficulty},
         1, ${d.questionPicks}, ${d.exactRepeats}, ${d.familyRepeats},
         ${d.unseenPicks}, ${d.recentRepeats}, ${d.fallbackOccurred ? 1 : 0}, ${d.poolExhausted ? 1 : 0},
         ${d.familiarityImbalanceBps}, ${d.latencyMs}
       )
-      ON CONFLICT (day_key, mode, topic_id, difficulty, market) DO UPDATE SET
+      ON CONFLICT (day_key, mode, topic_id, difficulty) DO UPDATE SET
         selection_count = game.selection_telemetry_daily.selection_count + 1,
         question_picks = game.selection_telemetry_daily.question_picks + ${d.questionPicks},
         exact_repeats = game.selection_telemetry_daily.exact_repeats + ${d.exactRepeats},

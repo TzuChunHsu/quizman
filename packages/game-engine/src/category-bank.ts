@@ -46,9 +46,6 @@ export interface CategoryBank {
   /** V5 optional acceptance & exclusion rules displayed to players (A03). */
   acceptanceRulesZhTW?: string;
   exclusionRulesZhTW?: string;
-  /** V5 market & language metadata (A03, H01). */
-  market?: 'TW' | 'HK' | 'MO' | 'GLOBAL';
-  language?: 'zh-TW' | 'zh-HK' | 'zh-MO' | 'en';
   difficulty: 'EASY' | 'NORMAL' | 'HARD';
   ageRating: 'ALL' | '12+' | '16+';
   coverAssetId: string | null;

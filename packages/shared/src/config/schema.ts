@@ -29,8 +29,9 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const semver = z.string().regex(/^\d+\.\d+\.\d+$/);
 
 export const GlobalSchema = z.strictObject({
-  locales: z.array(z.enum(['zh-TW', 'zh-HK', 'zh-MO'])).min(1),
-  regions: z.array(z.enum(['TW', 'HK', 'MO'])).min(1),
+  // One gameplay content identity; these fields are not storefront or player regions.
+  locales: z.array(z.enum(['zh-TW'])).length(1),
+  regions: z.array(z.enum(['TW'])).length(1),
   rewardTimezone: z.enum(['Asia/Taipei']),
   modeEnabled: z.strictObject({ CLASSIC: z.boolean(), TOPIC: z.boolean(), ROOM: z.boolean(), RANKED: z.boolean() }),
   answerModeAvailability: z.strictObject({

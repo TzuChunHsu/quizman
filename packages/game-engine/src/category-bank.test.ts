@@ -14,7 +14,13 @@ function bank(over: Partial<CategoryBank> = {}): CategoryBank {
     canonical: `項目${i}號`,
   }));
   answers[0] = { id: 'vegetables.0001', canonical: '番茄', synonyms: ['西紅柿'], aliases: ['Tomato'] };
-  answers[1] = { id: 'vegetables.0002', canonical: '馬鈴薯', synonyms: ['土豆', '洋芋'], variants: ['马铃薯'] };
+  answers[1] = {
+    id: 'vegetables.0002',
+    canonical: '馬鈴薯',
+    synonyms: ['土豆', '洋芋', '薯仔'],
+    aliases: ['Potato', 'じゃがいも'],
+    variants: ['马铃薯'],
+  };
   answers[2] = { id: 'vegetables.0003', canonical: '臺灣山蘇' };
   return {
     schemaVersion: 1,
@@ -55,6 +61,10 @@ describe('category judge', () => {
     });
     expect(judgeCategory(' tomato ', index, new Set())).toMatchObject({ answerId: 'vegetables.0001' });
     expect(judgeCategory('马铃薯', index, new Set())).toMatchObject({ answerId: 'vegetables.0002' });
+    for (const alias of ['薯仔', 'POTATO', 'じゃがいも']) {
+      expect(judgeCategory(alias, index, new Set())).toMatchObject({ answerId: 'vegetables.0002' });
+      expect(judgeCategory(alias, index, new Set(['vegetables.0002']))).toMatchObject({ kind: 'DUPLICATE' });
+    }
     expect(judgeCategory('台灣山蘇', index, new Set())).toMatchObject({ answerId: 'vegetables.0003' });
     expect(index.size).toBe(24);
   });

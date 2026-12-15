@@ -38,6 +38,20 @@ describe('matcher golden fixtures (plan §02.3, §19.3)', () => {
     expect(judgeText('台北10', taipei101).correct).toBe(false);
   });
 
+  it('accepts reviewed multilingual aliases without a separate question or locale', () => {
+    const key: TextAnswerKey = {
+      canonical: '東京',
+      aliases: ['东京', 'Tokyo', 'Tōkyō', 'とうきょう'],
+      negatives: ['大阪', 'Osaka'],
+      profileId: 'default-v1',
+    };
+    for (const answer of ['東京', '东京', 'TOKYO', 'Ｔｏｋｙｏ', 'Tōkyō', 'とうきょう']) {
+      expect(judgeText(answer, key).correct).toBe(true);
+    }
+    expect(judgeText('大阪', key).correct).toBe(false);
+    expect(judgeText('Tokyo Osaka', key).correct).toBe(false);
+  });
+
   it('numbers keep decimal point: 1.5 ≠ 15', () => {
     const k: TextAnswerKey = { canonical: '1.5', aliases: [], negatives: ['15'], profileId: 'default-v1' };
     expect(judgeText('1.5', k).correct).toBe(true);

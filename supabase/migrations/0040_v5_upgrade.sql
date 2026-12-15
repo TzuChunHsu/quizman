@@ -1,10 +1,8 @@
--- QuizMan V5 Upgrade Schema (forward-only, additive, compatible with 0026+ runtime fallbacks).
+-- QuizMan V5 development schema: shared Traditional Chinese content and existing shop ownership.
 -- Covers:
 --   Part A: Category Survival V2 community candidate answers, idempotent receipts, unique match/account tracking
---   Part B/C: Home Theme manifests, Cosmetic Collections, permanent vs club-access entitlements (in economy schema)
+--   Part B/C: Home Theme manifests (purchases and ownership use the existing economy tables)
 --   Part D: Stable numeric exposure IDs, segmented sparse long-term exposure bitmaps, daily selection telemetry
---   Part F: Long-term player knowledge aggregates (daily/monthly/lifetime)
---   Part H: Approved Traditional Chinese market & pool eligibility metadata (TW, HK, MO + ZH_COMMON)
 
 -- 1. Category Survival V2: Community Candidate Answer Storage (A07, A08, A09)
 CREATE TABLE IF NOT EXISTS game.cs_candidate_answers (
@@ -88,7 +86,6 @@ CREATE TABLE IF NOT EXISTS game.selection_telemetry_daily (
   mode text NOT NULL,
   topic_id text NOT NULL DEFAULT '',
   difficulty text NOT NULL DEFAULT 'ALL',
-  market text NOT NULL DEFAULT 'TW' CHECK (market IN ('TW', 'HK', 'MO')),
   selection_count integer NOT NULL DEFAULT 0,
   question_picks integer NOT NULL DEFAULT 0,
   exact_repeats integer NOT NULL DEFAULT 0,
@@ -100,23 +97,10 @@ CREATE TABLE IF NOT EXISTS game.selection_telemetry_daily (
   familiarity_imbalance_bps_sum bigint NOT NULL DEFAULT 0,
   latency_ms_sum bigint NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (day_key, mode, topic_id, difficulty, market)
+  PRIMARY KEY (day_key, mode, topic_id, difficulty)
 );
 
--- 4. Long-term low-cost player knowledge aggregates (radar chart, monthly report, annual recap)
-CREATE TABLE IF NOT EXISTS game.player_knowledge_aggregates (
-  user_id uuid NOT NULL,
-  grain text NOT NULL CHECK (grain IN ('DAILY', 'MONTHLY', 'LIFETIME')),
-  period_key text NOT NULL,
-  category_id text NOT NULL,
-  answered_count integer NOT NULL DEFAULT 0,
-  correct_count integer NOT NULL DEFAULT 0,
-  total_time_ms bigint NOT NULL DEFAULT 0,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, grain, period_key, category_id)
-);
-
--- 5. Home Themes & Cosmetic Collections in existing economy schema (Parts B & C)
+-- 4. Home Theme manifests (existing inventory, equipment, catalog and bundle ownership)
 CREATE TABLE IF NOT EXISTS economy.home_theme_manifests (
   theme_id text NOT NULL,
   version integer NOT NULL CHECK (version >= 1),
@@ -132,61 +116,6 @@ CREATE TABLE IF NOT EXISTS economy.home_theme_manifests (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (theme_id, version)
 );
-
-CREATE TABLE IF NOT EXISTS economy.cosmetic_collections (
-  collection_id text PRIMARY KEY,
-  name_zh_tw text NOT NULL,
-  name_en text NOT NULL,
-  rarity text NOT NULL CHECK (rarity IN ('COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'COLLECTOR')),
-  currency text NOT NULL CHECK (currency IN ('coins', 'gems')),
-  bundle_price integer NOT NULL CHECK (bundle_price >= 0),
-  owned_discount_policy text NOT NULL DEFAULT 'PROPORTIONAL'
-    CHECK (owned_discount_policy IN ('NONE', 'PROPORTIONAL', 'FIXED_CREDIT')),
-  available_from timestamptz,
-  available_until timestamptz,
-  publish_status text NOT NULL DEFAULT 'DRAFT' CHECK (publish_status IN ('DRAFT', 'PUBLISHED', 'RETIRED')),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS economy.cosmetic_collection_items (
-  collection_id text NOT NULL REFERENCES economy.cosmetic_collections(collection_id) ON DELETE CASCADE,
-  item_id text NOT NULL,
-  cosmetic_type text NOT NULL,
-  unit_price integer NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
-  sort_order smallint NOT NULL DEFAULT 0,
-  PRIMARY KEY (collection_id, item_id)
-);
-
--- Permanent vs Club-Access entitlement tracking (B02/C2: club expiry never revokes permanent purchases)
-CREATE TABLE IF NOT EXISTS economy.cosmetic_entitlements_v5 (
-  user_id uuid NOT NULL,
-  item_id text NOT NULL,
-  cosmetic_type text NOT NULL,
-  grant_kind text NOT NULL CHECK (grant_kind IN ('PERMANENT', 'CLUB_ACCESS')),
-  source_id text NOT NULL,
-  expires_at timestamptz,
-  granted_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, item_id, grant_kind)
-);
-
-CREATE INDEX IF NOT EXISTS idx_cosmetic_entitlements_v5_expiry
-  ON economy.cosmetic_entitlements_v5 (expires_at)
-  WHERE grant_kind = 'CLUB_ACCESS' AND expires_at IS NOT NULL;
-
--- 6. Approved Launch Markets: Question Market & Pool Eligibility (TW, HK, MO + ZH_COMMON)
-CREATE TABLE IF NOT EXISTS content.fact_family_markets (
-  fact_family_id text NOT NULL,
-  pool_id text NOT NULL CHECK (pool_id IN ('ZH_COMMON', 'TW_LOCAL', 'HK_LOCAL', 'MO_LOCAL')),
-  market text NOT NULL CHECK (market IN ('TW', 'HK', 'MO')),
-  locale text NOT NULL CHECK (locale IN ('zh-TW', 'zh-HK', 'zh-MO')),
-  regional_difficulty text CHECK (regional_difficulty IN ('EASY', 'NORMAL', 'HARD')),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (fact_family_id, pool_id, locale)
-);
-
-CREATE INDEX IF NOT EXISTS idx_fact_family_markets_pool_locale
-  ON content.fact_family_markets (pool_id, locale);
 
 -- Forced Row Level Security, least-privilege ka_api policies, and explicit grants
 ALTER TABLE game.cs_candidate_answers ENABLE ROW LEVEL SECURITY;
@@ -219,32 +148,7 @@ ALTER TABLE game.selection_telemetry_daily FORCE ROW LEVEL SECURITY;
 CREATE POLICY selection_telemetry_daily_api ON game.selection_telemetry_daily FOR ALL TO ka_api USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON game.selection_telemetry_daily TO ka_api;
 
-ALTER TABLE game.player_knowledge_aggregates ENABLE ROW LEVEL SECURITY;
-ALTER TABLE game.player_knowledge_aggregates FORCE ROW LEVEL SECURITY;
-CREATE POLICY player_knowledge_aggregates_api ON game.player_knowledge_aggregates FOR ALL TO ka_api USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE, DELETE ON game.player_knowledge_aggregates TO ka_api;
-
 ALTER TABLE economy.home_theme_manifests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE economy.home_theme_manifests FORCE ROW LEVEL SECURITY;
 CREATE POLICY home_theme_manifests_api ON economy.home_theme_manifests FOR ALL TO ka_api USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON economy.home_theme_manifests TO ka_api;
-
-ALTER TABLE economy.cosmetic_collections ENABLE ROW LEVEL SECURITY;
-ALTER TABLE economy.cosmetic_collections FORCE ROW LEVEL SECURITY;
-CREATE POLICY cosmetic_collections_api ON economy.cosmetic_collections FOR ALL TO ka_api USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE ON economy.cosmetic_collections TO ka_api;
-
-ALTER TABLE economy.cosmetic_collection_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE economy.cosmetic_collection_items FORCE ROW LEVEL SECURITY;
-CREATE POLICY cosmetic_collection_items_api ON economy.cosmetic_collection_items FOR ALL TO ka_api USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE, DELETE ON economy.cosmetic_collection_items TO ka_api;
-
-ALTER TABLE economy.cosmetic_entitlements_v5 ENABLE ROW LEVEL SECURITY;
-ALTER TABLE economy.cosmetic_entitlements_v5 FORCE ROW LEVEL SECURITY;
-CREATE POLICY cosmetic_entitlements_v5_api ON economy.cosmetic_entitlements_v5 FOR ALL TO ka_api USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE, DELETE ON economy.cosmetic_entitlements_v5 TO ka_api;
-
-ALTER TABLE content.fact_family_markets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE content.fact_family_markets FORCE ROW LEVEL SECURITY;
-CREATE POLICY fact_family_markets_api ON content.fact_family_markets FOR ALL TO ka_api USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE ON content.fact_family_markets TO ka_api;
