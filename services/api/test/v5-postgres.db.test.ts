@@ -245,24 +245,41 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const tok = await token(h, user);
       const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
         token: tok,
-        body: { mode, answerMode: 'MULTIPLE_CHOICE', ...(mode === 'TOPIC' ? { topicId: published.manifest.topics[0]!.topicId, difficulty: 'EASY' } : {}) },
+        body: {
+          mode,
+          answerMode: 'MULTIPLE_CHOICE',
+          ...(mode === 'TOPIC' ? { topicId: published.manifest.topics[0]!.topicId, difficulty: 'EASY' } : {}),
+        },
       });
       expect(q.status, JSON.stringify(q.body.error)).toBe(201);
-      const start = await call(h, 'POST', '/v1/solo/runs', { token: tok, body: { quoteId: q.body.data.quoteId }, idem: idemKey() });
+      const start = await call(h, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: idemKey(),
+      });
       expect(start.status, JSON.stringify(start.body.error)).toBe(201);
       const run = start.body.data.run;
-      const next = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, { token: tok, body: { expectedRevision: run.revision } });
+      const next = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+        token: tok,
+        body: { expectedRevision: run.revision },
+      });
       expect(next.status, JSON.stringify(next.body.error)).toBe(200);
-      const rows = await h.admin<{ fact_family_id: string }[]>`SELECT fact_family_id FROM game.question_exposures WHERE user_id = ${user}`;
+      const rows = await h.admin<
+        { fact_family_id: string }[]
+      >`SELECT fact_family_id FROM game.question_exposures WHERE user_id = ${user}`;
       expect(rows).toHaveLength(1);
       const families = rows.map((r) => r.fact_family_id);
-      expect((await loadLongTermSelectionInputs(h.api, cfg, [user], families)).longTermSeenFamilies).toEqual(new Set(families));
+      expect((await loadLongTermSelectionInputs(h.api, cfg, [user], families)).longTermSeenFamilies).toEqual(
+        new Set(families),
+      );
       // Simulate a pre-bitmap exposure row: maintenance must compact it before deleting it.
       await h.admin`DELETE FROM game.player_long_term_exposures WHERE user_id = ${user}`;
       await h.admin`UPDATE game.question_exposures SET exposed_at = now() - interval '400 days' WHERE user_id = ${user}`;
       await pruneEphemeral(h.api, h.clock.now());
       expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE user_id = ${user}`).toHaveLength(0);
-      expect((await loadLongTermSelectionInputs(h.api, cfg, [user], families)).longTermSeenFamilies).toEqual(new Set(families));
+      expect((await loadLongTermSelectionInputs(h.api, cfg, [user], families)).longTermSeenFamilies).toEqual(
+        new Set(families),
+      );
     }
   });
 
@@ -274,21 +291,41 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const users = [uid(), uid()];
       for (const u of users) await call(h, 'GET', '/v1/me', { token: await token(h, u) });
       const matchId = uid();
-      const plan = await signedCall(h, 'POST', '/internal/match-plans', {
-        matchId, kind, answerMode: 'MULTIPLE_CHOICE', userIds: users,
-        ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
-      }, SECRETS.serviceSigning);
+      const plan = await signedCall(
+        h,
+        'POST',
+        '/internal/match-plans',
+        {
+          matchId,
+          kind,
+          answerMode: 'MULTIPLE_CHOICE',
+          userIds: users,
+          ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
+        },
+        SECRETS.serviceSigning,
+      );
       expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
       const rows = await h.admin<{ user_id: string; fact_family_id: string; question_index: number }[]>`
         SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${matchId} ORDER BY question_index`;
       expect(rows.length).toBeGreaterThan(2);
       const req = {
-        matchId, kind, answerMode: 'MULTIPLE_CHOICE',
+        matchId,
+        kind,
+        answerMode: 'MULTIPLE_CHOICE',
         seasonId: kind === 'RANKED' ? season!.season_id : null,
-        rulesetHash: 'a'.repeat(64), status: 'ABORTED', questionCount: plan.body.data.questions.length,
+        rulesetHash: 'a'.repeat(64),
+        status: 'ABORTED',
+        questionCount: plan.body.data.questions.length,
         endedAt: new Date(h.clock.now()).toISOString(),
         exposedQuestions: { [users[0]!]: 1, [users[1]!]: 2 },
-        players: users.map((userId) => ({ userId, total: 0, correct: 0, answered: 0, validSubmissions: 0, abandoned: true })),
+        players: users.map((userId) => ({
+          userId,
+          total: 0,
+          correct: 0,
+          answered: 0,
+          validSubmissions: 0,
+          abandoned: true,
+        })),
       };
       const body = { ...req, summaryHash: await sha256(canonicalJson(req)) };
       const settled = await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning);
@@ -296,43 +333,82 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       for (const [i, user] of users.entries()) {
         const seen = rows.filter((r) => r.user_id === user && r.question_index < i + 1).map((r) => r.fact_family_id);
         const all = rows.filter((r) => r.user_id === user).map((r) => r.fact_family_id);
-        expect((await loadLongTermSelectionInputs(h.api, cfg, [user], all)).longTermSeenFamilies).toEqual(new Set(seen));
+        expect((await loadLongTermSelectionInputs(h.api, cfg, [user], all)).longTermSeenFamilies).toEqual(
+          new Set(seen),
+        );
       }
       expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE context_id = ${matchId}`).toHaveLength(3);
-      expect((await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning)).body.data.replayed).toBe(true);
+      expect(
+        (await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning)).body.data.replayed,
+      ).toBe(true);
     }
   });
 
   it('publishes approved home themes, uses the existing wallet and persists owned equipment', async () => {
-    const manifest = ManifestZ.parse(syntheticManifest({
-      releaseId: 'rel-v5-3', seq: 3, config: { ...TEST_CONFIG_LAYER, flags: { dynamicHomeThemes: true } },
-    }));
+    const manifest = ManifestZ.parse(
+      syntheticManifest({
+        releaseId: 'rel-v5-3',
+        seq: 3,
+        config: { ...TEST_CONFIG_LAYER, flags: { dynamicHomeThemes: true } },
+      }),
+    );
     const theme = { ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest), theme_id: 'test-home' };
     manifest.shopItems.push({
-      itemId: 'home-theme-test', type: 'home_theme', name: '測試主題', description: '', rarity: 'common',
-      currency: 'coins', price: 10, priceVersion: 1, assetId: 'test-home-v1', sort: 0, isDefault: false,
-      bundleItems: [], themeManifest: theme,
+      itemId: 'home-theme-test',
+      type: 'home_theme',
+      name: '測試主題',
+      description: '',
+      rarity: 'common',
+      currency: 'coins',
+      price: 10,
+      priceVersion: 1,
+      assetId: 'test-home-v1',
+      sort: 0,
+      isDefault: false,
+      bundleItems: [],
+      themeManifest: theme,
     });
-    await publish(h.api, { manifest, manifestHash: await manifestHash(manifest) }, {
-      poolGate: 'warn', activate: { expectedActive: 'rel-v5-2' }, actor: 'test', now: h.clock.now(),
-    });
+    await publish(
+      h.api,
+      { manifest, manifestHash: await manifestHash(manifest) },
+      {
+        poolGate: 'warn',
+        activate: { expectedActive: 'rel-v5-2' },
+        actor: 'test',
+        now: h.clock.now(),
+      },
+    );
     clearConfigCache();
     const user = uid();
     const tok = await token(h, user);
     await call(h, 'GET', '/v1/me', { token: tok });
-    await h.api.begin((tx) => credit(tx, user, 'coins', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }));
+    await h.api.begin((tx) =>
+      credit(tx, user, 'coins', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
+    );
     const themes = await call(h, 'GET', '/v1/catalog/themes');
-    expect(themes.body.data.themes.map((t: { themeId: string }) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark', 'test-home']);
+    expect(themes.body.data.themes.map((t: { themeId: string }) => t.themeId).sort()).toEqual([
+      'classic-light',
+      'minimal-dark',
+      'test-home',
+    ]);
     const catalog = await call(h, 'GET', '/v1/shop/catalog?type=home_theme', { token: tok });
     expect(catalog.body.data.items).toHaveLength(3);
-    const equip = () => call(h, 'POST', '/v1/me/equipment', { token: tok, body: { slot: 'home_theme', itemId: 'home-theme-test' } });
+    const equip = () =>
+      call(h, 'POST', '/v1/me/equipment', { token: tok, body: { slot: 'home_theme', itemId: 'home-theme-test' } });
     expect((await equip()).status).toBe(403);
     const quote = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'home-theme-test' } });
     expect(quote.status, JSON.stringify(quote.body.error)).toBe(201);
-    const bought = await call(h, 'POST', '/v1/shop/purchases', { token: tok, body: { quoteId: quote.body.data.quoteId }, idem: idemKey() });
+    const bought = await call(h, 'POST', '/v1/shop/purchases', {
+      token: tok,
+      body: { quoteId: quote.body.data.quoteId },
+      idem: idemKey(),
+    });
     expect(bought.status, JSON.stringify(bought.body.error)).toBe(200);
     expect((await equip()).status).toBe(200);
-    expect((await call(h, 'GET', '/v1/me/equipment', { token: tok })).body.data.home_theme).toEqual({ assetId: 'test-home-v1', name: '測試主題' });
+    expect((await call(h, 'GET', '/v1/me/equipment', { token: tok })).body.data.home_theme).toEqual({
+      assetId: 'test-home-v1',
+      name: '測試主題',
+    });
     expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(40);
   });
 

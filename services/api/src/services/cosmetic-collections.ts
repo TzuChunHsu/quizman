@@ -46,7 +46,12 @@ export function assertRetentionV5Enabled(cfg: GameConfig): void {
 }
 
 /** Only manifests present in the active signed shop release are public. */
-export async function loadPublishedHomeThemes(sql: import('@ka/db').Sql, releaseId: string, cfg: GameConfig, appVersion: string) {
+export async function loadPublishedHomeThemes(
+  sql: import('@ka/db').Sql,
+  releaseId: string,
+  cfg: GameConfig,
+  appVersion: string,
+) {
   const defaults = listHomeThemesForPlayer(cfg, appVersion);
   if (!defaults.enabled) return defaults;
   const rows = await sql<{ item_id: string; asset_id: string; name: string; manifest_json: unknown }[]>`
@@ -58,8 +63,16 @@ export async function loadPublishedHomeThemes(sql: import('@ka/db').Sql, release
   const themes = rows.flatMap((row) => {
     const parsed = ThemeManifestZ.safeParse(row.manifest_json);
     if (!parsed.success || !isThemeCompatible(parsed.data, appVersion)) return [];
-    return [{ themeId: parsed.data.theme_id, itemId: row.item_id, assetId: row.asset_id, nameZhTW: row.name,
-      publishStatus: 'PUBLISHED' as const, manifest: parsed.data }];
+    return [
+      {
+        themeId: parsed.data.theme_id,
+        itemId: row.item_id,
+        assetId: row.asset_id,
+        nameZhTW: row.name,
+        publishStatus: 'PUBLISHED' as const,
+        manifest: parsed.data,
+      },
+    ];
   });
   return { ...defaults, themes };
 }

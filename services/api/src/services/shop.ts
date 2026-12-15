@@ -72,7 +72,14 @@ function catalogItem(i: CatalogRow) {
   };
 }
 
-async function catalogRows(sql: Sql, releaseId: string, userId: string | null, now: number, page?: CatalogPageRequest, allowThemes = false) {
+async function catalogRows(
+  sql: Sql,
+  releaseId: string,
+  userId: string | null,
+  now: number,
+  page?: CatalogPageRequest,
+  allowThemes = false,
+) {
   const cursor = page?.cursor;
   return sql<CatalogRow[]>`
     SELECT i.item_id, i.item_type, i.name, i.description, i.rarity, i.currency, i.price,
@@ -168,7 +175,14 @@ export async function quote(
   const [i] = await sql<
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${releaseId} AND item_id = ${itemId}`;
-  if (!i || i.is_default || !available(i, now) || !i.price || !i.currency || (i.item_type === 'home_theme' && !cfg.flags.dynamicHomeThemes))
+  if (
+    !i ||
+    i.is_default ||
+    !available(i, now) ||
+    !i.price ||
+    !i.currency ||
+    (i.item_type === 'home_theme' && !cfg.flags.dynamicHomeThemes)
+  )
     throw new ApiError('NOT_FOUND', 'item not for sale');
   // guests buy with 柯基幣 only (guest policy rule 2); the quote binds the currency, so the purchase cannot switch
   if (guest && i.currency !== 'coins')
@@ -214,7 +228,8 @@ export async function purchase(
   const [i] = await tx<
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${activeReleaseId} AND item_id = ${q.item_id}`;
-  if (!i || !available(i, now) || (i.item_type === 'home_theme' && !allowThemes)) throw new ApiError('NOT_FOUND', 'item no longer for sale');
+  if (!i || !available(i, now) || (i.item_type === 'home_theme' && !allowThemes))
+    throw new ApiError('NOT_FOUND', 'item no longer for sale');
   const partial = allowPartialBundles && i.item_type === 'bundle';
   await tx`SELECT pg_advisory_xact_lock(hashtext('shop-purchase'), hashtext(${userId}))`;
   if (i.currency !== q.currency || i.price_version !== q.price_version || (partial && q.release_id !== activeReleaseId))

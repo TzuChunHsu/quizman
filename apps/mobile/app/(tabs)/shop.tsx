@@ -120,7 +120,9 @@ export default function ShopScreen() {
   });
   const firstPage = shop.data?.pages[0];
   const types = [...(firstPage?.types ?? [])].sort(byCategory);
-  const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter((i) => i.type !== 'home_theme' || (themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId)));
+  const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter(
+    (i) => i.type !== 'home_theme' || (themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId)),
+  );
   const open = !!firstPage?.purchasesEnabled;
 
   const quote = async (i: Shop['items'][number]) => {
@@ -305,13 +307,29 @@ export default function ShopScreen() {
             <View style={styles.tryOn}>
               {preview.type === 'home_theme' ? (
                 <View style={{ flex: 1, gap: space.sm }}>
-                  {themes.data?.themes.filter((t) => t.assetId === preview.assetId).map((t) => {
-                    const colors = homeThemePalette(t.manifest.fallback_theme_id, t.manifest.color_tokens);
-                    return <View key={t.themeId} style={{ padding: space.lg, backgroundColor: colors.floor, borderRadius: radius.md }}>
-                      <Text style={{ color: colors.ink, fontSize: font.title }}>QuizMan</Text>
-                      <View style={{ marginTop: space.md, padding: space.md, backgroundColor: colors.buzzer, borderRadius: radius.sm }}><Text style={{ color: colors.white }}>開始答題</Text></View>
-                    </View>;
-                  })}
+                  {themes.data?.themes
+                    .filter((t) => t.assetId === preview.assetId)
+                    .map((t) => {
+                      const colors = homeThemePalette(t.manifest.fallback_theme_id, t.manifest.color_tokens);
+                      return (
+                        <View
+                          key={t.themeId}
+                          style={{ padding: space.lg, backgroundColor: colors.floor, borderRadius: radius.md }}
+                        >
+                          <Text style={{ color: colors.ink, fontSize: font.title }}>QuizMan</Text>
+                          <View
+                            style={{
+                              marginTop: space.md,
+                              padding: space.md,
+                              backgroundColor: colors.buzzer,
+                              borderRadius: radius.sm,
+                            }}
+                          >
+                            <Text style={{ color: colors.white }}>開始答題</Text>
+                          </View>
+                        </View>
+                      );
+                    })}
                 </View>
               ) : preview.type === 'nameplate' ? (
                 <>

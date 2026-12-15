@@ -25,7 +25,16 @@ import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { HomePaletteContext, DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+import {
+  HomePaletteContext,
+  DISPLAY_FONT,
+  font,
+  lines,
+  usePalette,
+  makeThemedStyles,
+  radius,
+  space,
+} from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -39,9 +48,18 @@ const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
 export default function HomeScreen() {
   const equipment = useCosmeticEquipment();
   const catalog = useHomeThemes();
-  const theme = catalog.data?.enabled ? catalog.data.themes.find((t) => t.assetId && t.assetId === equipment.data?.home_theme?.assetId) : undefined;
-  const palette = useMemo(() => theme ? homeThemePalette(theme.manifest.fallback_theme_id, theme.manifest.color_tokens) : null, [theme]);
-  return <HomePaletteContext.Provider value={palette}><HomeContent /></HomePaletteContext.Provider>;
+  const theme = catalog.data?.enabled
+    ? catalog.data.themes.find((t) => t.assetId && t.assetId === equipment.data?.home_theme?.assetId)
+    : undefined;
+  const palette = useMemo(
+    () => (theme ? homeThemePalette(theme.manifest.fallback_theme_id, theme.manifest.color_tokens) : null),
+    [theme],
+  );
+  return (
+    <HomePaletteContext.Provider value={palette}>
+      <HomeContent />
+    </HomePaletteContext.Provider>
+  );
 }
 
 function HomeContent() {

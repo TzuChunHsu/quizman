@@ -9,7 +9,15 @@
 import { z } from 'zod';
 import type { Sql, TxSql } from '@ka/db';
 import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
-import { ApiError, canonicalJson, LAUNCH_HOME_THEMES, resolveConfig, sha256, ThemeManifestZ, type GameConfig } from '@ka/shared';
+import {
+  ApiError,
+  canonicalJson,
+  LAUNCH_HOME_THEMES,
+  resolveConfig,
+  sha256,
+  ThemeManifestZ,
+  type GameConfig,
+} from '@ka/shared';
 import { clearConfigCache } from './config-provider';
 
 const uuid = z.string().uuid();
@@ -484,12 +492,20 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
         errors.push(`shop ${s.itemId}: versioned theme manifest required`);
       if (theme && LAUNCH_HOME_THEMES.some((t) => t.channel === 'FREE_DEFAULT' && t.themeId === theme.theme_id))
         errors.push(`shop ${s.itemId}: reserved built-in theme`);
-      if (theme && (Object.keys(theme.asset_hashes).length || Object.keys(theme.asset_sizes).length ||
-        Object.values(theme.asset_references).some((v) => Array.isArray(v) ? v.length > 0 : v !== null) ||
-        Object.keys(theme.animation_references).length || Object.keys(theme.audio_references).length))
+      if (
+        theme &&
+        (Object.keys(theme.asset_hashes).length ||
+          Object.keys(theme.asset_sizes).length ||
+          Object.values(theme.asset_references).some((v) => (Array.isArray(v) ? v.length > 0 : v !== null)) ||
+          Object.keys(theme.animation_references).length ||
+          Object.keys(theme.audio_references).length)
+      )
         errors.push(`shop ${s.itemId}: only declarative color themes are supported by this client`);
     } else if (theme) errors.push(`shop ${s.itemId}: theme manifest requires home_theme type`);
-    if (s.type === 'bundle' && s.bundleItems.some((id) => m.shopItems.some((item) => item.itemId === id && item.type === 'home_theme')))
+    if (
+      s.type === 'bundle' &&
+      s.bundleItems.some((id) => m.shopItems.some((item) => item.itemId === id && item.type === 'home_theme'))
+    )
       errors.push(`shop ${s.itemId}: home themes must be purchased separately`);
   }
   for (const id of m.tutorialVariantIds) if (!variantInfo.has(id)) errors.push(`tutorial variant ${id} unknown`);
@@ -884,8 +900,11 @@ async function insertManifest(
         VALUES (${t.theme_id}, ${t.version}, ${t.schema_version}, ${t.min_app_version},
           ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${s.isDefault ? 'FREE_DEFAULT' : s.currency!.toUpperCase()},
           'PUBLISHED', ${tx.json(t)}, ${hash}, now()) ON CONFLICT (theme_id, version) DO NOTHING`;
-      const [stored] = await tx<{ manifest_sha256: string }[]>`SELECT manifest_sha256 FROM economy.home_theme_manifests WHERE theme_id = ${t.theme_id} AND version = ${t.version}`;
-      if (stored?.manifest_sha256 !== hash) throw new ApiError('CONFLICT', 'theme version already exists with different content');
+      const [stored] = await tx<
+        { manifest_sha256: string }[]
+      >`SELECT manifest_sha256 FROM economy.home_theme_manifests WHERE theme_id = ${t.theme_id} AND version = ${t.version}`;
+      if (stored?.manifest_sha256 !== hash)
+        throw new ApiError('CONFLICT', 'theme version already exists with different content');
     }
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items)
              VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},

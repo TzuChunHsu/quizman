@@ -29,7 +29,7 @@ export function makeThemedStyles<T>(build: (palette: Palette) => T) {
   return function useStyles() {
     const scheme = useColorScheme();
     const custom = useContext(HomePaletteContext);
-    return useMemo(() => custom ? build(custom) : scheme === 'dark' ? dark : light, [custom, scheme]);
+    return useMemo(() => (custom ? build(custom) : scheme === 'dark' ? dark : light), [custom, scheme]);
   };
 }
 

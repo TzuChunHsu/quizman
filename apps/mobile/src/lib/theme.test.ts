@@ -23,7 +23,15 @@ describe('2026Q4 palettes', () => {
 });
 
 it('renders validated lobby colors and rejects insufficient contrast', () => {
-  const tokens = { background: '#FAF8F2', surface: '#FFFFFF', surfaceAlt: '#EEEAE2', textPrimary: '#16181D', textSecondary: '#555B66', border: '#E3DFD6', accentFill: '#C8401F' };
+  const tokens = {
+    background: '#FAF8F2',
+    surface: '#FFFFFF',
+    surfaceAlt: '#EEEAE2',
+    textPrimary: '#16181D',
+    textSecondary: '#555B66',
+    border: '#E3DFD6',
+    accentFill: '#C8401F',
+  };
   expect(homeThemePalette('classic-light', tokens).floor).toBe('#FAF8F2');
   expect(homeThemePalette('classic-light', { ...tokens, textPrimary: '#FFFFFF' }).floor).toBe('#F6F4EF');
 });

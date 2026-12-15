@@ -238,7 +238,12 @@ export default function Room() {
               <View style={styles.chips}>
                 <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
                 {cs.categories.map((c) => (
-                  <Chip key={c.id} label={c.nameZhTW} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
+                  <Chip
+                    key={c.id}
+                    label={c.nameZhTW}
+                    selected={categoryId === c.id}
+                    onPress={() => setCategoryId(c.id)}
+                  />
                 ))}
               </View>
               {cs.categories.length === 0 ? (

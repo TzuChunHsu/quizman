@@ -144,8 +144,17 @@ export const CONTRAST_PAIRS: Array<[keyof Palette, keyof Palette]> = [
 /** Keep the existing lobby layout and semantic colors; unsafe tokens fall back to the built-in palette. */
 export function homeThemePalette(fallback: string, tokens: Record<string, string>): Palette {
   const base = pickPalette(fallback === 'minimal-dark' ? 'dark' : 'light');
-  const next: Palette = { ...base };
-  const mapping = { floor: 'background', plaster: 'surface', wainscot: 'surfaceAlt', ink: 'textPrimary', inkSoft: 'textSecondary', navy: 'textPrimary', line: 'border', buzzer: 'accentFill' } as const;
+  const next = { ...base };
+  const mapping = {
+    floor: 'background',
+    plaster: 'surface',
+    wainscot: 'surfaceAlt',
+    ink: 'textPrimary',
+    inkSoft: 'textSecondary',
+    navy: 'textPrimary',
+    line: 'border',
+    buzzer: 'accentFill',
+  } as const;
   for (const [key, token] of Object.entries(mapping)) {
     const value = tokens[token];
     if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return base;

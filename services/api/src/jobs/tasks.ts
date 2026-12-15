@@ -148,8 +148,11 @@ export async function pruneExposures(
     const ids = users.map((u) => u.user_id);
     removed += await inBatches(
       (n) =>
-        pruneExposureBatch(sql, opts.config ?? null, async (tx) =>
-          tx<FactExposureRow[]>`
+        pruneExposureBatch(
+          sql,
+          opts.config ?? null,
+          async (tx) =>
+            tx<FactExposureRow[]>`
           DELETE FROM game.question_exposures d WHERE d.ctid = ANY(ARRAY(
             SELECT e.ctid
             FROM unnest(${ids}::uuid[]) AS u(user_id)
@@ -219,13 +222,17 @@ export async function pruneEphemeral(sql: Sql, now: number) {
     throw error;
   });
   const exposureCutoff = new Date(now - Math.min(policy.exposureMaxDays, EXPOSURE_FALLBACK_RETENTION_DAYS) * DAY);
-  let exposures = await inBatches(
-    (n) =>
-      pruneExposureBatch(sql, active?.config ?? null, async (tx) =>
-        tx<FactExposureRow[]>`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
+  let exposures = await inBatches((n) =>
+    pruneExposureBatch(
+      sql,
+      active?.config ?? null,
+      async (tx) =>
+        tx<
+          FactExposureRow[]
+        >`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
           SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))
           RETURNING user_id, fact_family_id`,
-      ),
+    ),
   );
   if (migrated) exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
   // Typed text that a hold or an open report names is evidence and stays until the case closes (issue #15). The

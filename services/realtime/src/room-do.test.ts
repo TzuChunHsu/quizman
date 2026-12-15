@@ -352,7 +352,10 @@ describe('friend room shared entry', () => {
 
 describe('Category Survival room', () => {
   const T0 = 1_800_000_000_000;
-  const csCfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, categorySurvival: true, csCustomCategories: true, csConsensus: true } };
+  const csCfg = {
+    ...DEFAULT_CONFIG,
+    flags: { ...DEFAULT_CONFIG.flags, categorySurvival: true, csCustomCategories: true, csConsensus: true },
+  };
   const names = ['蘋果', '香蕉', '芒果', '鳳梨', '西瓜', '葡萄', '草莓', '橘子'];
   const bank = {
     schemaVersion: 1,
@@ -397,7 +400,14 @@ describe('Category Survival room', () => {
         speedEnabled: false,
         pressureTrial: false,
         mode: 'CATEGORY_SURVIVAL',
-        survival: { categoryId: mode === 'CUSTOM_CATEGORY' ? 'custom' : 'random', outcome: 'LAST_SURVIVOR', turnSeconds: 15, allowSpectators: true, validationMode: mode, ...(mode === 'CUSTOM_CATEGORY' ? { customCategory: { title: '自訂水果' } } : {}) },
+        survival: {
+          categoryId: mode === 'CUSTOM_CATEGORY' ? 'custom' : 'random',
+          outcome: 'LAST_SURVIVOR',
+          turnSeconds: 15,
+          allowSpectators: true,
+          validationMode: mode,
+          ...(mode === 'CUSTOM_CATEGORY' ? { customCategory: { title: '自訂水果' } } : {}),
+        },
       },
       releaseId: 'cs-config',
       configHash: 'hash',
