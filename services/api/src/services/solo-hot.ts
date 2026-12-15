@@ -270,6 +270,7 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   assertNotMaintenance((await applyActivePointer(sql, now, h.active)).config);
   if (h.variant) rememberRow(h.variant);
   const cfg = await hotReleaseConfig(sql, h);
+  if (cfg.flags.longTermExposure) return null; // the locked path commits the question and bitmap together
   const run = runOf(h, snapshot);
   const plan = h.plan;
   if (run.state !== 'NEXT_READY' && run.state !== 'REVEAL') return null;

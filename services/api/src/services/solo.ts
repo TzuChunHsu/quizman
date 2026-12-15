@@ -33,7 +33,7 @@ import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner }
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
-import { recordRevealExposuresPg, resolveOrCreateExposureIdsPg } from './exposure-v2';
+import { recordFactExposuresTx } from './exposure-v2';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
 import { snapshotOf } from './run-snapshots';
@@ -832,9 +832,7 @@ function storedSettlement(run: RunRow) {
 }
 
 export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
-  let revealExposure: { cfg: Awaited<ReturnType<typeof releaseConfig>>; userId: string; factFamilyId: string } | null =
-    null;
-  const res = await sql.begin(async (tx) => {
+  return sql.begin(async (tx) => {
     let run = await lockRun(tx, runId, userId);
     const cfg = await releaseConfig(tx, run.release_id);
     const rec = await reconcile(tx, cfg, run, ctx.now);
@@ -893,25 +891,12 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
       FROM opened o
       ON CONFLICT DO NOTHING`;
     run = await saveRun(tx, run, { state: 'QUESTION_OPEN' }, ctx.now);
-    if (cfg.flags.longTermExposure) {
-      revealExposure = { cfg, userId: run.user_id, factFamilyId: p.fact_family_id };
-    }
+    await recordFactExposuresTx(tx, cfg, [{ user_id: run.user_id, fact_family_id: p.fact_family_id }]);
     return {
       run: runDto(cfg, run),
       question: await publicQuestion(tx, cfg, { ...p, opened_at: opened, deadline_at: deadline }, ctx.media, ctx.now),
     };
   });
-  if (revealExposure !== null) {
-    const rev = revealExposure as {
-      cfg: Awaited<ReturnType<typeof releaseConfig>>;
-      userId: string;
-      factFamilyId: string;
-    };
-    const expIds = await resolveOrCreateExposureIdsPg(sql, [rev.factFamilyId]);
-    const eid = expIds.get(rev.factFamilyId);
-    if (eid !== undefined) await recordRevealExposuresPg(sql, rev.cfg, rev.userId, [eid]);
-  }
-  return res;
 }
 
 export async function submitAnswer(sql: Sql, ctx: SoloCtx, userId: string, runId: string, sub: AnswerSubmission) {

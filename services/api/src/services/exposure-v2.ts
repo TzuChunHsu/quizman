@@ -9,7 +9,7 @@
  * - V5 features require the current development schema before activation; missing tables are deployment errors.
  * - Telemetry writes ONLY daily aggregated counters (`selection_telemetry_daily`), zero per-selection permanent rows.
  */
-import type { AnySql, Sql } from '@ka/db';
+import type { AnySql, Sql, TxSql } from '@ka/db';
 import {
   encodeExposureIds,
   hasExposureId,
@@ -33,6 +33,16 @@ export async function recordRevealExposures(
   userId: string,
   revealedExposureIds: readonly number[],
   store: LongTermExposureStore,
+): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
+  return sql.begin((tx) => mergeRevealExposuresTx(tx, cfg, userId, revealedExposureIds));
+}
+
+/** Used by callers that already own a transaction: the exposure and game update commit together. */
+export async function mergeRevealExposuresTx(
+  q: TxSql,
+  cfg: GameConfig,
+  userId: string,
+  revealedExposureIds: readonly number[],
 ): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
   if (!cfg.flags.longTermExposure || !revealedExposureIds.length) {
     return { updatedSegments: 0, skippedByFlag: !cfg.flags.longTermExposure };
@@ -63,10 +73,10 @@ export async function recordRevealExposures(
  * Retired IDs are never reused because `exposure_id` is `GENERATED ALWAYS AS IDENTITY` and `fact_family_id` is unique.
  */
 export async function resolveOrCreateExposureIdsPg(
-  sql: Sql,
+  sql: AnySql,
   factFamilyIds: readonly string[],
 ): Promise<Map<string, number>> {
-  const unique = [...new Set(factFamilyIds.filter((x) => x.length > 0))];
+  const unique = [...new Set(factFamilyIds.filter((x) => x.length > 0))].sort();
   const out = new Map<string, number>();
   if (!unique.length) return out;
   await sql`
@@ -178,54 +188,74 @@ export async function recordRevealExposuresPg(
   const segIds = [...incoming.keys()].sort((a, b) => a - b);
   if (!segIds.length) return { updatedSegments: 0, skippedByFlag: false };
 
-  return await sql.begin(async (tx) => {
-    const q = tx as unknown as Sql;
-    let updatedSegments = 0;
+  let updatedSegments = 0;
 
-    for (const segId of segIds) {
-      const inc = incoming.get(segId)!;
-      // Fast path: insert if absent. If another transaction inserted concurrently, DO NOTHING and lock below.
-      const inserted = await q<{ segment_id: number }[]>`
-        INSERT INTO game.player_long_term_exposures (user_id, segment_id, encoding, payload, bit_count, version)
-        VALUES (${userId}::uuid, ${segId}, ${inc.encoding}, ${Buffer.from(inc.payload)}, ${inc.bitCount}, 1)
-        ON CONFLICT (user_id, segment_id) DO NOTHING
-        RETURNING segment_id
-      `;
-      if (inserted.length > 0) {
-        updatedSegments++;
-        continue;
-      }
-
-      // Row exists: acquire FOR UPDATE lock, merge losslessly, and write only if bitCount grew.
-      const [locked] = await q<{ encoding: number; payload: Buffer; bit_count: number }[]>`
-        SELECT encoding, payload, bit_count
-        FROM game.player_long_term_exposures
-        WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
-        FOR UPDATE
-      `;
-      if (!locked) continue;
-      const prev: EncodedSegment = {
-        segmentId: segId,
-        encoding: locked.encoding as SegmentEncoding,
-        payload: new Uint8Array(locked.payload.buffer, locked.payload.byteOffset, locked.payload.byteLength),
-        bitCount: locked.bit_count,
-      };
-      const merged = mergeEncodedSegments(prev, inc);
-      if (merged.bitCount !== prev.bitCount || merged.encoding !== prev.encoding) {
-        await q`
-          UPDATE game.player_long_term_exposures
-          SET encoding = ${merged.encoding},
-              payload = ${Buffer.from(merged.payload)},
-              bit_count = ${merged.bitCount},
-              version = version + 1,
-              updated_at = now()
-          WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
-        `;
-        updatedSegments++;
-      }
+  for (const segId of segIds) {
+    const inc = incoming.get(segId)!;
+    // Fast path: insert if absent. If another transaction inserted concurrently, DO NOTHING and lock below.
+    const inserted = await q<{ segment_id: number }[]>`
+      INSERT INTO game.player_long_term_exposures (user_id, segment_id, encoding, payload, bit_count, version)
+      VALUES (${userId}::uuid, ${segId}, ${inc.encoding}, ${Buffer.from(inc.payload)}, ${inc.bitCount}, 1)
+      ON CONFLICT (user_id, segment_id) DO NOTHING
+      RETURNING segment_id
+    `;
+    if (inserted.length > 0) {
+      updatedSegments++;
+      continue;
     }
-    return { updatedSegments, skippedByFlag: false };
-  });
+
+    // Row exists: acquire FOR UPDATE lock, merge losslessly, and write only if bitCount grew.
+    const [locked] = await q<{ encoding: number; payload: Buffer; bit_count: number }[]>`
+      SELECT encoding, payload, bit_count
+      FROM game.player_long_term_exposures
+      WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
+      FOR UPDATE
+    `;
+    if (!locked) continue;
+    const prev: EncodedSegment = {
+      segmentId: segId,
+      encoding: locked.encoding as SegmentEncoding,
+      payload: new Uint8Array(locked.payload.buffer, locked.payload.byteOffset, locked.payload.byteLength),
+      bitCount: locked.bit_count,
+    };
+    const merged = mergeEncodedSegments(prev, inc);
+    if (merged.bitCount !== prev.bitCount || merged.encoding !== prev.encoding) {
+      await q`
+        UPDATE game.player_long_term_exposures
+        SET encoding = ${merged.encoding},
+            payload = ${Buffer.from(merged.payload)},
+            bit_count = ${merged.bitCount},
+            version = version + 1,
+            updated_at = now()
+        WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
+      `;
+      updatedSegments++;
+    }
+  }
+  return { updatedSegments, skippedByFlag: false };
+}
+
+export interface FactExposureRow {
+  user_id: string;
+  fact_family_id: string;
+}
+
+/** Store stable IDs and merge each player's bitmaps in a consistent lock order. */
+export async function recordFactExposuresTx(tx: TxSql, cfg: GameConfig, rows: readonly FactExposureRow[]) {
+  if (!cfg.flags.longTermExposure || !rows.length) return;
+  const ids = await resolveOrCreateExposureIdsPg(
+    tx,
+    rows.map((row) => row.fact_family_id),
+  );
+  const players = new Map<string, number[]>();
+  for (const row of rows) {
+    const id = ids.get(row.fact_family_id);
+    if (id === undefined) throw new Error('exposure identity missing');
+    const current = players.get(row.user_id) ?? [];
+    current.push(id);
+    players.set(row.user_id, current);
+  }
+  for (const user of [...players.keys()].sort()) await mergeRevealExposuresTx(tx, cfg, user, players.get(user)!);
 }
 
 export interface SelectionTelemetryDelta {

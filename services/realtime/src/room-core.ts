@@ -156,6 +156,8 @@ export interface RoomState {
   plan: MatchPlan | null;
   rules: PvpScoringRules | null;
   qIndex: number;
+  /** Number of questions actually opened while each player remained in the match. */
+  exposedQuestions?: Record<string, number>;
   qOpenedAt: number;
   qDeadline: number;
   /** question index whose deadline the pressure trial already shortened (once per question) */
@@ -678,6 +680,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   const s = structuredClone(s0);
   if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
   s.plan = plan;
+  if (cfg.flags.longTermExposure) s.exposedQuestions = {};
   s.rules = effectiveRules(cfg, s);
   if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';
@@ -740,6 +743,11 @@ function openQuestion(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   delete s.pendingLocks;
   delete s.lockFlushAt;
   s.qOpenedAt = now;
+  if (s.exposedQuestions) {
+    for (const player of Object.values(s.players)) {
+      if (!player.left) s.exposedQuestions[player.userId] = s.qIndex + 1;
+    }
+  }
   s.qDeadline = now + s.rules!.answerTimeMs;
   s.phaseEndsAt = s.qDeadline;
   out.push({
@@ -1189,6 +1197,7 @@ export function settlementPayload(s: RoomState) {
     seasonId: s.kind === 'RANKED' ? s.seasonId : null,
     status: s.endStatus!,
     questionCount: s.plan?.questions.length ?? 0,
+    ...(s.exposedQuestions ? { exposedQuestions: s.exposedQuestions } : {}),
     endedAt: new Date(s.endedAt ?? 0).toISOString(),
     players: Object.values(s.players)
       .filter((p) => p.answered > 0 || !p.left || s.kind === 'RANKED')

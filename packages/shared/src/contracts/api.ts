@@ -173,7 +173,9 @@ export const CreateSurvivalRoomReqZ = z.strictObject({
   maxPlayers: z.number().int().min(2).max(12),
   allowSpectators: z.boolean().optional(),
   validationMode: z.enum(['SYSTEM_STRICT', 'SYSTEM_CONSENSUS', 'CUSTOM_CATEGORY']).optional(),
-  customCategory: z.strictObject({ title: z.string().trim().min(1).max(48), rules: z.string().trim().max(200).optional() }).optional(),
+  customCategory: z
+    .strictObject({ title: z.string().trim().min(1).max(48), rules: z.string().trim().max(200).optional() })
+    .optional(),
 });
 /** Old clients send the quiz shape without `mode`; it still parses as a quiz room. */
 export const CreateRoomReqZ = z.union([CreateSurvivalRoomReqZ, CreateQuizRoomReqZ]);
@@ -200,6 +202,7 @@ export const SettlementReqZ = z.strictObject({
   rulesetHash: z.string().length(64),
   status: z.enum(['COMPLETED', 'ABORTED', 'NO_CONTEST']),
   questionCount: z.number().int().min(1).max(30),
+  exposedQuestions: z.record(uuid, z.number().int().min(0).max(30)).optional(),
   endedAt: z.string(),
   players: z.array(SettlementPlayerZ).min(1).max(12),
   summaryHash: z.string().length(64),

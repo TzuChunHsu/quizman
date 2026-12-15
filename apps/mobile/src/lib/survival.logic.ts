@@ -324,7 +324,12 @@ export function survivalRoomRequest(input: {
 
 /** Rules card in the lobby of a survival room, from the room's own settings. */
 export function survivalLobbyLines(
-  s: { categoryId: string; outcome: CsOutcome; turnSeconds: number; customCategory?: { title: string; rules?: string } },
+  s: {
+    categoryId: string;
+    outcome: CsOutcome;
+    turnSeconds: number;
+    customCategory?: { title: string; rules?: string };
+  },
   categories: readonly Pick<CsCategory, 'id' | 'nameZhTW'>[],
 ): string[] {
   const cat =

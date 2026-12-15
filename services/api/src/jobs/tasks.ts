@@ -2,9 +2,9 @@
  * Scheduled maintenance (Worker cron, plan §06 jobs, T02B-07, T05-06, T10-05). Every task is idempotent and bounded,
  * so overlapping or repeated cron invocations are safe. Consumer of config.rating (season length, soft reset) and config.ops.
  */
-import type { Sql } from '@ka/db';
+import type { Sql, TxSql } from '@ka/db';
 import { softReset } from '@ka/game-engine';
-import { dayKey } from '@ka/shared';
+import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
@@ -12,6 +12,7 @@ import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analy
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
+import { recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { supportRequestsPresent } from '../services/schema-caps';
 import {
   activeRetention,
@@ -85,6 +86,19 @@ async function inBatches(batch: (limit: number) => Promise<number>, maxBatches =
   return total;
 }
 
+/** Delete bounded raw exposure batches only after their long-term history is persisted in the same transaction. */
+async function pruneExposureBatch(
+  sql: Sql,
+  cfg: GameConfig | null,
+  remove: (tx: TxSql) => Promise<FactExposureRow[]>,
+): Promise<number> {
+  return sql.begin(async (tx) => {
+    const rows = await remove(tx);
+    if (cfg?.flags.longTermExposure) await recordFactExposuresTx(tx, cfg, rows);
+    return rows.length;
+  });
+}
+
 async function tableExists(sql: Sql, name: string) {
   const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
   return !!row?.ok;
@@ -101,7 +115,7 @@ async function tableExists(sql: Sql, name: string) {
 export async function pruneExposures(
   sql: Sql,
   now: number,
-  opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number } = {},
+  opts: { pageUsers?: number; maxPages?: number; budgetMs?: number; clock?: () => number; config?: GameConfig } = {},
 ) {
   const keepGlobal = EXPOSURE_KEEP_GLOBAL;
   const keepTopic = EXPOSURE_KEEP_TOPIC;
@@ -133,9 +147,9 @@ export async function pruneExposures(
     }
     const ids = users.map((u) => u.user_id);
     removed += await inBatches(
-      async (n) =>
-        (
-          await sql`
+      (n) =>
+        pruneExposureBatch(sql, opts.config ?? null, async (tx) =>
+          tx<FactExposureRow[]>`
           DELETE FROM game.question_exposures d WHERE d.ctid = ANY(ARRAY(
             SELECT e.ctid
             FROM unnest(${ids}::uuid[]) AS u(user_id)
@@ -148,8 +162,8 @@ export async function pruneExposures(
               WHERE y.user_id = e.user_id AND y.topic_id = e.topic_id AND y.answer_mode = e.answer_mode
                 AND y.difficulty = e.difficulty
               ORDER BY y.exposed_at DESC OFFSET ${keepTopic - 1} LIMIT 1)
-            LIMIT ${n}))`
-        ).count,
+            LIMIT ${n})) RETURNING user_id, fact_family_id`,
+        ),
       // a page whose backlog is larger than this finishes on a later visit
       PRUNE_MAX_BATCHES,
     );
@@ -200,15 +214,20 @@ export async function pruneEphemeral(sql: Sql, now: number) {
   // the age rule always runs (90 days; Retention V3: a hard 30 days); with 0028 the selection-aware walk also removes
   // rows selection can never read. A player back after a long break may therefore see a question again.
   const policy = await activeRetention(sql, now);
+  const active = await loadActiveConfig(sql, now).catch((error: unknown) => {
+    if (error instanceof ApiError && error.code === 'TEMPORARY_UNAVAILABLE') return null;
+    throw error;
+  });
   const exposureCutoff = new Date(now - Math.min(policy.exposureMaxDays, EXPOSURE_FALLBACK_RETENTION_DAYS) * DAY);
   let exposures = await inBatches(
-    async (n) =>
-      (
-        await sql`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
-          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))`
-      ).count,
+    (n) =>
+      pruneExposureBatch(sql, active?.config ?? null, async (tx) =>
+        tx<FactExposureRow[]>`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
+          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))
+          RETURNING user_id, fact_family_id`,
+      ),
   );
-  if (migrated) exposures += (await pruneExposures(sql, now)).removed;
+  if (migrated) exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
   // Typed text that a hold or an open report names is evidence and stays until the case closes (issue #15). The
   // holds table exists from migration 0030; before it only reports can protect a run.
   const [caps] = await sql<{ holds: boolean; support: boolean }[]>`

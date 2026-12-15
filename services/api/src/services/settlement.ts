@@ -16,6 +16,7 @@ import { minimizationV2Available } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 import { newId } from '../lib/ids';
 import { recordStats } from './stats';
+import { recordFactExposuresTx, type FactExposureRow } from './exposure-v2';
 
 export async function activeSeason(
   sql: Sql | TxSql,
@@ -62,6 +63,19 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
     const v31 = await minimizationV2Available(tx);
     const cfg = await releaseConfig(tx, matchReleaseId);
     const endedAt = Date.parse(req.endedAt);
+    if (cfg.flags.longTermExposure && req.exposedQuestions) {
+      const rows = await tx<(FactExposureRow & { question_index: number })[]>`
+        SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${req.matchId}
+      `;
+      const counts = req.exposedQuestions;
+      const revealed = rows.filter((row) => row.question_index < (counts[row.user_id] ?? 0));
+      await recordFactExposuresTx(tx, cfg, revealed);
+      // Plan-time reservations are not permanent exposure records for unopened questions.
+      for (const userId of new Set(rows.map((row) => row.user_id))) {
+        await tx`DELETE FROM game.question_exposures WHERE context_id = ${req.matchId} AND user_id = ${userId}
+          AND question_index >= ${counts[userId] ?? 0}`;
+      }
+    }
     await tx`
       INSERT INTO game.matches (match_id, kind, answer_mode, season_id, ruleset_hash, status, question_count, ended_at, summary_hash)
       VALUES (${req.matchId}, ${req.kind}, ${req.answerMode}, ${req.seasonId}, ${req.rulesetHash}, ${req.status}, ${req.questionCount}, ${new Date(endedAt)}, ${req.summaryHash})`;

@@ -232,20 +232,20 @@ export default function Room() {
             />
           ) : (
             <>
-          <Body muted small>
-            大家輪流說出屬於這個分類的東西，說過的不能重複，時間到或放棄就出局。
-          </Body>
-          <View style={styles.chips}>
-            <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
-            {cs.categories.map((c) => (
-              <Chip key={c.id} label={c.nameZhTW} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
-            ))}
-          </View>
-          {cs.categories.length === 0 ? (
-            <Body muted small>
-              目前還沒有開放的分類，請稍後再試。
-            </Body>
-          ) : null}
+              <Body muted small>
+                大家輪流說出屬於這個分類的東西，說過的不能重複，時間到或放棄就出局。
+              </Body>
+              <View style={styles.chips}>
+                <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
+                {cs.categories.map((c) => (
+                  <Chip key={c.id} label={c.nameZhTW} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
+                ))}
+              </View>
+              {cs.categories.length === 0 ? (
+                <Body muted small>
+                  目前還沒有開放的分類，請稍後再試。
+                </Body>
+              ) : null}
             </>
           )}
         </>

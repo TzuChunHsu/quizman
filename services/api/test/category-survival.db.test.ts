@@ -126,7 +126,10 @@ describe('category survival API (flag on, nothing published)', () => {
     await publishSynthetic(h, {
       releaseId,
       seq: 1,
-      config: { ...TEST_CONFIG_LAYER, flags: { categorySurvival: true, csCustomCategories: true, csConsensus: true } } as never,
+      config: {
+        ...TEST_CONFIG_LAYER,
+        flags: { categorySurvival: true, csCustomCategories: true, csConsensus: true },
+      } as never,
     });
   });
   afterAll(async () => h?.close());
