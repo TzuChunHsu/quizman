@@ -110,10 +110,7 @@ export function isContentSafeAnswer(raw: string): boolean {
  * - `zh`: extracts first and last CJK Unified Ideograph character (ignoring punctuation/whitespace).
  * - `en`: extracts first and last ASCII letter A-Z (case-folded to lowercase, ignoring punctuation/whitespace).
  */
-export function extractWordChainEdges(
-  raw: string,
-  lang: 'zh' | 'en',
-): { head: string; tail: string } | null {
+export function extractWordChainEdges(raw: string, lang: 'zh' | 'en'): { head: string; tail: string } | null {
   const norm = raw.normalize('NFKC').trim();
   if (lang === 'zh') {
     const chars = [...norm].filter((ch) => /[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch));

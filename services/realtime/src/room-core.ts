@@ -1167,7 +1167,13 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'TURN') times.push(s.cs.turnDeadline);
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'VOTING' && s.cs.activeVote) times.push(s.cs.activeVote.deadline);
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'TOPIC_VOTE' && s.cs.topicVote) times.push(s.cs.topicVote.deadline);
-  if (s.phase === 'SURVIVAL' && s.cs && s.cs.matchDeadline > 0 && s.cs.phase !== 'SETTLED' && s.cs.phase !== 'CANCELLED') {
+  if (
+    s.phase === 'SURVIVAL' &&
+    s.cs &&
+    s.cs.matchDeadline > 0 &&
+    s.cs.phase !== 'SETTLED' &&
+    s.cs.phase !== 'CANCELLED'
+  ) {
     times.push(s.cs.matchDeadline);
   }
   if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined) times.push(s.lockFlushAt);
@@ -1280,8 +1286,10 @@ export function survivalLoaded(
           settings.subMode === 'COOP' && cfg.flags.csCoopMode
             ? (settings.coopTarget ?? cfg.survival.coopTargetOptions[0])
             : undefined,
-        wordChainLang: settings.subMode === 'WORD_CHAIN' && cfg.flags.csWordChainMode ? settings.wordChainLang : undefined,
-        speedTurnSeconds: settings.subMode === 'SPEED' ? (settings.speedTurnSeconds ?? cfg.survival.speedTurnSeconds) : undefined,
+        wordChainLang:
+          settings.subMode === 'WORD_CHAIN' && cfg.flags.csWordChainMode ? settings.wordChainLang : undefined,
+        speedTurnSeconds:
+          settings.subMode === 'SPEED' ? (settings.speedTurnSeconds ?? cfg.survival.speedTurnSeconds) : undefined,
       }),
       active.map((p) => p.userId),
       index,
@@ -1379,7 +1387,13 @@ export function survivalVote(
 }
 
 /** Cast a room topic vote before Category Survival starts (A11). */
-export function survivalTopicVote(cfg: GameConfig, s0: RoomState, userId: string, categoryId: string, now: number): Step {
+export function survivalTopicVote(
+  cfg: GameConfig,
+  s0: RoomState,
+  userId: string,
+  categoryId: string,
+  now: number,
+): Step {
   if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
   if (!s0.players[userId] || s0.players[userId]!.left) throw new RoomError('FORBIDDEN', 'not a player');
   const r = castCsTopicVote(s0.cs, userId, categoryId);

@@ -352,17 +352,28 @@ export function applyCsDelta(
     acceptedCount: number;
     wordChainNextEdge?: string | null;
     finalDuel: boolean;
+    players?: CsView['players'];
+    activeVote?: CsView['activeVote'];
     events: CsEventView[];
   },
 ): { view: CsView; needsResync: boolean } {
   const prevRev = prev.rev ?? 0;
+  // Ignore duplicate or stale out-of-order revisions without rolling back state or duplicating answers
+  if (prevRev > 0 && delta.rev <= prevRev) {
+    return { view: prev, needsResync: false };
+  }
   if (prevRev > 0 && delta.rev > prevRev + 1) {
     return { view: prev, needsResync: true };
   }
   const accepted = [...prev.accepted];
+  const existingKeys = new Set(accepted.map((a) => `${a.playerId}:${a.canonical}:${a.tookMs}`));
   for (const ev of delta.events) {
     if (ev.type === 'accepted') {
-      accepted.push({ playerId: ev.playerId, canonical: ev.canonical, tookMs: ev.tookMs });
+      const k = `${ev.playerId}:${ev.canonical}:${ev.tookMs}`;
+      if (!existingKeys.has(k)) {
+        existingKeys.add(k);
+        accepted.push({ playerId: ev.playerId, canonical: ev.canonical, tookMs: ev.tookMs });
+      }
     }
   }
   const needsResync = accepted.length !== delta.acceptedCount;
@@ -376,6 +387,8 @@ export function applyCsDelta(
       pausedRemainingMs: delta.pausedRemainingMs ?? null,
       wordChainNextEdge: delta.wordChainNextEdge ?? prev.wordChainNextEdge,
       finalDuel: delta.finalDuel,
+      players: delta.players ?? prev.players,
+      activeVote: delta.phase === 'VOTING' ? (delta.activeVote ?? prev.activeVote ?? null) : null,
       accepted,
     },
     needsResync,

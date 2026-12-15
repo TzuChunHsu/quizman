@@ -79,7 +79,13 @@ const candidateIds = Array.from({ length: 1000 }, (_, i) => i * 50);
 const tm0 = performance.now();
 const mpCounts = countMultiplayerExposure(players8, candidateIds);
 const mpMs = performance.now() - tm0;
-console.log(JSON.stringify({ benchmark: '8-player familiarity count (1000 candidates)', elapsedMs: Number(mpMs.toFixed(3)), matched: mpCounts.size }));
+console.log(
+  JSON.stringify({
+    benchmark: '8-player familiarity count (1000 candidates)',
+    elapsedMs: Number(mpMs.toFixed(3)),
+    matched: mpCounts.size,
+  }),
+);
 
 console.log('\n=== 2. 4-Layer Selection Engine V2 Benchmark (10,000 candidates) ===');
 const cats = ['life', 'geography', 'science', 'history_culture', 'entertainment', 'sports', 'technology'];

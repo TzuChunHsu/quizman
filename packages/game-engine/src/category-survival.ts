@@ -192,7 +192,14 @@ export interface CsState {
 export type CsEvent =
   | { type: 'topic_vote_started'; options: string[]; deadline: number }
   | { type: 'category_reveal'; categoryId: string; revealUntil: number; order: string[] }
-  | { type: 'turn'; playerId: string; deadline: number; turnMs: number; finalDuel: boolean; wordChainNextEdge?: string | null }
+  | {
+      type: 'turn';
+      playerId: string;
+      deadline: number;
+      turnMs: number;
+      finalDuel: boolean;
+      wordChainNextEdge?: string | null;
+    }
   | { type: 'accepted'; playerId: string; answerId: string; canonical: string; tookMs: number; viaConsensus?: boolean }
   | { type: 'rejected'; playerId: string; result: 'DUPLICATE' | 'INVALID'; reason?: string; canonical?: string }
   | {
@@ -214,7 +221,12 @@ export type CsEvent =
     }
   | { type: 'eliminated'; playerId: string; reason: CsEliminationReason }
   | { type: 'final_duel'; playerIds: [string, string] }
-  | { type: 'settled'; reason: NonNullable<CsState['settledReason']>; placements: CsPlacement[]; highlights?: CsHighlights }
+  | {
+      type: 'settled';
+      reason: NonNullable<CsState['settledReason']>;
+      placements: CsPlacement[];
+      highlights?: CsHighlights;
+    }
   | { type: 'cancelled' };
 
 export interface CsPlacement {
@@ -261,7 +273,11 @@ export function validateCsSettings(s: CsSettings, limits: CsLimits = DEFAULT_CS_
   if (!(CS_TURN_SECONDS as readonly number[]).includes(s.turnSeconds))
     errs.push('turnSeconds must be 10, 15, 20 or 30');
   if (typeof s.allowSpectators !== 'boolean') errs.push('allowSpectators must be boolean');
-  if (s.subMode === 'COOP' && (s.coopTarget !== undefined && (!Number.isInteger(s.coopTarget) || s.coopTarget < 5 || s.coopTarget > 300))) {
+  if (
+    s.subMode === 'COOP' &&
+    s.coopTarget !== undefined &&
+    (!Number.isInteger(s.coopTarget) || s.coopTarget < 5 || s.coopTarget > 300)
+  ) {
     errs.push('coopTarget must be 5–300');
   }
   if (s.subMode === 'WORD_CHAIN' && s.wordChainLang !== 'zh' && s.wordChainLang !== 'en') {
@@ -515,7 +531,14 @@ function recordAcceptedAnswer(
   const tookMs = Math.max(0, now - s.turnStartedAt);
   s.usedAnswerIds.push(answerId);
   if (!s.usedNormalizedKeys.includes(normalizedKey)) s.usedNormalizedKeys.push(normalizedKey);
-  s.accepted.push({ playerId, answerId, canonical, atMs: now, tookMs, ...(viaConsensus ? { viaConsensus: true } : {}) });
+  s.accepted.push({
+    playerId,
+    answerId,
+    canonical,
+    atMs: now,
+    tookMs,
+    ...(viaConsensus ? { viaConsensus: true } : {}),
+  });
   player(s, playerId)!.accepted++;
   if (s.settings.subMode === 'WORD_CHAIN' && s.settings.wordChainLang) {
     const edges = extractWordChainEdges(canonical, s.settings.wordChainLang);
@@ -589,7 +612,12 @@ export function tickCs(prev: CsState, now: number): CsStep {
     const s = clone(prev);
     s.rev++;
     const events: CsEvent[] = [];
-    if (s.settings.subMode !== 'COOP' && s.settings.outcome === 'LAST_SURVIVOR' && alive(s).length === 2 && !s.finalDuel) {
+    if (
+      s.settings.subMode !== 'COOP' &&
+      s.settings.outcome === 'LAST_SURVIVOR' &&
+      alive(s).length === 2 &&
+      !s.finalDuel
+    ) {
       s.finalDuel = true;
       const finalists = alive(s);
       events.push({ type: 'final_duel', playerIds: [finalists[0]!.id, finalists[1]!.id] });
@@ -639,7 +667,10 @@ export function submitCs(
   if (prev.phase !== 'TURN') return { state: prev, events: [], refused: 'NOT_RUNNING' };
   if (currentPlayerId(prev) !== playerId) return { state: prev, events: [], refused: 'NOT_YOUR_TURN' };
   const validationMode = prev.settings.validationMode ?? 'SYSTEM_STRICT';
-  if (validationMode !== 'CUSTOM_CATEGORY' && (index.categoryId !== prev.categoryId || index.version !== prev.bankVersion)) {
+  if (
+    validationMode !== 'CUSTOM_CATEGORY' &&
+    (index.categoryId !== prev.categoryId || index.version !== prev.bankVersion)
+  ) {
     throw new Error('bank version mismatch');
   }
   const last = prev.lastSubmitAt[playerId];
@@ -674,7 +705,18 @@ export function submitCs(
 
   // Step 8: Official known answer accepted immediately
   if (judgement.kind === 'VALID') {
-    recordAcceptedAnswer(s, playerId, judgement.answerId, judgement.canonical, normKey, now, index.size, limits, events, false);
+    recordAcceptedAnswer(
+      s,
+      playerId,
+      judgement.answerId,
+      judgement.canonical,
+      normKey,
+      now,
+      index.size,
+      limits,
+      events,
+      false,
+    );
     return { state: s, events, judgement };
   }
 
@@ -961,6 +1003,28 @@ export function publicCsDelta(s: CsState, events: CsEvent[]) {
     acceptedCount: s.accepted.length,
     wordChainNextEdge: s.wordChainNextEdge,
     finalDuel: s.finalDuel,
+    players: s.players,
+    activeVote:
+      s.phase === 'VOTING' && s.activeVote
+        ? {
+            voteId: s.activeVote.voteId,
+            submitterId: s.activeVote.submitterId,
+            candidateText: s.activeVote.rawText,
+            deadline: s.activeVote.deadline,
+            eligibleVoterIds: [...s.activeVote.eligibleVoterIds],
+            votedCount: Object.keys(s.activeVote.votes).length,
+            totalEligible: s.activeVote.eligibleVoterIds.length,
+          }
+        : null,
+    topicVote:
+      s.phase === 'TOPIC_VOTE' && s.topicVote
+        ? {
+            options: [...s.topicVote.options],
+            deadline: s.topicVote.deadline,
+            votedCount: Object.keys(s.topicVote.votes).length,
+          }
+        : null,
+    coopTarget: s.settings.subMode === 'COOP' ? (s.settings.coopTarget ?? null) : null,
     events,
   };
 }

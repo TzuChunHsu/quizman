@@ -7,7 +7,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
-import { boardOrder, canVoteInActiveVote, eliminationText, filterAcceptedAnswers, isMyTurn, outcomeLabel, type CsView } from '../lib/survival.logic';
+import {
+  boardOrder,
+  canVoteInActiveVote,
+  eliminationText,
+  filterAcceptedAnswers,
+  isMyTurn,
+  outcomeLabel,
+  type CsView,
+} from '../lib/survival.logic';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { Button } from './ui';
 import { GOLD, useGameplayReduceMotion } from './play-feedback';

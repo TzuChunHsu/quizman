@@ -1,17 +1,20 @@
 /**
- * Anti-Repetition V2 Long-Term Exposure & Daily Selection Telemetry Service (Part D: D03, D04, D06, D07).
+ * Anti-Repetition V2 Long-Term Exposure & Daily Selection Telemetry Service (Part D: D1–D5).
  *
  * Key invariants:
- * - Exposure is recorded ONLY when a question is actually revealed to the player (D06), never on room creation or prefetch.
+ * - Exposure is recorded ONLY when a question is actually revealed to the player (D1), never on room creation or prefetch.
  * - Uses segmented sparse compressed bitmaps (`@ka/game-engine`) with zero allocation for new players.
- * - Concurrency-safe segment merges (`mergeEncodedSegments` is commutative, associative, and idempotent).
+ * - Atomic PostgreSQL persistence (`recordRevealExposuresPg`) uses a sorted-key `SELECT ... FOR UPDATE`
+ *   transaction so concurrent writes never lose updates or deadlock.
  * - Graceful fallback when hosted DB is still on migration 0026 (missing V5 tables never crash gameplay).
  * - Telemetry writes ONLY daily aggregated counters (`selection_telemetry_daily`), zero per-selection permanent rows.
  */
+import type { Sql } from '@ka/db';
 import {
   encodeExposureIds,
   mergeEncodedSegments,
   type EncodedSegment,
+  type SegmentEncoding,
   type SelectionResult,
 } from '@ka/game-engine';
 import type { GameConfig } from '@ka/shared';
@@ -21,9 +24,12 @@ export interface LongTermExposureStore {
   putSegments(userId: string, segments: EncodedSegment[]): Promise<void>;
 }
 
+function isMissingRelation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: string }).code === '42P01';
+}
+
 /**
- * Record revealed fact-family exposure IDs into a player's segmented sparse bitmap (D04, D06).
- * Safe against concurrent updates and duplicate retries (pure bitwise union).
+ * Record revealed fact-family exposure IDs into a player's segmented sparse bitmap (abstract store).
  */
 export async function recordRevealExposures(
   cfg: GameConfig,
@@ -55,12 +61,148 @@ export async function recordRevealExposures(
   return { updatedSegments: toWrite.length, skippedByFlag: false };
 }
 
+/**
+ * Resolve (or stably allocate) numeric exposure IDs for fact families (D2).
+ * Retired IDs are never reused because `exposure_id` is `GENERATED ALWAYS AS IDENTITY` and `fact_family_id` is unique.
+ */
+export async function resolveOrCreateExposureIdsPg(
+  sql: Sql,
+  factFamilyIds: readonly string[],
+): Promise<Map<string, number>> {
+  const unique = [...new Set(factFamilyIds.filter((x) => x.length > 0))];
+  const out = new Map<string, number>();
+  if (!unique.length) return out;
+  try {
+    await sql`
+      INSERT INTO game.fact_family_exposure_ids (fact_family_id)
+      SELECT unnest(${unique}::text[])
+      ON CONFLICT (fact_family_id) DO NOTHING
+    `;
+    const rows = await sql<{ fact_family_id: string; exposure_id: string | number }[]>`
+      SELECT fact_family_id, exposure_id
+      FROM game.fact_family_exposure_ids
+      WHERE fact_family_id = ANY(${unique}::text[])
+    `;
+    for (const r of rows) out.set(r.fact_family_id, Number(r.exposure_id));
+  } catch (err) {
+    if (!isMissingRelation(err)) throw err;
+  }
+  return out;
+}
+
+/** Load segmented exposure bitmaps for a player from PostgreSQL (gracefully returns empty on pre-0040 schemas). */
+export async function loadPlayerExposureSegmentsPg(
+  sql: Sql,
+  userId: string,
+  segmentIds?: readonly number[],
+): Promise<Map<number, EncodedSegment>> {
+  const out = new Map<number, EncodedSegment>();
+  try {
+    const rows =
+      segmentIds && segmentIds.length > 0
+        ? await sql<{ segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]>`
+            SELECT segment_id, encoding, payload, bit_count
+            FROM game.player_long_term_exposures
+            WHERE user_id = ${userId}::uuid AND segment_id = ANY(${[...segmentIds]}::integer[])
+          `
+        : await sql<{ segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]>`
+            SELECT segment_id, encoding, payload, bit_count
+            FROM game.player_long_term_exposures
+            WHERE user_id = ${userId}::uuid
+          `;
+    for (const r of rows) {
+      out.set(r.segment_id, {
+        segmentId: r.segment_id,
+        encoding: r.encoding as SegmentEncoding,
+        payload: new Uint8Array(r.payload.buffer, r.payload.byteOffset, r.payload.byteLength),
+        bitCount: r.bit_count,
+      });
+    }
+  } catch (err) {
+    if (!isMissingRelation(err)) throw err;
+  }
+  return out;
+}
+
+/**
+ * Atomic, concurrency-safe PostgreSQL persistence for revealed exposures (D3).
+ * Acquires row locks in ascending `segment_id` order (`SELECT ... FOR UPDATE`) inside a single
+ * transaction so concurrent reveal writes to the same player segment never lose bits or deadlock.
+ */
+export async function recordRevealExposuresPg(
+  sql: Sql,
+  cfg: GameConfig,
+  userId: string,
+  revealedExposureIds: readonly number[],
+): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
+  if (!cfg.flags.longTermExposure || !revealedExposureIds.length) {
+    return { updatedSegments: 0, skippedByFlag: !cfg.flags.longTermExposure };
+  }
+  const incoming = encodeExposureIds(revealedExposureIds);
+  const segIds = [...incoming.keys()].sort((a, b) => a - b);
+  if (!segIds.length) return { updatedSegments: 0, skippedByFlag: false };
+
+  try {
+    return await sql.begin(async (tx) => {
+      const q = tx as unknown as Sql;
+      let updatedSegments = 0;
+
+      for (const segId of segIds) {
+        const inc = incoming.get(segId)!;
+        // Fast path: insert if absent. If another transaction inserted concurrently, DO NOTHING and lock below.
+        const inserted = await q<{ segment_id: number }[]>`
+          INSERT INTO game.player_long_term_exposures (user_id, segment_id, encoding, payload, bit_count, version)
+          VALUES (${userId}::uuid, ${segId}, ${inc.encoding}, ${Buffer.from(inc.payload)}, ${inc.bitCount}, 1)
+          ON CONFLICT (user_id, segment_id) DO NOTHING
+          RETURNING segment_id
+        `;
+        if (inserted.length > 0) {
+          updatedSegments++;
+          continue;
+        }
+
+        // Row exists: acquire FOR UPDATE lock, merge losslessly, and write only if bitCount grew.
+        const [locked] = await q<{ encoding: number; payload: Buffer; bit_count: number }[]>`
+          SELECT encoding, payload, bit_count
+          FROM game.player_long_term_exposures
+          WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
+          FOR UPDATE
+        `;
+        if (!locked) continue;
+        const prev: EncodedSegment = {
+          segmentId: segId,
+          encoding: locked.encoding as SegmentEncoding,
+          payload: new Uint8Array(locked.payload.buffer, locked.payload.byteOffset, locked.payload.byteLength),
+          bitCount: locked.bit_count,
+        };
+        const merged = mergeEncodedSegments(prev, inc);
+        if (merged.bitCount !== prev.bitCount || merged.encoding !== prev.encoding) {
+          await q`
+            UPDATE game.player_long_term_exposures
+            SET encoding = ${merged.encoding},
+                payload = ${Buffer.from(merged.payload)},
+                bit_count = ${merged.bitCount},
+                version = version + 1,
+                updated_at = now()
+            WHERE user_id = ${userId}::uuid AND segment_id = ${segId}
+          `;
+          updatedSegments++;
+        }
+      }
+      return { updatedSegments, skippedByFlag: false };
+    });
+  } catch (err) {
+    if (isMissingRelation(err)) return { updatedSegments: 0, skippedByFlag: false };
+    throw err;
+  }
+}
+
 export interface SelectionTelemetryDelta {
   dayKey: string;
   mode: string;
   topicId: string;
   difficulty: string;
-  market: string;
+  market: 'TW' | 'HK' | 'MO';
   questionPicks: number;
   exactRepeats: number;
   familyRepeats: number;
@@ -72,9 +214,16 @@ export interface SelectionTelemetryDelta {
   latencyMs: number;
 }
 
-/** Build a compact daily telemetry increment from a SelectionResult (D07). */
+/** Build a compact daily telemetry increment from a SelectionResult (D04). */
 export function buildSelectionTelemetryDelta(
-  meta: { dayKey: string; mode: string; topicId?: string; difficulty?: string; market?: string; latencyMs: number },
+  meta: {
+    dayKey: string;
+    mode: string;
+    topicId?: string;
+    difficulty?: string;
+    market?: 'TW' | 'HK' | 'MO';
+    latencyMs: number;
+  },
   result: SelectionResult | null,
 ): SelectionTelemetryDelta {
   if (!result) {
@@ -121,4 +270,37 @@ export function buildSelectionTelemetryDelta(
     familiarityImbalanceBps: result.familiarityImbalanceBps,
     latencyMs: Math.max(0, Math.round(meta.latencyMs)),
   };
+}
+
+/** Atomically accumulate daily selection telemetry into PostgreSQL (zero per-selection rows). */
+export async function recordSelectionTelemetryPg(sql: Sql, d: SelectionTelemetryDelta): Promise<void> {
+  try {
+    await sql`
+      INSERT INTO game.selection_telemetry_daily (
+        day_key, mode, topic_id, difficulty, market,
+        selection_count, question_picks, exact_repeats, family_repeats,
+        unseen_picks, recent_repeats, fallback_count, pool_exhaustion_count,
+        familiarity_imbalance_bps_sum, latency_ms_sum
+      ) VALUES (
+        ${d.dayKey}::date, ${d.mode}, ${d.topicId}, ${d.difficulty}, ${d.market},
+        1, ${d.questionPicks}, ${d.exactRepeats}, ${d.familyRepeats},
+        ${d.unseenPicks}, ${d.recentRepeats}, ${d.fallbackOccurred ? 1 : 0}, ${d.poolExhausted ? 1 : 0},
+        ${d.familiarityImbalanceBps}, ${d.latencyMs}
+      )
+      ON CONFLICT (day_key, mode, topic_id, difficulty, market) DO UPDATE SET
+        selection_count = game.selection_telemetry_daily.selection_count + 1,
+        question_picks = game.selection_telemetry_daily.question_picks + ${d.questionPicks},
+        exact_repeats = game.selection_telemetry_daily.exact_repeats + ${d.exactRepeats},
+        family_repeats = game.selection_telemetry_daily.family_repeats + ${d.familyRepeats},
+        unseen_picks = game.selection_telemetry_daily.unseen_picks + ${d.unseenPicks},
+        recent_repeats = game.selection_telemetry_daily.recent_repeats + ${d.recentRepeats},
+        fallback_count = game.selection_telemetry_daily.fallback_count + ${d.fallbackOccurred ? 1 : 0},
+        pool_exhaustion_count = game.selection_telemetry_daily.pool_exhaustion_count + ${d.poolExhausted ? 1 : 0},
+        familiarity_imbalance_bps_sum = game.selection_telemetry_daily.familiarity_imbalance_bps_sum + ${d.familiarityImbalanceBps},
+        latency_ms_sum = game.selection_telemetry_daily.latency_ms_sum + ${d.latencyMs},
+        updated_at = now()
+    `;
+  } catch (err) {
+    if (!isMissingRelation(err)) throw err;
+  }
 }

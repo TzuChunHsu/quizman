@@ -13,6 +13,7 @@ import { useDisplay } from '../state/display';
 import { useUpdateGate } from '../state/update-gate';
 import { useService } from '../state/service';
 import { gateFromError } from './service-gate.logic';
+import { buildScopedCacheKey, MobileRequestOptimizer, parseRetryAfterMs } from './request-optimizer';
 
 export class ApiError extends Error {
   constructor(
@@ -26,6 +27,9 @@ export class ApiError extends Error {
 }
 
 export const serverClock = new ServerClock();
+export const requestOptimizer = new MobileRequestOptimizer();
+export const clearPrivateApiCache = () => requestOptimizer.clearPrivateCache();
+export const setApiAppBackground = (bg: boolean) => requestOptimizer.setAppBackground(bg);
 
 export const newKey = () => Crypto.randomUUID();
 
@@ -70,7 +74,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
       if (json.error) {
         // a CONFLICT for an in-flight idempotent request is retried with the SAME key
         if (json.error.code === 'CONFLICT' && o.idempotencyKey && i < attempts - 1) {
-          await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+          await new Promise((r) => setTimeout(r, parseRetryAfterMs(res.headers.get('Retry-After')) ?? 400 * (i + 1)));
           continue;
         }
         if (json.error.code === 'CLIENT_TOO_OLD')
@@ -103,4 +107,57 @@ export function errorText(e: unknown): string {
   if (e instanceof ApiError)
     return resourceErrorText(useDisplay.getState().display, e.code) ?? apiErrorText(e.code, e.details);
   return e instanceof Error ? e.message : '發生錯誤';
+}
+
+/** Deduplicated, ETag/304 & SWR-capable GET helper for cacheable endpoints (H1/H2). */
+export async function apiGetCached<T>(
+  path: string,
+  opts: {
+    auth?: boolean;
+    userId?: string | null;
+    locale?: string;
+    market?: string;
+    ttlMs?: number;
+    swrWindowMs?: number;
+    nonEssential?: boolean;
+  } = {},
+): Promise<T> {
+  const scope = opts.auth === false ? 'public' : 'private';
+  const key = buildScopedCacheKey({
+    path,
+    scope,
+    userId: opts.userId,
+    locale: opts.locale,
+    market: opts.market,
+    version: APP_CONFIG.appVersion,
+  });
+  const res = await requestOptimizer.get<T>(
+    key,
+    async ({ signal, ifNoneMatch }) => {
+      const headers: Record<string, string> = {
+        'X-Client-Version': APP_CONFIG.appVersion,
+        'X-Protocol': String(APP_CONFIG.protocol),
+        'X-Request-Id': Crypto.randomUUID(),
+      };
+      if (ifNoneMatch) headers['If-None-Match'] = ifNoneMatch;
+      if (opts.auth !== false) {
+        const t = await accessToken();
+        if (t) headers.Authorization = `Bearer ${t}`;
+      }
+      const r = await fetch(`${APP_CONFIG.apiUrl}${path}`, { method: 'GET', headers, signal });
+      const etag = r.headers.get('ETag') ?? undefined;
+      const retryAfterMs = parseRetryAfterMs(r.headers.get('Retry-After'));
+      if (r.status === 304) return { status: 304, etag };
+      const json = (await r.json()) as ApiEnvelope<T>;
+      if (json.error) throw new ApiError(json.error.code, json.error.message, r.status, json.error.details);
+      return { status: r.status, data: json.data as T, etag, retryAfterMs };
+    },
+    {
+      scope,
+      ttlMs: opts.ttlMs,
+      swrWindowMs: opts.swrWindowMs,
+      nonEssential: opts.nonEssential,
+    },
+  );
+  return res.data;
 }

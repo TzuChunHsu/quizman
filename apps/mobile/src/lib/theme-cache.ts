@@ -1,16 +1,19 @@
 /**
- * On-demand Theme Asset Cache Manager (V5 Part C: C01–C03).
+ * On-demand Theme Asset Cache Manager (V5 Part B3 / Part C).
  *
  * - Built-in default themes (`classic-light`, `minimal-dark`) are bundled and never evicted.
  * - Shop thumbnails are fetched separately; full theme packs download only on preview/equip.
  * - Assets are keyed by immutable SHA-256 content hash so shared assets deduplicate across themes.
- * - Bounded LRU eviction protects the currently equipped theme and built-in defaults.
- * - Supports Wi-Fi-preferred policy for dynamic/large themes, retry/fallback, and user cache clearing.
+ * - Verifies allowed HTTPS origins, safe asset paths, MIME types, exact byte size, and SHA-256 digest.
+ * - Persists files & cache index to device storage (`ThemeFileStorage`), physically deletes evicted files,
+ *   and restores cache state on app restart.
+ * - Bounded 64 MiB LRU eviction protects the currently equipped theme and built-in defaults.
  */
 
 export interface CachedAssetEntry {
   hash: string;
   sizeBytes: number;
+  mimeType?: string;
   etag?: string;
   lastUsedAt: number;
   themeIds: string[];
@@ -20,21 +23,59 @@ export interface ThemeCacheOptions {
   maxBytes: number;
   wifiOnlyLargeAssets: boolean;
   largeAssetThresholdBytes: number;
+  maxSingleAssetBytes?: number;
+}
+
+export interface ThemeFileStorage {
+  readIndex(): Promise<{ equippedThemeId?: string; entries: CachedAssetEntry[] } | null>;
+  writeIndex(data: { equippedThemeId: string; entries: CachedAssetEntry[] }): Promise<void>;
+  hasAsset(hash: string): Promise<boolean>;
+  writeAsset(hash: string, bytes: Uint8Array): Promise<void>;
+  deleteAsset(hash: string): Promise<void>;
 }
 
 export const DEFAULT_THEME_CACHE_OPTIONS: ThemeCacheOptions = {
   maxBytes: 64 * 1024 * 1024, // 64 MiB default cap
   wifiOnlyLargeAssets: true,
   largeAssetThresholdBytes: 3 * 1024 * 1024, // 3 MiB static/dynamic boundary
+  maxSingleAssetBytes: 10 * 1024 * 1024, // 10 MiB dynamic theme ceiling
 };
 
 export const BUILTIN_THEME_IDS = new Set(['classic-light', 'minimal-dark']);
+export const ALLOWED_THEME_MIMES = new Set(['image/webp', 'image/png', 'image/avif', 'application/json']);
+
+export function validateThemeAssetUrl(url: string, allowedOrigins: readonly string[]): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`invalid theme asset URL: ${url}`);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`theme asset URL must use https: ${url}`);
+  }
+  if (parsed.pathname.includes('..') || parsed.pathname.includes('\\')) {
+    throw new Error(`unsafe path traversal in theme asset URL: ${url}`);
+  }
+  if (allowedOrigins.length > 0 && !allowedOrigins.includes(parsed.origin)) {
+    throw new Error(`unapproved theme asset origin: ${parsed.origin}`);
+  }
+}
+
+async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 export class ThemeAssetCache {
   private entries = new Map<string, CachedAssetEntry>();
   private equippedThemeId = 'classic-light';
 
-  constructor(private options: ThemeCacheOptions = DEFAULT_THEME_CACHE_OPTIONS) {}
+  constructor(
+    private options: ThemeCacheOptions = DEFAULT_THEME_CACHE_OPTIONS,
+    private storage?: ThemeFileStorage,
+  ) {}
 
   setEquippedTheme(themeId: string): void {
     this.equippedThemeId = themeId;
@@ -61,8 +102,45 @@ export class ThemeAssetCache {
     return sum;
   }
 
-  /** Check whether a download should proceed under the user's Wi-Fi preference (C03). */
-  canDownload(totalDownloadBytes: number, isOnWifi: boolean, userConfirmedCellular = false): { allowed: boolean; reason?: 'WIFI_PREFERRED' } {
+  /** Restore cache index and equipped theme from device storage after app restart (B3). */
+  async restoreFromStorage(): Promise<{ restoredEntries: number; prunedMissing: number }> {
+    if (!this.storage) return { restoredEntries: 0, prunedMissing: 0 };
+    const saved = await this.storage.readIndex();
+    if (!saved) return { restoredEntries: 0, prunedMissing: 0 };
+    if (saved.equippedThemeId) this.equippedThemeId = saved.equippedThemeId;
+    let restoredEntries = 0;
+    let prunedMissing = 0;
+    this.entries.clear();
+    for (const entry of saved.entries) {
+      if (!/^[0-9a-f]{64}$/i.test(entry.hash)) {
+        prunedMissing++;
+        continue;
+      }
+      if (await this.storage.hasAsset(entry.hash)) {
+        this.entries.set(entry.hash, { ...entry, themeIds: [...entry.themeIds] });
+        restoredEntries++;
+      } else {
+        prunedMissing++;
+      }
+    }
+    if (prunedMissing > 0) await this.persistIndex();
+    return { restoredEntries, prunedMissing };
+  }
+
+  private async persistIndex(): Promise<void> {
+    if (!this.storage) return;
+    await this.storage.writeIndex({
+      equippedThemeId: this.equippedThemeId,
+      entries: [...this.entries.values()],
+    });
+  }
+
+  /** Check whether a download should proceed under the user's Wi-Fi preference (B3). */
+  canDownload(
+    totalDownloadBytes: number,
+    isOnWifi: boolean,
+    userConfirmedCellular = false,
+  ): { allowed: boolean; reason?: 'WIFI_PREFERRED' } {
     if (
       !isOnWifi &&
       !userConfirmedCellular &&
@@ -72,6 +150,80 @@ export class ThemeAssetCache {
       return { allowed: false, reason: 'WIFI_PREFERRED' };
     }
     return { allowed: true };
+  }
+
+  /**
+   * Download, verify (origin, MIME, byte size, SHA-256), persist to storage, and physically evict LRU entries (B3).
+   * Shared hashes already in cache skip network I/O and merely attach `themeId`.
+   */
+  async downloadAndVerifyAsset(params: {
+    url: string;
+    expectedHash: string;
+    expectedBytes: number;
+    mimeType: string;
+    themeId: string;
+    allowedOrigins: readonly string[];
+    fetcher: (url: string, signal?: AbortSignal) => Promise<{ bytes: Uint8Array; contentType?: string; etag?: string }>;
+    signal?: AbortSignal;
+    nowMs?: number;
+  }): Promise<{ fromCache: boolean; evictedHashes: string[] }> {
+    const now = params.nowMs ?? Date.now();
+    const expectedHash = params.expectedHash.toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(expectedHash)) {
+      throw new Error('expectedHash must be a 64-character lowercase SHA-256 hex string');
+    }
+    if (!ALLOWED_THEME_MIMES.has(params.mimeType)) {
+      throw new Error(`disallowed theme asset MIME type: ${params.mimeType}`);
+    }
+    const maxSingle = this.options.maxSingleAssetBytes ?? 10 * 1024 * 1024;
+    if (!Number.isInteger(params.expectedBytes) || params.expectedBytes <= 0 || params.expectedBytes > maxSingle) {
+      throw new Error(`invalid expectedBytes: ${params.expectedBytes}`);
+    }
+    validateThemeAssetUrl(params.url, params.allowedOrigins);
+
+    // Content-hash deduplication across themes
+    if (this.entries.has(expectedHash) && (!this.storage || (await this.storage.hasAsset(expectedHash)))) {
+      const { evictedHashes } = this.put(
+        { hash: expectedHash, sizeBytes: params.expectedBytes, mimeType: params.mimeType, themeIds: [params.themeId] },
+        now,
+      );
+      await this.persistIndex();
+      return { fromCache: true, evictedHashes };
+    }
+
+    const res = await params.fetcher(params.url, params.signal);
+    if (res.contentType) {
+      const baseMime = res.contentType.split(';')[0]!.trim().toLowerCase();
+      if (!ALLOWED_THEME_MIMES.has(baseMime)) {
+        throw new Error(`server returned disallowed MIME type: ${baseMime}`);
+      }
+    }
+    if (res.bytes.byteLength !== params.expectedBytes) {
+      throw new Error(`theme asset size mismatch: expected ${params.expectedBytes}, got ${res.bytes.byteLength}`);
+    }
+    const actualHash = await sha256HexBytes(res.bytes);
+    if (actualHash !== expectedHash) {
+      throw new Error(`theme asset SHA-256 mismatch: expected ${expectedHash}, got ${actualHash}`);
+    }
+
+    if (this.storage) {
+      await this.storage.writeAsset(expectedHash, res.bytes);
+    }
+    const { evictedHashes } = this.put(
+      {
+        hash: expectedHash,
+        sizeBytes: res.bytes.byteLength,
+        mimeType: params.mimeType,
+        etag: res.etag,
+        themeIds: [params.themeId],
+      },
+      now,
+    );
+    if (this.storage) {
+      for (const h of evictedHashes) await this.storage.deleteAsset(h);
+      await this.persistIndex();
+    }
+    return { fromCache: false, evictedHashes };
   }
 
   /** Insert or touch a content-hashed asset and evict LRU unprotected entries if over budget. */
@@ -108,20 +260,31 @@ export class ThemeAssetCache {
   }
 
   /** User-triggered cache clear: removes all cached assets except currently equipped & built-in defaults. */
-  clearUnused(): { removedCount: number; freedBytes: number } {
+  clearUnused(): { removedCount: number; freedBytes: number; removedHashes: string[] } {
     let removedCount = 0;
     let freedBytes = 0;
+    const removedHashes: string[] = [];
     for (const [hash, entry] of this.entries) {
       if (this.isProtected(entry)) continue;
       this.entries.delete(hash);
+      removedHashes.push(hash);
       removedCount++;
       freedBytes += entry.sizeBytes;
     }
-    return { removedCount, freedBytes };
+    return { removedCount, freedBytes, removedHashes };
+  }
+
+  async clearUnusedPersisted(): Promise<{ removedCount: number; freedBytes: number }> {
+    const res = this.clearUnused();
+    if (this.storage) {
+      for (const h of res.removedHashes) await this.storage.deleteAsset(h);
+      await this.persistIndex();
+    }
+    return { removedCount: res.removedCount, freedBytes: res.freedBytes };
   }
 }
 
-/** Fallback resolution when a theme download fails or manifest is incompatible with current app version (B06, C01). */
+/** Fallback resolution when a theme download fails or manifest is incompatible with current app version (B1, B3). */
 export function resolveFallbackThemeId(preferredFallback?: string): 'classic-light' | 'minimal-dark' {
   return preferredFallback === 'minimal-dark' ? 'minimal-dark' : 'classic-light';
 }

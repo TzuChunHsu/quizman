@@ -40,8 +40,12 @@ interface Persisted {
   entryOutbox?: (EntryEffect & { id: string })[];
   pendingPlan?: Extract<core.Effect, { kind: 'REQUEST_PLAN' }>;
   pendingRoomStatus?: Extract<core.Effect, { kind: 'ROOM_STATUS' }>['status'];
-  /** Bounded persistent candidate outbox for Category Survival V2 (A07, F04); flushed in batch at match end. */
-  candidateOutbox?: Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }>[];
+  /** Durable persistent candidate outbox for Category Survival V2 (A7/A8); acknowledged after API persistence. */
+  candidateOutbox?: {
+    id: string;
+    batch: Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }>;
+    attempts: number;
+  }[];
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
   terminalAt?: number;
@@ -61,6 +65,7 @@ interface Frame {
 
 const RETRY_MS = 5_000;
 const LOCK_BATCH_SIZE = 50;
+const MAX_CANDIDATE_RETRIES = 12;
 /** How long an ended room keeps its state for reconnects and late retries before it is deleted. */
 export const PURGE_AFTER_MS = 24 * 3_600_000;
 const TOMBSTONE = 'purged';
@@ -279,9 +284,7 @@ export class RoomDO implements DurableObject {
             core.survivalVote(cfg, s, userId, msg.payload.voteId, msg.payload.choice, now),
           );
         case 'CS_TOPIC_VOTE':
-          return await this.apply((cfg, s) =>
-            core.survivalTopicVote(cfg, s, userId, msg.payload.categoryId, now),
-          );
+          return await this.apply((cfg, s) => core.survivalTopicVote(cfg, s, userId, msg.payload.categoryId, now));
         case 'CS_REMATCH':
           return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
         case 'LEAVE':
@@ -391,7 +394,8 @@ export class RoomDO implements DurableObject {
       (e): e is Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }> => e.kind === 'CS_CANDIDATES_FLUSH',
     );
     if (csFlush.length) {
-      next.candidateOutbox = [...(next.candidateOutbox ?? []), ...csFlush].slice(-10);
+      const wrapped = csFlush.map((batch) => ({ id: crypto.randomUUID(), batch, attempts: 0 }));
+      next.candidateOutbox = [...(next.candidateOutbox ?? []), ...wrapped];
     }
     const status = r.effects.find((e) => e.kind === 'ROOM_STATUS');
     if (status && next.state.kind === 'ROOM') next.pendingRoomStatus = status.status;
@@ -415,6 +419,7 @@ export class RoomDO implements DurableObject {
       if (this.data!.pendingRoomStatus) await this.syncRoomStatus(cfg);
     }
     if (fromAlarm || entryEffects.length) await this.flushEntries(cfg);
+    if (fromAlarm || csFlush.length) await this.flushCandidates(cfg);
     if (
       fromAlarm ||
       status ||
@@ -653,6 +658,55 @@ export class RoomDO implements DurableObject {
     }
     await this.save(cfg, { ...data, pendingSettlement: false });
   }
+  /** Deliver buffered Category Survival community candidate batches to the API with bounded alarm retries (A7). */
+  private async flushCandidates(cfg: GameConfig) {
+    while ((this.data?.candidateOutbox?.length ?? 0) > 0) {
+      const d = this.data!;
+      const item = d.candidateOutbox![0]!;
+      const participantIds = Object.keys(d.state.players).sort();
+      const groupHash = await sha256(participantIds.join(',') || d.state.roomId);
+      const accountHashes = await Promise.all(participantIds.map((uid) => sha256(`cs-acct:${uid}`)));
+      try {
+        await apiCall(this.env, 'POST', '/internal/survival/candidates', {
+          matchId: item.batch.matchId,
+          groupHash,
+          participantCount: Math.max(1, participantIds.length),
+          accountHashes,
+          items: item.batch.items,
+        });
+      } catch (err) {
+        const nextAttempts = item.attempts + 1;
+        const terminalClientErr =
+          err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429;
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'survival candidates flush failed',
+            matchId: item.batch.matchId,
+            attempts: nextAttempts,
+            dropped: terminalClientErr || nextAttempts >= MAX_CANDIDATE_RETRIES,
+            message: (err as Error).message,
+          }),
+        );
+        if (terminalClientErr || nextAttempts >= MAX_CANDIDATE_RETRIES) {
+          await this.save(cfg, {
+            ...d,
+            candidateOutbox: d.candidateOutbox!.filter((e) => e.id !== item.id),
+          });
+          continue;
+        }
+        await this.save(cfg, {
+          ...d,
+          candidateOutbox: d.candidateOutbox!.map((e) => (e.id === item.id ? { ...e, attempts: nextAttempts } : e)),
+        });
+        return;
+      }
+      await this.save(cfg, {
+        ...d,
+        candidateOutbox: d.candidateOutbox!.filter((e) => e.id !== item.id),
+      });
+    }
+  }
 }
 
 function retriesPending(d: Persisted): boolean {
@@ -661,6 +715,7 @@ function retriesPending(d: Persisted): boolean {
     d.pendingRoomStatus ||
     d.pendingSettlement ||
     d.lockOutbox?.length ||
-    d.entryOutbox?.length
+    d.entryOutbox?.length ||
+    d.candidateOutbox?.length
   );
 }

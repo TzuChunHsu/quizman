@@ -1,27 +1,35 @@
-# Owner Action Required (QuizMan V5 Rollout)
+# Owner Action Required (QuizMan V5)
 
-All code, migrations, tests, benchmarks, and documentation feasible without production credentials have been completed and verified locally. The following actions require the Project Owner's credentials, cloud console access, or physical devices:
+All code, database migrations, automated tests, and benchmark verifications are complete on local `main`. The items below require project owner credentials, cloud dashboards, or physical devices.
 
-## 1. Push Local `main` Commit to GitHub (If Not Auto-Pushed)
-The automated sandbox does not hold GitHub push credentials. Pull/apply the delivered commit or patch and push to `origin/main`, then verify GitHub Actions CI and Cloudflare Workers Builds deployments (`quizman-api`, `quizman-realtime`, `quizman-invite`, `quizman-cms`).
+## 1. Push Verified V5 Commits to GitHub `main`
 
-## 2. Database Migration (`0040_v5_upgrade.sql`)
-1. Take a verified encrypted backup of staging and production Supabase databases.
-2. Apply migrations through `supabase/migrations/0040_v5_upgrade.sql` on staging first via `pnpm db:migrate` and run `pnpm test:db`.
-3. Only after staging passes, apply to production during a low-traffic window.
+The sandbox environment blocks outbound `git push` and has no GitHub credentials. Import the provided bundle (`quizman-v5-acceptance-sync.zip`) on a machine with push access:
 
-## 3. Private R2 Bucket for Category Survival Banks (A10)
-1. Create a private Cloudflare R2 bucket (e.g., `quizman-private-banks`) with public access disabled.
-2. Bind it to `quizman-api` in `wrangler.toml` / Cloudflare Dashboard.
-3. Upload human-reviewed published category banks to `category-banks/v<version>/<categoryId>.json` alongside their SHA-256 hashes in Supabase/Directus.
+```bash
+unzip quizman-v5-acceptance-sync.zip
+git fetch ./quizman-v5-acceptance.bundle main:v5-acceptance
+git checkout main && git merge --ff-only v5-acceptance
+git push origin main
+```
 
-## 4. Directus CMS Configuration & Art Sign-Off (B03, A09)
-1. Approve final art assets and set CMS prices (coins/gems) for the 12 `DRAFT` launch home themes before switching `publishStatus` to `PUBLISHED`.
-2. Review any future `NEEDS_REVIEW` community candidate answers in Directus before publishing a new bank version.
+Confirm that GitHub Actions `ci.yml` turns green on `main`.
 
-## 5. Backup & Restore Drill Before Enabling Retention (F08)
-1. Verify your Supabase plan tier (Free plan has no automatic backups/PITR; Pro $25/mo or verified R2 backup runner is required).
-2. Execute a full restore drill in an isolated staging database before toggling `flags.retentionV3` or `flags.retentionV5` to `true`.
+## 2. Apply Database Migration `0040_v5_upgrade.sql`
 
-## 6. Physical Device QA (iOS & Android)
-Verify keyboard avoidance, IME commit behavior, dark mode, Reduced Motion, and ThemeAssetCache Wi-Fi download prompts on physical iOS and Android devices before rolling out `flags.csConsensus` and `flags.dynamicHomeThemes`.
+- Staging & Production Supabase: run `pnpm db:migrate` (or paste the updated `supabase/bundle/apply_migrations.sql` into Supabase SQL Editor).
+- All 12 new V5 tables live in existing schemas (`game`, `content`, `economy`) with `FORCE ROW LEVEL SECURITY` and `ka_api` policies.
+
+## 3. Private R2 Category Bank & Worker Secrets
+
+- Upload the encrypted/private Category Bank JSON bundle (`pnpm cs:bundle`) to the Private R2 bucket and record its 64-character hex SHA-256 checksum.
+- Verify Cloudflare Worker bindings (`MEDIA_BUCKET`, `HYPERDRIVE`, `API`, `ROOMS`, `MATCHMAKER`) in staging before enabling any V5 flag.
+
+## 4. Physical Device & Store Verification
+
+- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese `zh-TW`, `zh-HK`, `zh-MO` keyboards, IME composition in Category Survival V2, background/foreground reconnect, and `ThemeAssetCache` cold restart).
+- Commission and approve final artwork for the 12 `DRAFT` themes before flipping any theme from `DRAFT` to `PUBLISHED`.
+
+## 5. Staged Flag Rollout
+
+Keep all 10 V5 feature flags `false` during initial deployment, then enable one domain at a time in staging (`longTermExposure`, `mobileRequestOptimizerV5`, `categorySurvivalV2`, `homeThemesV5`, etc.) while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage.

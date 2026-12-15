@@ -42,6 +42,7 @@ import {
   myRejection,
   parseCatalog,
   parseCsEvents,
+  applyCsDelta,
   parseCsView,
   parseStandings,
   settledText,
@@ -374,6 +375,52 @@ function MatchScreen({ roomId }: { roomId: string }) {
           case 'MATCH_END':
             showResult(p);
             break;
+          case 'CS_DELTA': {
+            const events = parseCsEvents(p.events);
+            const l = live.current;
+            const meId = l.me?.userId;
+            let resync = false;
+            setCs((prev) => {
+              if (!prev) {
+                resync = true;
+                return prev;
+              }
+              const applied = applyCsDelta(prev, {
+                rev: Number(p.rev ?? 0),
+                phase: (p.phase as typeof prev.phase) ?? prev.phase,
+                currentPlayerId: (p.currentPlayerId as string | null) ?? null,
+                turnDeadline: typeof p.turnDeadline === 'number' ? p.turnDeadline : null,
+                pausedRemainingMs: typeof p.pausedRemainingMs === 'number' ? p.pausedRemainingMs : null,
+                acceptedCount: Number(p.acceptedCount ?? prev.accepted.length),
+                wordChainNextEdge: (p.wordChainNextEdge as string | null | undefined) ?? null,
+                finalDuel: Boolean(p.finalDuel),
+                players: Array.isArray(p.players) ? (p.players as typeof prev.players) : undefined,
+                activeVote: (p.activeVote as typeof prev.activeVote) ?? null,
+                events,
+              });
+              if (applied.needsResync) resync = true;
+              return applied.view;
+            });
+            if (resync) {
+              s.close();
+              s.connect();
+              break;
+            }
+            setErr(null);
+            for (const c of cuesFor(events, meId, !!l.settings.hideOthersEffects)) cue(c);
+            const rejected = myRejection(events, meId);
+            if (rejected) setCsNotice(rejected);
+            else if (events.some((e) => e.type === 'turn')) setCsNotice(null);
+            const name = (id: string) => l.lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';
+            const lines = events.map((e) => eventLine(e, meId, name)).filter((x): x is string => !!x);
+            if (lines.length) setCsTicker((t) => [...lines.reverse(), ...t].slice(0, 4));
+            break;
+          }
+          case 'RESYNC_REQUIRED': {
+            s.close();
+            s.connect();
+            break;
+          }
           case 'CS_UPDATE': {
             const view = parseCsView(p.survival);
             if (!view) break;
@@ -661,6 +708,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             sock.current?.send('CS_SUBMIT', { text });
           }}
           onPass={() => sock.current?.send('CS_PASS', {})}
+          onVote={(choice) => sock.current?.send('CS_VOTE', { choice })}
         />
       </Screen>
     );

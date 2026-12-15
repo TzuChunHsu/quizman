@@ -1,0 +1,214 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG, type GameConfig } from '@ka/shared';
+import { hasExposureId } from '@ka/game-engine';
+import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../src/services/cs-candidates';
+import {
+  loadPlayerExposureSegmentsPg,
+  recordRevealExposuresPg,
+  recordSelectionTelemetryPg,
+  resolveOrCreateExposureIdsPg,
+} from '../src/services/exposure-v2';
+import { publishSynthetic, setup, type Harness } from './helpers';
+
+const SKIP = !process.env.TEST_DATABASE_URL;
+
+describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitmaps, Cache 304)', () => {
+  let h: Harness;
+
+  beforeAll(async () => {
+    h = await setup('v5_postgres');
+    await publishSynthetic(h, { releaseId: 'rel-v5-1', seq: 1 });
+  }, 60_000);
+
+  afterAll(async () => {
+    await h?.close();
+  });
+
+  it('enforces atomic idempotent receipts, unique account counting, high-priority elevation, and Directus review', async () => {
+    const cfg: GameConfig = {
+      ...DEFAULT_CONFIG,
+      flags: { ...DEFAULT_CONFIG.flags, csCommunityCollection: true },
+    };
+
+    const dupBatch = {
+      matchId: 'match-1',
+      groupHash: 'group-1',
+      participantCount: 3,
+      accountHashes: ['acct-a', 'acct-b', 'acct-c'],
+      items: [
+        {
+          receiptKey: 'r-dup-1',
+          categoryId: 'fruits',
+          normalizedAnswer: '釋迦',
+          displayAnswer: '釋迦',
+          bankVersion: 1,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1_000,
+        },
+        {
+          receiptKey: 'r-custom-1',
+          categoryId: 'custom',
+          normalizedAnswer: '私人答案',
+          displayAnswer: '私人答案',
+          bankVersion: 0,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1_000,
+        },
+      ],
+    };
+
+    const results = await Promise.all([
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
+    ]);
+    expect(results.reduce((a, r) => a + r.accepted, 0)).toBe(1);
+    expect(results.reduce((a, r) => a + r.skippedDuplicates, 0)).toBe(2);
+
+    // Repeated matches by the SAME 3 accounts must NOT inflate distinct_account_count
+    await ingestCandidateBatchPg(
+      h.api,
+      cfg,
+      {
+        matchId: 'match-2',
+        groupHash: 'group-1',
+        participantCount: 3,
+        accountHashes: ['acct-a', 'acct-b', 'acct-c'],
+        items: [
+          {
+            receiptKey: 'r-repeat-accts',
+            categoryId: 'fruits',
+            normalizedAnswer: '釋迦',
+            displayAnswer: '釋迦',
+            bankVersion: 1,
+            normalizationVersion: 'default-v1',
+            acceptedAtMs: 2_000,
+          },
+        ],
+      },
+      () => null,
+    );
+    let rows = await listCandidatesForReviewPg(h.api, { categoryId: 'fruits' });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.distinctMatchCount).toBe(2);
+    expect(rows[0]!.distinctAccountCount).toBe(3); // NOT 6!
+    expect(rows[0]!.status).toBe('PENDING');
+
+    // Reach >= 5 distinct matches and >= 10 distinct accounts -> elevates to NEEDS_REVIEW (never auto-APPROVED)
+    for (let m = 3; m <= 5; m++) {
+      await ingestCandidateBatchPg(
+        h.api,
+        cfg,
+        {
+          matchId: `match-${m}`,
+          groupHash: `group-${m}`,
+          participantCount: 3,
+          accountHashes: [`acct-${m}-1`, `acct-${m}-2`, `acct-${m}-3`],
+          items: [
+            {
+              receiptKey: `r-match-${m}`,
+              categoryId: 'fruits',
+              normalizedAnswer: '釋迦',
+              displayAnswer: '釋迦',
+              bankVersion: 1,
+              normalizationVersion: 'default-v1',
+              acceptedAtMs: m * 1000,
+            },
+          ],
+        },
+        () => null,
+      );
+    }
+    rows = await listCandidatesForReviewPg(h.api, { categoryId: 'fruits' });
+    expect(rows[0]!.distinctMatchCount).toBe(5);
+    expect(rows[0]!.distinctAccountCount).toBe(12);
+    expect(rows[0]!.status).toBe('NEEDS_REVIEW');
+
+    // Directus human moderation decision records reviewer + source reference
+    const reviewed = await reviewCandidatePg(h.api, {
+      candidateId: rows[0]!.candidateId,
+      status: 'APPROVED',
+      reviewedBy: 'editor-1',
+      reviewReason: 'Verified common fruit in TW/HK/MO',
+      sourceReference: 'https://example.edu/fruits',
+    });
+    expect(reviewed.status).toBe('APPROVED');
+    expect(reviewed.reviewedBy).toBe('editor-1');
+  });
+
+  it('persists concurrent long-term exposure bitmap writes atomically without lost updates and handles sparse->dense', async () => {
+    const cfg: GameConfig = {
+      ...DEFAULT_CONFIG,
+      flags: { ...DEFAULT_CONFIG.flags, longTermExposure: true },
+    };
+    const userId = '11111111-1111-4111-8111-111111111111';
+
+    const map1 = await resolveOrCreateExposureIdsPg(h.api, ['fam-a', 'fam-b', 'fam-c']);
+    const map2 = await resolveOrCreateExposureIdsPg(h.api, ['fam-a', 'fam-b']);
+    expect(map2.get('fam-a')).toBe(map1.get('fam-a'));
+    expect(map2.get('fam-b')).toBe(map1.get('fam-b'));
+
+    // 10 concurrent writers updating the SAME segment 0 simultaneously -> zero lost bits!
+    const batches = Array.from({ length: 10 }, (_, b) => Array.from({ length: 60 }, (_, i) => b * 60 + i + 1));
+    await Promise.all(batches.map((ids) => recordRevealExposuresPg(h.api, cfg, userId, ids)));
+
+    const segs = await loadPlayerExposureSegmentsPg(h.api, userId, [0]);
+    const seg0 = segs.get(0);
+    expect(seg0).toBeDefined();
+    expect(seg0!.bitCount).toBe(600);
+    expect(seg0!.encoding).toBe(2); // Dense bitset
+    expect(seg0!.payload.byteLength).toBe(1024);
+    for (let id = 1; id <= 600; id++) {
+      expect(hasExposureId(segs, id)).toBe(true);
+    }
+
+    // Replaying already-recorded IDs produces 0 segment writes (idempotent)
+    const replay = await recordRevealExposuresPg(h.api, cfg, userId, [1, 2, 3, 600]);
+    expect(replay.updatedSegments).toBe(0);
+
+    await recordSelectionTelemetryPg(h.api, {
+      dayKey: '2026-12-15',
+      mode: 'CLASSIC',
+      topicId: '',
+      difficulty: 'ALL',
+      market: 'TW',
+      questionPicks: 10,
+      exactRepeats: 0,
+      familyRepeats: 0,
+      unseenPicks: 10,
+      recentRepeats: 0,
+      fallbackOccurred: false,
+      poolExhausted: false,
+      familiarityImbalanceBps: 0,
+      latencyMs: 12,
+    });
+    const [tel] = await h.api<{ selection_count: number; unseen_picks: number }[]>`
+      SELECT selection_count, unseen_picks FROM game.selection_telemetry_daily
+      WHERE day_key = '2026-12-15'::date AND mode = 'CLASSIC' AND market = 'TW'
+    `;
+    expect(tel?.selection_count).toBe(1);
+    expect(tel?.unseen_picks).toBe(10);
+  });
+
+  it('serves real HTTP 304 Not Modified on /v1/config and /v1/catalog/themes and hides DRAFT themes', async () => {
+    const r1 = await h.app.request('/v1/config');
+    expect(r1.status).toBe(200);
+    const etag = r1.headers.get('ETag');
+    expect(etag).toBeTruthy();
+
+    const r2 = await h.app.request('/v1/config', { headers: { 'If-None-Match': etag! } });
+    expect(r2.status).toBe(304);
+
+    const t1 = await h.app.request('/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
+    expect(t1.status).toBe(200);
+    const body = (await t1.json()) as { data: { themes: { publishStatus: string; themeId: string }[] } };
+    expect(body.data.themes.every((t) => t.publishStatus === 'PUBLISHED')).toBe(true);
+    expect(body.data.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark']);
+
+    const tEtag = t1.headers.get('ETag');
+    const t2 = await h.app.request('/v1/catalog/themes', {
+      headers: { 'X-Client-Version': '1.0.0', 'If-None-Match': tEtag! },
+    });
+    expect(t2.status).toBe(304);
+  });
+});

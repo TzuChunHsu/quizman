@@ -8,6 +8,8 @@ import { ApiError, hmacHex, publicConfig, timingSafeEqualHex } from '@ka/shared'
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
+import { cacheHeadersFor, isEtagMatch } from '../lib/cache-headers';
+import { listHomeThemesForPlayer } from '../services/cosmetic-collections';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { classicPage, rankedPage } from '../services/leaderboards';
@@ -29,12 +31,30 @@ export function publicRoutes() {
   r.get('/v1/config', async (c) => {
     const d = c.get('deps');
     const a = await loadActiveConfig(d.sql, d.now());
+    const headers = cacheHeadersFor('PUBLIC_CATALOG', a.configHash);
+    if (isEtagMatch(c.req.header('If-None-Match'), a.configHash)) {
+      return new Response(null, { status: 304, headers });
+    }
     return ok(
       c,
       { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) },
       200,
-      { 'Cache-Control': 'public, max-age=30' },
+      headers,
     );
+  });
+
+  // Public published Home Theme catalog (B1/B2/H3): never leaks unapproved DRAFT themes
+  r.get('/v1/catalog/themes', async (c) => {
+    const d = c.get('deps');
+    const a = await loadActiveConfig(d.sql, d.now());
+    const appVersion = c.req.header('X-Client-Version') ?? '1.0.0';
+    const catalog = listHomeThemesForPlayer(a.config, appVersion);
+    const etag = `themes-${a.configHash.slice(0, 16)}-${catalog.themes.length}`;
+    const headers = cacheHeadersFor('PUBLIC_CATALOG', etag);
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    return ok(c, catalog, 200, headers);
   });
 
   r.get('/v1/media/:key', async (c) => {

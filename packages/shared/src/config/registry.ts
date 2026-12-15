@@ -214,7 +214,13 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     effect: 'IMMEDIATE',
     approvers: ['Owner', 'Security'],
     highRisk: true,
-    consumers: ['services/api/src/lib/guards.ts', 'services/api/src/services/cs-candidates.ts', 'services/api/src/services/exposure-v2.ts', 'services/api/src/services/cosmetic-collections.ts', 'services/realtime/src/room-core.ts'],
+    consumers: [
+      'services/api/src/lib/guards.ts',
+      'services/api/src/services/cs-candidates.ts',
+      'services/api/src/services/exposure-v2.ts',
+      'services/api/src/services/cosmetic-collections.ts',
+      'services/realtime/src/room-core.ts',
+    ],
     tests: ['services/api/test/ops.db.test.ts'],
   },
   {

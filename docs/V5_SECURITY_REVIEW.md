@@ -1,6 +1,7 @@
 # QuizMan V5 Security Review (Parts A–J)
 
 ## Verified Security Invariants
+
 1. **Server-Authoritative Judging (A04, A05)**: All Category Survival answers, consensus votes, word-chain edges, and timers are evaluated exclusively on the server (`packages/game-engine`, `services/realtime`). Clients never receive the answer bank or unused answers.
 2. **Private Bank Protection (A10)**: Official production banks load from Private R2 with SHA-256 integrity checks (`loadPrivateCategoryBankFromR2`), never published to public repositories or mobile bundles.
 3. **Custom Category Privacy (A02, A07)**: Custom categories (`categoryType: 'CUSTOM'`) are strictly isolated to room lifetime and blocked from `candidateOutbox` and `ingestCandidateBatch`, preventing leakage of private names, company data, or PII.

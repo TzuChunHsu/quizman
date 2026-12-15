@@ -25,6 +25,7 @@ import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
 import { pinCategoryBank } from '../services/category-banks';
+import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../services/cs-candidates';
 import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
 import {
@@ -571,6 +572,66 @@ export function internalRoutes() {
     const req = await body(c, z.strictObject({ status: z.enum(['OPEN', 'PLAYING', 'CLOSED']) }));
     await d.sql`UPDATE game.rooms SET status = ${req.status} WHERE room_id = ${uuid.parse(c.req.param('roomId'))} AND status <> 'CLOSED'`;
     return ok(c, { status: req.status });
+  });
+
+  // Category Survival V2 durable candidate outbox ingestion (A7/A8, signed by realtime DO)
+  r.post('/survival/candidates', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.strictObject({
+        matchId: z.string().min(1).max(128),
+        groupHash: z.string().min(1).max(128),
+        participantCount: z.number().int().min(1).max(64),
+        accountHashes: z.array(z.string().min(1).max(128)).max(64).optional(),
+        items: z
+          .array(
+            z.strictObject({
+              receiptKey: z.string().min(1).max(200),
+              categoryId: z.string().min(1).max(64),
+              normalizedAnswer: z.string().min(1).max(200),
+              displayAnswer: z.string().min(1).max(200),
+              bankVersion: z.number().int().min(0),
+              normalizationVersion: z.string().min(1).max(64),
+              acceptedAtMs: z.number().int().min(0),
+            }),
+          )
+          .max(100),
+      }),
+    );
+    const active = await loadActiveConfig(d.sql, d.now());
+    const result = await ingestCandidateBatchPg(d.sql, active.config, req, () => null);
+    return ok(c, result);
+  });
+
+  // Directus CMS moderation endpoints for community candidate answers (A9, signed by PUBLISH_SIGNING_SECRET)
+  r.get('/admin/survival/candidates', async (c) => {
+    const d = c.get('deps');
+    const q = query(
+      c,
+      z.object({
+        status: z.enum(['PENDING', 'NEEDS_REVIEW', 'APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']).optional(),
+        categoryId: z.string().min(1).max(64).optional(),
+        limit: z.coerce.number().int().min(1).max(200).optional(),
+      }),
+    );
+    return ok(c, { candidates: await listCandidatesForReviewPg(d.sql, q) });
+  });
+
+  r.post('/admin/survival/candidates/:candidateId/review', async (c) => {
+    const d = c.get('deps');
+    const candidateId = uuid.parse(c.req.param('candidateId'));
+    const req = await body(
+      c,
+      z.strictObject({
+        status: z.enum(['APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']),
+        reviewedBy: z.string().min(1).max(64),
+        reviewReason: z.string().max(500).optional(),
+        canonicalAnswerId: z.string().min(1).max(128).optional(),
+        sourceReference: z.string().max(500).optional(),
+      }),
+    );
+    return ok(c, { candidate: await reviewCandidatePg(d.sql, { candidateId, ...req }) });
   });
 
   return r;

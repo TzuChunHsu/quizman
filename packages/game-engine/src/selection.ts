@@ -58,10 +58,7 @@ export function largestRemainder<K extends string>(
   return out;
 }
 
-export type SelectionFallbackReason =
-  | null
-  | 'LONG_TERM_EXPOSURE_RELAXED'
-  | 'RECENT_EXPOSURE_RELAXED';
+export type SelectionFallbackReason = null | 'LONG_TERM_EXPOSURE_RELAXED' | 'RECENT_EXPOSURE_RELAXED';
 
 export interface SelectionRequest {
   candidates: Candidate[];
@@ -240,8 +237,7 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
     const fam = families.get(c.factFamilyId);
     const isRecent = exposureOf(req.recentExposure, c) !== undefined;
     const isLongTerm =
-      (req.longTermSeenFamilies?.has(c.factFamilyId) ?? false) ||
-      ((req.playerSeenCounts?.get(c.factFamilyId) ?? 0) > 0);
+      (req.longTermSeenFamilies?.has(c.factFamilyId) ?? false) || (req.playerSeenCounts?.get(c.factFamilyId) ?? 0) > 0;
     if (!fam) {
       families.set(c.factFamilyId, { cell: k, variants: [c], recent: isRecent, longTerm: isLongTerm });
     } else {
@@ -359,11 +355,7 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
   const familiarityImbalanceBps = picks.length > 0 ? Math.round(imbalanceSumBps / picks.length) : 0;
 
   const fallbackReason: SelectionFallbackReason =
-    recentRelaxedCount > 0
-      ? 'RECENT_EXPOSURE_RELAXED'
-      : longTermRelaxedCount > 0
-        ? 'LONG_TERM_EXPOSURE_RELAXED'
-        : null;
+    recentRelaxedCount > 0 ? 'RECENT_EXPOSURE_RELAXED' : longTermRelaxedCount > 0 ? 'LONG_TERM_EXPOSURE_RELAXED' : null;
 
   const ordered = orderPicks(picks, rng, req.maxConsecutiveSameCategory, req.precedingCategories ?? []);
   return {
@@ -377,13 +369,7 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
   };
 }
 
-export type GameSelectionMode =
-  | 'CLASSIC'
-  | 'TOPIC'
-  | 'RANKED'
-  | 'FRIEND_ROOM'
-  | 'DAILY'
-  | 'WRONG_REVIEW';
+export type GameSelectionMode = 'CLASSIC' | 'TOPIC' | 'RANKED' | 'FRIEND_ROOM' | 'DAILY' | 'WRONG_REVIEW';
 
 /**
  * Mode-aware wrapper enforcing D05 policies:

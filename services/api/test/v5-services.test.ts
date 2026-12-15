@@ -51,10 +51,18 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
     const receipts = new Set<string>();
     const rows = new Map<string, CandidateRecord>();
     const store: CandidateStore = {
-      async hasReceipt(k) { return receipts.has(k); },
-      async recordReceipt(k) { receipts.add(k); },
-      async hasSeenMatchForCandidate() { return false; },
-      async hasSeenGroupForCandidate() { return false; },
+      async hasReceipt(k) {
+        return receipts.has(k);
+      },
+      async recordReceipt(k) {
+        receipts.add(k);
+      },
+      async hasSeenMatchForCandidate() {
+        return false;
+      },
+      async hasSeenGroupForCandidate() {
+        return false;
+      },
       async upsertCandidate(p) {
         const key = `${p.categoryId}:${p.normalizedAnswer}`;
         const prev = rows.get(key);
@@ -81,6 +89,7 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
               canonicalAnswerId: null,
               reviewReason: null,
               sourceReference: null,
+              reviewedBy: null,
             };
         rows.set(key, rec);
         return rec;
@@ -100,8 +109,24 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
       groupHash: 'g-1',
       participantCount: 4,
       items: [
-        { receiptKey: 'r-1', categoryId: 'fruits', normalizedAnswer: '釋迦', displayAnswer: '釋迦', bankVersion: 2, normalizationVersion: 'default-v1', acceptedAtMs: 1000 },
-        { receiptKey: 'r-2', categoryId: 'custom', normalizedAnswer: '秘密', displayAnswer: '秘密', bankVersion: 0, normalizationVersion: 'default-v1', acceptedAtMs: 1000 },
+        {
+          receiptKey: 'r-1',
+          categoryId: 'fruits',
+          normalizedAnswer: '釋迦',
+          displayAnswer: '釋迦',
+          bankVersion: 2,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1000,
+        },
+        {
+          receiptKey: 'r-2',
+          categoryId: 'custom',
+          normalizedAnswer: '秘密',
+          displayAnswer: '秘密',
+          bankVersion: 0,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1000,
+        },
       ],
     };
     const r1 = await ingestCandidateBatch(cfg, batch, store, () => bank);
@@ -123,7 +148,13 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
 
     const bucket = {
       async get(key: string) {
-        return key === 'category-banks/v2/fruits.json' ? { async text() { return raw; } } : null;
+        return key === 'category-banks/v2/fruits.json'
+          ? {
+              async text() {
+                return raw;
+              },
+            }
+          : null;
       },
     };
     const loaded = await loadPrivateCategoryBankFromR2(bucket, 'fruits', 2, hex);
@@ -136,9 +167,24 @@ describe('V5 Cosmetic Collections, Entitlement Separation & Cache Headers (Parts
   it('separates permanent vs club entitlements and prevents duplicate bundle charges', () => {
     const now = 10_000;
     const ents = [
-      { itemId: 'theme-warm-corgi', cosmeticType: 'HOME_THEME' as const, grantKind: 'PERMANENT' as const, expiresAtMs: null },
-      { itemId: 'theme-warm-corgi', cosmeticType: 'HOME_THEME' as const, grantKind: 'CLUB_ACCESS' as const, expiresAtMs: 5_000 }, // expired club
-      { itemId: 'frame-1', cosmeticType: 'AVATAR_FRAME' as const, grantKind: 'CLUB_ACCESS' as const, expiresAtMs: 5_000 }, // expired club only
+      {
+        itemId: 'theme-warm-corgi',
+        cosmeticType: 'HOME_THEME' as const,
+        grantKind: 'PERMANENT' as const,
+        expiresAtMs: null,
+      },
+      {
+        itemId: 'theme-warm-corgi',
+        cosmeticType: 'HOME_THEME' as const,
+        grantKind: 'CLUB_ACCESS' as const,
+        expiresAtMs: 5_000,
+      }, // expired club
+      {
+        itemId: 'frame-1',
+        cosmeticType: 'AVATAR_FRAME' as const,
+        grantKind: 'CLUB_ACCESS' as const,
+        expiresAtMs: 5_000,
+      }, // expired club only
     ];
     // Permanent purchase survives expired club pass!
     expect(resolveEffectiveCosmeticAccess(ents, 'theme-warm-corgi', now)).toEqual({
@@ -148,7 +194,10 @@ describe('V5 Cosmetic Collections, Entitlement Separation & Cache Headers (Parts
     });
     expect(resolveEffectiveCosmeticAccess(ents, 'frame-1', now).hasAccess).toBe(false);
 
-    const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, cosmeticCollections: true, dynamicHomeThemes: true } };
+    const cfg: GameConfig = {
+      ...DEFAULT_CONFIG,
+      flags: { ...DEFAULT_CONFIG.flags, cosmeticCollections: true, dynamicHomeThemes: true },
+    };
     const col = {
       collectionId: 'col-corgi',
       nameZhTW: '暖暖柯基組合包',

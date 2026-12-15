@@ -141,7 +141,9 @@ describe('Category Survival V2 — Consensus Voting, Custom Mode & Sub-Modes (Pa
     const s2 = submitCs(u1.state, active, '蓮霧', index, 11_500);
     const timedOut = tickCs(s2.state, s2.state.activeVote!.deadline);
     expect(timedOut.state.phase).toBe('TURN');
-    expect(timedOut.events.some((e) => e.type === 'vote_completed' && !e.approved && e.reason === 'TIMEOUT')).toBe(true);
+    expect(timedOut.events.some((e) => e.type === 'vote_completed' && !e.approved && e.reason === 'TIMEOUT')).toBe(
+      true,
+    );
 
     // 3rd vote in same turn refused (maxVotesPerTurn = 2)
     const s3 = submitCs(timedOut.state, active, '紅毛丹', index, 20_000);
@@ -155,7 +157,9 @@ describe('Category Survival V2 — Consensus Voting, Custom Mode & Sub-Modes (Pa
   });
 
   it('blocks consensus on CLOSED categories and keeps CUSTOM categories out of candidateOutbox', () => {
-    const closedIdx = buildCategoryIndex(makeBank({ closedSet: { expectedTotal: 2, asOf: '2026-12-01' }, categoryType: 'CLOSED' }));
+    const closedIdx = buildCategoryIndex(
+      makeBank({ closedSet: { expectedTotal: 2, asOf: '2026-12-01' }, categoryType: 'CLOSED' }),
+    );
     const closedInit = createCsState({
       categoryId: 'fruits',
       outcome: 'FIRST_OUT',
