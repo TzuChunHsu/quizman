@@ -9,7 +9,7 @@
 import type { CategoryBank } from '@ka/game-engine';
 import { assertCategoryListed } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
-import { randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
+import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
 import { ApiError, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
@@ -53,7 +53,16 @@ export function validateSurvivalSettings(
   banks?: readonly CategoryBank[],
 ) {
   assertFlag(cfg, 'categorySurvival');
-  assertCategoryListed(s.categoryId, banks);
+  const validationMode = s.validationMode ?? 'SYSTEM_STRICT';
+  if (validationMode === 'CUSTOM_CATEGORY') {
+    assertFlag(cfg, 'csCustomCategories');
+    if (s.categoryId !== 'custom' || !s.customCategory || !isContentSafeAnswer(s.customCategory.title))
+      throw new ApiError('VALIDATION_FAILED', 'invalid custom category');
+  } else {
+    if (s.customCategory) throw new ApiError('VALIDATION_FAILED', 'custom category requires custom mode');
+    if (validationMode === 'SYSTEM_CONSENSUS') assertFlag(cfg, 'csConsensus');
+    assertCategoryListed(s.categoryId, banks);
+  }
   const v = cfg.survival;
   const turnSeconds = s.turnSeconds ?? v.defaultTurnSeconds;
   if (!(v.turnSecondsOptions as number[]).includes(turnSeconds))
@@ -77,6 +86,8 @@ export function validateSurvivalSettings(
       outcome: s.outcome,
       turnSeconds,
       allowSpectators: s.allowSpectators ?? true,
+      validationMode,
+      ...(s.customCategory ? { customCategory: s.customCategory } : {}),
     },
   };
 }

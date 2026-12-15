@@ -18,6 +18,7 @@ import {
   survivalRoomRequest,
   survivalSeatSteps,
   type CsOutcome,
+  type CsValidationMode,
 } from '../src/lib/survival.logic';
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
@@ -48,10 +49,13 @@ export default function Room() {
   const [game, setGame] = useState<'QUIZ' | 'SURVIVAL'>('QUIZ');
   const survival = game === 'SURVIVAL' && !!cs;
   const [categoryId, setCategoryId] = useState('random');
+  const [validationMode, setValidationMode] = useState<CsValidationMode>('SYSTEM_STRICT');
+  const [customTitle, setCustomTitle] = useState('');
+  const custom = validationMode === 'CUSTOM_CATEGORY' && !!cs?.customEnabled;
   const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
   const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
   const [csPlayers, setCsPlayers] = useState(4);
-  const csCategory = cs?.categories.find((c) => c.id === categoryId) ?? null;
+  const csCategory = custom ? null : (cs?.categories.find((c) => c.id === categoryId) ?? null);
   const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
@@ -82,7 +86,14 @@ export default function Room() {
           method: 'POST',
           body:
             survival && csTurn
-              ? survivalRoomRequest({ categoryId, outcome, turnSeconds: csTurn, maxPlayers: csSize })
+              ? survivalRoomRequest({
+                  categoryId: custom ? 'custom' : categoryId,
+                  outcome,
+                  turnSeconds: csTurn,
+                  maxPlayers: csSize,
+                  validationMode,
+                  ...(custom ? { customCategory: { title: customTitle.trim() } } : {}),
+                })
               : {
                   answerMode: mode,
                   topicIds,
@@ -125,7 +136,7 @@ export default function Room() {
           label={survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : '開房'}
           icon="door"
           busy={busy === 'create'}
-          disabled={!survival && topicIds.length === 0}
+          disabled={survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0}
           onPress={() => void create()}
         />
       }
@@ -197,7 +208,30 @@ export default function Room() {
               onChange={setCsPlayers}
             />
           </View>
+          {cs.consensusEnabled || cs.customEnabled ? (
+            <Segmented
+              label="答案判定"
+              options={[
+                { value: 'SYSTEM_STRICT' as const, label: '系統判定' },
+                ...(cs.consensusEnabled ? [{ value: 'SYSTEM_CONSENSUS' as const, label: '系統＋投票' }] : []),
+                ...(cs.customEnabled ? [{ value: 'CUSTOM_CATEGORY' as const, label: '自訂分類' }] : []),
+              ]}
+              value={validationMode}
+              onChange={setValidationMode}
+            />
+          ) : null}
           <SectionTitle>分類</SectionTitle>
+          {custom ? (
+            <TextInput
+              style={styles.code}
+              value={customTitle}
+              onChangeText={setCustomTitle}
+              maxLength={48}
+              placeholder="輸入自訂分類"
+              accessibilityLabel="自訂分類"
+            />
+          ) : (
+            <>
           <Body muted small>
             大家輪流說出屬於這個分類的東西，說過的不能重複，時間到或放棄就出局。
           </Body>
@@ -212,6 +246,8 @@ export default function Room() {
               目前還沒有開放的分類，請稍後再試。
             </Body>
           ) : null}
+            </>
+          )}
         </>
       ) : (
         <>

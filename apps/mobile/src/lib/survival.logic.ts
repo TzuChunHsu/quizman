@@ -32,6 +32,8 @@ export interface CsView {
     maxPlayers: number;
     turnSeconds: number;
     allowSpectators: boolean;
+    validationMode?: CsValidationMode;
+    customCategory?: { title: string; rules?: string };
   };
   categoryId: string | null;
   order: string[];
@@ -79,11 +81,15 @@ export interface CsCategory {
   maxPlayers: number;
 }
 
+export type CsValidationMode = 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY';
+
 export interface CsCatalog {
   enabled: boolean;
   turnSecondsOptions: number[];
   defaultTurnSeconds: number;
   categories: CsCategory[];
+  consensusEnabled?: boolean;
+  customEnabled?: boolean;
 }
 
 /** MATCH_END standings for a survival room (survivalStandings in services/realtime/src/room-core.ts). */
@@ -125,6 +131,8 @@ export function parseCatalog(v: unknown): CsCatalog | null {
     turnSecondsOptions: options,
     defaultTurnSeconds: options.includes(def) ? def : options[0]!,
     categories,
+    consensusEnabled: v.consensusEnabled === true,
+    customEnabled: v.customEnabled === true,
   };
 }
 
@@ -146,7 +154,11 @@ export const eliminationText: Record<CsEliminationReason, string> = {
   LEFT: '離開',
 };
 
-export function categoryName(view: Pick<CsView, 'categoryId'> | null, categories: readonly CsCategory[]): string {
+export function categoryName(
+  view: (Pick<CsView, 'categoryId'> & Partial<Pick<CsView, 'settings'>>) | null,
+  categories: readonly CsCategory[],
+): string {
+  if (view?.settings?.customCategory) return view.settings.customCategory.title;
   const id = view?.categoryId;
   if (!id) return '分類揭曉中…';
   return categories.find((c) => c.id === id)?.nameZhTW ?? id;
@@ -296,6 +308,8 @@ export function survivalRoomRequest(input: {
   outcome: CsOutcome;
   turnSeconds: number;
   maxPlayers: number;
+  validationMode?: CsValidationMode;
+  customCategory?: { title: string; rules?: string };
 }) {
   return {
     mode: 'CATEGORY_SURVIVAL' as const,
@@ -303,20 +317,24 @@ export function survivalRoomRequest(input: {
     outcome: input.outcome,
     turnSeconds: input.turnSeconds,
     maxPlayers: input.maxPlayers,
+    ...(input.validationMode ? { validationMode: input.validationMode } : {}),
+    ...(input.customCategory ? { customCategory: input.customCategory } : {}),
   };
 }
 
 /** Rules card in the lobby of a survival room, from the room's own settings. */
 export function survivalLobbyLines(
-  s: { categoryId: string; outcome: CsOutcome; turnSeconds: number },
+  s: { categoryId: string; outcome: CsOutcome; turnSeconds: number; customCategory?: { title: string; rules?: string } },
   categories: readonly Pick<CsCategory, 'id' | 'nameZhTW'>[],
 ): string[] {
   const cat =
-    s.categoryId === 'random'
+    s.customCategory?.title ??
+    (s.categoryId === 'random'
       ? '開局時隨機揭曉'
-      : (categories.find((c) => c.id === s.categoryId)?.nameZhTW ?? s.categoryId);
+      : (categories.find((c) => c.id === s.categoryId)?.nameZhTW ?? s.categoryId));
   return [
     `分類：${cat}`,
+    ...(s.customCategory?.rules ? [s.customCategory.rules] : []),
     `${outcomeLabel(s.outcome)}：${outcomeHint(s.outcome)}`,
     `每回合 ${s.turnSeconds} 秒，說過的答案不能重複；答錯可以再試，時間到或放棄就出局。`,
     '開局順序由伺服器隨機決定，剩兩人時進入最終對決。',

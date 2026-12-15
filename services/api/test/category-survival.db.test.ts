@@ -126,7 +126,7 @@ describe('category survival API (flag on, nothing published)', () => {
     await publishSynthetic(h, {
       releaseId,
       seq: 1,
-      config: { ...TEST_CONFIG_LAYER, flags: { categorySurvival: true } } as never,
+      config: { ...TEST_CONFIG_LAYER, flags: { categorySurvival: true, csCustomCategories: true, csConsensus: true } } as never,
     });
   });
   afterAll(async () => h?.close());
@@ -145,6 +145,18 @@ describe('category survival API (flag on, nothing published)', () => {
     const random = await call(h, 'POST', '/v1/rooms', { token: t, body: { ...req, categoryId: 'random' } });
     expect(random.status).toBe(409);
     expect(random.body.error?.code).toBe('POOL_UNAVAILABLE');
+  });
+
+  it('creates custom rooms without requiring a published answer bank', async () => {
+    const r = await call(h, 'POST', '/v1/rooms', {
+      token: await token(h, uid()),
+      body: { ...req, categoryId: 'custom', validationMode: 'CUSTOM_CATEGORY', customCategory: { title: '水果' } },
+    });
+    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+    const [row] = await h.admin`SELECT settings FROM game.rooms WHERE room_id = ${r.body.data.roomId}`;
+    expect(row?.settings).toMatchObject({
+      survival: { categoryId: 'custom', validationMode: 'CUSTOM_CATEGORY', customCategory: { title: '水果' } },
+    });
   });
 
   it('the pin route answers 409 (the room refunds the entry and returns to the lobby)', async () => {

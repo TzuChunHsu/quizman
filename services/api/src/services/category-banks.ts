@@ -71,6 +71,8 @@ export function survivalCatalog(cfg: GameConfig, banks: readonly CategoryBank[] 
     turnSecondsOptions: cfg.survival.turnSecondsOptions,
     defaultTurnSeconds: cfg.survival.defaultTurnSeconds,
     categories,
+    consensusEnabled: cfg.flags.csConsensus,
+    customEnabled: cfg.flags.csCustomCategories,
   };
 }
 

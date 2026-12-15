@@ -91,6 +91,7 @@ interface Lobby {
       outcome: 'FIRST_OUT' | 'LAST_SURVIVOR';
       turnSeconds: number;
       allowSpectators?: boolean;
+      customCategory?: { title: string; rules?: string };
     };
   };
   players: { userId: string; nickname: string; ready: boolean; connected: boolean; total: number }[];

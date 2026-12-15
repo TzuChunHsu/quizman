@@ -27,7 +27,14 @@ import {
   type GameConfig,
   type ServerEnvelope,
 } from '@ka/shared';
-import { buildCategoryIndex, cryptoRng, publicCsView, type CategoryBank, type CategoryIndex } from '@ka/game-engine';
+import {
+  buildCategoryIndex,
+  buildCustomCategoryIndex,
+  cryptoRng,
+  publicCsView,
+  type CategoryBank,
+  type CategoryIndex,
+} from '@ka/game-engine';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
 import { doTicketStore, TicketGuard } from './ticket-guard';
@@ -513,6 +520,7 @@ export class RoomDO implements DurableObject {
     const matchId = data?.state.matchId;
     if (!data?.state.cs || !matchId) return null;
     if (this.csIndex?.matchId === matchId) return this.csIndex.index;
+    if (data.state.cs.settings.validationMode === 'CUSTOM_CATEGORY') return buildCustomCategoryIndex();
     const pinned = await this.ctx.storage.get<PinnedBank>(CS_BANK);
     if (!pinned || pinned.matchId !== matchId) return null;
     this.csIndex = { matchId, index: buildCategoryIndex(pinned.bank) };
@@ -526,6 +534,14 @@ export class RoomDO implements DurableObject {
    */
   private async requestSurvivalBank(request: NonNullable<Persisted['pendingPlan']>) {
     const s = this.data!.state;
+    if (s.settings.survival?.validationMode === 'CUSTOM_CATEGORY') {
+      await this.apply((cfg, st) =>
+        cfg.flags.csCustomCategories
+          ? core.survivalLoaded(cfg, st, request.matchId, buildCustomCategoryIndex(), Date.now(), cryptoRng())
+          : core.planFailed(st, 'custom categories disabled', Date.now()),
+      );
+      return;
+    }
     let pinned: Omit<PinnedBank, 'matchId'>;
     let index: CategoryIndex;
     try {
