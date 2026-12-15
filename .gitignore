@@ -20,3 +20,6 @@ reports/sim-*.json
 
 __pycache__/
 /sbom/
+
+# Generated UI review screenshots (historical evidence remains in Git history)
+/reports/screens/**/*.png

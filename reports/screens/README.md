@@ -1,5 +1,7 @@
 # UI redesign screenshots (2026-12-11)
 
+> Historical screenshots are archived in the [December 15, 2026 repository snapshot](https://github.com/TzuChunHsu/quizman/tree/b9c908c836ba9dd0ae615011d22e27efa1e200d1/reports/screens). Generated PNGs are no longer tracked on main; rerun the screenshot script for current evidence. The automated tests remain tracked and required by CI.
+
 `before/` is the previous UI and `after/` is the 「搶答鈴 × 台灣校園」 redesign ([DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md)).
 `before-after.png` puts the 15 screens that exist in both side by side (`python3 tools/brand/compare_screens.py
 reports/screens/before reports/screens/after reports/screens/before-after.png`). Both sets were captured on the same
