@@ -27,7 +27,7 @@ import {
   type GameConfig,
   type ServerEnvelope,
 } from '@ka/shared';
-import { buildCategoryIndex, cryptoRng, type CategoryBank, type CategoryIndex } from '@ka/game-engine';
+import { buildCategoryIndex, cryptoRng, publicCsView, type CategoryBank, type CategoryIndex } from '@ka/game-engine';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
 import { doTicketStore, TicketGuard } from './ticket-guard';
@@ -45,6 +45,7 @@ interface Persisted {
     id: string;
     batch: Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }>;
     attempts: number;
+    participantIds?: string[];
   }[];
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
@@ -56,11 +57,13 @@ type EntryEffect = Extract<core.Effect, { kind: 'ENTRY_RESERVE' | 'ENTRY_RELEASE
 interface Attachment {
   userId: string;
   connectionId?: string;
+  supportsCsDelta?: boolean;
 }
 
 interface Frame {
   to: string;
   text: string;
+  legacyText?: string;
 }
 
 const RETRY_MS = 5_000;
@@ -205,7 +208,11 @@ export class RoomDO implements DurableObject {
         () => {
           for (const old of this.ctx.getWebSockets(userId)) old.close(4000, 'replaced by a new connection');
           this.ctx.acceptWebSocket(server, [userId]);
-          server.serializeAttachment({ userId, connectionId: jti } satisfies Attachment);
+          server.serializeAttachment({
+            userId,
+            connectionId: jti,
+            supportsCsDelta: req.headers.get('X-KA-Cs-Delta') === '1',
+          } satisfies Attachment);
         },
       );
     } catch (e) {
@@ -394,7 +401,19 @@ export class RoomDO implements DurableObject {
       (e): e is Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }> => e.kind === 'CS_CANDIDATES_FLUSH',
     );
     if (csFlush.length) {
-      const wrapped = csFlush.map((batch) => ({ id: crypto.randomUUID(), batch, attempts: 0 }));
+      const participantIds = (next.state.cs?.players.map((p) => p.id) ?? Object.keys(next.state.players)).sort();
+      const wrapped = csFlush.flatMap((batch) => {
+        const chunks = [];
+        for (let i = 0; i < batch.items.length; i += 100) {
+          chunks.push({
+            id: crypto.randomUUID(),
+            batch: { ...batch, items: batch.items.slice(i, i + 100) },
+            attempts: 0,
+            participantIds,
+          });
+        }
+        return chunks;
+      });
       next.candidateOutbox = [...(next.candidateOutbox ?? []), ...wrapped];
     }
     const status = r.effects.find((e) => e.kind === 'ROOM_STATUS');
@@ -403,6 +422,17 @@ export class RoomDO implements DurableObject {
     const frames = r.out.map((o) => ({
       to: o.to,
       text: JSON.stringify(this.envelope(o.type, o.payload, o.requestId, next.state)),
+      legacyText:
+        o.type === 'CS_DELTA' && next.state.cs
+          ? JSON.stringify(
+              this.envelope(
+                'CS_UPDATE',
+                { survival: publicCsView(next.state.cs), events: (o.payload as { events: unknown }).events },
+                o.requestId,
+                next.state,
+              ),
+            )
+          : undefined,
     }));
     await this.save(cfg, next);
     onCommit?.();
@@ -439,7 +469,7 @@ export class RoomDO implements DurableObject {
           const attachment = ws.deserializeAttachment() as Attachment | null;
           const p = attachment && this.data?.state.players[attachment.userId];
           if (!p || p.connectionId !== attachment.connectionId) continue;
-          ws.send(f.text);
+          ws.send(!attachment.supportsCsDelta && f.legacyText ? f.legacyText : f.text);
         } catch {
           /* socket closing; client will RESUME */
         }
@@ -663,7 +693,7 @@ export class RoomDO implements DurableObject {
     while ((this.data?.candidateOutbox?.length ?? 0) > 0) {
       const d = this.data!;
       const item = d.candidateOutbox![0]!;
-      const participantIds = Object.keys(d.state.players).sort();
+      const participantIds = item.participantIds ?? Object.keys(d.state.players).sort();
       const groupHash = await sha256(participantIds.join(',') || d.state.roomId);
       const accountHashes = await Promise.all(participantIds.map((uid) => sha256(`cs-acct:${uid}`)));
       try {

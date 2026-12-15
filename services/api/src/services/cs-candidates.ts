@@ -204,11 +204,7 @@ export async function ingestCandidateBatchPg(
   let skippedDuplicates = 0;
   let skippedIneligible = 0;
 
-  const accountHashes = [
-    ...new Set(
-      (input.accountHashes ?? []).filter((h) => h.length > 0 && h.length <= 128),
-    ),
-  ];
+  const accountHashes = [...new Set((input.accountHashes ?? []).filter((h) => h.length > 0 && h.length <= 128))];
 
   for (const item of input.items) {
     if (item.categoryId === 'custom') {

@@ -384,8 +384,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             const meId = l.me?.userId;
             const prev = currentCs;
             if (!prev) {
-              s.close();
-              s.connect();
+              s.requestSnapshot();
               break;
             }
             const applied = applyCsDelta(prev, {
@@ -402,8 +401,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               events,
             });
             if (applied.needsResync) {
-              s.close();
-              s.connect();
+              s.requestSnapshot();
               break;
             }
             if (applied.view === prev) break;
@@ -420,8 +418,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           }
           case 'RESYNC_REQUIRED': {
-            s.close();
-            s.connect();
+            s.requestSnapshot();
             break;
           }
           case 'CS_UPDATE': {

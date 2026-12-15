@@ -9,7 +9,13 @@ import {
   computeBackoffMs,
   parseRetryAfterMs,
 } from './request-optimizer';
-import { applyCsDelta, buildCsVotePayload, canVoteInActiveVote, filterAcceptedAnswers, type CsView } from './survival.logic';
+import {
+  applyCsDelta,
+  buildCsVotePayload,
+  canVoteInActiveVote,
+  filterAcceptedAnswers,
+  type CsView,
+} from './survival.logic';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);

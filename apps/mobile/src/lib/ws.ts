@@ -29,7 +29,7 @@ export class MatchSocket {
   connect() {
     this.closed = false;
     this.onStatus(this.attempt === 0 ? 'connecting' : 'reconnecting');
-    const ws = new WebSocket(this.url, ['ka.v1', `t.${this.ticket}`]);
+    const ws = new WebSocket(this.url, ['ka.v1', 'ka.cs-delta', `t.${this.ticket}`]);
     this.ws = ws;
     ws.onopen = () => {
       this.attempt = 0;
@@ -91,6 +91,11 @@ export class MatchSocket {
       }
     }
     if (!this.closed) this.connect();
+  }
+
+  /** Recover authoritative state without sending LEAVE or reusing a consumed connection ticket. */
+  requestSnapshot(): void {
+    this.send('RESUME', { lastSeq: this.seq.lastSeq });
   }
 
   send(type: string, payload: unknown): string {

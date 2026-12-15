@@ -50,6 +50,8 @@ export default {
       headers.set('Upgrade', 'websocket');
       if ((req.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').some((value) => value.trim() === 'ka.v1'))
         headers.set('Sec-WebSocket-Protocol', 'ka.v1');
+      if ((req.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').some((value) => value.trim() === 'ka.cs-delta'))
+        headers.set('X-KA-Cs-Delta', '1');
       headers.set('X-KA-User', t.sub);
       headers.set('X-KA-Nickname', encodeURIComponent(JSON.stringify(t.nickname)));
       headers.set('X-KA-Jti', t.jti);
