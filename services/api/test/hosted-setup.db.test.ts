@@ -129,7 +129,10 @@ describe('security validation', () => {
     const query = readFileSync(new URL('../../../supabase/checks/security_validation.sql', import.meta.url), 'utf8');
     await withTestMigrationLock(() =>
       db.begin(async (tx) => {
-        const check = async () => failed(await tx.unsafe<{ check_id: string; passed: boolean; detail: string }[]>(query));
+        const check = async () => {
+          const rows = await tx.unsafe<{ check_id: string; passed: boolean; detail: string }[]>(query);
+          return failed(rows);
+        };
         await tx`GRANT ka_cleanup TO postgres WITH ADMIN TRUE, INHERIT FALSE, SET FALSE`;
         expect(await check()).toEqual([]);
         await tx`GRANT ka_cleanup TO postgres WITH SET TRUE`;
