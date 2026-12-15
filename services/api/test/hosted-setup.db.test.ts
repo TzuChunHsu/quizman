@@ -3,9 +3,10 @@
  * queries and the login role the API uses through Hyperdrive. Runs against throwaway local databases.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { connect, type Sql } from '@ka/db';
 import { buildBundle, listMigrations, migrate, verifyDatabase } from '@ka/db/tooling';
-import { ADMIN_URL } from './helpers';
+import { ADMIN_URL, withTestMigrationLock } from './helpers';
 
 function withDb(url: string, db: string, user?: { name: string; password: string }) {
   const u = new URL(url);
@@ -122,6 +123,24 @@ describe('security validation', () => {
     const [eph] = await db<{ p: string }[]>`
       SELECT relpersistence AS p FROM pg_class WHERE oid = 'ops.rate_limits_ephemeral'::regclass`;
     expect(eph!.p).toBe('u');
+  });
+
+  it('allows only the hosted migrator admin-only grant, not runtime membership or SET ROLE', async () => {
+    const query = readFileSync(new URL('../../../supabase/checks/security_validation.sql', import.meta.url), 'utf8');
+    await withTestMigrationLock(() =>
+      db.begin(async (tx) => {
+        const check = async () => failed(await tx.unsafe<{ check_id: string; passed: boolean; detail: string }[]>(query));
+        await tx`GRANT ka_cleanup TO postgres WITH ADMIN TRUE, INHERIT FALSE, SET FALSE`;
+        expect(await check()).toEqual([]);
+        await tx`GRANT ka_cleanup TO postgres WITH SET TRUE`;
+        expect((await check()).join(' ')).toContain('cleanup.role_locked');
+        await tx`REVOKE ka_cleanup FROM postgres`;
+        await tx`GRANT ka_cleanup TO ka_api WITH ADMIN TRUE, INHERIT FALSE, SET FALSE`;
+        expect((await check()).join(' ')).toContain('cleanup.role_locked');
+        await tx`REVOKE ka_cleanup FROM ka_api`;
+      }),
+    );
+    expect(failed(await verifyDatabase(db))).toEqual([]);
   });
 
   it('reports a migration the database has not applied yet', async () => {

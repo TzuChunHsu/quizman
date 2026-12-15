@@ -310,13 +310,27 @@ checks AS (
          CASE WHEN to_regclass('analytics.topic_player_daily') IS NULL THEN 'not created yet (0032)' ELSE '2 expected' END
 
   UNION ALL
-  -- 0032 (DBL-10): the cleanup role cannot log in, bypass row security or be used by anyone; it may read what the
+  -- 0032 (DBL-10): the cleanup role cannot log in, bypass row security or be used by runtime roles; it may read what the
   -- rules look at and delete only the four history tables, expired ad sessions (0034) and deleted players' supply
   -- progress (0035), never insert or change anything
   SELECT 'cleanup.role_locked',
          to_regrole('ka_cleanup') IS NULL OR (
            SELECT NOT r.rolcanlogin AND NOT r.rolbypassrls AND NOT r.rolsuper AND NOT r.rolcreaterole
-             AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid)
+             -- PostgreSQL 16+ grants a non-superuser role creator ADMIN-only membership automatically.
+             -- The hosted postgres migrator is already trusted to manage roles. No runtime user may
+             -- inherit, SET ROLE, administer this role, or give ka_cleanup membership in another role.
+             AND NOT EXISTS (
+               SELECT 1 FROM pg_auth_members m
+               WHERE (m.roleid = r.oid OR m.member = r.oid)
+                 AND NOT (
+                   m.roleid = r.oid AND m.member = to_regrole('postgres')
+                   AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+                   AND EXISTS (SELECT 1 FROM pg_roles owner_role
+                               WHERE owner_role.oid = m.member AND owner_role.rolcreaterole)
+                   AND EXISTS (SELECT 1 FROM pg_roles grantor_role
+                               WHERE grantor_role.oid = m.grantor AND grantor_role.rolsuper)
+                 )
+             )
              AND NOT EXISTS (
                SELECT 1 FROM app_tables t, unnest(ARRAY['INSERT', 'UPDATE', 'TRUNCATE', 'DELETE']) AS pv
                WHERE has_table_privilege('ka_cleanup', t.oid, pv)
