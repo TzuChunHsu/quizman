@@ -118,6 +118,7 @@ export const EquipReqZ = z.strictObject({
     'answer_effect',
     'victory_animation',
     'title',
+    'home_theme',
   ]),
   itemId: z.string().min(1).max(64).nullable(),
 });

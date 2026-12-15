@@ -3591,6 +3591,9 @@ CREATE TABLE IF NOT EXISTS game.selection_telemetry_daily (
   PRIMARY KEY (day_key, mode, topic_id, difficulty)
 );
 
+ALTER TABLE content.release_shop_items DROP CONSTRAINT release_shop_items_item_type_check;
+ALTER TABLE content.release_shop_items ADD CONSTRAINT release_shop_items_item_type_check CHECK (item_type IN ('avatar', 'frame', 'nameplate', 'profile_background', 'battle_background', 'vs_banner', 'answer_effect', 'victory_animation', 'emote_pack', 'title', 'bundle', 'home_theme'));
+
 -- 4. Home Theme manifests (existing inventory, equipment, catalog and bundle ownership)
 CREATE TABLE IF NOT EXISTS economy.home_theme_manifests (
   theme_id text NOT NULL,
@@ -3644,9 +3647,9 @@ ALTER TABLE economy.home_theme_manifests FORCE ROW LEVEL SECURITY;
 CREATE POLICY home_theme_manifests_api ON economy.home_theme_manifests FOR ALL TO ka_api USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON economy.home_theme_manifests TO ka_api;
 $quizman_migration$;
-    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0040_v5_upgrade.sql', '3293fd7f1325d346a377d3ad30540d414f60e0d41a3a822c6a043519c3179a81');
+    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0040_v5_upgrade.sql', 'fff58c62883e8092d8a019fca7fca596ae751e4ce7d7e999272d572b2f570a02');
     RAISE NOTICE 'applied 0040_v5_upgrade.sql';
-  ELSIF prev <> '3293fd7f1325d346a377d3ad30540d414f60e0d41a3a822c6a043519c3179a81' THEN
+  ELSIF prev <> 'fff58c62883e8092d8a019fca7fca596ae751e4ce7d7e999272d572b2f570a02' THEN
     RAISE EXCEPTION 'migration 0040_v5_upgrade.sql was modified after being applied';
   END IF;
 END $bundle$;

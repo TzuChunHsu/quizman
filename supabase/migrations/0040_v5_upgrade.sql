@@ -100,6 +100,9 @@ CREATE TABLE IF NOT EXISTS game.selection_telemetry_daily (
   PRIMARY KEY (day_key, mode, topic_id, difficulty)
 );
 
+ALTER TABLE content.release_shop_items DROP CONSTRAINT release_shop_items_item_type_check;
+ALTER TABLE content.release_shop_items ADD CONSTRAINT release_shop_items_item_type_check CHECK (item_type IN ('avatar', 'frame', 'nameplate', 'profile_background', 'battle_background', 'vs_banner', 'answer_effect', 'victory_animation', 'emote_pack', 'title', 'bundle', 'home_theme'));
+
 -- 4. Home Theme manifests (existing inventory, equipment, catalog and bundle ownership)
 CREATE TABLE IF NOT EXISTS economy.home_theme_manifests (
   theme_id text NOT NULL,

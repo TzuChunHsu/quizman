@@ -345,7 +345,8 @@ export function playerRoutes() {
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
     const d = c.get('deps');
-    const { releaseId } = await loadActiveConfig(d.sql, d.now());
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
+    if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
   });
 
@@ -540,6 +541,7 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
+      allowThemes: active.config.flags.dynamicHomeThemes,
       limit: input.limit,
       ...(input.type ? { type: input.type } : {}),
       ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
@@ -613,7 +615,7 @@ export function playerRoutes() {
       items:
         c.req.query('includeItems') === 'false'
           ? []
-          : await listShop(d.sql, active.releaseId, c.get('user').userId, now),
+          : await listShop(d.sql, active.releaseId, c.get('user').userId, now, active.config.flags.dynamicHomeThemes),
       // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
       gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
@@ -676,6 +678,7 @@ export function playerRoutes() {
         req.quoteId,
         now,
         active.config.flags.cosmeticCollections,
+        active.config.flags.dynamicHomeThemes,
       ),
     }));
   });

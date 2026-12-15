@@ -4,12 +4,12 @@
  */
 import { Hono } from 'hono';
 import { tierFor } from '@ka/game-engine';
-import { ApiError, hmacHex, publicConfig, timingSafeEqualHex } from '@ka/shared';
+import { ApiError, canonicalJson, hmacHex, publicConfig, sha256, timingSafeEqualHex } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
 import { cacheHeadersFor, isEtagMatch } from '../lib/cache-headers';
-import { listHomeThemesForPlayer } from '../services/cosmetic-collections';
+import { loadPublishedHomeThemes } from '../services/cosmetic-collections';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { classicPage, rankedPage } from '../services/leaderboards';
@@ -48,8 +48,8 @@ export function publicRoutes() {
     const d = c.get('deps');
     const a = await loadActiveConfig(d.sql, d.now());
     const appVersion = c.req.header('X-Client-Version') ?? '1.0.0';
-    const catalog = listHomeThemesForPlayer(a.config, appVersion);
-    const etag = `themes-${a.configHash.slice(0, 16)}-${catalog.themes.length}`;
+    const catalog = await loadPublishedHomeThemes(d.sql, a.releaseId, a.config, appVersion);
+    const etag = await sha256(canonicalJson(catalog));
     const headers = cacheHeadersFor('PUBLIC_CATALOG', etag);
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
       return new Response(null, { status: 304, headers });

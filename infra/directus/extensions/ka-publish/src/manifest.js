@@ -228,6 +228,7 @@ export function buildManifest(cms, release) {
           availableTo: iso(s.available_to),
           isDefault: !!s.is_default,
           bundleItems: s.bundle_items ?? [],
+          themeManifest: s.theme_manifest ?? undefined,
         }),
       ),
     storeSkus: cms.skus.map((k) => ({

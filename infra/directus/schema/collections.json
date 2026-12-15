@@ -1228,6 +1228,15 @@
         }
       },
       {
+        "field": "theme_manifest",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "Versioned declarative manifest for home_theme items"
+        },
+        "schema": {}
+      },
+      {
         "field": "bundle_items",
         "type": "json",
         "meta": {

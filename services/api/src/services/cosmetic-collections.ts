@@ -3,6 +3,7 @@ import {
   ApiError,
   LAUNCH_HOME_THEMES,
   isThemeCompatible,
+  ThemeManifestZ,
   type GameConfig,
   type LaunchHomeThemeCatalogItem,
 } from '@ka/shared';
@@ -42,4 +43,23 @@ export function assertRetentionV5Enabled(cfg: GameConfig): void {
   if (!cfg.flags.retentionV5) {
     throw new ApiError('MODE_DISABLED', 'retention V5 cleanup is disabled until backup and restore gates pass');
   }
+}
+
+/** Only manifests present in the active signed shop release are public. */
+export async function loadPublishedHomeThemes(sql: import('@ka/db').Sql, releaseId: string, cfg: GameConfig, appVersion: string) {
+  const defaults = listHomeThemesForPlayer(cfg, appVersion);
+  if (!defaults.enabled) return defaults;
+  const rows = await sql<{ item_id: string; asset_id: string; name: string; manifest_json: unknown }[]>`
+    SELECT i.item_id, i.asset_id, i.name, t.manifest_json
+    FROM content.release_shop_items i JOIN economy.home_theme_manifests t
+      ON i.asset_id = t.theme_id || '-v' || t.version::text
+    WHERE i.release_id = ${releaseId} AND i.item_type = 'home_theme' AND t.publish_status = 'PUBLISHED'
+    ORDER BY i.sort, i.item_id`;
+  const themes = rows.flatMap((row) => {
+    const parsed = ThemeManifestZ.safeParse(row.manifest_json);
+    if (!parsed.success || !isThemeCompatible(parsed.data, appVersion)) return [];
+    return [{ themeId: parsed.data.theme_id, itemId: row.item_id, assetId: row.asset_id, nameZhTW: row.name,
+      publishStatus: 'PUBLISHED' as const, manifest: parsed.data }];
+  });
+  return { ...defaults, themes };
 }

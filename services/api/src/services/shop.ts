@@ -38,16 +38,18 @@ interface CatalogPageRequest {
   limit: number;
   type?: string;
   cursor?: CatalogCursor;
+  allowThemes?: boolean;
 }
 
 type CatalogRow = Omit<ItemRow, 'price_version' | 'available_from'> & { owned: boolean };
 
-function visibleCatalog(sql: Sql, releaseId: string, userId: string | null, now: number) {
+function visibleCatalog(sql: Sql, releaseId: string, userId: string | null, now: number, allowThemes = false) {
   const at = new Date(now);
   return sql`
     FROM content.release_shop_items i
     LEFT JOIN economy.inventory inventory ON inventory.user_id = ${userId}::uuid AND inventory.item_id = i.item_id
     WHERE i.release_id = ${releaseId}
+      AND (${allowThemes} OR i.item_type <> 'home_theme')
       AND (i.is_default OR inventory.item_id IS NOT NULL
         OR ((i.available_from IS NULL OR i.available_from <= ${at})
           AND (i.available_to IS NULL OR i.available_to > ${at})))`;
@@ -70,21 +72,21 @@ function catalogItem(i: CatalogRow) {
   };
 }
 
-async function catalogRows(sql: Sql, releaseId: string, userId: string | null, now: number, page?: CatalogPageRequest) {
+async function catalogRows(sql: Sql, releaseId: string, userId: string | null, now: number, page?: CatalogPageRequest, allowThemes = false) {
   const cursor = page?.cursor;
   return sql<CatalogRow[]>`
     SELECT i.item_id, i.item_type, i.name, i.description, i.rarity, i.currency, i.price,
       i.asset_id, i.sort, i.available_to, i.is_default, i.bundle_items,
       (i.is_default OR inventory.item_id IS NOT NULL) AS owned
-    ${visibleCatalog(sql, releaseId, userId, now)}
+    ${visibleCatalog(sql, releaseId, userId, now, page?.allowThemes ?? allowThemes)}
     ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
     ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
     ORDER BY i.sort, i.item_id
     ${page ? sql`LIMIT ${page.limit + 1}` : sql``}`;
 }
 
-export async function listShop(sql: Sql, releaseId: string, userId: string | null, now: number) {
-  return (await catalogRows(sql, releaseId, userId, now)).map(catalogItem);
+export async function listShop(sql: Sql, releaseId: string, userId: string | null, now: number, allowThemes = false) {
+  return (await catalogRows(sql, releaseId, userId, now, undefined, allowThemes)).map(catalogItem);
 }
 
 export async function listCatalogPage(
@@ -102,7 +104,7 @@ export async function listCatalogPage(
     ? []
     : (
         await sql<{ item_type: string }[]>`
-        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now)} ORDER BY i.item_type`
+        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now, page.allowThemes)} ORDER BY i.item_type`
       ).map((r) => r.item_type);
   return {
     items: rows.slice(0, page.limit).map(catalogItem),
@@ -166,7 +168,7 @@ export async function quote(
   const [i] = await sql<
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${releaseId} AND item_id = ${itemId}`;
-  if (!i || i.is_default || !available(i, now) || !i.price || !i.currency)
+  if (!i || i.is_default || !available(i, now) || !i.price || !i.currency || (i.item_type === 'home_theme' && !cfg.flags.dynamicHomeThemes))
     throw new ApiError('NOT_FOUND', 'item not for sale');
   // guests buy with 柯基幣 only (guest policy rule 2); the quote binds the currency, so the purchase cannot switch
   if (guest && i.currency !== 'coins')
@@ -191,6 +193,7 @@ export async function purchase(
   quoteId: string,
   now: number,
   allowPartialBundles = false,
+  allowThemes = false,
 ) {
   const [q] = await tx<
     {
@@ -211,7 +214,7 @@ export async function purchase(
   const [i] = await tx<
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${activeReleaseId} AND item_id = ${q.item_id}`;
-  if (!i || !available(i, now)) throw new ApiError('NOT_FOUND', 'item no longer for sale');
+  if (!i || !available(i, now) || (i.item_type === 'home_theme' && !allowThemes)) throw new ApiError('NOT_FOUND', 'item no longer for sale');
   const partial = allowPartialBundles && i.item_type === 'bundle';
   await tx`SELECT pg_advisory_xact_lock(hashtext('shop-purchase'), hashtext(${userId}))`;
   if (i.currency !== q.currency || i.price_version !== q.price_version || (partial && q.release_id !== activeReleaseId))
@@ -260,7 +263,7 @@ export async function equippedArt(sql: Sql, releaseId: string, userId: string) {
     SELECT e.slot, i.asset_id, i.name
     FROM economy.equipment e
     JOIN content.release_shop_items i ON i.item_id = e.item_id AND i.item_type = e.slot AND i.release_id = ${releaseId}
-    WHERE e.user_id = ${userId} AND e.slot IN ('avatar', 'frame', 'nameplate', 'title')`;
+    WHERE e.user_id = ${userId} AND e.slot IN ('avatar', 'frame', 'nameplate', 'title', 'home_theme')`;
   return Object.fromEntries(entries.map((entry) => [entry.slot, { assetId: entry.asset_id, name: entry.name }]));
 }
 

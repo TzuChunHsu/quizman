@@ -192,7 +192,7 @@ function makeLaunchTheme(
       theme_id: id,
       version: 1,
       schema_version: THEME_MANIFEST_SCHEMA_VERSION,
-      min_app_version: '1.0.0',
+      min_app_version: '0.1.0',
       asset_hashes: {},
       asset_sizes: {},
       color_tokens: colors,
