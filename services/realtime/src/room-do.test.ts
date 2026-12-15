@@ -513,24 +513,35 @@ describe('Category Survival room', () => {
     }
   });
 
-  it('starts a custom category without any bank request and accepts a submission for voting after hibernation', async () => {
-    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
-    try {
-      const h = harness('CUSTOM_CATEGORY');
-      await h.object().webSocketMessage(h.host, msg('START', {}));
-      expect(h.pins).toEqual([]);
-      expect(h.state().phase).toBe('SURVIVAL');
-      vi.setSystemTime(h.state().cs!.revealUntil);
-      await h.object().alarm();
-      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
-      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '蘋果' }));
-      expect(h.state().cs!.accepted).toHaveLength(0);
-      expect(h.state().cs!.phase).not.toBe('TURN');
-      expect(h.state().phase).toBe('SURVIVAL');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+  it.each(['CUSTOM_CATEGORY', 'SYSTEM_CONSENSUS'] as const)(
+    'completes a %s consensus vote after hibernation',
+    async (mode) => {
+      vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+      try {
+        const h = harness(mode);
+        await h.object().webSocketMessage(h.host, msg('START', {}));
+        expect(h.pins).toHaveLength(mode === 'CUSTOM_CATEGORY' ? 0 : 1);
+        expect(h.state().phase).toBe('SURVIVAL');
+        vi.setSystemTime(h.state().cs!.revealUntil);
+        await h.object().alarm();
+        const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+        await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '火龍果' }));
+        expect(h.state().cs!.accepted).toHaveLength(0);
+        const vote = h.state().cs!.activeVote!;
+        expect(vote).not.toBeNull();
+        await h.object().webSocketMessage(
+          turn === A ? h.guest : h.host,
+          msg('CS_VOTE', { voteId: vote.voteId, choice: 'ACCEPT' }),
+        );
+        expect(h.state().cs!.accepted.map((a) => a.canonical)).toEqual(['火龍果']);
+        expect(h.state().cs!.activeVote).toBeNull();
+        expect(h.state().phase).toBe('SURVIVAL');
+        if (mode === 'CUSTOM_CATEGORY') expect(h.state().cs!.candidateOutbox).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('a refused pin returns the room to the lobby; an outage keeps the request for the alarm', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });
