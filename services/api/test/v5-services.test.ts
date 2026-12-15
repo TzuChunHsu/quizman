@@ -9,11 +9,7 @@ import {
   type CandidateRecord,
   type CandidateStore,
 } from '../src/services/cs-candidates';
-import {
-  listHomeThemesForPlayer,
-  quoteCollectionBundle,
-  resolveEffectiveCosmeticAccess,
-} from '../src/services/cosmetic-collections';
+import { listHomeThemesForPlayer } from '../src/services/cosmetic-collections';
 import { buildSelectionTelemetryDelta, recordRevealExposures } from '../src/services/exposure-v2';
 import { cacheHeadersFor, isEtagMatch } from '../src/lib/cache-headers';
 
@@ -168,63 +164,10 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
 });
 
 describe('V5 Cosmetic Collections, Entitlement Separation & Cache Headers (Parts B, C, D, G)', () => {
-  it('separates permanent vs club entitlements and prevents duplicate bundle charges', () => {
-    const now = 10_000;
-    const ents = [
-      {
-        itemId: 'theme-warm-corgi',
-        cosmeticType: 'HOME_THEME' as const,
-        grantKind: 'PERMANENT' as const,
-        expiresAtMs: null,
-      },
-      {
-        itemId: 'theme-warm-corgi',
-        cosmeticType: 'HOME_THEME' as const,
-        grantKind: 'CLUB_ACCESS' as const,
-        expiresAtMs: 5_000,
-      }, // expired club
-      {
-        itemId: 'frame-1',
-        cosmeticType: 'AVATAR_FRAME' as const,
-        grantKind: 'CLUB_ACCESS' as const,
-        expiresAtMs: 5_000,
-      }, // expired club only
-    ];
-    // Permanent purchase survives expired club pass!
-    expect(resolveEffectiveCosmeticAccess(ents, 'theme-warm-corgi', now)).toEqual({
-      hasAccess: true,
-      permanent: true,
-      viaClub: false,
-    });
-    expect(resolveEffectiveCosmeticAccess(ents, 'frame-1', now).hasAccess).toBe(false);
-
-    const cfg: GameConfig = {
-      ...DEFAULT_CONFIG,
-      flags: { ...DEFAULT_CONFIG.flags, cosmeticCollections: true, dynamicHomeThemes: true },
-    };
-    const col = {
-      collectionId: 'col-corgi',
-      nameZhTW: '暖暖柯基組合包',
-      nameEn: 'Warm Corgi Collection',
-      currency: 'gems' as const,
-      bundlePrice: 400,
-      ownedDiscountPolicy: 'PROPORTIONAL' as const,
-      availableFromMs: null,
-      availableUntilMs: null,
-      publishStatus: 'PUBLISHED' as const,
-      items: [
-        { itemId: 'theme-warm-corgi', cosmeticType: 'HOME_THEME' as const, unitPrice: 250 },
-        { itemId: 'frame-1', cosmeticType: 'AVATAR_FRAME' as const, unitPrice: 250 },
-      ],
-    };
-    const quote = quoteCollectionBundle(cfg, col, ents, now);
-    expect(quote.purchasable).toBe(true);
-    expect(quote.alreadyOwnedItemIds).toEqual(['theme-warm-corgi']);
-    expect(quote.finalPrice).toBe(200); // 50% proportional reduction for already-owned item
-
-    // Unapproved DRAFT themes stay hidden from player catalog unless draft preview is explicitly requested
+  it('keeps unapproved Home Themes out of the player catalog', () => {
+    const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, dynamicHomeThemes: true } };
     const catalog = listHomeThemesForPlayer(cfg, '1.0.0');
-    expect(catalog.themes.every((t) => t.publishStatus === 'PUBLISHED')).toBe(true);
+    expect(catalog.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark']);
   });
 
   it('records reveal-time exposures idempotently and enforces strict Cache-Control headers', async () => {

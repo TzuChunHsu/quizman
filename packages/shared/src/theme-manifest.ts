@@ -25,27 +25,6 @@ export const COSMETIC_ACQUISITION_CHANNELS = [
 ] as const;
 export type CosmeticAcquisitionChannel = (typeof COSMETIC_ACQUISITION_CHANNELS)[number];
 
-export const ENTITLEMENT_GRANT_KINDS = ['PERMANENT', 'CLUB_ACCESS'] as const;
-export type EntitlementGrantKind = (typeof ENTITLEMENT_GRANT_KINDS)[number];
-
-export const COSMETIC_TYPES = [
-  'AVATAR',
-  'AVATAR_FRAME',
-  'NAMEPLATE',
-  'TITLE',
-  'HOME_THEME',
-  'PROFILE_BACKGROUND',
-  'FRIEND_ROOM_THEME',
-  'BATTLE_STAGE_THEME',
-  'VICTORY_ANIMATION',
-  'CORRECT_ANSWER_EFFECT',
-  'COUNTDOWN_STYLE',
-  'MASCOT_OUTFIT',
-  'UI_SOUND_PACK',
-  'LOADING_THEME',
-] as const;
-export type CosmeticType = (typeof COSMETIC_TYPES)[number];
-
 const UNSAFE_EXEC_PATTERN =
   /(?:javascript:|data:text\/html|<script|eval\s*\(|new\s+Function|\.(?:m?js|cjs|html?)(?:$|\?))/i;
 

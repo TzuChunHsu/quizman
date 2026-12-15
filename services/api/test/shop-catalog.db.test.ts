@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { credit } from '../src/services/wallet';
+import { DEFAULT_CONFIG } from '@ka/shared';
+import { purchase, quote } from '../src/services/shop';
 import { newId } from '../src/lib/ids';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -192,4 +194,23 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
   ).toBe(409);
   const store = await call(h, 'GET', '/v1/shop?includeItems=false', { token: tok });
   expect(store.body.data).toEqual({ ...original.body.data, items: [] });
+});
+
+it('quotes and purchases a partially owned bundle through the existing inventory and ledger', async () => {
+  const { id, tok } = await player();
+  const bundle = art.find((i) => i.type === 'bundle')!;
+  const components = bundle.bundle_items!;
+  expect(components.length).toBeGreaterThan(1);
+  expect((await buy(tok, components[0]!)).status).toBe(200);
+  const cfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, cosmeticCollections: true } };
+  const offer = await quote(h.api, cfg, rel, id, bundle.id, h.clock.now());
+  expect(offer.price).toBe(Math.max(1, Math.round((10 * (components.length - 1)) / components.length)));
+  const bought = await h.api.begin((tx) => purchase(tx, rel, id, offer.quoteId, h.clock.now(), true));
+  expect(bought.granted).not.toContain(components[0]);
+  expect(bought.charged.amount).toBe(offer.price);
+  const inventory = await h.api<{ item_id: string }[]>`
+    SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = ANY(${components}::text[])
+  `;
+  expect(new Set(inventory.map((r) => r.item_id))).toEqual(new Set(components));
+  await expect(quote(h.api, cfg, rel, id, bundle.id, h.clock.now())).rejects.toMatchObject({ code: 'ALREADY_OWNED' });
 });

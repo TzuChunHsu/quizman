@@ -1,9 +1,9 @@
 /**
  * Shop & inventory (plan §04.1, T06-01/02). Consumer of config.shop (quote TTL).
  * Price comes from the server quote bound to item/price_version/currency/expiry; purchase debits and inserts
- * inventory in ONE transaction; owned items cannot be re-bought; bundles with any owned item are refused.
+ * inventory in ONE transaction. Optional partial bundles reuse the same inventory and quote ledger.
  */
-import type { Sql, TxSql } from '@ka/db';
+import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { debit } from './wallet';
@@ -111,6 +111,49 @@ export async function listCatalogPage(
   };
 }
 
+/** One ownership source for every bundle: the existing shop catalog and inventory. */
+async function bundleOffer(
+  sql: AnySql,
+  releaseId: string,
+  userId: string,
+  item: ItemRow,
+): Promise<{ price: number; grantIds: string[] }> {
+  const ids = [...new Set(item.bundle_items)];
+  if (!ids.length || ids.includes(item.item_id) || !item.price) {
+    throw new ApiError('NOT_FOUND', 'bundle contents are not available');
+  }
+  const components = await sql<
+    {
+      item_id: string;
+      item_type: string;
+      price: number | null;
+      currency: string | null;
+      is_default: boolean;
+      owned: boolean;
+    }[]
+  >`
+    SELECT i.item_id, i.item_type, i.price, i.currency, i.is_default, (o.item_id IS NOT NULL) AS owned
+    FROM content.release_shop_items i
+    LEFT JOIN economy.inventory o ON o.user_id = ${userId}::uuid AND o.item_id = i.item_id
+    WHERE i.release_id = ${releaseId} AND i.item_id = ANY(${ids}::text[])
+  `;
+  if (components.length !== ids.length || components.some((c) => c.item_type === 'bundle')) {
+    throw new ApiError('NOT_FOUND', 'bundle contents are not available');
+  }
+  const missing = components.filter((c) => !c.owned && !c.is_default);
+  if (!missing.length) throw new ApiError('ALREADY_OWNED', 'you already own every item in this bundle');
+  const grantIds = missing.map((c) => c.item_id).sort();
+  if (missing.length === components.length) return { price: item.price, grantIds };
+  // The existing component catalog prices supply the approved proportional discount. Refuse ambiguous weights.
+  const paid = components.filter((c) => !c.is_default);
+  if (paid.some((c) => !c.price || c.currency !== item.currency)) {
+    throw new ApiError('ALREADY_OWNED', 'a partial bundle needs component prices in the same currency');
+  }
+  const total = paid.reduce((sum, c) => sum + c.price!, 0);
+  const remaining = missing.reduce((sum, c) => sum + c.price!, 0);
+  return { price: Math.max(1, Math.round((item.price * remaining) / total)), grantIds };
+}
+
 export async function quote(
   sql: Sql,
   cfg: GameConfig,
@@ -130,14 +173,25 @@ export async function quote(
     throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to use 汪鑽');
   const [own] = await sql`SELECT 1 FROM economy.inventory WHERE user_id = ${userId} AND item_id = ${itemId}`;
   if (own) throw new ApiError('ALREADY_OWNED', 'you already own this item');
+  const price =
+    i.item_type === 'bundle' && cfg.flags.cosmeticCollections
+      ? (await bundleOffer(sql, releaseId, userId, i)).price
+      : i.price;
   const quoteId = newId();
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
   await sql`INSERT INTO economy.price_quotes (quote_id, user_id, item_id, release_id, currency, price, price_version, expires_at)
-            VALUES (${quoteId}, ${userId}, ${itemId}, ${releaseId}, ${i.currency}, ${i.price}, ${i.price_version}, ${expiresAt})`;
-  return { quoteId, itemId, currency: i.currency, price: i.price, expiresAt: expiresAt.toISOString() };
+            VALUES (${quoteId}, ${userId}, ${itemId}, ${releaseId}, ${i.currency}, ${price}, ${i.price_version}, ${expiresAt})`;
+  return { quoteId, itemId, currency: i.currency, price, expiresAt: expiresAt.toISOString() };
 }
 
-export async function purchase(tx: TxSql, activeReleaseId: string, userId: string, quoteId: string, now: number) {
+export async function purchase(
+  tx: TxSql,
+  activeReleaseId: string,
+  userId: string,
+  quoteId: string,
+  now: number,
+  allowPartialBundles = false,
+) {
   const [q] = await tx<
     {
       user_id: string;
@@ -158,12 +212,22 @@ export async function purchase(tx: TxSql, activeReleaseId: string, userId: strin
     ItemRow[]
   >`SELECT * FROM content.release_shop_items WHERE release_id = ${activeReleaseId} AND item_id = ${q.item_id}`;
   if (!i || !available(i, now)) throw new ApiError('NOT_FOUND', 'item no longer for sale');
-  if (i.price !== q.price || i.currency !== q.currency || i.price_version !== q.price_version)
+  const partial = allowPartialBundles && i.item_type === 'bundle';
+  await tx`SELECT pg_advisory_xact_lock(hashtext('shop-purchase'), hashtext(${userId}))`;
+  if (i.currency !== q.currency || i.price_version !== q.price_version || (partial && q.release_id !== activeReleaseId))
     throw new ApiError('PRICE_CHANGED', 'price changed; confirm the new price', {
       price: i.price,
       currency: i.currency,
     });
-  const grantIds = i.item_type === 'bundle' ? i.bundle_items : [i.item_id];
+  const offer = partial
+    ? await bundleOffer(tx, activeReleaseId, userId, i)
+    : { price: i.price, grantIds: i.item_type === 'bundle' ? i.bundle_items : [i.item_id] };
+  if (offer.price !== q.price)
+    throw new ApiError('PRICE_CHANGED', 'price changed; confirm the new price', {
+      price: offer.price,
+      currency: i.currency,
+    });
+  const grantIds = offer.grantIds;
   const ownedRows = await tx<
     { item_id: string }[]
   >`SELECT item_id FROM economy.inventory WHERE user_id = ${userId} AND item_id = ANY(${[i.item_id, ...grantIds]}::text[]) FOR UPDATE`;
