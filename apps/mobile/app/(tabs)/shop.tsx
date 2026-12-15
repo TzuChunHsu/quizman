@@ -15,7 +15,8 @@ import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
-import { cosmeticCdnRoot, useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { cosmeticCdnRoot, useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
+import { homeThemePalette } from '../../src/lib/theme.logic';
 import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
 import { cue } from '../../src/lib/feedback';
 import { api, errorText, newKey } from '../../src/lib/api';
@@ -27,6 +28,7 @@ import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from 
 
 /** Cosmetic slots (DB item_type) → zh-TW label and a placeholder mark until licensed art ships (T06-04). */
 const TYPES: Record<string, { label: string; icon: IconName }> = {
+  home_theme: { label: '首頁主題', icon: 'school' },
   avatar: { label: '頭像', icon: 'idcard' },
   frame: { label: '頭像框', icon: 'grid' },
   nameplate: { label: '個人名牌', icon: 'pin' },
@@ -40,7 +42,7 @@ const TYPES: Record<string, { label: string; icon: IconName }> = {
   bundle: { label: '組合包', icon: 'star' },
 };
 /** The six 造型館 categories come first, in this order; other slots follow. */
-const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle'];
+const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle', 'home_theme'];
 const byCategory = (a: string, b: string) => {
   const ia = CATEGORY_ORDER.indexOf(a);
   const ib = CATEGORY_ORDER.indexOf(b);
@@ -95,6 +97,7 @@ export default function ShopScreen() {
     key: string;
   } | null>(null);
   const outfit = useCosmeticEquipment();
+  const themes = useHomeThemes();
   const [preview, setPreview] = useState<Shop['items'][number] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
@@ -117,7 +120,7 @@ export default function ShopScreen() {
   });
   const firstPage = shop.data?.pages[0];
   const types = [...(firstPage?.types ?? [])].sort(byCategory);
-  const items = shop.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter((i) => i.type !== 'home_theme' || (themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId)));
   const open = !!firstPage?.purchasesEnabled;
 
   const quote = async (i: Shop['items'][number]) => {
@@ -300,7 +303,17 @@ export default function ShopScreen() {
         {preview && (
           <>
             <View style={styles.tryOn}>
-              {preview.type === 'nameplate' ? (
+              {preview.type === 'home_theme' ? (
+                <View style={{ flex: 1, gap: space.sm }}>
+                  {themes.data?.themes.filter((t) => t.assetId === preview.assetId).map((t) => {
+                    const colors = homeThemePalette(t.manifest.fallback_theme_id, t.manifest.color_tokens);
+                    return <View key={t.themeId} style={{ padding: space.lg, backgroundColor: colors.floor, borderRadius: radius.md }}>
+                      <Text style={{ color: colors.ink, fontSize: font.title }}>QuizMan</Text>
+                      <View style={{ marginTop: space.md, padding: space.md, backgroundColor: colors.buzzer, borderRadius: radius.sm }}><Text style={{ color: colors.white }}>開始答題</Text></View>
+                    </View>;
+                  })}
+                </View>
+              ) : preview.type === 'nameplate' ? (
                 <>
                   <CosmeticNameplate
                     assetId={preview.assetId}

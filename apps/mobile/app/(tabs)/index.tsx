@@ -6,7 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
 import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
@@ -15,6 +15,8 @@ import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
+import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
+import { homeThemePalette } from '../../src/lib/theme.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
@@ -23,7 +25,7 @@ import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+import { HomePaletteContext, DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -35,6 +37,14 @@ const BANDS = { topics: lines.green, room: lines.orange, ranked: lines.blue } as
 const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
 
 export default function HomeScreen() {
+  const equipment = useCosmeticEquipment();
+  const catalog = useHomeThemes();
+  const theme = catalog.data?.enabled ? catalog.data.themes.find((t) => t.assetId && t.assetId === equipment.data?.home_theme?.assetId) : undefined;
+  const palette = useMemo(() => theme ? homeThemePalette(theme.manifest.fallback_theme_id, theme.manifest.color_tokens) : null, [theme]);
+  return <HomePaletteContext.Provider value={palette}><HomeContent /></HomePaletteContext.Provider>;
+}
+
+function HomeContent() {
   const palette = usePalette();
   const styles = useStyles();
   const d = useDisplay((x) => x.display);

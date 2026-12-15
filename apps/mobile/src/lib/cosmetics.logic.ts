@@ -5,6 +5,7 @@ export interface EquipmentArt {
   frame?: { assetId: string; name: string };
   nameplate?: { assetId: string; name: string };
   title?: { assetId: string; name: string };
+  home_theme?: { assetId: string; name: string };
 }
 
 export const FRAME_OPENING = 0.78125;

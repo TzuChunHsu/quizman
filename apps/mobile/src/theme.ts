@@ -1,3 +1,4 @@
+import { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { pickPalette, type Palette } from './lib/theme.logic';
 
@@ -14,8 +15,11 @@ import { pickPalette, type Palette } from './lib/theme.logic';
  * (navy, buzzerDeep, correct, ink) are text colours and flip to light tones in dark mode.
  * Colour is never the only signal: right/wrong, selected and locked states always carry a mark or text too.
  */
+export const HomePaletteContext = createContext<Palette | null>(null);
+
 export function usePalette(): Palette {
-  return pickPalette(useColorScheme());
+  const scheme = useColorScheme();
+  return useContext(HomePaletteContext) ?? pickPalette(scheme);
 }
 
 /** Each screen creates two immutable style sheets, never one allocation per render or timer tick. */
@@ -23,7 +27,9 @@ export function makeThemedStyles<T>(build: (palette: Palette) => T) {
   const light = build(pickPalette('light'));
   const dark = build(pickPalette('dark'));
   return function useStyles() {
-    return useColorScheme() === 'dark' ? dark : light;
+    const scheme = useColorScheme();
+    const custom = useContext(HomePaletteContext);
+    return useMemo(() => custom ? build(custom) : scheme === 'dark' ? dark : light, [custom, scheme]);
   };
 }
 
