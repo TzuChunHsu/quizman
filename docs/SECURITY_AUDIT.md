@@ -1,5 +1,8 @@
 # Security audit — 2026-12-10
 
+The [2026-12-15 maintenance audit](DEPENDENCY_MAINTENANCE_2026-12-15.md) records current lockfile exceptions,
+container findings and remaining release gates. The evidence below belongs to the earlier review.
+
 Scope: the repository at branch `audit/v15-stabilization` (on top of `6f6c80b`), its full Git history, the two
 lockfiles, the container images used for local development, and the nine security invariants in
 [AGENTS.md](../AGENTS.md). Threats and controls per boundary are in [THREAT_MODEL.md](THREAT_MODEL.md). This audit

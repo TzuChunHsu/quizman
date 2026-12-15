@@ -1,0 +1,68 @@
+name: Mobile native builds
+
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npx -y npm@11 ci --no-audit --no-fund
+      - run: npm exec -- expo prebuild --platform android --no-install
+      - name: Build an Android debug APK
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew --no-daemon -PreactNativeArchitectures=arm64-v8a :app:assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npx -y npm@11 ci --no-audit --no-fund
+      - run: npm exec -- expo prebuild --platform ios --no-install
+      - run: pod install --project-directory=ios
+      - name: Build an unsigned iOS Simulator app
+        run: |
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$workspace"
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/quizman-ios" \
+            CODE_SIGNING_ALLOWED=NO build
+          test -n "$(find "$RUNNER_TEMP/quizman-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"

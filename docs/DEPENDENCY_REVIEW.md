@@ -1,5 +1,7 @@
 # Dependency review
 
+See the [2026-12-15 maintenance audit](DEPENDENCY_MAINTENANCE_2026-12-15.md) for current pins and scan results.
+
 Reviewed 2026-12-10. Policy: [ADR 0010](adr/0010-dependency-baseline.md). Scans are re-run in CI on every PR
 (`.github/workflows/ci.yml`). The **Approved** column is for the Owner and is empty until signed.
 
@@ -115,7 +117,7 @@ Scans on 2026-12-11 in the cloud container:
 | Item                   | Pin                                                                                                                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub Actions         | `actions/checkout` v7.0.1 `3d3c42e5…`, `actions/setup-node` v7.2.0 `8fccf151…`, `pnpm/action-setup` v6.1.1 `73e46992…` (commit SHAs)                                                                       |
-| Postgres image         | `postgres:16.6-alpine@sha256:1d04b9ba…3eef`                                                                                                                                                                |
+| Postgres image         | `postgres:16.16-alpine@sha256:38fc304a…9d6`                                                                                                                                                                |
 | Directus image         | `directus/directus:12.7.0@sha256:f197911d…f2a7`                                                                                                                                                            |
 | Directus (CMS staging) | `docker.io/directus/directus:12.7.0` pulled by Cloudflare Containers, same release as above; digest pin applies to `infra/directus/Dockerfile` ([ADR 0019](adr/0019-directus-on-cloudflare-containers.md)) |
 | Scanners               | digests above                                                                                                                                                                                              |
