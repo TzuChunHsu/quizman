@@ -19,22 +19,26 @@ The repository reports auto-merge disabled. This work covers T01-06, T01-08, KI-
 
 ## Version changes
 
-| Dependency                                               | Before           | Maintenance pin                                |
-| -------------------------------------------------------- | ---------------- | ---------------------------------------------- |
-| PostgreSQL, development, CMS Compose, and GitHub Actions | 16.6-alpine      | 16.16-alpine                                   |
-| Expo SDK                                                 | 58.1.2           | 58.1.3                                         |
-| Expo development client                                  | 58.0.22          | 58.0.23                                        |
-| Expo Router                                              | 58.0.35          | 58.1.0                                         |
-| React types                                              | 19.2.18 (locked) | 19.3.4                                         |
-| Mobile TypeScript                                        | 5.9.3            | 6.0.3                                          |
-| Expo Fingerprint's minimatch                             | 10.2.6           | 11.0.13                                        |
-| React Native SVG's css-select                            | 5.2.2            | 7.0.0                                          |
-| React Native SVG's css-what                              | 6.2.2            | 8.1.0                                          |
-| Directus                                                 | 12.7.0           | 12.7.0, same local and hosted image references |
+| Dependency                                               | Before               | Maintenance pin                                 |
+| -------------------------------------------------------- | -------------------- | ----------------------------------------------- |
+| PostgreSQL, development, CMS Compose, and GitHub Actions | 16.6-alpine          | 16.16-alpine                                    |
+| Expo SDK                                                 | 58.1.2               | 58.1.3                                          |
+| Expo development client                                  | 58.0.22              | 58.0.23                                         |
+| Expo Asset                                               | 58.0.21 (transitive) | 58.0.21 (direct Expo Audio peer)                |
+| Expo Router                                              | 58.0.35              | 58.1.0                                          |
+| React types                                              | 19.2.18 (locked)     | 19.3.4                                          |
+| Mobile TypeScript                                        | 5.9.3                | 6.0.3                                           |
+| Mobile Node types                                        | 26.6.11 (transitive) | 22.20.7 (explicit, aligned with the CI runtime) |
+| Expo Fingerprint's minimatch                             | 10.2.6               | 11.0.13                                         |
+| React Native SVG's css-select                            | 5.2.2                | 7.0.0                                           |
+| React Native SVG's css-what                              | 6.2.2                | 8.1.0                                           |
+| Directus                                                 | 12.7.0               | 12.7.0, same local and hosted image references  |
 
 Unchanged Expo companion versions: React and React DOM 19.3.0, React Native 0.88.2, Reanimated 4.7.1,
 Worklets 0.13.0 and Gesture Handler 3.3.0 (locked). RevenueCat 12.1.0, Google Mobile Ads 17.6.0 and
-Vitest 4.1.12 are unchanged. Workspace TypeScript stays on 5.9.3.
+Vitest 4.1.12 are unchanged. Workspace TypeScript stays on 5.9.3. TypeScript 6 requires an explicit Node type entry for mobile tests.
+Expo Doctor identified an undeclared Expo Audio peer and an obsolete configuration key. Expo Asset is now a direct
+pin, and the obsolete `newArchEnabled` key is removed because Expo 58 always uses the new architecture.
 
 ## Database evidence
 
@@ -85,6 +89,24 @@ can be shared across image variants and is insufficient to prove the exact deplo
 [image management documentation](https://developers.cloudflare.com/containers/guides/image-management/) supports
 registry digests under the applicable scheduling policy. A pinned Cloudflare Registry image is an option if the
 external digest reference fails in an isolated test. The hosted CMS configuration still uses the current Docker Hub tag.
+
+## Validation
+
+The [first maintenance CI run](https://github.com/TzuChunHsu/quizman/actions/runs/49567241910) passed the workspace
+frozen installation, formatting, lint, type checks, unit tests, database suite, deploy dry runs, workerd runtime smoke
+and both source security scans. The PostgreSQL 16.16 suite passed 354 tests across 50 files, including seven encrypted
+backup/restore tests and eight migration-path tests, including the hosted 0026 baseline. The Directus hook passed 80
+offline tests covering schema setup, access policy planning and the publish hook. The CMS Worker also passed a
+workerd smoke test. Complete Directus publishing and access-policy tests with a licensed running image remain open.
+
+Mobile `npm ci` and the Expo SDK version check passed in that first CI run. The mobile type check exposed TypeScript
+6's changed Node type discovery. The follow-up adds explicit Node test types and a direct Expo Asset dependency. Expo Doctor passed 20/20 checks
+and the online Expo dependency check reported that dependencies were up to date after the follow-up.
+The Linux workspace generated the Android native project successfully. Gradle then failed to download its distribution
+because Java could not reach the network from the workspace. A separate PR workflow runs native Gradle assembly on
+Linux and an unsigned Xcode simulator build on macOS. These are compilation checks. JavaScript exports and generated
+projects by themselves do not prove that either native build succeeded. Store signing and device testing require
+separate release credentials and test devices.
 
 ## Release boundary
 
