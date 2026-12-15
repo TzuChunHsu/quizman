@@ -3,6 +3,7 @@
  * Candidates come from the immutable release pool index; revoked questions and disabled tiers are excluded.
  * Plans are stored server-side; clients only ever see the current question.
  */
+import { sampleBoundedPool, tryBoundedDraw } from './bounded-pool';
 import { membershipRelease } from './bank-membership';
 import { int16At, int64At, unpackBase64, uuidAt } from '../lib/packed';
 import type { AnySql } from '@ka/db';
@@ -19,6 +20,7 @@ import {
   type Difficulty,
   type Rng,
   type SelectionResult,
+  type SelectionRequest,
   DIFFICULTIES,
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
@@ -312,6 +314,47 @@ async function withOptions(
   }));
 }
 
+async function selectBounded(
+  sql: AnySql,
+  cfg: GameConfig,
+  filter: PoolFilter,
+  users: string[],
+  rules: Omit<SelectionRequest, 'candidates'>,
+) {
+  if (cfg.pool.selectionAlgorithm !== 'v2') return null;
+  return tryBoundedDraw(
+    rules,
+    () => sampleBoundedPool(sql, filter, rules),
+    (sample) =>
+      loadLongTermSelectionInputs(
+        sql,
+        cfg,
+        users,
+        sample.map((candidate) => candidate.factFamilyId),
+      ),
+  );
+}
+
+async function selectOrLoad(
+  sql: AnySql,
+  cfg: GameConfig,
+  filter: PoolFilter,
+  users: string[],
+  rules: Omit<SelectionRequest, 'candidates'>,
+  revoked: Set<string>,
+) {
+  const fast = await selectBounded(sql, cfg, filter, users, rules);
+  if (fast) return fast;
+  const candidates = await loadCandidates(sql, filter, revoked);
+  const longTerm = await loadLongTermSelectionInputs(
+    sql,
+    cfg,
+    users,
+    candidates.map((candidate) => candidate.factFamilyId),
+  );
+  return selectQuestions({ ...rules, ...longTerm, candidates });
+}
+
 /** Topic: exactly N questions from the chosen difficulty; never cross topic or difficulty. */
 export async function planTopic(
   sql: AnySql,
@@ -332,35 +375,24 @@ export async function planTopic(
     answerMode: p.answerMode,
     difficulty: p.difficulty,
   });
-  const candidates = await loadCandidates(
-    sql,
-    {
-      at: p.at,
-      verificationDays: cfg.pool.verificationDays,
-      releaseId: p.releaseId,
-      answerMode: p.answerMode,
-      locale: cfg.global.locales[0]!,
-      region: cfg.global.regions[0]!,
-      topicIds: [p.topicId],
-      difficulty: p.difficulty,
-    },
-    revoked,
-  );
-  const longTerm = await loadLongTermSelectionInputs(
-    sql,
-    cfg,
-    [p.userId],
-    candidates.map((c) => c.factFamilyId),
-  );
+  const filter: PoolFilter = {
+    at: p.at,
+    verificationDays: cfg.pool.verificationDays,
+    releaseId: p.releaseId,
+    answerMode: p.answerMode,
+    locale: cfg.global.locales[0]!,
+    region: cfg.global.regions[0]!,
+    topicIds: [p.topicId],
+    difficulty: p.difficulty,
+  };
+  const rules = {
+    count: cfg.topic.questionCount,
+    difficultyQuota: { [p.difficulty]: cfg.topic.questionCount },
+    recentExposure: recent,
+    rng,
+  };
   try {
-    const r = selectQuestions({
-      ...longTerm,
-      candidates,
-      count: cfg.topic.questionCount,
-      difficultyQuota: { [p.difficulty]: cfg.topic.questionCount },
-      recentExposure: recent,
-      rng,
-    });
+    const r = await selectOrLoad(sql, cfg, filter, [p.userId], rules, revoked);
     const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
     p.onSelection?.(r);
     return plan;
@@ -394,38 +426,45 @@ export async function planClassicLevel(
   pre?: { recent: Map<string, number>; revoked: Set<string> },
 ): Promise<PlannedQuestion[] | null> {
   const { recent, revoked } = pre ?? (await recentExposureAndRevoked(sql, cfg, [p.userId]));
-  const candidates = await loadCandidates(
-    sql,
-    {
-      at: p.at,
-      verificationDays: cfg.pool.verificationDays,
-      releaseId: p.releaseId,
-      answerMode: p.answerMode,
-      locale: cfg.global.locales[0]!,
-      region: cfg.global.regions[0]!,
-    },
-    revoked,
-  );
+  const filter: PoolFilter = {
+    at: p.at,
+    verificationDays: cfg.pool.verificationDays,
+    releaseId: p.releaseId,
+    answerMode: p.answerMode,
+    locale: cfg.global.locales[0]!,
+    region: cfg.global.regions[0]!,
+  };
+  const base = stageForLevel(cfg.classic, p.level).quota;
+  const rules = {
+    count: cfg.classic.questionsPerLevel,
+    difficultyQuota: base,
+    maxPerCategory: cfg.pool.classicCategoryCap,
+    maxConsecutiveSameCategory: cfg.pool.classicMaxConsecutive,
+    precedingCategories: p.precedingCategories,
+    excludeQuestionIds: p.excludeQuestionIds,
+    excludeFamilies: p.excludeFamilies,
+    recentExposure: recent,
+    rng,
+  };
+  const fast = await selectBounded(sql, cfg, filter, [p.userId], rules);
+  if (fast) {
+    const plan = await withOptions(sql, fast.picks, p.answerMode, rng, fast.fallbackReason);
+    p.onSelection?.(fast);
+    return plan;
+  }
+  const candidates = await loadCandidates(sql, filter, revoked);
   const longTerm = await loadLongTermSelectionInputs(
     sql,
     cfg,
     [p.userId],
-    candidates.map((c) => c.factFamilyId),
+    candidates.map((candidate) => candidate.factFamilyId),
   );
-  const base = stageForLevel(cfg.classic, p.level).quota;
   const attempt = (quota: Record<Difficulty, number>) =>
     selectQuestions({
+      ...rules,
       ...longTerm,
       candidates,
-      count: cfg.classic.questionsPerLevel,
       difficultyQuota: quota,
-      maxPerCategory: cfg.pool.classicCategoryCap,
-      maxConsecutiveSameCategory: cfg.pool.classicMaxConsecutive,
-      precedingCategories: p.precedingCategories,
-      excludeQuestionIds: p.excludeQuestionIds,
-      excludeFamilies: p.excludeFamilies,
-      recentExposure: recent,
-      rng,
     });
   try {
     const r = attempt(base);
@@ -492,72 +531,37 @@ export async function planMatch(
   const region = cfg.global.regions[0]!;
   const { recent, revoked } = await recentExposureAndRevoked(sql, cfg, p.userIds);
   try {
-    if (p.kind === 'RANKED') {
-      const candidates = await loadCandidates(
-        sql,
-        {
-          at: p.at,
-          verificationDays: cfg.pool.verificationDays,
-          releaseId: p.releaseId,
-          answerMode: p.answerMode,
-          locale,
-          region,
-          rankedOnly: true,
-          categories: Object.keys(cfg.ranked.categoryWeights),
-        },
-        revoked,
-      );
-      const longTerm = await loadLongTermSelectionInputs(
-        sql,
-        cfg,
-        p.userIds,
-        candidates.map((c) => c.factFamilyId),
-      );
-      const r = selectQuestions({
-        ...longTerm,
-        candidates,
+    const ranked = p.kind === 'RANKED';
+    const filter: PoolFilter = {
+      at: p.at,
+      verificationDays: cfg.pool.verificationDays,
+      releaseId: p.releaseId,
+      answerMode: p.answerMode,
+      locale,
+      region,
+      ...(ranked
+        ? { rankedOnly: true, categories: Object.keys(cfg.ranked.categoryWeights) }
+        : { topicIds: p.topicIds, difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined }),
+    };
+    const difficultyQuota = ranked
+      ? largestRemainder(p.questionCount, cfg.ranked.difficultyWeights, rng)
+      : p.difficulty && p.difficulty !== 'MIXED'
+        ? { [p.difficulty]: p.questionCount }
+        : largestRemainder(p.questionCount, { EASY: 40, NORMAL: 45, HARD: 15 }, rng);
+    const r = await selectOrLoad(
+      sql,
+      cfg,
+      filter,
+      p.userIds,
+      {
         count: p.questionCount,
-        difficultyQuota: largestRemainder(p.questionCount, cfg.ranked.difficultyWeights, rng),
-        categoryQuota: largestRemainder(p.questionCount, cfg.ranked.categoryWeights, rng),
+        difficultyQuota,
+        categoryQuota: ranked ? largestRemainder(p.questionCount, cfg.ranked.categoryWeights, rng) : undefined,
         recentExposure: recent,
         rng,
-      });
-      const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
-      p.onSelection?.(r);
-      return plan;
-    }
-    const candidates = await loadCandidates(
-      sql,
-      {
-        at: p.at,
-        verificationDays: cfg.pool.verificationDays,
-        releaseId: p.releaseId,
-        answerMode: p.answerMode,
-        locale,
-        region,
-        topicIds: p.topicIds,
-        difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined,
       },
       revoked,
     );
-    const quota =
-      p.difficulty && p.difficulty !== 'MIXED'
-        ? { [p.difficulty]: p.questionCount }
-        : largestRemainder(p.questionCount, { EASY: 40, NORMAL: 45, HARD: 15 }, rng);
-    const longTerm = await loadLongTermSelectionInputs(
-      sql,
-      cfg,
-      p.userIds,
-      candidates.map((c) => c.factFamilyId),
-    );
-    const r = selectQuestions({
-      ...longTerm,
-      candidates,
-      count: p.questionCount,
-      difficultyQuota: quota,
-      recentExposure: recent,
-      rng,
-    });
     const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
     p.onSelection?.(r);
     return plan;

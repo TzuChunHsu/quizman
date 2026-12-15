@@ -282,7 +282,7 @@ export function playerRoutes() {
       c,
       z.object({
         type: z.enum(['SOLO', 'MATCH']).optional(),
-        mode: z.enum(['CLASSIC', 'TOPIC', 'RANKED', 'ROOM']).optional(),
+        mode: z.enum(['CLASSIC', 'TOPIC', 'RANKED', 'ROOM', 'CATEGORY_SURVIVAL']).optional(),
         answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']).optional(),
         seasonId: z.uuid().optional(),
         limit: z.coerce.number().int().min(1).max(50).default(30),
@@ -363,7 +363,13 @@ export function playerRoutes() {
   r.get('/survival/categories', async (c) => {
     const d = c.get('deps');
     const active = await loadActiveConfig(d.sql, d.now());
-    return ok(c, survivalCatalog(active.config));
+    return ok(
+      c,
+      survivalCatalog(
+        active.config,
+        active.config.flags.categorySurvival ? await d.categoryBanks?.current() : undefined,
+      ),
+    );
   });
 
   // ---------------------------------------------------------------- solo
@@ -713,6 +719,7 @@ export function playerRoutes() {
           realtime: d.realtime,
           inviteBaseUrl: d.inviteBaseUrl,
           realtimePublicUrl: d.realtimePublicUrl,
+          categoryBanks: d.categoryBanks,
         },
         active,
         { ...activityUser(c), nickname: p.nickname },

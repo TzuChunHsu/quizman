@@ -13,6 +13,7 @@ import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { sweepRuns } from '../services/solo';
 import { recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
+import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
 import { supportRequestsPresent } from '../services/schema-caps';
 import {
   activeRetention,
@@ -260,7 +261,18 @@ export async function pruneEphemeral(sql: Sql, now: number) {
             : sql``
         }
       LIMIT ${PURGE_BATCH})`;
-  return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count };
+  const survivalCutoff = new Date(now - SURVIVAL_HISTORY_MS);
+  const survivalHistory = (await survivalHistoryAvailable(sql))
+    ? await inBatches(
+        async (n) =>
+          (
+            await sql`
+      DELETE FROM game.cs_match_history WHERE ended_at < ${survivalCutoff}
+      AND ctid = ANY(ARRAY(SELECT ctid FROM game.cs_match_history WHERE ended_at < ${survivalCutoff} LIMIT ${n}))`
+          ).count,
+      )
+    : 0;
+  return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count, survivalHistory };
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
@@ -309,6 +321,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
     await sql.begin(async (tx) => {
       await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
+      if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
       if (await supportRequestsPresent(tx))
         await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;

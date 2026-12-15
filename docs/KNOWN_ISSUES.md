@@ -55,21 +55,21 @@ or recorded evidence, and that needs Owner review. Severity: **High** blocks sta
 Each entry is listed in `packages/shared/src/config/known-gaps.ts`; `pnpm config:coverage` fails if a key is unread and
 not listed, or listed but read. Editing these keys in Directus changes nothing until the issue is fixed.
 
-| ID        | Keys                                          | Behaviour today                                                                                                                                                         |
-| --------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`           | **Closed 2026-12-11.** A topic published without answer modes opens the modes the release ruleset enables by default (the CMS field may now be left empty).             |
-| KI-CFG-02 | `pvp.tiePolicy`                               | Ties are always draws (hard-coded; matches v1.5).                                                                                                                       |
-| KI-CFG-03 | `room.visibilityDefault`                      | Rooms are always private (join by code or link).                                                                                                                        |
-| KI-CFG-04 | `room.inviteTtlMs`                            | **Closed 2026-12-11.** The invite link's token stops working at `min(inviteTtlMs, lobbyTtlMs)` (migration 0016); joining by room code still follows the lobby expiry.   |
-| KI-CFG-05 | `pool.familyDedup`, `pool.selectionAlgorithm` | Dedup is always on; only one algorithm exists.                                                                                                                          |
-| KI-CFG-06 | `pool.verificationDays.*`                     | **Closed 2026-12-11.** Candidates and pool health skip variants whose review is older than the volatile/stable limit; the manifest carries `volatile` (migration 0017). |
-| KI-CFG-07 | `pool.minStatsN`                              | No answer-rate statistics are shown.                                                                                                                                    |
-| KI-CFG-08 | `pool.mediaWeights.*`                         | Selection does not weight prompt media types.                                                                                                                           |
-| KI-CFG-09 | `text.defaultProfile`                         | **Closed 2026-12-11.** A text variant without a profile is judged and stored with the release ruleset's default; the ruleset must list it in `allowedProfiles`.         |
-| KI-CFG-10 | `text.hints.*` (first-character hint)         | Only the category label and length hint exist.                                                                                                                          |
-| KI-CFG-11 | `flags.customRedeem`                          | **Must stay unread** (invariant 8: no custom-code route).                                                                                                               |
-| KI-CFG-12 | `presentation.soundAssetIds`                  | Connected to the mobile allowlist. Device verification pending.                                                                                                         |
-| KI-CFG-13 | `flags.categorySurvival`                      | **Closed 2026-12-12.** Rooms, the API and the room DO read the flag; it stays off until a bank is reviewed and the app screens ship (KI-CS-01..03).                     |
+| ID        | Keys                                  | Behaviour today                                                                                                                                                         |
+| --------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KI-CFG-01 | `topic.enabledAnswerModesDefault.*`   | **Closed 2026-12-11.** A topic published without answer modes opens the modes the release ruleset enables by default (the CMS field may now be left empty).             |
+| KI-CFG-02 | `pvp.tiePolicy`                       | Ties are always draws (hard-coded; matches v1.5).                                                                                                                       |
+| KI-CFG-03 | `room.visibilityDefault`              | Rooms are always private (join by code or link).                                                                                                                        |
+| KI-CFG-04 | `room.inviteTtlMs`                    | **Closed 2026-12-11.** The invite link's token stops working at `min(inviteTtlMs, lobbyTtlMs)` (migration 0016); joining by room code still follows the lobby expiry.   |
+| KI-CFG-05 | `pool.familyDedup`                    | Dedup stays mandatory. The existing algorithm selector now supports an opt-in wire-bounded v2 with exact v1 fallback; keep v1 active until staging load acceptance.     |
+| KI-CFG-06 | `pool.verificationDays.*`             | **Closed 2026-12-11.** Candidates and pool health skip variants whose review is older than the volatile/stable limit; the manifest carries `volatile` (migration 0017). |
+| KI-CFG-07 | `pool.minStatsN`                      | No answer-rate statistics are shown.                                                                                                                                    |
+| KI-CFG-08 | `pool.mediaWeights.*`                 | Selection does not weight prompt media types.                                                                                                                           |
+| KI-CFG-09 | `text.defaultProfile`                 | **Closed 2026-12-11.** A text variant without a profile is judged and stored with the release ruleset's default; the ruleset must list it in `allowedProfiles`.         |
+| KI-CFG-10 | `text.hints.*` (first-character hint) | Only the category label and length hint exist.                                                                                                                          |
+| KI-CFG-11 | `flags.customRedeem`                  | **Must stay unread** (invariant 8: no custom-code route).                                                                                                               |
+| KI-CFG-12 | `presentation.soundAssetIds`          | Connected to the mobile allowlist. Device verification pending.                                                                                                         |
+| KI-CFG-13 | `flags.categorySurvival`              | **Closed 2026-12-12.** Rooms, the API and the room DO read the flag; it stays off until a bank is reviewed and the app screens ship (KI-CS-01..03).                     |
 
 ## CMS, content and infrastructure
 

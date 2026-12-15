@@ -55,6 +55,7 @@ interface Persisted {
     nextAttemptAt?: number;
     participantIds?: string[];
   }[];
+  survivalHistory?: { attempts: number; nextAttemptAt?: number };
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
   terminalAt?: number;
@@ -401,6 +402,9 @@ export class RoomDO implements DurableObject {
       .map((e) => ({ ...e, id: crypto.randomUUID() }));
     if (entryEffects.length) next.entryOutbox = [...(next.entryOutbox ?? []), ...entryEffects];
     if (r.effects.some((e) => e.kind === 'SETTLE')) next.pendingSettlement = true;
+    const saveSurvivalHistory =
+      data.state.phase !== 'FINISHED' && next.state.phase === 'FINISHED' && next.state.cs?.phase === 'SETTLED';
+    if (saveSurvivalHistory) next.survivalHistory = { attempts: 0 };
     next.pendingPlan =
       next.state.phase === 'WAITING'
         ? (r.effects.find((e) => e.kind === 'REQUEST_PLAN') ?? next.pendingPlan)
@@ -460,6 +464,7 @@ export class RoomDO implements DurableObject {
     }
     if (fromAlarm || entryEffects.length) await this.flushEntries(cfg);
     if (fromAlarm || csFlush.length) await this.flushCandidates(cfg);
+    if (fromAlarm || saveSurvivalHistory) await this.flushSurvivalHistory(cfg);
     if (
       fromAlarm ||
       status ||
@@ -498,7 +503,14 @@ export class RoomDO implements DurableObject {
     const purgeAt = terminalAt !== undefined && !retries ? terminalAt + PURGE_AFTER_MS : undefined;
     const candidate = next.candidateOutbox?.[0];
     const candidateAt = candidate ? (candidate.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
-    const alarm = Math.min(time ?? Infinity, retryAt ?? Infinity, purgeAt ?? Infinity, candidateAt ?? Infinity);
+    const historyAt = next.survivalHistory ? (next.survivalHistory.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
+    const alarm = Math.min(
+      time ?? Infinity,
+      retryAt ?? Infinity,
+      purgeAt ?? Infinity,
+      candidateAt ?? Infinity,
+      historyAt ?? Infinity,
+    );
     await this.ctx.storage.transaction(async (tx) => {
       await tx.put('room', next);
       if (Number.isFinite(alarm)) await tx.setAlarm(alarm);
@@ -710,6 +722,51 @@ export class RoomDO implements DurableObject {
     }
     await this.save(cfg, { ...data, pendingSettlement: false });
   }
+  /** Send only the numeric terminal result, not the game's answer wall or display names. */
+  private async flushSurvivalHistory(cfg: GameConfig) {
+    const d = this.data!;
+    const pending = d.survivalHistory;
+    if (!pending || !d.state.cs || !d.state.matchId || d.state.endedAt === null) return;
+    const now = Date.now();
+    if (d.terminalAt !== undefined && now >= d.terminalAt + PURGE_AFTER_MS) {
+      console.error(
+        JSON.stringify({ level: 'error', msg: 'survival history delivery expired', matchId: d.state.matchId }),
+      );
+      await this.save(cfg, { ...d, survivalHistory: undefined });
+      return;
+    }
+    if ((pending.nextAttemptAt ?? 0) > now) return;
+    try {
+      const ack = await apiCall<{ status: string }>(this.env, 'POST', '/internal/survival/history', {
+        matchId: d.state.matchId,
+        endedAtMs: d.state.endedAt,
+        players: core.survivalStandings(d.state).map(({ userId, rank, won, abandoned, accepted }) => ({
+          userId,
+          rank,
+          won,
+          abandoned,
+          accepted,
+        })),
+      });
+      if (!['RECORDED', 'SCHEMA_PENDING', 'OUTSIDE_WINDOW'].includes(ack?.status))
+        throw new Error('survival history acknowledgement missing');
+    } catch {
+      const attempts = pending.attempts + 1;
+      const delay = Math.min(MAX_CANDIDATE_RETRY_MS, RETRY_MS * 2 ** Math.min(10, attempts - 1));
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          msg: 'survival history delivery will retry',
+          matchId: d.state.matchId,
+          attempts,
+        }),
+      );
+      await this.save(cfg, { ...d, survivalHistory: { attempts, nextAttemptAt: now + delay } });
+      return;
+    }
+    await this.save(cfg, { ...d, survivalHistory: undefined });
+  }
+
   /** Retry candidate delivery independently until the room's existing privacy retention deadline. */
   private async flushCandidates(cfg: GameConfig) {
     while ((this.data?.candidateOutbox?.length ?? 0) > 0) {

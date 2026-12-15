@@ -441,6 +441,7 @@ export async function loadPrivateCategoryBankFromR2(
   categoryId: string,
   version: number,
   expectedSha256: string,
+  maxBytes = MAX_PRIVATE_BANK_BYTES,
 ): Promise<CategoryBank> {
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(categoryId) || !Number.isInteger(version) || version < 1) {
     throw new ApiError('VALIDATION_FAILED', 'invalid private bank coordinates');
@@ -451,12 +452,12 @@ export async function loadPrivateCategoryBankFromR2(
   const key = `category-banks/v${version}/${categoryId}.json`;
   const obj = await bucket.get(key);
   if (!obj) throw new ApiError('NOT_FOUND', `private bank ${key} not found`);
-  if (typeof obj.size === 'number' && obj.size > MAX_PRIVATE_BANK_BYTES) {
-    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${MAX_PRIVATE_BANK_BYTES} bytes`);
+  if (typeof obj.size === 'number' && obj.size > maxBytes) {
+    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${maxBytes} bytes`);
   }
   const raw = await obj.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_PRIVATE_BANK_BYTES) {
-    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${MAX_PRIVATE_BANK_BYTES} bytes`);
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
+    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${maxBytes} bytes`);
   }
   const actual = await sha256Hex(raw);
   if (actual !== expectedSha256.toLowerCase()) {

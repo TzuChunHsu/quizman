@@ -19,7 +19,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
   { key: 'pvp.tiePolicy', issue: 'KI-CFG-02', reason: 'Ties are always draws in room-core/settlement (hard-coded).' },
   { key: 'room.visibilityDefault', issue: 'KI-CFG-03', reason: 'Rooms are always private (join by code/link).' },
   { key: 'pool.familyDedup', issue: 'KI-CFG-05', reason: 'Fact-family de-duplication is always on in plans.ts.' },
-  { key: 'pool.selectionAlgorithm', issue: 'KI-CFG-05', reason: 'Only one selection algorithm exists.' },
   { key: 'pool.minStatsN', issue: 'KI-CFG-07', reason: 'No answer-rate statistics are shown to players yet.' },
   { key: 'pool.mediaWeights.', issue: 'KI-CFG-08', reason: 'Selection does not weight TEXT/IMAGE/IMAGE_TEXT prompts.' },
   {

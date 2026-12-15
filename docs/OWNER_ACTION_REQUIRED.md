@@ -10,12 +10,12 @@ The V5 code is already present on GitHub `main`. Verify that all required checks
 
 - Check the hosted migration ledger and compare it with the checked-in migration bundle. Do not assume staging and production are at the same revision.
 - Verify paired backups and an isolated restore before applying the approved migrations in staging. Follow [Disaster Recovery](DISASTER_RECOVERY.md) and [Production Promotion](PRODUCTION_PROMOTION.md).
-- The V5 development migration defines seven tables. Confirm the staged migration and Worker compatibility before scheduling any separately approved production migration. Keep all unverified feature flags disabled.
+- Migration 0040 defines the seven V5 development tables; 0041 adds the seven-day Category Survival results table. Migration 0042 adds an empty optional ordinal index; a catalog is built only for a verified release by an operator after staging capacity review. Confirm the staged migration and Worker compatibility before scheduling any separately approved production migration. Keep all unverified feature flags disabled.
 
 ## 3. Private R2 Category Bank & Worker Secrets
 
-- Upload the encrypted/private Category Bank JSON bundle (`pnpm cs:bundle`) to the Private R2 bucket and record its 64-character hex SHA-256 checksum.
-- Verify Cloudflare Worker bindings (`MEDIA_BUCKET`, `HYPERDRIVE`, `API`, `ROOMS`, `MATCHMAKER`) in staging before enabling any V5 flag.
+- Follow [Private Category Banks](PRIVATE_CATEGORY_BANKS.md) to export reviewed banks and configure the dedicated private API binding and manifest digest in staging. Do not point that binding at the public/signed media bucket.
+- Verify the existing Worker bindings and the category listing, pinning and old-version candidate replay in staging before enabling the associated flags.
 
 ## 4. Physical Device & Store Verification
 

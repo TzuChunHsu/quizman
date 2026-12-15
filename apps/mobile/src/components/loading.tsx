@@ -71,7 +71,9 @@ export function FullScreenLoading({
       {tier === 'STATUS' ? <Text style={styles.hint}>正在連線伺服器，請稍候…</Text> : null}
       {tier === 'TIMEOUT_RECOVERY' ? (
         <View style={styles.recoveryActions}>
-          <Text style={styles.hint}>等待時間比平常久，你可以重試或取消。</Text>
+          <Text style={styles.hint}>
+            {onRetry && onCancel ? '等待時間比平常久，你可以重試或取消。' : '等待時間比平常久。'}
+          </Text>
           <View style={styles.btnRow}>
             {onRetry ? <Button label="重試" compact onPress={onRetry} /> : null}
             {onCancel ? <Button label="取消" kind="quiet" compact onPress={onCancel} /> : null}

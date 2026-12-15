@@ -1,3 +1,4 @@
+import type { CategoryBankSource } from './services/category-banks';
 import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
@@ -56,5 +57,6 @@ export interface Deps {
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
   media: MediaSigner | null;
   mediaStore: MediaStore | null;
+  categoryBanks?: CategoryBankSource;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

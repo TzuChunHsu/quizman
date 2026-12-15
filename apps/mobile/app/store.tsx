@@ -7,8 +7,9 @@
  * purchases are off the page still shows what each product would give, with buttons disabled and a plain notice.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as SecureStore from 'expo-secure-store';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet, Tag } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
@@ -19,11 +20,25 @@ import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
 import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
 import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../src/lib/purchases';
-import { checkPendingReceipt, type PendingReceipt } from '../src/lib/receipt-recovery';
+import {
+  checkPendingReceipt,
+  clearPendingReceipt,
+  restorePendingReceipt,
+  savePendingReceipt,
+  type PendingReceipt,
+} from '../src/lib/receipt-recovery';
 import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { font, makeThemedStyles, radius, space } from '../src/theme';
+
+const receiptStorage = {
+  getItem: SecureStore.getItemAsync,
+  setItem: SecureStore.setItemAsync,
+  removeItem: SecureStore.deleteItemAsync,
+};
+const nativeReceiptStorage = Platform.OS === 'ios' || Platform.OS === 'android';
+let activeStoreOperation = false;
 
 interface ShopView {
   purchasesEnabled: boolean;
@@ -48,14 +63,30 @@ export default function StoreScreen() {
     queryFn: () => storePrices(me!.userId, ids),
     enabled: !!me && !me.isGuest && purchasesConfigured() && ids.length > 0 && !!shop.data?.purchasesEnabled,
   });
+  const userId = me?.userId;
+  const stored = useQuery({
+    queryKey: ['private-pending-receipt', userId],
+    enabled: nativeReceiptStorage && !!userId && !me?.isGuest,
+    queryFn: () => restorePendingReceipt(receiptStorage, userId!),
+    retry: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    gcTime: 0,
+    meta: { persist: false },
+  });
   const activeOperation = useRef(false);
   const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
-  const pending = pendingReceipt?.userId === me?.userId ? pendingReceipt : null;
+  const pending = pendingReceipt?.userId === userId ? pendingReceipt : (stored.data ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [needLink, setNeedLink] = useState(false);
   const open = !!shop.data?.purchasesEnabled && purchasesConfigured();
-  const available = (row: GemPackRow) => open && !!prices.data?.[row.product_id] && !busy && !pending;
+  const available = (row: GemPackRow) =>
+    open &&
+    !!prices.data?.[row.product_id] &&
+    !busy &&
+    !pending &&
+    (me?.isGuest || (nativeReceiptStorage && stored.isSuccess && !stored.isFetching));
 
   const price = (r: GemPackRow) => prices.data?.[r.product_id] ?? referencePrice(r) ?? '';
   const confirmReceipt = async (pending: PendingReceipt, delays: number[]) => {
@@ -70,6 +101,15 @@ export default function StoreScreen() {
         }),
     );
     if (status !== 'GRANTED' && status !== 'REFUNDED') return;
+    if (nativeReceiptStorage) {
+      try {
+        await clearPendingReceipt(receiptStorage, pending);
+      } catch {
+        return;
+      }
+      qc.setQueryData(['private-pending-receipt', pending.userId], null);
+    }
+    if (useSession.getState().me?.userId !== pending.userId) return;
     setPendingReceipt(null);
     if (status === 'GRANTED') setMsg({ kind: 'success', text: '已確認入帳，請查看錢包與背包。' });
     else setMsg({ kind: 'info', text: '這筆訂單已退款。' });
@@ -80,30 +120,40 @@ export default function StoreScreen() {
   const buy = async (r: GemPackRow) => {
     if (!me) return;
     if (me.isGuest) return setNeedLink(true);
-    if (!available(r) || activeOperation.current) return;
+    if (!available(r) || activeOperation.current || activeStoreOperation) return;
     activeOperation.current = true;
+    activeStoreOperation = true;
     setBusy(r.product_id);
     setMsg(null);
     try {
       const transactionId = await buyProduct(me.userId, r.product_id);
       const receipt = { userId: me.userId, transactionId, productId: r.product_id };
       setPendingReceipt(receipt);
+      try {
+        await savePendingReceipt(receiptStorage, receipt);
+        qc.setQueryData(['private-pending-receipt', receipt.userId], receipt);
+      } catch {
+        // Preserve the UI guard and continue checking the known receipt in this session.
+      }
       await confirmReceipt(receipt, [500, 1000, 2000, 4000, 6000, 8000]);
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
       activeOperation.current = false;
+      activeStoreOperation = false;
       setBusy(null);
     }
   };
   const resyncReceipt = async () => {
-    if (!pending || activeOperation.current) return;
+    if (!pending || activeOperation.current || activeStoreOperation) return;
     activeOperation.current = true;
+    activeStoreOperation = true;
     setBusy(pending.productId);
     try {
       await confirmReceipt(pending, [0]);
     } finally {
       activeOperation.current = false;
+      activeStoreOperation = false;
       setBusy(null);
     }
   };
@@ -123,6 +173,13 @@ export default function StoreScreen() {
             state={recovery.nextState}
             message={busy ? '正在確認這筆交易是否已入帳…' : recovery.messageZhTW}
             onResync={busy ? undefined : () => void resyncReceipt()}
+          />
+        )}
+        {nativeReceiptStorage && stored.isError && !pending && (
+          <Banner
+            kind="error"
+            text="目前無法讀取交易紀錄，已暫停購買。"
+            action={{ label: '重新載入', onPress: () => void stored.refetch() }}
           />
         )}
         {msg && <Banner kind={msg.kind} text={msg.text} />}

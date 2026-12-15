@@ -1,3 +1,4 @@
+import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
 /**
  * Service-to-service routes (plan §06, §09 internal). Every call carries an HMAC signature over
  * timestamp + method + path(+query) + sha256(body) with a 5-minute replay window.
@@ -465,7 +466,15 @@ export function internalRoutes() {
       }),
     );
     const cfg = await releaseConfig(d.sql, req.releaseId);
-    return ok(c, pinCategoryBank(cfg, req, d.rng));
+    return ok(
+      c,
+      pinCategoryBank(
+        cfg,
+        req,
+        d.rng,
+        cfg.flags.categorySurvival ? await d.categoryBanks?.current(req.categoryId) : undefined,
+      ),
+    );
   });
 
   r.post('/settlements', async (c) => {
@@ -574,6 +583,12 @@ export function internalRoutes() {
     return ok(c, { status: req.status });
   });
 
+  r.post('/survival/history', async (c) => {
+    const d = c.get('deps');
+    const result = await body(c, SurvivalHistoryResultZ);
+    return ok(c, await storeSurvivalHistory(d.sql, result, d.now()));
+  });
+
   // Category Survival V2 durable candidate outbox ingestion (A7/A8, signed by realtime DO)
   r.post('/survival/candidates', async (c) => {
     const d = c.get('deps');
@@ -606,14 +621,24 @@ export function internalRoutes() {
       : (await loadActiveConfig(d.sql, d.now(), { fresh: true })).config;
     if (!cfg.flags.csCommunityCollection)
       throw new ApiError('TEMPORARY_UNAVAILABLE', 'community answer collection is not enabled for this release');
-    // An unavailable bank is not an intentional rejection: do not acknowledge when the matching version cannot be read.
-    if (
-      req.items.some(
-        (item) => item.categoryId !== 'custom' && !resolvePublishedCategoryBank(item.categoryId, item.bankVersion),
-      )
-    )
-      throw new ApiError('TEMPORARY_UNAVAILABLE', 'the pinned category bank version is not available');
-    const result = await ingestCandidateBatchPg(d.sql, cfg, req, resolvePublishedCategoryBank);
+    // Resolve the immutable, approved bank once per coordinate before acknowledging any items.
+    const banks = new Map<string, NonNullable<ReturnType<typeof resolvePublishedCategoryBank>>>();
+    for (const item of req.items) {
+      if (item.categoryId === 'custom') continue;
+      const key = `${item.categoryId}:${item.bankVersion}`;
+      if (banks.has(key)) continue;
+      const bank = d.categoryBanks
+        ? await d.categoryBanks.exact(item.categoryId, item.bankVersion)
+        : resolvePublishedCategoryBank(item.categoryId, item.bankVersion);
+      if (!bank) throw new ApiError('TEMPORARY_UNAVAILABLE', 'the pinned category bank version is not available');
+      banks.set(key, bank);
+    }
+    const result = await ingestCandidateBatchPg(
+      d.sql,
+      cfg,
+      req,
+      (id, version) => banks.get(`${id}:${version}`) ?? null,
+    );
     return ok(c, result);
   });
 

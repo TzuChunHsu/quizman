@@ -14,11 +14,11 @@ import {
   ExamStartOverlay,
   ChargeProgress,
   LivesBar,
-  LoadingView,
   Mascot,
   ReactionLine,
 } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
+import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
@@ -75,6 +75,9 @@ function RunScreen({ runId }: { runId: string }) {
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [myOption, setMyOption] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const loadRequest = useRef<AbortController | null>(null);
+  const [loadStartedAt, setLoadStartedAt] = useState(Date.now);
+  const [loadElapsedMs, setLoadElapsedMs] = useState(0);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [settlement, setSettlement] = useState<Settlement | null>(null);
@@ -95,10 +98,18 @@ function RunScreen({ runId }: { runId: string }) {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const load = useCallback(async () => {
+    loadRequest.current?.abort();
+    const request = new AbortController();
+    loadRequest.current = request;
+    setLoadStartedAt(Date.now());
+    setLoadElapsedMs(0);
+    setLoadErr(null);
     try {
       const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
         `/v1/solo/runs/${runId}`,
+        { signal: request.signal },
       );
+      if (request.signal.aborted) return;
       setRun(r.run);
       setQuestion(r.question);
       // a reload of a finished run shows the same reward breakdown as the last answer did (KI-REV-06)
@@ -107,12 +118,20 @@ function RunScreen({ runId }: { runId: string }) {
       }
       setLoadErr(null);
     } catch (e) {
-      setLoadErr(errorText(e));
+      if (!request.signal.aborted) setLoadErr(errorText(e));
     }
   }, [runId]);
   useEffect(() => {
     void load();
+    return () => loadRequest.current?.abort();
   }, [load]);
+  useEffect(() => {
+    if (run || loadErr) return;
+    const timers = [3000, 10000].map((threshold) =>
+      setTimeout(() => setLoadElapsedMs(Math.max(threshold, Date.now() - loadStartedAt)), threshold),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [loadErr, loadStartedAt, run]);
   const complete = run?.state === 'FINISHED';
   const won = (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
@@ -365,7 +384,11 @@ function RunScreen({ runId }: { runId: string }) {
   if (!run)
     return (
       <Screen>
-        {loadErr ? <ErrorView text={loadErr} onRetry={() => void load()} /> : <LoadingView text="題目準備中…" />}
+        {loadErr ? (
+          <ErrorView text={loadErr} onRetry={() => void load()} />
+        ) : (
+          <FullScreenLoading title="題目準備中…" elapsedMs={loadElapsedMs} onRetry={() => void load()} />
+        )}
       </Screen>
     );
 

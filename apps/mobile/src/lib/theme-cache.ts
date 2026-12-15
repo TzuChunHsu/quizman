@@ -49,17 +49,18 @@ export function validateThemeAssetUrl(url: string, allowedOrigins: readonly stri
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error(`invalid theme asset URL: ${url}`);
+    throw new Error('invalid theme asset URL');
   }
   if (parsed.protocol !== 'https:') {
-    throw new Error(`theme asset URL must use https: ${url}`);
+    throw new Error('theme asset URL must use HTTPS');
   }
-  if (parsed.pathname.includes('..') || parsed.pathname.includes('\\')) {
-    throw new Error(`unsafe path traversal in theme asset URL: ${url}`);
-  }
-  if (allowedOrigins.length > 0 && !allowedOrigins.includes(parsed.origin)) {
-    throw new Error(`unapproved theme asset origin: ${parsed.origin}`);
-  }
+  if (parsed.username || parsed.password || parsed.hash)
+    throw new Error('invalid theme asset URL credentials or fragment');
+  // URL parsing normalizes dot segments before pathname inspection; check the original path as well.
+  const originalPath = url.split(/[?#]/, 1)[0]!;
+  if (/[\\]|(?:^|\/)\.\.?(?:\/|$)|%(?:2e|2f|5c|25)/i.test(originalPath))
+    throw new Error('unsafe path traversal in theme asset URL');
+  if (!allowedOrigins.includes(parsed.origin)) throw new Error('unapproved theme asset origin');
 }
 
 async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
@@ -182,7 +183,13 @@ export class ThemeAssetCache {
     validateThemeAssetUrl(params.url, params.allowedOrigins);
 
     // Content-hash deduplication across themes
-    if (this.entries.has(expectedHash) && (!this.storage || (await this.storage.hasAsset(expectedHash)))) {
+    const cached = this.entries.get(expectedHash);
+    if (
+      cached &&
+      (cached.sizeBytes !== params.expectedBytes || (cached.mimeType && cached.mimeType !== params.mimeType))
+    )
+      throw new Error('cached theme asset metadata does not match its manifest');
+    if (cached && (!this.storage || (await this.storage.hasAsset(expectedHash)))) {
       const { evictedHashes } = this.put(
         { hash: expectedHash, sizeBytes: params.expectedBytes, mimeType: params.mimeType, themeIds: [params.themeId] },
         now,
@@ -192,12 +199,8 @@ export class ThemeAssetCache {
     }
 
     const res = await params.fetcher(params.url, params.signal);
-    if (res.contentType) {
-      const baseMime = res.contentType.split(';')[0]!.trim().toLowerCase();
-      if (!ALLOWED_THEME_MIMES.has(baseMime)) {
-        throw new Error(`server returned disallowed MIME type: ${baseMime}`);
-      }
-    }
+    const baseMime = res.contentType?.split(';')[0]?.trim().toLowerCase();
+    if (baseMime !== params.mimeType) throw new Error('server MIME type does not match the theme asset manifest');
     if (res.bytes.byteLength !== params.expectedBytes) {
       throw new Error(`theme asset size mismatch: expected ${params.expectedBytes}, got ${res.bytes.byteLength}`);
     }

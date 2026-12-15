@@ -23,7 +23,7 @@ import {
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
-type Tab = 'SOLO' | 'MATCH';
+type Tab = 'SOLO' | 'MATCH' | 'SURVIVAL';
 const PAGE = 20;
 
 export default function History() {
@@ -39,7 +39,8 @@ export default function History() {
     queryKey: ['me', 'history', tab],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
-      const qs = new URLSearchParams({ type: tab, limit: String(PAGE) });
+      const qs = new URLSearchParams({ type: tab === 'SOLO' ? 'SOLO' : 'MATCH', limit: String(PAGE) });
+      if (tab === 'SURVIVAL') qs.set('mode', 'CATEGORY_SURVIVAL');
       if (pageParam) qs.set(tab === 'SOLO' ? 'runsBefore' : 'matchesBefore', pageParam);
       return api<HistoryPage>(`/v1/me/history?${qs.toString()}`);
     },
@@ -61,6 +62,7 @@ export default function History() {
         options={[
           { value: 'SOLO' as Tab, label: '單人' },
           { value: 'MATCH' as Tab, label: '對戰' },
+          { value: 'SURVIVAL' as Tab, label: '逛三園' },
         ]}
         value={tab}
         onChange={setTab}
@@ -89,14 +91,20 @@ export default function History() {
         </>
       )}
 
-      <SectionTitle>{tab === 'SOLO' ? '單人紀錄' : '對戰紀錄'}</SectionTitle>
+      <SectionTitle>{tab === 'SOLO' ? '單人紀錄' : tab === 'SURVIVAL' ? '近七天逛三園紀錄' : '對戰紀錄'}</SectionTitle>
       {pages.isLoading ? (
         <SkeletonRows rows={4} />
       ) : pages.error ? (
         <ErrorView text={errorText(pages.error)} onRetry={() => void pages.refetch()} />
       ) : empty ? (
         <EmptyView
-          text={tab === 'SOLO' ? '還沒有單人紀錄。玩一場經典闖關或主題考試吧。' : '還沒有對戰紀錄。開個好友房試試？'}
+          text={
+            tab === 'SOLO'
+              ? '還沒有單人紀錄。玩一場經典闖關或主題考試吧。'
+              : tab === 'SURVIVAL'
+                ? '近七天沒有逛三園紀錄。'
+                : '還沒有對戰紀錄。開個好友房試試？'
+          }
         />
       ) : (
         <>

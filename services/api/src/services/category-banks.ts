@@ -4,11 +4,13 @@
  * size, and returns the whole bank so the DO can judge every answer locally for the rest of the game. The bank is
  * pinned by id and version at start, so a later publish never changes a running game. It is never sent to a client.
  *
- * Source today: PUBLISHED_CATEGORY_BANKS, generated from content/category-bank by `pnpm cs:bundle` and limited to
- * human-reviewed banks. A CMS-managed table can replace this source later without changing the route.
+ * The opted-in private R2 source is controlled by the Worker approval manifest. Environments without those
+ * settings retain the bundled PUBLISHED_CATEGORY_BANKS fallback.
  */
-import { bankPlayable, selectCategory, type CategoryBank, type Rng } from '@ka/game-engine';
-import { ApiError, type GameConfig } from '@ka/shared';
+import { bankPlayable, buildCategoryIndex, selectCategory, type CategoryBank, type Rng } from '@ka/game-engine';
+import { z } from 'zod';
+import { loadPrivateCategoryBankFromR2, type PrivateBankBucket } from './cs-candidates';
+import { ApiError, sha256, type GameConfig } from '@ka/shared';
 import { PUBLISHED_CATEGORY_BANKS } from '../content/category-banks.generated';
 
 export interface PinnedBank {
@@ -79,4 +81,99 @@ export function survivalCatalog(cfg: GameConfig, banks: readonly CategoryBank[] 
 /** Resolve only an exact, approved published bank version; never substitute the current version. */
 export function resolvePublishedCategoryBank(categoryId: string, version: number): CategoryBank | null {
   return PUBLISHED_CATEGORY_BANKS.find((b) => b.id === categoryId && b.version === version) ?? null;
+}
+
+const ApprovalZ = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/),
+  version: z.number().int().min(1).max(2_147_483_647),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  current: z.boolean(),
+});
+
+export interface CategoryBankSource {
+  current(categoryId?: string): Promise<readonly CategoryBank[]>;
+  exact(categoryId: string, version: number): Promise<CategoryBank | null>;
+}
+
+/** Worker config is the approval source; never trust an object or caller to supply its own hash. */
+export function createCategoryBankSource(
+  raw: string | undefined,
+  bucket: PrivateBankBucket | undefined,
+  manifestSha?: string,
+): CategoryBankSource | undefined {
+  if (raw === undefined && bucket === undefined && manifestSha === undefined) return undefined;
+  if (!bucket || (!raw && !manifestSha) || (raw && manifestSha))
+    throw new Error('configure CATEGORY_BANK_BUCKET and exactly one category-bank approval source');
+  if (manifestSha && !/^[0-9a-f]{64}$/.test(manifestSha)) throw new Error('invalid category-bank manifest SHA-256');
+  function parseApprovals(json: string) {
+    const approvals = z.array(ApprovalZ).max(128).parse(JSON.parse(json));
+    const byCoordinate = new Map<string, z.infer<typeof ApprovalZ>>();
+    const current = new Map<string, z.infer<typeof ApprovalZ>>();
+    for (const entry of approvals) {
+      const key = `${entry.id}:${entry.version}`;
+      if (byCoordinate.has(key) || (entry.current && current.has(entry.id)))
+        throw new Error('duplicate private category-bank approval');
+      byCoordinate.set(key, entry);
+      if (entry.current) current.set(entry.id, entry);
+    }
+    // At most 41 private reads per call (one manifest plus forty banks), leaving room below 50.
+    if (current.size > 40) throw new Error('too many active private category banks');
+    return { byCoordinate, current };
+  }
+  const inline = raw ? parseApprovals(raw) : undefined;
+  let reading: Promise<ReturnType<typeof parseApprovals>> | undefined;
+  async function approvalMaps() {
+    if (inline) return inline;
+    reading ??= (async () => {
+      try {
+        const maxBytes = 32 * 1024;
+        const obj = await bucket!.get(`category-banks/manifests/${manifestSha}.json`);
+        if (!obj || (obj.size !== undefined && obj.size > maxBytes)) throw new Error('manifest missing or oversized');
+        const json = await obj.text();
+        if (new TextEncoder().encode(json).byteLength > maxBytes || (await sha256(json)) !== manifestSha)
+          throw new Error('manifest failed integrity check');
+        return parseApprovals(json);
+      } catch {
+        throw new ApiError('TEMPORARY_UNAVAILABLE', 'approved category-bank manifest cannot be loaded');
+      }
+    })();
+    return reading;
+  }
+  async function load(entry: z.infer<typeof ApprovalZ>) {
+    try {
+      const bank = await loadPrivateCategoryBankFromR2(bucket!, entry.id, entry.version, entry.sha256, 128 * 1024);
+      if (
+        bank.origin !== 'HUMAN' ||
+        bank.isTestData !== false ||
+        bank.review?.status !== 'APPROVED' ||
+        !bank.review.reviewer ||
+        !bank.review.reviewedAt ||
+        bank.publishStatus !== 'PUBLISHED' ||
+        !bank.enabled
+      )
+        throw new Error('bank not approved');
+      if (!bankPlayable(bank, 2).ok) throw new Error('bank not playable');
+      buildCategoryIndex(bank);
+      return bank;
+    } catch {
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'approved category bank cannot be loaded');
+    }
+  }
+  return {
+    async current(id) {
+      const { current } = await approvalMaps();
+      if (id && id !== 'random') {
+        const entry = current.get(id);
+        return entry ? [await load(entry)] : [];
+      }
+      const banks: CategoryBank[] = [];
+      for (const entry of current.values()) banks.push(await load(entry));
+      return banks;
+    },
+    async exact(id, version) {
+      const { byCoordinate } = await approvalMaps();
+      const entry = byCoordinate.get(`${id}:${version}`);
+      return entry ? load(entry) : null;
+    },
+  };
 }

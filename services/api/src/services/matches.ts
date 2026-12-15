@@ -7,7 +7,7 @@
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
 import type { CategoryBank } from '@ka/game-engine';
-import { assertCategoryListed } from './category-banks';
+import { assertCategoryListed, type CategoryBankSource } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
@@ -120,6 +120,7 @@ export async function createRoom(
   sql: Sql,
   deps: {
     rng: Rng;
+    categoryBanks?: CategoryBankSource;
     now: number;
     ticketSecret: string;
     realtime: {
@@ -142,7 +143,16 @@ export async function createRoom(
   const cfg = active.config;
   // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
   if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
-  const settings = validateRoomSettings(cfg, input);
+  const settings =
+    input.mode === 'CATEGORY_SURVIVAL'
+      ? validateSurvivalSettings(
+          cfg,
+          input,
+          cfg.flags.categorySurvival && input.validationMode !== 'CUSTOM_CATEGORY'
+            ? await deps.categoryBanks?.current(input.categoryId)
+            : undefined,
+        )
+      : validateQuizSettings(cfg, input);
   // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
   const topics = await sql<{ topic_id: string; answer_modes: string[] }[]>`
     SELECT topic_id, answer_modes FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;

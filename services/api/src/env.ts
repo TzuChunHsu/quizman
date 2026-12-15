@@ -1,3 +1,5 @@
+import { createCategoryBankSource } from './services/category-banks';
+import type { PrivateBankBucket } from './services/cs-candidates';
 /**
  * Build Deps from environment bindings (Worker env or process.env). Production refuses unsafe settings:
  * HS256 test auth, pool gate "warn", missing secrets, sandbox store environment.
@@ -34,6 +36,9 @@ export interface EnvBindings {
   STORE_ENVIRONMENT?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
+  CATEGORY_BANK_APPROVALS?: string;
+  CATEGORY_BANK_MANIFEST_SHA256?: string;
+  CATEGORY_BANK_BUCKET?: PrivateBankBucket;
 }
 
 interface R2Like {
@@ -179,6 +184,11 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
         : null,
     mediaStore,
+    categoryBanks: createCategoryBankSource(
+      env.CATEGORY_BANK_APPROVALS,
+      env.CATEGORY_BANK_BUCKET,
+      env.CATEGORY_BANK_MANIFEST_SHA256,
+    ),
     log: (level, msg, fields) =>
       console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
     ...overrides,

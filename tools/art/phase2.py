@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 import collections
 import hashlib
+import io
 import json
+import os
 import re
 import stat
 import sys
+import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -30,7 +33,7 @@ def read(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def manifest_files(manifest: dict) -> dict[tuple[str, str], dict]:
+def manifest_files(manifest: dict, *, strict: bool = False) -> dict[tuple[str, str], dict]:
     items = manifest["items"]
     if collections.Counter(i["type"] for i in items) != {kind: 200 for kind in TYPES}:
         raise ValueError("expected 200 items of each Phase 2 cosmetic type")
@@ -48,6 +51,8 @@ def manifest_files(manifest: dict) -> dict[tuple[str, str], dict]:
             raise ValueError(f"invalid asset identifier: {item_id}")
         if kind == "frame" and item.get("hole_radius_ratio") != 0.390625:
             raise ValueError(f"frame opening differs: {item_id}")
+        if strict and set(item["files"]) != set(REQUIRED_FILES[kind]):
+            raise ValueError(f"unexpected derivative keys: {item_id}")
         for key, (suffix, width, height) in REQUIRED_FILES[kind].items():
             file = item["files"][key]
             name = item_id + suffix
@@ -58,7 +63,24 @@ def manifest_files(manifest: dict) -> dict[tuple[str, str], dict]:
     return result
 
 
-def audit_archives(directory: Path, expected: dict[tuple[str, str], dict]) -> dict:
+def verify_dimensions(data: bytes, extension: str, reference: dict | None) -> None:
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as image:
+        expected_format = "PNG" if extension == ".png" else "WEBP"
+        if image.format != expected_format or getattr(image, "n_frames", 1) != 1:
+            raise ValueError("unexpected decoded image format or animation")
+        if image.width * image.height > 1024 * 1024:
+            raise ValueError("decoded image exceeds the Phase 2 pixel limit")
+        if reference and image.size != (reference["width"], reference["height"]):
+            raise ValueError(f"unexpected decoded dimensions: {reference['path']}")
+        image.verify()
+    # Pillow verification alone does not completely decode every format.
+    with Image.open(io.BytesIO(data)) as image:
+        image.load()
+
+
+def audit_archives(directory: Path, expected: dict[tuple[str, str], dict], *, regenerate: bool = False) -> dict:
     seen = set()
     statuses = {kind: collections.Counter() for kind in (*TYPES, "sticker")}
     for archive in sorted(directory.glob("*.zip")):
@@ -84,6 +106,13 @@ def audit_archives(directory: Path, expected: dict[tuple[str, str], dict]) -> di
                         else data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
                     raise ValueError(f"invalid image signature: {path.name}")
                 reference = expected.get(identity)
+                if regenerate:
+                    if reference is None and kind != "sticker":
+                        raise ValueError(f"unlisted archive derivative: {identity}")
+                    verify_dimensions(data, path.suffix, reference)
+                    if reference is not None and kind in {"frame", "nameplate"}:
+                        reference["bytes"] = len(data)
+                        reference["sha256"] = hashlib.sha256(data).hexdigest()
                 if not reference:
                     statuses[kind]["unlisted"] += 1
                 elif len(data) != reference["bytes"]:
@@ -126,6 +155,24 @@ def seed_rows(art: list[dict], pricing: list[dict], ready: bool) -> list[dict]:
     return out
 
 
+def write_new_manifest(path: Path, manifest: dict) -> None:
+    """Publish a complete offline manifest atomically, without overwriting anything."""
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as file:
+        staged = Path(file.name)
+        try:
+            json.dump(manifest, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        except BaseException:
+            staged.unlink(missing_ok=True)
+            raise
+    try:
+        os.link(staged, path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("manifest", type=Path)
@@ -134,15 +181,23 @@ def main(argv: list[str] | None = None) -> int:
     output = cli.add_mutually_exclusive_group()
     output.add_argument("--draft-output", type=Path, help="write draft import rows to a new local file")
     output.add_argument("--approved-output", type=Path, help="write approval-ready rows only when every referenced file verifies")
+    output.add_argument("--owner-approved-reference-output", type=Path,
+                        help="write a new local manifest from owner-approved frames and nameplates")
     args = cli.parse_args(argv)
     manifest = read(args.manifest)
-    expected = manifest_files(manifest)
-    statuses = audit_archives(args.archives, expected)
+    expected = manifest_files(manifest, strict=bool(args.owner_approved_reference_output))
+    statuses = audit_archives(args.archives, expected, regenerate=bool(args.owner_approved_reference_output))
     verified = sum(statuses[k].get("verified", 0) for k in TYPES)
     eligible = verified == len(expected)
     rows = seed_rows(manifest["items"], read(args.pricing), ready=eligible and bool(args.approved_output))
     print(json.dumps({"items": len(rows), "expected_files": len(expected),
                       "verified_files": verified, "approval_ready": eligible, "files": statuses}, indent=2))
+    if args.owner_approved_reference_output:
+        if not eligible:
+            print("Reference output requires complete derivatives and matching original avatar references.", file=sys.stderr)
+            return 1
+        write_new_manifest(args.owner_approved_reference_output, manifest)
+        return 0
     if args.approved_output and not eligible:
         print("Approval-ready output requires reference hashes for every Phase 2 derivative.", file=sys.stderr)
         return 1

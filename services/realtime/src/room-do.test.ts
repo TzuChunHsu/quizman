@@ -425,6 +425,8 @@ describe('Category Survival room', () => {
     const sent: { to: string; text: string }[] = [];
     const pins: Record<string, unknown>[] = [];
     const candidateCalls: Record<string, unknown>[] = [];
+    const historyCalls: Record<string, unknown>[] = [];
+    let historyReply = () => Response.json({ data: { status: 'RECORDED' } });
     let candidateReply = () => Response.json({ data: {} });
     let pinReply = () => Response.json({ data: { categoryId: 'fruits', version: 4, bank } });
     const sock = (userId: string, connectionId: string) =>
@@ -461,6 +463,10 @@ describe('Category Survival room', () => {
             pins.push((await req.json()) as Record<string, unknown>);
             return pinReply();
           }
+          if (pathname === '/internal/survival/history') {
+            historyCalls.push((await req.json()) as Record<string, unknown>);
+            return historyReply();
+          }
           if (pathname === '/internal/survival/candidates') {
             candidateCalls.push((await req.json()) as Record<string, unknown>);
             return candidateReply();
@@ -480,6 +486,10 @@ describe('Category Survival room', () => {
       sent,
       pins,
       candidateCalls,
+      historyCalls,
+      historyReply: (fn: () => Response) => {
+        historyReply = fn;
+      },
       candidateReply: (fn: () => Response) => {
         candidateReply = fn;
       },
@@ -611,6 +621,32 @@ describe('Category Survival room', () => {
       await h.object().alarm();
       expect(h.candidateCalls).toHaveLength(2);
       expect(h.stored().candidateOutbox).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries completed survival history after hibernation without sending answers or nicknames', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness();
+      h.historyReply(() => Response.json({}, { status: 503 }));
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_PASS', {}));
+      expect(h.historyCalls).toHaveLength(1);
+      expect(h.stored().survivalHistory).toBeDefined();
+      const first = h.historyCalls[0]!;
+      expect(first).toMatchObject({ matchId: h.state().matchId, endedAtMs: h.state().endedAt });
+      expect(first.players).toHaveLength(2);
+      expect(JSON.stringify(first)).not.toMatch(/nickname|eliminatedReason|acceptedAnswers/);
+      h.historyReply(() => Response.json({ data: { status: 'RECORDED' } }));
+      vi.setSystemTime(h.nextAlarm());
+      await h.object().alarm();
+      expect(h.historyCalls).toEqual([first, first]);
+      expect(h.stored().survivalHistory).toBeUndefined();
     } finally {
       vi.useRealTimers();
     }
