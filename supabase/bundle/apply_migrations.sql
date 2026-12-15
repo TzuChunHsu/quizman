@@ -3732,12 +3732,16 @@ CREATE TABLE content.selection_ordinal_families (
 ALTER TABLE content.selection_ordinal_cells ENABLE ROW LEVEL SECURITY;
 ALTER TABLE content.selection_ordinals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE content.selection_ordinal_families ENABLE ROW LEVEL SECURITY;
+ALTER TABLE content.selection_ordinal_cells FORCE ROW LEVEL SECURITY;
+ALTER TABLE content.selection_ordinals FORCE ROW LEVEL SECURITY;
+ALTER TABLE content.selection_ordinal_families FORCE ROW LEVEL SECURITY;
 CREATE POLICY selection_ordinal_cells_api ON content.selection_ordinal_cells FOR SELECT TO ka_api USING (true);
 CREATE POLICY selection_ordinals_api ON content.selection_ordinals FOR SELECT TO ka_api USING (true);
 CREATE POLICY selection_ordinal_families_api ON content.selection_ordinal_families FOR SELECT TO ka_api USING (true);
 GRANT SELECT ON content.selection_ordinal_cells, content.selection_ordinals, content.selection_ordinal_families TO ka_api;
 
--- Operator-only, invoker rights. Build off the request path after verifying a release.
+-- Operator-only, invoker rights. The authorized maintenance role must be able to bypass forced RLS.
+-- Build off the request path after verifying a release.
 -- Reused releases resolve to their membership owner; rebuilds atomically replace that immutable catalog.
 CREATE FUNCTION content.rebuild_selection_ordinals(requested_release text) RETURNS text
 LANGUAGE plpgsql SET search_path = pg_catalog
@@ -3776,9 +3780,9 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION content.rebuild_selection_ordinals(text) FROM PUBLIC, ka_api;
 $quizman_migration$;
-    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0042_release_selection_ordinals.sql', '4d343d59b852c393e654ca551f6cacb13a6ac7ba6591ceff41ea19db0fec936d');
+    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0042_release_selection_ordinals.sql', 'afd61b4dbdc7257968ea1ad5ab6606870dfefdacf0c8d10cdcd79444d3aba5ec');
     RAISE NOTICE 'applied 0042_release_selection_ordinals.sql';
-  ELSIF prev <> '4d343d59b852c393e654ca551f6cacb13a6ac7ba6591ceff41ea19db0fec936d' THEN
+  ELSIF prev <> 'afd61b4dbdc7257968ea1ad5ab6606870dfefdacf0c8d10cdcd79444d3aba5ec' THEN
     RAISE EXCEPTION 'migration 0042_release_selection_ordinals.sql was modified after being applied';
   END IF;
 END $bundle$;

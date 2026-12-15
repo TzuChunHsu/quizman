@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pruneEphemeral } from '../src/jobs/tasks';
-import { call, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
+import { call, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
 
 describe('Category Survival history', () => {
   let h: Harness;
   beforeAll(async () => {
     h = await setup('survival_history');
+    await publishSynthetic(h, { releaseId: 'survival-history-fixture', seq: 1 });
   });
   afterAll(async () => h?.close());
 
