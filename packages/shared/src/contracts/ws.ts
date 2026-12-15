@@ -1,6 +1,6 @@
 /**
- * WebSocket protocol v1 (plan §09 "WebSocket 合約", §09.1, §09.2).
- * Envelope: {v, type, matchId, seq, requestId, payload}. Max inbound payload 8 KiB.
+ * WebSocket protocol v1 (plan §09 "WebSocket 合約", §09.1, §09.2) + V5 delta/voting extensions.
+ * Envelope: {v, type, matchId, seq, rev?, eventId?, requestId, payload}. Max inbound payload 8 KiB.
  */
 import { z } from 'zod';
 import { EMOTE_IDS } from '../config/schema';
@@ -39,10 +39,18 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
       }),
     ]),
   ),
-  // Category Survival (spec §23): the player whose turn it is submits a typed answer or gives up the turn. The
-  // server judges against the pinned answer bank; the length cap mirrors config.survival.maxAnswerChars (max 64).
+  // Category Survival (spec §23 + V5 Part A): submit, pass, consensus vote, room topic vote, one-tap rematch.
   env('CS_SUBMIT', z.strictObject({ text: z.string().min(1).max(64) })),
   env('CS_PASS', z.strictObject({})),
+  env(
+    'CS_VOTE',
+    z.strictObject({
+      voteId: z.string().min(4).max(64),
+      choice: z.enum(['ACCEPT', 'REJECT', 'UNSURE']),
+    }),
+  ),
+  env('CS_TOPIC_VOTE', z.strictObject({ categoryId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/) })),
+  env('CS_REMATCH', z.strictObject({})),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
@@ -77,14 +85,23 @@ export type ServerMessageType =
   | 'MATCH_FOUND'
   | 'LOBBY'
   | 'ROOM_CLOSED'
-  /** Category Survival: the public game view plus the events of one transition (never the answer bank) */
-  | 'CS_UPDATE';
+  /** Category Survival: full public game view on join/resync (never the answer bank) */
+  | 'CS_UPDATE'
+  /** Category Survival V2 (G02): compact delta events without resending full Answer Wall */
+  | 'CS_DELTA'
+  | 'CS_VOTE_STARTED'
+  | 'CS_VOTE_COMPLETED'
+  | 'RESYNC_REQUIRED';
 
 export interface ServerEnvelope<T = unknown> {
   v: 1;
   type: ServerMessageType;
   matchId: string;
   seq: number;
+  /** Optional monotonic state revision for delta gap detection (G02). */
+  rev?: number;
+  /** Optional deterministic event ID for client-side idempotent deduplication (G02). */
+  eventId?: string;
   requestId?: string;
   serverTime: number;
   payload: T;

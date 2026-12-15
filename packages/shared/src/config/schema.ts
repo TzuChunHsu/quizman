@@ -29,8 +29,8 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const semver = z.string().regex(/^\d+\.\d+\.\d+$/);
 
 export const GlobalSchema = z.strictObject({
-  locales: z.array(z.enum(['zh-TW'])).min(1),
-  regions: z.array(z.enum(['TW'])).min(1),
+  locales: z.array(z.enum(['zh-TW', 'zh-HK', 'zh-MO', 'en'])).min(1),
+  regions: z.array(z.enum(['TW', 'HK', 'MO', 'GLOBAL'])).min(1),
   rewardTimezone: z.enum(['Asia/Taipei']),
   modeEnabled: z.strictObject({ CLASSIC: z.boolean(), TOPIC: z.boolean(), ROOM: z.boolean(), RANKED: z.boolean() }),
   answerModeAvailability: z.strictObject({
@@ -338,7 +338,7 @@ export const PoolSchema = z
     classicMaxConsecutive: int(1, 10),
     familyDedup: z.literal(true),
     classicAdjacentFallback: z.boolean(),
-    selectionAlgorithm: z.literal('v1'),
+    selectionAlgorithm: z.enum(['v1', 'v2']),
     verificationDays: z.strictObject({ volatile: int(7, 365), stable: int(30, 1095) }),
     minStatsN: int(30, 10_000),
     mediaWeights: answerModeRecord(z.strictObject({ TEXT: int(0, 100), IMAGE: int(0, 100), IMAGE_TEXT: int(0, 100) })),
@@ -476,6 +476,26 @@ export const FlagsSchema = z.strictObject({
    * docs/DATA_RETENTION_POLICY.md pass. Without migration 0038 the server keeps the earlier windows even when on.
    */
   retentionV3: z.boolean(),
+  /** V5 Category Survival consensus voting for open categories (default off). */
+  csConsensus: z.boolean(),
+  /** V5 Category Survival host-authored custom categories (default off). */
+  csCustomCategories: z.boolean(),
+  /** V5 Community candidate answer collection pipeline (default off). */
+  csCommunityCollection: z.boolean(),
+  /** V5 Category Survival cooperative team mode (default off). */
+  csCoopMode: z.boolean(),
+  /** V5 Category Survival word chain mode (default off). */
+  csWordChainMode: z.boolean(),
+  /** V5 Anti-Repetition V2 long-term segmented bitmap exposure tracking (default off). */
+  longTermExposure: z.boolean(),
+  /** V5 Dynamic Home Screen Theme System (default off). */
+  dynamicHomeThemes: z.boolean(),
+  /** V5 Cosmetic Collections & bundles (default off). */
+  cosmeticCollections: z.boolean(),
+  /** V5 Dynamic Loading Screen Themes (default off). */
+  dynamicLoadingThemes: z.boolean(),
+  /** V5 retention cleanup for new V5 tables (default off until backup/restore gates pass). */
+  retentionV5: z.boolean(),
   /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
   customRedeem: z.literal(false),
 });
@@ -566,6 +586,16 @@ export const SurvivalSchema = z
     maxAcceptedAnswers: int(20, 1000),
     /** longest answer text accepted from a client, in characters */
     maxAnswerChars: int(4, 64),
+    /** V5 consensus vote window in seconds (A05, default 8s) */
+    voteSeconds: int(4, 20),
+    /** V5 max consensus votes allowed per turn (A05, default 2) */
+    maxVotesPerTurn: int(1, 5),
+    /** V5 hard maximum match duration in ms so open-set games never run indefinitely (A11, default 15 min) */
+    maxMatchMs: ms(60, 3600),
+    /** V5 speed-mode turn duration in seconds (A11, default 6s) */
+    speedTurnSeconds: int(3, 10),
+    /** V5 cooperative mode configurable answer targets (A11, default 30/50/100) */
+    coopTargetOptions: z.array(int(10, 300)).min(1).max(6),
   })
   .superRefine((v, ctx) => {
     if (!v.turnSecondsOptions.includes(v.defaultTurnSeconds))
@@ -785,6 +815,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     roomSharedEntry: false,
     categorySurvival: false,
     retentionV3: false,
+    csConsensus: false,
+    csCustomCategories: false,
+    csCommunityCollection: false,
+    csCoopMode: false,
+    csWordChainMode: false,
+    longTermExposure: false,
+    dynamicHomeThemes: false,
+    cosmeticCollections: false,
+    dynamicLoadingThemes: false,
+    retentionV5: false,
     customRedeem: false,
   },
   resources: {
@@ -828,6 +868,11 @@ export const DEFAULT_CONFIG: GameConfig = {
     minSubmitGapMs: 250,
     maxAcceptedAnswers: 400,
     maxAnswerChars: 32,
+    voteSeconds: 8,
+    maxVotesPerTurn: 2,
+    maxMatchMs: 900_000,
+    speedTurnSeconds: 6,
+    coopTargetOptions: [30, 50, 100],
   },
 };
 

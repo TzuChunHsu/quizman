@@ -4,10 +4,10 @@
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
-import { boardOrder, eliminationText, isMyTurn, outcomeLabel, type CsView } from '../lib/survival.logic';
+import { boardOrder, canVoteInActiveVote, eliminationText, filterAcceptedAnswers, isMyTurn, outcomeLabel, type CsView } from '../lib/survival.logic';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { Button } from './ui';
 import { GOLD, useGameplayReduceMotion } from './play-feedback';
@@ -23,8 +23,10 @@ export interface SurvivalStageProps {
   notice: string | null;
   ticker: string[];
   maxChars: number;
+  categoryRules?: string | null;
   onSubmit(text: string): void;
   onPass(): void;
+  onVote?(voteId: string, choice: 'ACCEPT' | 'REJECT' | 'UNSURE'): void;
 }
 
 function TurnSpotlight({
@@ -116,6 +118,8 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
   const [text, setText] = useState('');
+  const [wallSearch, setWallSearch] = useState('');
+  const [votedId, setVotedId] = useState<string | null>(null);
   const lastChange = useRef(0);
   // passing knocks me out, so it takes a second tap
   const [confirmPass, setConfirmPass] = useState(false);
@@ -140,6 +144,9 @@ export function SurvivalStage(p: SurvivalStageProps) {
         <Text style={styles.boardTitle} numberOfLines={2} adjustsFontSizeToFit>
           {p.category}
         </Text>
+        {p.categoryRules ? <Text style={styles.boardKicker}>{p.categoryRules}</Text> : null}
+        {view.wordChainNextEdge ? <Text style={styles.duel}>接龍開頭：{view.wordChainNextEdge}</Text> : null}
+        {view.twoPlayerVetoWarning ? <Text style={styles.boardKicker}>兩人共識模式：對手擁有否決權</Text> : null}
         {view.finalDuel ? <Text style={styles.duel}>最終對決</Text> : null}
       </View>
 
@@ -232,16 +239,81 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </View>
       ) : null}
 
+      {view.phase === 'VOTING' && view.activeVote ? (
+        <View style={styles.answer} accessibilityLiveRegion="polite" accessibilityLabel="共識投票進行中">
+          <Text style={styles.wallTitle}>
+            共識投票：{p.nameOf(view.activeVote.submitterId)} 提交「{view.activeVote.candidateText}」
+          </Text>
+          <Text style={styles.wallEmpty}>
+            已投票 {view.activeVote.votedCount}/{view.activeVote.totalEligible}（所有具資格玩家皆須同意）
+          </Text>
+          {canVoteInActiveVote(view, meId) && p.onVote && votedId !== view.activeVote.voteId ? (
+            <View style={styles.actions}>
+              <Button
+                label="同意"
+                compact
+                onPress={() => {
+                  setVotedId(view.activeVote!.voteId);
+                  p.onVote!(view.activeVote!.voteId, 'ACCEPT');
+                }}
+              />
+              <Button
+                label="反對"
+                kind="danger"
+                compact
+                onPress={() => {
+                  setVotedId(view.activeVote!.voteId);
+                  p.onVote!(view.activeVote!.voteId, 'REJECT');
+                }}
+              />
+              <Button
+                label="不確定"
+                kind="quiet"
+                compact
+                onPress={() => {
+                  setVotedId(view.activeVote!.voteId);
+                  p.onVote!(view.activeVote!.voteId, 'UNSURE');
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       <View style={styles.wall} accessibilityLabel={`已說過的答案，共 ${view.accepted.length} 個`}>
         <Text style={styles.wallTitle}>已說過（{view.accepted.length}）</Text>
-        <View style={styles.wallItems}>
-          {view.accepted.length === 0 ? <Text style={styles.wallEmpty}>還沒有人答對。</Text> : null}
-          {[...view.accepted].reverse().map((a, i) => (
-            <Text key={`${a.canonical}-${i}`} style={[styles.word, a.playerId === meId && styles.wordMine]}>
-              {a.canonical}
-            </Text>
-          ))}
-        </View>
+        {view.accepted.length > 6 ? (
+          <TextInput
+            value={wallSearch}
+            onChangeText={setWallSearch}
+            placeholder="搜尋已出現答案"
+            placeholderTextColor={palette.inkSoft}
+            accessibilityLabel="搜尋已出現答案"
+            style={styles.input}
+          />
+        ) : null}
+        {view.accepted.length === 0 ? (
+          <Text style={styles.wallEmpty}>還沒有人答對。</Text>
+        ) : (
+          <FlatList
+            data={filterAcceptedAnswers([...view.accepted].reverse(), wallSearch)}
+            keyExtractor={(item, idx) => `${item.canonical}-${idx}`}
+            style={{ maxHeight: 220 }}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item, index }) => (
+              <Text
+                style={[
+                  styles.word,
+                  item.playerId === meId && styles.wordMine,
+                  index === 0 && !wallSearch && { fontWeight: '800' },
+                ]}
+              >
+                {item.canonical} · {item.playerId === meId ? '你' : p.nameOf(item.playerId)}
+              </Text>
+            )}
+          />
+        )}
       </View>
     </View>
   );

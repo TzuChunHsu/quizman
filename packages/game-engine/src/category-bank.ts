@@ -1,5 +1,5 @@
 /**
- * Category Survival (逛三園) answer bank: runtime types, judge index and judge (spec §23.5, §23.6).
+ * Category Survival (逛三園) answer bank: runtime types, judge index and judge (spec §23.5, §23.6, V5 Part A).
  *
  * Format: content/category-bank/FORMAT.md (one JSON file per category under content/category-bank/categories/).
  * Authoring validation (schema, capacity, publication gate, bundle) lives in tools/question-bank/src/category-bank.ts;
@@ -12,6 +12,8 @@ import { cryptoRng, randomInt, type Rng } from './rng';
 import { DEFAULT_INPUT_LIMITS, normalizeAnswer, PROFILES, validateInput } from './matcher';
 
 export const CATEGORY_BANK_SCHEMA_VERSION = 1;
+
+export type CategoryType = 'CLOSED' | 'OPEN' | 'CUSTOM';
 
 export interface CategoryAnswer {
   /** `<categoryId>.<4+ digits>`; append-only, never renumbered or reused */
@@ -39,6 +41,14 @@ export interface CategoryBank {
   nameZhTW: string;
   nameEn: string;
   boundaryZhTW: string;
+  /** V5 explicit category type (A03); defaults to CLOSED when closedSet !== null, else OPEN. */
+  categoryType?: CategoryType;
+  /** V5 optional acceptance & exclusion rules displayed to players (A03). */
+  acceptanceRulesZhTW?: string;
+  exclusionRulesZhTW?: string;
+  /** V5 market & language metadata (A03, H01). */
+  market?: 'TW' | 'HK' | 'MO' | 'GLOBAL';
+  language?: 'zh-TW' | 'zh-HK' | 'zh-MO' | 'en';
   difficulty: 'EASY' | 'NORMAL' | 'HARD';
   ageRating: 'ALL' | '12+' | '16+';
   coverAssetId: string | null;
@@ -67,6 +77,11 @@ export interface CategoryBank {
   banned: RejectedValue[];
 }
 
+export function resolveCategoryType(bank: Pick<CategoryBank, 'categoryType' | 'closedSet'>): CategoryType {
+  if (bank.categoryType) return bank.categoryType;
+  return bank.closedSet ? 'CLOSED' : 'OPEN';
+}
+
 /** Same normalisation for authoring checks and for typed answers. */
 export function categoryKey(raw: string, profileId = 'default-v1'): string {
   const p = PROFILES[profileId];
@@ -78,11 +93,44 @@ export function acceptedValues(a: CategoryAnswer): string[] {
   return [a.canonical, ...(a.synonyms ?? []), ...(a.aliases ?? []), ...(a.variants ?? [])];
 }
 
+/** Server-side content safety check for community candidate answers (A04, A07): rejects URLs, emails, phone-like PII, and control chars. */
+export function isContentSafeAnswer(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return false;
+  if (/https?:\/\/|www\./i.test(trimmed)) return false;
+  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(trimmed)) return false;
+  if (/(?:\+?\d[\d\s-]{7,}\d)/.test(trimmed)) return false;
+  if (/[<>]/.test(trimmed)) return false;
+  return true;
+}
+
+/**
+ * Deterministic Word Chain boundary extraction (A11).
+ * Chinese (`zh`) and English (`en`) rules are strictly separated and server-judged:
+ * - `zh`: extracts first and last CJK Unified Ideograph character (ignoring punctuation/whitespace).
+ * - `en`: extracts first and last ASCII letter A-Z (case-folded to lowercase, ignoring punctuation/whitespace).
+ */
+export function extractWordChainEdges(
+  raw: string,
+  lang: 'zh' | 'en',
+): { head: string; tail: string } | null {
+  const norm = raw.normalize('NFKC').trim();
+  if (lang === 'zh') {
+    const chars = [...norm].filter((ch) => /[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch));
+    if (!chars.length) return null;
+    return { head: chars[0]!, tail: chars[chars.length - 1]! };
+  }
+  const letters = norm.toLowerCase().replace(/[^a-z]/g, '');
+  if (!letters.length) return null;
+  return { head: letters[0]!, tail: letters[letters.length - 1]! };
+}
+
 /** Server-side judge index for one pinned category version. Never send it to clients. */
 export interface CategoryIndex {
   categoryId: string;
   version: number;
   profile: string;
+  categoryType: CategoryType;
   /** normalised value -> answer */
   accepted: Map<string, { answerId: string; canonical: string }>;
   rejected: Map<string, 'CONFUSABLE' | 'BANNED'>;
@@ -121,7 +169,28 @@ export function buildCategoryIndex(bank: CategoryBank): CategoryIndex {
       if (k && rejected.get(k) !== 'BANNED') rejected.set(k, kind);
     }
   }
-  return { categoryId: bank.id, version: bank.version, profile: bank.profile, accepted, rejected, size: ids.size };
+  return {
+    categoryId: bank.id,
+    version: bank.version,
+    profile: bank.profile,
+    categoryType: resolveCategoryType(bank),
+    accepted,
+    rejected,
+    size: ids.size,
+  };
+}
+
+/** Build an empty custom category index for Custom Category Mode (A02). Never contributes to official banks. */
+export function buildCustomCategoryIndex(categoryId = 'custom', profile = 'default-v1'): CategoryIndex {
+  return {
+    categoryId,
+    version: 0,
+    profile,
+    categoryType: 'CUSTOM',
+    accepted: new Map(),
+    rejected: new Map(),
+    size: 0,
+  };
 }
 
 export type CategoryJudgement =

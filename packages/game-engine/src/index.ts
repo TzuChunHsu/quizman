@@ -11,3 +11,4 @@ export * from './matcher';
 export * from './selection';
 export * from './category-bank';
 export * from './category-survival';
+export * from './exposure-bitmap';

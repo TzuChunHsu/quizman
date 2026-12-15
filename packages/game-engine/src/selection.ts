@@ -1,10 +1,14 @@
 /**
- * Server-only QuestionSelection (plan §02.2 "抽題流程").
+ * Server-only QuestionSelection V2 (plan §02.2 + V5 Part D).
  * Input candidates must already satisfy hard filters (published release, locale, region, answer_mode,
  * topic, ranked eligibility, not revoked/expired, media available).
- * This module enforces: integer quotas (largest remainder), category×difficulty feasibility
- * (bounded backtracking), no duplicate question/fact family, soft recent-exposure exclusion with
- * oldest-first relaxation, uniform sampling without replacement, and category ordering limits.
+ *
+ * 4-Layer Anti-Repetition Hierarchy (D02):
+ * - Layer 1: Same Match Hard Exclusion (`excludeQuestionIds`, `excludeFamilies`) — never violated.
+ * - Layer 2: Recent Exposure Exclusion (`recentExposure`, up to 200 global / 100 per-topic, CMS-configurable).
+ * - Layer 3: Long-Term Exposure (`longTermSeenFamilies` & multiplayer `playerSeenCounts`) — prioritize unseen knowledge.
+ * - Layer 4: Controlled Fallback — relax Layer 3 (lowest seen ratio first) before Layer 2 (oldest-first),
+ *            maintaining category & difficulty quotas and recording `fallbackReason` + telemetry.
  */
 import { randomInt, shuffleInPlace, type Rng } from './rng';
 import { DIFFICULTIES, type Difficulty } from './types';
@@ -43,7 +47,6 @@ export function largestRemainder<K extends string>(
   const rema: { k: K; r: number; tiebreak: number }[] = [];
   let assigned = 0;
   for (const k of keys) {
-    // exact integer arithmetic on (total × weight) / wsum
     const num = total * weights[k];
     const q = Math.floor(num / wsum);
     out[k] = q;
@@ -54,6 +57,11 @@ export function largestRemainder<K extends string>(
   for (let i = 0; i < total - assigned; i++) out[rema[i]!.k] += 1;
   return out;
 }
+
+export type SelectionFallbackReason =
+  | null
+  | 'LONG_TERM_EXPOSURE_RELAXED'
+  | 'RECENT_EXPOSURE_RELAXED';
 
 export interface SelectionRequest {
   candidates: Candidate[];
@@ -67,11 +75,17 @@ export interface SelectionRequest {
   maxConsecutiveSameCategory?: number;
   /** categories of the immediately preceding questions (for cross-level ordering) */
   precedingCategories?: string[];
-  /** hard: never pick these (same run/match) */
+  /** Layer 1 hard: never pick these (same run/match) */
   excludeQuestionIds?: ReadonlySet<string>;
   excludeFamilies?: ReadonlySet<string>;
-  /** soft: questionId|familyId → last exposed epoch ms (union across all players for multiplayer) */
+  /** Layer 2 soft: questionId|familyId → last exposed epoch ms */
   recentExposure?: ReadonlyMap<string, number>;
+  /** Layer 3 soft (V5): factFamilyIds seen long-term by at least one participant */
+  longTermSeenFamilies?: ReadonlySet<string>;
+  /** Layer 3 multiplayer balancing (V5): factFamilyId → number of participants who have seen it */
+  playerSeenCounts?: ReadonlyMap<string, number>;
+  /** Total participants in match (used to compute familiarity imbalance telemetry) */
+  playerCount?: number;
   rng: Rng;
   /** bounded search budget */
   maxSearchNodes?: number;
@@ -79,13 +93,21 @@ export interface SelectionRequest {
 
 export interface SelectionResult {
   picks: Candidate[];
-  fallbackReason: null | 'RECENT_EXPOSURE_RELAXED';
+  fallbackReason: SelectionFallbackReason;
   relaxedCount: number;
+  longTermRelaxedCount: number;
+  unseenCount: number;
+  /** Average familiarity imbalance across picks in basis points (0 = perfectly fair, 10000 = 100% asymmetric). */
+  familiarityImbalanceBps: number;
   matrix: Record<string, Partial<Record<Difficulty, number>>>;
 }
 
 interface Cell {
-  fresh: Map<string, Candidate[]>; // family → variants
+  /** Never seen (neither Layer 2 recent nor Layer 3 long-term) */
+  unseen: Map<string, Candidate[]>;
+  /** Seen long-term only (Layer 3) — relaxed before Layer 2 recent */
+  longTerm: Map<string, Candidate[]>;
+  /** Seen recently (Layer 2) — relaxed last, oldest-first */
   recent: Map<string, Candidate[]>;
 }
 
@@ -114,7 +136,6 @@ function solveMatrix(
 ): Record<string, Record<Difficulty, number>> | null {
   const cats = shuffleInPlace(rng, [...categories]);
   const n = cats.length;
-  // suffix capacity per difficulty for pruning
   const suffix: Record<Difficulty, number>[] = Array.from({ length: n + 1 }, () => ({ EASY: 0, NORMAL: 0, HARD: 0 }));
   const suffixMin: number[] = new Array(n + 1).fill(0);
   for (let i = n - 1; i >= 0; i--) {
@@ -135,7 +156,6 @@ function solveMatrix(
     const c = cats[i]!;
     const lo = rowMin(c);
     const hi = Math.min(rowMax(c), remaining);
-    // enumerate (e, nm, h) combos with e+nm+h in [lo,hi], randomized order
     const combos: [number, number, number][] = [];
     const maxE = Math.min(avail(c, 'EASY'), need.EASY);
     const maxN = Math.min(avail(c, 'NORMAL'), need.NORMAL);
@@ -183,7 +203,6 @@ function orderPicks(
     const seq = shuffleInPlace(rng, [...picks]);
     if (ok(seq)) return seq;
   }
-  // greedy fallback: always pick a category different from a full run
   const pool = shuffleInPlace(rng, [...picks]);
   const out: Candidate[] = [];
   while (pool.length) {
@@ -210,10 +229,8 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
     if (s !== req.count) throw new RangeError('category quota must sum to count');
   }
 
-  // 1. hard filters + family grouping per cell
-  // group variants by fact family; a family is placed in the cell of its first variant
-  // (dedup correctness), and is "recent" if ANY of its variants was recently exposed.
-  const families = new Map<string, { cell: string; variants: Candidate[]; recent: boolean }>();
+  // 1. Layer 1 hard filters + family grouping per cell into 3 tiers: unseen, longTerm, recent
+  const families = new Map<string, { cell: string; variants: Candidate[]; recent: boolean; longTerm: boolean }>();
   const categories = new Set<string>();
   for (const c of req.candidates) {
     if (req.excludeQuestionIds?.has(c.questionId)) continue;
@@ -222,18 +239,24 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
     const k = key(c.category, c.difficulty);
     const fam = families.get(c.factFamilyId);
     const isRecent = exposureOf(req.recentExposure, c) !== undefined;
+    const isLongTerm =
+      (req.longTermSeenFamilies?.has(c.factFamilyId) ?? false) ||
+      ((req.playerSeenCounts?.get(c.factFamilyId) ?? 0) > 0);
     if (!fam) {
-      families.set(c.factFamilyId, { cell: k, variants: [c], recent: isRecent });
+      families.set(c.factFamilyId, { cell: k, variants: [c], recent: isRecent, longTerm: isLongTerm });
     } else {
       fam.recent ||= isRecent;
+      fam.longTerm ||= isLongTerm;
       if (fam.cell === k) fam.variants.push(c);
     }
   }
   const cells = new Map<string, Cell>();
   for (const [famId, fam] of families) {
     let cell = cells.get(fam.cell);
-    if (!cell) cells.set(fam.cell, (cell = { fresh: new Map(), recent: new Map() }));
-    (fam.recent ? cell.recent : cell.fresh).set(famId, fam.variants);
+    if (!cell) cells.set(fam.cell, (cell = { unseen: new Map(), longTerm: new Map(), recent: new Map() }));
+    if (fam.recent) cell.recent.set(famId, fam.variants);
+    else if (fam.longTerm) cell.longTerm.set(famId, fam.variants);
+    else cell.unseen.set(famId, fam.variants);
     categories.add(fam.variants[0]!.category);
   }
 
@@ -242,21 +265,19 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
   const rowMax = (c: string) => req.categoryQuota?.[c] ?? req.maxPerCategory ?? Number.MAX_SAFE_INTEGER;
   const maxNodes = req.maxSearchNodes ?? 200_000;
 
-  const attempt = (relaxed: boolean) => {
+  // Tier 0: strictly unseen; Tier 1: allow longTerm; Tier 2: allow recent
+  const attempt = (tier: 0 | 1 | 2) => {
     const avail = (c: string, d: Difficulty) => {
       const cell = cells.get(key(c, d));
       if (!cell) return 0;
-      return cell.fresh.size + (relaxed ? cell.recent.size : 0);
+      return cell.unseen.size + (tier >= 1 ? cell.longTerm.size : 0) + (tier >= 2 ? cell.recent.size : 0);
     };
     return solveMatrix(catList, quota, avail, rowMin, rowMax, rng, maxNodes);
   };
 
-  let relaxed = false;
-  let matrix = attempt(false);
-  if (!matrix) {
-    relaxed = true;
-    matrix = attempt(true);
-  }
+  let matrix = attempt(0);
+  if (!matrix) matrix = attempt(1);
+  if (!matrix) matrix = attempt(2);
   if (!matrix) {
     throw new PoolUnavailableError('no feasible selection for quotas', {
       count: req.count,
@@ -264,50 +285,118 @@ export function selectQuestions(req: SelectionRequest): SelectionResult {
       categoryQuota: req.categoryQuota,
       availableFamilies: [...cells.entries()].map(([k, v]) => ({
         cell: k.replace('\u0000', ':'),
-        fresh: v.fresh.size,
+        unseen: v.unseen.size,
+        longTerm: v.longTerm.size,
         recent: v.recent.size,
       })),
     });
   }
 
-  // 2. sample families uniformly without replacement per cell (fresh first, then oldest recent)
+  // 2. Sample families per cell: unseen first -> long-term (lowest multiplayer seen count first) -> oldest recent
   const picks: Candidate[] = [];
-  let relaxedCount = 0;
+  let unseenCount = 0;
+  let longTermRelaxedCount = 0;
+  let recentRelaxedCount = 0;
   for (const [cat, row] of Object.entries(matrix)) {
     for (const d of DIFFICULTIES) {
       const want = row[d] ?? 0;
       if (!want) continue;
       const cell = cells.get(key(cat, d))!;
-      const fresh = shuffleInPlace(rng, [...cell.fresh.keys()]);
+      const fresh = shuffleInPlace(rng, [...cell.unseen.keys()]);
       const chosen = fresh.slice(0, want);
+      unseenCount += chosen.length;
+
+      if (chosen.length < want && cell.longTerm.size > 0) {
+        const ltSorted = [...cell.longTerm.keys()]
+          .map((fam) => ({
+            fam,
+            seenBy: req.playerSeenCounts?.get(fam) ?? 1,
+            tb: rng.nextUint32(),
+          }))
+          .sort((a, b) => a.seenBy - b.seenBy || a.tb - b.tb);
+        for (const r of ltSorted) {
+          if (chosen.length >= want) break;
+          chosen.push(r.fam);
+          longTermRelaxedCount++;
+        }
+      }
+
       if (chosen.length < want) {
         const recentSorted = [...cell.recent.entries()]
           .map(([fam, vs]) => ({
             fam,
             at: Math.max(...vs.map((v) => exposureOf(req.recentExposure, v) ?? 0)),
+            seenBy: req.playerSeenCounts?.get(fam) ?? 1,
             tb: rng.nextUint32(),
           }))
-          .sort((a, b) => a.at - b.at || a.tb - b.tb);
+          .sort((a, b) => a.at - b.at || a.seenBy - b.seenBy || a.tb - b.tb);
         for (const r of recentSorted) {
           if (chosen.length >= want) break;
           chosen.push(r.fam);
-          relaxedCount++;
+          recentRelaxedCount++;
         }
       }
+
       for (const fam of chosen) {
-        const variants = cell.fresh.get(fam) ?? cell.recent.get(fam)!;
+        const variants = cell.unseen.get(fam) ?? cell.longTerm.get(fam) ?? cell.recent.get(fam)!;
         picks.push(variants[randomInt(rng, variants.length)]!);
       }
     }
   }
 
+  // Compute multiplayer familiarity imbalance telemetry (D05, D07):
+  // If N >= 2 players and some saw a family while others didn't, imbalance = min(seen, N-seen) / (N/2)
+  let imbalanceSumBps = 0;
+  const nPlayers = req.playerCount ?? 1;
+  if (nPlayers >= 2 && req.playerSeenCounts && picks.length > 0) {
+    for (const p of picks) {
+      const seen = Math.min(nPlayers, Math.max(0, req.playerSeenCounts.get(p.factFamilyId) ?? 0));
+      if (seen > 0 && seen < nPlayers) {
+        imbalanceSumBps += Math.round((Math.min(seen, nPlayers - seen) / (nPlayers / 2)) * 10_000);
+      }
+    }
+  }
+  const familiarityImbalanceBps = picks.length > 0 ? Math.round(imbalanceSumBps / picks.length) : 0;
+
+  const fallbackReason: SelectionFallbackReason =
+    recentRelaxedCount > 0
+      ? 'RECENT_EXPOSURE_RELAXED'
+      : longTermRelaxedCount > 0
+        ? 'LONG_TERM_EXPOSURE_RELAXED'
+        : null;
+
   const ordered = orderPicks(picks, rng, req.maxConsecutiveSameCategory, req.precedingCategories ?? []);
   return {
     picks: ordered,
-    fallbackReason: relaxed && relaxedCount > 0 ? 'RECENT_EXPOSURE_RELAXED' : null,
-    relaxedCount,
+    fallbackReason,
+    relaxedCount: recentRelaxedCount,
+    longTermRelaxedCount,
+    unseenCount,
+    familiarityImbalanceBps,
     matrix,
   };
+}
+
+export type GameSelectionMode =
+  | 'CLASSIC'
+  | 'TOPIC'
+  | 'RANKED'
+  | 'FRIEND_ROOM'
+  | 'DAILY'
+  | 'WRONG_REVIEW';
+
+/**
+ * Mode-aware wrapper enforcing D05 policies:
+ * - DAILY: strips personal exposure so every player in the market receives identical fair questions.
+ * - WRONG_REVIEW: intentionally allows previously missed questions (clears Layer 2 & 3 while keeping Layer 1).
+ * - CLASSIC / TOPIC / RANKED / FRIEND_ROOM: full 4-layer selection with multiplayer familiarity balancing.
+ */
+export function selectQuestionsForMode(mode: GameSelectionMode, req: SelectionRequest): SelectionResult {
+  if (mode === 'DAILY' || mode === 'WRONG_REVIEW') {
+    const { recentExposure: _r, longTermSeenFamilies: _l, playerSeenCounts: _p, ...clean } = req;
+    return selectQuestions(clean);
+  }
+  return selectQuestions(req);
 }
 
 /** Classic fallback: shift quota to adjacent difficulties when a tier is short (approved matrix only). */

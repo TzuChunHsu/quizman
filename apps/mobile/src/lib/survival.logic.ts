@@ -24,7 +24,8 @@ export interface CsPlacementView {
 
 /** publicCsView in packages/game-engine/src/category-survival.ts */
 export interface CsView {
-  phase: 'LOBBY' | 'CATEGORY_REVEAL' | 'TURN' | 'SETTLED' | 'CANCELLED';
+  phase: 'LOBBY' | 'TOPIC_VOTE' | 'CATEGORY_REVEAL' | 'TURN' | 'VOTING' | 'SETTLED' | 'CANCELLED';
+  rev?: number;
   settings: {
     categoryId: string;
     outcome: CsOutcome;
@@ -38,7 +39,19 @@ export interface CsView {
   currentPlayerId: string | null;
   turnDeadline: number | null;
   revealUntil: number | null;
-  accepted: { playerId: string; canonical: string; tookMs: number }[];
+  accepted: { playerId: string; canonical: string; tookMs: number; viaConsensus?: boolean }[];
+  pausedRemainingMs?: number | null;
+  activeVote?: {
+    voteId: string;
+    submitterId: string;
+    candidateText: string;
+    deadline: number;
+    eligibleVoterIds: string[];
+    votedCount: number;
+    totalEligible: number;
+  } | null;
+  wordChainNextEdge?: string | null;
+  twoPlayerVetoWarning?: boolean;
   finalDuel: boolean;
   settledReason: CsSettledReason | null;
   placements: CsPlacementView[] | null;
@@ -308,4 +321,63 @@ export function survivalLobbyLines(
     `每回合 ${s.turnSeconds} 秒，說過的答案不能重複；答錯可以再試，時間到或放棄就出局。`,
     '開局順序由伺服器隨機決定，剩兩人時進入最終對決。',
   ];
+}
+
+/** V5 Answer Wall search filter (A06): filters already-accepted answers client-side without exposing any bank. */
+export function filterAcceptedAnswers<T extends { canonical: string }>(accepted: readonly T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...accepted];
+  return accepted.filter((a) => a.canonical.toLowerCase().includes(q));
+}
+
+/** Whether the local player can vote on the currently active consensus vote (A05). */
+export function canVoteInActiveVote(view: CsView | null, meId: string | undefined): boolean {
+  if (!view || !meId || view.phase !== 'VOTING' || !view.activeVote) return false;
+  if (view.activeVote.submitterId === meId) return false;
+  return view.activeVote.eligibleVoterIds.includes(meId);
+}
+
+/**
+ * Apply a compact CS_DELTA payload onto the local CsView (G02).
+ * Detects revision gaps (`needsResync: true`) so the client requests a fresh SNAPSHOT if any frame was missed.
+ */
+export function applyCsDelta(
+  prev: CsView,
+  delta: {
+    rev: number;
+    phase: CsView['phase'];
+    currentPlayerId: string | null;
+    turnDeadline: number | null;
+    pausedRemainingMs?: number | null;
+    acceptedCount: number;
+    wordChainNextEdge?: string | null;
+    finalDuel: boolean;
+    events: CsEventView[];
+  },
+): { view: CsView; needsResync: boolean } {
+  const prevRev = prev.rev ?? 0;
+  if (prevRev > 0 && delta.rev > prevRev + 1) {
+    return { view: prev, needsResync: true };
+  }
+  const accepted = [...prev.accepted];
+  for (const ev of delta.events) {
+    if (ev.type === 'accepted') {
+      accepted.push({ playerId: ev.playerId, canonical: ev.canonical, tookMs: ev.tookMs });
+    }
+  }
+  const needsResync = accepted.length !== delta.acceptedCount;
+  return {
+    view: {
+      ...prev,
+      rev: delta.rev,
+      phase: delta.phase,
+      currentPlayerId: delta.currentPlayerId,
+      turnDeadline: delta.turnDeadline,
+      pausedRemainingMs: delta.pausedRemainingMs ?? null,
+      wordChainNextEdge: delta.wordChainNextEdge ?? prev.wordChainNextEdge,
+      finalDuel: delta.finalDuel,
+      accepted,
+    },
+    needsResync,
+  };
 }

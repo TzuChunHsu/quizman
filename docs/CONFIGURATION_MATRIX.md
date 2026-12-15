@@ -10,12 +10,12 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 303 keys in 25 groups; 289 statically read; 14 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
-| `global.locales` | `["zh-TW"]` | array len 1…∞ of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
-| `global.regions` | `["TW"]` | array len 1…∞ of TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
+| `global.locales` | `["zh-TW"]` | array len 1…∞ of zh-TW / zh-HK / zh-MO / en | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
+| `global.regions` | `["TW"]` | array len 1…∞ of TW / HK / MO / GLOBAL | ka_config#global | Ops/Owner | next request after activation | server: plans.ts | READ |
 | `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: ads.ts, club.ts, credits.ts, profiles.ts +4 | READ |
 | `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
 | `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
@@ -147,7 +147,7 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, math.ts, selection.ts +21 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, exposure-bitmap.ts, math.ts +24 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -181,7 +181,7 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, public.ts, club.ts, profiles.ts +6 | READ |
 | `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
-| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +7 | READ |
+| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +8 | READ |
 | `credits.freeCap` | `10` | integer 1…30 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `20` | integer 0…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -203,7 +203,7 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `pool.classicMaxConsecutive` | `2` | integer 1…10 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, solo-hot.ts, solo.ts | READ |
 | `pool.familyDedup` | `true` | boolean | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
 | `pool.classicAdjacentFallback` | `true` | boolean | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
-| `pool.selectionAlgorithm` | `"v1"` | string | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
+| `pool.selectionAlgorithm` | `"v1"` | v1 / v2 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
 | `pool.verificationDays.volatile` | `90` | integer 7…365 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts, topics.ts | READ |
 | `pool.verificationDays.stable` | `365` | integer 30…1095 | ka_config#pool | Content | new ruleset/board version | server: plans.ts, releases.ts, topics.ts | READ |
 | `pool.minStatsN` | `100` | integer 30…10000 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-07) |
@@ -214,7 +214,7 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `pool.mediaWeights.TEXT_ENTRY.IMAGE` | `40` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `pool.mediaWeights.TEXT_ENTRY.IMAGE_TEXT` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `text.maxScalars` | `64` | integer 1…64 | ka_config#text | Content | new ruleset/board version | server: matcher.ts, judge.ts, matches.ts | READ |
-| `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server: matcher.ts, judge.ts, matches.ts | READ |
+| `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server+app: matcher.ts, judge.ts, matches.ts, theme-cache.ts | READ |
 | `text.defaultProfile` | `"default-v1"` | string | ka_config#text | Content | new ruleset/board version | server: releases.ts | READ |
 | `text.allowedProfiles` | `["default-v1","strict-v1","nfc-loose-v1"]` | array len 1…∞ of string | ka_config#text | Content | new ruleset/board version | server: judge.ts, matches.ts, releases.ts | READ |
 | `text.hints.categoryLabel` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx | READ |
@@ -265,6 +265,16 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `flags.roomSharedEntry` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: category-banks.ts, matches.ts, room-core.ts, room.tsx | READ |
 | `flags.retentionV3` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts, schema-caps.ts | READ |
+| `flags.csConsensus` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
+| `flags.csCustomCategories` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
+| `flags.csCommunityCollection` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cs-candidates.ts, room-core.ts | READ |
+| `flags.csCoopMode` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
+| `flags.csWordChainMode` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
+| `flags.longTermExposure` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: exposure-v2.ts | READ |
+| `flags.dynamicHomeThemes` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
+| `flags.cosmeticCollections` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
+| `flags.dynamicLoadingThemes` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
+| `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | — | NOT READ (KI-CFG-11) |
 | `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
 | `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
@@ -301,4 +311,9 @@ Summary: 288 keys in 25 groups; 274 statically read; 14 not read (known gaps). S
 | `survival.maxAttemptsPerTurn` | `12` | integer 1…50 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.minSubmitGapMs` | `250` | integer 100…2000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `survival.maxAcceptedAnswers` | `400` | integer 20…1000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
-| `survival.maxAnswerChars` | `32` | integer 4…64 | ka_config#survival | GameOps | rooms created after activation | server+app: ws.ts, room-core.ts, [roomId].tsx | READ |
+| `survival.maxAnswerChars` | `32` | integer 4…64 | ka_config#survival | GameOps | rooms created after activation | server+app: room-core.ts, [roomId].tsx | READ |
+| `survival.voteSeconds` | `8` | integer 4…20 | ka_config#survival | GameOps | rooms created after activation | server: room-core.ts | READ |
+| `survival.maxVotesPerTurn` | `2` | integer 1…5 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
+| `survival.maxMatchMs` | `900000` | integer 60000…3600000 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
+| `survival.speedTurnSeconds` | `6` | integer 3…10 | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
+| `survival.coopTargetOptions` | `[30,50,100]` | array len 1…6 of integer 10…300 | ka_config#survival | GameOps | rooms created after activation | server: room-core.ts | READ |

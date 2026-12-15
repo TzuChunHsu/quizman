@@ -11,10 +11,13 @@
  */
 import {
   cancelCs,
+  castCsTopicVote,
+  castCsVote,
   createCsState,
   judgeText,
   leaveCs,
   passCs,
+  publicCsDelta,
   publicCsView,
   scaleRules,
   startCs,
@@ -30,7 +33,12 @@ import {
   type CsOutcomeMode,
   type CsState,
   type CsStep,
+  type CsCandidateOutboxItem,
+  type CsCustomCategory,
+  type CsSubMode,
   type CsTurnSeconds,
+  type CsValidationMode,
+  type CsVoteChoice,
   type JudgedAnswer,
   type PvpScoringRules,
   type Rng,
@@ -91,6 +99,12 @@ export interface SurvivalRoomSettings {
   outcome: CsOutcomeMode;
   turnSeconds: CsTurnSeconds;
   allowSpectators: boolean;
+  validationMode?: CsValidationMode;
+  subMode?: CsSubMode;
+  customCategory?: CsCustomCategory;
+  coopTarget?: number;
+  wordChainLang?: 'zh' | 'en';
+  speedTurnSeconds?: number;
 }
 
 export interface PlayerAnswer {
@@ -213,7 +227,8 @@ export type Effect =
   | { kind: 'LOCKS'; changes: LockChange[] }
   | { kind: 'CLOSE_SOCKET'; userId: string; reason: string }
   | { kind: 'ENTRY_RESERVE'; userId: string; quoteId: string; reservationId: string }
-  | { kind: 'ENTRY_RELEASE'; userId: string; reservationId: string; reason: EntryReleaseReason };
+  | { kind: 'ENTRY_RELEASE'; userId: string; reservationId: string; reason: EntryReleaseReason }
+  | { kind: 'CS_CANDIDATES_FLUSH'; matchId: string; items: CsCandidateOutboxItem[] };
 
 export interface Step {
   state: RoomState;
@@ -1150,6 +1165,11 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
   if (s.phase === 'QUESTION') times.push(s.qDeadline);
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'CATEGORY_REVEAL') times.push(s.cs.revealUntil);
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'TURN') times.push(s.cs.turnDeadline);
+  if (s.phase === 'SURVIVAL' && s.cs?.phase === 'VOTING' && s.cs.activeVote) times.push(s.cs.activeVote.deadline);
+  if (s.phase === 'SURVIVAL' && s.cs?.phase === 'TOPIC_VOTE' && s.cs.topicVote) times.push(s.cs.topicVote.deadline);
+  if (s.phase === 'SURVIVAL' && s.cs && s.cs.matchDeadline > 0 && s.cs.phase !== 'SETTLED' && s.cs.phase !== 'CANCELLED') {
+    times.push(s.cs.matchDeadline);
+  }
   if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined) times.push(s.lockFlushAt);
   return times.length ? Math.min(...times) : null;
 }
@@ -1188,6 +1208,9 @@ export function survivalLimits(cfg: GameConfig): CsLimits {
     maxAttemptsPerTurn: cfg.survival.maxAttemptsPerTurn,
     minSubmitGapMs: cfg.survival.minSubmitGapMs,
     maxAcceptedAnswers: cfg.survival.maxAcceptedAnswers,
+    voteMs: cfg.survival.voteSeconds * 1000,
+    maxVotesPerTurn: cfg.survival.maxVotesPerTurn,
+    maxMatchMs: cfg.survival.maxMatchMs,
   };
 }
 
@@ -1196,12 +1219,19 @@ function csUpdate(s: RoomState, events: CsEvent[]): Outbound {
 }
 
 /** Takes one engine step into the room: broadcasts it and ends the room once the game is settled or cancelled. */
-function csApply(_cfg: GameConfig, s0: RoomState, r: CsStep, now: number, out: Outbound[] = []): Step {
+function csDelta(s: RoomState, events: CsEvent[]): Outbound {
+  return { to: 'all', type: 'CS_DELTA', payload: publicCsDelta(s.cs!, events) };
+}
+
+function csApply(cfg: GameConfig, s0: RoomState, r: CsStep, now: number, out: Outbound[] = []): Step {
   if (r.state === s0.cs && r.events.length === 0) return step(s0, out);
   const s = structuredClone(s0);
   s.cs = r.state;
-  out.push(csUpdate(s, r.events));
-  if (s.cs.phase === 'SETTLED' || s.cs.phase === 'CANCELLED') return endSurvival(s, now, out);
+  // Compact delta emission for V5 consensus/sub-mode transitions; preserves CS_UPDATE for v1 clients
+  const useDelta =
+    cfg.flags.csConsensus || cfg.flags.csCustomCategories || cfg.flags.csCoopMode || cfg.flags.csWordChainMode;
+  out.push(useDelta ? csDelta(s, r.events) : csUpdate(s, r.events));
+  if (s.cs.phase === 'SETTLED' || s.cs.phase === 'CANCELLED') return endSurvival(cfg, s, now, out);
   return step(s, out);
 }
 
@@ -1231,6 +1261,27 @@ export function survivalLoaded(
         maxPlayers: s.settings.maxPlayers,
         turnSeconds: settings.turnSeconds,
         allowSpectators: settings.allowSpectators,
+        validationMode:
+          settings.validationMode === 'CUSTOM_CATEGORY' && cfg.flags.csCustomCategories
+            ? 'CUSTOM_CATEGORY'
+            : settings.validationMode === 'SYSTEM_CONSENSUS' && cfg.flags.csConsensus
+              ? 'SYSTEM_CONSENSUS'
+              : 'SYSTEM_STRICT',
+        subMode:
+          settings.subMode === 'COOP' && cfg.flags.csCoopMode
+            ? 'COOP'
+            : settings.subMode === 'WORD_CHAIN' && cfg.flags.csWordChainMode
+              ? 'WORD_CHAIN'
+              : settings.subMode === 'SPEED'
+                ? 'SPEED'
+                : 'CLASSIC',
+        customCategory: cfg.flags.csCustomCategories ? settings.customCategory : undefined,
+        coopTarget:
+          settings.subMode === 'COOP' && cfg.flags.csCoopMode
+            ? (settings.coopTarget ?? cfg.survival.coopTargetOptions[0])
+            : undefined,
+        wordChainLang: settings.subMode === 'WORD_CHAIN' && cfg.flags.csWordChainMode ? settings.wordChainLang : undefined,
+        speedTurnSeconds: settings.subMode === 'SPEED' ? (settings.speedTurnSeconds ?? cfg.survival.speedTurnSeconds) : undefined,
       }),
       active.map((p) => p.userId),
       index,
@@ -1308,7 +1359,35 @@ export function survivalPass(cfg: GameConfig, s0: RoomState, userId: string, now
  * The game ended. This version keeps no rewards and sends no settlement (spec §24.6: survival rewards wait for the
  * Owner's review); the result goes to the players in MATCH_END and the locks end. The shared entry stays spent.
  */
-function endSurvival(s: RoomState, now: number, out: Outbound[]): Step {
+/** Cast a consensus vote on an unknown answer during Category Survival V2 (A05). */
+export function survivalVote(
+  cfg: GameConfig,
+  s0: RoomState,
+  userId: string,
+  voteId: string,
+  choice: CsVoteChoice,
+  now: number,
+): Step {
+  if (!cfg.flags.csConsensus && !cfg.flags.csCustomCategories) {
+    throw new RoomError('MODE_DISABLED', 'consensus voting is disabled');
+  }
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
+  if (!s0.players[userId] || s0.players[userId]!.left) throw new RoomError('FORBIDDEN', 'not a player');
+  const r = castCsVote(s0.cs, userId, voteId, choice, now, survivalLimits(cfg));
+  if (r.refused) refusal(r.refused);
+  return csApply(cfg, s0, r, now);
+}
+
+/** Cast a room topic vote before Category Survival starts (A11). */
+export function survivalTopicVote(cfg: GameConfig, s0: RoomState, userId: string, categoryId: string, now: number): Step {
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
+  if (!s0.players[userId] || s0.players[userId]!.left) throw new RoomError('FORBIDDEN', 'not a player');
+  const r = castCsTopicVote(s0.cs, userId, categoryId);
+  if (r.refused) refusal(r.refused);
+  return csApply(cfg, s0, r, now);
+}
+
+function endSurvival(cfg: GameConfig, s: RoomState, now: number, out: Outbound[]): Step {
   const cancelled = s.cs?.phase === 'CANCELLED';
   s.phase = cancelled ? 'ABORTED' : 'FINISHED';
   s.endStatus = cancelled ? 'ABORTED' : 'COMPLETED';
@@ -1321,10 +1400,18 @@ function endSurvival(s: RoomState, now: number, out: Outbound[]): Step {
   const participants = Object.values(s.players)
     .filter((p) => !p.left || p.abandoned)
     .map((p) => p.userId);
-  return step(s, out, [
+  const effects: Effect[] = [
     ...lockEffects(participants.map((u) => lockChange(s, u, 'CANCELLED', 'category survival ended'))),
     { kind: 'ROOM_STATUS', status: 'CLOSED' },
-  ]);
+  ];
+  if (cfg.flags.csCommunityCollection && s.cs && s.cs.candidateOutbox.length > 0 && s.matchId) {
+    effects.push({
+      kind: 'CS_CANDIDATES_FLUSH',
+      matchId: s.matchId,
+      items: s.cs.candidateOutbox,
+    });
+  }
+  return step(s, out, effects);
 }
 
 export function survivalStandings(s: RoomState) {

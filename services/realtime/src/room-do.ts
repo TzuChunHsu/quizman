@@ -40,6 +40,8 @@ interface Persisted {
   entryOutbox?: (EntryEffect & { id: string })[];
   pendingPlan?: Extract<core.Effect, { kind: 'REQUEST_PLAN' }>;
   pendingRoomStatus?: Extract<core.Effect, { kind: 'ROOM_STATUS' }>['status'];
+  /** Bounded persistent candidate outbox for Category Survival V2 (A07, F04); flushed in batch at match end. */
+  candidateOutbox?: Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }>[];
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
   terminalAt?: number;
@@ -272,6 +274,16 @@ export class RoomDO implements DurableObject {
         }
         case 'CS_PASS':
           return await this.apply((cfg, s) => core.survivalPass(cfg, s, userId, now));
+        case 'CS_VOTE':
+          return await this.apply((cfg, s) =>
+            core.survivalVote(cfg, s, userId, msg.payload.voteId, msg.payload.choice, now),
+          );
+        case 'CS_TOPIC_VOTE':
+          return await this.apply((cfg, s) =>
+            core.survivalTopicVote(cfg, s, userId, msg.payload.categoryId, now),
+          );
+        case 'CS_REMATCH':
+          return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
         case 'LEAVE':
           await this.apply((cfg, s) => core.leave(cfg, s, userId, now));
           ws.close(1000, 'left');
@@ -375,6 +387,12 @@ export class RoomDO implements DurableObject {
       next.state.phase === 'WAITING'
         ? (r.effects.find((e) => e.kind === 'REQUEST_PLAN') ?? next.pendingPlan)
         : undefined;
+    const csFlush = r.effects.filter(
+      (e): e is Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }> => e.kind === 'CS_CANDIDATES_FLUSH',
+    );
+    if (csFlush.length) {
+      next.candidateOutbox = [...(next.candidateOutbox ?? []), ...csFlush].slice(-10);
+    }
     const status = r.effects.find((e) => e.kind === 'ROOM_STATUS');
     if (status && next.state.kind === 'ROOM') next.pendingRoomStatus = status.status;
     if (fromAlarm) next.retryAt = undefined;

@@ -82,6 +82,16 @@ export const FLAGS_ADDED_OFF = [
   'roomSharedEntry',
   'categorySurvival',
   'retentionV3',
+  'csConsensus',
+  'csCustomCategories',
+  'csCommunityCollection',
+  'csCoopMode',
+  'csWordChainMode',
+  'longTermExposure',
+  'dynamicHomeThemes',
+  'cosmeticCollections',
+  'dynamicLoadingThemes',
+  'retentionV5',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
@@ -114,6 +124,12 @@ const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, u
   // no bundle products for an old release: its SKUs grant 汪鑽 only, as they did
   { path: ['shop', 'products'], legacy: () => [] },
   { path: ['shop', 'recommendedProductIds'], legacy: () => [] },
+  // V5 Category Survival extensions: safe defaults for stored releases predating V5
+  { path: ['survival', 'voteSeconds'], legacy: () => DEFAULT_CONFIG.survival.voteSeconds },
+  { path: ['survival', 'maxVotesPerTurn'], legacy: () => DEFAULT_CONFIG.survival.maxVotesPerTurn },
+  { path: ['survival', 'maxMatchMs'], legacy: () => DEFAULT_CONFIG.survival.maxMatchMs },
+  { path: ['survival', 'speedTurnSeconds'], legacy: () => DEFAULT_CONFIG.survival.speedTurnSeconds },
+  { path: ['survival', 'coopTargetOptions'], legacy: () => [...DEFAULT_CONFIG.survival.coopTargetOptions] },
 ];
 
 function fillMissing(root: Record<string, unknown>, path: readonly string[], value: () => unknown): void {
