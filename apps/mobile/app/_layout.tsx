@@ -32,11 +32,17 @@ import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-const retry = (failureCount: number, error: unknown) =>
-  failureCount < 1 &&
-  (!(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500);
-const retryDelay = (attempt: number, error: unknown) =>
-  (error instanceof ApiError ? error.retryAfterMs : undefined) ?? computeBackoffMs(attempt, 500, 5000, Math.random);
+function retry(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
+function retryDelay(attempt: number, error: unknown): number {
+  const retryAfter = error instanceof ApiError ? error.retryAfterMs : undefined;
+  return retryAfter ?? computeBackoffMs(attempt, 500, 5000, Math.random);
+}
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry, retryDelay } } });
 const publicConfigKey = ['public-config', APP_CONFIG.appVersion, APP_CONFIG.protocol] as const;
 
@@ -54,8 +60,10 @@ function loadConfig(setDisplay: (raw: unknown) => void) {
   return queryClient
     .fetchQuery({
       queryKey: publicConfigKey,
-      queryFn: ({ signal }) =>
-        fetchPublicConfig(queryClient.getQueryData<ConditionalValue<{ config: unknown }>>(publicConfigKey), signal),
+      queryFn: ({ signal }) => {
+        const previous = queryClient.getQueryData<ConditionalValue<{ config: unknown }>>(publicConfigKey);
+        return fetchPublicConfig(previous, signal);
+      },
       staleTime: 0,
     })
     .then(({ data: r }) => {
