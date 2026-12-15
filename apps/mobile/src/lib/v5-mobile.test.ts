@@ -2,13 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ThemeAssetCache, resolveFallbackThemeId, type CachedAssetEntry, type ThemeFileStorage } from './theme-cache';
 import { computeRealProgress, resolveLoadingTier, transitionTransactionOnTimeout } from './loading.logic';
 import { pickLoadingTrivia } from './loading-trivia';
-import {
-  BackgroundSuppressedError,
-  MobileRequestOptimizer,
-  buildScopedCacheKey,
-  computeBackoffMs,
-  parseRetryAfterMs,
-} from './request-optimizer';
+import { QueryClient } from '@tanstack/react-query';
+import { computeBackoffMs, parseRetryAfterMs, resolveConditionalValue } from './request-optimizer';
 import {
   applyCsDelta,
   buildCsVotePayload,
@@ -194,76 +189,29 @@ describe('V5 Mobile Loading, Recovery & Network Optimizer (Parts E, F, H)', () =
     expect(pickLoadingTrivia(3).length).toBeGreaterThan(5);
   });
 
-  it('deduplicates GETs, handles ETag 304, suppresses uncached background calls, respects Retry-After, and isolates private cache', async () => {
-    const slept: number[] = [];
-    const opt = new MobileRequestOptimizer({
-      defaultTimeoutMs: 5000,
-      maxRetries: 2,
-      baseBackoffMs: 100,
-      maxBackoffMs: 1000,
-      maxEntries: 2,
-      jitter: () => 0.5,
-      sleep: async (ms) => {
-        slept.push(ms);
-      },
-    });
-
+  it('uses React Query for GET deduplication and conditional revalidation', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const key = ['public-config'];
     let calls = 0;
-    const fetcher = async ({ ifNoneMatch }: { signal: AbortSignal; ifNoneMatch?: string }) => {
+    const queryFn = async () => {
       calls++;
-      if (ifNoneMatch === 'v1') return { status: 304 };
-      return { status: 200, data: { items: [1, 2] }, etag: 'v1' };
+      const previous = client.getQueryData<{ data: string; etag?: string }>(key);
+      return previous
+        ? resolveConditionalValue(304, 'v1', previous)
+        : resolveConditionalValue(200, 'v1', undefined, 'config');
     };
-
-    const pubKey = buildScopedCacheKey({ path: '/catalog', scope: 'public', locale: 'zh-TW', market: 'TW' });
     const [a, b] = await Promise.all([
-      opt.get(pubKey, fetcher, { ttlMs: 100, nowMs: 1000, scope: 'public' }),
-      opt.get(pubKey, fetcher, { ttlMs: 100, nowMs: 1000, scope: 'public' }),
+      client.fetchQuery({ queryKey: key, queryFn }),
+      client.fetchQuery({ queryKey: key, queryFn }),
     ]);
     expect(calls).toBe(1);
-    expect(a.data).toEqual(b.data);
-
-    // After TTL expires, sends If-None-Match: v1 and gets 304 Not Modified
-    const revalidated = await opt.get(pubKey, fetcher, { ttlMs: 100, nowMs: 2000, scope: 'public' });
-    expect(revalidated.notModified).toBe(true);
+    expect(a).toEqual(b);
+    expect(await client.fetchQuery({ queryKey: key, queryFn, staleTime: 0 })).toEqual(a);
     expect(calls).toBe(2);
-
-    // Background pauses non-essential request EVEN WHEN NO CACHED RESPONSE EXISTS (H1)
-    opt.setAppBackground(true);
-    await expect(opt.get('uncached-key', fetcher, { nonEssential: true })).rejects.toBeInstanceOf(
-      BackgroundSuppressedError,
-    );
-    expect(calls).toBe(2);
-
-    // Private cache isolation & logout purge (H2)
-    opt.setAppBackground(false);
-    const privKey = buildScopedCacheKey({
-      path: '/v1/me',
-      scope: 'private',
-      userId: 'u1',
-      locale: 'zh-TW',
-      market: 'TW',
-    });
-    await opt.get(privKey, async () => ({ status: 200, data: { balance: 999 } }), { scope: 'private', ttlMs: 60_000 });
-    expect(opt.getCached(privKey)).not.toBeNull();
-    opt.clearPrivateCache();
-    expect(opt.getCached(privKey)).toBeNull();
-    expect(opt.getCached(pubKey)).not.toBeNull(); // Public cache kept!
-
-    // Retry-After header honored on 429
-    let rateAttempt = 0;
-    const rateRes = await opt.get(
-      'rate-limited',
-      async () => {
-        rateAttempt++;
-        if (rateAttempt === 1) return { status: 429, retryAfterMs: parseRetryAfterMs('2') };
-        return { status: 200, data: { ok: true } };
-      },
-      { ttlMs: 100 },
-    );
-    expect(rateRes.data).toEqual({ ok: true });
-    expect(slept).toEqual([2000]);
+    expect(() => resolveConditionalValue(304, undefined, undefined)).toThrow(/304/);
+    expect(parseRetryAfterMs('2')).toBe(2000);
     expect(computeBackoffMs(2, 300, 5000, () => 0.5)).toBe(900);
+    client.clear();
   });
 
   it('filters Answer Wall, checks vote eligibility, ignores duplicate/stale deltas, and detects revision gaps', () => {
@@ -342,20 +290,26 @@ it('sends the vote ID and choice as separate WebSocket fields', () => {
   }
 });
 
-it('does not restore private cache entries after logout during an in-flight request', async () => {
-  const opt = new MobileRequestOptimizer();
-  const key = buildScopedCacheKey({ path: '/v1/me', scope: 'private', userId: 'u1' });
-  let finish!: (value: { status: number; data: string }) => void;
-  const pending = opt.get<string>(
-    key,
-    () =>
-      new Promise<{ status: number; data: string }>((resolve) => {
-        finish = resolve;
-      }),
-    { scope: 'private' },
-  );
-  opt.clearPrivateCache();
-  finish({ status: 200, data: 'old private data' });
+it('does not restore private React Query entries after logout during an in-flight request', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const key = ['me'];
+  client.setQueryData(['public-config'], 'public');
+  let finish!: (value: string) => void;
+  const pending = client
+    .fetchQuery({
+      queryKey: key,
+      queryFn: () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    })
+    .catch(() => undefined);
+  const privateQueries = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config' };
+  await client.cancelQueries(privateQueries);
+  client.removeQueries(privateQueries);
+  finish('old private data');
   await pending;
-  expect(opt.getCached(key)).toBeNull();
+  expect(client.getQueryData(key)).toBeUndefined();
+  expect(client.getQueryData(['public-config'])).toBe('public');
+  client.clear();
 });

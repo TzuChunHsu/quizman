@@ -16,12 +16,7 @@ Implemented in `services/api/src/lib/cache-headers.ts`:
 
 ## Mobile Request Optimization (G06)
 
-Implemented in `apps/mobile/src/lib/request-optimizer.ts`:
-
-- In-flight GET deduplication prevents duplicate mount storms.
-- `If-None-Match` ETag revalidation + Stale-While-Revalidate cache.
-- `AbortController` per-request timeout + bounded exponential backoff with jitter.
-- Background state automatically pauses non-essential fetches and serves cached values.
+TanStack React Query is the single server-state cache, including the public configuration representation and ETag. Its query policy controls deduplication, freshness, retry, and focus refetch. The HTTP client supplies timeout, cancellation, Retry-After and bounded jitter helpers; it does not maintain an independent SWR or private response cache. Logout or account switching cancels and removes private queries. Mutations keep the existing idempotency-key rules and are never cached.
 
 ## Cloudflare & Abuse Protection (G07, G08)
 

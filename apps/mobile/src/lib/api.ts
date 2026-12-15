@@ -13,7 +13,13 @@ import { useDisplay } from '../state/display';
 import { useUpdateGate } from '../state/update-gate';
 import { useService } from '../state/service';
 import { gateFromError } from './service-gate.logic';
-import { buildScopedCacheKey, MobileRequestOptimizer, parseRetryAfterMs } from './request-optimizer';
+import {
+  computeBackoffMs,
+  fetchWithTimeout,
+  parseRetryAfterMs,
+  resolveConditionalValue,
+  type ConditionalValue,
+} from './request-optimizer';
 
 export class ApiError extends Error {
   constructor(
@@ -21,15 +27,13 @@ export class ApiError extends Error {
     message: string,
     public readonly status: number,
     public readonly details: unknown,
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
   }
 }
 
 export const serverClock = new ServerClock();
-export const requestOptimizer = new MobileRequestOptimizer();
-export const clearPrivateApiCache = () => requestOptimizer.clearPrivateCache();
-export const setApiAppBackground = (bg: boolean) => requestOptimizer.setAppBackground(bg);
 
 export const newKey = () => Crypto.randomUUID();
 
@@ -39,6 +43,7 @@ interface Opts {
   idempotencyKey?: string;
   auth?: boolean;
   retries?: number;
+  signal?: AbortSignal;
   /**
    * The body carries its own replay key (solo answers: `requestId`; `/next`: `expectedRevision`), so the server
    * returns the original result on a repeat and a network retry is safe without an Idempotency-Key header.
@@ -58,15 +63,18 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
     if (t) headers.Authorization = `Bearer ${t}`;
   }
   if (o.idempotencyKey) headers['Idempotency-Key'] = o.idempotencyKey;
-  const attempts = o.idempotencyKey || o.replaySafe || !o.method || o.method === 'GET' ? (o.retries ?? 2) + 1 : 1;
+  const isGet = !o.method || o.method === 'GET';
+  // React Query owns GET retry policy. Explicit imperative retries and replay-safe mutations remain supported.
+  const attempts = o.idempotencyKey || o.replaySafe || isGet ? (o.retries ?? (isGet ? 0 : 2)) + 1 : 1;
   let lastErr: unknown = null;
   for (let i = 0; i < attempts; i++) {
     const sent = Date.now();
     try {
-      const res = await fetch(`${APP_CONFIG.apiUrl}${path}`, {
+      const res = await fetchWithTimeout(`${APP_CONFIG.apiUrl}${path}`, {
         method: o.method ?? 'GET',
         headers,
         body: o.body === undefined ? undefined : JSON.stringify(o.body),
+        signal: o.signal,
       });
       const json = (await res.json()) as ApiEnvelope<T>;
       if (json.server_time) serverClock.sample(Date.parse(json.server_time), sent, Date.now());
@@ -84,13 +92,13 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
               protocol: APP_CONFIG.protocol,
             }),
           );
-        throw new ApiError(json.error.code, json.error.message, res.status, json.error.details);
+        throw new ApiError(json.error.code, json.error.message, res.status, json.error.details, parseRetryAfterMs(res.headers.get('Retry-After')));
       }
       return json.data as T;
     } catch (e) {
-      if (e instanceof ApiError) throw e;
+      if (e instanceof ApiError || o.signal?.aborted) throw e;
       lastErr = e; // network failure → retry (same idempotency key)
-      await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, computeBackoffMs(i, 500, 5000, Math.random)));
     }
   }
   useService.getState().note({ kind: 'network-failed' });
@@ -109,54 +117,25 @@ export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : '發生錯誤';
 }
 
-/** Deduplicated, ETag/304 & SWR-capable GET helper for cacheable endpoints (H1/H2). */
-export async function apiGetCached<T>(
-  path: string,
-  opts: {
-    auth?: boolean;
-    userId?: string | null;
-    locale?: string;
-    market?: string;
-    ttlMs?: number;
-    swrWindowMs?: number;
-    nonEssential?: boolean;
-  } = {},
-): Promise<T> {
-  // Only explicitly public, cacheable endpoints are eligible until private route policies are audited.
-  if (opts.auth !== false) return api<T>(path, { auth: opts.auth });
-  const scope = 'public';
-  const key = buildScopedCacheKey({
-    path,
-    scope,
-    userId: opts.userId,
-    locale: opts.locale,
-    market: opts.market,
-    version: APP_CONFIG.appVersion,
-  });
-  const res = await requestOptimizer.get<T>(
-    key,
-    async ({ signal, ifNoneMatch }) => {
-      const headers: Record<string, string> = {
-        'X-Client-Version': APP_CONFIG.appVersion,
-        'X-Protocol': String(APP_CONFIG.protocol),
-        'X-Request-Id': Crypto.randomUUID(),
-      };
-      if (ifNoneMatch) headers['If-None-Match'] = ifNoneMatch;
-      const r = await fetch(`${APP_CONFIG.apiUrl}${path}`, { method: 'GET', headers, signal });
-      const etag = r.headers.get('ETag') ?? undefined;
-      const retryAfterMs = parseRetryAfterMs(r.headers.get('Retry-After'));
-      if (r.status === 304) return { status: 304, etag };
-      if (r.status === 429 || r.status === 503) return { status: r.status, retryAfterMs };
-      const json = (await r.json()) as ApiEnvelope<T>;
-      if (json.error) throw new ApiError(json.error.code, json.error.message, r.status, json.error.details);
-      return { status: r.status, data: json.data as T, etag, retryAfterMs };
-    },
-    {
-      scope,
-      ttlMs: opts.ttlMs,
-      swrWindowMs: opts.swrWindowMs,
-      nonEssential: opts.nonEssential,
-    },
-  );
-  return res.data;
+/** Public config conditional GET. The previous representation is supplied by React Query. */
+export async function fetchPublicConfig(
+  previous?: ConditionalValue<{ config: unknown }>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<{ config: unknown }>> {
+  const headers: Record<string, string> = {
+    'X-Client-Version': APP_CONFIG.appVersion,
+    'X-Protocol': String(APP_CONFIG.protocol),
+    'X-Request-Id': Crypto.randomUUID(),
+  };
+  if (previous?.etag) headers['If-None-Match'] = previous.etag;
+  const response = await fetchWithTimeout(`${APP_CONFIG.apiUrl}/v1/config`, { headers, signal });
+  const etag = response.headers.get('ETag') ?? undefined;
+  if (response.status === 304) return resolveConditionalValue(response.status, etag, previous);
+  const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+  if (response.status === 429 || response.status === 503)
+    throw new ApiError('NETWORK', 'Service temporarily unavailable', response.status, null, retryAfterMs);
+  const json = (await response.json()) as ApiEnvelope<{ config: unknown }>;
+  if (json.error)
+    throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
+  return resolveConditionalValue(response.status, etag, previous, json.data);
 }

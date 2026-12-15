@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { Mascot } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
-import { api, apiGetCached, clearPrivateApiCache, setApiAppBackground } from '../src/lib/api';
+import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
+import { computeBackoffMs, type ConditionalValue } from '../src/lib/request-optimizer';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
@@ -31,21 +32,32 @@ import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry: 1 } } });
+const retry = (failureCount: number, error: unknown) =>
+  failureCount < 1 && (!(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500);
+const retryDelay = (attempt: number, error: unknown) =>
+  (error instanceof ApiError ? error.retryAfterMs : undefined) ?? computeBackoffMs(attempt, 500, 5000, Math.random);
+const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry, retryDelay } } });
+const publicConfigKey = ['public-config', APP_CONFIG.appVersion, APP_CONFIG.protocol] as const;
 
 /** 省流量模式 (NEW-UI-04): no refetch on focus/reconnect and longer freshness while the setting is on. */
 function QueryPolicy() {
   const lowData = useSession((x) => !!x.settings.lowDataMode);
   useEffect(() => {
-    queryClient.setDefaultOptions({ queries: { ...queryPolicy(lowData), retry: 1 } });
+    queryClient.setDefaultOptions({ queries: { ...queryPolicy(lowData), retry, retryDelay } });
   }, [lowData]);
   return null;
 }
 
 /** Published config: display labels, the update gate and the maintenance flag. Failures keep the bundled defaults. */
 function loadConfig(setDisplay: (raw: unknown) => void) {
-  return apiGetCached<{ config: unknown }>('/v1/config', { auth: false, ttlMs: 0 })
-    .then((r) => {
+  return queryClient
+    .fetchQuery({
+      queryKey: publicConfigKey,
+      queryFn: ({ signal }) =>
+        fetchPublicConfig(queryClient.getQueryData<ConditionalValue<{ config: unknown }>>(publicConfigKey), signal),
+      staleTime: 0,
+    })
+    .then(({ data: r }) => {
       setDisplay(r.config);
       useUpdateGate
         .getState()
@@ -70,26 +82,47 @@ function AuthGate() {
   }, [setDisplay]);
 
   useEffect(() => {
-    setApiAppBackground(AppState.currentState !== 'active');
-    const subscription = AppState.addEventListener('change', (state) => setApiAppBackground(state !== 'active'));
+    focusManager.setFocused(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
     return () => subscription.remove();
   }, []);
 
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(({ data }) => setSignedIn(!!data.session))
-      .finally(() => setAuthReady(true));
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
-      clearPrivateApiCache();
+    let currentUser: string | null | undefined;
+    let generation = 0;
+    let disposed = false;
+    let refresh: ReturnType<typeof setTimeout> | undefined;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const userId = session?.user.id ?? null;
+      const changed = userId !== currentUser;
+      currentUser = userId;
+      const requestGeneration = ++generation;
+      if (refresh !== undefined) clearTimeout(refresh);
+      if (changed) {
+        // Treat every query except the explicit public config as account-scoped.
+        const privateQueries = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config' };
+        void queryClient.cancelQueries(privateQueries);
+        queryClient.removeQueries(privateQueries);
+        setMe(null);
+      }
       setSignedIn(!!session);
-      if (session)
-        api<Me>('/v1/me')
-          .then(setMe)
-          .catch(() => undefined);
-      else setMe(null);
+      setAuthReady(true);
+      if (session) {
+        // Leave the Supabase auth callback before making an authenticated API request.
+        refresh = setTimeout(() => {
+          void api<Me>('/v1/me')
+            .then((me) => {
+              if (!disposed && requestGeneration === generation) setMe(me);
+            })
+            .catch(() => undefined);
+        }, 0);
+      }
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      disposed = true;
+      if (refresh !== undefined) clearTimeout(refresh);
+      data.subscription.unsubscribe();
+    };
   }, [setSignedIn, setMe]);
 
   useEffect(() => {
