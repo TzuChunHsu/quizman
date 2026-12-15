@@ -4,7 +4,7 @@
 name: ka-cms
 services:
   cmsdb:
-    image: postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+    image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     environment:
       POSTGRES_USER: directus
       POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:-directus-local-only}

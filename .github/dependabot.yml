@@ -1,4 +1,4 @@
-# Weekly update PRs (plan §15 item 5). Updates are never auto-merged or auto-deployed.
+# Dependabot proposes updates for review. GitHub repository auto-merge stays disabled.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,9 +9,27 @@ updates:
     directory: /apps/mobile
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      react:
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+      expo-native:
+        patterns: [expo, 'expo-*', '@expo/*', react-native, 'react-native-*', '@react-native/*']
+      react-security:
+        applies-to: security-updates
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+      expo-native-security:
+        applies-to: security-updates
+        patterns: [expo, 'expo-*', '@expo/*', react-native, 'react-native-*', '@react-native/*']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
   - package-ecosystem: docker-compose
     directories: [/infra/dev, /infra/directus]
     schedule: { interval: weekly }
+    groups:
+      postgres:
+        patterns: [postgres]
+    ignore:
+      # Major upgrades require a separately reviewed database and volume migration.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]

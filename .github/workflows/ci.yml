@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     services:
       gamedb:
-        image: postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+        image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['54329:5432']
@@ -91,6 +91,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npx -y npm@11 ci --no-audit --no-fund
+      - name: Validate the installed Expo SDK dependency set
+        run: npm exec -- expo install --check
+        env:
+          EXPO_OFFLINE: '1'
       - run: npx tsc --noEmit
       - run: npx vitest run
 
@@ -116,17 +120,26 @@ jobs:
         run: |
           python3 tools/sbom/sbom.py --summary | tee -a "$GITHUB_STEP_SUMMARY"
           test -s sbom/quizman.cdx.json
-      # Report-only: the upstream Directus image carries findings we cannot patch here. Results go to the step summary
-      # and SECURITY_AUDIT.md; a failure of this step never blocks the merge.
-      - name: OSV-Scanner (CMS container image, report only)
+      # Keep findings visible for review while upstream image fixes are pending.
+      - name: OSV-Scanner (local PostgreSQL and Directus images, report only)
         continue-on-error: true
         run: |
-          image=directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435014cd67bdaf3eabcff2a7
-          docker pull --quiet "$image"
-          docker save -o "$RUNNER_TEMP/cms-image.tar" "$image"
-          docker run --rm -v "$RUNNER_TEMP:/scan" \
-            ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
-            scan image --archive /scan/cms-image.tar --format markdown > "$RUNNER_TEMP/cms-image.md" || true
-          echo "CMS image scan report: $(wc -l < "$RUNNER_TEMP/cms-image.md") lines"
-          tail -n 5 "$RUNNER_TEMP/cms-image.md"
-          { echo '### CMS image scan (report only)'; head -c 60000 "$RUNNER_TEMP/cms-image.md"; } >> "$GITHUB_STEP_SUMMARY"
+          images=$(docker compose -f infra/directus/docker-compose.yml config --images)
+          scan_error=0
+          for image in $images; do
+            docker pull --quiet "$image"
+            docker save -o "$RUNNER_TEMP/quizman-image.tar" "$image"
+            status=0
+            docker run --rm -v "$RUNNER_TEMP:/scan" \
+              ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
+              scan image --archive /scan/quizman-image.tar --format markdown > "$RUNNER_TEMP/quizman-image.md" || status=$?
+            echo "Image scan for $image exited $status"
+            {
+              printf '### %s\n\nOSV-Scanner exit code: %s\n\n' "$image" "$status"
+              head -c 45000 "$RUNNER_TEMP/quizman-image.md"
+              printf '\n\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$status" -gt 1 ]; then scan_error=1; fi
+            rm -f "$RUNNER_TEMP/quizman-image.tar" "$RUNNER_TEMP/quizman-image.md"
+          done
+          exit "$scan_error"
