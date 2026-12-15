@@ -1,3 +1,4 @@
+import * as engine from '@ka/game-engine';
 import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { RealtimeEnv } from './api-client';
@@ -383,7 +384,10 @@ describe('Category Survival room', () => {
     banned: [],
   };
 
-  function harness(mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT') {
+  function harness(
+    mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT',
+    deltaClients: string[] = [],
+  ) {
     const lobby = createRoomState({
       roomId: ROOM,
       code: 'ABCDEF',
@@ -420,10 +424,12 @@ describe('Category Survival room', () => {
     const store = new Map<string, unknown>([['room', { state: s, pendingSettlement: false }]]);
     const sent: { to: string; text: string }[] = [];
     const pins: Record<string, unknown>[] = [];
+    const candidateCalls: Record<string, unknown>[] = [];
+    let candidateReply = () => Response.json({ data: {} });
     let pinReply = () => Response.json({ data: { categoryId: 'fruits', version: 4, bank } });
     const sock = (userId: string, connectionId: string) =>
       ({
-        deserializeAttachment: () => ({ userId, connectionId }),
+        deserializeAttachment: () => ({ userId, connectionId, supportsCsDelta: deltaClients.includes(userId) }),
         send: (raw: string) => void sent.push({ to: userId, text: raw }),
         close: () => undefined,
       }) as unknown as WebSocket;
@@ -455,6 +461,10 @@ describe('Category Survival room', () => {
             pins.push((await req.json()) as Record<string, unknown>);
             return pinReply();
           }
+          if (pathname === '/internal/survival/candidates') {
+            candidateCalls.push((await req.json()) as Record<string, unknown>);
+            return candidateReply();
+          }
           return Response.json({ data: { ok: true } });
         },
       },
@@ -469,6 +479,11 @@ describe('Category Survival room', () => {
       guest: sockets[1]!,
       sent,
       pins,
+      candidateCalls,
+      candidateReply: (fn: () => Response) => {
+        candidateReply = fn;
+      },
+      nextAlarm: () => Number(store.get('alarm')),
       pinReply: (fn: () => Response) => {
         pinReply = fn;
       },
@@ -539,6 +554,67 @@ describe('Category Survival room', () => {
       }
     });
   }
+
+  it('does not build a full answer wall for a delta-only turn', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    const full = vi.spyOn(engine, 'publicCsView');
+    try {
+      const h = harness('SYSTEM_CONSENSUS', [A, B]);
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      h.sent.length = 0;
+      full.mockClear();
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      expect(h.sent.map(({ text }) => JSON.parse(text).type)).toEqual(['CS_DELTA', 'CS_DELTA']);
+      expect(full).not.toHaveBeenCalled();
+    } finally {
+      full.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends the same sequence number to modern and legacy clients for one turn', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('SYSTEM_CONSENSUS', [A]);
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      h.sent.length = 0;
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const frames = h.sent.map(({ text }) => JSON.parse(text));
+      expect(frames.map((frame) => frame.type)).toEqual(['CS_DELTA', 'CS_UPDATE']);
+      expect(frames.map((frame) => frame.seq)).toEqual([h.state().seq, h.state().seq]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an unacknowledged community batch and retries it with its original release', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('SYSTEM_CONSENSUS');
+      const st = h.stored();
+      st.candidateOutbox = [
+        {
+          id: 'batch-1',
+          attempts: 0,
+          batch: { kind: 'CS_CANDIDATES_FLUSH', matchId: ROOM, items: [{}] },
+          participantIds: [A, B],
+        },
+      ];
+      h.candidateReply(() => Response.json({ data: { accepted: 0, skippedDuplicates: 0, skippedIneligible: 0 } }));
+      await h.object().alarm();
+      expect(h.stored().candidateOutbox).toHaveLength(1);
+      expect(h.candidateCalls[0]).toMatchObject({ releaseId: 'cs-config' });
+      h.candidateReply(() => Response.json({ data: { accepted: 1, skippedDuplicates: 0, skippedIneligible: 0 } }));
+      vi.setSystemTime(h.nextAlarm());
+      await h.object().alarm();
+      expect(h.candidateCalls).toHaveLength(2);
+      expect(h.stored().candidateOutbox).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('a refused pin returns the room to the lobby; an outage keeps the request for the alarm', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });

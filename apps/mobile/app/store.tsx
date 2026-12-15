@@ -7,16 +7,19 @@
  * purchases are off the page still shows what each product would give, with buttons disabled and a plain notice.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet, Tag } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
+import { TransactionRecoveryBanner } from '../src/components/loading';
 import { Banner, Body, Button, Card, Floor } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
+import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
 import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../src/lib/purchases';
+import { checkPendingReceipt, type PendingReceipt } from '../src/lib/receipt-recovery';
 import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
@@ -45,47 +48,66 @@ export default function StoreScreen() {
     queryFn: () => storePrices(me!.userId, ids),
     enabled: !!me && !me.isGuest && purchasesConfigured() && ids.length > 0 && !!shop.data?.purchasesEnabled,
   });
+  const activeOperation = useRef(false);
+  const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
+  const pending = pendingReceipt?.userId === me?.userId ? pendingReceipt : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [needLink, setNeedLink] = useState(false);
   const open = !!shop.data?.purchasesEnabled && purchasesConfigured();
-  const available = (row: GemPackRow) => open && !!prices.data?.[row.product_id] && !busy;
+  const available = (row: GemPackRow) => open && !!prices.data?.[row.product_id] && !busy && !pending;
 
   const price = (r: GemPackRow) => prices.data?.[r.product_id] ?? referencePrice(r) ?? '';
+  const confirmReceipt = async (pending: PendingReceipt, delays: number[]) => {
+    const status = await checkPendingReceipt(
+      pending,
+      delays,
+      (userId) => useSession.getState().me?.userId === userId,
+      ({ transactionId, productId }) =>
+        api<{ status: 'PENDING' | 'GRANTED' | 'REFUNDED' }>('/v1/shop/delivery', {
+          method: 'POST',
+          body: { transactionId, platform: storePlatform, productId },
+        }),
+    );
+    if (status !== 'GRANTED' && status !== 'REFUNDED') return;
+    setPendingReceipt(null);
+    if (status === 'GRANTED') setMsg({ kind: 'success', text: '已確認入帳，請查看錢包與背包。' });
+    else setMsg({ kind: 'info', text: '這筆訂單已退款。' });
+    await Promise.all(
+      ['shop', 'me', 'credits', 'liveops', 'inventory'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+    );
+  };
   const buy = async (r: GemPackRow) => {
     if (!me) return;
-    if (me.isGuest) return setNeedLink(true); // buying needs a Google, Facebook or Apple link (2026-12-11)
-    if (!available(r)) return;
+    if (me.isGuest) return setNeedLink(true);
+    if (!available(r) || activeOperation.current) return;
+    activeOperation.current = true;
     setBusy(r.product_id);
     setMsg(null);
     try {
       const transactionId = await buyProduct(me.userId, r.product_id);
-      setMsg({ kind: 'info', text: '付款完成，等伺服器確認後入帳…' });
-      let status = 'PENDING';
-      for (const delay of [500, 1000, 2000, 4000, 6000, 8000]) {
-        await new Promise((res) => setTimeout(res, delay));
-        if (useSession.getState().me?.userId !== me.userId) return;
-        const receipt = await api<{ status: 'PENDING' | 'GRANTED' | 'REFUNDED' }>('/v1/shop/delivery', {
-          method: 'POST',
-          body: { transactionId, platform: storePlatform, productId: r.product_id },
-        }).catch(() => null);
-        if (receipt && receipt.status !== 'PENDING') {
-          status = receipt.status;
-          break;
-        }
-      }
-      if (status === 'GRANTED') setMsg({ kind: 'success', text: '已確認入帳，請查看錢包與背包。' });
-      else if (status === 'REFUNDED') setMsg({ kind: 'info', text: '這筆訂單已退款。' });
-      else setMsg({ kind: 'info', text: '商店已受理，入帳確認中。請勿重複購買，若仍未入帳請從設定聯絡客服。' });
-      await Promise.all(
-        ['shop', 'me', 'credits', 'liveops', 'inventory'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
-      );
+      const receipt = { userId: me.userId, transactionId, productId: r.product_id };
+      setPendingReceipt(receipt);
+      await confirmReceipt(receipt, [500, 1000, 2000, 4000, 6000, 8000]);
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
+      activeOperation.current = false;
       setBusy(null);
     }
   };
+  const resyncReceipt = async () => {
+    if (!pending || activeOperation.current) return;
+    activeOperation.current = true;
+    setBusy(pending.productId);
+    try {
+      await confirmReceipt(pending, [0]);
+    } finally {
+      activeOperation.current = false;
+      setBusy(null);
+    }
+  };
+  const recovery = transitionTransactionOnTimeout('SUBMITTING', 'IAP');
 
   return (
     <Floor>
@@ -96,6 +118,13 @@ export default function StoreScreen() {
             {names.gems}只用在外觀和復活，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。
           </Body>
         </View>
+        {pending && (
+          <TransactionRecoveryBanner
+            state={recovery.nextState}
+            message={busy ? '正在確認這筆交易是否已入帳…' : recovery.messageZhTW}
+            onResync={busy ? undefined : () => void resyncReceipt()}
+          />
+        )}
         {msg && <Banner kind={msg.kind} text={msg.text} />}
         {me?.isGuest ? (
           <Banner

@@ -57,6 +57,17 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
   }, 60_000);
 
   afterAll(async () => {
+    it('does not acknowledge community candidate delivery while collection is disabled', async () => {
+      const result = await signedCall(
+        h,
+        'POST',
+        '/internal/survival/candidates',
+        { releaseId: 'rel-v5-1', matchId: uid(), groupHash: 'group', participantCount: 2, items: [] },
+        SECRETS.serviceSigning,
+      );
+      expect(result.status).toBe(503);
+      expect(result.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
+    });
     await h?.close();
   });
 
@@ -252,12 +263,29 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         },
       });
       expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+      const selections = async () =>
+        Number(
+          (
+            await h.api<{ total: string }[]>`
+            SELECT coalesce(sum(selection_count), 0) AS total FROM game.selection_telemetry_daily WHERE mode = ${mode}
+          `
+          )[0]?.total,
+        );
+      const before = await selections();
+      const startKey = idemKey();
       const start = await call(h, 'POST', '/v1/solo/runs', {
         token: tok,
         body: { quoteId: q.body.data.quoteId },
-        idem: idemKey(),
+        idem: startKey,
       });
       expect(start.status, JSON.stringify(start.body.error)).toBe(201);
+      const retry = await call(h, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: startKey,
+      });
+      expect(retry.status).toBe(201);
+      expect(await selections()).toBe(before + 1);
       const run = start.body.data.run;
       const next = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
         token: tok,
@@ -291,20 +319,22 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const users = [uid(), uid()];
       for (const u of users) await call(h, 'GET', '/v1/me', { token: await token(h, u) });
       const matchId = uid();
-      const plan = await signedCall(
-        h,
-        'POST',
-        '/internal/match-plans',
-        {
-          matchId,
-          kind,
-          answerMode: 'MULTIPLE_CHOICE',
-          userIds: users,
-          ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
-        },
-        SECRETS.serviceSigning,
-      );
-      expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+      const request = {
+        matchId,
+        kind,
+        answerMode: 'MULTIPLE_CHOICE',
+        userIds: users,
+        ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
+      };
+      const planRequest = () => signedCall(h, 'POST', '/internal/match-plans', request, SECRETS.serviceSigning);
+      const plans = await Promise.all([planRequest(), planRequest()]);
+      const plan = plans[0]!;
+      for (const result of plans) expect(result.status, JSON.stringify(result.body.error)).toBe(201);
+      expect((await planRequest()).status).toBe(201);
+      const [telemetry] = await h.api<{ selection_count: number; question_picks: number }[]>`
+        SELECT selection_count, question_picks FROM game.selection_telemetry_daily WHERE mode = ${kind}
+      `;
+      expect(telemetry).toEqual({ selection_count: 1, question_picks: plan.body.data.questions.length });
       const rows = await h.admin<{ user_id: string; fact_family_id: string; question_index: number }[]>`
         SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${matchId} ORDER BY question_index`;
       expect(rows.length).toBeGreaterThan(2);

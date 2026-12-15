@@ -10,7 +10,7 @@ import type { CategoryBank } from '@ka/game-engine';
 import { assertCategoryListed } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
-import { ApiError, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
+import { ApiError, dayKey, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
 import type { RealtimeClient } from '../deps';
@@ -31,6 +31,8 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
+import { rankedLiveReady } from './ranked-live-health';
+import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
 
 interface TicketUser {
@@ -341,6 +343,8 @@ export async function rankedState(sql: Sql | TxSql, active: ActiveConfig, answer
   >`SELECT summary FROM content.releases WHERE release_id = ${active.releaseId}`;
   if (!rel?.summary.rankedReady?.[answerMode]?.ok)
     throw new ApiError('QUEUE_CLOSED', 'ranked pool for this answer mode is not ready');
+  if (!(await rankedLiveReady(sql, cfg, active.releaseId, answerMode, now)))
+    throw new ApiError('QUEUE_CLOSED', 'current ranked pool for this answer mode is not ready');
   const season = await activeSeason(sql, now);
   if (!season || season.ends_at.getTime() <= now)
     throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active season', { reason: 'NO_ACTIVE_SEASON' });
@@ -675,6 +679,8 @@ export async function createMatchPlan(
   const rules = p.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
   const count = p.kind === 'RANKED' ? rules.questionCount : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
+  const selectionStarted = performance.now();
+  let telemetry: SelectionTelemetryDelta | undefined;
   const planned = await planMatch(sql, config, deps.rng, {
     at: deps.now,
     releaseId,
@@ -684,6 +690,20 @@ export async function createMatchPlan(
     questionCount: count,
     topicIds: p.topicIds,
     difficulty: p.difficulty,
+    onSelection: config.flags.longTermExposure
+      ? (result) => {
+          telemetry = buildSelectionTelemetryDelta(
+            {
+              dayKey: dayKey(deps.now, config.global.rewardTimezone),
+              mode: p.kind,
+              topicId: p.topicIds?.length === 1 ? p.topicIds[0] : undefined,
+              difficulty: p.difficulty,
+              latencyMs: performance.now() - selectionStarted,
+            },
+            result,
+          );
+        }
+      : undefined,
   });
   // every question's content in one round trip (it was up to nine statements per question)
   await prefetchVariants(
@@ -783,5 +803,15 @@ export async function createMatchPlan(
       )} ON CONFLICT DO NOTHING`;
     return null;
   });
-  return concurrentPlan ? expandMatchPlan(sql, deps, active, concurrentPlan.plan) : plan;
+  if (concurrentPlan) return expandMatchPlan(sql, deps, active, concurrentPlan.plan);
+  if (telemetry) {
+    // Only the committed insert winner records telemetry; retries must never double count.
+    // Telemetry is best-effort and cannot invalidate an already committed game.
+    try {
+      await recordSelectionTelemetryPg(sql, telemetry);
+    } catch {
+      console.warn(JSON.stringify({ level: 'warn', msg: 'match selection telemetry unavailable', mode: p.kind }));
+    }
+  }
+  return plan;
 }

@@ -313,6 +313,27 @@ describe('ranked', () => {
     });
   });
 
+  it('closes ranked admission when a published ready pool loses a weighted category', async () => {
+    await h.admin`
+      INSERT INTO content.revoked_questions (question_id, reason, revoked_by)
+      SELECT DISTINCT rv.question_id, 'ranked live health fixture', 'test'
+      FROM content.release_variants rv
+      WHERE rv.release_id = 'r-mp-1' AND rv.category = 'sports'
+      ON CONFLICT DO NOTHING`;
+    try {
+      const ticket = await call(h, 'POST', '/v1/matchmaking/tickets', {
+        token: await token(h, uid()),
+        body: { answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(ticket.body.error).toMatchObject({
+        code: 'QUEUE_CLOSED',
+        message: 'current ranked pool for this answer mode is not ready',
+      });
+    } finally {
+      await h.admin`DELETE FROM content.revoked_questions WHERE reason = 'ranked live health fixture'`;
+    }
+  });
+
   it('queue closes outside the schedule window', async () => {
     // default TEXT schedule is 20:00–23:00 Taipei; publish a release with the default schedule
     await publishSynthetic(

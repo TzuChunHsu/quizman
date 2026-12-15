@@ -580,6 +580,7 @@ export function internalRoutes() {
     const req = await body(
       c,
       z.strictObject({
+        releaseId: z.string().min(1).max(64).optional(),
         matchId: z.string().min(1).max(128),
         groupHash: z.string().min(1).max(128),
         participantCount: z.number().int().min(1).max(64),
@@ -599,8 +600,20 @@ export function internalRoutes() {
           .max(100),
       }),
     );
-    const active = await loadActiveConfig(d.sql, d.now());
-    const result = await ingestCandidateBatchPg(d.sql, active.config, req, resolvePublishedCategoryBank);
+    // Newly deployed rooms send their immutable release. Old outboxes retain the active-config fallback.
+    const cfg = req.releaseId
+      ? await releaseConfig(d.sql, req.releaseId)
+      : (await loadActiveConfig(d.sql, d.now(), { fresh: true })).config;
+    if (!cfg.flags.csCommunityCollection)
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'community answer collection is not enabled for this release');
+    // An unavailable bank is not an intentional rejection: do not acknowledge when the matching version cannot be read.
+    if (
+      req.items.some(
+        (item) => item.categoryId !== 'custom' && !resolvePublishedCategoryBank(item.categoryId, item.bankVersion),
+      )
+    )
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'the pinned category bank version is not available');
+    const result = await ingestCandidateBatchPg(d.sql, cfg, req, resolvePublishedCategoryBank);
     return ok(c, result);
   });
 

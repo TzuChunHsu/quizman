@@ -18,6 +18,7 @@ import {
   type Candidate,
   type Difficulty,
   type Rng,
+  type SelectionResult,
   DIFFICULTIES,
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
@@ -323,6 +324,7 @@ export async function planTopic(
     answerMode: AnswerMode;
     difficulty: Difficulty;
     at?: number;
+    onSelection?: (result: SelectionResult, adjacentDifficulty?: boolean) => void;
   },
 ) {
   const { recent, revoked } = await recentExposureAndRevoked(sql, cfg, [p.userId], {
@@ -359,7 +361,9 @@ export async function planTopic(
       recentExposure: recent,
       rng,
     });
-    return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    p.onSelection?.(r);
+    return plan;
   } catch (e) {
     if (e instanceof PoolUnavailableError)
       throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions for this tier', e.detail);
@@ -384,6 +388,7 @@ export async function planClassicLevel(
     excludeFamilies: Set<string>;
     precedingCategories: string[];
     at?: number;
+    onSelection?: (result: SelectionResult, adjacentDifficulty?: boolean) => void;
   },
   /** the player's recent exposure and the denylist when the caller read them already (solo-hot.ts) */
   pre?: { recent: Map<string, number>; revoked: Set<string> },
@@ -424,7 +429,9 @@ export async function planClassicLevel(
     });
   try {
     const r = attempt(base);
-    return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    p.onSelection?.(r);
+    return plan;
   } catch (e) {
     if (!(e instanceof PoolUnavailableError)) throw e;
   }
@@ -454,13 +461,10 @@ export async function planClassicLevel(
   }
   try {
     const r = attempt(quota);
-    return withOptions(
-      sql,
-      r.picks,
-      p.answerMode,
-      rng,
-      'ADJACENT_DIFFICULTY' + (r.fallbackReason ? `+${r.fallbackReason}` : ''),
-    );
+    const fallbackReason = 'ADJACENT_DIFFICULTY' + (r.fallbackReason ? `+${r.fallbackReason}` : '');
+    const plan = await withOptions(sql, r.picks, p.answerMode, rng, fallbackReason);
+    p.onSelection?.(r, true);
+    return plan;
   } catch (e) {
     if (e instanceof PoolUnavailableError) return null;
     throw e;
@@ -481,6 +485,7 @@ export async function planMatch(
     topicIds?: string[];
     difficulty?: Difficulty | 'MIXED';
     at?: number;
+    onSelection?: (selection: SelectionResult) => void;
   },
 ) {
   const locale = cfg.global.locales[0]!;
@@ -517,7 +522,9 @@ export async function planMatch(
         recentExposure: recent,
         rng,
       });
-      return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+      const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+      p.onSelection?.(r);
+      return plan;
     }
     const candidates = await loadCandidates(
       sql,
@@ -551,7 +558,9 @@ export async function planMatch(
       recentExposure: recent,
       rng,
     });
-    return withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
+    p.onSelection?.(r);
+    return plan;
   } catch (e) {
     if (e instanceof PoolUnavailableError)
       throw new ApiError('POOL_UNAVAILABLE', 'not enough approved questions for these settings', e.detail);

@@ -2,23 +2,15 @@
 
 The project remains in development; the current commit and CI determine implementation and verification status. The items below require project owner credentials, cloud dashboards, or physical devices.
 
-## 1. Push Verified V5 Commits to GitHub `main`
+## 1. Verify the Release Revision
 
-The sandbox environment blocks outbound `git push` and has no GitHub credentials. Import the provided bundle (`quizman-v5-acceptance-sync.zip`) on a machine with push access:
+The V5 code is already present on GitHub `main`. Verify that all required checks pass on the exact release commit and that the previous Worker versions remain available for rollback. Passing CI is not evidence that the running Workers or hosted database are on that revision.
 
-```bash
-unzip quizman-v5-acceptance-sync.zip
-git fetch ./quizman-v5-acceptance.bundle main:v5-acceptance
-git checkout main && git merge --ff-only v5-acceptance
-git push origin main
-```
+## 2. Verify the Hosted Migration and Recovery Gates
 
-Confirm that GitHub Actions `ci.yml` turns green on `main`.
-
-## 2. Apply Database Migration `0040_v5_upgrade.sql`
-
-- Staging & Production Supabase: run `pnpm db:migrate` (or paste the updated `supabase/bundle/apply_migrations.sql` into Supabase SQL Editor).
-- All 12 new V5 tables live in existing schemas (`game`, `content`, `economy`) with `FORCE ROW LEVEL SECURITY` and `ka_api` policies.
+- Check the hosted migration ledger and compare it with the checked-in migration bundle. Do not assume staging and production are at the same revision.
+- Verify paired backups and an isolated restore before applying the approved migrations in staging. Follow [Disaster Recovery](DISASTER_RECOVERY.md) and [Production Promotion](PRODUCTION_PROMOTION.md).
+- The V5 development migration defines seven tables. Confirm the staged migration and Worker compatibility before scheduling any separately approved production migration. Keep all unverified feature flags disabled.
 
 ## 3. Private R2 Category Bank & Worker Secrets
 
