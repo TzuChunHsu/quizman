@@ -346,7 +346,14 @@ it('does not restore private cache entries after logout during an in-flight requ
   const opt = new MobileRequestOptimizer();
   const key = buildScopedCacheKey({ path: '/v1/me', scope: 'private', userId: 'u1' });
   let finish!: (value: { status: number; data: string }) => void;
-  const pending = opt.get(key, () => new Promise((resolve) => (finish = resolve)), { scope: 'private' });
+  const pending = opt.get<string>(
+    key,
+    () =>
+      new Promise<{ status: number; data: string }>((resolve) => {
+        finish = resolve;
+      }),
+    { scope: 'private' },
+  );
   opt.clearPrivateCache();
   finish({ status: 200, data: 'old private data' });
   await pending;
