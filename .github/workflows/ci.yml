@@ -42,7 +42,7 @@ jobs:
       - name: Report exact formatting fixes
         if: failure()
         run: |
-          pnpm exec prettier --write apps/mobile/app/room.tsx services/api/src/jobs/tasks.ts services/api/src/services/releases.ts services/api/src/services/shop.ts services/api/src/services/cosmetic-collections.ts services/api/src/routes/public.ts services/api/src/routes/player.ts packages/shared/src/theme-manifest.ts packages/shared/src/contracts/api.ts infra/directus/schema/collections.json infra/directus/extensions/ka-publish/src/manifest.js apps/mobile/src/lib/cosmetics.ts apps/mobile/src/lib/cosmetics.logic.ts apps/mobile/src/lib/theme.logic.ts apps/mobile/src/lib/theme.test.ts apps/mobile/src/theme.ts 'apps/mobile/app/(tabs)/index.tsx' 'apps/mobile/app/(tabs)/shop.tsx'
+          pnpm exec prettier --write services/api/test/v5-postgres.db.test.ts services/realtime/src/room-do.test.ts apps/mobile/app/room.tsx services/api/src/jobs/tasks.ts services/api/src/services/releases.ts services/api/src/services/shop.ts services/api/src/services/cosmetic-collections.ts services/api/src/routes/public.ts services/api/src/routes/player.ts packages/shared/src/theme-manifest.ts packages/shared/src/contracts/api.ts infra/directus/schema/collections.json infra/directus/extensions/ka-publish/src/manifest.js apps/mobile/src/lib/cosmetics.ts apps/mobile/src/lib/cosmetics.logic.ts apps/mobile/src/lib/theme.logic.ts apps/mobile/src/lib/theme.test.ts apps/mobile/src/theme.ts 'apps/mobile/app/(tabs)/index.tsx' 'apps/mobile/app/(tabs)/shop.tsx'
           git diff -- . ':!.github/workflows/ci.yml'
       - run: pnpm lint
       - run: pnpm typecheck

@@ -352,7 +352,7 @@ describe('friend room shared entry', () => {
 
 describe('Category Survival room', () => {
   const T0 = 1_800_000_000_000;
-  const csCfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, categorySurvival: true } };
+  const csCfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, categorySurvival: true, csCustomCategories: true, csConsensus: true } };
   const names = ['蘋果', '香蕉', '芒果', '鳳梨', '西瓜', '葡萄', '草莓', '橘子'];
   const bank = {
     schemaVersion: 1,
@@ -380,7 +380,7 @@ describe('Category Survival room', () => {
     banned: [],
   };
 
-  function harness() {
+  function harness(mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT') {
     const lobby = createRoomState({
       roomId: ROOM,
       code: 'ABCDEF',
@@ -397,7 +397,7 @@ describe('Category Survival room', () => {
         speedEnabled: false,
         pressureTrial: false,
         mode: 'CATEGORY_SURVIVAL',
-        survival: { categoryId: 'random', outcome: 'LAST_SURVIVOR', turnSeconds: 15, allowSpectators: true },
+        survival: { categoryId: mode === 'CUSTOM_CATEGORY' ? 'custom' : 'random', outcome: 'LAST_SURVIVOR', turnSeconds: 15, allowSpectators: true, validationMode: mode, ...(mode === 'CUSTOM_CATEGORY' ? { customCategory: { title: '自訂水果' } } : {}) },
       },
       releaseId: 'cs-config',
       configHash: 'hash',
@@ -498,6 +498,25 @@ describe('Category Survival room', () => {
       const next = h.state().cs!.order[h.state().cs!.turnIndex]!;
       await h.object().webSocketMessage(next === A ? h.host : h.guest, msg('CS_PASS', {}));
       expect(h.state().phase).toBe('FINISHED');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts a custom category without any bank request and accepts a submission for voting after hibernation', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('CUSTOM_CATEGORY');
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      expect(h.pins).toEqual([]);
+      expect(h.state().phase).toBe('SURVIVAL');
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '蘋果' }));
+      expect(h.state().cs!.accepted).toHaveLength(0);
+      expect(h.state().cs!.phase).not.toBe('TURN');
+      expect(h.state().phase).toBe('SURVIVAL');
     } finally {
       vi.useRealTimers();
     }
