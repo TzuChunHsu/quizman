@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, type GameConfig } from '@ka/shared';
 import { hasExposureId, type CategoryBank } from '@ka/game-engine';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../src/services/cs-candidates';
 import {
+  loadLongTermSelectionInputs,
   loadPlayerExposureSegmentsPg,
   recordRevealExposuresPg,
   recordSelectionTelemetryPg,
@@ -194,6 +195,13 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     for (let id = 1; id <= 600; id++) {
       expect(hasExposureId(segs, id)).toBe(true);
     }
+
+    const otherUser = '22222222-2222-4222-8222-222222222222';
+    await recordRevealExposuresPg(h.api, cfg, otherUser, [map1.get('fam-a')!]);
+    const history = await loadLongTermSelectionInputs(h.api, cfg, [otherUser], ['fam-a', 'fam-b', 'unrevealed']);
+    expect([...history.longTermSeenFamilies!]).toEqual(['fam-a']);
+    expect(history.playerSeenCounts?.get('fam-a')).toBe(1);
+    expect(history.playerCount).toBe(1);
 
     // Replaying already-recorded IDs produces 0 segment writes (idempotent)
     const replay = await recordRevealExposuresPg(h.api, cfg, userId, [1, 2, 3, 600]);

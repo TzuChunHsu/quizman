@@ -341,3 +341,14 @@ it('sends the vote ID and choice as separate WebSocket fields', () => {
     expect(buildCsVotePayload('vote-123', choice)).toEqual({ voteId: 'vote-123', choice });
   }
 });
+
+it('does not restore private cache entries after logout during an in-flight request', async () => {
+  const opt = new MobileRequestOptimizer();
+  const key = buildScopedCacheKey({ path: '/v1/me', scope: 'private', userId: 'u1' });
+  let finish!: (value: { status: number; data: string }) => void;
+  const pending = opt.get(key, () => new Promise((resolve) => (finish = resolve)), { scope: 'private' });
+  opt.clearPrivateCache();
+  finish({ status: 200, data: 'old private data' });
+  await pending;
+  expect(opt.getCached(key)).toBeNull();
+});

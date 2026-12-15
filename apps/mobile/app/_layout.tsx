@@ -6,12 +6,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { Mascot } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
-import { api } from '../src/lib/api';
+import { api, apiGetCached, clearPrivateApiCache, setApiAppBackground } from '../src/lib/api';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
@@ -44,7 +44,7 @@ function QueryPolicy() {
 
 /** Published config: display labels, the update gate and the maintenance flag. Failures keep the bundled defaults. */
 function loadConfig(setDisplay: (raw: unknown) => void) {
-  return api<{ config: unknown }>('/v1/config', { auth: false })
+  return apiGetCached<{ config: unknown }>('/v1/config', { auth: false, ttlMs: 0 })
     .then((r) => {
       setDisplay(r.config);
       useUpdateGate
@@ -70,11 +70,18 @@ function AuthGate() {
   }, [setDisplay]);
 
   useEffect(() => {
+    setApiAppBackground(AppState.currentState !== 'active');
+    const subscription = AppState.addEventListener('change', (state) => setApiAppBackground(state !== 'active'));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
     supabase.auth
       .getSession()
       .then(({ data }) => setSignedIn(!!data.session))
       .finally(() => setAuthReady(true));
     const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      clearPrivateApiCache();
       setSignedIn(!!session);
       if (session)
         api<Me>('/v1/me')

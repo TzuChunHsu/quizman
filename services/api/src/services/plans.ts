@@ -23,6 +23,7 @@ import {
 import { ApiError, type GameConfig } from '@ka/shared';
 import { prefetchVariants, variantContent } from './variant-cache';
 import { WeightedCache } from './weighted-cache';
+import { loadLongTermSelectionInputs } from './exposure-v2';
 
 export interface PoolFilter {
   releaseId: string;
@@ -343,8 +344,15 @@ export async function planTopic(
     },
     revoked,
   );
+  const longTerm = await loadLongTermSelectionInputs(
+    sql,
+    cfg,
+    [p.userId],
+    candidates.map((c) => c.factFamilyId),
+  );
   try {
     const r = selectQuestions({
+      ...longTerm,
       candidates,
       count: cfg.topic.questionCount,
       difficultyQuota: { [p.difficulty]: cfg.topic.questionCount },
@@ -393,9 +401,16 @@ export async function planClassicLevel(
     },
     revoked,
   );
+  const longTerm = await loadLongTermSelectionInputs(
+    sql,
+    cfg,
+    [p.userId],
+    candidates.map((c) => c.factFamilyId),
+  );
   const base = stageForLevel(cfg.classic, p.level).quota;
   const attempt = (quota: Record<Difficulty, number>) =>
     selectQuestions({
+      ...longTerm,
       candidates,
       count: cfg.classic.questionsPerLevel,
       difficultyQuota: quota,
@@ -487,7 +502,14 @@ export async function planMatch(
         },
         revoked,
       );
+      const longTerm = await loadLongTermSelectionInputs(
+        sql,
+        cfg,
+        p.userIds,
+        candidates.map((c) => c.factFamilyId),
+      );
       const r = selectQuestions({
+        ...longTerm,
         candidates,
         count: p.questionCount,
         difficultyQuota: largestRemainder(p.questionCount, cfg.ranked.difficultyWeights, rng),
@@ -515,7 +537,14 @@ export async function planMatch(
       p.difficulty && p.difficulty !== 'MIXED'
         ? { [p.difficulty]: p.questionCount }
         : largestRemainder(p.questionCount, { EASY: 40, NORMAL: 45, HARD: 15 }, rng);
+    const longTerm = await loadLongTermSelectionInputs(
+      sql,
+      cfg,
+      p.userIds,
+      candidates.map((c) => c.factFamilyId),
+    );
     const r = selectQuestions({
+      ...longTerm,
       candidates,
       count: p.questionCount,
       difficultyQuota: quota,

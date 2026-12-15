@@ -48,6 +48,7 @@ export const DEFAULT_OPTIMIZER_OPTIONS: RequestOptimizerOptions = {
   baseBackoffMs: 300,
   maxBackoffMs: 5_000,
   maxEntries: 128,
+  jitter: Math.random,
 };
 
 export class BackgroundSuppressedError extends Error {
@@ -93,6 +94,7 @@ export class MobileRequestOptimizer {
   private inFlight = new Map<string, Promise<unknown>>();
   private cache = new Map<string, CachedResponse<unknown>>();
   private isBackground = false;
+  private privateGeneration = 0;
 
   constructor(private options: RequestOptimizerOptions = DEFAULT_OPTIMIZER_OPTIONS) {}
 
@@ -109,11 +111,13 @@ export class MobileRequestOptimizer {
   }
 
   clearCache(): void {
+    this.privateGeneration++;
     this.cache.clear();
   }
 
   /** Purge all user-scoped/private entries on logout or account switch (H2). */
   clearPrivateCache(): void {
+    this.privateGeneration++;
     for (const [k, v] of this.cache) {
       if (v.scope === 'private') this.cache.delete(k);
     }
@@ -190,7 +194,9 @@ export class MobileRequestOptimizer {
     },
     now: number,
   ): Promise<{ data: T; fromCache: boolean; notModified: boolean }> {
-    const existing = this.inFlight.get(key) as
+    const generation = this.privateGeneration;
+    const flightKey = scope === 'private' ? `${key}|generation:${generation}` : key;
+    const existing = this.inFlight.get(flightKey) as
       | Promise<{ data: T; fromCache: boolean; notModified: boolean }>
       | undefined;
     if (existing) return existing;
@@ -198,6 +204,9 @@ export class MobileRequestOptimizer {
     const maxRetries = opts.maxRetries ?? this.options.maxRetries;
     const sleep = this.options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
+    const writeCache = (entry: CachedResponse<T>) => {
+      if (scope === 'public' || generation === this.privateGeneration) this.setCache(key, entry);
+    };
     const run = (async () => {
       let lastErr: unknown = null;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -212,7 +221,7 @@ export class MobileRequestOptimizer {
           if (res.status === 304 && cached) {
             const ttl = opts.ttlMs ?? 30_000;
             const swr = opts.swrWindowMs ?? 0;
-            this.setCache(key, {
+            writeCache({
               ...cached,
               fetchedAt: now,
               staleAt: now + ttl,
@@ -232,7 +241,7 @@ export class MobileRequestOptimizer {
           }
           const ttl = opts.ttlMs ?? 30_000;
           const swr = opts.swrWindowMs ?? 0;
-          this.setCache(key, {
+          writeCache({
             data: res.data,
             etag: res.etag ?? cached?.etag,
             scope,
@@ -258,10 +267,10 @@ export class MobileRequestOptimizer {
       }
       throw lastErr instanceof Error ? lastErr : new Error(`request failed for ${key}`);
     })().finally(() => {
-      this.inFlight.delete(key);
+      this.inFlight.delete(flightKey);
     });
 
-    this.inFlight.set(key, run);
+    this.inFlight.set(flightKey, run);
     return run;
   }
 }

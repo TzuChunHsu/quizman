@@ -122,7 +122,9 @@ export async function apiGetCached<T>(
     nonEssential?: boolean;
   } = {},
 ): Promise<T> {
-  const scope = opts.auth === false ? 'public' : 'private';
+  // Only explicitly public, cacheable endpoints are eligible until private route policies are audited.
+  if (opts.auth !== false) return api<T>(path, { auth: opts.auth });
+  const scope = 'public';
   const key = buildScopedCacheKey({
     path,
     scope,
@@ -140,14 +142,11 @@ export async function apiGetCached<T>(
         'X-Request-Id': Crypto.randomUUID(),
       };
       if (ifNoneMatch) headers['If-None-Match'] = ifNoneMatch;
-      if (opts.auth !== false) {
-        const t = await accessToken();
-        if (t) headers.Authorization = `Bearer ${t}`;
-      }
       const r = await fetch(`${APP_CONFIG.apiUrl}${path}`, { method: 'GET', headers, signal });
       const etag = r.headers.get('ETag') ?? undefined;
       const retryAfterMs = parseRetryAfterMs(r.headers.get('Retry-After'));
       if (r.status === 304) return { status: 304, etag };
+      if (r.status === 429 || r.status === 503) return { status: r.status, retryAfterMs };
       const json = (await r.json()) as ApiEnvelope<T>;
       if (json.error) throw new ApiError(json.error.code, json.error.message, r.status, json.error.details);
       return { status: r.status, data: json.data as T, etag, retryAfterMs };

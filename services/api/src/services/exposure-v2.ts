@@ -9,9 +9,10 @@
  * - Graceful fallback when hosted DB is still on migration 0026 (missing V5 tables never crash gameplay).
  * - Telemetry writes ONLY daily aggregated counters (`selection_telemetry_daily`), zero per-selection permanent rows.
  */
-import type { Sql } from '@ka/db';
+import type { AnySql, Sql } from '@ka/db';
 import {
   encodeExposureIds,
+  hasExposureId,
   mergeEncodedSegments,
   type EncodedSegment,
   type SegmentEncoding,
@@ -122,6 +123,58 @@ export async function loadPlayerExposureSegmentsPg(
     if (!isMissingRelation(err)) throw err;
   }
   return out;
+}
+
+/** Read existing exposure IDs and bitmaps without allocating IDs for unrevealed questions. */
+export async function loadLongTermSelectionInputs(
+  sql: AnySql,
+  cfg: GameConfig,
+  userIds: readonly string[],
+  factFamilyIds: readonly string[],
+): Promise<{ longTermSeenFamilies?: Set<string>; playerSeenCounts?: Map<string, number>; playerCount?: number }> {
+  if (!cfg.flags.longTermExposure || !userIds.length || !factFamilyIds.length) return {};
+  const users = [...new Set(userIds)];
+  const families = [...new Set(factFamilyIds)];
+  try {
+    const ids = await sql<{ fact_family_id: string; exposure_id: number | string }[]>`
+      SELECT fact_family_id, exposure_id FROM game.fact_family_exposure_ids
+      WHERE fact_family_id = ANY(${families}::text[])
+    `;
+    if (!ids.length) return {};
+    const segmentIds = [...new Set(ids.map((r) => Math.floor(Number(r.exposure_id) / 8192)))];
+    const rows = await sql<
+      { user_id: string; segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]
+    >`
+      SELECT user_id, segment_id, encoding, payload, bit_count FROM game.player_long_term_exposures
+      WHERE user_id = ANY(${users}::uuid[]) AND segment_id = ANY(${segmentIds}::integer[])
+    `;
+    const byUser = new Map<string, Map<number, EncodedSegment>>();
+    for (const r of rows) {
+      let segments = byUser.get(r.user_id);
+      if (!segments) {
+        segments = new Map();
+        byUser.set(r.user_id, segments);
+      }
+      segments.set(r.segment_id, {
+        segmentId: r.segment_id,
+        encoding: r.encoding as SegmentEncoding,
+        payload: new Uint8Array(r.payload.buffer, r.payload.byteOffset, r.payload.byteLength),
+        bitCount: r.bit_count,
+      });
+    }
+    const playerSeenCounts = new Map<string, number>();
+    for (const r of ids) {
+      let count = 0;
+      for (const segments of byUser.values()) {
+        if (hasExposureId(segments, Number(r.exposure_id))) count++;
+      }
+      if (count) playerSeenCounts.set(r.fact_family_id, count);
+    }
+    return { longTermSeenFamilies: new Set(playerSeenCounts.keys()), playerSeenCounts, playerCount: users.length };
+  } catch (err) {
+    if (isMissingRelation(err)) return {};
+    throw err;
+  }
 }
 
 /**
