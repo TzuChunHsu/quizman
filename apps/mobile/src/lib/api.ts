@@ -92,7 +92,13 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
               protocol: APP_CONFIG.protocol,
             }),
           );
-        throw new ApiError(json.error.code, json.error.message, res.status, json.error.details, parseRetryAfterMs(res.headers.get('Retry-After')));
+        throw new ApiError(
+          json.error.code,
+          json.error.message,
+          res.status,
+          json.error.details,
+          parseRetryAfterMs(res.headers.get('Retry-After')),
+        );
       }
       return json.data as T;
     } catch (e) {
@@ -137,5 +143,6 @@ export async function fetchPublicConfig(
   const json = (await response.json()) as ApiEnvelope<{ config: unknown }>;
   if (json.error)
     throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
+  if (json.data === null) throw new Error('Missing public configuration');
   return resolveConditionalValue(response.status, etag, previous, json.data);
 }

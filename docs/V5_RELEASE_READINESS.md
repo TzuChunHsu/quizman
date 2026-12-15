@@ -2,7 +2,7 @@
 
 ## Launch Market Scope
 
-- Approved initial launch markets: **Taiwan (`TW` / `zh-TW`)**, **Hong Kong (`HK` / `zh-HK`)**, and **Macau (`MO` / `zh-MO`)**.
+- One Traditional Chinese gameplay pool, shared matchmaking and shared rankings for distribution in Taiwan, Hong Kong and Macau.
 - Question pools: `TW_LOCAL`, `HK_LOCAL`, `MO_LOCAL`, and shared Traditional Chinese pool `ZH_COMMON`.
 - Cross-region Ranked matches restrict selection to `ZH_COMMON` so players from one region are not disadvantaged by regional trivia.
 - No English or `GLOBAL` player launch market is enabled.
@@ -49,6 +49,6 @@ All V5 flags in `packages/shared/src/config/schema.ts` default to `false` until 
 ## Status Summary
 
 - **Integrated**: V5 foundations and dependency maintenance; full runtime acceptance remains pending (theme purchases, matchmaking pool integration, topic voting, private R2 pinning, and loading UX).
-- **Tested**: All automated unit, PostgreSQL integration, migration, security/RLS, runtime smoke, and benchmark suites passed locally.
+- **Tested**: Historical V5 test results below do not certify a later commit. Check the latest complete GitHub Actions run and physical-device acceptance separately.
 - **Pushed**: V5 acceptance commit is present on GitHub main. Deployment and full runtime acceptance are separate gates.
 - **Awaiting Owner Action**: See `docs/OWNER_ACTION_REQUIRED.md`.

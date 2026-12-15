@@ -1,6 +1,6 @@
 # Owner Action Required (QuizMan V5)
 
-All code, database migrations, automated tests, and benchmark verifications are complete on local `main`. The items below require project owner credentials, cloud dashboards, or physical devices.
+The project remains in development; the current commit and CI determine implementation and verification status. The items below require project owner credentials, cloud dashboards, or physical devices.
 
 ## 1. Push Verified V5 Commits to GitHub `main`
 
@@ -27,7 +27,7 @@ Confirm that GitHub Actions `ci.yml` turns green on `main`.
 
 ## 4. Physical Device & Store Verification
 
-- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese `zh-TW`, `zh-HK`, `zh-MO` keyboards, IME composition in Category Survival V2, background/foreground reconnect, and `ThemeAssetCache` cold restart).
+- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese and applicable multilingual answer keyboards, IME composition in Category Survival V2, background/foreground reconnect, and `ThemeAssetCache` cold restart).
 - Commission and approve final artwork for the 12 `DRAFT` themes before flipping any theme from `DRAFT` to `PUBLISHED`.
 
 ## 5. Staged Flag Rollout

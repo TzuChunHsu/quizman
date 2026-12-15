@@ -33,7 +33,8 @@ import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const retry = (failureCount: number, error: unknown) =>
-  failureCount < 1 && (!(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500);
+  failureCount < 1 &&
+  (!(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500);
 const retryDelay = (attempt: number, error: unknown) =>
   (error instanceof ApiError ? error.retryAfterMs : undefined) ?? computeBackoffMs(attempt, 500, 5000, Math.random);
 const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry, retryDelay } } });

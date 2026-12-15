@@ -21,11 +21,7 @@ export function computeBackoffMs(
 }
 
 /** Bound each request without adding a second cache or a second retry engine. */
-export async function fetchWithTimeout(
-  input: string,
-  init: RequestInit = {},
-  timeoutMs = 10_000,
-): Promise<Response> {
+export async function fetchWithTimeout(input: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<Response> {
   const controller = new AbortController();
   const parent = init.signal;
   const abort = () => controller.abort();

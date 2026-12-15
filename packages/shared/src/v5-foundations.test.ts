@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LAUNCH_HOME_THEMES,
-  compareSemver,
-  isThemeCompatible,
-  validateThemeManifest,
-} from './index';
+import { LAUNCH_HOME_THEMES, compareSemver, isThemeCompatible, validateThemeManifest } from './index';
 
 describe('V5 ThemeManifest validation & 14 launch themes (B01–B03, C01)', () => {
   it('defines all 14 launch themes with only Classic Light and Minimal Dark published', () => {
