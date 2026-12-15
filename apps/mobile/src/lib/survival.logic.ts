@@ -394,3 +394,8 @@ export function applyCsDelta(
     needsResync,
   };
 }
+
+/** Keep the mobile callback and strict WebSocket payload in agreement. */
+export function buildCsVotePayload(voteId: string, choice: 'ACCEPT' | 'REJECT' | 'UNSURE') {
+  return { voteId, choice };
+}

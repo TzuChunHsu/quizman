@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, type GameConfig } from '@ka/shared';
-import { hasExposureId } from '@ka/game-engine';
+import { hasExposureId, type CategoryBank } from '@ka/game-engine';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../src/services/cs-candidates';
 import {
   loadPlayerExposureSegmentsPg,
@@ -9,6 +9,35 @@ import {
   resolveOrCreateExposureIdsPg,
 } from '../src/services/exposure-v2';
 import { publishSynthetic, setup, type Harness } from './helpers';
+
+function sampleBank(): CategoryBank {
+  return {
+    schemaVersion: 1,
+    id: 'fruits',
+    nameZhTW: '水果',
+    nameEn: 'Fruits',
+    boundaryZhTW: '常見水果',
+    categoryType: 'OPEN',
+    difficulty: 'EASY',
+    ageRating: 'ALL',
+    coverAssetId: null,
+    iconAssetId: null,
+    profile: 'default-v1',
+    closedSet: null,
+    volatile: false,
+    sources: [{ text: 'qa' }],
+    license: 'CC0',
+    origin: 'HUMAN',
+    isTestData: false,
+    review: { status: 'APPROVED', reviewer: 'qa', reviewedAt: '2026-12-01T00:00:00Z' },
+    publishStatus: 'PUBLISHED',
+    enabled: true,
+    version: 1,
+    answers: [{ id: 'fruits.0001', canonical: '番茄', synonyms: ['西紅柿'], aliases: ['tomato'] }],
+    confusables: [],
+    banned: [],
+  };
+}
 
 const SKIP = !process.env.TEST_DATABASE_URL;
 
@@ -57,10 +86,14 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       ],
     };
 
+    const unavailable = await ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null);
+    expect(unavailable.accepted).toBe(0);
+    expect(unavailable.skippedIneligible).toBe(2);
+
     const results = await Promise.all([
-      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
-      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
-      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => null),
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => sampleBank()),
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => sampleBank()),
+      ingestCandidateBatchPg(h.api, cfg, dupBatch, () => sampleBank()),
     ]);
     expect(results.reduce((a, r) => a + r.accepted, 0)).toBe(1);
     expect(results.reduce((a, r) => a + r.skippedDuplicates, 0)).toBe(2);
@@ -86,7 +119,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
           },
         ],
       },
-      () => null,
+      () => sampleBank(),
     );
     let rows = await listCandidatesForReviewPg(h.api, { categoryId: 'fruits' });
     expect(rows).toHaveLength(1);
@@ -116,7 +149,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
             },
           ],
         },
-        () => null,
+        () => sampleBank(),
       );
     }
     rows = await listCandidatesForReviewPg(h.api, { categoryId: 'fruits' });

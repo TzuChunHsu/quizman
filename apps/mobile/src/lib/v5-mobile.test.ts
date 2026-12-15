@@ -9,7 +9,7 @@ import {
   computeBackoffMs,
   parseRetryAfterMs,
 } from './request-optimizer';
-import { applyCsDelta, canVoteInActiveVote, filterAcceptedAnswers, type CsView } from './survival.logic';
+import { applyCsDelta, buildCsVotePayload, canVoteInActiveVote, filterAcceptedAnswers, type CsView } from './survival.logic';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);
@@ -328,4 +328,10 @@ describe('V5 Mobile Loading, Recovery & Network Optimizer (Parts E, F, H)', () =
     });
     expect(gapped.needsResync).toBe(true);
   });
+});
+
+it('sends the vote ID and choice as separate WebSocket fields', () => {
+  for (const choice of ['ACCEPT', 'REJECT', 'UNSURE'] as const) {
+    expect(buildCsVotePayload('vote-123', choice)).toEqual({ voteId: 'vote-123', choice });
+  }
 });

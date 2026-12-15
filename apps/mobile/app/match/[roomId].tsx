@@ -43,6 +43,7 @@ import {
   parseCatalog,
   parseCsEvents,
   applyCsDelta,
+  buildCsVotePayload,
   parseCsView,
   parseStandings,
   settledText,
@@ -238,6 +239,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!ticket || ticket.roomId !== roomId) return;
+    let currentCs: CsView | null = null;
     const showResult = (result: Record<string, unknown>) => {
       const status = String(result.status ?? '');
       if (result.mode === 'CATEGORY_SURVIVAL') {
@@ -266,7 +268,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
               rules?: MatchRulesView;
             };
             setLobby(snap);
-            setCs(parseCsView(snap.survival));
+            currentCs = parseCsView(snap.survival);
+            setCs(currentCs);
             if (snap.result) showResult(snap.result);
             if (snap.rules) {
               rulesRef.current = matchRules(snap.questionCount ?? 10, snap.rules);
@@ -379,33 +382,33 @@ function MatchScreen({ roomId }: { roomId: string }) {
             const events = parseCsEvents(p.events);
             const l = live.current;
             const meId = l.me?.userId;
-            let resync = false;
-            setCs((prev) => {
-              if (!prev) {
-                resync = true;
-                return prev;
-              }
-              const applied = applyCsDelta(prev, {
-                rev: Number(p.rev ?? 0),
-                phase: (p.phase as typeof prev.phase) ?? prev.phase,
-                currentPlayerId: (p.currentPlayerId as string | null) ?? null,
-                turnDeadline: typeof p.turnDeadline === 'number' ? p.turnDeadline : null,
-                pausedRemainingMs: typeof p.pausedRemainingMs === 'number' ? p.pausedRemainingMs : null,
-                acceptedCount: Number(p.acceptedCount ?? prev.accepted.length),
-                wordChainNextEdge: (p.wordChainNextEdge as string | null | undefined) ?? null,
-                finalDuel: Boolean(p.finalDuel),
-                players: Array.isArray(p.players) ? (p.players as typeof prev.players) : undefined,
-                activeVote: (p.activeVote as typeof prev.activeVote) ?? null,
-                events,
-              });
-              if (applied.needsResync) resync = true;
-              return applied.view;
-            });
-            if (resync) {
+            const prev = currentCs;
+            if (!prev) {
               s.close();
               s.connect();
               break;
             }
+            const applied = applyCsDelta(prev, {
+              rev: Number(p.rev ?? 0),
+              phase: (p.phase as typeof prev.phase) ?? prev.phase,
+              currentPlayerId: (p.currentPlayerId as string | null) ?? null,
+              turnDeadline: typeof p.turnDeadline === 'number' ? p.turnDeadline : null,
+              pausedRemainingMs: typeof p.pausedRemainingMs === 'number' ? p.pausedRemainingMs : null,
+              acceptedCount: Number(p.acceptedCount ?? prev.accepted.length),
+              wordChainNextEdge: (p.wordChainNextEdge as string | null | undefined) ?? null,
+              finalDuel: Boolean(p.finalDuel),
+              players: Array.isArray(p.players) ? (p.players as typeof prev.players) : undefined,
+              activeVote: (p.activeVote as typeof prev.activeVote) ?? null,
+              events,
+            });
+            if (applied.needsResync) {
+              s.close();
+              s.connect();
+              break;
+            }
+            if (applied.view === prev) break;
+            currentCs = applied.view;
+            setCs(currentCs);
             setErr(null);
             for (const c of cuesFor(events, meId, !!l.settings.hideOthersEffects)) cue(c);
             const rejected = myRejection(events, meId);
@@ -427,6 +430,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             const events = parseCsEvents(p.events);
             const l = live.current;
             const meId = l.me?.userId;
+            currentCs = view;
             setCs(view);
             setErr(null);
             for (const c of cuesFor(events, meId, !!l.settings.hideOthersEffects)) cue(c);
@@ -708,7 +712,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             sock.current?.send('CS_SUBMIT', { text });
           }}
           onPass={() => sock.current?.send('CS_PASS', {})}
-          onVote={(choice) => sock.current?.send('CS_VOTE', { choice })}
+          onVote={(voteId, choice) => sock.current?.send('CS_VOTE', buildCsVotePayload(voteId, choice))}
         />
       </Screen>
     );

@@ -99,6 +99,10 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
     const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, csCommunityCollection: true } };
     const bank = sampleBank();
 
+    expect(checkCandidateAgainstBank('釋迦', null).eligible).toBe(false);
+    expect(checkCandidateAgainstBank('釋迦', { ...bank, publishStatus: 'DRAFT' }).eligible).toBe(false);
+    expect(checkCandidateAgainstBank('釋迦', { ...bank, categoryType: 'CLOSED' }).eligible).toBe(false);
+
     // Alias already in official bank ('西紅柿' -> '番茄') is skipped at Layer 2
     expect(checkCandidateAgainstBank('西紅柿', bank).eligible).toBe(false);
     // Unsafe URL content is rejected

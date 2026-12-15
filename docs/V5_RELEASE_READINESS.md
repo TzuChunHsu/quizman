@@ -11,16 +11,16 @@
 
 All V5 flags in `packages/shared/src/config/schema.ts` default to `false` until explicitly enabled via staged rollout:
 
-1. `flags.categorySurvivalV2` = `false`
-2. `flags.categorySurvivalConsensusVoting` = `false`
-3. `flags.categorySurvivalCustomMode` = `false`
-4. `flags.categorySurvivalCoop` = `false`
-5. `flags.homeThemesV5` = `false`
-6. `flags.cosmeticCollectionsV5` = `false`
-7. `flags.longTermExposure` = `false`
-8. `flags.loadingRecoveryV5` = `false`
-9. `flags.mobileRequestOptimizerV5` = `false`
-10. `flags.marketPoolSeparationV5` = `false`
+1. `flags.csConsensus` = `false`
+2. `flags.csCustomCategories` = `false`
+3. `flags.csCommunityCollection` = `false`
+4. `flags.csCoopMode` = `false`
+5. `flags.csWordChainMode` = `false`
+6. `flags.longTermExposure` = `false`
+7. `flags.dynamicHomeThemes` = `false`
+8. `flags.cosmeticCollections` = `false`
+9. `flags.dynamicLoadingThemes` = `false`
+10. `flags.retentionV5` = `false`
 
 ## Theme & Art Integrity
 
@@ -48,7 +48,7 @@ All V5 flags in `packages/shared/src/config/schema.ts` default to `false` until 
 
 ## Status Summary
 
-- **Implemented & Integrated**: V5 Parts A–J plus `maintenance/dependency-security-2026-12` merge.
+- **Integrated**: V5 foundations and dependency maintenance; full runtime acceptance remains pending (theme purchases, matchmaking pool integration, topic voting, private R2 pinning, and loading UX).
 - **Tested**: All automated unit, PostgreSQL integration, migration, security/RLS, runtime smoke, and benchmark suites passed locally.
-- **Deployed / Pushed**: Local `main` only (sandbox policy blocks outbound `git push`; verified `git bundle` + patch archive provided for owner push).
+- **Pushed**: V5 acceptance commit is present on GitHub main. Deployment and full runtime acceptance are separate gates.
 - **Awaiting Owner Action**: See `docs/OWNER_ACTION_REQUIRED.md`.

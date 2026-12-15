@@ -24,7 +24,7 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
-import { pinCategoryBank } from '../services/category-banks';
+import { pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../services/cs-candidates';
 import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
@@ -600,7 +600,7 @@ export function internalRoutes() {
       }),
     );
     const active = await loadActiveConfig(d.sql, d.now());
-    const result = await ingestCandidateBatchPg(d.sql, active.config, req, () => null);
+    const result = await ingestCandidateBatchPg(d.sql, active.config, req, resolvePublishedCategoryBank);
     return ok(c, result);
   });
 

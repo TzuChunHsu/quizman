@@ -105,6 +105,9 @@ export function checkCandidateAgainstBank(
   if (!normalized) return { eligible: false, normalized: '', reason: 'EMPTY' };
 
   if (bank) {
+    if (!bank.enabled || bank.publishStatus !== 'PUBLISHED' || bank.review.status !== 'APPROVED') {
+      return { eligible: false, normalized, reason: 'BANK_NOT_PUBLISHED' };
+    }
     if (bank.closedSet !== null || bank.categoryType === 'CLOSED' || bank.categoryType === 'CUSTOM') {
       return { eligible: false, normalized, reason: 'CATEGORY_NOT_OPEN' };
     }
@@ -125,7 +128,7 @@ export function checkCandidateAgainstBank(
     }
     return { eligible: true, normalized, semanticHints: hints };
   }
-  return { eligible: true, normalized };
+  return { eligible: false, normalized, reason: 'BANK_UNAVAILABLE' };
 }
 
 /**
@@ -135,7 +138,7 @@ export async function ingestCandidateBatch(
   cfg: GameConfig,
   input: CandidateBatchInput,
   store: CandidateStore,
-  resolveBank: (categoryId: string) => CategoryBank | null,
+  resolveBank: (categoryId: string, bankVersion: number) => CategoryBank | null,
 ): Promise<{ accepted: number; skippedDuplicates: number; skippedIneligible: number }> {
   if (!cfg.flags.csCommunityCollection) {
     return { accepted: 0, skippedDuplicates: 0, skippedIneligible: input.items.length };
@@ -153,8 +156,12 @@ export async function ingestCandidateBatch(
       skippedDuplicates++;
       continue;
     }
-    const bank = resolveBank(item.categoryId);
-    const check = checkCandidateAgainstBank(item.displayAnswer, bank, item.normalizationVersion);
+    const bank = resolveBank(item.categoryId, item.bankVersion);
+    if (!bank || bank.id !== item.categoryId || bank.version !== item.bankVersion) {
+      skippedIneligible++;
+      continue;
+    }
+    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile);
     if (!check.eligible) {
       skippedIneligible++;
       continue;
@@ -188,7 +195,7 @@ export async function ingestCandidateBatchPg(
   sql: Sql,
   cfg: GameConfig,
   input: CandidateBatchInput,
-  resolveBank: (categoryId: string) => CategoryBank | null,
+  resolveBank: (categoryId: string, bankVersion: number) => CategoryBank | null,
 ): Promise<{ accepted: number; skippedDuplicates: number; skippedIneligible: number }> {
   if (!cfg.flags.csCommunityCollection) {
     return { accepted: 0, skippedDuplicates: 0, skippedIneligible: input.items.length };
@@ -199,10 +206,7 @@ export async function ingestCandidateBatchPg(
 
   const accountHashes = [
     ...new Set(
-      (input.accountHashes && input.accountHashes.length > 0
-        ? input.accountHashes
-        : Array.from({ length: Math.max(1, input.participantCount) }, (_, i) => `${input.groupHash}:${i}`)
-      ).filter((h) => h.length > 0 && h.length <= 128),
+      (input.accountHashes ?? []).filter((h) => h.length > 0 && h.length <= 128),
     ),
   ];
 
@@ -211,8 +215,12 @@ export async function ingestCandidateBatchPg(
       skippedIneligible++;
       continue;
     }
-    const bank = resolveBank(item.categoryId);
-    const check = checkCandidateAgainstBank(item.displayAnswer, bank, item.normalizationVersion);
+    const bank = resolveBank(item.categoryId, item.bankVersion);
+    if (!bank || bank.id !== item.categoryId || bank.version !== item.bankVersion) {
+      skippedIneligible++;
+      continue;
+    }
+    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile);
     if (!check.eligible) {
       skippedIneligible++;
       continue;
@@ -220,6 +228,8 @@ export async function ingestCandidateBatchPg(
 
     const outcome = await sql.begin(async (tx) => {
       const q = tx as unknown as Sql;
+      // Serialize increments for this candidate, including the first insert when no row exists yet.
+      await q`SELECT pg_advisory_xact_lock(hashtext(${item.categoryId}), hashtext(${check.normalized}))`;
       // 1. Check whether match / group already contributed to this candidate BEFORE inserting this receipt
       const [prior] = await q<{ seen_match: boolean; seen_group: boolean }[]>`
         SELECT

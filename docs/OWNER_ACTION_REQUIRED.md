@@ -32,4 +32,4 @@ Confirm that GitHub Actions `ci.yml` turns green on `main`.
 
 ## 5. Staged Flag Rollout
 
-Keep all 10 V5 feature flags `false` during initial deployment, then enable one domain at a time in staging (`longTermExposure`, `mobileRequestOptimizerV5`, `categorySurvivalV2`, `homeThemesV5`, etc.) while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage.
+Keep all 10 V5 feature flags `false` during initial deployment, then enable one domain at a time in staging (`longTermExposure`, `csConsensus`, `dynamicHomeThemes`, etc.) while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage.

@@ -73,3 +73,8 @@ export function survivalCatalog(cfg: GameConfig, banks: readonly CategoryBank[] 
     categories,
   };
 }
+
+/** Resolve only an exact, approved published bank version; never substitute the current version. */
+export function resolvePublishedCategoryBank(categoryId: string, version: number): CategoryBank | null {
+  return PUBLISHED_CATEGORY_BANKS.find((b) => b.id === categoryId && b.version === version) ?? null;
+}
