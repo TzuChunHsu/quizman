@@ -39,6 +39,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - name: Show formatter diff for failed checks
+        if: failure()
+        run: |
+          pnpm exec prettier --write apps/mobile/app/_layout.tsx services/api/src/services/shop.ts services/api/src/routes/player.ts services/api/src/services/cosmetic-collections.ts services/api/test/v5-services.test.ts services/api/test/shop-catalog.db.test.ts packages/shared/src/theme-manifest.ts
+          git diff -- apps/mobile/app/_layout.tsx services/api/src/services/shop.ts services/api/src/routes/player.ts services/api/src/services/cosmetic-collections.ts services/api/test/v5-services.test.ts services/api/test/shop-catalog.db.test.ts packages/shared/src/theme-manifest.ts
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
