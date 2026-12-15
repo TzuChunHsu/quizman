@@ -513,9 +513,8 @@ describe('Category Survival room', () => {
     }
   });
 
-  it.each(['CUSTOM_CATEGORY', 'SYSTEM_CONSENSUS'] as const)(
-    'completes a %s consensus vote after hibernation',
-    async (mode) => {
+  for (const mode of ['CUSTOM_CATEGORY', 'SYSTEM_CONSENSUS'] as const) {
+    it(`completes a ${mode} consensus vote after hibernation`, async () => {
       vi.useFakeTimers({ now: T0, toFake: ['Date'] });
       try {
         const h = harness(mode);
@@ -529,10 +528,8 @@ describe('Category Survival room', () => {
         expect(h.state().cs!.accepted).toHaveLength(0);
         const vote = h.state().cs!.activeVote!;
         expect(vote).not.toBeNull();
-        await h.object().webSocketMessage(
-          turn === A ? h.guest : h.host,
-          msg('CS_VOTE', { voteId: vote.voteId, choice: 'ACCEPT' }),
-        );
+        const voter = turn === A ? h.guest : h.host;
+        await h.object().webSocketMessage(voter, msg('CS_VOTE', { voteId: vote.voteId, choice: 'ACCEPT' }));
         expect(h.state().cs!.accepted.map((a) => a.canonical)).toEqual(['火龍果']);
         expect(h.state().cs!.activeVote).toBeNull();
         expect(h.state().phase).toBe('SURVIVAL');
@@ -540,8 +537,8 @@ describe('Category Survival room', () => {
       } finally {
         vi.useRealTimers();
       }
-    },
-  );
+    });
+  }
 
   it('a refused pin returns the room to the lobby; an outage keeps the request for the alarm', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });
