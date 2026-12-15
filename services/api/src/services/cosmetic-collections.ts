@@ -1,4 +1,5 @@
 /** Published Home Theme manifest catalog. Ownership and bundles live in the existing shop service. */
+import type { Sql } from '@ka/db';
 import {
   ApiError,
   LAUNCH_HOME_THEMES,
@@ -47,7 +48,7 @@ export function assertRetentionV5Enabled(cfg: GameConfig): void {
 
 /** Only manifests present in the active signed shop release are public. */
 export async function loadPublishedHomeThemes(
-  sql: import('@ka/db').Sql,
+  sql: Sql,
   releaseId: string,
   cfg: GameConfig,
   appVersion: string,

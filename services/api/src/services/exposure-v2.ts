@@ -34,16 +34,6 @@ export async function recordRevealExposures(
   revealedExposureIds: readonly number[],
   store: LongTermExposureStore,
 ): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
-  return sql.begin((tx) => mergeRevealExposuresTx(tx, cfg, userId, revealedExposureIds));
-}
-
-/** Used by callers that already own a transaction: the exposure and game update commit together. */
-export async function mergeRevealExposuresTx(
-  q: TxSql,
-  cfg: GameConfig,
-  userId: string,
-  revealedExposureIds: readonly number[],
-): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
   if (!cfg.flags.longTermExposure || !revealedExposureIds.length) {
     return { updatedSegments: 0, skippedByFlag: !cfg.flags.longTermExposure };
   }
@@ -177,6 +167,16 @@ export async function loadLongTermSelectionInputs(
  */
 export async function recordRevealExposuresPg(
   sql: Sql,
+  cfg: GameConfig,
+  userId: string,
+  revealedExposureIds: readonly number[],
+): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
+  return sql.begin((tx) => mergeRevealExposuresTx(tx, cfg, userId, revealedExposureIds));
+}
+
+/** Used by callers that already own a transaction: the exposure and game update commit together. */
+export async function mergeRevealExposuresTx(
+  q: TxSql,
   cfg: GameConfig,
   userId: string,
   revealedExposureIds: readonly number[],
