@@ -670,13 +670,13 @@ export function playerRoutes() {
     assertFlag(active.config, 'purchases');
     return idem(c, 'shop.purchase', req, async (tx) => ({
       body: await purchase(
-         tx,
-         active.releaseId,
-         c.get('user').userId,
-         req.quoteId,
-         now,
-         active.config.flags.cosmeticCollections,
-       ),
+        tx,
+        active.releaseId,
+        c.get('user').userId,
+        req.quoteId,
+        now,
+        active.config.flags.cosmeticCollections,
+      ),
     }));
   });
 

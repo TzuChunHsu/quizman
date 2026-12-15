@@ -109,7 +109,9 @@ function AuthGate() {
       if (refresh !== undefined) clearTimeout(refresh);
       if (changed) {
         // Treat every query except the explicit public config as account-scoped.
-        const privateQueries = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config' };
+        const privateQueries = {
+          predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config',
+        };
         void queryClient.cancelQueries(privateQueries);
         queryClient.removeQueries(privateQueries);
         setMe(null);
