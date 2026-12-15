@@ -33,7 +33,12 @@ import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner }
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
-import { buildSelectionTelemetryDelta, recordFactExposuresTx, recordSelectionTelemetryPg } from './exposure-v2';
+import {
+  buildSelectionTelemetryDelta,
+  lockActiveExposureUsers,
+  recordFactExposuresTx,
+  recordSelectionTelemetryPg,
+} from './exposure-v2';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
 import { snapshotOf } from './run-snapshots';
@@ -877,6 +882,8 @@ function storedSettlement(run: RunRow) {
 export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
   return sql.begin(async (tx) => {
     let run = await lockRun(tx, runId, userId);
+    if (!(await lockActiveExposureUsers(tx, [run.user_id])).has(run.user_id))
+      throw new ApiError('UNAUTHORIZED', 'player account is unavailable');
     const cfg = await releaseConfig(tx, run.release_id);
     const rec = await reconcile(tx, cfg, run, ctx.now);
     run = rec.run;

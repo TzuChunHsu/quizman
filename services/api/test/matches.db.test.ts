@@ -234,6 +234,7 @@ describe('ranked', () => {
       status: 'COMPLETED',
       questionCount: 10,
       endedAt: new Date(h.clock.now()).toISOString(),
+      exposedQuestions: { [a]: 10, [b]: 10 },
       players: [
         { userId: a, total: 9000, correct: 8, answered: 10, validSubmissions: 10, abandoned: false },
         { userId: b, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
@@ -435,7 +436,7 @@ describe('room code guessing from one network (B11)', () => {
   });
 });
 
-it('saves exposures only for the committed plan when two room requests race', async () => {
+it('concurrent plan requests agree without recording exposure before opening', async () => {
   const matchId = uid();
   const players = [uid(), uid()];
   const planRequest = (userId: string) =>
@@ -479,13 +480,7 @@ it('saves exposures only for the committed plan when two room requests race', as
     const [a, b] = await Promise.all(requests);
     expect([a!.status, b!.status]).toEqual([201, 201]);
     expect(a!.body.data).toEqual(b!.body.data);
-    const rows = await h.admin<{ user_id: string; question_id: string }[]>`
-      SELECT user_id, question_id FROM game.question_exposures
-      WHERE context_id = ${matchId} ORDER BY question_index`;
-    expect(rows).toHaveLength(5);
-    expect(new Set(rows.map((row) => row.user_id)).size).toBe(1);
-    const plan = a!.body.data as { questions: { public: { questionId: string } }[] };
-    expect(rows.map((row) => row.question_id)).toEqual(plan.questions.map((q) => q.public.questionId));
+    expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE context_id = ${matchId}`).toHaveLength(0);
   } finally {
     await Promise.allSettled(requests);
     await h.admin.unsafe(`

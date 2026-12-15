@@ -56,19 +56,47 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     await publishSynthetic(h, { releaseId: 'rel-v5-1', seq: 1 });
   }, 60_000);
 
-  afterAll(async () => {
-    it('does not acknowledge community candidate delivery while collection is disabled', async () => {
-      const result = await signedCall(
-        h,
-        'POST',
-        '/internal/survival/candidates',
-        { releaseId: 'rel-v5-1', matchId: uid(), groupHash: 'group', participantCount: 2, items: [] },
-        SECRETS.serviceSigning,
-      );
-      expect(result.status).toBe(503);
-      expect(result.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
-    });
-    await h?.close();
+  afterAll(async () => h?.close());
+
+  it('does not acknowledge community candidate delivery while collection is disabled', async () => {
+    const result = await signedCall(
+      h,
+      'POST',
+      '/internal/survival/candidates',
+      { releaseId: 'rel-v5-1', matchId: uid(), groupHash: 'group', participantCount: 2, items: [] },
+      SECRETS.serviceSigning,
+    );
+    expect(result.status).toBe(503);
+    expect(result.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
+  });
+
+  it('indexes a pinned official bank once per candidate batch and still rejects all accepted aliases', async () => {
+    const flags = { ...DEFAULT_CONFIG.flags, csCommunityCollection: true };
+    const bank = sampleBank();
+    const answers = bank.answers;
+    let builds = 0;
+    Object.defineProperty(bank, 'answers', { get: () => (++builds, answers) });
+    const result = await ingestCandidateBatchPg(
+      h.api,
+      { ...DEFAULT_CONFIG, flags },
+      {
+        matchId: 'known-answers',
+        groupHash: 'group',
+        participantCount: 2,
+        items: ['番茄', '西紅柿', 'tomato'].map((displayAnswer, i) => ({
+          receiptKey: `known-${i}`,
+          categoryId: 'fruits',
+          normalizedAnswer: displayAnswer,
+          displayAnswer,
+          bankVersion: 1,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1,
+        })),
+      },
+      () => bank,
+    );
+    expect(result).toEqual({ accepted: 0, skippedDuplicates: 0, skippedIneligible: 3 });
+    expect(builds).toBe(1);
   });
 
   it('enforces atomic idempotent receipts, unique account counting, high-priority elevation, and Directus review', async () => {
@@ -247,6 +275,14 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     expect(tel?.unseen_picks).toBe(10);
   });
 
+  it('keeps the bitmap lookup key without indexing the field every merge changes', async () => {
+    const [indexes] = await h.admin<{ lookup: boolean; mutable: boolean }[]>`
+      SELECT to_regclass('game.player_long_term_exposures_pkey') IS NOT NULL AS lookup,
+             to_regclass('game.idx_player_long_term_exposures_updated') IS NOT NULL AS mutable
+    `;
+    expect(indexes).toEqual({ lookup: true, mutable: false });
+  });
+
   it('opens actual Classic and Topic questions, compacts legacy history, and preserves bitmap reads', async () => {
     const config = { ...TEST_CONFIG_LAYER, flags: { longTermExposure: true } };
     const published = await publishSynthetic(h, { releaseId: 'rel-v5-2', seq: 2, config }, 'rel-v5-1');
@@ -335,9 +371,13 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         SELECT selection_count, question_picks FROM game.selection_telemetry_daily WHERE mode = ${kind}
       `;
       expect(telemetry).toEqual({ selection_count: 1, question_picks: plan.body.data.questions.length });
-      const rows = await h.admin<{ user_id: string; fact_family_id: string; question_index: number }[]>`
-        SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${matchId} ORDER BY question_index`;
-      expect(rows.length).toBeGreaterThan(2);
+      expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE context_id = ${matchId}`).toHaveLength(0);
+      const candidates = await h.admin<{ fact_family_id: string; question_index: number }[]>`
+        SELECT v.fact_family_id, (p.ordinal - 1)::int AS question_index
+        FROM game.match_plans m CROSS JOIN LATERAL jsonb_array_elements(m.plan->'questions') WITH ORDINALITY p(q, ordinal)
+        JOIN content.release_variants v ON v.variant_id = (p.q->>'variantId')::uuid AND v.release_id = m.release_id
+        WHERE m.match_id = ${matchId} ORDER BY p.ordinal`;
+      expect(candidates).toHaveLength(plan.body.data.questions.length);
       const req = {
         matchId,
         kind,
@@ -361,8 +401,8 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const settled = await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning);
       expect(settled.status, JSON.stringify(settled.body.error)).toBe(200);
       for (const [i, user] of users.entries()) {
-        const seen = rows.filter((r) => r.user_id === user && r.question_index < i + 1).map((r) => r.fact_family_id);
-        const all = rows.filter((r) => r.user_id === user).map((r) => r.fact_family_id);
+        const seen = candidates.filter((r) => r.question_index < i + 1).map((r) => r.fact_family_id);
+        const all = candidates.map((r) => r.fact_family_id);
         expect((await loadLongTermSelectionInputs(h.api, cfg, [user], all)).longTermSeenFamilies).toEqual(
           new Set(seen),
         );

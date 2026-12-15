@@ -273,15 +273,29 @@ export interface FactExposureRow {
   fact_family_id: string;
 }
 
+/** Serialize exposure writes with the profile tombstone and account cleanup. */
+export async function lockActiveExposureUsers(tx: TxSql, userIds: readonly string[]): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const rows = await tx<{ user_id: string }[]>`
+    SELECT user_id FROM game.profiles
+    WHERE user_id = ANY(${userIds}::uuid[]) AND deleted_at IS NULL
+    ORDER BY user_id FOR NO KEY UPDATE
+  `;
+  return new Set(rows.map((row) => row.user_id));
+}
+
 /** Store stable IDs and merge each player's bitmaps in a consistent lock order. */
 export async function recordFactExposuresTx(tx: TxSql, cfg: GameConfig, rows: readonly FactExposureRow[]) {
   if (!cfg.flags.longTermExposure || !rows.length) return;
+  const active = await lockActiveExposureUsers(tx, [...new Set(rows.map((row) => row.user_id))]);
+  const eligible = rows.filter((row) => active.has(row.user_id));
+  if (!eligible.length) return;
   const ids = await resolveOrCreateExposureIdsPg(
     tx,
-    rows.map((row) => row.fact_family_id),
+    eligible.map((row) => row.fact_family_id),
   );
   const players = new Map<string, number[]>();
-  for (const row of rows) {
+  for (const row of eligible) {
     const id = ids.get(row.fact_family_id);
     if (id === undefined) throw new Error('exposure identity missing');
     const current = players.get(row.user_id) ?? [];

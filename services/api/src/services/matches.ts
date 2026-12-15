@@ -663,7 +663,7 @@ async function expandMatchPlan(
 
 /**
  * Internal (signed, DO → API): freeze a match plan. Returns per-question public payloads + server-only keys.
- * Exposure is recorded for every player at plan time (conservative: a question shown in an aborted match still counts).
+ * Plans do not count as exposure; the room reports opened questions in its signed settlement.
  * Only the choices are stored (StoredMatchPlan); a retry rebuilds the same plan from them.
  */
 export async function createMatchPlan(
@@ -782,35 +782,12 @@ export async function createMatchPlan(
       ON CONFLICT (match_id) DO NOTHING
       RETURNING match_id`;
     if (!inserted) {
-      // The competing transaction has committed. Use its persisted choices and do not record this attempt's exposures.
+      // The competing transaction has committed. Use its persisted choices.
       const [winner] = await tx<{ plan: unknown }[]>`
         SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
       if (!winner) throw new ApiError('CONFLICT', 'match plan expired during creation');
       return winner;
     }
-    // one multi-row INSERT for every player × question (it was one statement each: 12 players × 15 questions = 180)
-    const exposures = p.userIds.flatMap((u) =>
-      planned.map((q, idx) => ({
-        user_id: u,
-        context_id: p.matchId,
-        question_index: idx,
-        question_id: q.candidate.questionId,
-        fact_family_id: q.candidate.factFamilyId,
-        answer_mode: p.answerMode,
-        difficulty: q.candidate.difficulty,
-      })),
-    );
-    if (exposures.length)
-      await tx`INSERT INTO game.question_exposures ${tx(
-        exposures,
-        'user_id',
-        'context_id',
-        'question_index',
-        'question_id',
-        'fact_family_id',
-        'answer_mode',
-        'difficulty',
-      )} ON CONFLICT DO NOTHING`;
     return null;
   });
   if (concurrentPlan) return expandMatchPlan(sql, deps, active, concurrentPlan.plan);

@@ -680,7 +680,8 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   const s = structuredClone(s0);
   if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
   s.plan = plan;
-  if (cfg.flags.longTermExposure) s.exposedQuestions = {};
+  // Short-term exposure uses the same opening evidence even when bitmap selection is disabled.
+  s.exposedQuestions = {};
   s.rules = effectiveRules(cfg, s);
   if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';

@@ -4,7 +4,7 @@
  * player's money and profile, pass every security check and serve the current API end to end.
  *
  * Start points: 0026 (last migration confirmed in production), 0030, 0031 (minimization v2), 0033 (liveops, PR #11/#12)
- * and 0034. The empty-database path is every other DB test file.
+ * 0034 and 0040 (the observed hosted game ledger on 2026-12-15). The empty path is every other DB test file.
  */
 import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -110,7 +110,7 @@ describe('migration upgrade paths', () => {
     expect(failed(await verifyDatabase(fresh))).toEqual([]);
   });
 
-  for (const start of ['0026', '0030', '0031', '0033', '0034']) {
+  for (const start of ['0026', '0030', '0031', '0033', '0034', '0040']) {
     it(`from ${start}: data kept, schema equal to fresh, checks pass, API works`, async () => {
       const name = `upgrade_${start}`;
       const db = `ka_test_${name}`;
@@ -176,54 +176,57 @@ describe('migration upgrade paths', () => {
 
   // Merging main deploys the Workers before anyone pastes the migrations (OWNER_SETUP_REQUIRED.md A8), so the new
   // API must keep the core loop working on the production starting point until they are applied.
-  it('the current API on a 0026 database (deployed before its migrations): profile, wallet and a solo run work', async () => {
-    const name = 'api_before_0026';
-    const adm = await createAt(`ka_test_${name}`, '0026');
-    await withTestMigrationLock(async () => {
-      await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
-      await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
-    });
-    open.push(adm);
-    const old = randomUUID();
-    await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${old}, 'old', 'obefore')`;
-    await adm`INSERT INTO economy.wallets (user_id, currency, balance) VALUES (${old}, 'coins', 321), (${old}, 'gems', 12)`;
+  it.each(['0026', '0040'])(
+    'the current API on %s before migrations: profile, wallet and a solo run work',
+    async (start) => {
+      const name = `api_before_${start}`;
+      const adm = await createAt(`ka_test_${name}`, start);
+      await withTestMigrationLock(async () => {
+        await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+        await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+      });
+      open.push(adm);
+      const old = randomUUID();
+      await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${old}, 'old', 'obefore')`;
+      await adm`INSERT INTO economy.wallets (user_id, currency, balance) VALUES (${old}, 'coins', 321), (${old}, 'gems', 12)`;
 
-    forgetSchemaChecks();
-    clearConfigCache();
-    const g = await attach(name, { start: Date.now() });
-    harnesses.push(g);
-    await publishSynthetic(g, { releaseId: 'r-before-0026', seq: 1 }, null, true);
-    const me = await call(g, 'GET', '/v1/me', { token: await token(g, old) });
-    expect(me.status, JSON.stringify(me.body.error)).toBe(200);
-    expect(me.body.data.wallet).toMatchObject({ coins: 321, gems: 12 });
-    const shop = await call(g, 'GET', '/v1/shop/catalog', { token: await token(g, old) });
-    expect(shop.status, JSON.stringify(shop.body.error)).toBe(200);
-    expect(shop.body.data).toMatchObject({ items: expect.any(Array), types: expect.any(Array) });
-    const tok = await token(g, randomUUID());
-    const q = await call(g, 'POST', '/v1/solo/entry-quotes', {
-      token: tok,
-      body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
-    });
-    expect(q.status, JSON.stringify(q.body.error)).toBe(201);
-    const r = await call(g, 'POST', '/v1/solo/runs', {
-      token: tok,
-      body: { quoteId: q.body.data.quoteId },
-      idem: idemKey('before'),
-    });
-    expect(r.status, JSON.stringify(r.body.error)).toBe(201);
-    const run = r.body.data.run;
-    const n = await call(g, 'POST', `/v1/solo/runs/${run.runId}/next`, {
-      token: tok,
-      body: { expectedRevision: run.revision },
-    });
-    expect(n.status, JSON.stringify(n.body.error)).toBe(200);
-    const fin = await call(g, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
-      token: tok,
-      body: { expectedRevision: n.body.data.run.revision },
-      idem: idemKey('beforef'),
-    });
-    expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
-  });
+      forgetSchemaChecks();
+      clearConfigCache();
+      const g = await attach(name, { start: Date.now() });
+      harnesses.push(g);
+      await publishSynthetic(g, { releaseId: `r-before-${start}`, seq: 1 }, null, true);
+      const me = await call(g, 'GET', '/v1/me', { token: await token(g, old) });
+      expect(me.status, JSON.stringify(me.body.error)).toBe(200);
+      expect(me.body.data.wallet).toMatchObject({ coins: 321, gems: 12 });
+      const shop = await call(g, 'GET', '/v1/shop/catalog', { token: await token(g, old) });
+      expect(shop.status, JSON.stringify(shop.body.error)).toBe(200);
+      expect(shop.body.data).toMatchObject({ items: expect.any(Array), types: expect.any(Array) });
+      const tok = await token(g, randomUUID());
+      const q = await call(g, 'POST', '/v1/solo/entry-quotes', {
+        token: tok,
+        body: { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+      const r = await call(g, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: idemKey('before'),
+      });
+      expect(r.status, JSON.stringify(r.body.error)).toBe(201);
+      const run = r.body.data.run;
+      const n = await call(g, 'POST', `/v1/solo/runs/${run.runId}/next`, {
+        token: tok,
+        body: { expectedRevision: run.revision },
+      });
+      expect(n.status, JSON.stringify(n.body.error)).toBe(200);
+      const fin = await call(g, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+        token: tok,
+        body: { expectedRevision: n.body.data.run.revision },
+        idem: idemKey('beforef'),
+      });
+      expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
+    },
+  );
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {
     const adm = await createAt('ka_test_upgrade_bundle', '0026');

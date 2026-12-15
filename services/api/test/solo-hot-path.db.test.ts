@@ -3,7 +3,9 @@
  * would: account checks, stale revisions, concurrent submissions, replays and the answer rate limit.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clearRunSnapshots } from '../src/services/solo-hot';
+import { processDeletions } from '../src/jobs/tasks';
+import { requestDeletion } from '../src/services/profiles';
+import { clearRunSnapshots, openNextHot } from '../src/services/solo-hot';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -63,6 +65,45 @@ describe('solo hot path', () => {
     const b = await answer(tok, run.runId, n.body.data.question, n.body.data.run.revision);
     expect(b.status).toBe(401);
   });
+
+  it.each(['existing question', 'new level'] as const)(
+    'does not write %s exposure if deletion commits between the hot read and write',
+    async (path) => {
+      const { u, run } = await started();
+      if (path === 'new level') {
+        await h.admin`DELETE FROM game.solo_question_plan WHERE run_id = ${run.runId}`;
+        await h.admin`UPDATE game.solo_runs SET planned_count = 0 WHERE run_id = ${run.runId}`;
+      }
+      clearRunSnapshots();
+      let intercepted = false;
+      const sql = new Proxy(h.api, {
+        apply(target, caller, args) {
+          if (
+            !intercepted &&
+            Array.isArray(args[0]) &&
+            args[0].join(' ').includes('INSERT INTO game.question_exposures')
+          ) {
+            intercepted = true;
+            return (async () => {
+              await h.api.begin((tx) => requestDeletion(tx, u, h.clock.now()));
+              await processDeletions(h.api, h.clock.now());
+              return Reflect.apply(target, caller, args);
+            })();
+          }
+          return Reflect.apply(target, caller, args);
+        },
+      });
+      const result = await openNextHot(
+        { sql, now: h.clock.now(), rng: h.rng, media: null },
+        u,
+        run.runId,
+        run.revision,
+      );
+      expect(intercepted).toBe(true);
+      expect(result).toBeNull();
+      expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE user_id = ${u}`).toHaveLength(0);
+    },
+  );
 
   it('a stale revision is refused and leaves the run unchanged', async () => {
     const { tok, run } = await started();

@@ -97,6 +97,7 @@ export function checkCandidateAgainstBank(
   rawDisplay: string,
   bank: CategoryBank | null,
   profile = 'default-v1',
+  options?: { index: () => ReturnType<typeof buildCategoryIndex>; semanticHints: false },
 ): { eligible: boolean; normalized: string; reason?: string; semanticHints?: string[] } {
   if (!isContentSafeAnswer(rawDisplay)) {
     return { eligible: false, normalized: '', reason: 'UNSAFE_CONTENT' };
@@ -111,13 +112,14 @@ export function checkCandidateAgainstBank(
     if (bank.closedSet !== null || bank.categoryType === 'CLOSED' || bank.categoryType === 'CUSTOM') {
       return { eligible: false, normalized, reason: 'CATEGORY_NOT_OPEN' };
     }
-    const idx = buildCategoryIndex(bank);
+    const idx = options?.index() ?? buildCategoryIndex(bank);
     if (idx.accepted.has(normalized)) {
       return { eligible: false, normalized, reason: 'ALREADY_IN_OFFICIAL_BANK' };
     }
     if (idx.rejected.has(normalized)) {
       return { eligible: false, normalized, reason: 'KNOWN_REJECTED_OR_BANNED' };
     }
+    if (options?.semanticHints === false) return { eligible: true, normalized };
     const hints: string[] = [];
     for (const a of bank.answers) {
       const ck = categoryKey(a.canonical, profile);
@@ -206,6 +208,9 @@ export async function ingestCandidateBatchPg(
 
   const accountHashes = [...new Set((input.accountHashes ?? []).filter((h) => h.length > 0 && h.length <= 128))];
 
+  // Each coordinate is immutable within this signed request. Reuse exact normalized aliases,
+  // confusables and bans; semantic hints are not stored by the ingestion path.
+  const indexes = new Map<string, ReturnType<typeof buildCategoryIndex>>();
   for (const item of input.items) {
     if (item.categoryId === 'custom') {
       skippedIneligible++;
@@ -216,7 +221,17 @@ export async function ingestCandidateBatchPg(
       skippedIneligible++;
       continue;
     }
-    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile);
+    const key = `${bank.id}:${bank.version}`;
+    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile, {
+      semanticHints: false,
+      index: () => {
+        const cached = indexes.get(key);
+        if (cached) return cached;
+        const index = buildCategoryIndex(bank);
+        indexes.set(key, index);
+        return index;
+      },
+    });
     if (!check.eligible) {
       skippedIneligible++;
       continue;

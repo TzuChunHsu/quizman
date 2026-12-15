@@ -16,7 +16,8 @@ import { minimizationV2Available } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 import { newId } from '../lib/ids';
 import { recordStats } from './stats';
-import { recordFactExposuresTx, type FactExposureRow } from './exposure-v2';
+import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from './exposure-v2';
+import { membershipRelease } from './bank-membership';
 
 export async function activeSeason(
   sql: Sql | TxSql,
@@ -63,18 +64,54 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
     const v31 = await minimizationV2Available(tx);
     const cfg = await releaseConfig(tx, matchReleaseId);
     const endedAt = Date.parse(req.endedAt);
-    if (cfg.flags.longTermExposure && req.exposedQuestions) {
-      const rows = await tx<(FactExposureRow & { question_index: number })[]>`
-        SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${req.matchId}
+    if (req.exposedQuestions) {
+      const players = [
+        ...(await lockActiveExposureUsers(
+          tx,
+          req.players.map((p) => p.userId),
+        )),
+      ];
+      const counts = players.map((userId) => req.exposedQuestions?.[userId] ?? 0);
+      const [plan] = await tx<{ version: string | null }[]>`
+        SELECT plan->>'v' AS version FROM game.match_plans WHERE match_id = ${req.matchId}
       `;
-      const counts = req.exposedQuestions;
-      const revealed = rows.filter((row) => row.question_index < (counts[row.user_id] ?? 0));
-      await recordFactExposuresTx(tx, cfg, revealed);
-      // Plan-time reservations are not permanent exposure records for unopened questions.
-      for (const userId of new Set(rows.map((row) => row.user_id))) {
-        await tx`DELETE FROM game.question_exposures WHERE context_id = ${req.matchId} AND user_id = ${userId}
-          AND question_index >= ${counts[userId] ?? 0}`;
+      let opened: FactExposureRow[];
+      if (plan?.version === '2') {
+        // Replace any pre-upgrade plan-time reservations with the signed opening evidence. Use pinned
+        // immutable membership, not the currently active bank or client-provided question identifiers.
+        await tx`
+          DELETE FROM game.question_exposures WHERE user_id = ANY(${players}::uuid[]) AND context_id = ${req.matchId}
+        `;
+        opened = await tx<FactExposureRow[]>`
+          INSERT INTO game.question_exposures
+            (user_id, context_id, question_index, question_id, fact_family_id, answer_mode, difficulty, exposed_at)
+          SELECT p.user_id, mp.match_id, (q.ordinal - 1)::int, v.question_id, v.fact_family_id,
+                 mp.answer_mode, v.difficulty, ${new Date(endedAt)}
+          FROM game.match_plans mp
+          CROSS JOIN unnest(${players}::uuid[], ${counts}::int[]) AS p(user_id, opened)
+          CROSS JOIN LATERAL jsonb_array_elements(mp.plan->'questions') WITH ORDINALITY AS q(choice, ordinal)
+          JOIN content.release_variants v ON v.release_id = ${membershipRelease(tx, matchReleaseId)}
+            AND v.variant_id = (q.choice->>'variantId')::uuid
+          WHERE mp.match_id = ${req.matchId} AND q.ordinal <= p.opened
+          ORDER BY p.user_id, q.ordinal
+          ON CONFLICT DO NOTHING
+          RETURNING user_id, fact_family_id
+        `;
+      } else {
+        // Old stored plans have no compact variant list. If an older room supplies opening evidence,
+        // retain only the proven part of its existing reservations.
+        await tx`
+          DELETE FROM game.question_exposures e WHERE e.user_id = ANY(${players}::uuid[]) AND e.context_id = ${req.matchId}
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(${players}::uuid[], ${counts}::int[]) AS p(user_id, opened)
+              WHERE p.user_id = e.user_id AND e.question_index < p.opened
+          )
+        `;
+        opened = await tx<FactExposureRow[]>`
+          SELECT user_id, fact_family_id FROM game.question_exposures
+          WHERE user_id = ANY(${players}::uuid[]) AND context_id = ${req.matchId}`;
       }
+      await recordFactExposuresTx(tx, cfg, opened);
     }
     await tx`
       INSERT INTO game.matches (match_id, kind, answer_mode, season_id, ruleset_hash, status, question_count, ended_at, summary_hash)

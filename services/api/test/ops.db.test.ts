@@ -3,6 +3,10 @@
  * idempotency / seq / CAS / rollback, staff approvals, kill switches, RLS and append-only enforcement.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG } from '@ka/shared';
+import { processDeletions } from '../src/jobs/tasks';
+import { recordFactExposuresTx } from '../src/services/exposure-v2';
+import { requestDeletion } from '../src/services/profiles';
 import { syntheticPublishBody } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
 import { SECRETS, call, idemKey, setup, signedCall, token, uid, type Harness } from './helpers';
@@ -251,6 +255,30 @@ describe('ops projection (config.ops)', () => {
     // deleted accounts can no longer authenticate into the game API
     expect((await call(h, 'GET', '/v1/me', { token: tok })).status).toBe(401);
   });
+});
+
+it('erases deleted player exposure and refuses delayed bitmap writes without touching another player', async () => {
+  const players = [uid(), uid()];
+  const family = uid();
+  const cfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, longTermExposure: true } };
+  for (const player of players) {
+    await call(h, 'GET', '/v1/me', { token: await token(h, player) });
+    await h.admin`INSERT INTO game.question_exposures
+      (user_id, context_id, question_index, question_id, fact_family_id, answer_mode, difficulty)
+      VALUES (${player}, ${uid()}, 0, ${uid()}, ${family}, 'MULTIPLE_CHOICE', 'EASY')`;
+    await h.api.begin((tx) => recordFactExposuresTx(tx, cfg, [{ user_id: player, fact_family_id: family }]));
+  }
+  const [deleted, active] = players as [string, string];
+  expect(await h.admin`SELECT user_id FROM game.player_long_term_exposures WHERE user_id = ${deleted}`).toHaveLength(1);
+  await h.api.begin((tx) => requestDeletion(tx, deleted, h.clock.now()));
+  expect((await processDeletions(h.api, h.clock.now())).completed).toBeGreaterThan(0);
+  expect(await h.admin`SELECT user_id FROM game.question_exposures WHERE user_id = ANY(${players}::uuid[])`).toEqual([
+    { user_id: active },
+  ]);
+  await h.api.begin((tx) => recordFactExposuresTx(tx, cfg, [{ user_id: deleted, fact_family_id: uid() }]));
+  expect(
+    await h.admin`SELECT user_id FROM game.player_long_term_exposures WHERE user_id = ANY(${players}::uuid[])`,
+  ).toEqual([{ user_id: active }]);
 });
 
 describe('database least privilege', () => {

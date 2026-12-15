@@ -264,3 +264,7 @@ Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 ## Database optimization V4
 
 The Owner authorized DBOPT-01 through DBOPT-22 on 2026-12-13. The [V4 ledger](DATABASE_OPTIMIZATION_V4.md) records evidence, activation limits, and pending acceptance by task. DBOPT-10 extends [Issue #15](https://github.com/TzuChunHsu/quizman/issues/15).
+
+## V6 — Database architecture
+
+The Owner's V6 brief authorizes DB-01–DB-12 as a redesign workstream, not automatic hosted migrations or changes to economic or moderation semantics. Follow [the V6 evidence and rollout tracker](DATABASE_ARCHITECTURE_V6.md). The first increment covers DB-03 opening evidence, DB-12 exposure deletion, and DB-04/05 read-only backlog observability. Separate prototype data is not a production migration.
