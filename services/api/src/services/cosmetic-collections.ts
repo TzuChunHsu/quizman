@@ -47,12 +47,7 @@ export function assertRetentionV5Enabled(cfg: GameConfig): void {
 }
 
 /** Only manifests present in the active signed shop release are public. */
-export async function loadPublishedHomeThemes(
-  sql: Sql,
-  releaseId: string,
-  cfg: GameConfig,
-  appVersion: string,
-) {
+export async function loadPublishedHomeThemes(sql: Sql, releaseId: string, cfg: GameConfig, appVersion: string) {
   const defaults = listHomeThemesForPlayer(cfg, appVersion);
   if (!defaults.enabled) return defaults;
   const rows = await sql<{ item_id: string; asset_id: string; name: string; manifest_json: unknown }[]>`
