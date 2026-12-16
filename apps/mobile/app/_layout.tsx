@@ -300,6 +300,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
+            <Stack.Screen name="announcements" options={{ title: '公告中心' }} />
             <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
             <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
             <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />

@@ -296,19 +296,7 @@ function HomeContent() {
           </ScrollView>
         )}
 
-        {(home.data?.announcements.length ?? 0) > 1 && (
-          <View style={styles.body}>
-            <SectionTitle>最新消息</SectionTitle>
-            {home.data!.announcements.slice(1).map((a) => (
-              <View key={a.announcement_id} style={styles.notice}>
-                <Body style={{ fontWeight: '800' }}>{a.title}</Body>
-                <Body muted small>
-                  {a.body}
-                </Body>
-              </View>
-            ))}
-          </View>
-        )}
+        <Button label="公告中心" kind="quiet" onPress={() => router.push('/announcements')} />
       </ScrollView>
       <LowSparksSheet
         visible={lowSparks}
@@ -355,13 +343,5 @@ const useStyles = makeThemedStyles((palette) =>
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     more: { color: palette.navy, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
-    notice: {
-      backgroundColor: palette.plaster,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderLeftWidth: 4,
-      borderLeftColor: palette.navy,
-      gap: 4,
-    },
   }),
 );

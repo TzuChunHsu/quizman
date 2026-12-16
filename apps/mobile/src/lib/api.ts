@@ -177,11 +177,37 @@ export function fetchHomeRepresentation<T>(
   previous?: ConditionalValue<T>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<T>> {
-  return fetchConditionalRepresentation('/v1/home', previous, signal);
+  return fetchConditionalRepresentation('/v1/home?preview=1', previous, signal);
+}
+
+export interface AnnouncementCursor {
+  releaseId: string;
+  after: string;
+}
+
+export interface AnnouncementPage {
+  releaseId: string;
+  items: { announcement_id: string; title: string; body: string }[];
+  nextCursor: AnnouncementCursor | null;
+}
+
+/** Read only from the current release; the server validates the cursor when content changes. */
+export function fetchAnnouncementsPage(
+  cursor: AnnouncementCursor | null,
+  previous?: ConditionalValue<AnnouncementPage>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<AnnouncementPage>> {
+  const suffix = cursor ? new URLSearchParams({ releaseId: cursor.releaseId, after: cursor.after }).toString() : '';
+  return fetchConditionalRepresentation(suffix ? `/v1/announcements?${suffix}` : '/v1/announcements', previous, signal);
 }
 
 function fetchConditionalRepresentation<T>(
-  path: '/v1/config' | '/v1/catalog/themes' | '/v1/home',
+  path:
+    | '/v1/config'
+    | '/v1/catalog/themes'
+    | '/v1/home?preview=1'
+    | '/v1/announcements'
+    | `/v1/announcements?${string}`,
   previous?: ConditionalValue<T>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<T>> {
@@ -191,10 +217,10 @@ function fetchConditionalRepresentation<T>(
     'X-Request-Id': Crypto.randomUUID(),
   };
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
-  const isHome = path === '/v1/home';
+  const authenticated = path !== '/v1/config' && path !== '/v1/catalog/themes';
   return withRequestDeadline(
     async (deadline) => {
-      if (isHome) {
+      if (authenticated) {
         const token = await accessToken();
         deadline.assertActive();
         if (token) headers.Authorization = `Bearer ${token}`;
@@ -213,6 +239,6 @@ function fetchConditionalRepresentation<T>(
       if (json.data == null) throw new Error('Missing API representation');
       return resolveConditionalValue(response.status, etag, previous, json.data);
     },
-    [signal, isHome ? accountRequests.signal : undefined],
+    [signal, authenticated ? accountRequests.signal : undefined],
   );
 }

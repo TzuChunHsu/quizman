@@ -696,14 +696,77 @@ export function playerRoutes() {
   r.get('/home', async (c) => {
     const d = c.get('deps');
     const now = d.now();
+    const limit = c.req.query('preview') === '1' ? 1 : 20;
     const active = await loadActiveConfig(d.sql, now);
     const announcements = await d.sql`
       SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
       WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})
       ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
-      LIMIT 20`;
+      LIMIT ${limit}`;
     const data = { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance };
     // Hash the current eligible window, not just the active release: notices may start or expire without a release.
+    const etag = await sha256(JSON.stringify(data));
+    const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
+  });
+
+  r.get('/announcements', async (c) => {
+    const input = query(
+      c,
+      z.object({
+        limit: z.coerce.number().int().min(1).max(20).default(12),
+        releaseId: z
+          .string()
+          .regex(/^[A-Za-z0-9._-]{3,64}$/)
+          .optional(),
+        after: uuid.optional(),
+      }),
+    );
+    if ((input.releaseId === undefined) !== (input.after === undefined))
+      throw new ApiError('VALIDATION_FAILED', 'incomplete announcement cursor');
+    const d = c.get('deps');
+    const now = d.now();
+    const { releaseId } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (input.releaseId !== undefined && input.releaseId !== releaseId)
+      throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
+    // Resolve the anchor and page with one SQL round trip, retaining PostgreSQL's timestamp precision. A left
+    // join distinguishes a valid exhausted cursor (one null row) from an unknown or not-yet-visible cursor.
+    const rows = await d.sql<({ announcement_id: string; title: string; body: string } | { announcement_id: null })[]>`
+      WITH anchor AS (
+        ${
+          input.after
+            ? d.sql`SELECT starts_at FROM content.release_announcements
+                WHERE release_id = ${releaseId} AND announcement_id = ${input.after}
+                  AND (starts_at IS NULL OR starts_at <= ${new Date(now)})`
+            : d.sql`SELECT NULL::timestamptz AS starts_at`
+        }
+      )
+      SELECT notice.announcement_id, notice.title, notice.body FROM anchor
+      LEFT JOIN LATERAL (
+        SELECT announcement_id, title, body, starts_at FROM content.release_announcements
+        WHERE release_id = ${releaseId}
+          AND (starts_at IS NULL OR starts_at <= ${new Date(now)})
+          AND (ends_at IS NULL OR ends_at > ${new Date(now)})
+          ${
+            input.after
+              ? d.sql`AND (
+                     (anchor.starts_at IS NULL AND starts_at IS NULL AND announcement_id > ${input.after})
+                     OR (anchor.starts_at IS NOT NULL AND (starts_at IS NULL OR starts_at < anchor.starts_at
+                         OR (starts_at = anchor.starts_at AND announcement_id > ${input.after})))
+                   )`
+              : d.sql``
+          }
+        ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
+        LIMIT ${input.limit + 1}
+      ) notice ON true
+      ORDER BY notice.starts_at DESC NULLS LAST, notice.announcement_id ASC`;
+    if (!rows.length) throw new ApiError('VALIDATION_FAILED', 'invalid announcement cursor');
+    const window = rows.filter((row) => row.announcement_id !== null);
+    const items = window.slice(0, input.limit);
+    const last = items.at(-1);
+    const nextCursor = last && window.length > input.limit ? { releaseId, after: last.announcement_id } : null;
+    const data = { releaseId, items, nextCursor };
     const etag = await sha256(JSON.stringify(data));
     const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });

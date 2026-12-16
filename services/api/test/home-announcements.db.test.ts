@@ -26,9 +26,15 @@ it('bounds the ordered home feed and revalidates expiring and scheduled notices'
     });
   const first = await req();
   expect(first.status).toBe(200);
-  const before = (await first.json()) as { data: { announcements: { title: string }[] } };
+  const normal = await first.text();
+  const before = JSON.parse(normal) as { data: { announcements: { title: string }[] } };
   expect(before.data.announcements).toHaveLength(20);
   expect(before.data.announcements[0]?.title).toBe('current');
+  const preview = await h.app.request('/v1/home?preview=1', { headers: { Authorization: `Bearer ${jwt}` } });
+  const compact = await preview.text();
+  expect(JSON.parse(compact).data.announcements).toEqual([before.data.announcements[0]]);
+  expect(new TextEncoder().encode(compact).byteLength).toBeLessThan(new TextEncoder().encode(normal).byteLength / 2);
+  expect(preview.headers.get('ETag')).not.toBe(first.headers.get('ETag'));
   const etag = first.headers.get('ETag');
   expect(etag).toBeTruthy();
   expect(first.headers.get('Cache-Control')).toBe('private, no-cache');
@@ -41,4 +47,63 @@ it('bounds the ordered home feed and revalidates expiring and scheduled notices'
   const after = (await changed.json()) as { data: { announcements: { title: string }[] } };
   expect(after.data.announcements[0]?.title).toBe('scheduled');
   expect(after.data.announcements.some((n) => n.title === 'current')).toBe(false);
+});
+
+type AnnouncementPage = {
+  data: {
+    releaseId: string;
+    items: { announcement_id: string; title: string; body: string }[];
+    nextCursor: { releaseId: string; after: string } | null;
+  };
+};
+const readPage = async (response: Response) => ((await response.json()) as AnnouncementPage).data;
+
+it('pages the active release without duplicate ties, stale releases, or unpublished notices', async () => {
+  await publishSynthetic(h, { releaseId: 'r-home-pages', seq: 2 }, 'r-home-1');
+  const now = h.clock.now();
+  const ids = Array.from({ length: 7 }, (_, i) => `00000000-0000-4000-8000-00000000000${i + 1}`);
+  for (const [i, id] of ids.entries()) {
+    await h.admin`
+      INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url)
+      VALUES ('r-home-pages', ${id}, ${`page-${i}`}, 'plain text',
+              ${i === 5 ? new Date(now + 10000) : i < 3 || i === 6 ? new Date(now - 1) : null},
+              ${i === 1 ? new Date(now + 1) : i === 6 ? new Date(now) : null},
+              'https://example.invalid/unapproved')`;
+  }
+  const bearer = await token(h, uid());
+  const request = (url: string, etag?: string) =>
+    h.app.request(`/v1/announcements${url}`, {
+      headers: { Authorization: `Bearer ${bearer}`, ...(etag ? { 'If-None-Match': etag } : {}) },
+    });
+  expect((await h.app.request('/v1/announcements')).status).toBe(401);
+  expect((await request('?limit=21')).status).toBe(400);
+  expect((await request(`?after=${ids[0]}`)).status).toBe(400);
+  const first = await request('?limit=2');
+  expect(first.status).toBe(200);
+  expect(first.headers.get('Cache-Control')).toBe('private, no-cache');
+  expect(first.headers.get('Vary')).toBe('Authorization');
+  const firstData = await readPage(first);
+  expect(firstData.items.map((r) => r.announcement_id)).toEqual(ids.slice(0, 2));
+  expect(firstData.items[0]).not.toHaveProperty('link_url');
+  const etag = first.headers.get('ETag')!;
+  expect(etag).toBeTruthy();
+  expect((await request('?limit=2', etag)).status).toBe(304);
+  const next = '?limit=2&' + new URLSearchParams(firstData.nextCursor!);
+  h.clock.advance(2); // Cursor ordering remains anchored to an expired notice without showing its body again.
+  const second = await readPage(await request(next));
+  expect(second.items.map((r) => r.announcement_id)).toEqual(ids.slice(2, 4));
+  const third = await readPage(await request('?limit=2&' + new URLSearchParams(second.nextCursor!)));
+  expect(third.items.map((r) => r.announcement_id)).toEqual(ids.slice(4, 5));
+  expect(third.nextCursor).toBeNull();
+  const exhausted = await request(`?releaseId=r-home-pages&after=${ids[4]}`);
+  expect(exhausted.status).toBe(200);
+  expect(await readPage(exhausted)).toEqual({ releaseId: 'r-home-pages', items: [], nextCursor: null });
+  const scheduled = await request(`?releaseId=r-home-pages&after=${ids[5]}`);
+  expect(scheduled.status).toBe(400);
+  expect((await request('?releaseId=r-home-pages&after=00000000-0000-4000-8000-000000000099')).status).toBe(400);
+  await publishSynthetic(h, { releaseId: 'r-home-pages-next', seq: 3 }, 'r-home-pages');
+  expect((await request(next)).status).toBe(409);
+  // Simulate switching the pointer in a different isolate without clearing this isolate's cache.
+  await h.admin`UPDATE content.active_release SET release_id = 'r-home-pages' WHERE id = 1`;
+  expect((await request(next)).status).toBe(200);
 });

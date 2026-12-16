@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchHomeRepresentation, fetchPublicCatalog, fetchPublicConfig } from './api';
+import { api, fetchAnnouncementsPage, fetchHomeRepresentation, fetchPublicCatalog, fetchPublicConfig } from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,
@@ -90,10 +90,32 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
     f.fetch.mockResolvedValueOnce(body(json, 304));
     await expect(fetchHomeRepresentation(previous)).resolves.toEqual(previous);
     const headers = new Headers(f.fetch.mock.calls[0]?.[1]?.headers);
-    expect(f.fetch.mock.calls[0]?.[0]).toBe('https://example.invalid/v1/home');
+    expect(f.fetch.mock.calls[0]?.[0]).toBe('https://example.invalid/v1/home?preview=1');
     expect(headers.get('Authorization')).toBe('Bearer token');
     expect(headers.get('If-None-Match')).toBe(previous.etag);
     expect(json).not.toHaveBeenCalled();
+  });
+
+  it('authenticates announcement pages and cancels in-flight revalidation when accounts switch', async () => {
+    const cursor = { releaseId: 'release.2', after: '00000000-0000-4000-8000-000000000001' };
+    const previous = { data: { items: [], releaseId: 'release.2', nextCursor: null }, etag: 'W/"page-2"' };
+    const json = vi.fn(never);
+    f.fetch.mockResolvedValueOnce(body(json, 304));
+    await expect(fetchAnnouncementsPage(cursor, previous)).resolves.toEqual(previous);
+    const [url, init] = f.fetch.mock.calls[0]!;
+    expect(url).toBe(
+      'https://example.invalid/v1/announcements?releaseId=release.2&after=00000000-0000-4000-8000-000000000001',
+    );
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
+    expect(new Headers(init?.headers).get('If-None-Match')).toBe(previous.etag);
+    expect(json).not.toHaveBeenCalled();
+
+    f.fetch.mockResolvedValueOnce(body(never));
+    const pending = expect(fetchAnnouncementsPage(null)).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(0);
+    f.auth?.('SIGNED_IN', { user: { id: 'second' } });
+    await pending;
+    expect(f.fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
   });
 
   it('cancels a body read on user cancellation or account change', async () => {
