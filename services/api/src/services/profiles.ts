@@ -41,17 +41,20 @@ export async function ensureProfile(
   if (existing?.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   return sql.begin(async (tx) => {
     const suffix = randomCode(rng, 5);
-    await tx`
+    const [row] = await tx<ProfileRow[]>`
       INSERT INTO game.profiles (user_id, is_guest, nickname, public_alias)
       VALUES (${user.userId}, ${user.isGuest}, ${'玩家' + suffix}, ${'Player-' + suffix})
-      ON CONFLICT (user_id) DO UPDATE SET is_guest = game.profiles.is_guest AND EXCLUDED.is_guest`;
+      ON CONFLICT (user_id) DO UPDATE SET is_guest = game.profiles.is_guest AND EXCLUDED.is_guest
+      WHERE game.profiles.deleted_at IS NULL
+      RETURNING *`;
+    // An account can be tombstoned after the optimistic profile read but before a concurrent link gets the row.
+    if (!row) throw new ApiError('UNAUTHORIZED', 'account deleted');
     // guest policy C (Owner 2026-12-11): guests get the same account-bound wallet and play credits. Both inserts are
     // idempotent and the initial grant is keyed by user id, so linking Google/Facebook/Apple to the same identity
     // (or a retry) never grants twice.
     await ensureWallets(tx, user.userId);
     await ensureCreditState(tx, user.userId, policyFrom(cfg), now);
-    const [row] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
-    return row!;
+    return row;
   });
 }
 
@@ -79,6 +82,11 @@ export function assertSoloModeAllowed(p: ProfileRow, mode: string) {
 export async function ensureGuestEconomy(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number): Promise<void> {
   if (!p.is_guest) return;
   await sql.begin(async (tx) => {
+    const [current] = await tx<{ is_guest: boolean }[]>`
+      SELECT is_guest FROM game.profiles WHERE user_id = ${p.user_id} AND deleted_at IS NULL FOR UPDATE
+    `;
+    if (!current) throw new ApiError('UNAUTHORIZED', 'account deleted');
+    if (!current.is_guest) return;
     await ensureWallets(tx, p.user_id);
     await ensureCreditState(tx, p.user_id, policyFrom(cfg), now);
   });
@@ -122,6 +130,7 @@ export async function changeNickname(tx: TxSql, cfg: GameConfig, userId: string,
   const name = validateNickname(cfg, raw);
   const [p] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
   if (!p) throw new ApiError('NOT_FOUND', 'profile not found');
+  if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   if (
     !p.nickname_free_change &&
     p.nickname_changed_at &&
@@ -138,8 +147,10 @@ export async function changeNickname(tx: TxSql, cfg: GameConfig, userId: string,
 
 export async function patchSettings(tx: TxSql, userId: string, patch: Record<string, unknown>) {
   const [row] = await tx<{ settings: Record<string, unknown> }[]>`
-    UPDATE game.profiles SET settings = settings || ${tx.json(patch as never)} WHERE user_id = ${userId} RETURNING settings`;
-  return row?.settings ?? {};
+    UPDATE game.profiles SET settings = settings || ${tx.json(patch as never)}
+    WHERE user_id = ${userId} AND deleted_at IS NULL RETURNING settings`;
+  if (!row) throw new ApiError('UNAUTHORIZED', 'account unavailable');
+  return row.settings;
 }
 
 /** GET /v1/me: profile, level progress, wallets, play credits, current-season ratings/tiers. */
@@ -189,7 +200,13 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
 
 /** Account deletion (plan §10, App Store 5.1.1(v)): immediate soft-delete + async job anonymises PII; ledgers keep pseudonymous ids. */
 export async function requestDeletion(tx: TxSql, userId: string, now: number) {
-  await tx`UPDATE game.profiles SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', settings = '{}'::jsonb WHERE user_id = ${userId} AND deleted_at IS NULL`;
+  const [deleted] = await tx`
+    UPDATE game.profiles
+    SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', public_alias = 'deleted',
+        settings = '{}'::jsonb, showcase = '{}'
+    WHERE user_id = ${userId} AND deleted_at IS NULL
+    RETURNING user_id`;
+  if (!deleted) return { status: 'PENDING' as const };
   await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
   await forceEndLock(tx, userId, 'account deleted', 'player', now);
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;

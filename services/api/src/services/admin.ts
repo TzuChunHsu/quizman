@@ -576,9 +576,11 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       result = { unbanned: true };
       break;
     case 'nickname_reset': {
-      await needUser();
       const nick = '玩家' + randomCode(ctx.rng, 5);
-      await tx`UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true WHERE user_id = ${t}::uuid`;
+      const [profile] = await tx`
+        UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true
+        WHERE user_id = ${t}::uuid AND deleted_at IS NULL RETURNING user_id`;
+      if (!profile) throw new ApiError('NOT_FOUND', 'player not found');
       result = { nickname: nick };
       break;
     }

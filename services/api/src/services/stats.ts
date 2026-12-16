@@ -326,6 +326,9 @@ export async function setShowcase(tx: TxSql, userId: string, awardIds: string[])
   const have = new Set(owned.map((r) => r.award_id));
   const invalid = awardIds.filter((id) => !isAchievement(id) || !have.has(id));
   if (invalid.length) throw new ApiError('VALIDATION_FAILED', 'only unlocked achievements can be shown', { invalid });
-  await tx`UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId}`;
+  const [profile] = await tx`
+    UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId} AND deleted_at IS NULL
+    RETURNING user_id`;
+  if (!profile) throw new ApiError('UNAUTHORIZED', 'account unavailable');
   return awardIds;
 }
