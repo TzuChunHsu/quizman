@@ -54,7 +54,8 @@ jobs:
 
   ios:
     runs-on: macos-26
-    timeout-minutes: 40
+    # Run #20 spent 37m35s after runner assignment; leave headroom for a normal full build.
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: apps/mobile
@@ -75,7 +76,29 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
           scheme=$(basename "$workspace" .xcworkspace)
+          set -o pipefail
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/quizman-ios" \
-            CODE_SIGNING_ALLOWED=NO build
+            -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/quizman-xcode.log"
           test -n "$(find "$RUNNER_TEMP/quizman-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
+
+      - name: Report iOS Simulator build architecture evidence
+        continue-on-error: true
+        run: |
+          node --test scripts/xcode-architecture-tasks.test.mjs
+          {
+            echo '### iOS Simulator architecture evidence'
+            node scripts/xcode-architecture-tasks.mjs "$RUNNER_TEMP/quizman-xcode.log"
+            echo
+            echo 'These counts describe printed build tasks, not every source file or bundled dependency.'
+            shopt -s nullglob
+            apps=("$RUNNER_TEMP"/quizman-ios/Build/Products/Debug-iphonesimulator/*.app)
+            if [[ ${#apps[@]} -eq 1 ]] &&
+              executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist") &&
+              [[ -n "$executable" && "$executable" != */* ]] &&
+              slices=$(lipo -archs "${apps[0]}/$executable"); then
+              printf 'App executable slices: `%s`\n' "$slices"
+            else
+              echo 'App executable slices: unavailable.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
