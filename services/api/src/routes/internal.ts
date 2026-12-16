@@ -7,6 +7,7 @@ import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/surviv
  * The CMS never receives game DB credentials; this is its only write path.
  */
 import { Hono } from 'hono';
+import type { AnySql } from '@ka/db';
 import {
   AdminActionReqZ,
   AdminApproveReqZ,
@@ -91,6 +92,14 @@ const AnalyticsQueryZ = z.object({
   includeSynthetic: z.enum(['true', 'false']).optional(),
   format: z.enum(['json', 'csv']).default('json'),
 });
+
+/** The signed CMS bridge supplies the staff ID linked to its authenticated reviewer, never a browser-supplied ID. */
+async function requireSurvivalReviewer(sql: AnySql, staffId: string): Promise<'OWNER'> {
+  const [staff] = await sql<{ role: 'OWNER' }[]>`
+    SELECT role FROM ops.staff WHERE user_id = ${staffId}::uuid AND active AND role = 'OWNER'`;
+  if (!staff) throw new ApiError('FORBIDDEN', 'active owner required');
+  return staff.role;
+}
 
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
@@ -643,33 +652,63 @@ export function internalRoutes() {
   });
 
   // Directus CMS moderation endpoints for community candidate answers (A9, signed by PUBLISH_SIGNING_SECRET)
-  r.get('/admin/survival/candidates', async (c) => {
+  r.post('/admin/survival/candidates/list', async (c) => {
     const d = c.get('deps');
-    const q = query(
+    const q = await body(
       c,
-      z.object({
+      z.strictObject({
+        staffId: uuid,
         status: z.enum(['PENDING', 'NEEDS_REVIEW', 'APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']).optional(),
         categoryId: z.string().min(1).max(64).optional(),
-        limit: z.coerce.number().int().min(1).max(200).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
       }),
     );
-    return ok(c, { candidates: await listCandidatesForReviewPg(d.sql, q) });
+    const { staffId, ...filters } = q;
+    await requireSurvivalReviewer(d.sql, staffId);
+    return ok(c, {
+      candidates: await listCandidatesForReviewPg(d.sql, filters),
+    });
   });
 
   r.post('/admin/survival/candidates/:candidateId/review', async (c) => {
     const d = c.get('deps');
-    const candidateId = uuid.parse(c.req.param('candidateId'));
+    const id = uuid.safeParse(c.req.param('candidateId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid candidate ID');
+    const candidateId = id.data;
     const req = await body(
       c,
       z.strictObject({
         status: z.enum(['APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']),
-        reviewedBy: z.string().min(1).max(64),
+        staffId: uuid,
+        expectedRevision: z.string().regex(/^(?:PENDING|NEEDS_REVIEW|APPROVED|REJECTED|MERGED|ARCHIVED):[0-9]{1,20}$/),
         reviewReason: z.string().max(500).optional(),
         canonicalAnswerId: z.string().min(1).max(128).optional(),
         sourceReference: z.string().max(500).optional(),
       }),
     );
-    return ok(c, { candidate: await reviewCandidatePg(d.sql, { candidateId, ...req }) });
+    const { staffId, expectedRevision, ...decision } = req;
+    const candidate = await d.sql.begin(async (tx) => {
+      const role = await requireSurvivalReviewer(tx, staffId);
+      const [before] = await tx<{ status: string; revision: string }[]>`
+        SELECT status, status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
+        FROM game.cs_candidate_answers WHERE candidate_id = ${candidateId}::uuid FOR UPDATE`;
+      if (!before) throw new ApiError('NOT_FOUND', 'candidate not found');
+      if (before.revision !== expectedRevision) throw new ApiError('CONFLICT', 'candidate changed');
+      const result = await reviewCandidatePg(tx, {
+        candidateId,
+        ...decision,
+        reviewedBy: staffId,
+      });
+      const detail = {
+        from: before.status,
+        to: result.status,
+        canonicalAnswerId: result.canonicalAnswerId,
+      };
+      await tx`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+        VALUES (${staffId}, ${role}, 'survival.candidate_review', ${candidateId}, ${tx.json(detail)}, ${c.get('requestId')})`;
+      return result;
+    });
+    return ok(c, { candidate });
   });
 
   return r;

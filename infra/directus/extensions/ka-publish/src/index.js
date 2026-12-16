@@ -3,6 +3,7 @@
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
+import { mountCandidateModeration } from './candidate-moderation.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
@@ -86,6 +87,17 @@ async function signedText(env, path) {
 
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
+
+  init('routes.custom.before', ({ app }) =>
+    mountCandidateModeration(app, {
+      env,
+      // One system-context read of the authenticated actor's link; never pass through a client-supplied actor ID.
+      readStaff: async (user) =>
+        (await svc('directus_users')).readOne(user, {
+          fields: ['status', 'ka_staff_id'],
+        }),
+    }),
+  );
 
   // ---------------------------------------------------------------- table setup on start
   // Adds missing collections, fields, relations and dashboards from schema/*.json (uploaded beside this hook, or

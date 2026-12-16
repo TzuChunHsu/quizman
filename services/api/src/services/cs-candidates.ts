@@ -12,7 +12,7 @@
  *   priority (`NEEDS_REVIEW`); it NEVER auto-approves or auto-publishes to the official bank.
  * - Private versioned banks live in private R2 with mandatory SHA-256 verification and size limits.
  */
-import type { Sql } from '@ka/db';
+import type { AnySql, Sql } from '@ka/db';
 import {
   buildCategoryIndex,
   categoryKey,
@@ -312,11 +312,13 @@ export async function ingestCandidateBatchPg(
   return { accepted, skippedDuplicates, skippedIneligible };
 }
 
+export type CandidateModerationRecord = CandidateRecord & { revision: string };
+
 /** CMS moderation listing for Directus review queue (A9). */
 export async function listCandidatesForReviewPg(
   sql: Sql,
   opts: { status?: CandidateStatus; categoryId?: string; limit?: number } = {},
-): Promise<CandidateRecord[]> {
+): Promise<CandidateModerationRecord[]> {
   const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
   const rows = await sql<
     {
@@ -335,12 +337,14 @@ export async function listCandidatesForReviewPg(
       review_reason: string | null;
       reviewed_by: string | null;
       source_reference: string | null;
+      revision: string;
     }[]
   >`
     SELECT candidate_id, category_id, normalized_answer, display_answer,
            accepted_count, distinct_match_count, distinct_account_count, distinct_group_hash_count,
            bank_version, normalization_version, status, canonical_answer_id,
-           review_reason, reviewed_by, source_reference
+           review_reason, reviewed_by, source_reference,
+           status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
     FROM game.cs_candidate_answers
     WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})
       AND (${opts.categoryId ?? null}::text IS NULL OR category_id = ${opts.categoryId ?? null})
@@ -366,12 +370,13 @@ export async function listCandidatesForReviewPg(
     reviewReason: r.review_reason,
     reviewedBy: r.reviewed_by,
     sourceReference: r.source_reference,
+    revision: r.revision,
   }));
 }
 
 /** CMS human moderation decision for a candidate answer (A9). */
 export async function reviewCandidatePg(
-  sql: Sql,
+  sql: AnySql,
   params: {
     candidateId: string;
     status: 'APPROVED' | 'REJECTED' | 'MERGED' | 'ARCHIVED';
@@ -380,7 +385,7 @@ export async function reviewCandidatePg(
     canonicalAnswerId?: string;
     sourceReference?: string;
   },
-): Promise<CandidateRecord> {
+): Promise<CandidateModerationRecord> {
   if (params.status === 'MERGED' && !params.canonicalAnswerId) {
     throw new ApiError('VALIDATION_FAILED', 'MERGED requires canonicalAnswerId');
   }
@@ -401,12 +406,13 @@ export async function reviewCandidatePg(
       review_reason: string | null;
       reviewed_by: string | null;
       source_reference: string | null;
+      revision: string;
     }[]
   >`
     UPDATE game.cs_candidate_answers
     SET status = ${params.status},
         reviewed_by = ${params.reviewedBy},
-        reviewed_at = now(),
+        reviewed_at = GREATEST(clock_timestamp(), reviewed_at + interval '1 microsecond'),
         review_reason = ${params.reviewReason ?? null},
         canonical_answer_id = COALESCE(${params.canonicalAnswerId ?? null}, canonical_answer_id),
         source_reference = COALESCE(${params.sourceReference ?? null}, source_reference)
@@ -414,7 +420,8 @@ export async function reviewCandidatePg(
     RETURNING candidate_id, category_id, normalized_answer, display_answer,
               accepted_count, distinct_match_count, distinct_account_count, distinct_group_hash_count,
               bank_version, normalization_version, status, canonical_answer_id,
-              review_reason, reviewed_by, source_reference
+              review_reason, reviewed_by, source_reference,
+           status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
   `;
   if (!r) throw new ApiError('NOT_FOUND', 'candidate not found');
   return {
@@ -433,6 +440,7 @@ export async function reviewCandidatePg(
     reviewReason: r.review_reason,
     reviewedBy: r.reviewed_by,
     sourceReference: r.source_reference,
+    revision: r.revision,
   };
 }
 

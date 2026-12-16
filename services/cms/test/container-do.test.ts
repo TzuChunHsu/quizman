@@ -292,7 +292,7 @@ describe('CMS with an R2 key that R2 refuses', () => {
     const storage = memoryStorage();
     const d = durableObject(container, env(), storage);
     expect((await d.fetch(page())).status).toBe(200);
-    await settle();
+    await drainDiagnostics();
     expect(container.startCalls).toBe(1);
     const stored = { verdict: 'rejected', op: 'list', status: 403, code: 'SignatureDoesNotMatch' };
     expect(storage.map.get('cms_r2_check')).toMatchObject(stored);

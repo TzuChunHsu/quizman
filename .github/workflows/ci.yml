@@ -44,6 +44,12 @@ jobs:
       - run: pnpm test
       - name: Database migrations + integration tests (RLS, ledger, settlement, IAP, admin)
         run: pnpm test:db
+      - name: Test deletion-journal replay in an isolated synthetic restore database
+        env:
+          TEST_RESTORE_FIXTURE_URL: postgres://postgres:postgres@127.0.0.1:54329/quizman_restore_fixture
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE quizman_restore_fixture'
+          node --test tools/backup/restore-deletion-fixture.test.mjs
       - name: Config registry coverage (every key has CMS field, consumer and test)
         run: pnpm config:coverage
       - name: Generated config docs are up to date

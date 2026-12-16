@@ -1,0 +1,22 @@
+# Restore deletion replay: offline fixture only
+
+This prototype does not change the restore CLI or provide a production restore acceptance gate. It verifies an
+Ed25519-signed journal against a separately trusted source, backup SHA-256, snapshot start, required cutoff,
+and high-water mark. The signed window must be complete and in order. The signer must attest coverage using an
+independent durable journal/checkpoint; a signature alone cannot prove that a producer omitted no intent.
+Missing, unsigned, mismatched, excessively large, or chronologically invalid input fails closed.
+
+The apply function accepts only an explicitly named synthetic PostgreSQL fixture on a loopback TCP address. It
+locks profiles in UUID order and atomically restores an app tombstone, queues the existing deletion job, and
+notifies the CMS projection outbox. The same verified journal can be replayed without extra writes. Absent or
+chronologically incompatible fixture identities cause rollback of the entire replay, rather than silently
+discarding intent. No financial or Auth tables are modified.
+
+The fixture does not delete Supabase Auth users, drain app cleanup, revoke existing sockets or verify live journal
+coverage. Do not promote a restored target using this result. Before use outside synthetic testing, approve source
+key custody and checkpoint ownership, authorize target-only Auth credentials, retain journal evidence for the
+lifetime of selectable backups, and verify the full private-data cleanup, Auth revocation, CMS resync, and
+reconnection behavior in an isolated non-production target. Never store email addresses or user JWTs in the journal.
+
+The offline test needs Node only. The PostgreSQL test is opt-in: set `TEST_RESTORE_FIXTURE_URL` to a fresh,
+disposable PostgreSQL database named `quizman_restore_fixture` on loopback. The test creates synthetic schemas.
