@@ -15,6 +15,8 @@ list after a conflict or uncertain acknowledgement; the bridge never automatical
 browser does not receive the signing credential or supply an actor identity.
 
 Moderation does not publish a bank, alter an existing immutable private object, or change room-pinned versions.
-This bridge is an API, not a Directus App moderation screen. Before release, verify the deployed authentication
-and staff-link policies, the review UI and publish approval, and two rooms pinned to different bank versions
-against staged private objects. No Cloudflare settings are required for local tests.
+The [local Directus App module](../infra/directus/extensions/ka-candidate-review/README.md) uses this bridge.
+The isolated smoke test runs real Directus with a synthetic signed upstream; Game Owner authorization,
+version conflicts and audit atomicity are independently covered by the real Game PostgreSQL suite.
+Before release, verify staged authentication and staff-link policies, publication approval, and two rooms pinned
+to different versions against staged private objects. Production extension packaging is unchanged.

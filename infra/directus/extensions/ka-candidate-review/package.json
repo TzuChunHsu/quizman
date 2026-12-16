@@ -1,0 +1,12 @@
+{
+  "name": "directus-extension-ka-candidate-review",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Owner-only Category Survival candidate moderation in Directus Data Studio.",
+  "directus:extension": {
+    "type": "module",
+    "path": "src/index.js",
+    "source": "src/index.js",
+    "host": "^12.0.0"
+  }
+}
