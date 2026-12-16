@@ -161,7 +161,7 @@ export async function fetchPublicConfig(
   previous?: ConditionalValue<{ config: unknown }>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<{ config: unknown }>> {
-  return fetchPublicRepresentation('/v1/config', previous, signal);
+  return fetchConditionalRepresentation('/v1/config', previous, signal);
 }
 
 /** The published catalog is public and varies by app version; do not fetch a session token for it. */
@@ -169,11 +169,19 @@ export function fetchPublicCatalog<T>(
   previous?: ConditionalValue<T>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<T>> {
-  return fetchPublicRepresentation('/v1/catalog/themes', previous, signal);
+  return fetchConditionalRepresentation('/v1/catalog/themes', previous, signal);
 }
 
-function fetchPublicRepresentation<T>(
-  path: '/v1/config' | '/v1/catalog/themes',
+/** The authenticated lobby feed revalidates against the current release and notice schedule. */
+export function fetchHomeRepresentation<T>(
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
+  return fetchConditionalRepresentation('/v1/home', previous, signal);
+}
+
+function fetchConditionalRepresentation<T>(
+  path: '/v1/config' | '/v1/catalog/themes' | '/v1/home',
   previous?: ConditionalValue<T>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<T>> {
@@ -183,8 +191,14 @@ function fetchPublicRepresentation<T>(
     'X-Request-Id': Crypto.randomUUID(),
   };
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
+  const isHome = path === '/v1/home';
   return withRequestDeadline(
     async (deadline) => {
+      if (isHome) {
+        const token = await accessToken();
+        deadline.assertActive();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
       const response = await fetch(`${APP_CONFIG.apiUrl}${path}`, { headers, signal: deadline.signal });
       deadline.assertActive();
       const etag = response.headers.get('ETag') ?? undefined;
@@ -196,9 +210,9 @@ function fetchPublicRepresentation<T>(
       deadline.assertActive();
       if (json.error)
         throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
-      if (json.data == null) throw new Error('Missing public API representation');
+      if (json.data == null) throw new Error('Missing API representation');
       return resolveConditionalValue(response.status, etag, previous, json.data);
     },
-    [signal],
+    [signal, isHome ? accountRequests.signal : undefined],
   );
 }

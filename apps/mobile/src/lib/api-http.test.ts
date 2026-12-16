@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchPublicCatalog, fetchPublicConfig } from './api';
+import { api, fetchHomeRepresentation, fetchPublicCatalog, fetchPublicConfig } from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,
@@ -82,6 +82,18 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
       new Response(JSON.stringify({ data: disabled, error: null }), { headers: { ETag: 'W/"theme-off"' } }),
     );
     await expect(fetchPublicCatalog(first)).resolves.toEqual({ data: disabled, etag: 'W/"theme-off"' });
+  });
+
+  it('authenticates home revalidation and keeps the cached notices when no response body is sent', async () => {
+    const previous = { data: { announcements: [] }, etag: 'W/"home-1"' };
+    const json = vi.fn(never);
+    f.fetch.mockResolvedValueOnce(body(json, 304));
+    await expect(fetchHomeRepresentation(previous)).resolves.toEqual(previous);
+    const headers = new Headers(f.fetch.mock.calls[0]?.[1]?.headers);
+    expect(f.fetch.mock.calls[0]?.[0]).toBe('https://example.invalid/v1/home');
+    expect(headers.get('Authorization')).toBe('Bearer token');
+    expect(headers.get('If-None-Match')).toBe(previous.etag);
+    expect(json).not.toHaveBeenCalled();
   });
 
   it('cancels a body read on user cancellation or account change', async () => {

@@ -26,12 +26,14 @@ import {
   ShopQuoteReqZ,
   STUDIO_CONTACT,
   uuid,
+  sha256,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
+import { isEtagMatch } from '../lib/cache-headers';
 import { withIdempotency } from '../lib/idempotency';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 
@@ -697,8 +699,15 @@ export function playerRoutes() {
     const active = await loadActiveConfig(d.sql, now);
     const announcements = await d.sql`
       SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
-      WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`;
-    return ok(c, { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance });
+      WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})
+      ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
+      LIMIT 20`;
+    const data = { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance };
+    // Hash the current eligible window, not just the active release: notices may start or expire without a release.
+    const etag = await sha256(JSON.stringify(data));
+    const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
   });
 
   // ---------------------------------------------------------------- rooms & ranked queue

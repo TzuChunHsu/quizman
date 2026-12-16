@@ -4,7 +4,7 @@
  * the Bento row (今日進度, 每週補給, 俱樂部月卡) → milestone card → popular topics → news. Every number is server data.
  * Out of 靈感, the buzzer opens the 靈感不足 sheet instead of going dead.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,7 +13,8 @@ import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from 
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
-import { api, errorText, serverClock } from '../../src/lib/api';
+import { api, errorText, fetchHomeRepresentation, serverClock } from '../../src/lib/api';
+import type { ConditionalValue } from '../../src/lib/request-optimizer';
 import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
@@ -71,7 +72,14 @@ function HomeContent() {
   const setMe = useSession((s) => s.setMe);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
-  const home = useQuery({ queryKey: ['home'], queryFn: () => api<Home>('/v1/home') });
+  const queryClient = useQueryClient();
+  const homeKey = ['home', me.data?.userId] as const;
+  const home = useQuery({
+    queryKey: homeKey,
+    queryFn: ({ signal }) => fetchHomeRepresentation(queryClient.getQueryData<ConditionalValue<Home>>(homeKey), signal),
+    enabled: !!me.data?.userId,
+    select: (representation) => representation.data,
+  });
   const mailCount = useQuery({
     queryKey: ['mail-count'],
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),

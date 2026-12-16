@@ -206,11 +206,9 @@ export async function campaignStats(sql: Sql, campaignId: string) {
  * The mail one player can see now. Audience rules live here only, so list, detail, read and claim agree:
  * a mail the player cannot see does not exist for them (NOT_FOUND, never FORBIDDEN, so ids cannot be probed).
  */
-async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
+function visibleMailPage(sql: Sql | TxSql, userId: string, now: number, campaignId?: string) {
   const at = new Date(now);
-  return sql<Row[]>`
-    SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
-           s.read_at, s.claimed_at, s.claim_result
+  return sql`
     FROM game.mail_campaigns c
     JOIN game.profiles p ON p.user_id = ${userId}::uuid AND p.deleted_at IS NULL
     LEFT JOIN game.mail_state s ON s.campaign_id = c.campaign_id AND s.user_id = p.user_id
@@ -234,6 +232,13 @@ async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId
       ${campaignId ? sql`AND c.campaign_id = ${campaignId}::uuid` : sql``}
     ORDER BY coalesce(c.starts_at, c.published_at) DESC, c.campaign_id
     LIMIT ${MAIL_PAGE}`;
+}
+
+async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
+  return sql<Row[]>`
+    SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
+           s.read_at, s.claimed_at, s.claim_result
+    ${visibleMailPage(sql, userId, now, campaignId)}`;
 }
 
 const hasReward = (r: Pick<Row, 'coins' | 'credits'>) => r.coins > 0 || r.credits > 0;
@@ -260,8 +265,15 @@ export async function listMail(sql: Sql, p: ProfileRow, now: number) {
 }
 
 export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
-  const { unread, claimable } = await listMail(sql, p, now);
-  return { unread, claimable };
+  // Match the visible inbox page, but transfer only two aggregate integers for the frequently polled badge.
+  const [count] = await sql<{ unread: number; claimable: number }[]>`
+    SELECT count(*) FILTER (WHERE read_at IS NULL)::int AS unread,
+           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0))::int AS claimable
+    FROM (
+      SELECT s.read_at, s.claimed_at, c.coins, c.credits
+      ${visibleMailPage(sql, p.user_id, now)}
+    ) page`;
+  return count ?? { unread: 0, claimable: 0 };
 }
 
 export async function getMail(sql: Sql, p: ProfileRow, campaignId: string, now: number) {
