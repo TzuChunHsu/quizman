@@ -94,8 +94,18 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     effect: 'NEXT_SEASON',
     approvers: ['GameOps', 'Content'],
     highRisk: true,
-    consumers: ['services/api/src/services/matches.ts', 'services/api/src/services/plans.ts'],
-    tests: ['services/api/test/matches.db.test.ts', 'packages/game-engine/src/selection.test.ts'],
+    consumers: [
+      'services/api/src/services/matches.ts',
+      'services/api/src/services/plans.ts',
+      'services/api/src/services/releases.ts',
+      'packages/shared/src/config/ranked-scoring.ts',
+    ],
+    tests: [
+      'services/api/test/matches.db.test.ts',
+      'services/api/test/ranked-scoring-version.db.test.ts',
+      'services/realtime/src/room-core.test.ts',
+      'packages/game-engine/src/selection.test.ts',
+    ],
   },
   {
     group: 'rating',

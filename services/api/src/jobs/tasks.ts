@@ -298,13 +298,13 @@ export async function pruneEphemeral(sql: Sql, now: number) {
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
 export async function rolloverSeason(sql: Sql, now: number) {
-  const { config, configHash } = await loadActiveConfig(sql, now);
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('season.rollover'))`;
     const [cur] = await tx<
       { season_id: string; ends_at: Date }[]
     >`SELECT season_id, ends_at FROM game.seasons WHERE status = 'ACTIVE' FOR UPDATE`;
     if (cur && cur.ends_at.getTime() > now) return { action: 'none' as const };
+    const { config, configHash } = await loadActiveConfig(tx, now, { fresh: true });
     const start = cur ? cur.ends_at : new Date(now);
     const end = new Date(start.getTime() + config.rating.seasonDays * DAY);
     const seasonId = newId();

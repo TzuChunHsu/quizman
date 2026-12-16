@@ -1,6 +1,7 @@
 export * from './config/schema';
 export * from './config/resolve';
 export * from './config/registry';
+export * from './config/ranked-scoring';
 export * from './contracts/errors';
 export * from './contracts/api';
 export * from './contracts/ws';

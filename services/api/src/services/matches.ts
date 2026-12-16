@@ -10,7 +10,16 @@ import type { CategoryBank } from '@ka/game-engine';
 import { assertCategoryListed, type CategoryBankSource } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
-import { ApiError, dayKey, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
+import {
+  ApiError,
+  dayKey,
+  isQueueOpen,
+  issueWsTicket,
+  randomHex,
+  sha256,
+  rankedScoringRules,
+  type GameConfig,
+} from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
 import type { RealtimeClient } from '../deps';
@@ -636,7 +645,12 @@ async function expandMatchPlan(
   if (s?.v !== 2) return stored;
   const plan = s as StoredMatchPlan;
   const config = plan.releaseId === active.releaseId ? active.config : await releaseConfig(sql, plan.releaseId);
-  const rules = plan.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
+  const rules =
+    plan.kind === 'RANKED'
+      ? rankedScoringRules(config, plan.answerMode)
+      : plan.answerMode === 'MULTIPLE_CHOICE'
+        ? config.pvp.mc
+        : config.pvp.text;
   await prefetchVariants(
     sql,
     plan.questions.map((q) => q.variantId),
@@ -705,7 +719,12 @@ export async function createMatchPlan(
   if (existing) return expandMatchPlan(sql, deps, active, existing.plan);
   const releaseId = p.releaseId ?? active.releaseId;
   const config = releaseId === active.releaseId ? active.config : await releaseConfig(sql, releaseId);
-  const rules = p.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
+  const rules =
+    p.kind === 'RANKED'
+      ? rankedScoringRules(config, p.answerMode)
+      : p.answerMode === 'MULTIPLE_CHOICE'
+        ? config.pvp.mc
+        : config.pvp.text;
   const count = p.kind === 'RANKED' ? rules.questionCount : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
   const selectionStarted = performance.now();

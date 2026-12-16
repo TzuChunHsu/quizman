@@ -1007,3 +1007,30 @@ describe('isolated ranked fairness candidate config', () => {
     },
   );
 });
+
+it('selects the named ranked fairness version without changing friend rooms or legacy releases', async () => {
+  const { GameConfigSchema } = await import('@ka/shared');
+  const candidate = GameConfigSchema.parse({
+    ...cfg,
+    ranked: { ...cfg.ranked, scoringVersion: 'fairness-v1' },
+  });
+  const mc = ranked();
+  const text: RoomState = {
+    ...mc,
+    settings: { ...mc.settings, answerMode: 'TEXT_ENTRY', timeLimitMs: 20_000 },
+  };
+  expect(effectiveRules(candidate, mc).speedBonuses).toEqual([150, 75, 0]);
+  expect(effectiveRules(candidate, text).speedThresholdsMs).toEqual([12000, 17000]);
+  expect(effectiveRules(cfg, mc)).toEqual(cfg.pvp.mc);
+  expect(effectiveRules(cfg, text)).toEqual(cfg.pvp.text);
+  for (const state of [mc, text]) {
+    const friend: RoomState = { ...state, kind: 'ROOM' };
+    expect(effectiveRules(candidate, friend)).toEqual(effectiveRules(cfg, friend));
+  }
+  expect(() =>
+    GameConfigSchema.parse({
+      ...cfg,
+      ranked: { ...cfg.ranked, scoringVersion: 'typo' },
+    }),
+  ).toThrow();
+});

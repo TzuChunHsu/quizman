@@ -216,6 +216,8 @@ const TimeWindow = z.strictObject({ start: hhmm, end: hhmm });
 export const RankedSchema = z
   .strictObject({
     timezone: z.literal('Asia/Taipei'),
+    // Absence preserves the exact policy and hash of older published releases.
+    scoringVersion: z.literal('fairness-v1').optional(),
     schedule: z.strictObject({
       MULTIPLE_CHOICE: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
       TEXT_ENTRY: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),

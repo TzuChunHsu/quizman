@@ -31,7 +31,14 @@ export const CONSUMER_ROOTS = [
 
 const root = resolve(import.meta.dirname, '../../../..');
 const problems: string[] = [];
+// These optional keys are deliberately absent from default snapshots to preserve existing release hashes.
+const optionalReleaseKeys = ['ranked.scoringVersion'];
 const keys = flattenKeys(DEFAULT_CONFIG).filter((k) => k !== 'schemaVersion');
+for (const key of optionalReleaseKeys) {
+  const prefix = key.slice(0, key.lastIndexOf('.') + 1);
+  const first = keys.findIndex((k) => k.startsWith(prefix));
+  if (!keys.includes(key)) keys.splice(first === -1 ? keys.length : first, 0, key);
+}
 
 for (const k of keys) if (!groupFor(k)) problems.push(`key ${k} has no registry group`);
 
@@ -91,7 +98,7 @@ for (const k of keys) {
   const g = groupFor(k)!;
   const v = k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)?.[p], DEFAULT_CONFIG);
   lines.push(
-    `| \`${k}\` | \`${JSON.stringify(v).replace(/\|/g, '\\|').slice(0, 80)}\` | ${g.directusCollection} | ${g.effect} | ${g.approvers.join('/')}${g.highRisk ? ' (2-person)' : ''} | ${g.consumers.map((c) => c.split('/').slice(-1)[0]).join(', ')} | ${g.tests.map((t) => t.split('/').slice(-1)[0]).join(', ')} |`,
+    `| \`${k}\` | \`${(JSON.stringify(v) ?? 'omitted').replace(/\|/g, '\\|').slice(0, 80)}\` | ${g.directusCollection} | ${g.effect} | ${g.approvers.join('/')}${g.highRisk ? ' (2-person)' : ''} | ${g.consumers.map((c) => c.split('/').slice(-1)[0]).join(', ')} | ${g.tests.map((t) => t.split('/').slice(-1)[0]).join(', ')} |`,
   );
 }
 writeFileSync(resolve(root, 'docs/CONFIG_REGISTRY.md'), lines.join('\n') + '\n', 'utf8');
@@ -146,11 +153,14 @@ function nodeFor(key: string): JsonNode | undefined {
   }
   return n;
 }
+for (const key of optionalReleaseKeys)
+  if (!nodeFor(key)) problems.push(`optional release key ${key} missing from schema`);
 function describeRange(n: JsonNode | undefined): string {
   if (!n) return '?';
   const parts: string[] = [];
   const t = Array.isArray(n.type) ? n.type.join('|') : n.type;
-  if (n.enum) parts.push(n.enum.map((e) => String(e)).join(' / '));
+  if ('const' in n) parts.push(String(n.const));
+  else if (n.enum) parts.push(n.enum.map((e) => String(e)).join(' / '));
   else if (t) parts.push(t);
   if (n.minimum !== undefined || n.maximum !== undefined) parts.push(`${n.minimum ?? '−∞'}…${n.maximum ?? '∞'}`);
   if (n.minItems !== undefined || n.maxItems !== undefined) parts.push(`len ${n.minItems ?? 0}…${n.maxItems ?? '∞'}`);
@@ -199,7 +209,7 @@ for (const u of usage) {
     .filter(Boolean)
     .join('+');
   matrix.push(
-    `| \`${u.key}\` | \`${esc(JSON.stringify(v)).slice(0, 60)}\` | ${esc(describeRange(nodeFor(u.key)))} | ${g.directusCollection} | ${g.approvers.join('/')}${g.highRisk ? ' (2-person)' : ''} | ${APPLIES[g.effect] ?? g.effect} | ${
+    `| \`${u.key}\` | \`${esc(JSON.stringify(v) ?? 'omitted').slice(0, 60)}\` | ${esc(describeRange(nodeFor(u.key)))} | ${g.directusCollection} | ${g.approvers.join('/')}${g.highRisk ? ' (2-person)' : ''} | ${APPLIES[g.effect] ?? g.effect} | ${
       u.files.length
         ? `${where}: ${u.files
             .map((f) => f.split('/').slice(-1)[0])

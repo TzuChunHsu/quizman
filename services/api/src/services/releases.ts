@@ -938,14 +938,28 @@ export async function activate(
   now: number = Date.now(),
 ) {
   const [r] = await tx<
-    { status: string; seq: number }[]
-  >`SELECT status, seq FROM content.releases WHERE release_id = ${releaseId}`;
+    { status: string; seq: number; ranked_scoring_version: string | null }[]
+  >`SELECT status, seq, config #>> '{ranked,scoringVersion}' AS ranked_scoring_version
+      FROM content.releases WHERE release_id = ${releaseId}`;
   if (!r || r.status !== 'VERIFIED') throw new ApiError('INVALID_STATE', 'only VERIFIED releases can be activated');
   const [cur] = await tx<
     { release_id: string }[]
   >`SELECT release_id FROM content.active_release WHERE id = 1 FOR UPDATE`;
   if ((cur?.release_id ?? null) !== expectedActive)
     throw new ApiError('CONFLICT', 'active release changed (CAS failed)', { active: cur?.release_id ?? null });
+  const [previous] = cur
+    ? await tx<
+        { ranked_scoring_version: string | null }[]
+      >`SELECT config #>> '{ranked,scoringVersion}' AS ranked_scoring_version
+        FROM content.releases WHERE release_id = ${cur.release_id}`
+    : [];
+  if ((previous?.ranked_scoring_version ?? null) !== r.ranked_scoring_version) {
+    // Share the season rollover lock so the previous rules cannot start a new season during this switch.
+    await tx`SELECT pg_advisory_xact_lock(hashtext('season.rollover'))`;
+    const [running] = await tx`SELECT season_id FROM game.seasons
+      WHERE status = 'ACTIVE' AND ends_at > ${new Date(now)}`;
+    if (running) throw new ApiError('CONFLICT', 'ranked scoring version may change only between seasons');
+  }
   if (cur)
     await tx`UPDATE content.active_release SET release_id = ${releaseId}, seq = ${r.seq}, updated_at = ${new Date(now)}, updated_by = ${actor} WHERE id = 1`;
   else
