@@ -70,7 +70,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02B-04 | Partial      | Idempotency store tested; header only on value-changing routes (KI-REV-04, ADR 0014)                                               |
 | T02B-05 | Done (local) | Settlement contract, Taipei day keys, audit/outbox; `economy.db` concurrent exchanges either side of midnight give one cap per day |
 | T02B-06 | Partial      | Projection outbox + CMS pull with cursor and tombstones; ban via approved admin action                                             |
-| T02B-07 | Not started  | P1 by design (no route)                                                                                                            |
+| T02B-07 | Not started  | Isolated implementation approved (ADR 0027); store activation remains gated                                                        |
 | T02B-08 | Partial      | Free vs reserve credits, refund debt, daily reservations, day keys done; "source lots" for coins/gems not separated by paid/free   |
 
 ## T03 — Single player

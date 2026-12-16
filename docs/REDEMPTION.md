@@ -1,7 +1,7 @@
-# Redemption codes — P1 design only
+# Redemption codes — implementation approved; activation gated
 
 **Not implemented and not reachable.** There is no route, screen, table or job for custom codes. `flags.customRedeem`
-defaults to `false`. Launching this requires the policy gate below and Owner approval (plan T00-11, T02B-07).
+defaults to `false`. The owner approved isolated implementation in [ADR 0027](adr/0027-isolated-promotion-redemption.md); store activation still requires the policy gate below and separate approval (plan T00-11, T02B-07).
 
 ## Policy gate (must be answered first)
 
@@ -11,11 +11,11 @@ defaults to `false`. Launching this requires the policy gate below and Owner app
 - Self-issued free codes (e.g. event gifts of coins or cosmetics) only if the gate matrix by platform, region, age and
   tax says yes, and only disclosed to the reviewers. When in doubt, keep the feature off.
 
-## Design (for T02B-07 if approved)
+## Design (T02B-07)
 
 - Tables: `economy.redeem_campaigns` (budget, per-user limit, total limit, starts/ends, status), `redeem_codes`
   (HMAC-SHA256 of the normalised code, never the plain code), `redeem_counters`, `redemptions` (unique
-  `(campaign, user)` and `(code_hash)` for single-use codes).
+  redemption issuance identity and separate single-use consumption constraints; the unique `(campaign, user)` belongs on the counter).
 - Codes: Web Crypto CSPRNG, 16 chars from the unambiguous alphabet plus a check character; shown once at generation.
 - Redeem = one transaction: lock campaign row → check status, window, budget, counters → insert redemption (unique) →
   ledger credit with `source_type=REDEEM, source_id=redemption id` → audit. Idempotency key required.
