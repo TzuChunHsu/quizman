@@ -161,6 +161,22 @@ export async function fetchPublicConfig(
   previous?: ConditionalValue<{ config: unknown }>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<{ config: unknown }>> {
+  return fetchPublicRepresentation('/v1/config', previous, signal);
+}
+
+/** The published catalog is public and varies by app version; do not fetch a session token for it. */
+export function fetchPublicCatalog<T>(
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
+  return fetchPublicRepresentation('/v1/catalog/themes', previous, signal);
+}
+
+function fetchPublicRepresentation<T>(
+  path: '/v1/config' | '/v1/catalog/themes',
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
   const headers: Record<string, string> = {
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
@@ -169,18 +185,18 @@ export async function fetchPublicConfig(
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
   return withRequestDeadline(
     async (deadline) => {
-      const response = await fetch(`${APP_CONFIG.apiUrl}/v1/config`, { headers, signal: deadline.signal });
+      const response = await fetch(`${APP_CONFIG.apiUrl}${path}`, { headers, signal: deadline.signal });
       deadline.assertActive();
       const etag = response.headers.get('ETag') ?? undefined;
       if (response.status === 304) return resolveConditionalValue(response.status, etag, previous);
       const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
       if (response.status === 429 || response.status === 503)
         throw new ApiError('NETWORK', 'Service temporarily unavailable', response.status, null, retryAfterMs);
-      const json = (await response.json()) as ApiEnvelope<{ config: unknown }>;
+      const json = (await response.json()) as ApiEnvelope<T>;
       deadline.assertActive();
       if (json.error)
         throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
-      if (json.data === null) throw new Error('Missing public configuration');
+      if (json.data == null) throw new Error('Missing public API representation');
       return resolveConditionalValue(response.status, etag, previous, json.data);
     },
     [signal],

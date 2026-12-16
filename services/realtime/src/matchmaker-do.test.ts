@@ -369,6 +369,28 @@ describe('ranked network-quality limit (ADR 0025, KI-FAIR-01)', () => {
     expect(last(sockets[0]!).payload.probe).toBeDefined();
   });
 
+  it('does not pair on a lucky first probe before measuring the 600 ms median', async () => {
+    const f = fixture('release-rtt-jitter', {
+      config: limited(400),
+      rtt: { a: [100, 110, 120], b: [80] },
+    });
+    const mm = f.create();
+    const ws = f.sockets[1] as unknown as WebSocket;
+    await mm.alarm();
+    expect(f.room).not.toHaveBeenCalled();
+    await mm.webSocketMessage(ws, ping());
+    const clock = vi.mocked(Date.now);
+    for (const delay of [600, 620]) {
+      const probe = last(f.sockets[1]!).payload.probe!;
+      clock.mockReturnValue(clock() + delay);
+      await mm.webSocketMessage(ws, ping(probe));
+      await mm.alarm();
+      expect(f.room).not.toHaveBeenCalled();
+    }
+    expect(saved(f.storage).find((t) => t.userId === 'b')?.rttMs).toEqual([80, 600, 620]);
+    expect(last(f.sockets[1]!).payload).toMatchObject({ status: 'NETWORK_SLOW', rttMs: 600 });
+  });
+
   it('pairs only measured players within the limit and tells a slow player once', async () => {
     const waiting = fixture('release-rtt-unmeasured', { config: limited(300), rtt: { a: [100, 110, 120] } });
     await waiting.create().alarm();

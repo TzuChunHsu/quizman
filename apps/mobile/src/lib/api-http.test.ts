@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchPublicConfig } from './api';
+import { api, fetchPublicCatalog, fetchPublicConfig } from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,
@@ -59,6 +59,29 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
       data: { config: 'cached' },
       etag: 'tag',
     });
+  });
+
+  it('revalidates the public theme catalog without a session token or a repeated response body', async () => {
+    const data = { enabled: true, themes: [{ themeId: 'test' }] };
+    const etag = 'W/"theme-1"';
+    f.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ data, error: null }), { headers: { ETag: etag } }));
+    const first = await fetchPublicCatalog<typeof data>();
+    const json = vi.fn(never);
+    f.fetch.mockResolvedValueOnce(body(json, 304));
+    await expect(fetchPublicCatalog(first)).resolves.toEqual({ data, etag });
+    const headers = new Headers(f.fetch.mock.calls[1]?.[1]?.headers);
+    expect(f.fetch.mock.calls[1]?.[0]).toBe('https://example.invalid/v1/catalog/themes');
+    expect(headers.get('If-None-Match')).toBe(etag);
+    expect(headers.get('X-Client-Version')).toBe('1');
+    expect(headers.has('Authorization')).toBe(false);
+    expect(f.accessToken).not.toHaveBeenCalled();
+    expect(json).not.toHaveBeenCalled();
+
+    const disabled = { enabled: false, themes: [] };
+    f.fetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: disabled, error: null }), { headers: { ETag: 'W/"theme-off"' } }),
+    );
+    await expect(fetchPublicCatalog(first)).resolves.toEqual({ data: disabled, etag: 'W/"theme-off"' });
   });
 
   it('cancels a body read on user cancellation or account change', async () => {
