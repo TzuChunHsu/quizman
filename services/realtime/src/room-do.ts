@@ -560,12 +560,15 @@ export class RoomDO implements DurableObject {
     const purgeAt = terminalAt !== undefined && !retries ? terminalAt + PURGE_AFTER_MS : undefined;
     const candidate = next.candidateOutbox?.[0];
     const candidateAt = candidate ? (candidate.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
+    // An unrelated pending retry suppresses purgeAt, but must not postpone the candidate privacy deadline.
+    const candidateDeadline = candidate && terminalAt !== undefined ? terminalAt + PURGE_AFTER_MS : undefined;
     const historyAt = next.survivalHistory ? (next.survivalHistory.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
     const alarm = Math.min(
       time ?? Infinity,
       retryAt ?? Infinity,
       purgeAt ?? Infinity,
       candidateAt ?? Infinity,
+      candidateDeadline ?? Infinity,
       historyAt ?? Infinity,
     );
     await this.ctx.storage.transaction(async (tx) => {
