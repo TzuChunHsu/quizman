@@ -4,13 +4,14 @@ The project remains in development; the current commit and CI determine implemen
 
 ## 1. Verify the Release Revision
 
-The V5 code is already present on GitHub `main`. Verify that all required checks pass on the exact release commit and that the previous Worker versions remain available for rollback. Passing CI is not evidence that the running Workers or hosted database are on that revision.
+The V5 foundations are on GitHub `main`; draft PR #52 contains additional V5 and V6 work. Check all five jobs on the exact proposed revision, and verify that previous Worker versions will remain available for rollback. Do not treat a prior green SHA as current evidence. Passing CI is not evidence that the running Workers or hosted database are on that revision.
 
 ## 2. Verify the Hosted Migration and Recovery Gates
 
 - Check the hosted migration ledger and compare it with the checked-in migration bundle. Do not assume staging and production are at the same revision.
 - Verify paired backups and an isolated restore before applying the approved migrations in staging. Follow [Disaster Recovery](DISASTER_RECOVERY.md) and [Production Promotion](PRODUCTION_PROMOTION.md).
-- Migration 0040 defines the seven V5 development tables; 0041 adds the seven-day Category Survival results table. Migration 0042 adds an empty optional ordinal index; a catalog is built only for a verified release by an operator after staging capacity review. Confirm the staged migration and Worker compatibility before scheduling any separately approved production migration. Keep all unverified feature flags disabled.
+- From a verified Game floor of 0040, the ordered bundle applies 0041 (participant-only seven-day Category Survival history), 0042 (empty optional ordinal catalog), 0043 (unused exposure timestamp index removal with a lock timeout), 0044 (private realtime deletion outbox), then 0046 (only the API can clear equipment; no inventory or ledger deletion). Keep 0045 out: the prepared receipt copy is synthetic-only. Validate the Game API and workers against the upgraded target before authorizing any feature rollout.
+- Verify the CMS project separately. Confirm canonical collections and fields, then confirm the CMS access ledger through 0004 before turning on publication or sync. Game migrations do not fix CMS schema drift.
 
 ## 3. Private R2 Category Bank & Worker Secrets
 
@@ -19,9 +20,13 @@ The V5 code is already present on GitHub `main`. Verify that all required checks
 
 ## 4. Physical Device & Store Verification
 
-- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese and applicable multilingual answer keyboards, IME composition in Category Survival V2, background/foreground reconnect, and `ThemeAssetCache` cold restart).
+- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese and applicable multilingual answer keyboards, IME composition in Category Survival V2, background/foreground reconnect, and the selected home theme on cold restart).
 - Commission and approve final artwork for the 12 `DRAFT` themes before flipping any theme from `DRAFT` to `PUBLISHED`.
 
 ## 5. Staged Flag Rollout
 
-Keep all 10 V5 feature flags `false` during initial deployment, then enable one domain at a time in staging (`longTermExposure`, `csConsensus`, `dynamicHomeThemes`, etc.) while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage.
+Keep all ten V5 flags `false` during initial deployment. Only after separate authorization, exercise approved flags one domain at a time in staging while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage. Do not activate deferred flags or receipt deletion. [Isolated acceptance](V5_IMPLEMENTATION_TRACKER.md#isolated-flag-acceptance) describes what each flag actually tests.
+
+## 6. Separate Merge from Production Deployment
+
+GitHub CI has no production credentials or deploy job. Cloudflare Workers Builds is a separate trigger and its dashboard settings must be verified independently. With the four code-defined main environments at `closed-test`, Workers Builds can run `wrangler deploy --env main` on a push to its configured production branch. Merging the draft is not safe as an independent action while that auto-deployment is enabled. Before a merge-only authorization, the owner must verify an approved no-auto-deploy arrangement for every target. Do not change release stage merely to suppress a deployment: it affects runtime and store policy. After an independently authorized merge, verify the new main SHA and GitHub CI; deploy that exact revision only after the separate database, rollback and deployment approvals.

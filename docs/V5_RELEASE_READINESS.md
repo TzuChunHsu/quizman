@@ -25,14 +25,15 @@ All V5 flags in `packages/shared/src/config/schema.ts` default to `false` until 
 
 ## Theme & Art Integrity
 
-- Only `classic-light` and `minimal-dark` are `PUBLISHED`. All 12 planned themes remain `DRAFT` and are excluded from `GET /v1/catalog/themes`.
+- The repository ships only `classic-light` and `minimal-dark` as built-in `PUBLISHED` themes. All 12 planned themes remain `DRAFT` and are excluded from `GET /v1/catalog/themes`.
 - Approved art manifest hashes verified: `tools/question-bank/src/art-integrity.test.ts` (`197/197` passed) and `python3 tools/art/shop_seed.py --check` passed.
 
 ## Gated Operations (Not Run by PR CI)
 
 - Verify the target Game database and its ledger before planning rollout. From verified floor `0040`, the draft adds
   forward migrations `0041` (participant-only survival history), `0042` (opt-in selection catalog),
-  `0043` (lock-bounded exposure index removal), and `0044` (private realtime account-deletion outbox). Use the
+  `0043` (lock-bounded exposure index removal), `0044` (private realtime account-deletion outbox), and
+  `0046` (API-only equipment reset permission). Use the
   checked-in migration bundle and do not activate optional selection or retention features during migration validation.
 - The prepared receipt-shadow SQL `0045` is a synthetic fixture outside the deployment bundle. It is not an
   approval to copy or delete hosted receipts. Game and CMS backup and restore evidence must be verified separately.
@@ -64,7 +65,7 @@ All V5 flags in `packages/shared/src/config/schema.ts` default to `false` until 
 
 ## Status Summary
 
-- **Integrated**: V5 foundations and dependency maintenance; full runtime acceptance remains pending (theme purchases, matchmaking pool integration, topic voting, private R2 pinning, and loading UX).
-- **Tested**: Historical V5 test results below do not certify a later commit. Check the latest complete GitHub Actions run and physical-device acceptance separately.
+- **Integrated in draft #52**: Theme quote, purchase, ownership, selection and reset have isolated coverage, as do the existing retention and category-bank paths. Rank fairness under the current canonical 600 ms scenario, physical-device checks, and authorized staging integrations are separate release gates. Topic voting remains deferred.
+- **Tested**: Historical V5 test results above do not certify a later commit. Check the latest complete GitHub Actions run and physical-device acceptance separately.
 - **Pushed**: V5 acceptance commit is present on GitHub main. Deployment and full runtime acceptance are separate gates.
 - **Awaiting Owner Action**: See `docs/OWNER_ACTION_REQUIRED.md`.

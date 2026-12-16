@@ -13,7 +13,7 @@ Read-only Supabase inventory:
 | QuizMan game project (named staging in Supabase) | PostgreSQL 17.12 |     16,201,395 | Application ledger ends at 0040; no 0041 history or 0042 ordinal tables at this snapshot. Platform ledger is separate. |
 | QuizMan CMS project                              | PostgreSQL 17.12 |     13,899,443 | Custom CMS migrations 0001–0003; Directus system ledger separate and latest observed entry 20261005B.                  |
 
-All 39 hosted game migration checksums matched the repository byte-for-byte. Game migrations 0041–0043 were absent. All three applied CMS policy manifests matched using the Directus canonical-JSON checksum; CMS policy 0004 is present in Git but not in the observed ledger. Neither ledger was edited.
+All 39 hosted game migration checksums matched the repository byte-for-byte. The hosted game floor at that snapshot was 0040; no later game migration was applied there by this work. All three applied CMS policy manifests matched using the Directus canonical-JSON checksum; CMS policy 0004 is present in Git but not in the observed ledger. Neither ledger was edited.
 
 Both projects reported 60 max database connections and autovacuum enabled. The totals are physical database sizes, not billable disk or usable capacity. The game project had zero active release rows and zero legacy archive batch rows; its existing lifecycle job reported OK. The CMS snapshot had two expired sessions; a single snapshot cannot establish failure or prove the cleanup schedule. No hosted load test, row modification, migration, flag activation or backup restore took place. Verify that the observed projects match the effective production bindings before a release.
 
@@ -54,3 +54,17 @@ Migration 0043 removes only the non-unique `player_long_term_exposures(updated_a
 The isolated PostgreSQL 17.12 [index experiment](../tools/capacity/v6-exposure-index-benchmark.sql) loaded 100,000 equal bitmap rows and merged the same 10,000 rows after a checkpoint in each layout. Removing the timestamp index reduced total relation bytes from 16,973,824 to 14,712,832 (13.3%) and observed update WAL from 17,603,064 to 14,935,528 bytes (15.2%). The after-state rows matched exactly and EXPLAIN still used the primary key for the hot read. This is one synthetic mix, not a forecast for all bitmap distributions, autovacuum settings or hosted writes.
 
 The [V6 cost extension](../tools/capacity/v6-cost-notes.md) spans the 540 requested combinations without treating multiplayer participations as room starts. It is not observed capacity or an invoice. Keep the source of assumptions visible and recalibrate after representative measurement.
+
+### Game migration rehearsal and receipt cutover decision
+
+An independent disposable PostgreSQL 16.13 rehearsal applied the baseline bundle through 0040, then 0041–0044,
+then reapplied that bundle. Five new relations had both ENABLE and FORCE RLS; the ordinal catalog was empty and
+the retired timestamp index was gone. The later 0046 patch grants DELETE only on the equipment table to the
+private API role so the authenticated player can reset a selected slot. It does not affect ownership or ledgers.
+
+0045 stays out of the deploy bundle. Its bounded shadow copier rejects unmarked environments and tests cursor
+ties, locked rows, delayed inserts, overlap, conflicting copies, and restricted invocation. In the synthetic
+size comparison, the shadow form used 34.22% fewer relation bytes than the hot representation; copying does not
+reduce total stored bytes while both forms remain. The negative rollback test proves that deleting an expired
+hot receipt would lose replay, distinct-match and distinct-group evidence for old readers even with an exact
+copy. Keep the hot data; do not enable cutover, dual-write, or scheduled deletion based on this benchmark.
