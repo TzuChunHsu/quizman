@@ -109,6 +109,28 @@ it('never stacks ticks, records each step, and skips steps past the budget', asy
   expect(logs.some((l) => l.msg === 'scheduled tick over budget')).toBe(true);
 });
 
+it('drains saved deletion notices through the injected transport and retains non-ACKs', async () => {
+  const now = h.clock.now() + 180_000;
+  const stamp = new Date(now);
+  const user = '00000000-0000-4000-8000-900000000001';
+  const lock = '00000000-0000-4000-8000-900000000002';
+  const room = '00000000-0000-4000-8000-900000000003';
+  await h.admin`INSERT INTO ops.account_deletion_realtime_outbox
+    (user_id, lock_id, target_kind, target_ref, queued_at, retry_at)
+    VALUES (${user}, ${lock}, 'QUEUE', 'TEXT_ENTRY', ${stamp}, ${stamp}),
+           (${user}, ${lock}, 'ROOM', ${room}, ${stamp}, ${stamp})`;
+  const result = await runScheduled(h.api, now, log, {
+    revokeRealtimeAccount: async (notice) => ({
+      ...notice,
+      status: notice.kind === 'QUEUE' ? 'REVOKED' : 'OLDER_WORKER',
+    }),
+  });
+  expect(result).toHaveProperty('realtimeDeletions', { claimed: 2, acknowledged: 1 });
+  expect(
+    await h.admin`SELECT target_kind, attempts FROM ops.account_deletion_realtime_outbox WHERE user_id = ${user}`,
+  ).toEqual([{ target_kind: 'ROOM', attempts: 1 }]);
+});
+
 it('still runs every step before migration 0027 is applied', async () => {
   await h.admin`DROP TABLE ops.job_runs`;
   const res = await runScheduled(h.api, h.clock.now() + 600_000, log);

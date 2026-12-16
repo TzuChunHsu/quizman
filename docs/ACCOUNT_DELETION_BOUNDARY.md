@@ -20,3 +20,46 @@ deletion. Economy history required for reconciliation and audit is not erased by
 - The signed deletion replay test is an isolated restore fixture, not a production backup-promotion control.
   Restoring a production snapshot requires a trusted, independently retained deletion journal, the Auth/session
   checks above, and an isolated restore-and-replay rehearsal before switching traffic.
+
+## Local candidate: room and queue delivery
+
+The candidate migration captures the exact reservation under the deletion transaction's row lock. A friend-room
+reference remains the delivery address even after the match gets its own ID. A ranked handoff emits two distinct
+notices for the same lock: one to the queue and one to the ranked room. Neither includes a session token, nickname,
+or gameplay data. A missing migration does not prevent account deletion; it also does not retroactively capture
+deletions that occurred before migration.
+
+The scheduled dispatcher claims a bounded batch without holding SQL locks over network requests. Once an exact
+target acknowledges access revocation, the dispatcher removes that delivery row. Invalid replies, old Workers,
+and ambiguous failures retain the row; after 12 attempts it remains available for operator reconciliation. Queue
+and room paths use the existing HMAC trust boundary. Room access is fenced before trying to close the socket;
+the notice itself never invokes leave, forfeit, billing, refunds, settlement, or rating changes. Exact-target ACK
+means the server accepted the access fence and attempted closure, not that a connected device observed a close
+frame. Existing direct app-profile denial and reconnect denial remain independent of delivery.
+
+This does not cover older terminal rooms no longer described by the current reservation, external Auth token
+revocation, deployment ordering, or production backup promotion. Ship no migration or Worker until mixed-version
+staging, actual client-close evidence, conditional redelivery and backlog handling have been reviewed. A timed-out
+or ambiguous target must not be treated as verified client revocation.
+
+For a future authorized staging rollout, verify the receiver before updating the API producer, apply the additive
+migration before enabling the producer, and separately inventory any deletion during the transition. Suitably old
+receivers do not return valid acknowledgments, so the new producer must retain a notice rather than inferring that
+a missing endpoint closed sockets. If an existing ranked handoff is rejected after its reservations were converted,
+the newer matchmaker defers to its room-aware timeout and does not requeue the peer's already-converted reservation.
+Only an unstarted/absent room follows the existing cancellation path; playing rooms retain their normal lifecycle.
+
+For owner-approved reconciliation, aggregate without printing user IDs or tokens:
+
+```sql
+SELECT target_kind,
+       count(*) FILTER (WHERE attempts < 12 AND retry_at <= now()) AS due,
+       count(*) FILTER (WHERE attempts >= 12) AS exhausted,
+       min(queued_at) FILTER (WHERE attempts >= 12) AS oldest_exhausted
+FROM ops.account_deletion_realtime_outbox
+GROUP BY target_kind;
+```
+
+An exhausted row is evidence of unresolved delivery, not proof that a client is still connected or a reason to
+delete evidence. Investigate delivery/account scope and closure before marking it resolved. Old terminal games outside
+the captured reservation and restore-promotion reconciliation retain their own acceptance gates.

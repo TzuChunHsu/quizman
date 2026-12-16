@@ -6,6 +6,7 @@
  * cut or wrongly keyed backup file is refused.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { requestDeletion } from '../src/services/profiles';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,6 +51,8 @@ let h: Harness;
 let root: Sql;
 const work = mkdtempSync(join(tmpdir(), 'qm-backup-test-'));
 const players = [uid(), uid()];
+const deletedFixtureUser = uid();
+const deletedFixtureLock = uid();
 const mediaVersionId = uid();
 const sampleImage = Buffer.from('synthetic media fixture');
 const mediaHash = createHash('sha256').update(sampleImage).digest('hex');
@@ -110,6 +113,12 @@ beforeAll(async () => {
   }
   await h.admin`INSERT INTO economy.inventory (user_id, item_id, source)
     VALUES (${players[0]!}, 'frame_chalk', 'REWARD')`;
+  // Seed an actual undelivered notice; an empty table count would not prove recovery of its evidence.
+  await h.admin`INSERT INTO game.profiles (user_id,nickname,public_alias)
+    VALUES(${deletedFixtureUser},'deleted fixture',${deletedFixtureUser})`;
+  await h.admin`INSERT INTO game.activity_reservations (user_id,lock_id,kind,ref_id,answer_mode,state,expires_at)
+    VALUES(${deletedFixtureUser},${deletedFixtureLock},'QUEUE','ranked:TEXT_ENTRY','TEXT_ENTRY','MATCHMAKING',now()+interval '10 minutes')`;
+  await h.api.begin((tx) => requestDeletion(tx, deletedFixtureUser, h.clock.now()));
   // a CMS database: Directus tables and a draft question
   root = connect({ url: ADMIN_URL, max: 1 });
   for (const db of ['ka_test_backup_cms', 'ka_test_backup_game_restored', 'ka_test_backup_cms_restored'])
@@ -205,6 +214,7 @@ describe('daily backup and restore', () => {
     for (const t of backup.TARGETS.game.required) expect(m.tables).toHaveProperty([t]);
     expect(m.tables['auth.users']).toBe(2);
     expect(m.tables['auth.identities']).toBe(2);
+    expect(m.tables['ops.account_deletion_realtime_outbox']).toBe(1);
     expect(m.tables['game.profiles']).toBeGreaterThanOrEqual(2);
     expect(m.tables['economy.ledger']).toBeGreaterThanOrEqual(2);
     expect(m.tables['content.question_versions']).toBeGreaterThan(0);
@@ -224,6 +234,21 @@ describe('daily backup and restore', () => {
         const rows = await r.unsafe(`SELECT count(*)::int AS c FROM "${schema}"."${table}"`);
         expect([t, rows[0]?.c]).toEqual([t, n]);
       }
+      expect(
+        await r`SELECT user_id, lock_id, target_kind, target_ref, attempts
+        FROM ops.account_deletion_realtime_outbox`,
+      ).toEqual([
+        {
+          user_id: deletedFixtureUser,
+          lock_id: deletedFixtureLock,
+          target_kind: 'QUEUE',
+          target_ref: 'TEXT_ENTRY',
+          attempts: 0,
+        },
+      ]);
+      expect(await r`SELECT deleted_at FROM game.profiles WHERE user_id=${deletedFixtureUser}`).toEqual([
+        { deleted_at: new Date(h.clock.now()) },
+      ]);
       const users = await r`SELECT email FROM auth.users ORDER BY email`;
       expect(users.map((u) => u.email)).toEqual(['p0@example.test', 'p1@example.test']);
       for (const [i, id] of players.entries()) {

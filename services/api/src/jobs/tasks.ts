@@ -11,6 +11,8 @@ import { loadActiveConfig } from '../services/config-provider';
 import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
+import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
+import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
@@ -422,7 +424,7 @@ export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
-  opts: { budgetMs?: number; clock?: () => number } = {},
+  opts: { budgetMs?: number; clock?: () => number; revokeRealtimeAccount?: RealtimeClient['revokeAccount'] } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
   const clock = opts.clock ?? Date.now;
@@ -437,11 +439,18 @@ export async function runScheduled(
 
   const results: Record<string, unknown> = {};
   const records: Record<string, StepRecord> = {};
+  const revoke = opts.revokeRealtimeAccount;
   // most important first, so a slow tick only ever postpones the cleanup and the analytics
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
     ['expire', () => expireReservationsAndRooms(sql, now)],
     ['season', () => rolloverSeason(sql, now)],
+    ...(revoke
+      ? ([['realtimeDeletions', () => deliverRealtimeDeletions(sql, now, revoke)]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
     ['deletions', () => processDeletions(sql, now)],
     ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],

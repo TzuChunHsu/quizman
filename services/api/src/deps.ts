@@ -5,6 +5,13 @@ import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
 import type { MediaSigner } from './services/content';
 
+export type RealtimeAccountRevocation = {
+  userId: string;
+  lockId: string;
+  kind: 'ROOM' | 'QUEUE';
+  ref: string;
+};
+
 export interface RealtimeClient {
   /** Create/prime a room Durable Object with immutable settings. */
   createRoom(input: {
@@ -21,6 +28,7 @@ export interface RealtimeClient {
     userId: string;
   }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
   leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
+  revokeAccount?(notice: RealtimeAccountRevocation): Promise<unknown>;
 }
 
 /** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */

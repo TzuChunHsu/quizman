@@ -6,7 +6,14 @@
  * Tickets are read only from Sec-WebSocket-Protocol ("ka.v1, t.<ticket>"): a URL query would end up in access
  * logs. Nothing here logs a ticket; the target DO consumes its jti exactly once.
  */
-import { checkTicketClaims, verifySignedRequest, verifyToken, type TicketTarget } from '@ka/shared';
+import {
+  checkTicketClaims,
+  REALTIME_DELETION_PATH,
+  RealtimeDeletionNoticeZ,
+  verifySignedRequest,
+  verifyToken,
+  type TicketTarget,
+} from '@ka/shared';
 import type { RealtimeEnv } from './api-client';
 
 export { RoomDO } from './room-do';
@@ -72,7 +79,8 @@ export default {
     }
 
     const internal = INTERNAL.exec(url.pathname);
-    if (internal && req.method === 'POST') {
+    const deletion = url.pathname === REALTIME_DELETION_PATH;
+    if ((internal || deletion) && req.method === 'POST') {
       const body = await req.text();
       const ok = await verifySignedRequest(
         env.SERVICE_SIGNING_SECRET,
@@ -84,6 +92,25 @@ export default {
         Date.now(),
       );
       if (!ok) return new Response('invalid signature', { status: 401 });
+      if (deletion) {
+        let decoded: unknown;
+        try {
+          decoded = JSON.parse(body);
+        } catch {
+          /* handled by the schema below */
+        }
+        const checked = RealtimeDeletionNoticeZ.safeParse(decoded);
+        if (!checked.success) return new Response('invalid deletion notice', { status: 400 });
+        const notice = checked.data;
+        const ns = notice.kind === 'ROOM' ? env.ROOMS : env.MATCHMAKER;
+        return ns.get(ns.idFromName(notice.ref)).fetch(
+          new Request('https://do/account-revoked', {
+            method: 'POST',
+            body: JSON.stringify(notice),
+          }),
+        );
+      }
+      if (!internal) return new Response('not found', { status: 404 });
       const stub = env.ROOMS.get(env.ROOMS.idFromName(internal[1]!));
       const action = internal[2]!;
       if (action === 'init') {

@@ -322,6 +322,47 @@ describe('durable room transitions', () => {
   });
 });
 
+describe('delivery of account deletion to a friend room', () => {
+  it('persists, closes and acknowledges only the exact subject and lock, without going through gameplay leave', async () => {
+    const c = roomHarness({ sharedEntry: true });
+    const room = c.object();
+    const post = (lockId: string) =>
+      new Request('https://room/account-revoked', {
+        method: 'POST',
+        body: JSON.stringify({ userId: B, lockId, kind: 'ROOM', ref: ROOM }),
+      });
+    await room.webSocketMessage(
+      c.current,
+      JSON.stringify({
+        v: 1,
+        type: 'ENTRY_CLAIM',
+        requestId: 'revocation-held-fee',
+        payload: { quoteId: LOCK, consent: true },
+      }),
+    );
+    expect(c.state().entry).toMatchObject({ status: 'HELD', payerId: B });
+    const before = structuredClone(c.state());
+    const frameCount = c.frames.length;
+    const invalid = await room.fetch(post(A));
+    expect(await invalid.json()).toEqual({ status: 'NOT_MATCHED' });
+    expect(c.closed).toEqual([]);
+    c.failCommit();
+    await expect(room.fetch(post(LOCK))).rejects.toThrow('storage unavailable');
+    expect(c.closed).toEqual([]);
+    c.resumeCommit();
+    const result = await room.fetch(post(LOCK));
+    expect(await result.json()).toEqual({ userId: B, lockId: LOCK, kind: 'ROOM', ref: ROOM, status: 'REVOKED' });
+    expect(c.closed).toContain(4003);
+    const coldRoom = c.object();
+    await coldRoom.webSocketMessage(c.current, ready);
+    await coldRoom.webSocketClose(c.current);
+    expect(c.state()).toEqual(before);
+    expect(c.effects).toEqual([]);
+    expect(c.entryCalls.map(({ path }) => path)).toEqual(['/internal/room-entries/reserve']);
+    expect(c.frames).toHaveLength(frameCount);
+  });
+});
+
 describe('settlement acknowledgements', () => {
   it('keeps the canonical settlement pending on incomplete or unrelated 200s and clears it on confirmed replay', async () => {
     const logs = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -496,7 +496,26 @@ export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => nu
       row.answer_mode === p.answerMode &&
       row.release_id === p.releaseId &&
       row.season_id === p.seasonId;
-    if (members.every((m) => pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH')) return;
+    const converted = (m: (typeof members)[number]) =>
+      pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH';
+    // An identical handoff is replayable only while both reserved participants can still enter.
+    if (members.some(converted)) {
+      const at = now();
+      const staleUserIds = members
+        .filter(
+          (m) =>
+            !converted(m) ||
+            !isBlocking(m.row!, at) ||
+            (m.row!.state !== 'IN_MATCH' && m.row!.state !== 'DISCONNECTED'),
+        )
+        .map((m) => m.player.userId);
+      if (staleUserIds.length)
+        throw new ApiError('CONFLICT', 'committed ranked handoff is no longer current', {
+          staleUserIds,
+          committedHandoff: true,
+        });
+      return;
+    }
     const [used] =
       await tx`SELECT 1 FROM game.activity_reservations WHERE match_id = ${p.matchId} UNION ALL SELECT 1 FROM game.matches WHERE match_id = ${p.matchId}
                UNION ALL SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${p.matchId} LIMIT 1`;

@@ -10,3 +10,4 @@ export * from './tickets';
 export * from './achievements';
 export * from './contact';
 export * from './theme-manifest';
+export * from './contracts/realtime-deletion';

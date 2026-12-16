@@ -9,7 +9,7 @@ import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
-import { signRequest } from '@ka/shared';
+import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
 
 export interface EnvBindings {
@@ -69,12 +69,13 @@ export function signedRealtimeClient(
   secret: string,
   now: () => number,
 ): RealtimeClient {
-  const post = async (path: string, payload: unknown) => {
+  const post = async (path: string, payload: unknown, signal?: AbortSignal) => {
     const body = JSON.stringify(payload);
     const ts = now();
     return send(path, {
       method: 'POST',
       body,
+      signal,
       headers: {
         'Content-Type': 'application/json',
         'X-KA-Timestamp': String(ts),
@@ -96,6 +97,12 @@ export function signedRealtimeClient(
       const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
       if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);
       return (await res.json()) as Awaited<ReturnType<RealtimeClient['leaveRoom']>>;
+    },
+    async revokeAccount(notice) {
+      const payload = RealtimeDeletionNoticeZ.parse(notice);
+      const res = await post(REALTIME_DELETION_PATH, payload, AbortSignal.timeout(8_000));
+      if (!res.ok) throw new Error(`realtime revocation not acknowledged: ${res.status}`);
+      return res.json();
     },
   };
 }

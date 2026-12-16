@@ -9,8 +9,9 @@ import type { Sql, TxSql } from '@ka/db';
 import { levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import type { AuthUser } from '../lib/auth';
-import { forceEndLock } from './activity-lock';
+import { forceEndLock, lockRows } from './activity-lock';
 import { creditProjection, ensureCreditState, policyFrom } from './credits';
+import { recordRealtimeDeletion } from './deletion-realtime-outbox';
 import { activeSeason } from './settlement';
 import { balances, ensureWallets } from './wallet';
 
@@ -208,6 +209,8 @@ export async function requestDeletion(tx: TxSql, userId: string, now: number) {
     RETURNING user_id`;
   if (!deleted) return { status: 'PENDING' as const };
   await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
+  const [locked] = await lockRows(tx, [userId]);
+  await recordRealtimeDeletion(tx, locked, now);
   await forceEndLock(tx, userId, 'account deleted', 'player', now);
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;
   return { status: 'PENDING' as const };

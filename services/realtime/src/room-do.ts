@@ -20,6 +20,7 @@
 import {
   canonicalJson,
   ClientMessageZ,
+  RealtimeDeletionNoticeZ,
   sha256,
   ticketTag,
   WS_MAX_INBOUND_BYTES,
@@ -42,6 +43,8 @@ import { doTicketStore, TicketGuard } from './ticket-guard';
 interface Persisted {
   state: core.RoomState;
   pendingSettlement: boolean;
+  /** Room-local access fence keyed by the deleted subject; shown to neither clients nor settlement. */
+  accountBlocks?: Record<string, string>;
   lockOutbox?: (core.LockChange & { eventId?: string })[];
   /** shared-entry reservations and releases for the API, sent in order (a release always follows its reserve) */
   entryOutbox?: (EntryEffect & { id: string })[];
@@ -147,10 +150,12 @@ export class RoomDO implements DurableObject {
       await this.save(cfg, { state, pendingSettlement: false, lockOutbox: [] });
       return Response.json({ ok: true });
     }
+    // Only the signed Worker route forwards deletion notices.
+    if (url.pathname === '/account-revoked' && req.method === 'POST') return this.revokeAccount(req);
     if (url.pathname === '/member' && req.method === 'POST') {
       const { userId } = (await req.json()) as { userId: string };
       const data = await this.load();
-      const member = !!data && core.canRenewTicket(data.state, userId);
+      const member = !!data && !this.accountBlocked(data, userId) && core.canRenewTicket(data.state, userId);
       return Response.json({ member, answerMode: member ? data!.state.settings.answerMode : null });
     }
     if (url.pathname === '/leave' && req.method === 'POST') {
@@ -158,6 +163,7 @@ export class RoomDO implements DurableObject {
       const { userId, lockId } = (await req.json()) as { userId: string; lockId?: string };
       const data = await this.load();
       if (!data) return Response.json({ phase: null, member: false });
+      if (this.accountBlocked(data, userId)) return Response.json({ phase: data.state.phase, member: false });
       const p = data.state.players[userId];
       const wasMember = !!p && !p.left && (!p.lockId || !lockId || p.lockId === lockId);
       await this.apply((cfg, s) => core.leave(cfg, s, userId, Date.now(), lockId));
@@ -171,6 +177,46 @@ export class RoomDO implements DurableObject {
     }
     if (url.pathname === '/ws') return this.upgrade(req);
     return new Response('not found', { status: 404 });
+  }
+
+  private accountBlocked(data: Persisted, userId: string): boolean {
+    return Object.hasOwn(data.accountBlocks ?? {}, userId);
+  }
+
+  private closeBlockedSocket(ws: WebSocket): boolean {
+    try {
+      if (ws.readyState === 2 || ws.readyState === 3) return true; // CLOSING or CLOSED
+      ws.close(4003, 'account access revoked');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async revokeAccount(req: Request): Promise<Response> {
+    const input = RealtimeDeletionNoticeZ.safeParse(await req.json().catch(() => null));
+    if (!input.success || input.data.kind !== 'ROOM')
+      return Response.json({ status: 'INVALID_NOTICE' }, { status: 400 });
+    const { ref: roomId, userId, lockId } = input.data;
+    const data = await this.load();
+    const currentLock = data?.state.players[userId]?.lockId ?? data?.state.expectedLocks?.[userId];
+    const priorLock = data?.accountBlocks?.[userId];
+    if (!data || data.state.roomId !== roomId || (priorLock ?? currentLock) !== lockId) {
+      return Response.json({ status: 'NOT_MATCHED' });
+    }
+    if (!priorLock) {
+      const cfg = await releaseConfig(this.env, data.state.releaseId);
+      await this.save(cfg, { ...data, accountBlocks: { ...data.accountBlocks, [userId]: lockId } });
+    }
+    let closed = true;
+    for (const ws of this.ctx.getWebSockets(userId)) {
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (attachment?.userId === userId && !this.closeBlockedSocket(ws)) closed = false;
+    }
+    // This is not a gameplay leave or disconnect. The caller must retry without affecting settlement.
+    return closed
+      ? Response.json({ ...input.data, status: 'REVOKED' })
+      : Response.json({ status: 'RETRY_CLOSE' }, { status: 503 });
   }
 
   private async upgrade(req: Request): Promise<Response> {
@@ -189,7 +235,8 @@ export class RoomDO implements DurableObject {
     if (!this.guard.allowAttempt(userId, now)) return new Response('too many connection attempts', { status: 429 });
     const data = await this.load();
     if (!data) return new Response('room not found', { status: 404 });
-    if (core.ticketRevoked(data.state, userId, iat, lockId)) return new Response('ticket revoked', { status: 403 });
+    if (this.accountBlocked(data, userId) || core.ticketRevoked(data.state, userId, iat, lockId))
+      return new Response('ticket revoked', { status: 403 });
     if (!(await this.guard.consume(jti, exp, Date.now()))) {
       console.warn(JSON.stringify({ level: 'warn', msg: 'ticket replay refused', ticket: ticketTag(jti) }));
       return new Response('ticket already used', { status: 401 });
@@ -246,6 +293,10 @@ export class RoomDO implements DurableObject {
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (!attachment) return null;
     const data = await this.load();
+    if (data && this.accountBlocked(data, attachment.userId)) {
+      this.closeBlockedSocket(ws);
+      return null;
+    }
     const p = data?.state.players[attachment.userId];
     if (!p?.connected || p.left || p.abandoned || p.connectionId !== attachment.connectionId) return null;
     return p.userId;
@@ -483,7 +534,13 @@ export class RoomDO implements DurableObject {
       for (const ws of targets) {
         try {
           const attachment = ws.deserializeAttachment() as Attachment | null;
-          const p = attachment && this.data?.state.players[attachment.userId];
+          const data = this.data;
+          if (!attachment || !data) continue;
+          if (this.accountBlocked(data, attachment.userId)) {
+            this.closeBlockedSocket(ws);
+            continue;
+          }
+          const p = data.state.players[attachment.userId];
           if (!p || p.connectionId !== attachment.connectionId) continue;
           ws.send(!attachment.supportsCsDelta && f.legacyText ? (legacyText ??= f.legacyText()) : f.text);
         } catch {

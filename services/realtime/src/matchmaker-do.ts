@@ -1,5 +1,12 @@
 /** One ranked queue per answer mode. The API owns season, schedule and activity locks. */
-import { ClientMessageZ, issueWsTicket, WS_MAX_INBOUND_BYTES, WS_PROTOCOL_VERSION, type GameConfig } from '@ka/shared';
+import {
+  ClientMessageZ,
+  issueWsTicket,
+  RealtimeDeletionNoticeZ,
+  WS_MAX_INBOUND_BYTES,
+  WS_PROTOCOL_VERSION,
+  type GameConfig,
+} from '@ka/shared';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import {
   dequeue,
@@ -25,11 +32,15 @@ interface RankedState {
 interface Handoff extends Pairing, RankedState {
   matchId: string;
   retryUntil: number;
+  /** Reservations already committed; defer to the existing room-aware timeout instead of making another match. */
+  waitForRoomTimeout?: boolean;
 }
 
 interface SavedQueue {
   queue: QueueState;
   pending: Handoff[];
+  /** Only retained while an exact socket can still be present; blocks outbound handoff and old frames. */
+  deletionBlocks?: Record<string, string>;
 }
 
 type Attachment = Pick<QueueTicket, 'userId' | 'lockId' | 'sessionId'> & {
@@ -73,13 +84,13 @@ export class MatchmakerDO implements DurableObject {
     return this.saved;
   }
 
-  private async save(at?: number) {
-    const state = this.saved!;
+  private async save(at?: number, state = this.saved!) {
     await this.ctx.storage.transaction(async (tx) => {
       await tx.put('queue-v2', state);
       if (at !== undefined) await tx.setAlarm(at);
       else await tx.deleteAlarm();
     });
+    this.saved = state;
   }
 
   private send(ws: WebSocket, type: 'QUEUE_STATUS' | 'MATCH_FOUND' | 'ERROR', payload: unknown): boolean {
@@ -115,6 +126,7 @@ export class MatchmakerDO implements DurableObject {
   }
 
   private sockets(ticket: Attachment) {
+    if (this.saved?.deletionBlocks?.[ticket.lockId] === ticket.userId) return [];
     return this.ctx.getWebSockets(ticket.userId).filter((ws) => {
       const a = attachmentOf(ws);
       return ws.readyState === WebSocket.OPEN && a?.lockId === ticket.lockId && a?.sessionId === ticket.sessionId;
@@ -128,8 +140,53 @@ export class MatchmakerDO implements DurableObject {
     }
   }
 
+  private socketsForDeletion(userId: string, lockId: string) {
+    return this.ctx.getWebSockets(userId).filter((ws) => {
+      const a = attachmentOf(ws);
+      return ws.readyState === WebSocket.OPEN && a?.userId === userId && a.lockId === lockId;
+    });
+  }
+
+  private liveDeletionBlocks(state: SavedQueue) {
+    return Object.fromEntries(
+      Object.entries(state.deletionBlocks ?? {}).filter(
+        ([lockId, userId]) => this.socketsForDeletion(userId, lockId).length > 0,
+      ),
+    );
+  }
+
+  private async revokeAccount(req: Request): Promise<Response> {
+    const input = RealtimeDeletionNoticeZ.safeParse(await req.json().catch(() => null));
+    if (!input.success || input.data.kind !== 'QUEUE') return new Response('invalid deletion notice', { status: 400 });
+    const notice = input.data;
+    const state = await this.load(notice.ref);
+    if (!state || state.queue.answerMode !== notice.ref) return new Response('queue mismatch', { status: 409 });
+    const sockets = this.socketsForDeletion(notice.userId, notice.lockId);
+    const deletionBlocks = this.liveDeletionBlocks(state);
+    if (sockets.length) deletionBlocks[notice.lockId] = notice.userId;
+    const tickets = state.queue.tickets.filter(
+      ({ userId, lockId }) => userId !== notice.userId || lockId !== notice.lockId,
+    );
+    // Persist the fence before close; do not run the normal queue LEAVE/cancellation path or touch the opponent.
+    await this.save(tickets.length || state.pending.length ? Date.now() + RETRY_MS : undefined, {
+      ...state,
+      queue: { ...state.queue, tickets },
+      deletionBlocks,
+    });
+    let closed = true;
+    for (const ws of sockets) {
+      try {
+        ws.close(4003, 'account access revoked');
+      } catch {
+        closed = false;
+      }
+    }
+    return closed ? Response.json({ ...notice, status: 'REVOKED' }) : new Response('close pending', { status: 503 });
+  }
+
   fetch(req: Request): Promise<Response> {
     return this.serial(async () => {
+      if (new URL(req.url).pathname === '/account-revoked' && req.method === 'POST') return this.revokeAccount(req);
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       const mode = req.headers.get('X-KA-Mode') as Mode;
       const ticket = {
@@ -233,6 +290,7 @@ export class MatchmakerDO implements DurableObject {
   }
 
   private async tick(state: SavedQueue) {
+    if (state.deletionBlocks) state.deletionBlocks = this.liveDeletionBlocks(state);
     for (const handoff of [...state.pending]) await this.complete(state, handoff);
     const { answerMode, tickets } = state.queue;
     if (!tickets.length) {
@@ -342,6 +400,7 @@ export class MatchmakerDO implements DurableObject {
         for (const player of players) this.close(player, 'TEMPORARY_UNAVAILABLE', 'Could not open the match');
       return;
     }
+    if (match.waitForRoomTimeout) return;
     try {
       await apiCall(this.env, 'POST', '/internal/activity-locks/match', {
         players: players.map(({ userId, lockId, sessionId }) => ({ userId, lockId, sessionId })),
@@ -354,6 +413,14 @@ export class MatchmakerDO implements DurableObject {
       if (!(error instanceof ApiCallError) || !error.code || (error.status >= 500 && !queueClosed(error))) return;
       const stale = error.details?.staleUserIds;
       const invalid = new Set(Array.isArray(stale) ? stale : []);
+      if (error.code === 'CONFLICT' && error.details?.committedHandoff === true) {
+        // Another player's converted lock is no longer a queue ticket. Do not enqueue or cancel that player here.
+        match.waitForRoomTimeout = true;
+        await this.save(Date.now() + RETRY_MS);
+        for (const player of players)
+          if (invalid.has(player.userId)) this.close(player, error.code, 'Ranked handoff cancelled');
+        return;
+      }
       if (queueClosed(error)) await this.cancel(players, 'ranked queue closed before handoff');
       const canRetry = error.code === 'CONFLICT';
       for (const player of players) {

@@ -3,6 +3,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
+import { requestDeletion } from '../src/services/profiles';
 import { purgeHistory, purgeMatchPlans } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { ROOM_JOIN_PER_ADDRESS_PER_MIN } from '../src/routes/player';
@@ -352,6 +353,50 @@ describe('ranked', () => {
       await h.admin`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`,
     ).toEqual(ratings);
     expect(await h.admin`SELECT 1 FROM game.matches WHERE match_id = ${matchId}`).toHaveLength(0);
+  });
+
+  it('rejects a replay of a committed ranked handoff after one account is deleted', async () => {
+    const players: { userId: string; lockId: string; sessionId: string }[] = [];
+    for (const userId of [uid(), uid()]) {
+      const res = await call(h, 'POST', '/v1/matchmaking/tickets', {
+        token: await token(h, userId),
+        body: { answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(res.status).toBe(201);
+      const t = await verifyToken<WsTicketClaims>(SECRETS.ticket, res.body.data.ws.ticket, h.clock.now());
+      players.push({ userId, lockId: t!.lid, sessionId: t!.sid });
+    }
+    const { body } = await signedCall(
+      h,
+      'POST',
+      '/internal/activity-locks/ranked-state',
+      {
+        answerMode: 'MULTIPLE_CHOICE',
+      },
+      SECRETS.serviceSigning,
+    );
+    const matchId = uid();
+    const payload = {
+      matchId,
+      players,
+      answerMode: 'MULTIPLE_CHOICE',
+      seasonId: body.data.seasonId,
+      releaseId: body.data.releaseId,
+    };
+    const handoff = () => signedCall(h, 'POST', '/internal/activity-locks/match', payload, SECRETS.serviceSigning);
+    expect((await handoff()).status).toBe(200);
+    expect((await handoff()).status).toBe(200);
+    await h.api.begin((tx) => requestDeletion(tx, players[0]!.userId, h.clock.now()));
+    const rejected = await handoff();
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.error).toMatchObject({
+      code: 'CONFLICT',
+      details: { staleUserIds: [players[0]!.userId], committedHandoff: true },
+    });
+    expect(
+      await h.admin`SELECT state,match_id FROM game.activity_reservations WHERE lock_id=${players[1]!.lockId}`,
+    ).toEqual([{ state: 'IN_MATCH', match_id: matchId }]);
+    expect(await h.admin`SELECT 1 FROM ops.settlement_inbox WHERE match_id=${matchId}`).toEqual([]);
   });
 
   it('closes ranked admission when a published ready pool loses a weighted category', async () => {
