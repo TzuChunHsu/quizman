@@ -15,6 +15,7 @@ import { ManifestZ, manifestHash, publish } from '../src/services/releases';
 import { clearConfigCache } from '../src/services/config-provider';
 import { credit } from '../src/services/wallet';
 import { newId } from '../src/lib/ids';
+import { pruneLifecycle } from '../src/jobs/lifecycle';
 import { pruneEphemeral, rolloverSeason } from '../src/jobs/tasks';
 
 function sampleBank(): CategoryBank {
@@ -97,6 +98,50 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     );
     expect(result).toEqual({ accepted: 0, skippedDuplicates: 0, skippedIneligible: 3 });
     expect(builds).toBe(1);
+  });
+
+  it('keeps expired candidate replay and repeat-group evidence across lifecycle cleanup', async () => {
+    const cfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, csCommunityCollection: true } };
+    const bank: CategoryBank = { ...sampleBank(), id: 'privacy-retention-fixture' };
+    const match = uid(),
+      laterMatch = uid();
+    const key = 'receipt-' + uid();
+    const dbNow = Date.now();
+    const batch = {
+      matchId: match,
+      groupHash: 'same-group-' + uid(),
+      participantCount: 2,
+      accountHashes: ['fixture-a', 'fixture-b'],
+      items: [
+        {
+          receiptKey: key,
+          categoryId: bank.id,
+          normalizedAnswer: '蓮霧',
+          displayAnswer: '蓮霧',
+          bankVersion: bank.version,
+          normalizationVersion: bank.profile,
+          acceptedAtMs: dbNow,
+        },
+      ],
+    };
+    const ingest = (input: typeof batch) => ingestCandidateBatchPg(h.api, cfg, input, () => bank);
+    expect(await ingest(batch)).toMatchObject({ accepted: 1 });
+    await h.admin`UPDATE game.cs_candidate_receipts SET expires_at=${new Date(dbNow - 86_400_000)} WHERE receipt_key=${key}`;
+    const cleanup = await pruneLifecycle(h.api, dbNow);
+    expect(cleanup).toMatchObject({ candidateReceipts: { expiredSampleCount: 1 } });
+    const duplicate = await ingest(batch);
+    expect(duplicate).toEqual({ accepted: 0, skippedDuplicates: 1, skippedIneligible: 0 });
+    const repeated = { ...batch, matchId: laterMatch, items: [{ ...batch.items[0]!, receiptKey: 'receipt-' + uid() }] };
+    expect(await ingest(repeated)).toMatchObject({ accepted: 1 });
+    const [row] = await listCandidatesForReviewPg(h.api, { categoryId: bank.id });
+    expect(row).toMatchObject({
+      acceptedCount: 2,
+      distinctMatchCount: 2,
+      distinctAccountCount: 2,
+      distinctGroupHashCount: 1,
+      status: 'PENDING',
+    });
+    expect(await h.admin`SELECT 1 FROM game.cs_candidate_receipts WHERE receipt_key=${key}`).toHaveLength(1);
   });
 
   it('enforces atomic idempotent receipts, unique account counting, high-priority elevation, and Directus review', async () => {
