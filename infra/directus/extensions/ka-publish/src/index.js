@@ -57,7 +57,7 @@ const CFG_GROUPS = [
   'survival',
 ];
 
-async function signedFetch(env, method, path, body) {
+async function signedFetch(env, method, path, body, signal) {
   const text = body === undefined ? '' : JSON.stringify(body);
   const ts = Date.now();
   const res = await fetch(`${env.KA_API_URL}${path}`, {
@@ -68,21 +68,35 @@ async function signedFetch(env, method, path, body) {
       'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, method, path, text, ts),
     },
     body: method === 'GET' ? undefined : text,
+    signal,
   });
   const json = await res.json().catch(() => null);
   return { ok: res.ok && !json?.error, status: res.status, data: json?.data, error: json?.error };
 }
 
-// CSV and other non-JSON answers (signed the same way)
-async function signedText(env, path) {
+// A zero-row report is a successful, empty CSV. A rejection or HTML/JSON response is not.
+async function reportCsv(env, path, label) {
   const ts = Date.now();
-  const res = await fetch(`${env.KA_API_URL}${path}`, {
-    headers: {
-      'X-KA-Timestamp': String(ts),
-      'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'GET', path, '', ts),
-    },
-  });
-  return { ok: res.ok, text: await res.text() };
+  let res;
+  try {
+    res = await fetch(`${env.KA_API_URL}${path}`, {
+      headers: {
+        'X-KA-Timestamp': String(ts),
+        'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'GET', path, '', ts),
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new Error(`${label} CSV request failed`);
+  }
+  if (!res.ok) throw new Error(`${label} CSV failed (HTTP ${res.status})`);
+  if (res.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'text/csv')
+    throw new Error(`${label} CSV returned an unexpected content type`);
+  try {
+    return await res.text();
+  } catch {
+    throw new Error(`${label} CSV download failed`);
+  }
 }
 
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
@@ -915,57 +929,120 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
   }
 
-  async function runReport(id) {
+  async function runReport(id, isCurrent) {
     const reports = await svc('ana_reports');
     const r = await reports.readOne(id);
-    await reports.updateOne(id, { status: 'PENDING', error: null }, { emitEvents: false });
+    if (!isCurrent()) return;
+    const update = (values) => isCurrent() && reports.updateOne(id, values, { emitEvents: false });
+    await update({
+      status: 'PENDING',
+      error: null,
+      summary: null,
+      topics_csv: null,
+      trend_csv: null,
+      questions_csv: null,
+      generated_at: null,
+    });
+    if (!isCurrent()) return;
     const q = reportQuery(r) + synth();
-    const res = await signedFetch(env, 'GET', `/internal/analytics/topics?${q}`);
-    if (!res.ok) {
-      await reports.updateOne(
-        id,
-        { status: 'ERROR', error: res.error?.message ?? `HTTP ${res.status}` },
-        { emitEvents: false },
-      );
+    let res;
+    try {
+      res = await signedFetch(env, 'GET', `/internal/analytics/topics?${q}`, undefined, AbortSignal.timeout(20_000));
+    } catch {
+      await update({ status: 'ERROR', error: 'Analytics summary request failed' });
       return;
     }
+    if (!isCurrent()) return;
+    const rows = res.data?.rows;
+    const validRows =
+      Array.isArray(rows) &&
+      rows.every(
+        (row) =>
+          row &&
+          (row.topicId === null || typeof row.topicId === 'string') &&
+          typeof row.answerMode === 'string' &&
+          typeof row.difficulty === 'string',
+      );
+    if (!res.ok || !validRows) {
+      await update({
+        status: 'ERROR',
+        error: res.ok
+          ? 'Analytics summary returned an unexpected response'
+          : (res.error?.message ?? `HTTP ${res.status}`),
+      });
+      return;
+    }
+
+    // Validate all requested exports before writing any file; an all-topic report never requests per-question CSV.
+    let topicsCsv, trendCsv, questionsCsv;
+    try {
+      topicsCsv = await reportCsv(env, `/internal/analytics/topics?${q}&format=csv`, 'Topics');
+      if (!isCurrent()) return;
+      trendCsv = await reportCsv(env, `/internal/analytics/trend?${q}&period=day&format=csv`, 'Trend');
+      if (!isCurrent()) return;
+      questionsCsv = r.topic
+        ? await reportCsv(env, `/internal/analytics/topics/${r.topic}/questions?${q}&format=csv`, 'Questions')
+        : '';
+    } catch (error) {
+      await update({ status: 'ERROR', error: error.message });
+      return;
+    }
+    if (!isCurrent()) return;
     const stamp = `${r.from_day}_${r.to_day}`.replace(/[^0-9_-]/g, '');
-    const topicsCsv = await signedText(env, `/internal/analytics/topics?${q}&format=csv`);
-    const trendCsv = await signedText(env, `/internal/analytics/trend?${q}&period=day&format=csv`);
-    const questionsCsv = r.topic
-      ? await signedText(env, `/internal/analytics/topics/${r.topic}/questions?${q}&format=csv`)
-      : null;
+    let files;
+    try {
+      const topics = topicsCsv ? await saveCsv(`topics_${stamp}`, topicsCsv) : null;
+      if (!isCurrent()) return;
+      const trend = trendCsv ? await saveCsv(`trend_${stamp}`, trendCsv) : null;
+      if (!isCurrent()) return;
+      const questions = questionsCsv ? await saveCsv(`questions_${stamp}`, questionsCsv) : null;
+      files = { topics_csv: topics, trend_csv: trend, questions_csv: questions };
+    } catch {
+      // Do not attach a partially uploaded report or delete storage objects here.
+      await update({ status: 'ERROR', error: 'Could not save the analytics CSV files' });
+      return;
+    }
     const total =
-      res.data.rows.find(
+      rows.find(
         (x) =>
           (r.topic ? x.topicId === r.topic : x.topicId === null) && x.answerMode === 'ALL' && x.difficulty === 'ALL',
       ) ?? null;
     const pctOf = (x) => (x?.rate === null || x?.rate === undefined ? null : Math.round(x.rate * 1000) / 10);
-    await reports.updateOne(
-      id,
-      {
-        status: 'DONE',
-        summary: total && {
-          players: total.players,
-          started: total.started,
-          completed: total.completed,
-          passRate: pctOf(total.passRate),
-          threeStarRate: pctOf(total.threeStarRate),
-          accuracy: pctOf(total.accuracy),
-          note: pctOf(total.passRate) === null ? '樣本不足：比率需至少 20 場完成' : null,
-        },
-        topics_csv: topicsCsv.ok && topicsCsv.text ? await saveCsv(`topics_${stamp}`, topicsCsv.text) : null,
-        trend_csv: trendCsv.ok && trendCsv.text ? await saveCsv(`trend_${stamp}`, trendCsv.text) : null,
-        questions_csv:
-          questionsCsv?.ok && questionsCsv.text ? await saveCsv(`questions_${stamp}`, questionsCsv.text) : null,
-        generated_at: new Date().toISOString(),
+    await update({
+      status: 'DONE',
+      ...files,
+      summary: total && {
+        players: total.players,
+        started: total.started,
+        completed: total.completed,
+        passRate: pctOf(total.passRate),
+        threeStarRate: pctOf(total.threeStarRate),
+        accuracy: pctOf(total.accuracy),
+        note: pctOf(total.passRate) === null ? '樣本不足：比率需至少 20 場完成' : null,
       },
-      { emitEvents: false },
-    );
+      generated_at: new Date().toISOString(),
+    });
   }
-  action('ana_reports.items.create', ({ key }) => run('analytics report', runReport(key)));
+  // Serialize writes per report in this hook process. A newer edit supersedes pending work, not other reports.
+  // A separate Directus instance does not share this queue.
+  const reportQueue = new Map();
+  function queueReport(id) {
+    const key = String(id);
+    const previous = reportQueue.get(key) ?? Promise.resolve();
+    const isCurrent = () => reportQueue.get(key) === next;
+    const next = previous
+      .then(() => {
+        if (isCurrent()) return run('analytics report', runReport(id, isCurrent));
+      })
+      .finally(() => {
+        if (isCurrent()) reportQueue.delete(key);
+      });
+    reportQueue.set(key, next);
+    return next;
+  }
+  action('ana_reports.items.create', ({ key }) => queueReport(key));
   action('ana_reports.items.update', async ({ keys }) => {
-    for (const id of keys) await run('analytics report', runReport(id));
+    for (const id of keys) await queueReport(id);
   });
 
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)

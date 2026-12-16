@@ -31,6 +31,7 @@ import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } 
 import { liveOpsAvailable } from '../services/schema-caps';
 import { loadActiveConfig } from '../services/config-provider';
 import {
+  AnalyticsDayZ,
   checkFilter,
   MAX_REPORT_DAYS,
   questionMetrics,
@@ -78,10 +79,9 @@ const LockChangeZ = z.strictObject({
   sessionId: SessionIdZ.optional(),
 });
 
-const DayZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const AnalyticsQueryZ = z.object({
-  from: DayZ,
-  to: DayZ,
+  from: AnalyticsDayZ,
+  to: AnalyticsDayZ,
   topicId: uuid.optional(),
   answerMode: AnswerModeZ.optional(),
   difficulty: z.enum(['EASY', 'NORMAL', 'HARD']).optional(),
@@ -315,12 +315,12 @@ export function internalRoutes() {
     return ok(c, { generatedAt: new Date(d.now()).toISOString(), releaseId: active.releaseId, topics, windows, trend });
   });
   r.get('/analytics/reconcile', async (c) => {
-    const q = query(c, z.object({ from: DayZ, to: DayZ }));
+    const q = query(c, z.object({ from: AnalyticsDayZ, to: AnalyticsDayZ }));
     return ok(c, await reconcile(c.get('deps').sql, q.from, q.to, false));
   });
   r.post('/analytics/backfill', async (c) => {
     const d = c.get('deps');
-    const b = await body(c, z.strictObject({ requestedBy: uuid, fromDay: DayZ }));
+    const b = await body(c, z.strictObject({ requestedBy: uuid, fromDay: AnalyticsDayZ }));
     const [staff] = await d.sql<{ role: string }[]>`
       SELECT role FROM ops.staff WHERE user_id = ${b.requestedBy}::uuid AND active AND role IN ('OPS', 'OWNER')`;
     if (!staff) throw new ApiError('FORBIDDEN', 'only active ops or owner staff can start a backfill');
