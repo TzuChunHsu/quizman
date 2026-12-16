@@ -67,5 +67,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('signed candidate moderation bri
       },
     ]);
     expect(await h.admin`SELECT release_id FROM content.active_release`).toHaveLength(0);
+
+    const currentRevision = r.body.data.candidate.revision;
+    const competing = await Promise.all([
+      review({ staffId: owner, status: 'ARCHIVED', expectedRevision: currentRevision }),
+      review({ staffId: owner, status: 'REJECTED', expectedRevision: currentRevision }),
+    ]);
+    expect(competing.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const winner = competing.find(({ status }) => status === 200)?.body.data.candidate;
+    const [settled] = await h.admin`SELECT status FROM game.cs_candidate_answers WHERE candidate_id = ${candidateId}`;
+    expect(settled?.status).toBe(winner?.status);
+    const decisions = await h.admin`SELECT actor, detail FROM ops.audit_log WHERE target = ${candidateId}`;
+    expect(decisions).toHaveLength(2);
+    expect(decisions).toContainEqual({
+      actor: owner,
+      detail: { from: 'APPROVED', to: winner?.status, canonicalAnswerId: null },
+    });
   });
 });

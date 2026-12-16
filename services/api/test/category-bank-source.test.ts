@@ -48,6 +48,50 @@ describe('private category bank approval manifest', () => {
     await expect(src.exact('fruit', 1)).rejects.toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
   });
 
+  it('keeps an in-progress room on the old bank while new rooms get the next approved version', async () => {
+    const approved = (version: number, canonical: string) =>
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'fruit',
+        version,
+        nameZhTW: '水果',
+        nameEn: 'Fruit',
+        profile: 'default-v1',
+        difficulty: 'EASY',
+        ageRating: 'ALL',
+        closedSet: null,
+        origin: 'HUMAN',
+        isTestData: false,
+        review: { status: 'APPROVED', reviewer: 'test', reviewedAt: '2026-12-01' },
+        publishStatus: 'PUBLISHED',
+        enabled: true,
+        answers: [{ id: 'fruit.0001', canonical }],
+        confusables: [],
+        banned: [],
+      });
+    const v1 = approved(1, '蘋果');
+    const v2 = approved(2, '水梨');
+    const bankObjects = new Map([
+      ['category-banks/v1/fruit.json', v1],
+      ['category-banks/v2/fruit.json', v2],
+    ]);
+    const get = vi.fn(async (key: string) => {
+      const value = bankObjects.get(key);
+      return value === undefined ? null : { text: async () => value };
+    });
+    const manifest = JSON.stringify([
+      { ...previous, sha256: await sha256(v1) },
+      { ...current, sha256: await sha256(v2) },
+    ]);
+    const digest = await sha256(manifest);
+    bankObjects.set(`category-banks/manifests/${digest}.json`, manifest);
+    const source = createCategoryBankSource(undefined, { get }, digest)!;
+    const [newRoom, pinnedRoom] = await Promise.all([source.current(), source.exact('fruit', 1)]);
+    expect(newRoom[0]?.answers[0]?.canonical).toBe('水梨');
+    expect(pinnedRoom?.answers[0]?.canonical).toBe('蘋果');
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
   it('fetches a digest-pinned manifest once and never reads unapproved objects', async () => {
     const manifest = JSON.stringify([current, previous]);
     const digest = await sha256(manifest);
