@@ -218,7 +218,13 @@ export async function validateTicketLock(
   p: { userId: string; lockId: string; sessionId: string; refId: string; answerMode: AnswerMode },
   now: number,
 ) {
-  const row = await currentLock(db, p.userId);
+  // The reservation is not proof of a live account: an old snapshot can retain lock state.
+  // Read the tombstone and ticket ownership in the same statement.
+  const [row] = await db<LockRow[]>`
+    SELECT lock.* FROM game.activity_reservations lock
+    JOIN game.profiles p ON p.user_id = lock.user_id
+    WHERE lock.user_id = ${p.userId} AND p.deleted_at IS NULL
+  `;
   const stateMatches =
     row && (p.refId.startsWith('ranked:') ? row.state === 'MATCHMAKING' : roomTicketStates.has(row.state));
   if (
