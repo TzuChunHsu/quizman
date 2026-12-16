@@ -21,6 +21,7 @@ import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
 import { cue } from '../../src/lib/feedback';
 import { api, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
+import { shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -55,29 +56,6 @@ const RARITY: Record<string, { label: string; tone: 'navy' | 'corgi' | 'green' |
   legendary: { label: '傳說', tone: 'gold' },
 };
 
-interface CatalogCursor {
-  releaseId: string;
-  sort: number;
-  itemId: string;
-}
-
-interface Shop {
-  purchasesEnabled: boolean;
-  items: {
-    itemId: string;
-    assetId?: string;
-    type: string;
-    name: string;
-    rarity: string;
-    currency: 'coins' | 'gems' | null;
-    price: number | null;
-    owned: boolean;
-    isDefault: boolean;
-  }[];
-  types: string[];
-  nextCursor: CatalogCursor | null;
-}
-
 export default function ShopScreen() {
   const palette = usePalette();
   const styles = useStyles();
@@ -102,22 +80,9 @@ export default function ShopScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [needLink, setNeedLink] = useState(false);
-  const catalogKey = ['shop', 'catalog', me?.userId, type] as const;
-  const shop = useInfiniteQuery({
-    queryKey: catalogKey,
-    initialPageParam: null as CatalogCursor | null,
-    queryFn: ({ pageParam }) => {
-      const q = new URLSearchParams();
-      if (type) q.set('type', type);
-      if (pageParam) {
-        q.set('releaseId', pageParam.releaseId);
-        q.set('sort', String(pageParam.sort));
-        q.set('itemId', pageParam.itemId);
-      }
-      return api<Shop>(`/v1/shop/catalog?${q}`);
-    },
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
+  const catalogOptions = shopCatalogOptions(me?.userId, type, (path, signal) => api<Shop>(path, { signal }));
+  const catalogKey = catalogOptions.queryKey;
+  const shop = useInfiniteQuery(catalogOptions);
   const firstPage = shop.data?.pages[0];
   const types = [...(firstPage?.types ?? [])].sort(byCategory);
   const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter(

@@ -9,6 +9,7 @@ import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/compone
 import { Segmented, Tag } from '../src/components/game';
 import { Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { historyPageOptions, type HistoryTab } from '../src/lib/history-queries';
 import {
   matchResult,
   matchTitle,
@@ -23,32 +24,19 @@ import {
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
-type Tab = 'SOLO' | 'MATCH' | 'SURVIVAL';
-const PAGE = 20;
-
 export default function History() {
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
-  const [tab, setTab] = useState<Tab>('SOLO');
+  const [tab, setTab] = useState<HistoryTab>('SOLO');
   const topics = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
   });
   const topicName = (id: string | null) => topics.data?.topics.find((t) => t.topicId === id)?.name;
-  const pages = useInfiniteQuery({
-    queryKey: ['me', 'history', tab],
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
-      const qs = new URLSearchParams({ type: tab === 'SOLO' ? 'SOLO' : 'MATCH', limit: String(PAGE) });
-      if (tab === 'SURVIVAL') qs.set('mode', 'CATEGORY_SURVIVAL');
-      if (pageParam) qs.set(tab === 'SOLO' ? 'runsBefore' : 'matchesBefore', pageParam);
-      return api<HistoryPage>(`/v1/me/history?${qs.toString()}`);
-    },
-    getNextPageParam: (last) => (tab === 'SOLO' ? last.nextRunsCursor : last.nextMatchesCursor),
-  });
+  const pages = useInfiniteQuery(historyPageOptions(tab, (path, signal) => api<HistoryPage>(path, { signal })));
   const ranked = useQuery({
     queryKey: ['me', 'ranked'],
-    queryFn: () => api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked'),
+    queryFn: ({ signal }) => api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { signal }),
     enabled: tab === 'MATCH',
   });
   const runs = pages.data?.pages.flatMap((p) => p.runs) ?? [];
@@ -60,9 +48,9 @@ export default function History() {
       <Segmented
         label="紀錄類別"
         options={[
-          { value: 'SOLO' as Tab, label: '單人' },
-          { value: 'MATCH' as Tab, label: '對戰' },
-          { value: 'SURVIVAL' as Tab, label: '逛三園' },
+          { value: 'SOLO' as HistoryTab, label: '單人' },
+          { value: 'MATCH' as HistoryTab, label: '對戰' },
+          { value: 'SURVIVAL' as HistoryTab, label: '逛三園' },
         ]}
         value={tab}
         onChange={setTab}
