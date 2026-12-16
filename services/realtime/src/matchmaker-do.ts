@@ -237,6 +237,8 @@ export class MatchmakerDO implements DurableObject {
   }
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    // Measure when the echo reaches this handler, not after prior queue work or a config read.
+    const receivedAt = Date.now();
     return this.serial(async () => {
       if (typeof message !== 'string' || new TextEncoder().encode(message).length > WS_MAX_INBOUND_BYTES) {
         ws.close(1009, 'invalid frame');
@@ -258,8 +260,8 @@ export class MatchmakerDO implements DurableObject {
         let current = ticket;
         const echo = frame.data.payload.probe;
         const sentAt = a.probeAt;
-        const rtt = rules !== null && !!echo && a.probe === echo && sentAt !== undefined ? Date.now() - sentAt : null;
-        const answered = rtt !== null && rtt <= PROBE_TTL_MS;
+        const rtt = rules !== null && !!echo && a.probe === echo && sentAt !== undefined ? receivedAt - sentAt : null;
+        const answered = rtt !== null && rtt >= 0 && rtt <= PROBE_TTL_MS;
         if (answered) {
           state.queue = recordRtt(state.queue, a.lockId, rtt);
           current = state.queue.tickets.find(({ lockId }) => lockId === a.lockId) ?? ticket;

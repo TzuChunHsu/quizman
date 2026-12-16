@@ -369,6 +369,42 @@ describe('ranked network-quality limit (ADR 0025, KI-FAIR-01)', () => {
     expect(last(sockets[0]!).payload.probe).toBeDefined();
   });
 
+  it('excludes server-side queue wait from a probe received during a slow alarm', async () => {
+    const f = fixture('release-rtt-queued-echo', { config: limited(400) });
+    const mm = f.create();
+    const ws = f.sockets[0] as unknown as WebSocket;
+    await mm.webSocketMessage(ws, ping());
+    const probe = last(f.sockets[0]!).payload.probe!;
+    let release!: (response: Response) => void;
+    let entered!: () => void;
+    const didEnter = new Promise<void>((resolve) => (entered = resolve));
+    f.ranked.mockImplementationOnce(() => {
+      entered();
+      return new Promise<Response>((resolve) => (release = resolve));
+    });
+    const alarm = mm.alarm();
+    await didEnter;
+    vi.mocked(Date.now).mockReturnValue(1_000_120);
+    const echo = mm.webSocketMessage(ws, ping(probe));
+    vi.mocked(Date.now).mockReturnValue(1_001_000);
+    release(
+      Response.json({ data: { seasonId: 'season-1', releaseId: 'release-rtt-queued-echo', configHash: 'hash' } }),
+    );
+    await Promise.all([alarm, echo]);
+    expect(saved(f.storage)[0]!.rttMs).toEqual([120]);
+  });
+
+  it('discards a negative probe sample after the wall clock moves backward', async () => {
+    const f = fixture('release-rtt-clock-rollback', { config: limited(400) });
+    const mm = f.create();
+    const ws = f.sockets[0] as unknown as WebSocket;
+    await mm.webSocketMessage(ws, ping());
+    const probe = last(f.sockets[0]!).payload.probe!;
+    vi.mocked(Date.now).mockReturnValue(999_990);
+    await mm.webSocketMessage(ws, ping(probe));
+    expect(saved(f.storage)[0]!.rttMs).toBeUndefined();
+  });
+
   it('does not pair on a lucky first probe before measuring the 600 ms median', async () => {
     const f = fixture('release-rtt-jitter', {
       config: limited(400),

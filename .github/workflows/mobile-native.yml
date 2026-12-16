@@ -33,6 +33,7 @@ jobs:
       - run: npx -y npm@11 ci --no-audit --no-fund
       - run: npm exec -- expo prebuild --platform android --no-install
       - name: Build an Android debug APK using the runner JDK
+        id: android_apk
         working-directory: apps/mobile
         run: |
           # React Native's included Gradle build requires Java 17. The Ubuntu runner provides it,
@@ -40,12 +41,16 @@ jobs:
           export JAVA_HOME="${JAVA_HOME_17_X64:?The runner must provide a JDK 17}"
           "$JAVA_HOME/bin/javac" -version 2>&1 | grep -Eq '^javac 17([.]|$)'
           export PATH="$JAVA_HOME/bin:$PATH"
-          node --test scripts/use-runner-jdk.test.mjs
+          node --test scripts/use-runner-jdk.test.mjs scripts/probe-android-repositories.test.mjs
           node scripts/use-runner-jdk.mjs
           cd android
           ./gradlew --no-daemon -Porg.gradle.java.installations.auto-download=false -PreactNativeArchitectures=arm64-v8a :app:assembleDebug
           test -s app/build/outputs/apk/debug/app-debug.apk
           shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Report official Gradle repository reachability after an APK build failure
+        if: ${{ failure() && steps.android_apk.outcome == 'failure' }}
+        run: node scripts/probe-android-repositories.mjs
 
   ios:
     runs-on: macos-26
