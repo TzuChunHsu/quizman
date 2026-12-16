@@ -14,6 +14,7 @@ import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
 import { computeBackoffMs } from '../src/lib/request-optimizer';
 import { publicConfigKey, publicConfigOptions } from '../src/lib/public-config-refresh';
+import { bootstrapProfile } from '../src/lib/profile-query';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
@@ -121,7 +122,7 @@ function AuthGate() {
       if (session) {
         // Leave the Supabase auth callback before making an authenticated API request.
         refresh = setTimeout(() => {
-          void api<Me>('/v1/me')
+          void bootstrapProfile(queryClient, (signal) => api<Me>('/v1/me', { signal }), !changed)
             .then((me) => {
               if (!disposed && requestGeneration === generation) setMe(me);
             })

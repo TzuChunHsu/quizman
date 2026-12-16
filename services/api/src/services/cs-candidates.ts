@@ -495,5 +495,17 @@ export async function loadPrivateCategoryBankFromR2(
   if (!bank || bank.id !== categoryId || bank.version !== version || !Array.isArray(bank.answers)) {
     throw new ApiError('INVALID_STATE', `bank metadata mismatch for ${key}`);
   }
+  // A digest authenticates the approved artifact; it does not validate the IDs used by the room's used-answer set.
+  const answerPrefix = `${categoryId}.`;
+  if (
+    bank.answers.some(
+      (answer) =>
+        typeof answer?.id !== 'string' ||
+        !answer.id.startsWith(answerPrefix) ||
+        !/^\d{4,}$/.test(answer.id.slice(answerPrefix.length)),
+    )
+  ) {
+    throw new ApiError('INVALID_STATE', `invalid answer ID for ${key}`);
+  }
   return bank;
 }

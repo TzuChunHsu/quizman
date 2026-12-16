@@ -5,9 +5,9 @@
  */
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
+import { useSession } from '../state/session';
 import { APP_CONFIG } from './config';
-
-let rcUser: string | null = null;
+import { createPurchaseAccountGate } from './purchase-account';
 
 export const storePlatform = Platform.OS === 'ios' ? 'app_store' : 'play_store';
 
@@ -16,27 +16,38 @@ export const purchasesConfigured = () =>
   (Platform.OS === 'ios' || Platform.OS === 'android') &&
   !!(Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey);
 
-export async function ensureRevenueCat(userId: string) {
-  if (rcUser === userId) return;
-  if (rcUser) {
-    // another account signed in since the SDK was set up: purchases must go to the account that is signed in now
-    await Purchases.logIn(userId);
-    rcUser = userId;
-    return;
-  }
-  const apiKey = Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey;
-  if (!apiKey) throw new Error('購買尚未開放');
-  Purchases.configure({ apiKey, appUserID: userId }); // fixed app_user_id = our user id
-  rcUser = userId;
-}
+const forAccount = createPurchaseAccountGate(
+  {
+    configure(userId) {
+      const apiKey = Platform.OS === 'ios' ? APP_CONFIG.revenuecatAppleKey : APP_CONFIG.revenuecatGoogleKey;
+      if (!purchasesConfigured() || !apiKey) throw new Error('購買尚未開放');
+      Purchases.configure({ apiKey, appUserID: userId });
+    },
+    logIn: (userId) => Purchases.logIn(userId),
+  },
+  (userId) => {
+    const { signedIn, me } = useSession.getState();
+    return signedIn && !!me && !me.isGuest && me.userId === userId;
+  },
+);
 
 /** Localised store prices for product ids, or an empty map when the store can't answer (not set up yet). */
-export async function storePrices(userId: string, productIds: string[]): Promise<Record<string, string>> {
+export async function storePrices(
+  userId: string,
+  productIds: string[],
+  signal?: AbortSignal,
+): Promise<Record<string, string>> {
   if (!purchasesConfigured() || productIds.length === 0) return {};
   try {
-    await ensureRevenueCat(userId);
-    const ps = await Purchases.getProducts(productIds, Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
-    return Object.fromEntries(ps.map((p) => [p.identifier, p.priceString]));
+    return await forAccount(
+      userId,
+      async (assertActive) => {
+        const products = await Purchases.getProducts(productIds, Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
+        assertActive();
+        return Object.fromEntries(products.map((p) => [p.identifier, p.priceString]));
+      },
+      signal,
+    );
   } catch {
     return {};
   }
@@ -44,11 +55,13 @@ export async function storePrices(userId: string, productIds: string[]): Promise
 
 /** Buy one product; resolves after the store charged. The caller polls the server for the grant. */
 export async function buyProduct(userId: string, productId: string) {
-  await ensureRevenueCat(userId);
-  const products = await Purchases.getProducts([productId], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
-  const p = products[0];
-  if (!p) throw new Error('商品暫時無法購買');
-  if (p.identifier !== productId || rcUser !== userId) throw new Error('帳號或商品已變更，請重新確認。');
-  const receipt = await Purchases.purchaseStoreProduct(p);
-  return receipt.transaction.transactionIdentifier;
+  return forAccount(userId, async (assertActive) => {
+    const products = await Purchases.getProducts([productId], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
+    const product = products.find((candidate) => candidate.identifier === productId);
+    if (!product) throw new Error('商品暫時無法購買');
+    assertActive();
+    const receipt = await Purchases.purchaseStoreProduct(product);
+    // Keep the original account's receipt even if the user signs out while the native sheet is open.
+    return receipt.transaction.transactionIdentifier;
+  });
 }

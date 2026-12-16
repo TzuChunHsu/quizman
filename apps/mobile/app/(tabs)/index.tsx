@@ -14,6 +14,7 @@ import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, serverClock } from '../../src/lib/api';
+import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
 import { homeThemePalette } from '../../src/lib/theme.logic';
@@ -69,7 +70,7 @@ function HomeContent() {
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
+  const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<Home>('/v1/home') });
   const mailCount = useQuery({
     queryKey: ['mail-count'],

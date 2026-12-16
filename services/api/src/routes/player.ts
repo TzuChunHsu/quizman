@@ -345,7 +345,7 @@ export function playerRoutes() {
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: req.slot === 'home_theme' });
     if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
   });
@@ -665,6 +665,7 @@ export function playerRoutes() {
         req.itemId,
         now,
         c.get('profile').is_guest,
+        req.themeAssetId,
       ),
       201,
     );

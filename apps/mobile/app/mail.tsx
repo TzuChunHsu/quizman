@@ -12,6 +12,7 @@ import { Tag } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { api, errorText, newKey, serverClock } from '../src/lib/api';
+import { profileQueryOptions } from '../src/lib/profile-query';
 import {
   attachmentParts,
   claimAllText,
@@ -38,7 +39,7 @@ export default function MailScreen() {
   const styles = useStyles();
   const qc = useQueryClient();
   const names = useDisplay((x) => x.display.resources.displayNames);
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
+  const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const mail = useQuery({ queryKey: ['mail'], queryFn: () => api<MailList>('/v1/me/mail') });
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

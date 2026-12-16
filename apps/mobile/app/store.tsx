@@ -54,13 +54,14 @@ export default function StoreScreen() {
   const qc = useQueryClient();
   const shop = useQuery({
     queryKey: ['shop', 'store', me?.userId],
-    queryFn: () => api<ShopView>('/v1/shop?includeItems=false'),
+    queryFn: ({ signal }) => api<ShopView>('/v1/shop?includeItems=false', { signal }),
+    enabled: !!me,
   });
   const sorted = sortStore(shop.data?.gemPacks ?? [], storePlatform);
   const ids = [sorted.starter, sorted.club, ...sorted.packs].filter(Boolean).map((r) => r!.product_id);
   const prices = useQuery({
     queryKey: ['store-prices', me?.userId, ids.join(',')],
-    queryFn: () => storePrices(me!.userId, ids),
+    queryFn: ({ signal }) => storePrices(me!.userId, ids, signal),
     enabled: !!me && !me.isGuest && purchasesConfigured() && ids.length > 0 && !!shop.data?.purchasesEnabled,
   });
   const userId = me?.userId;

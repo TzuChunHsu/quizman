@@ -12,7 +12,7 @@ export const API_ERROR_TEXT: Readonly<Record<string, string>> = {
   CLIENT_TOO_OLD: '請更新 App 後再繼續。',
   GUEST_NOT_ALLOWED: '請先綁定帳號才能使用此功能。',
   DAILY_LIMIT: '今日次數已達上限。',
-  PRICE_CHANGED: '價格已更新，請重新確認。',
+  PRICE_CHANGED: '商品或價格已更新，請重新確認。',
   QUOTE_EXPIRED: '報價已過期，請重新確認。',
   ALREADY_OWNED: '你已擁有此物品。',
   ROOM_NOT_FOUND: '找不到房間或已過期。',

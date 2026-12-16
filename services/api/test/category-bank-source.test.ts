@@ -92,6 +92,27 @@ describe('private category bank approval manifest', () => {
     expect(get).toHaveBeenCalledTimes(3);
   });
 
+  it('rejects approved private banks without stable category-scoped answer IDs', async () => {
+    for (const id of [undefined, 'another-category.0001', 'fruit.1']) {
+      const object = JSON.stringify({
+        schemaVersion: 1,
+        id: 'fruit',
+        version: 1,
+        profile: 'default-v1',
+        origin: 'HUMAN',
+        isTestData: false,
+        review: { status: 'APPROVED', reviewer: 'test', reviewedAt: '2026-12-01' },
+        publishStatus: 'PUBLISHED',
+        enabled: true,
+        answers: [{ id, canonical: '蘋果' }],
+      });
+      const bucket = { get: vi.fn(async () => ({ text: async () => object })) };
+      const source = createCategoryBankSource(JSON.stringify([{ ...previous, sha256: await sha256(object) }]), bucket)!;
+      await expect(source.exact('fruit', 1)).rejects.toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
+      expect(bucket.get).toHaveBeenCalledExactlyOnceWith('category-banks/v1/fruit.json');
+    }
+  });
+
   it('fetches a digest-pinned manifest once and never reads unapproved objects', async () => {
     const manifest = JSON.stringify([current, previous]);
     const digest = await sha256(manifest);

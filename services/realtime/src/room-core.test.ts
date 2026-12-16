@@ -833,6 +833,24 @@ describe('Category Survival rooms (spec §23)', () => {
     expect(() => start(cfg, lobby(cfg), A, MATCH, 0)).toThrow(/disabled/);
   });
 
+  it.each([
+    ['csCoopMode', { subMode: 'COOP', coopTarget: 10 }],
+    ['csWordChainMode', { subMode: 'WORD_CHAIN', wordChainLang: 'zh' }],
+  ] as const)('gates the deferred %s engine path without changing the public room contract', (flag, settings) => {
+    for (const enabled of [false, true]) {
+      const local = { ...csCfg, flags: { ...csCfg.flags, [flag]: enabled } };
+      const before = lobby(local);
+      Object.assign(before.settings.survival!, settings);
+      const waiting = start(local, before, A, MATCH, 0).state;
+      const loaded = survivalLoaded(local, waiting, MATCH, index, 1_000, seededRng(7)).state;
+      expect(loaded.cs?.settings.subMode).toBe(enabled ? settings.subMode : 'CLASSIC');
+      const playing = tick(local, loaded, loaded.cs!.revealUntil).state;
+      const played = survivalSubmit(local, playing, current(playing), '蘋果', index, loaded.cs!.revealUntil + 1);
+      expect(played.state.cs?.accepted).toHaveLength(1);
+      expect(played.out.some((message) => message.type === (enabled ? 'CS_DELTA' : 'CS_UPDATE'))).toBe(true);
+    }
+  });
+
   it('asks for the bank at start, then starts the game, the match locks and the reveal clock', () => {
     const r = start(csCfg, lobby(), A, MATCH, 0);
     expect(r.effects.map((e) => e.kind)).toEqual(['ROOM_STATUS', 'REQUEST_PLAN']);
@@ -935,4 +953,57 @@ describe('Category Survival rooms (spec §23)', () => {
     const loaded = survivalLoaded(c, s, MATCH, index, 1_000, seededRng(1)).state;
     expect(loaded.entry?.status).toBe('COMMITTED');
   });
+});
+
+describe('isolated ranked fairness candidate config', () => {
+  it.each([
+    ['MULTIPLE_CHOICE', 1000, 200, 150],
+    ['TEXT_ENTRY', 10000, 50, 100],
+  ] as const)(
+    'uses isolated %s scoring and preserves the baseline config',
+    async (mode, elapsed, baseSpeed, newSpeed) => {
+      const { GameConfigSchema } = await import('@ka/shared');
+      const independent = structuredClone(cfg);
+      independent.pvp.mc.speedBonuses = [150, 75, 0];
+      independent.pvp.text.speedThresholdsMs = [12000, 17000];
+      const releaseCfg = GameConfigSchema.parse(independent);
+      const original = (selected: GameConfig) => {
+        const started = ranked(0);
+        const waiting: RoomState = {
+          ...started,
+          phase: 'WAITING',
+          plan: null,
+          rules: null,
+          settings: { ...started.settings, answerMode: mode, timeLimitMs: mode === 'MULTIPLE_CHOICE' ? 15000 : 20000 },
+        };
+        const loaded = planLoaded(selected, waiting, plan(10, mode), 0).state;
+        return tick(selected, loaded, selected.room.countdownMs).state;
+      };
+      const submit: Extract<ClientMessage, { type: 'ANSWER' }> =
+        mode === 'MULTIPLE_CHOICE'
+          ? ans(0, 'a')
+          : {
+              v: 1,
+              type: 'ANSWER',
+              requestId: 'text-candidate',
+              payload: { questionIndex: 0, answerMode: 'TEXT_ENTRY', action: 'SUBMIT', answerText: '台北' },
+            };
+      const baseRoom = original(cfg);
+      const newRoom = original(releaseCfg);
+      // Exercise actual authoritative room scoring with mismatched call-time config to verify
+      // both rooms preserve the scoring snapshot chosen at plan load.
+      expect(
+        answer(releaseCfg, baseRoom, A, submit, baseRoom.qOpenedAt + elapsed).state.players[A]!.answers[0]!.points,
+      ).toBe(1000 + baseSpeed);
+      expect(answer(cfg, newRoom, A, submit, newRoom.qOpenedAt + elapsed).state.players[A]!.answers[0]!.points).toBe(
+        1000 + newSpeed,
+      );
+      expect(() => answer(cfg, newRoom, A, submit, newRoom.qDeadline + 1)).toThrow(RoomError);
+      expect(snapshotFor(newRoom, A).rules?.speedBonuses).toEqual(
+        mode === 'MULTIPLE_CHOICE' ? [150, 75, 0] : [100, 50, 0],
+      );
+      expect(cfg.pvp.mc.speedBonuses).toEqual([200, 100, 0]);
+      expect(cfg.pvp.text.speedThresholdsMs).toEqual([8000, 16000]);
+    },
+  );
 });

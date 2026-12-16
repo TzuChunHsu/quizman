@@ -19,9 +19,9 @@ import { cosmeticCdnRoot, useCosmeticEquipment, useHomeThemes } from '../../src/
 import { homeThemePalette } from '../../src/lib/theme.logic';
 import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
 import { cue } from '../../src/lib/feedback';
-import { api, errorText, newKey } from '../../src/lib/api';
+import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
-import { shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
+import { applyShopPurchase, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -76,7 +76,7 @@ export default function ShopScreen() {
   } | null>(null);
   const outfit = useCosmeticEquipment();
   const themes = useHomeThemes();
-  const [preview, setPreview] = useState<Shop['items'][number] | null>(null);
+  const [previewId, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [needLink, setNeedLink] = useState(false);
@@ -88,7 +88,16 @@ export default function ShopScreen() {
   const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter(
     (i) => i.type !== 'home_theme' || (themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId)),
   );
+  const preview = items.find((item) => item.itemId === previewId);
   const open = !!firstPage?.purchasesEnabled;
+  const isSelectedTheme = (item: Shop['items'][number]) =>
+    item.type === 'home_theme' && !!item.assetId && outfit.data?.home_theme?.assetId === item.assetId;
+
+  const refreshChangedOffer = (userId?: string) => {
+    setPreview(null);
+    if (userId) void qc.invalidateQueries({ queryKey: ['shop', 'catalog', userId] });
+    void qc.invalidateQueries({ queryKey: ['home-themes'] });
+  };
 
   const quote = async (i: Shop['items'][number]) => {
     // guests buy with 柯基幣 only; 汪鑽 items need a linked account (Owner guest rules 2 and 6, 2026-12-11)
@@ -97,10 +106,11 @@ export default function ShopScreen() {
     try {
       const q = await api<{ quoteId: string; price: number; currency: 'coins' | 'gems' }>('/v1/shop/quotes', {
         method: 'POST',
-        body: { itemId: i.itemId },
+        body: { itemId: i.itemId, ...(i.type === 'home_theme' && { themeAssetId: i.assetId }) },
       });
       setConfirm({ ...q, name: i.name, type: i.type, key: newKey() });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'PRICE_CHANGED') refreshChangedOffer(me?.userId);
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
       setBusy(null);
@@ -108,18 +118,21 @@ export default function ShopScreen() {
   };
 
   const purchase = async () => {
-    if (!confirm) return;
+    if (!confirm || !me?.userId) return;
+    const buyer = me.userId;
     setBusy('confirm');
     try {
-      await api('/v1/shop/purchases', {
+      const result = await api<{ granted: string[] }>('/v1/shop/purchases', {
         method: 'POST',
         body: { quoteId: confirm.quoteId },
         idempotencyKey: confirm.key,
       });
+      if (useSession.getState().me?.userId !== buyer) return;
       cue('purchase');
       setMsg({ kind: 'success', text: `買到了「${confirm.name}」，可以裝備了。` });
-      await qc.invalidateQueries();
+      await applyShopPurchase(qc, buyer, result.granted);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'PRICE_CHANGED') refreshChangedOffer(me?.userId);
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
       setBusy(null);
@@ -127,13 +140,19 @@ export default function ShopScreen() {
     }
   };
 
-  const equip = async (i: Shop['items'][number]) => {
-    setBusy(i.itemId);
+  const equip = async (i: Shop['items'][number] | null) => {
+    const buyer = me?.userId;
+    if (!buyer) return;
+    setBusy(i?.itemId ?? 'clear-home-theme');
     try {
-      await api('/v1/me/equipment', { method: 'POST', body: { slot: i.type, itemId: i.itemId } });
+      await api('/v1/me/equipment', {
+        method: 'POST',
+        body: { slot: i?.type ?? 'home_theme', itemId: i?.itemId ?? null },
+      });
+      if (useSession.getState().me?.userId !== buyer) return;
       cue('equip');
-      void qc.invalidateQueries({ queryKey: ['equipment', me?.userId] });
-      setMsg({ kind: 'success', text: `已裝備「${i.name}」。` });
+      await qc.invalidateQueries({ queryKey: ['equipment', buyer], exact: true });
+      setMsg({ kind: 'success', text: i ? `已裝備「${i.name}」。` : '已恢復預設首頁主題。' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
@@ -181,6 +200,15 @@ export default function ShopScreen() {
       {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
 
       <SectionTitle>造型</SectionTitle>
+      {themes.data?.enabled && outfit.data?.home_theme && (
+        <Button
+          label="恢復預設首頁主題"
+          kind="quiet"
+          compact
+          busy={busy === 'clear-home-theme'}
+          onPress={() => void equip(null)}
+        />
+      )}
       {shop.isLoading ? (
         <SkeletonRows rows={3} />
       ) : shop.error && !firstPage ? (
@@ -209,7 +237,7 @@ export default function ShopScreen() {
                     style={styles.preview}
                     accessibilityRole="button"
                     accessibilityLabel={`試穿${i.name}`}
-                    onPress={() => setPreview(i)}
+                    onPress={() => setPreview(i.itemId)}
                   >
                     <Icon name={t?.icon ?? 'star'} size={34} color={palette.navy} />
                     {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} />}
@@ -227,7 +255,9 @@ export default function ShopScreen() {
                     {r ? <Tag text={r.label} tone={r.tone} /> : null}
                   </View>
                   <View style={{ flex: 1 }} />
-                  {i.owned ? (
+                  {isSelectedTheme(i) ? (
+                    <Tag text="使用中" tone="green" />
+                  ) : i.owned ? (
                     <Button
                       label="裝備"
                       kind="secondary"
@@ -320,7 +350,9 @@ export default function ShopScreen() {
                 <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
               )}
             </View>
-            {preview.owned ? (
+            {isSelectedTheme(preview) ? (
+              <Tag text="使用中" tone="green" />
+            ) : preview.owned ? (
               <Button
                 label="裝備"
                 busy={busy === preview.itemId}

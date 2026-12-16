@@ -1,6 +1,6 @@
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { shopCatalogOptions, type Shop } from './shop-catalog-query';
+import { applyShopPurchase, shopCatalogOptions, type Shop } from './shop-catalog-query';
 
 const empty: Shop = { items: [], types: [], purchasesEnabled: false, nextCursor: null };
 
@@ -54,4 +54,40 @@ describe('shop catalog query', () => {
       client.clear();
     }
   });
+});
+
+it('marks a confirmed purchase in all of this player’s cached shelves without touching other accounts', async () => {
+  const client = new QueryClient();
+  const item = {
+    itemId: 'frozen-lobby',
+    assetId: 'frozen-lobby-v2',
+    type: 'home_theme',
+    name: 'Frozen Lobby',
+    rarity: 'common',
+    currency: 'coins' as const,
+    price: 10,
+    owned: false,
+    isDefault: false,
+  };
+  const data = { pages: [{ ...empty, items: [item] }], pageParams: [null] };
+  const a = ['shop', 'catalog', 'a', null];
+  const aTheme = ['shop', 'catalog', 'a', 'home_theme'];
+  const b = ['shop', 'catalog', 'b', null];
+  const publicThemes = ['home-themes', '1.0.0', 2];
+  for (const key of [a, aTheme, b]) client.setQueryData(key, data);
+  client.setQueryData(publicThemes, { enabled: true });
+  client.setQueryData(['me'], { userId: 'a', wallet: { coins: 50 } });
+  client.setQueryData(['me', 'stats'], { plays: 5 });
+
+  await applyShopPurchase(client, 'a', ['frozen-lobby']);
+  for (const key of [a, aTheme]) {
+    expect(client.getQueryData<typeof data>(key)?.pages[0]?.items[0]?.owned).toBe(true);
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  }
+  expect(client.getQueryData(b)).toBe(data);
+  expect(client.getQueryState(b)?.isInvalidated).toBe(false);
+  expect(client.getQueryState(['me'])?.isInvalidated).toBe(true);
+  expect(client.getQueryState(['me', 'stats'])?.isInvalidated).toBe(false);
+  expect(client.getQueryState(publicThemes)?.isInvalidated).toBe(false);
+  client.clear();
 });

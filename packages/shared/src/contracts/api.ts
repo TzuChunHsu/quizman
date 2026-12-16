@@ -105,7 +105,10 @@ export const CreditQuoteReqZ = z.strictObject({ offerId: z.string().min(3).max(4
 export const CreditExchangeReqZ = z.strictObject({ quoteId: uuid });
 
 // ---------- shop ----------
-export const ShopQuoteReqZ = z.strictObject({ itemId: z.string().min(1).max(64) });
+export const ShopQuoteReqZ = z.strictObject({
+  itemId: z.string().min(1).max(64),
+  themeAssetId: z.string().min(1).max(80).optional(),
+});
 export const ShopPurchaseReqZ = z.strictObject({ quoteId: uuid });
 export const EquipReqZ = z.strictObject({
   slot: z.enum([
