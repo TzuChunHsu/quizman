@@ -704,7 +704,16 @@ export class RoomDO implements DurableObject {
     const body = { ...core.settlementPayload(st), rulesetHash: await sha256(canonicalJson(st.rules)) };
     const summaryHash = await sha256(canonicalJson(body));
     try {
-      await apiCall(this.env, 'POST', '/internal/settlements', { ...body, summaryHash });
+      const ack = await apiCall<{
+        replayed?: unknown;
+        result?: { matchId?: unknown; status?: unknown };
+      } | null>(this.env, 'POST', '/internal/settlements', { ...body, summaryHash });
+      if (
+        typeof ack?.replayed !== 'boolean' ||
+        ack.result?.matchId !== body.matchId ||
+        ack.result.status !== body.status
+      )
+        throw new Error('settlement acknowledgement did not identify the submitted match and status');
     } catch (err) {
       // retried by the alarm; a CONFLICT means a different summary was already accepted → stop retrying
       if (err instanceof ApiCallError && (err.code === 'CONFLICT' || err.code === 'VALIDATION_FAILED')) {

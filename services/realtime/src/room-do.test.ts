@@ -12,12 +12,14 @@ const LOCK = '00000000-0000-4000-8000-00000000000d';
 
 type EntryReply = (path: string, body: Record<string, unknown>) => Response;
 
-function roomHarness(opts: { sharedEntry?: boolean } = {}) {
+function roomHarness(opts: { sharedEntry?: boolean; pendingSettlement?: boolean } = {}) {
   const cfg = opts.sharedEntry
     ? { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, roomSharedEntry: true } }
     : DEFAULT_CONFIG;
   const entryCalls: { path: string; body: Record<string, unknown> }[] = [];
   let entryReply: EntryReply = () => Response.json({ data: { ok: true } });
+  const settlementCalls: Record<string, unknown>[] = [];
+  let settlementReply: unknown;
   const now = Date.now();
   const lobby = createRoomState({
     roomId: ROOM,
@@ -42,7 +44,25 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
   });
   const host = join(cfg, lobby, { userId: A, nickname: 'Host' }, now).state;
   const joined = join(cfg, host, { userId: B, nickname: 'Guest', lockId: LOCK, connectionId: 'current' }, now).state;
-  let room: { state: RoomState; pendingSettlement: boolean } | null = { state: joined, pendingSettlement: false };
+  if (opts.pendingSettlement) {
+    joined.phase = 'FINISHED';
+    joined.matchId = ROOM;
+    joined.endStatus = 'COMPLETED';
+    joined.endedAt = now;
+    joined.rules = cfg.pvp.mc;
+    joined.plan = {
+      matchId: ROOM,
+      releaseId: joined.releaseId,
+      rules: cfg.pvp.mc,
+      limitMs: 15000,
+      textLimits: { maxScalars: 64, maxBytes: 256 },
+      questions: [],
+    };
+  }
+  let room: { state: RoomState; pendingSettlement: boolean } | null = {
+    state: joined,
+    pendingSettlement: opts.pendingSettlement ?? false,
+  };
   let tombstone: number | undefined;
   let alarm: number | null = null;
   let failCommit = false;
@@ -103,6 +123,10 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
           entryCalls.push({ path: pathname, body });
           return entryReply(pathname, body);
         }
+        if (pathname === '/internal/settlements') {
+          settlementCalls.push((await req.json()) as Record<string, unknown>);
+          return Response.json({ data: settlementReply ?? null });
+        }
         if (pathname === '/internal/activity-locks/transitions') effects.push(await req.json());
         else if (pathname === `/internal/rooms/${ROOM}/status`) statuses.push(await req.json());
         else throw new Error(`unexpected API call ${pathname}`);
@@ -113,6 +137,10 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
   } as RealtimeEnv;
 
   return {
+    settlementCalls,
+    settlementReply: (value: unknown) => {
+      settlementReply = value;
+    },
     object: () => new RoomDO(ctx, env),
     state: (): RoomState => room!.state,
     stored: () => room,
@@ -290,6 +318,35 @@ describe('durable room transitions', () => {
       expect(c.stored()).toBeNull();
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('settlement acknowledgements', () => {
+  it('keeps the canonical settlement pending on incomplete or unrelated 200s and clears it on confirmed replay', async () => {
+    const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const c = roomHarness({ pendingSettlement: true });
+      for (const invalid of [
+        {},
+        { replayed: false, result: { matchId: A, status: 'COMPLETED' } },
+        { replayed: false, result: { matchId: ROOM, status: 'ABORTED' } },
+        { result: { matchId: ROOM, status: 'COMPLETED' } },
+      ]) {
+        c.settlementReply(invalid);
+        await c.object().alarm();
+        expect(c.stored()?.pendingSettlement).toBe(true);
+        expect(c.alarm()).toBeLessThan(Date.now() + 60_000);
+      }
+      c.settlementReply({ replayed: true, result: { matchId: ROOM, status: 'COMPLETED' } });
+      await c.object().alarm();
+      expect(c.stored()?.pendingSettlement).toBe(false);
+      expect(c.settlementCalls).toHaveLength(5);
+      expect(new Set(c.settlementCalls.map((call) => call.summaryHash)).size).toBe(1);
+      expect(c.alarm()).toBeGreaterThan(Date.now() + PURGE_AFTER_MS - 60_000);
+      expect(c.entryCalls).toEqual([]);
+    } finally {
+      logs.mockRestore();
     }
   });
 });

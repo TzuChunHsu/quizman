@@ -3,6 +3,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
+import { purgeHistory, purgeMatchPlans } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { ROOM_JOIN_PER_ADDRESS_PER_MIN } from '../src/routes/player';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
@@ -312,6 +313,45 @@ describe('ranked', () => {
       losses: 1,
       winRatePct: 0,
     });
+
+    // Production retention drops the plan and visible history, not the consumed-match proof.
+    const now = Date.now();
+    const old = new Date(now - 400 * 86_400_000);
+    await h.admin`UPDATE game.matches SET ended_at = ${old}, settled_at = ${old} WHERE match_id = ${matchId}`;
+    await h.admin`UPDATE game.match_plans SET created_at = ${old} WHERE match_id = ${matchId}`;
+    await purgeMatchPlans(h.api, now);
+    await purgeHistory(h.api, now, { maxPages: 4, clock: () => now });
+    expect(await h.admin`SELECT 1 FROM game.match_plans WHERE match_id = ${matchId}`).toHaveLength(0);
+    expect(await h.admin`SELECT 1 FROM game.matches WHERE match_id = ${matchId}`).toHaveLength(0);
+    expect(await h.admin`SELECT payload_hash FROM ops.settlement_inbox WHERE match_id = ${matchId}`).toEqual([
+      { payload_hash: summaryHash },
+    ]);
+
+    const replay = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...req, summaryHash },
+      SECRETS.serviceSigning,
+    );
+    expect(replay.status).toBe(200);
+    expect(replay.body.data).toEqual({ ...s1.body.data, replayed: true });
+    const divergent = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...tampered, summaryHash: await sha256(canonicalJson(tampered)) },
+      SECRETS.serviceSigning,
+    );
+    expect(divergent.status).toBe(409);
+    expect(divergent.body.error?.code).toBe('CONFLICT');
+    expect(await h.admin`SELECT state FROM game.activity_reservations WHERE user_id = ${a}`).toEqual([
+      { state: 'MATCHMAKING' },
+    ]);
+    expect(
+      await h.admin`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`,
+    ).toEqual(ratings);
+    expect(await h.admin`SELECT 1 FROM game.matches WHERE match_id = ${matchId}`).toHaveLength(0);
   });
 
   it('closes ranked admission when a published ready pool loses a weighted category', async () => {
