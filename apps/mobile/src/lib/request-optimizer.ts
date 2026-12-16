@@ -20,20 +20,77 @@ export function computeBackoffMs(
   return Math.round(exp * (0.5 + 0.5 * jitter));
 }
 
-/** Bound each request without adding a second cache or a second retry engine. */
-export async function fetchWithTimeout(input: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<Response> {
+export interface RequestDeadline {
+  signal: AbortSignal;
+  assertActive(): void;
+}
+
+function requestError(name: string, message: string): Error {
+  const err = new Error(message);
+  err.name = name;
+  return err;
+}
+
+/** Cover the full logical request, even when native fetch/body reading ignores AbortSignal. */
+export async function withRequestDeadline<T>(
+  operation: (deadline: RequestDeadline) => Promise<T>,
+  parents: ReadonlyArray<AbortSignal | undefined>,
+  timeoutMs = 10_000,
+): Promise<T> {
   const controller = new AbortController();
-  const parent = init.signal;
-  const abort = () => controller.abort();
-  if (parent?.aborted) abort();
-  parent?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, timeoutMs);
+  const expiresAt = Date.now() + timeoutMs;
+  const signals = parents.filter((signal): signal is AbortSignal => signal !== undefined);
+  const cancelled = requestError('AbortError', 'HTTP request cancelled');
+  const timedOut = requestError('TimeoutError', 'HTTP request deadline exceeded');
+  let reject!: (error: Error) => void;
+  const interrupted = new Promise<never>((_, stop) => {
+    reject = stop;
+  });
+  const stop = (error: Error) => {
+    reject(error);
+    controller.abort();
+  };
+  const onAbort = () => stop(cancelled);
+  const assertActive = () => {
+    if (signals.some((signal) => signal.aborted)) throw cancelled;
+    // Native JS timers may pause while the app is in the background.
+    if (Date.now() >= expiresAt) throw timedOut;
+    if (controller.signal.aborted) throw timedOut;
+  };
+  for (const signal of signals) signal.addEventListener('abort', onAbort, { once: true });
+  const timer = setTimeout(() => stop(timedOut), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const result = await Promise.race([
+      interrupted,
+      Promise.resolve().then(() => {
+        assertActive();
+        return operation({ signal: controller.signal, assertActive });
+      }),
+    ]);
+    assertActive();
+    return result;
+  } catch (err) {
+    controller.abort();
+    throw err;
   } finally {
     clearTimeout(timer);
-    parent?.removeEventListener('abort', abort);
+    for (const signal of signals) signal.removeEventListener('abort', onAbort);
   }
+}
+
+export async function waitForRetry(ms: number, deadline: RequestDeadline): Promise<void> {
+  deadline.assertActive();
+  await new Promise<void>((resolve) => {
+    const { signal } = deadline;
+    const complete = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', complete);
+      resolve();
+    };
+    const timer = setTimeout(complete, ms);
+    signal.addEventListener('abort', complete, { once: true });
+  });
+  deadline.assertActive();
 }
 
 export interface ConditionalValue<T> {

@@ -728,3 +728,23 @@ test('0002 gives the Owner the confirmation forms, requires two-factor sign-in, 
   const now = new Set(owner.permissions.map(key));
   for (const p of first.permissions) assert.ok(now.has(key(p)), key(p));
 });
+
+test('access 0004 adds only the two Live Ops read permissions to a CMS at 0003', () => {
+  const prior = migrations.filter((migration) => migration.version <= '0003');
+  const throughLiveOps = migrations.filter((migration) => migration.version <= '0004');
+  const state = freshDirectus();
+  apply(state, plan(state, { migrations: prior }).ops);
+  const before = structuredClone(state.permissions);
+  const next = plan(state, { migrations: throughLiveOps });
+  assert.deepEqual(next.report.versions, ['0004']);
+  assert.deepEqual(
+    next.ops.filter((op) => op.op !== 'recordVersion').map((op) => [op.op, op.policy, op.key]),
+    [
+      ['createPermission', 'QuizMan Owner', 'ana_liveops|read'],
+      ['createPermission', 'QuizMan 遊戲營運', 'ana_liveops|read'],
+    ],
+  );
+  apply(state, next.ops);
+  assert.deepEqual(state.permissions.slice(0, before.length), before);
+  assert.deepEqual(plan(state, { migrations: throughLiveOps }).ops, []);
+});

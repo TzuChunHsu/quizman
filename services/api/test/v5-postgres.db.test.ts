@@ -422,7 +422,11 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         config: { ...TEST_CONFIG_LAYER, flags: { dynamicHomeThemes: true } },
       }),
     );
-    const theme = { ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest), theme_id: 'test-home' };
+    const theme = {
+      ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest),
+      theme_id: 'test-home',
+      min_app_version: '1.0.0',
+    };
     manifest.shopItems.push({
       itemId: 'home-theme-test',
       type: 'home_theme',
@@ -455,7 +459,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     await h.api.begin((tx) =>
       credit(tx, user, 'coins', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
     );
-    const themes = await call(h, 'GET', '/v1/catalog/themes');
+    const themes = await call(h, 'GET', '/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
     expect(themes.body.data.themes.map((t: { themeId: string }) => t.themeId).sort()).toEqual([
       'classic-light',
       'minimal-dark',
@@ -482,6 +486,44 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(40);
   });
 
+  it('revalidates effective config immediately when a runtime override changes or expires', async () => {
+    const read = (etag?: string) => h.app.request('/v1/config', { headers: etag ? { 'If-None-Match': etag } : {} });
+    const base = await read();
+    const baseTag = base.headers.get('ETag')!;
+    type ConfigResponse = { data: { configHash: string; config: { maintenance: boolean } } };
+    const releaseHash = ((await base.json()) as ConfigResponse).data.configHash;
+    try {
+      const override = async (enabled: boolean) => {
+        await h.admin`INSERT INTO ops.runtime_flags (flag, enabled, reason, set_by, expires_at)
+          VALUES ('maintenance', ${enabled}, 'cache regression', 'test', ${new Date(h.clock.now() + 500)})
+          ON CONFLICT (flag) DO UPDATE SET enabled = EXCLUDED.enabled, expires_at = EXCLUDED.expires_at`;
+      };
+      await override(true);
+      const on = await read(baseTag);
+      expect(on.status).toBe(200);
+      expect(on.headers.get('Cache-Control')).toBe('private, no-cache');
+      const onTag = on.headers.get('ETag')!;
+      expect(onTag).not.toBe(baseTag);
+      expect(((await on.json()) as ConfigResponse).data).toMatchObject({
+        configHash: releaseHash,
+        config: { maintenance: true },
+      });
+      expect((await read(onTag)).status).toBe(304);
+      await override(false);
+      expect((await read(onTag)).status).toBe(200);
+      await override(true);
+      expect((await read(onTag)).status).toBe(304);
+      h.clock.advance(501);
+      const expired = await read(onTag);
+      expect(expired.status).toBe(200);
+      expect(expired.headers.get('ETag')).toBe(baseTag);
+      expect(((await expired.json()) as ConfigResponse).data.config.maintenance).toBe(false);
+    } finally {
+      await h.admin`DELETE FROM ops.runtime_flags WHERE flag = 'maintenance'`;
+      clearConfigCache();
+    }
+  });
+
   it('serves real HTTP 304 Not Modified on /v1/config and /v1/catalog/themes and hides DRAFT themes', async () => {
     const r1 = await h.app.request('/v1/config');
     expect(r1.status).toBe(200);
@@ -493,6 +535,8 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
 
     const t1 = await h.app.request('/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
     expect(t1.status).toBe(200);
+    expect(t1.headers.get('Cache-Control')).toBe('private, no-cache');
+    expect(t1.headers.get('Vary')).toBe('X-Client-Version');
     const body = (await t1.json()) as { data: { themes: { publishStatus: string; themeId: string }[] } };
     expect(body.data.themes.every((t) => t.publishStatus === 'PUBLISHED')).toBe(true);
     expect(body.data.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark', 'test-home']);
@@ -502,5 +546,23 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       headers: { 'X-Client-Version': '1.0.0', 'If-None-Match': tEtag! },
     });
     expect(t2.status).toBe(304);
+    expect(t2.headers.get('Cache-Control')).toBe('private, no-cache');
+    expect(t2.headers.get('Vary')).toBe('X-Client-Version');
+
+    const older = await h.app.request('/v1/catalog/themes', {
+      headers: { 'X-Client-Version': '0.5.0', 'If-None-Match': tEtag! },
+    });
+    expect(older.status).toBe(200);
+    expect(older.headers.get('ETag')).not.toBe(tEtag);
+    const oldBody = (await older.json()) as typeof body;
+    expect(oldBody.data.themes.map((theme) => theme.themeId)).not.toContain('test-home');
+
+    for (const version of [undefined, 'garbled', '1.0.0-rc.1']) {
+      const requestHeaders: Record<string, string> = { 'If-None-Match': tEtag! };
+      if (version !== undefined) requestHeaders['X-Client-Version'] = version;
+      const unknown = await h.app.request('/v1/catalog/themes', { headers: requestHeaders });
+      expect(unknown.status).toBe(200);
+      expect(((await unknown.json()) as typeof body).data.themes).toEqual([]);
+    }
   });
 });

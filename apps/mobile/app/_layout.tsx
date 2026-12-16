@@ -1,4 +1,4 @@
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -12,7 +12,8 @@ import { Dialog } from '../src/components/game';
 import { Mascot } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
-import { computeBackoffMs, type ConditionalValue } from '../src/lib/request-optimizer';
+import { computeBackoffMs } from '../src/lib/request-optimizer';
+import { publicConfigKey, publicConfigOptions } from '../src/lib/public-config-refresh';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
@@ -44,7 +45,7 @@ function retryDelay(attempt: number, error: unknown): number {
 }
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryPolicy(false), retry, retryDelay } } });
-const publicConfigKey = ['public-config', APP_CONFIG.appVersion, APP_CONFIG.protocol] as const;
+const configKey = publicConfigKey(APP_CONFIG.appVersion, APP_CONFIG.protocol);
 
 /** 省流量模式 (NEW-UI-04): no refetch on focus/reconnect and longer freshness while the setting is on. */
 function QueryPolicy() {
@@ -55,25 +56,37 @@ function QueryPolicy() {
   return null;
 }
 
-/** Published config: display labels, the update gate and the maintenance flag. Failures keep the bundled defaults. */
-function loadConfig(setDisplay: (raw: unknown) => void) {
-  return queryClient
-    .fetchQuery({
-      queryKey: publicConfigKey,
-      queryFn: ({ signal }) => {
-        const previous = queryClient.getQueryData<ConditionalValue<{ config: unknown }>>(publicConfigKey);
-        return fetchPublicConfig(previous, signal);
-      },
-      staleTime: 0,
-    })
-    .then(({ data: r }) => {
-      setDisplay(r.config);
-      useUpdateGate
-        .getState()
-        .set(gateFromConfig(r.config, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
-      useService.getState().note({ kind: 'config', maintenance: (r.config as { maintenance?: unknown }).maintenance });
-    })
-    .catch(() => undefined); // keep the bundled v1.5 defaults
+/** One active observer for server-owned labels, maintenance and the update gate. */
+function PublicConfig() {
+  const setDisplay = useDisplay((d) => d.setFromServer);
+  const lowData = useSession((x) => !!x.settings.lowDataMode);
+  const [active, setActive] = useState(() => AppState.currentState === 'active');
+  const { data, dataUpdatedAt } = useQuery(
+    publicConfigOptions(queryClient, APP_CONFIG.appVersion, APP_CONFIG.protocol, fetchPublicConfig, active, lowData),
+  );
+
+  useEffect(() => {
+    const onState = (state: typeof AppState.currentState) => {
+      const focused = state === 'active';
+      focusManager.setFocused(focused);
+      setActive(focused);
+      if (!focused) void queryClient.cancelQueries({ queryKey: configKey, exact: true });
+    };
+    onState(AppState.currentState);
+    const subscription = AppState.addEventListener('change', onState);
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!data) return; // On a failed refresh keep the last verified settings, or bundled defaults.
+    const raw = data.data.config;
+    setDisplay(raw);
+    useUpdateGate
+      .getState()
+      .set(gateFromConfig(raw, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
+    useService.getState().note({ kind: 'config', maintenance: (raw as { maintenance?: unknown }).maintenance });
+  }, [data, dataUpdatedAt, setDisplay]);
+  return null;
 }
 
 function AuthGate() {
@@ -83,19 +96,6 @@ function AuthGate() {
   // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
   // (/r/CODE, /run/…) keeps its route instead of bouncing through /welcome to the home tab
   const [authReady, setAuthReady] = useState(false);
-  const setDisplay = useDisplay((d) => d.setFromServer);
-
-  // display labels (resource names, answer-mode labels) come from the published config, not the bundle
-  useEffect(() => {
-    loadConfig(setDisplay);
-  }, [setDisplay]);
-
-  useEffect(() => {
-    focusManager.setFocused(AppState.currentState === 'active');
-    const subscription = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
-    return () => subscription.remove();
-  }, []);
-
   useEffect(() => {
     let currentUser: string | null | undefined;
     let generation = 0;
@@ -179,7 +179,6 @@ function LinkReminder() {
 function MaintenanceScreen() {
   const styles = useStyles();
   const on = useService((x) => x.maintenance);
-  const setDisplay = useDisplay((d) => d.setFromServer);
   const [busy, setBusy] = useState(false);
   if (!on) return null;
   return (
@@ -200,7 +199,9 @@ function MaintenanceScreen() {
           busy={busy}
           onPress={() => {
             setBusy(true);
-            void loadConfig(setDisplay).finally(() => setBusy(false));
+            void queryClient
+              .refetchQueries({ queryKey: configKey, exact: true, type: 'active' }, { cancelRefetch: false })
+              .finally(() => setBusy(false));
           }}
         />
       </Floor>
@@ -271,6 +272,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="auto" />
+          <PublicConfig />
           <AuthGate />
           <QueryPolicy />
           <Stack

@@ -228,7 +228,20 @@ describe('play counts and personal progress', () => {
     await h.admin`INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays)
                   VALUES (${players[0]!}, ${topicId}, 'MULTIPLE_CHOICE', 'HARD', 'r', 10, 3, 10, 1)`;
     clearTopicCache();
-    expect((await topicsOf(tok)).topics[1].masteryStatus.MULTIPLE_CHOICE).toBe(true);
+    // A newer but lesser result cannot overwrite earned stars. On tied stars pick the newer row as a unit.
+    await h.admin`INSERT INTO game.topic_progress
+      (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays, updated_at)
+      VALUES
+        (${players[0]!}, ${topicId}, 'MULTIPLE_CHOICE', 'EASY', 'legacy-mastery', 30, 3, 28, 4, '2099-01-01'),
+        (${players[0]!}, ${topicId}, 'MULTIPLE_CHOICE', 'EASY', 'modern-lower', 20, 2, 19, 8, '2099-01-02')`;
+    mine = (await topicsOf(tok)).topics[1];
+    expect(mine.masteryStatus.MULTIPLE_CHOICE).toBe(true);
+    expect(
+      mine.tiers.find(
+        (tier: { difficulty: string; answerMode: string }) =>
+          tier.difficulty === 'EASY' && tier.answerMode === 'MULTIPLE_CHOICE',
+      ),
+    ).toMatchObject({ stars: 3, bestCorrect: 28, plays: 4 });
 
     // the Owner can hide play counts per topic
     await release('r-top-4', 4, (m) => void (m.topics[1]!.showPlayCount = false), 'r-top-3');

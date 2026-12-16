@@ -170,6 +170,20 @@ describe('V5 Cosmetic Collections, Entitlement Separation & Cache Headers (Parts
     expect(catalog.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark']);
   });
 
+  it('fails closed for an unknown app version and respects compatibility for built-in themes', () => {
+    for (const dynamicHomeThemes of [true, false]) {
+      const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, dynamicHomeThemes } };
+      for (const version of ['', 'latest', '1.0', '1.0.0-beta', '99999999999999999999.0.0', '0.0.1']) {
+        expect(listHomeThemesForPlayer(cfg, version).themes, version).toEqual([]);
+      }
+      expect(
+        listHomeThemesForPlayer(cfg, '1.0.0')
+          .themes.map((theme) => theme.themeId)
+          .sort(),
+      ).toEqual(['classic-light', 'minimal-dark']);
+    }
+  });
+
   it('records reveal-time exposures idempotently and enforces strict Cache-Control headers', async () => {
     const db = new Map<number, EncodedSegment>();
     const store = {

@@ -20,6 +20,7 @@ export const METRICS = [
   'bestScore', // highest classic score
   'bestLevels', // most classic levels cleared in one run
   'threeStarTiers', // topic × answer mode × difficulty tiers with 3 stars (scope ALL or TOPIC[:mode])
+  'nineStarMasteries', // same topic and answer mode, three stars in each of the three difficulties
 ] as const;
 export type Metric = (typeof METRICS)[number];
 
@@ -140,6 +141,11 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     metric: 'threeStarTiers',
     scope: 'TOPIC',
     target: 10,
+  }),
+  a('topic_mastery_1', 'TOPIC', 'rare', '九星精通', '在同一主題的同一答題模式中，三個難度都獲得三星。', {
+    metric: 'nineStarMasteries',
+    scope: 'TOPIC',
+    target: 1,
   }),
   a('ranked_first_win', 'RANKED', 'common', '初嚐勝利', '贏得第一場排位賽。', {
     metric: 'wins',

@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { pickLoadingTrivia } from '../lib/loading-trivia';
 import { computeRealProgress, resolveLoadingTier, type TransactionRecoveryState } from '../lib/loading.logic';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { LoadingView } from './campus';
 import { Button } from './ui';
 
 export function InlineLoading({ label = '載入中…', elapsedMs = 250 }: { label?: string; elapsedMs?: number }) {
@@ -43,6 +44,7 @@ export function FullScreenLoading({
   elapsedMs = 1500,
   loadedBytes = null,
   totalBytes = null,
+  triviaSeed,
   onRetry,
   onCancel,
 }: {
@@ -51,17 +53,21 @@ export function FullScreenLoading({
   elapsedMs?: number;
   loadedBytes?: number | null;
   totalBytes?: number | null;
+  triviaSeed?: number;
   onRetry?: () => void;
   onCancel?: () => void;
 }) {
   const styles = useStyles();
-  const palette = usePalette();
   const tier = resolveLoadingTier(elapsedMs);
   const progress = computeRealProgress(loadedBytes, totalBytes);
   return (
     <View style={styles.centerBox} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="large" color={palette.buzzer} />
-      <Text style={styles.title}>{title}</Text>
+      <LoadingView text={title} />
+      {triviaSeed !== undefined && elapsedMs >= 1_000 ? (
+        <View style={styles.triviaBox}>
+          <Text style={styles.triviaText}>{pickLoadingTrivia(triviaSeed)}</Text>
+        </View>
+      ) : null}
       {subtitle ? <Text style={styles.body}>{subtitle}</Text> : null}
       {!progress.indeterminate && progress.ratio !== null ? (
         <View style={styles.progressTrack}>
@@ -79,6 +85,8 @@ export function FullScreenLoading({
             {onCancel ? <Button label="取消" kind="quiet" compact onPress={onCancel} /> : null}
           </View>
         </View>
+      ) : onCancel ? (
+        <Button label="返回" kind="quiet" compact onPress={onCancel} />
       ) : null}
     </View>
   );

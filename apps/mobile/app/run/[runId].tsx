@@ -127,7 +127,7 @@ function RunScreen({ runId }: { runId: string }) {
   }, [load]);
   useEffect(() => {
     if (run || loadErr) return;
-    const timers = [3000, 10000].map((threshold) =>
+    const timers = [1000, 3000, 10000].map((threshold) =>
       setTimeout(() => setLoadElapsedMs(Math.max(threshold, Date.now() - loadStartedAt)), threshold),
     );
     return () => timers.forEach(clearTimeout);
@@ -381,13 +381,28 @@ function RunScreen({ runId }: { runId: string }) {
     }
   };
 
+  const leaveLoading = () => {
+    loadRequest.current?.abort();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   if (!run)
     return (
       <Screen>
         {loadErr ? (
-          <ErrorView text={loadErr} onRetry={() => void load()} />
+          <>
+            <ErrorView text={loadErr} onRetry={() => void load()} />
+            <Button label="返回" kind="quiet" onPress={leaveLoading} />
+          </>
         ) : (
-          <FullScreenLoading title="題目準備中…" elapsedMs={loadElapsedMs} onRetry={() => void load()} />
+          <FullScreenLoading
+            title="題目準備中…"
+            elapsedMs={loadElapsedMs}
+            triviaSeed={loadStartedAt}
+            onRetry={() => void load()}
+            onCancel={leaveLoading}
+          />
         )}
       </Screen>
     );

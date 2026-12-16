@@ -254,13 +254,13 @@ describe('ranked network-quality limit (ADR 0025, KI-FAIR-01)', () => {
     await waiting.create().alarm();
     expect(waiting.room).not.toHaveBeenCalled();
 
-    const slow = fixture('release-rtt-slow', { config: limited(300), rtt: { a: [100, 110, 120], b: [650, 700, 640] } });
+    const slow = fixture('release-rtt-slow', { config: limited(300), rtt: { a: [100, 110, 120], b: [590, 600, 610] } });
     await slow.create().alarm();
     expect(slow.room).not.toHaveBeenCalled();
     expect(slow.sockets[0]!.send).not.toHaveBeenCalled();
     expect(last(slow.sockets[1]!)).toMatchObject({
       type: 'QUEUE_STATUS',
-      payload: { status: 'NETWORK_SLOW', rttMs: 650, limitMs: 300, suggest: ['FRIEND_ROOM'] },
+      payload: { status: 'NETWORK_SLOW', rttMs: 600, limitMs: 300, suggest: ['FRIEND_ROOM'] },
     });
     await slow.create().alarm();
     expect(slow.sockets[1]!.send).toHaveBeenCalledOnce();

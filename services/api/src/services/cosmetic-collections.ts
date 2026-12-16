@@ -15,18 +15,29 @@ import {
  */
 export function listHomeThemesForPlayer(
   cfg: GameConfig,
-  appVersion: string,
+  appVersion: string | undefined,
   options: { includeDraftPreview?: boolean } = {},
 ): {
   enabled: boolean;
   dynamicLoadingEnabled: boolean;
   themes: LaunchHomeThemeCatalogItem[];
 } {
+  // The release manifest contract uses numeric X.Y.Z only. Do not guess a version for a legacy request or accept
+  // malformed components that compareSemver would coerce to NaN. Clients still have their local built-in theme.
+  if (
+    appVersion === undefined ||
+    !/^\d+\.\d+\.\d+$/.test(appVersion) ||
+    !appVersion.split('.').every((part) => Number.isSafeInteger(Number(part)))
+  ) {
+    return { enabled: false, dynamicLoadingEnabled: false, themes: [] };
+  }
   if (!cfg.flags.dynamicHomeThemes) {
     return {
       enabled: false,
       dynamicLoadingEnabled: cfg.flags.dynamicLoadingThemes,
-      themes: LAUNCH_HOME_THEMES.filter((t) => t.channel === 'FREE_DEFAULT'),
+      themes: LAUNCH_HOME_THEMES.filter(
+        (t) => t.channel === 'FREE_DEFAULT' && isThemeCompatible(t.manifest, appVersion),
+      ),
     };
   }
   const themes = LAUNCH_HOME_THEMES.filter((t) => {
@@ -47,9 +58,14 @@ export function assertRetentionV5Enabled(cfg: GameConfig): void {
 }
 
 /** Only manifests present in the active signed shop release are public. */
-export async function loadPublishedHomeThemes(sql: Sql, releaseId: string, cfg: GameConfig, appVersion: string) {
+export async function loadPublishedHomeThemes(
+  sql: Sql,
+  releaseId: string,
+  cfg: GameConfig,
+  appVersion: string | undefined,
+) {
   const defaults = listHomeThemesForPlayer(cfg, appVersion);
-  if (!defaults.enabled) return defaults;
+  if (!defaults.enabled || appVersion === undefined) return defaults;
   const rows = await sql<{ item_id: string; asset_id: string; name: string; manifest_json: unknown }[]>`
     SELECT i.item_id, i.asset_id, i.name, t.manifest_json
     FROM content.release_shop_items i JOIN economy.home_theme_manifests t
