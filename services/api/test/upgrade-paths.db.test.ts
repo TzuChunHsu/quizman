@@ -29,6 +29,9 @@ function forgetSchemaChecks() {
 }
 import { clearConfigCache } from '../src/services/config-provider';
 import { runScheduled } from '../src/jobs/tasks';
+import { syntheticManifest } from '../src/dev/synthetic';
+import { ManifestZ, manifestHash, publish } from '../src/services/releases';
+import { cosmeticVersion, shopItem } from './cosmetic-fixtures';
 import {
   SECRETS,
   attach,
@@ -343,6 +346,43 @@ describe('migration upgrade paths', () => {
     expect(gems.body.error?.code).toBe('FEATURE_UNAVAILABLE');
     const coins = await signed('POST', '/internal/mail/drafts', { ...mail, campaignId: randomUUID(), coins: 5 });
     expect(coins.status, JSON.stringify(coins.body.error)).toBe(200);
+  });
+
+  // ASSET-04/05: the cosmetic code on a 0055 database (no 0056) still publishes plain releases and serves the shop, and
+  // refuses a release that carries cosmetic art with a clear message instead of a database error.
+  it('the cosmetic asset code on a 0055 database: plain shop works, art releases refused cleanly', async () => {
+    const name = 'asset_on_0055';
+    const adm = await createAt(`ka_test_${name}`, '0055');
+    open.push(adm);
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.now() });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-asset-on-0055', seq: 1, shop: true }, null, true);
+    const player = randomUUID();
+    const shop = await call(g, 'GET', '/v1/shop', { token: await token(g, player) });
+    expect(shop.status, JSON.stringify(shop.body.error)).toBe(200);
+    expect(shop.body.data.items.length).toBeGreaterThan(0);
+
+    const v = cosmeticVersion('avatar', 'avatar-on-0055');
+    const manifest = ManifestZ.parse({
+      ...(syntheticManifest({ releaseId: 'r-asset-on-0055-art', seq: 2, seed: 'r-asset-on-0055' }) as Record<
+        string,
+        unknown
+      >),
+      cosmeticAssets: [v],
+      shopItems: [shopItem('av-0055', 'avatar', 'avatar-on-0055', { assetVersionId: v.assetVersionId })],
+    });
+    const err = await publish(
+      g.api,
+      { manifest, manifestHash: await manifestHash(manifest) },
+      { poolGate: 'warn', reuseContentBanks: true, activate: { expectedActive: 'r-asset-on-0055' }, actor: 'test' },
+    ).then(
+      () => null,
+      (e: { code?: string; details?: { errors?: string[] } }) => e,
+    );
+    expect(err?.code).toBe('VALIDATION_FAILED');
+    expect(err?.details?.errors).toEqual(['cosmetic art needs database migration 0056']);
   });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {

@@ -63,6 +63,7 @@ import { dashboardFigures } from '../services/dashboards';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
+import { cosmeticStoreReview } from '../services/cosmetic-release';
 import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
 import { settleMatch } from '../services/settlement';
 
@@ -132,6 +133,7 @@ export function internalRoutes() {
     await next();
   });
 
+  const requireCosmeticFiles = (env: string) => env === 'production' || env === 'staging';
   const gate = (env: string, requested: 'enforce' | 'warn' | undefined, configured: 'enforce' | 'warn') =>
     env === 'production' || env === 'staging' ? 'enforce' : (requested ?? configured);
 
@@ -146,7 +148,22 @@ export function internalRoutes() {
         errors: m.error.issues.slice(0, 50).map((i) => `${i.path.join('.')}: ${i.message}`),
         warnings: [],
       });
-    return ok(c, await validateManifest(m.data, gate(d.environment, undefined, d.poolGate)));
+    const now = d.now();
+    const report = await validateManifest(m.data, gate(d.environment, undefined, d.poolGate), now);
+    const review = await cosmeticStoreReview(d.sql, m.data, {
+      config: report.config,
+      now,
+      store: d.cosmeticStore ?? null,
+      requireFiles: requireCosmeticFiles(d.environment),
+    });
+    const errors = [...report.errors, ...review.errors];
+    return ok(c, {
+      ...report,
+      ok: errors.length === 0,
+      errors,
+      warnings: [...report.warnings, ...review.warnings],
+      cosmetics: review.preview,
+    });
   });
 
   r.post('/releases/publish', async (c) => {
@@ -166,6 +183,8 @@ export function internalRoutes() {
       activate: raw.activate,
       actor: raw.actor,
       now: d.now(),
+      cosmeticStore: d.cosmeticStore ?? null,
+      requireCosmeticFiles: requireCosmeticFiles(d.environment),
     });
     return ok(c, res, res.replayed ? 200 : 201);
   });

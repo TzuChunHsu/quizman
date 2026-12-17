@@ -5,7 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { publishSynthetic, setup, type Harness } from './helpers';
+import type { MediaStore } from '../src/deps';
+import { syntheticManifest } from '../src/dev/synthetic';
+import { clearConfigCache } from '../src/services/config-provider';
+import type { CosmeticAssetVersion } from '../src/services/cosmetic-release';
+import { ManifestZ, manifestHash, publish } from '../src/services/releases';
+import { cosmeticVersion, shopItem } from './cosmetic-fixtures';
+import { publishSynthetic, SECRETS, setup, signedCall, uid, type Harness } from './helpers';
 
 let h: Harness;
 const releaseId = 'r-cosmetic-assets-1';
@@ -106,5 +112,172 @@ describe('content.cosmetic_revocations and cosmetic_revoked_now (ASSET-04)', () 
       SELECT data_type FROM information_schema.columns
       WHERE table_schema = 'content' AND table_name = 'release_shop_items' AND column_name = 'asset_version_id'`;
     expect(col?.data_type).toBe('uuid');
+  });
+});
+
+describe('publishing cosmetic art (ASSET-05)', () => {
+  let active = releaseId;
+  let seq = 1;
+  const bucket = new Set<string>();
+  const store: MediaStore = {
+    async get() {
+      return null;
+    },
+    async head(key) {
+      return bucket.has(key);
+    },
+  };
+  const upload = (v: CosmeticAssetVersion) => {
+    for (const f of Object.values(v.files)) bucket.add(`${f.sha256}.webp`);
+  };
+
+  function body(versions: CosmeticAssetVersion[], items: ReturnType<typeof shopItem>[]) {
+    seq++;
+    const manifest = ManifestZ.parse({
+      ...(syntheticManifest({ releaseId: `r-cosmetic-${seq}`, seq, seed: releaseId }) as Record<string, unknown>),
+      shopItems: items,
+      ...(versions.length ? { cosmeticAssets: versions } : {}),
+    });
+    return manifest;
+  }
+
+  async function release(
+    versions: CosmeticAssetVersion[],
+    items: ReturnType<typeof shopItem>[],
+    o: { requireFiles?: boolean; withStore?: boolean } = {},
+  ) {
+    const manifest = body(versions, items);
+    const r = await publish(
+      h.api,
+      { manifest, manifestHash: await manifestHash(manifest) },
+      {
+        poolGate: 'warn',
+        activate: { expectedActive: active },
+        actor: 'test',
+        now: h.clock.now(),
+        cosmeticStore: o.withStore === false ? null : store,
+        requireCosmeticFiles: o.requireFiles ?? true,
+      },
+    );
+    clearConfigCache();
+    active = manifest.releaseId;
+    return r;
+  }
+
+  const rejected = async (p: Promise<unknown>) => {
+    const e = (await p.then(
+      () => null,
+      (err: unknown) => err,
+    )) as { code?: string; details?: { errors?: string[] } } | null;
+    expect(e?.code).toBe('VALIDATION_FAILED');
+    seq--; // the release was not stored, so its seq can be reused
+    return e!.details!.errors!;
+  };
+
+  it('stores new versions and links the release items to them', async () => {
+    const v = cosmeticVersion('avatar', 'avatar-shiba');
+    upload(v);
+    const r = await release(
+      [v],
+      [shopItem('av-shiba', 'avatar', 'avatar-shiba', { assetVersionId: v.assetVersionId })],
+    );
+    expect(r.status).toBe('VERIFIED');
+    const [item] = await h.api<{ asset_version_id: string }[]>`
+      SELECT asset_version_id FROM content.release_shop_items WHERE release_id = ${active} AND item_id = 'av-shiba'`;
+    expect(item?.asset_version_id).toBe(v.assetVersionId);
+    const [stored] = await h.api<{ first_release_id: string }[]>`
+      SELECT first_release_id FROM content.cosmetic_asset_versions WHERE asset_version_id = ${v.assetVersionId}`;
+    expect(stored?.first_release_id).toBe(active);
+
+    // the next release carries the same version unchanged: nothing new is stored
+    const again = await release(
+      [v],
+      [shopItem('av-shiba', 'avatar', 'avatar-shiba', { assetVersionId: v.assetVersionId })],
+    );
+    expect(again.status).toBe('VERIFIED');
+    const [count] = await h.api<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM content.cosmetic_asset_versions WHERE asset_id = 'avatar-shiba'`;
+    expect(count?.n).toBe(1);
+  });
+
+  it('refuses a stored version id with different content, and a reused version number', async () => {
+    const v = cosmeticVersion('avatar', 'avatar-akita');
+    upload(v);
+    await release([v], [shopItem('av-akita', 'avatar', 'avatar-akita', { assetVersionId: v.assetVersionId })]);
+    const changed = { ...v, rightsRef: 'art/LICENSES.md#other' };
+    expect(
+      await rejected(
+        release([changed], [shopItem('av-akita', 'avatar', 'avatar-akita', { assetVersionId: v.assetVersionId })]),
+      ),
+    ).toEqual(['cosmetic avatar-akita v1: already stored with different content']);
+    const sameNumber = cosmeticVersion('avatar', 'avatar-akita');
+    upload(sameNumber);
+    expect(
+      await rejected(
+        release(
+          [sameNumber],
+          [shopItem('av-akita', 'avatar', 'avatar-akita', { assetVersionId: sameNumber.assetVersionId })],
+        ),
+      ),
+    ).toEqual(['cosmetic avatar-akita v1: version number already used']);
+  });
+
+  it('refuses files missing from the cosmetic bucket in staging and production, and warns elsewhere', async () => {
+    const v = cosmeticVersion('avatar', 'avatar-missing');
+    const items = [shopItem('av-missing', 'avatar', 'avatar-missing', { assetVersionId: v.assetVersionId })];
+    const errors = await rejected(release([v], items));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^cosmetic files missing from storage: [0-9a-f]{64}/);
+    expect(await rejected(release([v], items, { withStore: false }))).toEqual([
+      'cosmetic storage is not configured; files were not checked',
+    ]);
+    const dev = await release([v], items, { requireFiles: false });
+    expect(dev.warnings).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^cosmetic files missing from storage/)]),
+    );
+  });
+
+  it('refuses a revoked version on sale but keeps it for owners as not for sale', async () => {
+    const v = cosmeticVersion('avatar', 'avatar-revoked');
+    upload(v);
+    const item = (o: Record<string, unknown> = {}) =>
+      shopItem('av-revoked', 'avatar', 'avatar-revoked', { assetVersionId: v.assetVersionId, ...o });
+    await release([v], [item()]);
+    await h.api`
+      INSERT INTO content.cosmetic_revocations (asset_version_id, action, reason, actor)
+      VALUES (${v.assetVersionId}, 'REVOKE', '權利人申訴', 'owner')`;
+    expect(await rejected(release([v], [item()]))).toEqual([
+      'shop av-revoked: its art is revoked and cannot be on sale',
+    ]);
+    const off = await release([v], [item({ availableTo: '2026-01-01T00:00:00Z' })]);
+    expect(off.status).toBe('VERIFIED');
+  });
+
+  it('previews owned art changes with owner counts and marks the release high-risk', async () => {
+    const v1 = cosmeticVersion('avatar', 'avatar-husky');
+    upload(v1);
+    await release([v1], [shopItem('av-husky', 'avatar', 'avatar-husky', { assetVersionId: v1.assetVersionId })]);
+    for (const owner of [uid(), uid()])
+      await h.admin`
+        INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${owner}, 'av-husky', 'REWARD')`;
+    const v2 = cosmeticVersion('avatar', 'avatar-husky', { version: 2 });
+    upload(v2);
+    const manifest = body(
+      [v1, v2],
+      [shopItem('av-husky', 'avatar', 'avatar-husky', { assetVersionId: v2.assetVersionId })],
+    );
+    seq--;
+    const r = await signedCall(h, 'POST', '/internal/releases/validate', { manifest }, SECRETS.publishSigning);
+    expect(r.status).toBe(200);
+    expect(r.body.data.ok).toBe(true);
+    expect(r.body.data.cosmetics).toMatchObject({
+      newVersions: [{ assetVersionId: v2.assetVersionId, assetId: 'avatar-husky', version: 2, type: 'avatar' }],
+      ownedArtChanges: [{ itemId: 'av-husky', from: v1.assetVersionId, to: v2.assetVersionId, owners: 2 }],
+      highRisk: true,
+    });
+    expect(r.body.data.cosmetics.downloadBytes.list).toBeGreaterThan(0);
+    expect(r.body.data.warnings).toContain(
+      'shop av-husky: art changes for 2 owner(s); this release needs the high-risk approval',
+    );
   });
 });
