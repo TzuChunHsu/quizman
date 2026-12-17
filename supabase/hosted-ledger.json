@@ -1,0 +1,15 @@
+{
+  "$comment": "Last game-database migration known to be applied in each hosted environment. tools/deploy/deploy.mjs refuses to deploy or upload a Worker whose package.json requires a later migration (quizman.requiresGameMigration). Update this file only from the db-migrate workflow's verified output (or the Owner's own SQL-editor check), in a reviewed PR. docs/DEPLOYMENT_GATES.md",
+  "environments": {
+    "main": {
+      "appliedThrough": "0040",
+      "recordedAt": "2026-12-15",
+      "evidence": "public.schema_migrations read by the Owner in the Supabase SQL editor; 0041-0053 not applied"
+    },
+    "test": {
+      "appliedThrough": null,
+      "recordedAt": null,
+      "evidence": "the test database is not provisioned yet"
+    }
+  }
+}

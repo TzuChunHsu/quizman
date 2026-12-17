@@ -22,5 +22,13 @@
     "typescript": "5.9.3",
     "vitest": "4.1.12",
     "wrangler": "4.172.1"
+  },
+  "quizman": {
+    "smoke": {
+      "baseUrlVar": "PUBLIC_WS_URL",
+      "paths": [
+        "/health"
+      ]
+    }
   }
 }

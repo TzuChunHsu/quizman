@@ -6,7 +6,7 @@
  * Start points: 0026 (last migration confirmed in production), 0030, 0031 (minimization v2), 0033 (liveops, PR #11/#12)
  * 0034 and 0040 (the observed hosted game ledger on 2026-12-15). The empty path is every other DB test file.
  */
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -29,11 +29,23 @@ function forgetSchemaChecks() {
 }
 import { clearConfigCache } from '../src/services/config-provider';
 import { runScheduled } from '../src/jobs/tasks';
-import { attach, call, idemKey, publishSynthetic, token, withTestMigrationLock, type Harness } from './helpers';
+import {
+  SECRETS,
+  attach,
+  call,
+  idemKey,
+  publishSynthetic,
+  signedCall,
+  token,
+  withTestMigrationLock,
+  type Harness,
+} from './helpers';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
 const withDb = (url: string, db: string) => url.replace(/\/[^/]*$/, `/${db}`);
 const LATEST = listMigrations().at(-1)!.name;
+const REQUIRED: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).quizman
+  .requiresGameMigration;
 
 /** Create database `db` and run the migrations whose names sort at or below `upTo` (all when null). */
 async function createAt(db: string, upTo: string | null, apply?: (sql: Sql) => Promise<unknown>) {
@@ -232,9 +244,13 @@ describe('migration upgrade paths', () => {
   // The player surfaces and scheduled jobs added after 0040 (announcements, mail, redemption, survival history,
   // activity) must answer without a server error on the hosted floor until 0041-0051 are applied: each reads its table
   // through a schema check and falls back, so a deploy before the migrations does not break the app or the cron tick.
-  it('the current API on 0040 before migrations: new player surfaces and the scheduler degrade without errors', async () => {
-    const name = 'api_before_0040_surfaces';
-    const adm = await createAt(`ka_test_${name}`, '0040');
+  // The start point is the migration this Worker declares it requires (package.json quizman.requiresGameMigration),
+  // which tools/deploy/guard.mjs checks against supabase/hosted-ledger.json before every deploy: raising the
+  // requirement moves this test with it, so the declared floor is always the one the API was proven on.
+  it('the current API on its declared migration floor: new player surfaces and the scheduler degrade without errors', async () => {
+    expect(listMigrations().map((m) => m.name.slice(0, 4))).toContain(REQUIRED);
+    const name = `api_before_${REQUIRED}_surfaces`;
+    const adm = await createAt(`ka_test_${name}`, REQUIRED);
     await withTestMigrationLock(async () => {
       await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
       await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
@@ -284,6 +300,39 @@ describe('migration upgrade paths', () => {
     });
     expect(errors).toEqual([]);
     expect(Object.entries(res).filter(([, v]) => (v as { error?: boolean })?.error)).toEqual([]);
+  });
+
+  // The V8 additions (汪鑽 grants, the stored operating mode) need 0053. On a V7 database (0052) the same code keeps the
+  // deploy's single-owner default and refuses the new writes with FEATURE_UNAVAILABLE instead of a database error.
+  it('the V8 code on a 0052 database: deploy default mode, gem grants refused cleanly, plain mail still works', async () => {
+    const name = 'v8_on_0052';
+    const adm = await createAt(`ka_test_${name}`, '0052');
+    open.push(adm);
+    const owner = randomUUID();
+    await adm`INSERT INTO ops.staff (user_id, role) VALUES (${owner}, 'OWNER')`;
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.now(), overrides: { operatingMode: 'SINGLE_OWNER' } });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-v8-on-0052', seq: 1 }, null, true);
+    const signed = (method: 'GET' | 'POST', path: string, body?: unknown) =>
+      signedCall(g, method, path, body, SECRETS.publishSigning);
+    const mode = await signed('GET', `/internal/admin/mode?staffId=${owner}`);
+    expect(mode.status, JSON.stringify(mode.body.error)).toBe(200);
+    expect(mode.body.data).toMatchObject({ mode: 'SINGLE_OWNER', source: 'DEPLOY', role: 'OWNER' });
+    const reauth = { method: 'TOTP', at: new Date().toISOString() };
+    const sw = await signed('POST', '/internal/admin/mode', {
+      owner,
+      mode: 'MULTI_APPROVER',
+      reason: '切換營運模式測試',
+      reauth,
+    });
+    expect(sw.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    const mail = { editedBy: owner, kind: 'EVENT_REWARD', title: '禮物', body: '送你', audience: 'ALL_REGISTERED' };
+    const gems = await signed('POST', '/internal/mail/drafts', { ...mail, campaignId: randomUUID(), gems: 5 });
+    expect(gems.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    const coins = await signed('POST', '/internal/mail/drafts', { ...mail, campaignId: randomUUID(), coins: 5 });
+    expect(coins.status, JSON.stringify(coins.body.error)).toBe(200);
   });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {

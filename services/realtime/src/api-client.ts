@@ -7,6 +7,8 @@ export interface RealtimeEnv {
   SERVICE_SIGNING_SECRET: string;
   TICKET_SECRET: string;
   PUBLIC_WS_URL?: string;
+  /** Full hex commit id set by tools/deploy/deploy.mjs; /health reports it for the post-deploy smoke */
+  BUILD_COMMIT?: string;
   ROOMS: DurableObjectNamespace;
   MATCHMAKER: DurableObjectNamespace;
 }

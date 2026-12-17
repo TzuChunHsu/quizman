@@ -37,7 +37,12 @@ function revalidatedHeaders(etag: string, vary?: string): Record<string, string>
 export function publicRoutes() {
   const r = new Hono<AppEnv>();
 
-  r.get('/health', (c) => ok(c, { status: 'ok' }));
+  // The commit is the plain BUILD_COMMIT var deploy.mjs sets (a full hex id, nothing secret). The post-deploy smoke
+  // waits until /health reports the commit it just deployed before it calls the deploy good.
+  r.get('/health', (c) => {
+    const commit = (c.env as { BUILD_COMMIT?: string } | undefined)?.BUILD_COMMIT;
+    return ok(c, { status: 'ok', ...(commit && /^[0-9a-f]{40}$/.test(commit) ? { commit } : {}) });
+  });
 
   r.get('/v1/config', async (c) => {
     const d = c.get('deps');

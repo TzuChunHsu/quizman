@@ -1,0 +1,138 @@
+# Hosted game-database migrations (docs/DEPLOYMENT_GATES.md). Started only by a person (workflow_dispatch); never on
+# push or pull request. Every run first takes a consistent pg_dump, restores it into a private scratch cluster on the
+# runner, compares every table (the daily backup's restore test), applies the pending migrations to that copy and runs
+# the security checks on it. Only then, in "apply" mode with the confirmation typed, does it apply the same list to the
+# hosted database, verify it, and open a pull request that raises supabase/hosted-ledger.json, which is what lets
+# Workers deploy code that requires the new migrations.
+#
+# The Owner sets up, once, a GitHub environment named "game-database" with:
+#   secret   MIGRATOR_DATABASE_URL  Supabase session-pooler (port 5432) or direct URI of the migrator/owner role
+#   variable BACKUP_PUBLIC_KEY      the one-line public key from /keygen on the backup Worker (public, not secret)
+# The pre-migration dump leaves the runner only encrypted for that key (artifact, 7 days); the runner cannot decrypt it.
+name: db-migrate
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'rehearse = backup + restore test + dry run on a copy; apply = the same, then the hosted database'
+        type: choice
+        options: [rehearse, apply]
+        default: rehearse
+      through:
+        description: 'Apply through this 4-digit migration (empty = the newest in the repo)'
+        type: string
+        default: ''
+      confirm:
+        description: 'For apply only: type APPLY followed by the target, e.g. "APPLY 0053"'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate-main
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: game-database
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      MIGRATOR_DATABASE_URL: ${{ secrets.MIGRATOR_DATABASE_URL }}
+      BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+      MODE: ${{ inputs.mode }}
+      THROUGH_INPUT: ${{ inputs.through }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the target and check the confirmation
+        id: target
+        run: |
+          latest="$(ls supabase/migrations | grep -E '^[0-9]{4}_.*\.sql$' | sort | tail -1 | cut -c1-4)"
+          through="${THROUGH_INPUT:-$latest}"
+          if ! [[ "$through" =~ ^[0-9]{4}$ ]]; then echo "::error::through must be 4 digits"; exit 1; fi
+          if [ "$MODE" = apply ] && [ "$CONFIRM" != "APPLY $through" ]; then
+            echo "::error::apply needs the confirmation \"APPLY $through\""; exit 1
+          fi
+          if [ -z "$MIGRATOR_DATABASE_URL" ] || [ -z "$BACKUP_PUBLIC_KEY" ]; then
+            echo "::error::the game-database environment needs MIGRATOR_DATABASE_URL and BACKUP_PUBLIC_KEY"; exit 1
+          fi
+          echo "through=$through" >> "$GITHUB_OUTPUT"
+      - name: Install PostgreSQL 17 (pg_dump must not be older than the server; the scratch cluster needs the server)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-17 postgresql-contrib-17
+          sudo systemctl stop postgresql || true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Plan (refuses modified, unknown or out-of-order migrations)
+        run: pnpm --filter @ka/db run hosted plan --through "${{ steps.target.outputs.through }}"
+      - name: Backup, restore test and rehearsal on the restored copy
+        run: |
+          pnpm --filter @ka/db run hosted rehearse --through "${{ steps.target.outputs.through }}" \
+            --out "$RUNNER_TEMP/rehearsal" --pg-bin /usr/lib/postgresql/17/bin
+      - name: Keep the encrypted pre-migration backup (only the Owner's private key can open it)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-before-migration-${{ github.run_id }}
+          path: ${{ runner.temp }}/rehearsal/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Apply exactly the rehearsed migrations to the hosted database and verify
+        if: inputs.mode == 'apply'
+        id: apply
+        run: |
+          expect="$(node -e "console.log(require(process.argv[1]).pending.join(','))" "$RUNNER_TEMP/rehearsal/rehearsal.json")"
+          pnpm --filter @ka/db run hosted apply --through "${{ steps.target.outputs.through }}" --expect "$expect" \
+            | tee "$RUNNER_TEMP/apply.log"
+          grep -o 'LEDGER {.*}' "$RUNNER_TEMP/apply.log" | tail -1 | cut -c8- > "$RUNNER_TEMP/ledger.json"
+      - name: Open a pull request that records the new hosted floor
+        if: inputs.mode == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THROUGH: ${{ steps.target.outputs.through }}
+        run: |
+          branch="db-ledger/main-$THROUGH-${{ github.run_id }}"
+          node -e '
+            const fs = require("fs");
+            const entry = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const p = "supabase/hosted-ledger.json";
+            const l = JSON.parse(fs.readFileSync(p, "utf8"));
+            l.environments.main = { ...entry, evidence: `db-migrate run ${process.argv[2]} (backup, restore test, rehearsal, apply, security checks)` };
+            fs.writeFileSync(p, JSON.stringify(l, null, 2) + "\n");
+          ' "$RUNNER_TEMP/ledger.json" "${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "Record hosted game migrations through $THROUGH"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$branch"
+          gh api "repos/${{ github.repository }}/pulls" -f title="Record hosted game migrations through $THROUGH" \
+            -f head="$branch" -f base=main \
+            -f body="The db-migrate run ${{ github.run_id }} applied and verified the game migrations through $THROUGH. Merging this raises supabase/hosted-ledger.json so Workers that require these migrations may deploy." \
+            || echo "::warning::could not open the pull request; open one from the branch $branch"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### db-migrate ($MODE, through ${{ steps.target.outputs.through }})"
+            if [ -f "$RUNNER_TEMP/rehearsal/rehearsal.json" ]; then
+              node -e 'const r=require(process.argv[1]);console.log(`- hosted before: ${r.appliedThrough}\n- pending: ${r.pending.join(", ")||"none"}\n- restore test: ${r.restoreTest.tables} tables match`)' "$RUNNER_TEMP/rehearsal/rehearsal.json"
+            fi
+            [ -f "$RUNNER_TEMP/ledger.json" ] && echo "- applied; new ledger entry: $(cat "$RUNNER_TEMP/ledger.json")"
+          } >> "$GITHUB_STEP_SUMMARY"
