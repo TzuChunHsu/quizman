@@ -114,11 +114,12 @@ All figures are synthetic and local; no hosted benchmark has been run.
 
 ## §12 Ranked fairness
 
-| Requirement                            | Class                                 | Evidence / gap                  |
-| -------------------------------------- | ------------------------------------- | ------------------------------- |
-| Legacy ranked at 600 ms within 5.00 pp | FAILED                                | MC 5.39, text 5.20 (KI-FAIR-01) |
-| `fairness-v1` candidate within 5.00 pp | IMPLEMENTED AND VERIFIED (simulation) | MC 4.66, text 4.03; opt-in, off |
-| Real network and device acceptance     | OWNER ACTION REQUIRED                 | Taiwan 600 ms run on devices    |
+| Requirement                                | Class                                 | Evidence / gap                                                                                                                                                                                                                |
+| ------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Legacy ranked at 600 ms within 5.00 pp     | FAILED                                | MC 5.39, text 5.20 (KI-FAIR-01); pinned by ranked-fairness-gate.test.ts, threshold unchanged                                                                                                                                  |
+| `fairness-v1` candidate within 5.00 pp     | IMPLEMENTED AND VERIFIED (simulation) | MC 4.66, text 4.03 rerun on every test run (ranked-fairness-gate.test.ts); baseline report byte-identical on 2026-12-17; resolver and default-off checks (ranked-scoring.test.ts); friend rooms unchanged (room-core.test.ts) |
+| Current ranked version kept until approved | IMPLEMENTED AND VERIFIED              | `ranked.scoringVersion` absent by default; only an Owner-approved release opts in                                                                                                                                             |
+| Real network and device acceptance         | OWNER ACTION REQUIRED                 | Taiwan 600 ms run on devices                                                                                                                                                                                                  |
 
 ## §13 AdMob and RevenueCat
 
