@@ -47,6 +47,27 @@ Local evidence (2026-12-17): a copy at 0040 with 200 players went through plan �
 expected list → apply of 0041–0053 → plan reports nothing pending; all 200 players kept.
 `services/api/test/hosted-plan.db.test.ts` keeps the refusal rules and an intermediate target under test.
 
+### Hosted apply record (2026-12-17)
+
+The `game-database` GitHub environment did not exist yet, so 0041–0055 were applied with the same rules through the
+Supabase connector (Owner authorization in the V8 request, item 2):
+
+| Step          | Result                                                                                                                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment   | `quizman-staging` (the database the main API's JWT issuer and Workers use), PostgreSQL 17, free plan                                                                                                                                                                             |
+| Ledger before | 39 rows, 0001–0040 without 0036; every checksum identical to the repo file                                                                                                                                                                                                       |
+| Schema before | columns, constraints, indexes, policies, functions and triggers of the five game schemas identical to a local database built from repo 0001–0040                                                                                                                                 |
+| Data before   | 61 rows in four tables (job cursors, job runs, analytics job state, the ledger); no players, no content release                                                                                                                                                                  |
+| Backup        | all 61 rows exported to JSON; the 22 job rows restored into the local 0040 copy and read back identical (row-for-row `jsonb` equality); the 39 ledger rows are the repo checksums                                                                                                |
+| Apply         | 0041–0044, 0046–0054, then 0055; each file and its `public.schema_migrations` row (repo sha256) in one transaction; all succeeded                                                                                                                                                |
+| Schema after  | columns, constraint definitions, index definitions, policies, function bodies, triggers, `ka_*` grants and forced RLS identical to a local database at 0055 built from the repo (three older trigger bodies differ only in CRLF line endings from the original 2026-12-11 apply) |
+| Security      | `security_validation.sql` 34/34 at 0054 and the new `functions.fixed_search_path` check passes at 0055; Supabase security advisor clean after 0055 except the intended policy-less private ledger                                                                                |
+| Runtime       | the deployed API's scheduler picked up 0051 on its next tick (`activity` job OK, tracking from 2026-12-11); every other job unchanged                                                                                                                                            |
+
+Recovery for this apply: the migrations only add tables, columns, indexes, constraints and function settings, and the
+database holds no player data, so a defect is fixed forward with a new migration. The JSON export (kept with the project files, outside the repository) restores the 61
+bookkeeping rows if ever needed.
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no

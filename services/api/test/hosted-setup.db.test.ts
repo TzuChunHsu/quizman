@@ -146,6 +146,21 @@ describe('security validation', () => {
     expect(failed(await verifyDatabase(db))).toEqual([]);
   });
 
+  it('fails the search_path check when a game-schema function resolves names through the caller', async () => {
+    const query = readFileSync(new URL('../../../supabase/checks/security_validation.sql', import.meta.url), 'utf8');
+    await withTestMigrationLock(() =>
+      db.begin(async (tx) => {
+        const check = async () =>
+          failed(await tx.unsafe<{ check_id: string; passed: boolean; detail: string }[]>(query));
+        expect(await check()).toEqual([]);
+        await tx`ALTER FUNCTION ops.touch_updated_at() RESET search_path`;
+        expect((await check()).join(' ')).toContain('functions.fixed_search_path');
+        await tx`ALTER FUNCTION ops.touch_updated_at() SET search_path = ''`;
+        expect(await check()).toEqual([]);
+      }),
+    );
+  });
+
   it('reports a migration the database has not applied yet', async () => {
     await db`DELETE FROM public.schema_migrations WHERE name = '0022_hosted_login_roles.sql'`;
     try {

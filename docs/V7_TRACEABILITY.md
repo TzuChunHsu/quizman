@@ -28,7 +28,7 @@ claims Production Ready (§29).
 | 21  | Account deletion                               | Done for V7 tables                     | `services/api/src/jobs/tasks.ts` deletes `appearance_presets` and `nickname_changes`                                                                                      |
 | 22  | DB and transmission (DB-01..12)                | See below                              |                                                                                                                                                                           |
 | 26  | Exclusions                                     | Respected                              | no tickets, second wallet, auto-publish, rerolls, paid refresh or multi-approval in SINGLE_OWNER                                                                          |
-| 28  | Merge gates                                    | See the PR                             | exact SHA checks, migration floor 0052 not applied to the hosted DB                                                                                                       |
+| 28  | Merge gates                                    | See the PR                             | exact SHA checks; the hosted DB is at 0055, above the code floor 0040                                                                                                     |
 
 ## Rollout notes
 
@@ -92,33 +92,34 @@ V7 writes no realtime answers, votes or animations to PostgreSQL. Wardrobe and r
 The Owner's V8 request turned every open item and improvement from the V7 report into work. "Done" again means
 implemented and tested in this repository. Items that need the hosted database, stores or devices say so.
 
-| #   | Request                                        | State                                       | Code                                                                                                         | Evidence                                                                                                                   |
-| --- | ---------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Rescan main, history and the V7 table          | Done                                        | this section; `docs/ADMIN_COVERAGE.md`; `docs/KNOWN_ISSUES.md` gaps KI-CFG-\*                                | gaps found and closed: gems in rewards, dashboards §19, CMS read access to `ana_activity`, unread config keys              |
-| 2   | Hosted migrations: check, backup, test, apply  | Tooling done; hosted apply needs the Owner  | `packages/db/src/hosted.ts`, `hosted-cli.ts`, `.github/workflows/db-migrate.yml`                             | `hosted-plan.db.test.ts`; local copy at 0040 with 200 players: backup, restore check, rehearsal, apply 0041–0054, all kept |
-| 3   | Code never deploys before its migration        | Done                                        | `tools/deploy/guard.mjs`, `deploy.mjs`, `smoke.mjs`, `supabase/hosted-ledger.json`, `requiresGameMigration`  | `guard.test.mjs` (10), `upgrade-paths.db.test.ts` runs current code on 0040 and 0052                                       |
-| 4   | Four dashboards on real data                   | Done                                        | `dashboards.ts`, migration 0054, ka-publish `dashboards.js`, `dashboards.json`                               | `dashboards.db.test.ts` (5), `dashboards.test.js`; load test below                                                         |
-| 5   | Every operable game setting in the back office | Done; 12 unread keys locked, not editable   | `packages/shared/src/config/*`, ka-publish `config-fields.js`                                                | `config:coverage` (348 keys), `config-fields.test.js`, `docs/ADMIN_COVERAGE.md`                                            |
-| 6   | 汪鑽 through mail, codes and admin grants      | Done                                        | migration 0053, `mail.ts`, `redemption.ts`, `admin.ts` `gem_compensation`, `clawback.ts`                     | `v8-gems.db.test.ts` (8): once per player, budget stop, frozen after publish, ledger, hard limits, roles, clawback         |
-| 7   | Single Operator Mode, default on               | Done                                        | `services/api/src/services/operating-mode.ts`, `GET/POST /internal/admin/mode`, `ops_operating_mode_changes` | `v8-mode.db.test.ts` (4): default, TOTP and Owner only, audited, unknown modes refused                                     |
-| 8   | Draft, validate, publish, version, roll back   | Done                                        | release publish and activation (existing), ka-publish `checkConfig` refuses locked keys                      | `v8-config-lifecycle.db.test.ts`: range and unknown keys refused, CAS conflict, rollback, history, audit append-only       |
-| 9   | Rename with the pencil, first change free      | Done; `flags.paidRename` off until approved | `nickname.ts`, `RenameSheet.tsx`, `user.nicknameFreeChanges`, `user.nicknameChangePrice`                     | `v8-rename.db.test.ts` (2): allowance and price follow the published config with no code change                            |
-| 10  | Cheaper CI without dropping checks             | Done                                        | `ci.yml`, `mobile-native.yml`                                                                                | `docs/DEPLOYMENT_GATES.md` (CI cost controls)                                                                              |
-| 11  | Database, performance, API, WebSocket checks   | Done locally; hosted checks need the Owner  | `tools/capacity/v8-dashboard-benchmark.*`, `tools/deploy/runtime-smoke.mjs`                                  | below                                                                                                                      |
-| 12  | Capacity, transfer, cost and security review   | Done                                        | below                                                                                                        | below                                                                                                                      |
-| 13  | This table                                     | Done                                        | this file                                                                                                    |                                                                                                                            |
+| #   | Request                                        | State                                       | Code                                                                                                         | Evidence                                                                                                                                                                                       |
+| --- | ---------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Rescan main, history and the V7 table          | Done                                        | this section; `docs/ADMIN_COVERAGE.md`; `docs/KNOWN_ISSUES.md` gaps KI-CFG-\*                                | gaps found and closed: gems in rewards, dashboards §19, CMS read access to `ana_activity`, unread config keys                                                                                  |
+| 2   | Hosted migrations: check, backup, test, apply  | Done; applied to the hosted DB              | `packages/db/src/hosted.ts`, `hosted-cli.ts`, `.github/workflows/db-migrate.yml`, migration 0055             | `hosted-plan.db.test.ts`; rehearsal on a 0040 copy with 200 players; hosted backup and restore proof, then 0041–0055 applied on 2026-12-17 (`docs/DEPLOYMENT_GATES.md`, hosted apply record)   |
+| 3   | Code never deploys before its migration        | Done                                        | `tools/deploy/guard.mjs`, `deploy.mjs`, `smoke.mjs`, `supabase/hosted-ledger.json`, `requiresGameMigration`  | `guard.test.mjs` (10), `upgrade-paths.db.test.ts` runs current code on 0040 and 0052                                                                                                           |
+| 4   | Four dashboards on real data                   | Done                                        | `dashboards.ts`, migration 0054, ka-publish `dashboards.js`, `dashboards.json`                               | `dashboards.db.test.ts` (5), `dashboards.test.js`; load test below                                                                                                                             |
+| 5   | Every operable game setting in the back office | Done; 12 unread keys locked, not editable   | `packages/shared/src/config/*`, ka-publish `config-fields.js`                                                | `config:coverage` (348 keys), `config-fields.test.js`, `docs/ADMIN_COVERAGE.md`                                                                                                                |
+| 6   | 汪鑽 through mail, codes and admin grants      | Done                                        | migration 0053, `mail.ts`, `redemption.ts`, `admin.ts` `gem_compensation`, `clawback.ts`                     | `v8-gems.db.test.ts` (8): once per player, budget stop, frozen after publish, ledger, hard limits, roles, clawback                                                                             |
+| 7   | Single Operator Mode, default on               | Done                                        | `services/api/src/services/operating-mode.ts`, `GET/POST /internal/admin/mode`, `ops_operating_mode_changes` | `v8-mode.db.test.ts` (4): default, TOTP and Owner only, audited, unknown modes refused                                                                                                         |
+| 8   | Draft, validate, publish, version, roll back   | Done                                        | release publish and activation (existing), ka-publish `checkConfig` refuses locked keys                      | `v8-config-lifecycle.db.test.ts`: range and unknown keys refused, CAS conflict, rollback, history, audit append-only                                                                           |
+| 9   | Rename with the pencil, first change free      | Done; `flags.paidRename` off until approved | `nickname.ts`, `RenameSheet.tsx`, `user.nicknameFreeChanges`, `user.nicknameChangePrice`                     | `v8-rename.db.test.ts` (2): allowance and price follow the published config with no code change                                                                                                |
+| 10  | Cheaper CI without dropping checks             | Done                                        | `ci.yml`, `mobile-native.yml`                                                                                | `docs/DEPLOYMENT_GATES.md` (CI cost controls)                                                                                                                                                  |
+| 11  | Database, performance, API, WebSocket checks   | Done locally and on the hosted DB           | `tools/capacity/v8-dashboard-benchmark.*`, `tools/deploy/runtime-smoke.mjs`                                  | below; hosted: ledger at 0055 with repo checksums, schema fingerprint equal to the repo, `security_validation.sql` all 34 checks at 0054 plus the new 0055 check, activity job running on 0051 |
+| 12  | Capacity, transfer, cost and security review   | Done                                        | below                                                                                                        | below                                                                                                                                                                                          |
+| 13  | This table                                     | Done                                        | this file                                                                                                    |                                                                                                                                                                                                |
 
 ### Test evidence on the release branch
 
-| Suite                                                                                           | Result                                |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Database integration (`pnpm test:db`)                                                           | 529 passed, 10 skipped by environment |
-| Unit tests (`pnpm test`, all packages)                                                          | all passed                            |
-| Mobile type check and unit tests                                                                | 305 passed                            |
-| Directus extension tests                                                                        | 151 passed                            |
-| Deploy guard tests                                                                              | 10 passed                             |
-| Runtime smoke on a database at 0054 (API, realtime WebSocket, CMS, invite page)                 | passed                                |
-| Format, lint, type check, config coverage, migration bundle, extension embed, wrangler dry runs | passed                                |
+| Suite                                                                                           | Result                                 |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Database integration (`pnpm test:db`)                                                           | 530 passed, 10 skipped by environment  |
+| Unit tests (`pnpm test`, all packages)                                                          | all passed                             |
+| Mobile type check and unit tests                                                                | 305 passed                             |
+| Directus extension tests                                                                        | 151 passed                             |
+| Deploy guard tests                                                                              | 10 passed                              |
+| Runtime smoke on a database at 0054 (API, realtime WebSocket, CMS, invite page)                 | passed                                 |
+| Hosted game DB after 0041–0055: ledger, schema fingerprint, `security_validation.sql`           | all match; every security check passes |
+| Format, lint, type check, config coverage, migration bundle, extension embed, wrangler dry runs | passed                                 |
 
 Two older tests asserted V7 rules that V8 changed on purpose (gems in mail, the mode endpoint's extra fields). They
 now assert the V8 rules; the V7 refusal before migration 0053 stays tested in `upgrade-paths.db.test.ts`.
@@ -138,7 +139,10 @@ fold run took 230 ms; all four dashboards' figures took under 100 ms.
 - **Cloudflare.** No new Worker, binding, cron, Durable Object class or paid product. The fold runs inside the
   existing 5-minute analytics cron.
 - **Supabase.** No new role or extension. Every new table has forced row-level security and only the `ka_api` grants
-  it needs (`security_validation.sql` passes on the rehearsed copy).
+  it needs (`security_validation.sql` passes on the hosted DB). Supabase's security advisor flagged six trigger
+  functions with a caller-controlled `search_path`; migration 0055 pins it and a new check keeps it pinned. The
+  performance advisor reports only unused indexes (no players yet) and unindexed foreign keys on rarely deleted
+  content rows; neither was changed. The hosted project is on the free plan, which has no managed backups.
 - **Cache.** The config cache is unchanged; a newly published price or allowance is read on the next config refresh,
   as `v8-rename.db.test.ts` shows.
 - **Concurrency.** Gem claims and redemptions serialise on the campaign spend row, so a budget holds under parallel
@@ -151,7 +155,9 @@ fold run took 230 ms; all four dashboards' figures took under 100 ms.
 
 ### Still open (needs the Owner, hosted access, devices or stores)
 
-- Apply 0041–0054 to the hosted game database with the db-migrate workflow (`docs/OWNER_ACTION_REQUIRED.md`).
-- Hosted checks of the dashboards, gem grants and mode switch after that migration.
+- Turn on database backups before real players arrive: the hosted project is on the free plan, which has none
+  (`docs/OWNER_ACTION_REQUIRED.md`).
+- Hosted checks of the dashboards and gem grants once this branch is deployed (the economy fold starts with the V8
+  API; the operating mode reads `SINGLE_OWNER` from the deploy until the Owner stores a choice).
 - Approve prices and turn on `flags.paidRename` and `flags.customRedeem`.
 - Physical-device and store acceptance. This release is not Production Ready while these stay open.

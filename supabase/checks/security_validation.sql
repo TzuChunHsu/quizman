@@ -168,6 +168,15 @@ checks AS (
   WHERE p.prosecdef
 
   UNION ALL
+  -- 0055: every function in the game schemas runs with a pinned search_path (Supabase advisor 0011)
+  SELECT 'functions.fixed_search_path',
+         NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE name = '0055_trigger_function_search_path.sql')
+           OR count(*) = 0,
+         'mutable search_path: ' || coalesce(string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text), 'none')
+  FROM pg_proc p JOIN app_schemas s ON s.oid = p.pronamespace
+  WHERE NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%')
+
+  UNION ALL
   -- Supabase Data API: the game schemas must not be exposed through PostgREST (Owner turned the Data API off;
   -- this also catches someone adding them to "Exposed schemas" later). Passes where no authenticator role exists.
   SELECT 'data_api.schemas_not_exposed',

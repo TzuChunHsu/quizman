@@ -2,22 +2,21 @@
 
 ## V8: the fewest steps that need the Owner (2026-12-17)
 
-Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). The code on
-`main` runs on the hosted game database at 0040, so nothing below blocks the merge. These steps turn on what needs
-migrations 0041–0054.
+Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). Migrations
+0041–0055 (0045 is not part of the bundle) are applied to the hosted game database `quizman-staging` and verified
+(`docs/DEPLOYMENT_GATES.md`, hosted apply record), so the V8 features are available to the deployed API. What is left:
 
-1. **Create the migration environment once.** GitHub → the repository → Settings → Environments → New environment
-   `game-database`. Add the secret `MIGRATOR_DATABASE_URL` (Supabase → Connect → Session pooler, port 5432, with the
-   database owner's password) and the variable `BACKUP_PUBLIC_KEY` (the one-line public key from the backup Worker's
-   `/keygen`). Optionally add yourself as a required reviewer. Under Settings → Actions → General, allow GitHub Actions
-   to create pull requests, so the workflow can open the ledger pull request.
-2. **Rehearse.** Actions → db-migrate → Run workflow, mode `rehearse`, target empty. It backs up the database, checks
-   the restore, applies 0041–0054 to the copy and runs the security checks. Nothing on the hosted database changes.
-3. **Apply.** Run it again with mode `apply`, target `0054`, confirmation `APPLY 0054`. Each migration runs in its own
-   transaction; nothing is deleted.
-4. **Merge the ledger pull request** the workflow opens. Only then can code that needs 0041–0054 deploy.
-5. **Decide the paid switches** when you are ready: the rename price and `flags.paidRename`, then `flags.customRedeem`
+1. **Decide the paid switches** when you are ready: the rename price and `flags.paidRename`, then `flags.customRedeem`
    (section 6 below). Both stay off until you publish a release that turns them on.
+2. **Check the CMS once after the next CMS deploy.** Log in and open `/license` (expect `"status":"active"`, not
+   Core: the CMS now has 36 collections and Core stops at 25) and the boot report; the dashboards and the operating-mode
+   history then appear in the CMS. The licence key itself was set on 2026-12-11.
+3. **Turn on Supabase backups before real players arrive.** The project is on the free plan, which keeps no
+   downloadable backups. Either set up the db-migrate environment below (its encrypted backup runs before every
+   migration) together with the daily backup Worker, or move the project to a plan with daily backups.
+4. **For future migrations only:** create the GitHub environment `game-database` with the secret
+   `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Nothing is pending today.
 
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
 
