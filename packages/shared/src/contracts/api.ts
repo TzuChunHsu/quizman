@@ -229,6 +229,11 @@ export const AdminActionReqZ = z.strictObject({
     'analytics_include',
     /** take back the unspent free value of one mistaken grant (targetId: that grant's admin request id) */
     'grant_clawback',
+    /** custom redemption campaigns (targetId: campaign id); activate and resume need approvals, pause and cancel never */
+    'redeem_activate',
+    'redeem_pause',
+    'redeem_resume',
+    'redeem_cancel',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),
@@ -278,6 +283,101 @@ export const MailDraftZ = z
       ctx.addIssue({ code: 'custom', path: ['expiresAt'], message: 'expiresAt must be after startsAt' });
   });
 export type MailDraft = z.infer<typeof MailDraftZ>;
+
+// ---------------------------------------------------------------- custom redemption codes (ADR 0027)
+export const REDEEM_CODE_TYPES = ['PUBLIC', 'GENERATED'] as const;
+export const REDEEM_PURPOSES = ['EVENT', 'NEW_PLAYER', 'COMMUNITY', 'PARTNER', 'COMPENSATION'] as const;
+/** Hard limits; ADMIN_POLICIES.redeem_activate sets the approvals below them. Gems are never a reward. */
+export const REDEEM_LIMITS = {
+  coins: 5000,
+  credits: 20,
+  totalLimit: 1_000_000,
+  perPlayer: 10,
+  budgetCoins: 100_000_000,
+  budgetCredits: 1_000_000,
+  batch: 10_000,
+  codesPerCampaign: 100_000,
+} as const;
+
+/**
+ * A CMS draft written through the signed /internal/redeem/drafts route. A PUBLIC campaign carries its one reusable
+ * code here; the API stores only its keyed digest and never echoes or logs it.
+ */
+export const RedeemDraftZ = z
+  .strictObject({
+    campaignId: uuid,
+    codeType: z.enum(REDEEM_CODE_TYPES),
+    purpose: z.enum(REDEEM_PURPOSES),
+    title: z.string().trim().min(1).max(40),
+    description: z.string().trim().max(500).default(''),
+    coins: z.number().int().min(0).max(REDEEM_LIMITS.coins).default(0),
+    credits: z.number().int().min(0).max(REDEEM_LIMITS.credits).default(0),
+    startsAt: z.iso.datetime().nullable().default(null),
+    endsAt: z.iso.datetime().nullable().default(null),
+    totalLimit: z.number().int().min(1).max(REDEEM_LIMITS.totalLimit).nullable().default(null),
+    perPlayerLimit: z.number().int().min(1).max(REDEEM_LIMITS.perPlayer).default(1),
+    newPlayerMaxAgeDays: z.number().int().min(1).max(365).nullable().default(null),
+    minAccountAgeHours: z.number().int().min(0).max(8760).default(0),
+    budgetCoins: z.number().int().min(0).max(REDEEM_LIMITS.budgetCoins).default(0),
+    budgetCredits: z.number().int().min(0).max(REDEEM_LIMITS.budgetCredits).default(0),
+    /** PUBLIC only: the reusable code (8–32 letters and digits after normalisation). Omit to keep the stored code. */
+    publicCode: z.string().min(1).max(64).optional(),
+    /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
+    editedBy: uuid,
+  })
+  .superRefine((d, ctx) => {
+    if (d.coins === 0 && d.credits === 0)
+      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'a campaign needs a coin or credit reward' });
+    if (d.coins > 0 && d.budgetCoins < d.coins)
+      ctx.addIssue({ code: 'custom', path: ['budgetCoins'], message: 'the coin budget must cover one redemption' });
+    if (d.credits > 0 && d.budgetCredits < d.credits)
+      ctx.addIssue({ code: 'custom', path: ['budgetCredits'], message: 'the credit budget must cover one redemption' });
+    if (d.codeType === 'GENERATED' && d.publicCode !== undefined)
+      ctx.addIssue({ code: 'custom', path: ['publicCode'], message: 'generated campaigns get codes in batches' });
+    if (d.codeType === 'GENERATED' && d.perPlayerLimit !== 1)
+      ctx.addIssue({ code: 'custom', path: ['perPlayerLimit'], message: 'generated codes allow one per player' });
+    if (d.purpose === 'NEW_PLAYER' && d.newPlayerMaxAgeDays === null)
+      ctx.addIssue({ code: 'custom', path: ['newPlayerMaxAgeDays'], message: 'NEW_PLAYER needs an account age limit' });
+    if (d.startsAt && d.endsAt && Date.parse(d.endsAt) <= Date.parse(d.startsAt))
+      ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'endsAt must be after startsAt' });
+  });
+export type RedeemDraft = z.infer<typeof RedeemDraftZ>;
+
+/** Generate single-use codes for a GENERATED draft; the raw codes are returned once and never stored. */
+export const RedeemCodeBatchReqZ = z.strictObject({
+  count: z.number().int().min(1).max(REDEEM_LIMITS.batch),
+  requestedBy: uuid,
+});
+
+export const RedeemReqZ = z.strictObject({ code: z.string().min(1).max(64) });
+
+/** Why a code was not accepted; every reason counts toward the failure lockout. */
+export const REDEEM_REJECTIONS = [
+  'INVALID',
+  'NOT_STARTED',
+  'ENDED',
+  'PAUSED',
+  'EXHAUSTED',
+  'ALREADY_REDEEMED',
+  'NOT_ELIGIBLE',
+] as const;
+export type RedeemRejection = (typeof REDEEM_REJECTIONS)[number];
+
+export interface RedeemResultDto {
+  redemptionId: string;
+  title: string;
+  coins: number;
+  credits: { toFree: number; toReserve: number; pending: number };
+  redeemedAt: string;
+}
+
+export interface RedemptionHistoryItemDto {
+  redemptionId: string;
+  title: string;
+  coins: number;
+  credits: number;
+  redeemedAt: string;
+}
 
 export interface MailItemDto {
   mailId: string;

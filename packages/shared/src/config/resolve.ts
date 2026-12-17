@@ -92,6 +92,7 @@ export const FLAGS_ADDED_OFF = [
   'cosmeticCollections',
   'dynamicLoadingThemes',
   'retentionV5',
+  'customRedeem',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */

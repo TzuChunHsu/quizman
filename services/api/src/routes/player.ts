@@ -27,6 +27,7 @@ import {
   STUDIO_CONTACT,
   uuid,
   sha256,
+  RedeemReqZ,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
@@ -61,6 +62,7 @@ import {
 } from '../services/profiles';
 import { equip, equippedArt, listCatalogPage, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
+import * as redemption from '../services/redemption';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
@@ -79,6 +81,9 @@ export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
  * network address. Eligibility itself (account and a finished run before the cutoff) is checked in services/mail.ts.
  */
 export const GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR = 30;
+/** Custom redemption attempts (accepted or not) per player and per network address per hour. */
+export const REDEEM_ATTEMPTS_PER_USER_PER_HOUR = 20;
+export const REDEEM_ATTEMPTS_PER_ADDRESS_PER_HOUR = 60;
 
 type C = Context<AppEnv>;
 
@@ -251,6 +256,49 @@ export function playerRoutes() {
     return idem(c, 'mail.claim', { mailId: id }, async (tx) => ({
       body: await mail.claimMail(tx, config, c.get('profile'), id, c.get('deps').now()),
     }));
+  });
+
+  // ---------------------------------------------------------------- custom redemption codes (ADR 0027)
+  // Off unless flags.customRedeem is on AND REDEMPTION_HMAC_KEYS is configured AND the client platform is allowed.
+  // The code is digested before anything else: the idempotency payload, logs and errors never hold it.
+  const redeemGate = async (c: C) => {
+    const d = c.get('deps');
+    const config = (await loadActiveConfig(d.sql, d.now())).config;
+    assertFlag(config, 'customRedeem');
+    if (!d.redemptionKeys) throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not configured');
+    const platform = (c.req.header('X-Client-Platform') ?? '').toLowerCase();
+    if (!redemption.REDEEM_PLATFORMS.includes(platform))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not available on this platform');
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in to redeem codes');
+    return { config, keys: d.redemptionKeys };
+  };
+
+  r.post('/me/redeem', async (c) => {
+    const d = c.get('deps');
+    const { config, keys } = await redeemGate(c);
+    const userId = c.get('user').userId;
+    const now = d.now();
+    await redemption.assertNotLocked(d.sql, userId, now);
+    await rateLimit(d.sql, userId, 'redeem.attempt', REDEEM_ATTEMPTS_PER_USER_PER_HOUR, 3_600_000, now);
+    const net = await networkKey(c.req.header('CF-Connecting-IP'));
+    if (net) await rateLimit(d.sql, net, 'redeem.net', REDEEM_ATTEMPTS_PER_ADDRESS_PER_HOUR, 3_600_000, now);
+    const input = await body(c, RedeemReqZ);
+    const digests = await redemption.digestsFor(keys, input.code);
+    try {
+      if (!digests) throw new ApiError('NOT_FOUND', 'this code is not valid', { reason: 'INVALID' });
+      return await idem(c, 'redeem', { digest: digests[0]!.digest }, async (tx) => ({
+        body: await redemption.redeem(tx, config, c.get('profile'), digests, now),
+      }));
+    } catch (e) {
+      if (redemption.isRejection(e)) await redemption.recordFailure(d.sql, userId, now);
+      throw e;
+    }
+  });
+
+  r.get('/me/redeem/history', async (c) => {
+    const d = c.get('deps');
+    await redeemGate(c);
+    return ok(c, await redemption.history(d.sql, c.get('profile')));
   });
 
   r.post('/me/mail/:mailId/archive', async (c) => {

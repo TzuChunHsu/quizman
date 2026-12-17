@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 304 keys in 25 groups; 291 statically read; 13 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 304 keys in 25 groups; 292 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -53,7 +53,7 @@ Summary: 304 keys in 25 groups; 291 statically read; 13 not read (known gaps). S
 | `classic.revive.keepStreak` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, category-banks.ts +9 | READ |
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
-| `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
+| `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: ranked-scoring.ts, classic.ts, admin.ts, content.ts +7 | READ |
 | `classic.checkpoint.noDamageBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
@@ -148,7 +148,7 @@ Summary: 304 keys in 25 groups; 291 statically read; 13 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, exposure-bitmap.ts, math.ts +26 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: credits.ts, elo.ts, exposure-bitmap.ts, math.ts +27 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts | READ |
@@ -226,7 +226,7 @@ Summary: 304 keys in 25 groups; 291 statically read; 13 not read (known gaps). S
 | `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance | next request after activation | server+app: player.ts, webhooks.ts, ads.ts, [runId].tsx +4 | READ |
 | `shop.ads.sessionTtlMs` | `900000` | integer 60000…3600000 | ka_config#shop | Finance | next request after activation | server: ads.ts | READ |
 | `shop.ads.placements.reviveClassic.perDay` | `1` | integer 0…5 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
-| `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance | next request after activation | server+app: api.ts, player.ts, admin.ts, ads.ts +24 | READ |
+| `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance | next request after activation | server+app: api.ts, player.ts, admin.ts, ads.ts +25 | READ |
 | `shop.ads.placements.sparksRecharge.perDay` | `5` | integer 0…20 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
 | `shop.ads.placements.resultCoinsDouble.maxBonus` | `150` | integer 0…1000 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, liveops.logic.ts | READ |
 | `shop.ads.placements.resultCoinsDouble.perDay` | `3` | integer 0…10 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
@@ -276,7 +276,7 @@ Summary: 304 keys in 25 groups; 291 statically read; 13 not read (known gaps). S
 | `flags.cosmeticCollections` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, shop.ts | READ |
 | `flags.dynamicLoadingThemes` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
-| `flags.customRedeem` | `false` | false | ka_config#flags | Owner/Security (2-person) | next request after activation | — | NOT READ (KI-CFG-11) |
+| `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
 | `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |
 | `resources.displayNames.gems` | `"汪鑽"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +8 | READ |

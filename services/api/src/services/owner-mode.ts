@@ -146,6 +146,11 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
         cost: none,
         undo: '回收後無法自動復原；收錯時以補償發還',
       };
+    case 'redeem_activate':
+      // independent approval is part of the redemption policy (ADR 0027): never one person alone
+      return { blocked: '兌換碼活動啟用需要另一位人員核准，不能單人確認' };
+    case 'redeem_resume':
+      return confirm('以 redeem_pause 立即暫停，不需核准');
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }

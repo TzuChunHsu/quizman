@@ -51,6 +51,8 @@ interface Opts {
    * returns the original result on a repeat and a network retry is safe without an Idempotency-Key header.
    */
   replaySafe?: boolean;
+  /** Extra request headers, e.g. `X-Client-Platform` for routes the server limits by store platform. */
+  headers?: Record<string, string>;
 }
 
 // Invalidate all authenticated work for the previous identity. Same-user refresh/link is not a switch.
@@ -84,6 +86,7 @@ async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Pro
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
     'X-Request-Id': Crypto.randomUUID(),
+    ...o.headers,
   };
   if (o.auth !== false) {
     const t = await accessToken();

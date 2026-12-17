@@ -8,7 +8,8 @@ import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 import Constants from 'expo-constants';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
@@ -18,6 +19,7 @@ import { api, errorText } from '../src/lib/api';
 import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
 import { APP_CONFIG } from '../src/lib/config';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
+import { redeemEntryVisible } from '../src/lib/redeem.logic';
 import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
@@ -190,6 +192,15 @@ export default function SettingsScreen() {
                 onPress={() => void Linking.openURL(l.url)}
               />
             ))}
+          </MenuGroup>
+        </>
+      )}
+
+      {redeemEntryVisible({ enabled: display.redeemEnabled, platform: Platform.OS, isGuest: me?.isGuest ?? true }) && (
+        <>
+          <SectionTitle>兌換碼</SectionTitle>
+          <MenuGroup>
+            <MenuRow first icon="gift" label="輸入兌換碼" onPress={() => router.push('/redeem')} />
           </MenuGroup>
         </>
       )}

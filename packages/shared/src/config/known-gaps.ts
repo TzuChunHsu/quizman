@@ -4,9 +4,6 @@
  * `pnpm config:coverage` fails when a key has no static read and is not listed here (a new key without a consumer),
  * and when a listed key gains a reader (the list is stale). Each entry points at docs/KNOWN_ISSUES.md. Editing one of
  * these keys in Directus today changes NOTHING in the game; the CMS field help should say so until it is wired.
- *
- * `flags.customRedeem` must stay unread: AGENTS.md invariant 8 forbids any route or entry point for custom
- * redemption codes until the Owner approves the policy gate.
  */
 export interface KnownGap {
   /** exact key, or a prefix ending in '.' that covers every leaf below it */
@@ -30,11 +27,6 @@ export const KNOWN_UNREAD_KEYS: KnownGap[] = [
     key: 'text.hints.firstCharInRanked',
     issue: 'KI-CFG-10',
     reason: 'First-character hints are not implemented; ranked must stay false unless the Owner approves (fairness).',
-  },
-  {
-    key: 'flags.customRedeem',
-    issue: 'KI-CFG-11',
-    reason: 'Intentionally unread: custom redemption codes are P1 and gated (AGENTS.md invariant 8).',
   },
 ];
 

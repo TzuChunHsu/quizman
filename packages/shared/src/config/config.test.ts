@@ -41,7 +41,8 @@ describe('config contract (T01-12)', () => {
     );
     expect(() => resolveConfig({ credits: { entryCost: { RANKED: 1 } } } as never)).toThrow();
     expect(() => resolveConfig({ pvp: { mc: { speedThresholdsMs: [7000, 3000] } } } as never)).toThrow(/ascend/);
-    expect(() => resolveConfig({ flags: { customRedeem: true } } as never)).toThrow();
+    expect(() => resolveConfig({ flags: { customRedeem: 'yes' } } as never)).toThrow();
+    expect(resolveConfig({}).flags.customRedeem).toBe(false);
     expect(() => resolveConfig({ room: { maxPlayers: 13 } })).toThrow();
   });
 

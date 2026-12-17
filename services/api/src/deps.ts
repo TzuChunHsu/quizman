@@ -45,6 +45,15 @@ export interface Secrets {
   revenuecatWebhookAuth: string;
 }
 
+/**
+ * Dedicated, versioned HMAC keys for redemption code digests (REDEMPTION_HMAC_KEYS). Never a signing or payment
+ * secret. New codes use `active`; lookups try every listed version so a rotation keeps old codes working.
+ */
+export interface RedemptionKeys {
+  active: number;
+  keys: Record<number, string>;
+}
+
 export interface Deps {
   sql: Sql;
   now: () => number;
@@ -66,5 +75,7 @@ export interface Deps {
   media: MediaSigner | null;
   mediaStore: MediaStore | null;
   categoryBanks?: CategoryBankSource;
+  /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
+  redemptionKeys?: RedemptionKeys | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

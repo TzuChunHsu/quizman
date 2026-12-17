@@ -163,4 +163,10 @@ describe('entry cost per mode (credits.entryCost)', () => {
     expect(mergeDisplayConfig({ clubPass: null }).clubPass).toBeNull();
     expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(12);
   });
+
+  it('opens the redemption entry only when the release turns flags.customRedeem on', () => {
+    expect(mergeDisplayConfig(undefined).redeemEnabled).toBe(false);
+    expect(mergeDisplayConfig({ flags: { customRedeem: true } }).redeemEnabled).toBe(true);
+    expect(mergeDisplayConfig({ flags: { customRedeem: 'true' } }).redeemEnabled).toBe(false);
+  });
 });

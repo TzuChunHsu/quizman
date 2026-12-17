@@ -6,7 +6,7 @@ import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/surviv
  *  - Realtime DOs and jobs sign with SERVICE_SIGNING_SECRET: match plans, settlements, reservations, room status.
  * The CMS never receives game DB credentials; this is its only write path.
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { AnySql } from '@ka/db';
 import {
   AdminActionReqZ,
@@ -15,6 +15,8 @@ import {
   ApiError,
   ConfigValidationError,
   MailDraftZ,
+  RedeemCodeBatchReqZ,
+  RedeemDraftZ,
   resolveConfig,
   SettlementReqZ,
   uuid,
@@ -44,6 +46,7 @@ import {
   type AnalyticsFilter,
 } from '../services/analytics';
 import { campaignStats, upsertDraft } from '../services/mail';
+import * as redemption from '../services/redemption';
 import { publicTopics } from '../services/topics';
 import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
@@ -59,6 +62,7 @@ const CMS_PREFIXES = [
   '/internal/admin',
   '/internal/ops',
   '/internal/mail',
+  '/internal/redeem',
   '/internal/media',
   '/internal/analytics',
   '/internal/question-drafts',
@@ -374,6 +378,37 @@ export function internalRoutes() {
     const id = uuid.safeParse(c.req.param('campaignId'));
     if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
     return ok(c, await campaignStats(d.sql, id.data));
+  });
+
+  // ------------------------------------------------------------ custom redemption campaigns (CMS)
+  // Drafts and code batches only: activate, pause, resume and cancel are admin actions with approvals.
+  // Raw codes appear in exactly one place: the response to a batch request, for the requesting staff member.
+  const redeemId = (c: Context<AppEnv>) => {
+    const id = uuid.safeParse(c.req.param('campaignId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
+    return id.data;
+  };
+  r.post('/redeem/drafts', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await redemption.upsertDraft(d.sql, await body(c, RedeemDraftZ), d.redemptionKeys));
+  });
+  r.post('/redeem/campaigns/:campaignId/codes', async (c) => {
+    const d = c.get('deps');
+    const input = await body(c, RedeemCodeBatchReqZ);
+    const out = await redemption.generateCodes(d.sql, redeemId(c), input.count, input.requestedBy, d.redemptionKeys);
+    c.header('Cache-Control', 'no-store');
+    return ok(c, out);
+  });
+  r.post('/redeem/campaigns/:campaignId/batches/:batchId/disable', async (c) => {
+    const d = c.get('deps');
+    const batch = uuid.safeParse(c.req.param('batchId'));
+    if (!batch.success) throw new ApiError('VALIDATION_FAILED', 'invalid batch id');
+    const input = await body(c, z.strictObject({ requestedBy: uuid }));
+    return ok(c, await redemption.disableBatch(d.sql, redeemId(c), batch.data, input.requestedBy, d.now()));
+  });
+  r.get('/redeem/campaigns/:campaignId', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await redemption.campaignStats(d.sql, redeemId(c), d.now()));
   });
 
   // ------------------------------------------------------------ ops projection (CMS reads, minimal PII)

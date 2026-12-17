@@ -33,6 +33,8 @@ export interface DisplayConfig {
   copy: FeedbackDeck;
   /** 俱樂部月卡 perks for the store page (shop.clubPass); null when the pass is switched off */
   clubPass: { dailyGems: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
+  /** flags.customRedeem: shows the 兌換碼 entry (Android only); the server checks the flag, keys and platform again */
+  redeemEnabled: boolean;
 }
 
 export interface RoomOptions {
@@ -72,6 +74,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
   copy: FALLBACK_DECK,
   clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+  redeemEnabled: false,
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -152,6 +155,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
     if (g !== null && b !== null && t !== null)
       out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
   }
+  out.redeemEnabled = (raw as { flags?: { customRedeem?: unknown } }).flags?.customRedeem === true;
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
     const v = cost?.[m];

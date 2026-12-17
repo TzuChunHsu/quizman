@@ -6,7 +6,7 @@ import type { PrivateBankBucket } from './services/cs-candidates';
  */
 import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
-import type { Deps, MediaStore, RealtimeClient } from './deps';
+import type { Deps, MediaStore, RealtimeClient, RedemptionKeys } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
@@ -37,6 +37,8 @@ export interface EnvBindings {
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
   CATEGORY_BANK_APPROVALS?: string;
+  /** "1:<64 hex>,2:<64 hex>"; the highest version issues new codes (docs/REDEMPTION.md) */
+  REDEMPTION_HMAC_KEYS?: string;
   CATEGORY_BANK_MANIFEST_SHA256?: string;
   CATEGORY_BANK_BUCKET?: PrivateBankBucket;
 }
@@ -196,6 +198,13 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
       env.CATEGORY_BANK_BUCKET,
       env.CATEGORY_BANK_MANIFEST_SHA256,
     ),
+    redemptionKeys: (() => {
+      try {
+        return parseRedemptionKeys(env.REDEMPTION_HMAC_KEYS);
+      } catch (e) {
+        throw new ConfigError((e as Error).message);
+      }
+    })(),
     log: (level, msg, fields) =>
       console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
     ...overrides,
@@ -225,4 +234,20 @@ export function parseAdUnits(raw?: string): Record<string, string[]> {
   } catch {
     throw new ConfigError('invalid ADMOB_REWARDED_UNITS');
   }
+}
+
+/** REDEMPTION_HMAC_KEYS="1:<64 lowercase hex>[,2:<64 hex>…]"; unset means custom redemption is unavailable. */
+export function parseRedemptionKeys(raw: string | undefined): RedemptionKeys | null {
+  if (!raw?.trim()) return null;
+  const keys: Record<number, string> = {};
+  for (const part of raw.split(',')) {
+    const m = /^\s*(\d{1,4}):([0-9a-f]{64})\s*$/.exec(part);
+    if (!m) throw new Error('REDEMPTION_HMAC_KEYS must be "version:64 lowercase hex" pairs');
+    const v = Number(m[1]);
+    if (v < 1 || keys[v]) throw new Error('REDEMPTION_HMAC_KEYS versions must be unique and at least 1');
+    keys[v] = m[2]!;
+  }
+  if (new Set(Object.values(keys)).size !== Object.keys(keys).length)
+    throw new Error('REDEMPTION_HMAC_KEYS must not reuse a key across versions');
+  return { active: Math.max(...Object.keys(keys).map(Number)), keys };
 }

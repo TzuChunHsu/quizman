@@ -15,6 +15,7 @@ import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './credits';
 import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
 import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
+import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
@@ -49,6 +50,11 @@ interface Policy {
 
 const mailTarget = (t: string) => {
   if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a mail campaign id');
+  return t;
+};
+
+const redeemTarget = (t: string) => {
+  if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a redeem campaign id');
   return t;
 };
 
@@ -91,6 +97,16 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
     reauthOnRequest: true,
     cooldownMinutes: SOLO_LIMITS.clawbackCooldownMinutes,
   },
+  // custom redemption: what runs is what the server read from the draft (revision, rewards, limits, budget, codes);
+  // stopping is always safe, starting again needs a second person
+  redeem_activate: {
+    roles: ['OPS', 'OWNER'],
+    approvals: redeemApprovals,
+    facts: (sql, t) => activateFacts(sql, redeemTarget(t)),
+  },
+  redeem_pause: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
+  redeem_resume: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
+  redeem_cancel: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -651,6 +667,18 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'grant_clawback':
       result = await executeClawback(tx, t, requestId, r.requested_by, now);
+      break;
+    case 'redeem_activate':
+      result = await executeActivate(tx, redeemTarget(t), p, requestId, now);
+      break;
+    case 'redeem_pause':
+      result = await executeStatus(tx, redeemTarget(t), 'PAUSED', now);
+      break;
+    case 'redeem_resume':
+      result = await executeStatus(tx, redeemTarget(t), 'ACTIVE', now);
+      break;
+    case 'redeem_cancel':
+      result = await executeStatus(tx, redeemTarget(t), 'CANCELLED', now);
       break;
     case 'analytics_exclude':
     case 'analytics_include': {
