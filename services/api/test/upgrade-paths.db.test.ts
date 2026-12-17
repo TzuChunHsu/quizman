@@ -31,6 +31,7 @@ import { clearConfigCache } from '../src/services/config-provider';
 import { runScheduled } from '../src/jobs/tasks';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ManifestZ, manifestHash, publish } from '../src/services/releases';
+import { createPurchaseIntent } from '../src/services/iap-apple';
 import { cosmeticVersion, shopItem } from './cosmetic-fixtures';
 import {
   SECRETS,
@@ -383,6 +384,59 @@ describe('migration upgrade paths', () => {
     );
     expect(err?.code).toBe('VALIDATION_FAILED');
     expect(err?.details?.errors).toEqual(['cosmetic art needs database migration 0056']);
+  });
+
+  // IAP-02 (ADR 0031): on a 0056 database (no 0057) the native purchase path refuses with a clear message, and
+  // RevenueCat settlement, which never reads the new tables, still grants.
+  it('the native purchase code on a 0056 database: intents refused cleanly, RevenueCat still grants', async () => {
+    const name = 'iap_on_0056';
+    const adm = await createAt(`ka_test_${name}`, '0056');
+    open.push(adm);
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.now() });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-iap-on-0056', seq: 1 }, null, true);
+    const player = randomUUID();
+    await call(g, 'GET', '/v1/me', { token: await token(g, player) });
+    const err = await g.api
+      .begin((tx) =>
+        createPurchaseIntent(tx, {
+          userId: player,
+          platform: 'app_store',
+          productId: 'gems_60',
+          environment: 'SANDBOX',
+          releaseId: 'r-iap-on-0056',
+          now: Date.now(),
+        }),
+      )
+      .then(
+        () => null,
+        (e: { code?: string; message?: string }) => e,
+      );
+    expect(err?.code).toBe('FEATURE_UNAVAILABLE');
+    expect(err?.message).toBe('native purchases need database migration 0057');
+    const rc = await g.app.request('/webhooks/revenuecat', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer rc-test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: {
+          id: 'ev-iap-on-0056',
+          type: 'NON_RENEWING_PURCHASE',
+          app_user_id: player,
+          product_id: 'gems_60',
+          transaction_id: 'tx-iap-on-0056',
+          environment: 'SANDBOX',
+          store: 'APP_STORE',
+          purchased_at_ms: Date.now(),
+        },
+      }),
+    });
+    expect(rc.status).toBe(200);
+    const [credits] = await adm<{ delta: string }[]>`
+      SELECT sum(delta)::text AS delta FROM economy.ledger
+      WHERE user_id = ${player} AND source_type = 'IAP' AND source_id = 'app_store:SANDBOX:tx-iap-on-0056'`;
+    expect(Number(credits?.delta)).toBe(60);
   });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {

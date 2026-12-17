@@ -1,7 +1,7 @@
 # ADR 0030: Self-hosted in-app purchases, step 1: Apple verification in the API Worker
 
-Status: proposed (2026-12-17). The Owner approved IAP-01 on 2026-12-17 (see "Approved and pending"); this ADR is
-accepted when the IAP-01 PR merges. Money, entitlement and sign-in changes in later steps need their own Owner
+Status: accepted (2026-12-17). The Owner approved IAP-01 on 2026-12-17 (see "Approved and pending") and PR #58
+merged it the same day. Money, entitlement and sign-in changes in later steps need their own Owner
 sign-off.
 
 ## Context

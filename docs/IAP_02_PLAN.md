@@ -1,7 +1,24 @@
 # IAP-02 implementation plan: provider-neutral purchase transactions
 
-Status: plan, not started. Written 2026-12-17 after IAP-01 (PR #58) merged at `b280264`.
-Owner sign-off is required before implementation starts, because IAP-02 changes how money is granted (AGENTS.md).
+Status: steps 1 to 6 implemented on 2026-12-17 (ADR 0031), in review. The Owner approved starting IAP-02 on 2026-12-17;
+merging needs the Owner's sign-off, because IAP-02 changes how money is granted (AGENTS.md). Written after IAP-01
+(PR #58) merged at `b280264`.
+
+## 0. What the IAP-02 PR contains
+
+| Step | Delivered                                                                                                                                                                                                 |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | ADR 0031. No new dependency.                                                                                                                                                                              |
+| 2    | Migration 0057: `economy.iap_purchase_intents`, `economy.iap_transactions`, `economy.iap_transaction_events`, security check `iap.ledger_guarded`. Local and CI only; not applied to the hosted database. |
+| 3    | `services/api/src/services/store-settlement.ts`; the RevenueCat webhook is an adapter over it. Existing IAP tests unchanged.                                                                              |
+| 4    | `POST /v1/iap/intents`, `createPurchaseIntent`.                                                                                                                                                           |
+| 5    | `POST /v1/iap/transactions`, `services/api/src/services/iap-apple.ts`. Both routes answer `FEATURE_UNAVAILABLE` in every deployed build.                                                                  |
+| 6    | Client pending-receipt list (`v2`, one-time move of the `v1` slot). Finish-after-grant needs StoreKit in the app and moves to IAP-05.                                                                     |
+| 7    | Moves to IAP-07 (CMS views), because it adds CMS collections and an API read path of its own.                                                                                                             |
+| 8    | Owner authorization (hosted migration, Sandbox purchase).                                                                                                                                                 |
+
+Change from 3.4 below: the client sends a fresh Idempotency-Key per attempt instead of the store transaction id. The
+grant is already unique per store transaction, and a held (`VERIFIED`) answer must stay retryable.
 
 ## 1. Where things stand
 

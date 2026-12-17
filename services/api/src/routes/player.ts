@@ -74,6 +74,12 @@ import * as ads from '../services/ads';
 import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvailable } from '../services/schema-caps';
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
+import {
+  createPurchaseIntent,
+  nativePurchasesOpen,
+  settleAppleTransaction,
+  verifyAppleTransaction,
+} from '../services/iap-apple';
 import { cosmeticPurchasesOpen, topUpsOpen } from '../services/iap-provider';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -913,6 +919,63 @@ export function playerRoutes() {
       AND user_id=${userId} AND product_id=${input.productId}`;
     return ok(c, { status: row?.status ?? 'PENDING' });
   });
+  // ---------------------------------------------------------------- native store purchases (ADR 0031)
+  // Closed in every deployed build: nativePurchasesOpen needs shop.iap.provider 'native', which release validation
+  // refuses while NATIVE_IAP_AVAILABLE is false. RevenueCat purchases never use these routes.
+  r.post('/iap/intents', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.strictObject({ platform: z.literal('app_store'), productId: z.string().min(1).max(128) }),
+    );
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!nativePurchasesOpen(active.config))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'iap.intent', 20, 60000, now);
+    return idem(c, 'iap.intent', req, async (tx) => ({
+      status: 201,
+      body: await createPurchaseIntent(tx, {
+        userId,
+        platform: req.platform,
+        productId: req.productId,
+        environment: d.storeEnvironment,
+        releaseId: active.releaseId,
+        now,
+      }),
+    }));
+  });
+
+  // The app sends Apple's signed transaction after StoreKit reports success, and finishes the StoreKit transaction
+  // only after a definite answer (GRANTED, REFUNDED, REJECTED or OTHER_ACCOUNT). The grant is unique per store
+  // transaction, so a fresh Idempotency-Key per attempt is safe; a held (VERIFIED) answer can be retried later.
+  r.post('/iap/transactions', async (c) => {
+    const d = c.get('deps');
+    const req = await body(
+      c,
+      z.strictObject({ platform: z.literal('app_store'), signedTransaction: z.string().min(1).max(16384) }),
+    );
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!nativePurchasesOpen(active.config) || !d.appleVerifier)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
+    const userId = c.get('user').userId;
+    idempotencyKey(c);
+    await rateLimit(d.sql, userId, 'iap.transaction', 30, 60000, now);
+    const verified = await verifyAppleTransaction(d.appleVerifier, req.signedTransaction, d.storeEnvironment);
+    return idem(c, 'iap.transaction', req, async (tx) => ({
+      body: await settleAppleTransaction(tx, verified, {
+        source: 'client',
+        callerUserId: userId,
+        now,
+        config: active.config,
+      }),
+    }));
+  });
+
   r.post('/shop/quotes', async (c) => {
     const req = await body(c, ShopQuoteReqZ);
     const d = c.get('deps');
