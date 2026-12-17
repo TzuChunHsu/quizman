@@ -26,9 +26,10 @@ The code is in the repository behind `flags.cosmeticAssets` (off), so nothing ch
 are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
 
 1. Accept ADR 0029 and sign off retiring (§10.3) and art changes on owned items (§10.4).
-2. In Cloudflare, create the buckets `quizman-cosmetics` and `quizman-cosmetics-test`, connect
-   `quizman-cdn.codegi.org` with a Cache Rule, and optionally add `CF_CACHE_PURGE_TOKEN` and `CF_ZONE_ID`. Then ask for
-   the `COSMETIC_BUCKET` binding to be enabled.
+2. Cloudflare: done for `env.main` per the Owner's commit `2926469` (bucket `quizman-cosmetics`, domain
+   `quizman-cdn.codegi.org`, purge token secret, `CF_ZONE_ID`, `COSMETIC_BUCKET` binding). Still open: confirm the Cache
+   Rule on `quizman-cdn.codegi.org`, and create `quizman-cosmetics-test` before the restore drill and the `env.test`
+   binding.
 3. Apply migration 0056 to the hosted game database (it is the one pending migration after this change).
 4. Render the 22 raster masters the import tool lists (titles, answer effects, victory animations), run the import,
    approve the rights records, then turn on `flags.cosmeticAssets`.

@@ -103,7 +103,10 @@ art is the first fallback when server art is missing or revoked.
 
 ## 12. Owner gates and setup
 
-None of this has been done. Steps in order:
+Status: on 2026-12-17 the Owner reported that the main bucket and the CDN domain exist, stored the purge token as a
+Cloudflare secret, set `CF_ZONE_ID` and enabled the main `COSMETIC_BUCKET` binding (commit `2926469`). The Cache Rule
+and the test bucket were not confirmed, and this session could not reach `quizman-cdn.codegi.org` to check. Every other
+step below is still open. Steps in order:
 
 1. Accept ADR 0029 and sign off §10.3 and §10.4.
 2. Cloudflare dashboard, without touching zone-wide settings or any Songla record:
@@ -112,7 +115,8 @@ None of this has been done. Steps in order:
    - add a Cache Rule for `quizman-cdn.codegi.org`: eligible for cache, respect origin cache headers;
    - optional: an API token with only Zone → Cache Purge on `codegi.org`, saved as the `quizman-api` secret
      `CF_CACHE_PURGE_TOKEN`, plus the zone id as `CF_ZONE_ID`. Without them a revocation lists the URLs to purge.
-3. Uncomment the `COSMETIC_BUCKET` blocks in `services/api/wrangler.toml` (or ask for it once the bucket exists).
+3. Enable the `COSMETIC_BUCKET` bindings in `services/api/wrangler.toml`: `env.main` is done (`2926469`); the
+   `env.test` block stays commented until `quizman-cosmetics-test` exists.
 4. Apply migration `0056_cosmetic_asset_versions.sql` to the hosted game database after a backup. The API works without
    it: art is simply never sent.
 5. Confirm `DIRECTUS_LICENSE_KEY`.
