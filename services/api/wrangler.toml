@@ -78,6 +78,8 @@ SUPABASE_JWKS_URL = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1/.well-know
 PUBLIC_API_URL = "https://quizman-api.xuzijun0201.workers.dev"
 REALTIME_PUBLIC_URL = "wss://quizman-realtime.xuzijun0201.workers.dev"
 INVITE_BASE_URL = "https://quizman-invite.xuzijun0201.workers.dev"
+# Zone identifier for URL-scoped cosmetic CDN purges; the purge token remains a dashboard secret.
+CF_ZONE_ID = "9f75d98baec3f13f838140e36337d67c"
 # Public unit identifiers allow signed dashboard setup. The release provider still gates rewards.
 ADMOB_REWARDED_UNITS = '{"shopFreeCoins":["9144324743","8705341045"],"shopDailyGems":["5077233014","9950460751"],"resultCoinsDouble":["7775402759","2139932694"],"sparksRecharge":["1142032447","7511824666"],"reviveClassic":["2451069673","9826851024"]}'
 
@@ -93,12 +95,11 @@ id = "9cb136d1b2724f50a401c857417c0a97"
 binding = "MEDIA_BUCKET"
 bucket_name = "quizman-media-staging"
 
-# Public cosmetic art (ADR 0029, docs/COSMETIC_ASSETS.md). Uncomment only after the Owner has created the bucket,
-# connected quizman-cdn.codegi.org to it and added the Cache Rule. Without this binding cosmetic uploads answer
-# MEDIA_UNAVAILABLE and payloads carry no art.
-# [[env.main.r2_buckets]]
-# binding = "COSMETIC_BUCKET"
-# bucket_name = "quizman-cosmetics"
+# Public cosmetic art (ADR 0029, docs/COSMETIC_ASSETS.md). The Owner created the main bucket and CDN domain.
+# Keep question media private and leave the optional hosted test binding disabled.
+[[env.main.r2_buckets]]
+binding = "COSMETIC_BUCKET"
+bucket_name = "quizman-cosmetics"
 
 [[env.main.services]]
 binding = "REALTIME"
