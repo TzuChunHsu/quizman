@@ -3,7 +3,8 @@
 // The API decides the mode (OPERATING_MODE on the API Worker); the CMS never decides it on its own.
 import { HIGH_RISK, approvalProblem, canonicalJson, sha256 } from './manifest.js';
 
-export const RELEASE_COOLDOWN_MINUTES = 30; // a high-risk config change waits this long after review before it can be confirmed
+// V7 §3: a high-risk config change is level 3 (fresh TOTP, preview, confirmation), with no waiting period
+export const RELEASE_COOLDOWN_MINUTES = 0;
 export const OTP_REPLAY_SECONDS = 90; // one authenticator code is accepted once per user in this window
 
 /** Config groups whose overrides differ from the last published snapshot (all present groups when there is none). */
@@ -52,7 +53,7 @@ export function releaseConfirmProblem({ release, mode, role, phrase, otpVerified
     return '確認碼不符，請輸入發布頁面上顯示的 6 碼確認碼。';
   if (release.solo_preview?.highRisk) {
     const ready = Date.parse(release.review_started_at) + RELEASE_COOLDOWN_MINUTES * 60_000;
-    if (!(now >= ready))
+    if (RELEASE_COOLDOWN_MINUTES > 0 && !(now >= ready))
       return Number.isFinite(ready)
         ? `這次變更了高風險設定，需要等 ${RELEASE_COOLDOWN_MINUTES} 分鐘冷卻：${new Date(ready).toISOString()} 之後才能確認。`
         : '這次變更了高風險設定，但沒有送審時間，請改回草稿後重新送審，再等冷卻時間過後確認。';

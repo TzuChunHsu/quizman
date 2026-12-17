@@ -82,9 +82,10 @@ describe('environment guards', () => {
       }),
     ).toThrow(/PRODUCTION store/);
   });
-  it('reads OPERATING_MODE: unset keeps the original approvals, an unknown value refuses to start', () => {
+  it('reads OPERATING_MODE: unset means SINGLE_OWNER (V7), an unknown value refuses to start', () => {
     const dev = { ...base, ENVIRONMENT: 'development', SUPABASE_JWT_SECRET: 's' };
-    expect(depsFromEnv(dev).operatingMode).toBe('MULTI_APPROVER');
+    expect(depsFromEnv(dev).operatingMode).toBe('SINGLE_OWNER');
+    expect(depsFromEnv({ ...dev, OPERATING_MODE: 'MULTI_APPROVER' }).operatingMode).toBe('MULTI_APPROVER');
     expect(depsFromEnv({ ...dev, OPERATING_MODE: 'SINGLE_OWNER' }).operatingMode).toBe('SINGLE_OWNER');
     expect(() => depsFromEnv({ ...dev, OPERATING_MODE: 'single_owner' })).toThrow(ConfigError);
     const cfg = readFileSync(join(__dirname, '..', 'wrangler.toml'), 'utf8');

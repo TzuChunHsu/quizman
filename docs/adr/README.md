@@ -32,3 +32,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0024](0024-native-rewards-and-sharing.md)         | Native rewarded ads, appearance and score sharing                | proposed                                       |
 | [0025](0025-ranked-network-quality-limit.md)       | Ranked network-quality limit, off by default                     | implemented, **Owner decides when to turn on** |
 | [0026](0026-exposure-at-opening.md)                | Record question exposure at opening, not plan creation           | proposed; supersedes 0007                      |
+| [0027](0027-isolated-promotion-redemption.md)      | Isolated promotion redemption                                    | accepted; activation amended by 0028           |
+| [0028](0028-single-owner-default.md)               | Single-owner administration is the default (V7 §3)               | accepted (Owner V7)                            |

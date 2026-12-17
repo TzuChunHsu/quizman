@@ -1,15 +1,20 @@
 /**
- * Single-owner operation (Owner decision 2026-12-11, docs/SINGLE_OPERATOR_APPROVALS.md). Pure rules only; the database
- * flow is in admin.ts.
+ * Single-owner operation (V7 §3, docs/SINGLE_OPERATOR_APPROVALS.md). Pure rules only; the database flow is in admin.ts.
  *
+ * SINGLE_OWNER is the default mode (V7): QuizMan is run by one Owner, so no action on the single-owner path waits for a
+ * second person, and no fake approver or approval record is ever created. Three levels:
+ *
+ * - Level 1, routine editing (drafts, text, schedules): no admin request at all.
+ * - Level 2, CONFIRM: publication and ordinary operations. Server-built preview plus a typed confirmation phrase,
+ *   within 24 hours. No waiting period.
+ * - Level 3, PROTECTED: anything that hands out or takes back value, or starts a redemption campaign. Fresh TOTP at
+ *   confirmation, impact preview, confirmation, immutable audit, inside a rolling 24-hour budget. No waiting period.
+ * - Level 3 over the budget, TIMELOCK: the exceptionally risky cases. A reward mail over the budget takes the
+ *   large-payout path (LARGE_GRANT); a compensation over the budget takes the over-budget path (OVER_BUDGET). Both need
+ *   TOTP when proposing and when executing, have hard maxima validated twice, and wait a short time lock.
+ *
+ * Kill switches (disable, pause, withdraw, cancel) need no approval and run at once in both modes.
  * In MULTI_APPROVER mode nothing here applies: approvals come from staff other than the requester, as before.
- * In SINGLE_OWNER mode an OWNER may carry out an action that would need approvals alone, through a recorded
- * self-confirmation that is never counted as an approval. Every such action gets a server-built preview and a typed
- * confirmation phrase, within 24 hours. PROTECTED actions (anything that hands out value) also need re-authentication
- * (TOTP in the CMS), wait a cooldown and stay inside a rolling 24-hour budget. A reward mail over that budget may take
- * the TIMELOCK path (LARGE_GRANT below): TOTP when proposing and when executing, a 24-hour cooldown, at most one in any
- * 7 days, per-player and whole-payout caps. Anything else over the budget stays a normal request that needs another
- * approver; it has no single-owner path.
  */
 import { ApiError, type AdminActionReq } from '@ka/shared';
 
@@ -17,7 +22,7 @@ export type OperatingMode = 'SINGLE_OWNER' | 'MULTI_APPROVER';
 export const OPERATING_MODES: readonly OperatingMode[] = ['SINGLE_OWNER', 'MULTI_APPROVER'];
 
 export function parseOperatingMode(v: string | undefined): OperatingMode {
-  if (v === undefined || v === '') return 'MULTI_APPROVER'; // the original rules unless a deploy says otherwise
+  if (v === undefined || v === '') return 'SINGLE_OWNER'; // V7 §3: the default unless a deploy says otherwise
   if ((OPERATING_MODES as readonly string[]).includes(v)) return v as OperatingMode;
   throw new Error(`OPERATING_MODE must be one of ${OPERATING_MODES.join(', ')}`);
 }
@@ -32,17 +37,39 @@ export const SOLO_LIMITS = {
   broadcastRewardsPerDay: 1,
   broadcastCoinsPerPlayer: 1_000,
   broadcastCreditsPerPlayer: 5,
-  /** minutes between the request and the earliest confirmation of a PROTECTED action */
-  protectedCooldownMinutes: 30,
+  /** minutes between the request and the earliest confirmation of a PROTECTED action (V7: none, TOTP instead) */
+  protectedCooldownMinutes: 0,
   /** a confirmation must arrive within this many hours, or the request expires */
   confirmWindowHours: 24,
   /** the CMS re-authentication must be this fresh when a PROTECTED action is confirmed */
   reauthMaxAgeSeconds: 300,
   /** a second identical value-handing request within this many minutes is refused as a duplicate */
   duplicateWindowMinutes: 10,
-  /** minutes between a clawback request and the earliest confirmation */
+  /** minutes between a clawback request and the earliest confirmation (multi-approver review window only) */
   clawbackCooldownMinutes: 60,
 } as const;
+
+/**
+ * Compensation over the daily single-owner budget (V7 §3): no second admin, but TOTP when proposing and executing, a
+ * one-hour time lock, and a hard ceiling on what may go out this way in any 24 hours. Raising one is a code change.
+ */
+export const OVER_BUDGET = {
+  coinsPerDay: 50_000,
+  creditsPerDay: 300,
+  lockMinutes: 60,
+  confirmWindowHours: 24,
+} as const;
+
+/** Whether an over-budget compensation still fits the over-budget ceiling. */
+export function overBudgetProblem(usedAll: SoloCost, cost: SoloCost): string | null {
+  if (usedAll.coins + cost.coins > SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay)
+    return `24 小時內單人發出的金幣（含超額）會超過 ${SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay}`;
+  if (usedAll.credits + cost.credits > SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay)
+    return `24 小時內單人發出的遊玩次數（含超額）會超過 ${SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay}`;
+  return null;
+}
+
+export const isCompensation = (action: string) => action === 'coin_compensation' || action === 'credit_compensation';
 
 /**
  * Large official rewards (Owner decision 2026-12-11): a reward mail over the daily single-owner limits, alone, under a
@@ -140,16 +167,22 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       };
     }
     case 'grant_clawback':
-      // takes value back, so nothing counts against the budget; the cooldown leaves time to notice a wrong target
+      // takes value back, so nothing counts against the budget; the dry-run preview and TOTP replace a waiting period
       return {
         tier: 'PROTECTED',
-        cooldownMinutes: SOLO_LIMITS.clawbackCooldownMinutes,
+        cooldownMinutes: 0,
         cost: none,
         undo: '回收後無法自動復原；收錯時以補償發還',
       };
     case 'redeem_activate':
-      // independent approval is part of the redemption policy (ADR 0027): never one person alone
-      return { blocked: '兌換碼活動啟用需要另一位人員核准，不能單人確認' };
+      // V7 §3/§5: level 3 for the Owner alone (TOTP, preview of rewards, limits, budget and platforms); the campaign's
+      // own budget caps what it can hand out, so it does not count against the daily mail and compensation budget
+      return {
+        tier: 'PROTECTED',
+        cooldownMinutes: 0,
+        cost: none,
+        undo: '以 redeem_pause 立即暫停，或 redeem_cancel 結束活動；已兌換的獎勵用 grant_clawback 回收未使用的部分',
+      };
     case 'redeem_resume':
       return confirm('以 redeem_pause 立即暫停，不需核准');
     case 'announcement_restore':
