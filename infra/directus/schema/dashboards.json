@@ -299,6 +299,152 @@
           }
         }
       ]
+    },
+    {
+      "name": "活躍玩家",
+      "icon": "groups",
+      "color": "#1E8449",
+      "note": "台北時間，每 30 分鐘更新。活躍＝當天開始任一單人挑戰或參加任一場對戰。標示「估計（下限）」的數字，實際只會更多。",
+      "panels": [
+        {
+          "name": "今日活躍（DAU）",
+          "icon": "today",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "field": "dau",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "LATEST" } }] }
+          },
+          "note": "最新一天"
+        },
+        {
+          "name": "近 7 天活躍（WAU）",
+          "icon": "date_range",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "field": "wau",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "LATEST" } }] }
+          }
+        },
+        {
+          "name": "近 30 天活躍（MAU）",
+          "icon": "calendar_month",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "field": "mau",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "LATEST" } }] }
+          },
+          "note": "看右邊的「數字是否精確」"
+        },
+        {
+          "name": "數字是否精確",
+          "icon": "verified",
+          "type": "list",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "limit": 1,
+            "sortField": "day",
+            "sortDirection": "desc",
+            "displayTemplate": "DAU {{dau_status}}｜WAU {{wau_status}}｜MAU {{mau_status}}｜自 {{tracked_from}} 起完整",
+            "filter": { "_and": [{ "id": { "_eq": "LATEST" } }] }
+          }
+        },
+        {
+          "name": "每日活躍玩家",
+          "icon": "show_chart",
+          "type": "time-series",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "dateField": "day",
+            "valueField": "dau",
+            "function": "max",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "id": { "_neq": "LATEST" } }] }
+          }
+        },
+        {
+          "name": "每月活躍玩家（滾動 30 天）",
+          "icon": "stacked_line_chart",
+          "type": "time-series",
+          "position_x": 25,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "dateField": "day",
+            "valueField": "mau",
+            "function": "max",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "id": { "_neq": "LATEST" } }] }
+          },
+          "note": "每一點是當天往前 30 天的不重複玩家"
+        },
+        {
+          "name": "最近 14 天明細",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 17,
+          "width": 32,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "limit": 14,
+            "sortField": "day",
+            "sortDirection": "desc",
+            "displayTemplate": "{{day}}：DAU {{dau}}（訪客 {{dau_guests}}）｜WAU {{wau}}｜MAU {{mau}}（{{mau_status}}）",
+            "filter": { "_and": [{ "id": { "_neq": "LATEST" } }] }
+          }
+        },
+        {
+          "name": "怎麼看這頁",
+          "icon": "help",
+          "type": "label",
+          "position_x": 33,
+          "position_y": 17,
+          "width": 16,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "text": "活躍玩家＝當天（台北時間）開始任一單人挑戰，或參加排位、好友房或逛三園。只開 App 沒有遊玩不算。每人每天只算一次；WAU、MAU 是期間內不重複人數，不能把每天相加。開始追蹤的前 30 天，MAU 只看得到追蹤以來的資料，標示為「估計（下限）」。刪除帳號的玩家會從尚未結算的期間移除。"
+          }
+        }
+      ]
     }
   ]
 }

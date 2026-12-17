@@ -20,6 +20,7 @@ import {
 } from './owner.js';
 import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
 import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
+import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -947,6 +948,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   schedule('3,13,23,33,43,53 * * * *', () => run('live ops sync', syncLiveOps()));
   init('app.after', () => {
     setTimeout(() => run('live ops sync', syncLiveOps()), 25000).unref?.();
+  });
+
+  // daily, weekly and monthly active players (API migration 0051); aggregates only, no player ids
+  async function syncActivity() {
+    const r = await signedFetch(env, 'GET', '/internal/analytics/activity?days=120');
+    // before the API migration the route answers FEATURE_UNAVAILABLE: keep the panels empty, do not fail the hook
+    if (!r.ok && r.error?.code === 'FEATURE_UNAVAILABLE') return;
+    if (!r.ok) throw new Error(`activity: ${r.error?.code ?? r.status}`);
+    const rows = activityRows(r.data, r.data.generatedAt);
+    const s = await svc(ACTIVITY_COLLECTION);
+    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+    await s.deleteByQuery({ filter: { synced_at: { _neq: r.data.generatedAt } }, limit: -1 }, { emitEvents: false });
+  }
+  schedule('5,35 * * * *', () => run('activity sync', syncActivity()));
+  init('app.after', () => {
+    setTimeout(() => run('activity sync', syncActivity()), 30000).unref?.();
   });
 
   let lastSnapshot = null;

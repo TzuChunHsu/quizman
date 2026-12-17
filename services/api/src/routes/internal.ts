@@ -30,7 +30,8 @@ import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from 
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
 import { pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../services/cs-candidates';
-import { liveOpsAvailable } from '../services/schema-caps';
+import { activityAvailable, liveOpsAvailable } from '../services/schema-caps';
+import { activitySeries } from '../services/activity';
 import { loadActiveConfig } from '../services/config-provider';
 import {
   AnalyticsDayZ,
@@ -291,6 +292,13 @@ export function internalRoutes() {
       SELECT 'club:active', NULL, NULL, count(DISTINCT user_id)::int, NULL FROM economy.club_passes
       WHERE status='ACTIVE' AND starts_at<=${now} AND ends_at>${now}`;
     return ok(c, { generatedAt: now.toISOString(), rows });
+  });
+  // Active players per Taipei day (migration 0051). Aggregates only: no player id crosses the HMAC boundary.
+  r.get('/analytics/activity', async (c) => {
+    const d = c.get('deps');
+    if (!(await activityAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'activity unavailable');
+    const days = Math.min(Math.max(Number(c.req.query('days') ?? 90) || 90, 1), 400);
+    return ok(c, { generatedAt: new Date(d.now()).toISOString(), rows: await activitySeries(d.sql, days) });
   });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {

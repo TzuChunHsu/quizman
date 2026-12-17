@@ -9,6 +9,7 @@ import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
+import { eraseActivity, runActivityJob } from '../services/activity';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
@@ -345,6 +346,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       if (await tableExists(tx, 'game.player_long_term_exposures'))
         await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
+      await eraseActivity(tx, j.user_id);
       if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
       if (await supportRequestsPresent(tx))
         await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
@@ -463,6 +465,8 @@ export async function runScheduled(
     ...(analyticsDue(now)
       ? ([
           ['analytics', () => runAnalyticsJob(sql, now)],
+          // daily and monthly active players (migration 0051)
+          ['activity', () => runActivityJob(sql, now)],
           // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
           ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
         ] as [string, () => Promise<unknown>][])

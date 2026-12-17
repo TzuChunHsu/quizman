@@ -4785,5 +4785,162 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ana_activity",
+    "meta": {
+      "note": "每日／每週／每月活躍玩家（台北時間，唯讀）。活躍＝當天開始任一單人挑戰或參加任一場對戰；只開 App 不算。「估計（下限）」表示統計期間有一部分早於開始追蹤的日子。",
+      "icon": "groups",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_activity"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "日期，或 LATEST（最新一天的副本，給指標面板用）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "台北日期"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "當天活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_guests",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "其中訪客"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_registered",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "其中已綁定帳號"
+        },
+        "schema": {}
+      },
+      {
+        "field": "wau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "含當天往前 7 天的不重複活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "含當天往前 30 天的不重複活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_guests",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "30 天內每次都是以訪客身分遊玩的玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_registered",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "30 天內曾以已綁定帳號遊玩的玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "wau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "tracked_from",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "從這一天起資料完整"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
   }
 ]

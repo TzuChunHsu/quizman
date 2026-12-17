@@ -110,3 +110,15 @@ export async function mailTargetingAvailable(sql: AnySql): Promise<boolean> {
   mailTargetingSeen = !!row?.ok;
   return mailTargetingSeen;
 }
+
+/**
+ * Migration 0051 (analytics.player_activity_days, analytics.activity_daily): daily and monthly active players. Until
+ * it is applied the activity job does nothing and the internal route answers FEATURE_UNAVAILABLE.
+ */
+let activitySeen = false;
+export async function activityAvailable(sql: AnySql): Promise<boolean> {
+  if (activitySeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('analytics.activity_daily') IS NOT NULL AS ok`;
+  activitySeen = !!row?.ok;
+  return activitySeen;
+}

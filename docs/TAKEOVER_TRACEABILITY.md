@@ -70,13 +70,14 @@ Branch: `feat/database-architecture-v6` (PR #52). Baseline at takeover: `8f9dd5a
 
 ## §7 Directus admin and LiveOps
 
-| Requirement                                                     | Class                    | Evidence / gap                                                            |
-| --------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------- |
-| Dashboard with exact DAU/MAU, estimates marked                  | PARTIALLY IMPLEMENTED    | `ana_liveops` projection; dashboard draft blocked by Core permission rule |
-| Typed schema-driven config editors with validation and rollback | NOT IMPLEMENTED          | config check route exists; editors open                                   |
-| Real Directus auth, least privilege for Owner and GameOps       | PARTIALLY IMPLEMENTED    | access migrations 0001–0005 tested offline; live check open (KI-CMS-02)   |
-| Directus has no Game DB credentials                             | IMPLEMENTED AND VERIFIED | signed `/internal/*` only (invariant 5)                                   |
-| Extension packaging rehearsal                                   | NOT IMPLEMENTED          | open                                                                      |
+| Requirement                                                     | Class                               | Evidence / gap                                                                                                                                                                                                              |
+| --------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard with exact DAU/MAU, estimates marked                  | IMPLEMENTED BUT NOT VERIFIED (live) | 0051 activity days and aggregate, job, signed route, `ana_activity`, dashboard 「活躍玩家」, access 0007; DB and hook tests. Plain collection read permissions only (no custom permission rules). Real Directus render open |
+| Typed schema-driven config editors with validation and rollback | NOT IMPLEMENTED                     | config check route exists; editors open                                                                                                                                                                                     |
+| Real Directus auth, least privilege for Owner and GameOps       | PARTIALLY IMPLEMENTED               | access migrations 0001–0005 tested offline; live check open (KI-CMS-02)                                                                                                                                                     |
+| Directus has no Game DB credentials                             | IMPLEMENTED AND VERIFIED            | signed `/internal/*` only (invariant 5)                                                                                                                                                                                     |
+| Migration 0051 on hosted database                               | OWNER ACTION REQUIRED               | additive; not applied                                                                                                                                                                                                       |
+| Extension packaging rehearsal                                   | NOT IMPLEMENTED                     | open                                                                                                                                                                                                                        |
 
 ## §8–§9 Category Survival V2 and anti-repetition
 
@@ -125,7 +126,7 @@ kept separate; no hosted benchmark has been run. Row-level classes are added the
 
 | Requirement                                         | Class                    | Evidence / gap                          |
 | --------------------------------------------------- | ------------------------ | --------------------------------------- |
-| Game migrations 0041–0044, 0046–0050 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
+| Game migrations 0041–0044, 0046–0051 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
 | 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                   |
 | Hosted migration, CMS 0004/0005, deployment         | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7     |
 | Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed       |
