@@ -78,3 +78,9 @@ export function resetSchemaCapsCache(): void {
   minimizationV2Seen = false;
   supportRequestsGone = false;
 }
+
+/** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
+export async function announcementReadsAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.announcement_reads') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}

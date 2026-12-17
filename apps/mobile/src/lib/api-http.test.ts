@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchAnnouncementsPage, fetchHomeRepresentation, fetchPublicCatalog, fetchPublicConfig } from './api';
+import {
+  api,
+  fetchAnnouncementsPage,
+  fetchHomeRepresentation,
+  fetchPublicCatalog,
+  fetchPublicConfig,
+  markAnnouncementRead,
+} from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,
@@ -116,6 +123,16 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
     f.auth?.('SIGNED_IN', { user: { id: 'second' } });
     await pending;
     expect(f.fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it('marks an announcement through an authenticated idempotent PUT without a user ID', async () => {
+    f.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ data: { read: true }, error: null })));
+    await expect(markAnnouncementRead('release.2', 'notice')).resolves.toEqual({ read: true });
+    const [url, init] = f.fetch.mock.calls[0]!;
+    expect(url).toBe('https://example.invalid/v1/announcements/release.2/notice/read');
+    expect(init?.method).toBe('PUT');
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
   });
 
   it('cancels a body read on user cancellation or account change', async () => {

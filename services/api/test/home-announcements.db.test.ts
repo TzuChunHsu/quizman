@@ -107,3 +107,71 @@ it('pages the active release without duplicate ties, stale releases, or unpublis
   await h.admin`UPDATE content.active_release SET release_id = 'r-home-pages' WHERE id = 1`;
   expect((await request(next)).status).toBe(200);
 });
+
+it('persists read state per account and release without duplicate or deleted-account rows', async () => {
+  const releaseId = 'r-home-read';
+  await publishSynthetic(h, { releaseId, seq: 4 }, 'r-home-pages');
+  const notice = uid();
+  const future = uid();
+  await h.admin`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at)
+    VALUES (${releaseId}, ${notice}, 'Visible', 'body', NULL),
+           (${releaseId}, ${future}, 'Scheduled', 'body', ${new Date(h.clock.now() + 60_000)})`;
+  const [a, b] = [uid(), uid()];
+  const [jwtA, jwtB] = await Promise.all([token(h, a), token(h, b)]);
+  const request = (jwt: string, url = '/v1/announcements', method = 'GET', etag?: string) =>
+    h.app.request(url, {
+      method,
+      headers: { Authorization: `Bearer ${jwt}`, ...(etag ? { 'If-None-Match': etag } : {}) },
+    });
+  const first = await request(jwtA);
+  expect((await readPage(first)).items[0]).toMatchObject({ announcement_id: notice, read: false });
+  const firstTag = first.headers.get('ETag')!;
+  const path = `/v1/announcements/${releaseId}/${notice}/read`;
+  expect((await h.app.request(path, { method: 'PUT' })).status).toBe(401);
+  expect((await request(jwtA, `/v1/announcements/${releaseId}/${future}/read`, 'PUT')).status).toBe(404);
+  expect((await request(jwtA, path.replace(releaseId, 'r-home-pages'), 'PUT')).status).toBe(409);
+  const repeated = await Promise.all(Array.from({ length: 8 }, () => request(jwtA, path, 'PUT')));
+  expect(repeated.map((r) => r.status)).toEqual(Array(8).fill(200));
+  const refreshed = await request(jwtA, '/v1/announcements', 'GET', firstTag);
+  expect(refreshed.status).toBe(200);
+  expect((await readPage(refreshed)).items[0]).toMatchObject({ announcement_id: notice, read: true });
+  expect((await readPage(await request(jwtB))).items[0]).toMatchObject({ announcement_id: notice, read: false });
+  expect(await h.admin`SELECT user_id FROM game.announcement_reads WHERE announcement_id = ${notice}`).toEqual([
+    { user_id: a },
+  ]);
+  const { requestDeletion } = await import('../src/services/profiles');
+  await h.api.begin((tx) => requestDeletion(tx, a, h.clock.now()));
+  expect(await h.admin`SELECT user_id FROM game.announcement_reads WHERE announcement_id = ${notice}`).toEqual([]);
+  expect((await request(jwtA, path, 'PUT')).status).toBe(401);
+
+  let lateWrite: Promise<Response> | undefined;
+  await h.api.begin(async (tx) => {
+    await requestDeletion(tx, b, h.clock.now());
+    lateWrite = Promise.resolve(request(jwtB, path, 'PUT'));
+    for (let i = 0; i < 100; i++) {
+      const [waiting] = await h.admin`
+        SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND query LIKE '%SELECT deleted_at FROM game.profiles%FOR UPDATE%'`;
+      if (waiting) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('announcement writer did not reach the profile lock');
+  });
+  expect((await lateWrite)?.status).toBe(401);
+  expect(await h.admin`SELECT user_id FROM game.announcement_reads WHERE announcement_id = ${notice}`).toEqual([]);
+  const jwtC = await token(h, uid());
+
+  await expect(
+    h.admin.begin(async (tx) => {
+      await tx`SET LOCAL ROLE authenticated`;
+      return tx`SELECT * FROM game.announcement_reads`;
+    }),
+  ).rejects.toMatchObject({ code: '42501' });
+  await h.admin`ALTER TABLE game.announcement_reads RENAME TO announcement_reads_test_absent`;
+  try {
+    expect((await readPage(await request(jwtC))).items[0]).toMatchObject({ read: null });
+    expect((await request(jwtC, path, 'PUT')).status).toBe(503);
+  } finally {
+    await h.admin`ALTER TABLE game.announcement_reads_test_absent RENAME TO announcement_reads`;
+  }
+});

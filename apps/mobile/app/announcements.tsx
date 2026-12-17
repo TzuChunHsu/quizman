@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Body, Button, Screen } from '../src/components/ui';
@@ -6,6 +6,7 @@ import {
   ApiError,
   errorText,
   fetchAnnouncementsPage,
+  markAnnouncementRead,
   type AnnouncementCursor,
   type AnnouncementPage,
 } from '../src/lib/api';
@@ -30,6 +31,21 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
       fetchAnnouncementsPage(cursor, client.getQueryData<ConditionalValue<AnnouncementPage>>(key), signal),
     select: (representation) => representation.data,
   });
+  const markRead = useMutation({
+    mutationFn: ({ releaseId, id }: { releaseId: string; id: string }) => markAnnouncementRead(releaseId, id),
+    onSuccess: (_data, { releaseId, id }) => {
+      client.setQueriesData<ConditionalValue<AnnouncementPage>>({ queryKey: ['announcements', accountId] }, (old) =>
+        old?.data.releaseId === releaseId && old.data.items.some((item) => item.announcement_id === id)
+          ? {
+              data: {
+                ...old.data,
+                items: old.data.items.map((item) => (item.announcement_id === id ? { ...item, read: true } : item)),
+              },
+            }
+          : old,
+      );
+    },
+  });
   const selected = page.data?.items.find((item) => item.announcement_id === selectedId);
   const restart = () => {
     setSelectedId(null);
@@ -52,6 +68,13 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
         <>
           <SectionTitle>{selected.title}</SectionTitle>
           <Body>{selected.body}</Body>
+          {selected.read === false && markRead.isError && markRead.variables?.id === selectedId && page.data && (
+            <Button
+              label="重試標記已讀"
+              kind="quiet"
+              onPress={() => markRead.mutate({ releaseId: page.data!.releaseId, id: selected.announcement_id })}
+            />
+          )}
           <Button label="返回公告列表" kind="secondary" onPress={() => setSelectedId(null)} />
         </>
       ) : (
@@ -60,9 +83,13 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
             page.data.items.map((item) => (
               <Button
                 key={item.announcement_id}
-                label={item.title}
+                label={item.read === false ? `未讀・${item.title}` : item.title}
                 kind="secondary"
-                onPress={() => setSelectedId(item.announcement_id)}
+                onPress={() => {
+                  setSelectedId(item.announcement_id);
+                  if (item.read === false)
+                    markRead.mutate({ releaseId: page.data!.releaseId, id: item.announcement_id });
+                }}
               />
             ))
           ) : (

@@ -187,7 +187,7 @@ export interface AnnouncementCursor {
 
 export interface AnnouncementPage {
   releaseId: string;
-  items: { announcement_id: string; title: string; body: string }[];
+  items: { announcement_id: string; title: string; body: string; read?: boolean | null }[];
   nextCursor: AnnouncementCursor | null;
 }
 
@@ -199,6 +199,13 @@ export function fetchAnnouncementsPage(
 ): Promise<ConditionalValue<AnnouncementPage>> {
   const suffix = cursor ? new URLSearchParams({ releaseId: cursor.releaseId, after: cursor.after }).toString() : '';
   return fetchConditionalRepresentation(suffix ? `/v1/announcements?${suffix}` : '/v1/announcements', previous, signal);
+}
+
+export function markAnnouncementRead(releaseId: string, announcementId: string) {
+  return api<{ read: true }>(
+    `/v1/announcements/${encodeURIComponent(releaseId)}/${encodeURIComponent(announcementId)}/read`,
+    { method: 'PUT', replaySafe: true },
+  );
 }
 
 function fetchConditionalRepresentation<T>(

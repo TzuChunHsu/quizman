@@ -64,7 +64,7 @@ import * as mail from '../services/mail';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
-import { liveOpsAvailable } from '../services/schema-caps';
+import { announcementReadsAvailable, liveOpsAvailable } from '../services/schema-caps';
 import * as club from '../services/club';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -732,7 +732,11 @@ export function playerRoutes() {
       throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
     // Resolve the anchor and page with one SQL round trip, retaining PostgreSQL's timestamp precision. A left
     // join distinguishes a valid exhausted cursor (one null row) from an unknown or not-yet-visible cursor.
-    const rows = await d.sql<({ announcement_id: string; title: string; body: string } | { announcement_id: null })[]>`
+    const readAvailable = await announcementReadsAvailable(d.sql);
+    const userId = c.get('user').userId;
+    const rows = await d.sql<
+      ({ announcement_id: string; title: string; body: string; read: boolean | null } | { announcement_id: null })[]
+    >`
       WITH anchor AS (
         ${
           input.after
@@ -742,7 +746,16 @@ export function playerRoutes() {
             : d.sql`SELECT NULL::timestamptz AS starts_at`
         }
       )
-      SELECT notice.announcement_id, notice.title, notice.body FROM anchor
+      SELECT notice.announcement_id, notice.title, notice.body,
+             ${
+               readAvailable
+                 ? d.sql`EXISTS (
+                   SELECT 1 FROM game.announcement_reads
+                   WHERE user_id = ${userId} AND release_id = ${releaseId} AND announcement_id = notice.announcement_id
+                 )`
+                 : d.sql`NULL::boolean`
+             } AS read
+      FROM anchor
       LEFT JOIN LATERAL (
         SELECT announcement_id, title, body, starts_at FROM content.release_announcements
         WHERE release_id = ${releaseId}
@@ -771,6 +784,40 @@ export function playerRoutes() {
     const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
     return ok(c, data, 200, headers);
+  });
+
+  r.put('/announcements/:releaseId/:announcementId/read', async (c) => {
+    const releaseId = c.req.param('releaseId');
+    const notice = uuid.safeParse(c.req.param('announcementId'));
+    if (!/^[A-Za-z0-9._-]{3,64}$/.test(releaseId) || !notice.success)
+      throw new ApiError('VALIDATION_FAILED', 'invalid announcement identity');
+    const d = c.get('deps');
+    const userId = c.get('user').userId;
+    if (!(await announcementReadsAvailable(d.sql)))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'announcement read state is unavailable');
+    await d.sql.begin(async (tx) => {
+      const [profile] = await tx<{ deleted_at: Date | null }[]>`
+        SELECT deleted_at FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
+      if (!profile || profile.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+      const now = new Date(d.now());
+      const [result] = await tx<{ active: boolean; visible: boolean }[]>`
+        WITH active AS (
+          SELECT release_id FROM content.active_release WHERE id = 1 AND release_id = ${releaseId}
+        ), visible AS (
+          SELECT n.release_id, n.announcement_id FROM content.release_announcements n
+          JOIN active USING (release_id)
+          WHERE n.announcement_id = ${notice.data} AND (n.starts_at IS NULL OR n.starts_at <= ${now})
+            AND (n.ends_at IS NULL OR n.ends_at > ${now})
+        ), recorded AS (
+          INSERT INTO game.announcement_reads (user_id, release_id, announcement_id)
+          SELECT ${userId}, release_id, announcement_id FROM visible
+          ON CONFLICT DO NOTHING
+        )
+        SELECT EXISTS (SELECT 1 FROM active) AS active, EXISTS (SELECT 1 FROM visible) AS visible`;
+      if (!result?.active) throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
+      if (!result.visible) throw new ApiError('NOT_FOUND', 'announcement unavailable');
+    });
+    return ok(c, { read: true }, 200, { 'Cache-Control': 'private, no-store' });
   });
 
   // ---------------------------------------------------------------- rooms & ranked queue
