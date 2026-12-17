@@ -55,7 +55,7 @@ Summary: 304 keys in 25 groups; 292 statically read; 12 not read (known gaps). S
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
-| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: ranked-scoring.ts, classic.ts, admin.ts, content.ts +7 | READ |
+| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: ranked-scoring.ts, classic.ts, admin.ts, content.ts +8 | READ |
 | `classic.checkpoint.noDamageBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboTarget` | `5` | integer 2…50 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |

@@ -24,6 +24,11 @@ export function createReviewClient(api) {
       const filters = STATUSES.includes(status) ? { status } : {};
       return (await post(BASE + '/list', { ...filters, limit: 50 })).candidates;
     },
+    /** Reviewed answers and their state against the live bank, as a private hand-off for the next bank version. */
+    async exportReviewed(categoryId) {
+      const id = String(categoryId ?? '').trim();
+      return post(BASE + '/export', id ? { categoryId: id } : {});
+    },
     async review(candidate, action) {
       if (!DECISIONS.includes(action.status)) throw new Error('Select a moderation decision.');
       const canonicalAnswerId = String(action.canonicalAnswerId ?? '').trim();
@@ -35,4 +40,22 @@ export function createReviewClient(api) {
       return (await post(BASE + '/' + encodeURIComponent(candidate.candidateId) + '/review', body)).candidate;
     },
   };
+}
+
+/** Counts by state and the JSON file text the offline bank builder reads (tools/question-bank merge-candidates). */
+export function exportSummary(data, generatedAt = new Date().toISOString()) {
+  const counts = { IN_CURRENT_BANK: 0, PENDING_NEXT_VERSION: 0, CONFLICT: 0, NO_CURRENT_BANK: 0 };
+  for (const row of data.candidates) counts[row.state] = (counts[row.state] ?? 0) + 1;
+  const file = JSON.stringify(
+    {
+      format: 'quizman-cs-reviewed-candidates',
+      version: 1,
+      generatedAt,
+      currentVersions: data.currentVersions,
+      candidates: data.candidates,
+    },
+    null,
+    2,
+  );
+  return { counts, file };
 }

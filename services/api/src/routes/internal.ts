@@ -28,8 +28,13 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
-import { pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
-import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../services/cs-candidates';
+import { currentCategoryBank, pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
+import {
+  exportReviewedCandidatesPg,
+  ingestCandidateBatchPg,
+  listCandidatesForReviewPg,
+  reviewCandidatePg,
+} from '../services/cs-candidates';
 import { activityAvailable, liveOpsAvailable } from '../services/schema-caps';
 import { activitySeries } from '../services/activity';
 import { loadActiveConfig } from '../services/config-provider';
@@ -711,6 +716,30 @@ export function internalRoutes() {
     return ok(c, {
       candidates: await listCandidatesForReviewPg(d.sql, filters),
     });
+  });
+
+  // Read-only hand-off for the next private bank version: what the Owner approved and whether new rooms have it yet.
+  r.post('/admin/survival/candidates/export', async (c) => {
+    const d = c.get('deps');
+    const q = await body(
+      c,
+      z.strictObject({
+        staffId: uuid,
+        categoryId: z.string().min(1).max(64).optional(),
+        limit: z.number().int().min(1).max(1000).optional(),
+      }),
+    );
+    const { staffId, ...filters } = q;
+    const role = await requireSurvivalReviewer(d.sql, staffId);
+    const result = await exportReviewedCandidatesPg(d.sql, (id) => currentCategoryBank(d.categoryBanks, id), filters);
+    const detail = {
+      categoryId: filters.categoryId ?? null,
+      count: result.candidates.length,
+      pending: result.candidates.filter((x) => x.state === 'PENDING_NEXT_VERSION').length,
+    };
+    await d.sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+      VALUES (${staffId}, ${role}, 'survival.candidate_export', ${filters.categoryId ?? 'all'}, ${d.sql.json(detail)}, ${c.get('requestId')})`;
+    return ok(c, result);
   });
 
   r.post('/admin/survival/candidates/:candidateId/review', async (c) => {

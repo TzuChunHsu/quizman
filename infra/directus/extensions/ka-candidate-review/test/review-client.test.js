@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createReviewClient } from '../src/review-client.js';
+import { createReviewClient, exportSummary } from '../src/review-client.js';
 
 const candidate = {
   candidateId: '00000000-0000-4000-8000-000000000001',
@@ -42,4 +42,38 @@ test('requires a merge target and does not repeat an unconfirmed decision', asyn
   assert.equal(calls, 0);
   await assert.rejects(client.review(candidate, { status: 'REJECTED' }), /refresh/i);
   assert.equal(calls, 1);
+});
+
+test('export posts only the optional category and summarizes states into a private hand-off file', async () => {
+  const calls = [];
+  const api = {
+    post: async (path, body) => {
+      calls.push([path, body]);
+      return {
+        data: {
+          data: {
+            currentVersions: { fruits: 3 },
+            candidates: [
+              { candidateId: 'a', state: 'PENDING_NEXT_VERSION' },
+              { candidateId: 'b', state: 'CONFLICT' },
+              { candidateId: 'c', state: 'PENDING_NEXT_VERSION' },
+            ],
+          },
+        },
+      };
+    },
+  };
+  const client = createReviewClient(api);
+  const data = await client.exportReviewed(' fruits ');
+  await client.exportReviewed('');
+  assert.deepEqual(calls, [
+    ['/quizman/moderation/candidates/export', { categoryId: 'fruits' }],
+    ['/quizman/moderation/candidates/export', {}],
+  ]);
+  const { counts, file } = exportSummary(data, '2026-12-17T00:00:00.000Z');
+  assert.deepEqual(counts, { IN_CURRENT_BANK: 0, PENDING_NEXT_VERSION: 2, CONFLICT: 1, NO_CURRENT_BANK: 0 });
+  const parsed = JSON.parse(file);
+  assert.equal(parsed.format, 'quizman-cs-reviewed-candidates');
+  assert.equal(parsed.candidates.length, 3);
+  assert.deepEqual(parsed.currentVersions, { fruits: 3 });
 });

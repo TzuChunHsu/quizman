@@ -1,6 +1,6 @@
 import { defineModule, useApi } from '@directus/extensions-sdk';
 import { h, onMounted, ref, resolveComponent } from 'vue';
-import { createReviewClient } from './review-client.js';
+import { createReviewClient, exportSummary } from './review-client.js';
 
 const statuses = ['NEEDS_REVIEW', 'PENDING', 'APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED', ''];
 const decisions = ['APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED'];
@@ -67,6 +67,33 @@ const ReviewPage = {
         busy.value = false;
       }
     }
+    const exportCategory = ref('');
+    async function download() {
+      if (busy.value) return;
+      busy.value = true;
+      message.value = '';
+      error.value = '';
+      try {
+        const { counts, file } = exportSummary(await client.exportReviewed(exportCategory.value));
+        const url = URL.createObjectURL(new Blob([file], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'reviewed-candidates-' + new Date().toISOString().slice(0, 10) + '.json';
+        link.click();
+        URL.revokeObjectURL(url);
+        message.value =
+          counts.PENDING_NEXT_VERSION +
+          ' approved answers wait for the next bank version, ' +
+          counts.CONFLICT +
+          ' need another look, ' +
+          counts.IN_CURRENT_BANK +
+          ' are already live. Keep the file private; nothing was published.';
+      } catch (e) {
+        error.value = e.message;
+      } finally {
+        busy.value = false;
+      }
+    }
     onMounted(refresh);
     return () =>
       h(
@@ -98,6 +125,26 @@ const ReviewPage = {
                 { type: 'button', style: control, disabled: busy.value, onClick: refresh },
                 'Refresh candidates',
               ),
+              h('fieldset', { style: { margin: '12px 0', padding: '8px' } }, [
+                h('legend', 'Next bank version'),
+                h('label', [
+                  'Category ID (optional) ',
+                  h('input', {
+                    style: control,
+                    maxlength: 64,
+                    disabled: busy.value,
+                    value: exportCategory.value,
+                    onInput: (e) => {
+                      exportCategory.value = e.target.value;
+                    },
+                  }),
+                ]),
+                h(
+                  'button',
+                  { type: 'button', style: control, disabled: busy.value, onClick: download },
+                  'Download approved answers',
+                ),
+              ]),
               ...(error.value ? [h('p', { role: 'alert' }, error.value)] : []),
               ...(message.value ? [h('p', { role: 'status' }, message.value)] : []),
               ...(!busy.value && !error.value && !candidates.value.length

@@ -43,4 +43,9 @@ export default tseslint.config(
     files: ['services/cms/container/**/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
+  {
+    // Directus Data Studio app modules run in the staff browser
+    files: ['infra/directus/extensions/ka-candidate-review/src/**/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
 );

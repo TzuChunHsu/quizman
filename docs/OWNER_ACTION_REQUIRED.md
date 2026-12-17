@@ -17,6 +17,8 @@ The V5 foundations are on GitHub `main`; draft PR #52 contains additional V5 and
 
 - Follow [Private Category Banks](PRIVATE_CATEGORY_BANKS.md) to export reviewed banks and configure the dedicated private API binding and manifest digest in staging. Do not point that binding at the public/signed media bucket.
 - Verify the existing Worker bindings and the category listing, pinning and old-version candidate replay in staging before enabling the associated flags.
+- To publish approved community answers: download the hand-off in Directus, run `merge-candidates`, read its report, export with the prior manifest, upload only the new objects, then switch the digest. The code never uploads or switches anything by itself.
+- The Category Survival Moderation app module is not yet packaged into the hosted CMS (the §7 packaging rehearsal is open); until it is, run the export from a local rehearsal Directus or call the signed route from an Owner session.
 
 ## 4. Physical Device & Store Verification
 

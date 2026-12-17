@@ -6,6 +6,8 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const DECISIONS = ['APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED'];
 const STATUSES = ['PENDING', 'NEEDS_REVIEW', ...DECISIONS];
 const LIST_KEYS = ['status', 'categoryId', 'limit'];
+const EXPORT_KEYS = ['categoryId'];
+const BANK_STATES = ['IN_CURRENT_BANK', 'PENDING_NEXT_VERSION', 'CONFLICT', 'NO_CURRENT_BANK'];
 const REVISION = /^(?:PENDING|NEEDS_REVIEW|APPROVED|REJECTED|MERGED|ARCHIVED):[0-9]{1,20}$/;
 const REVIEW_KEYS = ['status', 'expectedRevision', 'reviewReason', 'canonicalAnswerId', 'sourceReference'];
 const own = (data, allowed) =>
@@ -44,6 +46,37 @@ function sanitizedCandidate(row) {
   };
 }
 
+function sanitizedExport(row) {
+  if (
+    !row ||
+    !uuid(row.candidateId) ||
+    !['APPROVED', 'MERGED'].includes(row.status) ||
+    !BANK_STATES.includes(row.state)
+  )
+    throw new Error('Invalid export response');
+  const text = (value, bound) => (typeof value === 'string' ? value.slice(0, bound) : null);
+  const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+  return {
+    candidateId: row.candidateId,
+    categoryId: text(row.categoryId, 64),
+    status: row.status,
+    displayAnswer: text(row.displayAnswer, 512),
+    canonicalAnswerId: text(row.canonicalAnswerId, 128),
+    reviewedAt: text(row.reviewedAt, 40),
+    distinctMatchCount: count(row.distinctMatchCount),
+    distinctAccountCount: count(row.distinctAccountCount),
+    state: row.state,
+    detail: text(row.detail, 200),
+  };
+}
+
+function sanitizedVersions(versions) {
+  const out = {};
+  for (const [id, version] of Object.entries(versions ?? {}).slice(0, 200))
+    if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) out[id] = Number.isSafeInteger(version) && version > 0 ? version : null;
+  return out;
+}
+
 function error(res, status, code, message) {
   return res.status(status).json({ errors: [{ message, extensions: { code } }] });
 }
@@ -75,6 +108,10 @@ export function mountCandidateModeration(app, { readStaff, env, request = fetch,
       )
         return error(res, 400, 'INVALID_INPUT', 'Invalid candidate filters.');
       path = `${API}/list`;
+    } else if (operation === 'export') {
+      if (!own(input, EXPORT_KEYS) || !optionalText(input.categoryId, 1, 64))
+        return error(res, 400, 'INVALID_INPUT', 'Invalid export filters.');
+      path = `${API}/export`;
     } else {
       if (
         !uuid(req.params.candidateId) ||
@@ -130,7 +167,13 @@ export function mountCandidateModeration(app, { readStaff, env, request = fetch,
           ? {
               candidates: data.candidates.slice(0, input.limit ?? 50).map(sanitizedCandidate),
             }
-          : { candidate: sanitizedCandidate(data.candidate) };
+          : operation === 'export'
+            ? {
+                // Reviewer identities stay in the Game DB audit trail; the hand-off file carries none.
+                candidates: data.candidates.slice(0, 1000).map(sanitizedExport),
+                currentVersions: sanitizedVersions(data.currentVersions),
+              }
+            : { candidate: sanitizedCandidate(data.candidate) };
       return res.json({ data: result });
     } catch {
       // Do not return upstream internals, customer data or secrets. A failed acknowledgement must not be retried here.
@@ -143,5 +186,6 @@ export function mountCandidateModeration(app, { readStaff, env, request = fetch,
     }
   }
   app.post(`${CMS}/list`, (req, res) => send(req, res, 'list'));
+  app.post(`${CMS}/export`, (req, res) => send(req, res, 'export'));
   app.post(`${CMS}/:candidateId/review`, (req, res) => send(req, res, 'review'));
 }

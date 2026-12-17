@@ -90,6 +90,15 @@ const ApprovalZ = z.strictObject({
   current: z.boolean(),
 });
 
+/** The bank new rooms start with for one category: the private source when configured, else the bundle. */
+export async function currentCategoryBank(
+  source: CategoryBankSource | undefined,
+  categoryId: string,
+): Promise<CategoryBank | undefined> {
+  if (source) return (await source.current(categoryId))[0];
+  return PUBLISHED_CATEGORY_BANKS.find((b) => b.id === categoryId && b.publishStatus === 'PUBLISHED' && b.enabled);
+}
+
 export interface CategoryBankSource {
   current(categoryId?: string): Promise<readonly CategoryBank[]>;
   exact(categoryId: string, version: number): Promise<CategoryBank | null>;

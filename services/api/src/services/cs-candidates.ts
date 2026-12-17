@@ -509,3 +509,103 @@ export async function loadPrivateCategoryBankFromR2(
   }
   return bank;
 }
+
+/** Where a reviewed candidate stands against the bank that new rooms currently start with. */
+export type CandidateBankState =
+  /** The bank already accepts the answer (for MERGED: as the reviewed canonical answer). */
+  | 'IN_CURRENT_BANK'
+  /** Approved and still waiting for the next private bank version. */
+  | 'PENDING_NEXT_VERSION'
+  /** The current bank accepts it as a different answer, rejects it, or lacks the MERGED target: a reviewer must look. */
+  | 'CONFLICT'
+  /** No current bank exists for the category. */
+  | 'NO_CURRENT_BANK';
+
+export interface ReviewedCandidateExport {
+  candidateId: string;
+  categoryId: string;
+  status: 'APPROVED' | 'MERGED';
+  displayAnswer: string;
+  canonicalAnswerId: string | null;
+  reviewedAt: string | null;
+  distinctMatchCount: number;
+  distinctAccountCount: number;
+  state: CandidateBankState;
+  detail: string | null;
+}
+
+export function candidateBankState(
+  bank: CategoryBank | undefined,
+  candidate: { status: 'APPROVED' | 'MERGED'; displayAnswer: string; canonicalAnswerId: string | null },
+): { state: CandidateBankState; detail: string | null } {
+  if (!bank) return { state: 'NO_CURRENT_BANK', detail: null };
+  const index = buildCategoryIndex(bank);
+  const key = categoryKey(candidate.displayAnswer, bank.profile);
+  const hit = index.accepted.get(key);
+  if (candidate.status === 'MERGED') {
+    if (!candidate.canonicalAnswerId || !bank.answers.some((a) => a.id === candidate.canonicalAnswerId))
+      return { state: 'CONFLICT', detail: 'merge target is not in the current bank' };
+    if (hit?.answerId === candidate.canonicalAnswerId) return { state: 'IN_CURRENT_BANK', detail: null };
+  } else if (hit) {
+    return { state: 'IN_CURRENT_BANK', detail: hit.answerId };
+  }
+  if (hit) return { state: 'CONFLICT', detail: `accepted as ${hit.answerId}` };
+  const rejected = index.rejected.get(key);
+  if (rejected) return { state: 'CONFLICT', detail: `listed as ${rejected.toLowerCase()}` };
+  return { state: 'PENDING_NEXT_VERSION', detail: null };
+}
+
+/**
+ * Reviewed (APPROVED or MERGED) candidates with their state against the current banks. Read-only: building and
+ * publishing the next private bank version stays a human, offline step (tools/question-bank merge-candidates).
+ */
+export async function exportReviewedCandidatesPg(
+  sql: AnySql,
+  currentBanks: (categoryId: string) => Promise<CategoryBank | undefined>,
+  opts: { categoryId?: string; limit?: number } = {},
+): Promise<{ candidates: ReviewedCandidateExport[]; currentVersions: Record<string, number | null> }> {
+  const limit = Math.min(Math.max(opts.limit ?? 500, 1), 1000);
+  const rows = await sql<
+    {
+      candidate_id: string;
+      category_id: string;
+      status: 'APPROVED' | 'MERGED';
+      display_answer: string;
+      canonical_answer_id: string | null;
+      reviewed_at: Date | null;
+      distinct_match_count: number;
+      distinct_account_count: number;
+    }[]
+  >`
+    SELECT candidate_id, category_id, status, display_answer, canonical_answer_id, reviewed_at,
+           distinct_match_count, distinct_account_count
+    FROM game.cs_candidate_answers
+    WHERE status IN ('APPROVED', 'MERGED')
+      AND (${opts.categoryId ?? null}::text IS NULL OR category_id = ${opts.categoryId ?? null})
+    ORDER BY category_id, reviewed_at NULLS LAST, candidate_id
+    LIMIT ${limit}
+  `;
+  const banks = new Map<string, CategoryBank | undefined>();
+  for (const id of new Set(rows.map((r) => r.category_id))) banks.set(id, await currentBanks(id));
+  const currentVersions: Record<string, number | null> = {};
+  for (const [id, bank] of banks) currentVersions[id] = bank?.version ?? null;
+  return {
+    currentVersions,
+    candidates: rows.map((r) => {
+      const base = {
+        status: r.status,
+        displayAnswer: r.display_answer,
+        canonicalAnswerId: r.canonical_answer_id,
+      };
+      return {
+        candidateId: r.candidate_id,
+        categoryId: r.category_id,
+        ...base,
+        reviewedAt: r.reviewed_at ? r.reviewed_at.toISOString() : null,
+        distinctMatchCount: r.distinct_match_count,
+        distinctAccountCount: r.distinct_account_count,
+        ...candidateBankState(banks.get(r.category_id), base),
+      };
+    }),
+  };
+}

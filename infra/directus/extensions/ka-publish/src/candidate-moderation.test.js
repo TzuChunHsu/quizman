@@ -42,7 +42,9 @@ function mount(upstream, staff = { status: 'active', ka_staff_id: STAFF }) {
       },
       json: (json) => (state.json = json),
     };
-    const handler = routes.get(which === 'list' ? `${BASE}/list` : `${BASE}/:candidateId/review`);
+    const handler = routes.get(
+      which === 'list' ? `${BASE}/list` : which === 'export' ? `${BASE}/export` : `${BASE}/:candidateId/review`,
+    );
     await handler(
       {
         accountability: options.anonymous ? null : { user: USER },
@@ -80,7 +82,8 @@ test('anonymous, unlinked, inactive, cross-origin and forged actor requests neve
     403,
   );
   assert.equal((await mount(() => assert.fail(), null).send('list', {})).status, 403);
-  assert.equal(h.routes.size, 2);
+  assert.equal((await mount(() => assert.fail(), null).send('export', {})).status, 403);
+  assert.equal(h.routes.size, 3);
 });
 
 test('server binds actor in signed POST for both routes, filters response and never retries a decision', async () => {
@@ -125,4 +128,59 @@ test('server binds actor in signed POST for both routes, filters response and ne
   assert.match(h.calls[1][0], /\/review$/);
   const denied = await mount(() => new Response(null, { status: 403 })).send('list', {});
   assert.equal(denied.status, 403);
+});
+
+test('export hands off reviewed answers without reviewer identities and rejects malformed rows', async () => {
+  const upstreamRows = [
+    {
+      candidateId: CANDIDATE,
+      categoryId: 'fruits',
+      status: 'APPROVED',
+      displayAnswer: '芭樂',
+      canonicalAnswerId: null,
+      reviewedBy: STAFF,
+      reviewedAt: '2026-12-17T00:00:00.000Z',
+      distinctMatchCount: 6,
+      distinctAccountCount: 12,
+      state: 'PENDING_NEXT_VERSION',
+      detail: null,
+    },
+  ];
+  const ok = mount(
+    async () =>
+      new Response(
+        JSON.stringify({ data: { candidates: upstreamRows, currentVersions: { fruits: 3, 'Bad Id': 2 } } }),
+        {
+          status: 200,
+        },
+      ),
+  );
+  const res = await ok.send('export', { categoryId: 'fruits' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.json.data.currentVersions, { fruits: 3 });
+  assert.equal(res.json.data.candidates.length, 1);
+  assert.equal('reviewedBy' in res.json.data.candidates[0], false);
+  assert.equal(res.json.data.candidates[0].state, 'PENDING_NEXT_VERSION');
+  const [url, init] = ok.calls[0];
+  assert.equal(url, 'https://api.example.test/internal/admin/survival/candidates/export');
+  assert.deepEqual(JSON.parse(init.body), { categoryId: 'fruits', staffId: STAFF });
+  assert.equal(
+    init.headers['X-KA-Signature'],
+    signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'POST', '/internal/admin/survival/candidates/export', init.body, 1234),
+  );
+
+  assert.equal((await ok.send('export', { categoryId: 'fruits', status: 'APPROVED' })).status, 400);
+  assert.equal((await ok.send('export', { categoryId: '' })).status, 400);
+
+  const bad = mount(
+    async () =>
+      new Response(
+        JSON.stringify({ data: { candidates: [{ ...upstreamRows[0], state: 'PUBLISHED' }], currentVersions: {} } }),
+        { status: 200 },
+      ),
+  );
+  assert.equal((await bad.send('export', {})).status, 503);
+
+  const notOwner = mount(async () => new Response('{}', { status: 403 }));
+  assert.equal((await notOwner.send('export', {})).status, 403);
 });

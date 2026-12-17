@@ -1,12 +1,16 @@
 # Category Survival moderation bridge
 
-The Directus hook exposes two authenticated JSON POST routes on the CMS origin:
+The Directus hook exposes three authenticated JSON POST routes on the CMS origin:
 
 - `/quizman/moderation/candidates/list`: accepts an optional `status`, `categoryId` and `limit` (1–200, default 50).
   Each result includes its opaque `revision`.
 - `/quizman/moderation/candidates/:candidateId/review`: accepts `status` (`APPROVED`, `REJECTED`, `MERGED`,
   `ARCHIVED`), the displayed revision as `expectedRevision`, and optional `reviewReason`,
   `canonicalAnswerId` and `sourceReference`. `MERGED` requires `canonicalAnswerId`.
+- `/quizman/moderation/candidates/export`: accepts an optional `categoryId`. Returns APPROVED and MERGED
+  candidates with their state against the current bank, for the next private bank version
+  ([steps](PRIVATE_CATEGORY_BANKS.md)). It is read-only, Owner-only, audited as `survival.candidate_export`, and
+  never returns reviewer identities.
 
 The CMS resolves the authenticated active user's existing staff link. The Game API checks that the linked
 staff record is an active Owner, locks the candidate, compares the revision, and writes the decision and its
