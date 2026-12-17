@@ -10,9 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request makes the older run obsolete, so it is cancelled. Every push to main runs to
+# completion, because each main commit is a deploy candidate and needs its own verdict.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:

@@ -1,7 +1,11 @@
 name: Mobile native builds
 
+# Native builds are the most expensive jobs (a macOS runner for about 40 minutes). They run for every ready pull request
+# that touches the mobile app, and again when a draft is marked ready, so nothing reaches main without them. Draft
+# pull requests skip them; the cheaper mobile type check and unit tests in ci.yml still run on every push.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-native.yml'
@@ -16,6 +20,7 @@ concurrency:
 
 jobs:
   android:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
@@ -32,6 +37,16 @@ jobs:
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npx -y npm@11 ci --no-audit --no-fund
       - run: npm exec -- expo prebuild --platform android --no-install
+      # Downloaded Gradle distributions and dependency jars only. Build outputs are never restored, so every run still
+      # compiles the app from source.
+      - name: Restore the Gradle download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/android/**/*.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Build an Android debug APK using the runner JDK
         id: android_apk
         working-directory: apps/mobile
@@ -53,6 +68,7 @@ jobs:
         run: node scripts/probe-android-repositories.mjs
 
   ios:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft }}
     runs-on: macos-26
     # Run #20 spent 37m35s after runner assignment; leave headroom for a normal full build.
     timeout-minutes: 50
@@ -70,6 +86,13 @@ jobs:
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npx -y npm@11 ci --no-audit --no-fund
       - run: npm exec -- expo prebuild --platform ios --no-install
+      # Downloaded pod sources only. Pods are still installed and compiled on every run.
+      - name: Restore the CocoaPods download cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/ios/Podfile.lock') }}
+          restore-keys: pods-${{ runner.os }}-
       - run: pod install --project-directory=ios
       - name: Build an unsigned iOS Simulator app
         run: |

@@ -69,3 +69,18 @@ Deployments).
 
 Once `RELEASE_STAGE` is `public`, a push only uploads a version (nothing serves), so there is nothing to smoke or roll
 back; the Owner deploys a version in the dashboard (docs/PRODUCTION_PROMOTION.md).
+
+## CI cost controls
+
+These controls cut repeated work without removing any check. Every check still runs before a change reaches main.
+
+| Control                                                        | Where               | What still runs                                                                                    |
+| -------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| An older run of the same pull request is cancelled             | `ci.yml`            | The newest push runs every job. Pushes to main are never cancelled, so each main commit is judged. |
+| Native builds skip draft pull requests                         | `mobile-native.yml` | They run on every push once the pull request is ready, and again on `ready_for_review`.            |
+| Native builds run only when the mobile app or workflow changes | `mobile-native.yml` | The mobile type check, Expo dependency check and unit tests in `ci.yml` run on every pull request. |
+| Gradle and CocoaPods download caches                           | `mobile-native.yml` | Only downloads are cached. The app and pods are compiled from source on every run.                 |
+| pnpm and npm download caches                                   | both                | `--frozen-lockfile` and `npm ci` still verify the lockfiles on every run.                          |
+
+Caches are scoped to the branch that saved them, so they help repeated pushes to one pull request. A cache key is the
+lockfile hash, so a dependency change always starts from a fresh download.
