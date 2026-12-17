@@ -1909,6 +1909,26 @@
         "schema": {}
       },
       {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每位玩家附贈的汪鑽 0–500；公告不能附。需要資料庫更新 0053 才能發送"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "budget_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的汪鑽；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
         "field": "reward_items",
         "type": "json",
         "meta": {
@@ -2170,6 +2190,28 @@
           "note": "這個活動最多發出的靈感；用完就停止兌換"
         },
         "schema": {}
+      },
+      {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每次兌換發的汪鑽 0–500。需要資料庫更新 0053"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "budget_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的汪鑽（0–10,000,000）；有汪鑽時至少要夠一次兌換"
+        },
+        "schema": {
+          "default_value": 0
+        }
       },
       {
         "field": "reward_items",
@@ -3290,6 +3332,10 @@
               {
                 "text": "coin_compensation",
                 "value": "coin_compensation"
+              },
+              {
+                "text": "gem_compensation（汪鑽補償）",
+                "value": "gem_compensation"
               },
               {
                 "text": "entry_refund",

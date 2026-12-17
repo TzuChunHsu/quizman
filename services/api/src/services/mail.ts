@@ -3,7 +3,8 @@
  * through the admin action mail_publish (request → approval → execute → audit), and shown to players lazily.
  *
  * Money rules:
- * - Attachments are 柯基幣 (coins) through wallet.credit and 靈感 (play credits) through grantCredits. Never gems.
+ * - Attachments are 柯基幣 (coins) and, from migration 0053 (V8), 汪鑽 (gems) through wallet.credit, and 靈感 (play
+ *   credits) through grantCredits.
  * - One claim per player per campaign: the mail_state row is locked, and both ledgers dedupe on
  *   (MAIL_REWARD, per-player source id), so even a lost response or a second device cannot pay twice.
  * - Credits over the caps wait in economy.pending_entitlements (the same rule as every other credit grant).
@@ -25,7 +26,7 @@ import { newId } from '../lib/ids';
 import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { activeReleaseId, assertGrantableItems, describeItems, grantItems, type ItemGrant } from './reward-grant';
-import { mailTargetingAvailable, v7LiveOpsAvailable } from './schema-caps';
+import { mailTargetingAvailable, v7LiveOpsAvailable, v8OperationsAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const MAIL_SOURCE = 'MAIL_REWARD';
@@ -40,6 +41,8 @@ interface Row {
   body: string;
   coins: number;
   credits: number;
+  /** V8 汪鑽 per player (migration 0053; 0 before it) */
+  gems: number;
   /** V7 cosmetic item ids (migration 0052; [] before it) */
   items: string[];
   starts_at: Date | null;
@@ -63,6 +66,9 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
   if (!v2 && (cohort || d.budgetCoins !== null || d.budgetCredits !== null))
     throw new ApiError('FEATURE_UNAVAILABLE', 'targeted mail and budgets need migration 0050');
   const v7 = await v7LiveOpsAvailable(sql);
+  const v8 = await v8OperationsAvailable(sql);
+  if (!v8 && (d.gems > 0 || d.budgetGems !== null))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'gem attachments need migration 0053');
   if (d.items.length) {
     if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
     const releaseId = await activeReleaseId(sql);
@@ -90,6 +96,7 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
           credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
           starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
           ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
+          ${v8 ? tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}` : tx``}
           ${
             extra
               ? tx`, cohort_joined_from = ${extra.cohort_joined_from}, cohort_joined_to = ${extra.cohort_joined_to},
@@ -115,6 +122,7 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
           created_by: d.editedBy,
           ...extra,
           ...(v7 && { items: tx.json(d.items) }),
+          ...(v8 && { gems: d.gems, budget_gems: d.budgetGems }),
         })}`;
     }
     const ids = [...new Set(d.recipients)];
@@ -147,11 +155,14 @@ interface V2Facts {
   cohort_min_level: number | null;
   budget_coins: number | null;
   budget_credits: number | null;
+  gems: number;
+  budget_gems: number | null;
 }
 const v2Facts = (sql: Sql | TxSql) => sql`
   (to_jsonb(c)->>'cohort_joined_from') AS cohort_joined_from, (to_jsonb(c)->>'cohort_joined_to') AS cohort_joined_to,
   (to_jsonb(c)->>'cohort_min_level')::int AS cohort_min_level, (to_jsonb(c)->>'budget_coins')::bigint AS budget_coins,
-  (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits`;
+  (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits, coalesce((to_jsonb(c)->>'gems')::int, 0) AS gems,
+  (to_jsonb(c)->>'budget_gems')::bigint AS budget_gems`;
 const isoOrNull = (v: string | null) => (v ? new Date(v).toISOString() : null);
 
 /**
@@ -187,6 +198,9 @@ export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promis
   if (c.item_count > 0) facts.items = c.item_count;
   if (c.budget_coins !== null) facts.budgetCoins = Number(c.budget_coins);
   if (c.budget_credits !== null) facts.budgetCredits = Number(c.budget_credits);
+  // V8: gems only appear when attached, so a request without gems looks exactly as before 0053
+  if (c.gems > 0) facts.gems = c.gems;
+  if (c.budget_gems !== null) facts.budgetGems = Number(c.budget_gems);
   if (c.audience === 'COHORT') {
     const from = isoOrNull(c.cohort_joined_from);
     const to = isoOrNull(c.cohort_joined_to);
@@ -204,11 +218,13 @@ export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promis
 export function mailApprovals(p: Record<string, unknown>): number {
   const coins = Number(p.coins ?? 0);
   const credits = Number(p.credits ?? 0);
-  if (coins > MAIL_LIMITS.coins || credits > MAIL_LIMITS.credits)
+  const gems = Number(p.gems ?? 0);
+  if (coins > MAIL_LIMITS.coins || credits > MAIL_LIMITS.credits || gems > MAIL_LIMITS.gems)
     throw new ApiError('VALIDATION_FAILED', 'attachment over the hard limit');
-  const reward = coins > 0 || credits > 0 || Number(p.items ?? 0) > 0;
+  const reward = coins > 0 || credits > 0 || gems > 0 || Number(p.items ?? 0) > 0;
   if (!reward) return 1;
-  if (p.audience === 'USER_LIST' && Number(p.recipients ?? 0) <= 50 && coins <= 500 && credits <= 3) return 1;
+  if (p.audience === 'USER_LIST' && Number(p.recipients ?? 0) <= 50 && coins <= 500 && credits <= 3 && gems <= 30)
+    return 1;
   return 2;
 }
 
@@ -314,13 +330,16 @@ export async function campaignStats(sql: Sql, campaignId: string, now = Date.now
     SELECT c.status, c.revision, c.published_at, c.audience_cutoff, c.coins, c.credits, ${v2Facts(sql)}
     FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
-  const [s] = await sql<{ read: number; claimed: number; archived: number; coins: number; credits: number }[]>`
+  const [s] = await sql<
+    { read: number; claimed: number; archived: number; coins: number; credits: number; gems: number }[]
+  >`
     SELECT count(read_at)::int AS read, count(claimed_at)::int AS claimed, count(archived_at)::int AS archived,
            coalesce(sum((claim_result ->> 'coins')::int), 0)::int AS coins,
+           coalesce(sum((claim_result ->> 'gems')::int), 0)::int AS gems,
            coalesce(sum((claim_result #>> '{credits,toFree}')::int + (claim_result #>> '{credits,toReserve}')::int
                         + (claim_result #>> '{credits,pending}')::int), 0)::int AS credits
     FROM game.mail_state WHERE campaign_id = ${campaignId}::uuid`;
-  const stats = s ?? { read: 0, claimed: 0, archived: 0, coins: 0, credits: 0 };
+  const stats = s ?? { read: 0, claimed: 0, archived: 0, coins: 0, credits: 0, gems: 0 };
   const cutoff = c.audience_cutoff ?? new Date(now);
   const { players } = await eligibleAt(sql, campaignId, cutoff);
   const budget = (cap: number | null, paid: number) =>
@@ -334,19 +353,23 @@ export async function campaignStats(sql: Sql, campaignId: string, now = Date.now
     claimed: stats.claimed,
     archived: stats.archived,
     /** what players actually received, from their own claim records */
-    paid: { coins: stats.coins, credits: stats.credits },
+    paid: { coins: stats.coins, credits: stats.credits, gems: stats.gems },
     /** players the audience reaches at the cutoff (publish time, or now for a draft) */
     eligible: players,
     /** the most the campaign could pay: every eligible player, capped by the budget */
     projected: {
       coins: Math.min(players * c.coins, c.budget_coins === null ? Infinity : Number(c.budget_coins)),
       credits: Math.min(players * c.credits, c.budget_credits === null ? Infinity : Number(c.budget_credits)),
+      gems: Math.min(players * c.gems, c.budget_gems === null ? Infinity : Number(c.budget_gems)),
     },
     claimRate:
-      players > 0 && (c.coins > 0 || c.credits > 0) ? Math.round((stats.claimed / players) * 1000) / 1000 : null,
+      players > 0 && (c.coins > 0 || c.credits > 0 || c.gems > 0)
+        ? Math.round((stats.claimed / players) * 1000) / 1000
+        : null,
     budget: {
       coins: budget(c.budget_coins, stats.coins),
       credits: budget(c.budget_credits, stats.credits),
+      gems: budget(c.budget_gems, stats.gems),
     },
   };
 }
@@ -390,11 +413,13 @@ function visibleMailPage(sql: Sql | TxSql, userId: string, now: number, campaign
 async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
   return sql<Row[]>`
     SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
-           coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items, s.read_at, s.claimed_at, s.claim_result
+           coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items, coalesce((to_jsonb(c)->>'gems')::int, 0) AS gems,
+           s.read_at, s.claimed_at, s.claim_result
     ${visibleMailPage(sql, userId, now, campaignId)}`;
 }
 
-const hasReward = (r: Pick<Row, 'coins' | 'credits' | 'items'>) => r.coins > 0 || r.credits > 0 || r.items.length > 0;
+const hasReward = (r: Pick<Row, 'coins' | 'credits' | 'gems' | 'items'>) =>
+  r.coins > 0 || r.credits > 0 || r.gems > 0 || r.items.length > 0;
 
 function dto(r: Row): MailItemDto {
   return {
@@ -405,6 +430,7 @@ function dto(r: Row): MailItemDto {
     attachments: {
       coins: r.coins,
       credits: r.credits,
+      ...(r.gems > 0 && { gems: r.gems }),
       ...(r.items.length && { items: r.items.map((itemId) => ({ itemId, name: itemId, type: 'unknown' })) }),
     },
     sentAt: (r.starts_at ?? r.published_at).toISOString(),
@@ -438,9 +464,10 @@ export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
   // Match the visible inbox page, but transfer only two aggregate integers for the frequently polled badge.
   const [count] = await sql<{ unread: number; claimable: number }[]>`
     SELECT count(*) FILTER (WHERE read_at IS NULL)::int AS unread,
-           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0 OR jsonb_array_length(items) > 0))::int AS claimable
+           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0 OR gems > 0 OR jsonb_array_length(items) > 0))::int AS claimable
     FROM (
-      SELECT s.read_at, s.claimed_at, c.coins, c.credits, coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items
+      SELECT s.read_at, s.claimed_at, c.coins, c.credits, coalesce((to_jsonb(c)->>'gems')::int, 0) AS gems,
+             coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items
       ${visibleMailPage(sql, p.user_id, now)}
     ) page`;
   return count ?? { unread: 0, claimable: 0 };
@@ -482,6 +509,8 @@ export interface ClaimResult {
   mailId: string;
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
+  /** V8: 汪鑽 granted (absent when the mail had none) */
+  gems?: number;
   /** V7 cosmetics: granted now, already owned (not granted again), or no longer in the catalog */
   items?: ItemGrant;
 }
@@ -498,7 +527,7 @@ export async function claimMail(
   if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
   if (r.expires_at && r.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'this mail has expired');
   await claimCap(tx, campaignId);
-  await spendBudget(tx, campaignId, r.coins, r.credits);
+  await spendBudget(tx, campaignId, r.coins, r.credits, r.gems);
   const src = sourceId(campaignId, p.user_id);
   let coins = 0;
   if (r.coins > 0) {
@@ -509,6 +538,13 @@ export async function claimMail(
       transactionGroup: newId(),
     });
     coins = r.coins;
+  }
+  let gems = 0;
+  if (r.gems > 0) {
+    await ensureWallets(tx, p.user_id);
+    // same per-player source key as the coins, separated by currency in the ledger's unique key
+    await credit(tx, p.user_id, 'gems', r.gems, { sourceType: MAIL_SOURCE, sourceId: src, transactionGroup: newId() });
+    gems = r.gems;
   }
   // guests made before policy C have no credit state yet; creating it is idempotent and grants the start only once
   if (r.credits > 0 && p.is_guest) await ensureCreditState(tx, p.user_id, policyFrom(cfg), now);
@@ -540,7 +576,13 @@ export async function claimMail(
         )
       : { granted: [], duplicates: [], skipped: [...r.items] };
   }
-  const result: ClaimResult = { mailId: campaignId, coins, credits, ...(items && { items }) };
+  const result: ClaimResult = {
+    mailId: campaignId,
+    coins,
+    credits,
+    ...(gems > 0 && { gems }),
+    ...(items && { items }),
+  };
   await tx`UPDATE game.mail_state SET claimed_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)}),
              claim_result = ${tx.json(result as never)}
            WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
@@ -569,21 +611,24 @@ async function claimCap(tx: TxSql, campaignId: string) {
  * concurrent claims queue on it; the claim that would pass the budget is refused before anything is paid, and its
  * transaction (the whole claim) rolls back with the counter. Campaigns without a budget skip this entirely.
  */
-async function spendBudget(tx: TxSql, campaignId: string, coins: number, credits: number) {
-  const [b] = await tx<{ budget_coins: number | null; budget_credits: number | null }[]>`
-    SELECT (to_jsonb(c)->>'budget_coins')::bigint AS budget_coins, (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits
+async function spendBudget(tx: TxSql, campaignId: string, coins: number, credits: number, gems: number) {
+  const [b] = await tx<{ budget_coins: number | null; budget_credits: number | null; budget_gems: number | null }[]>`
+    SELECT (to_jsonb(c)->>'budget_coins')::bigint AS budget_coins, (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits,
+           (to_jsonb(c)->>'budget_gems')::bigint AS budget_gems
     FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
-  if (!b || (b.budget_coins === null && b.budget_credits === null)) return;
+  if (!b || (b.budget_coins === null && b.budget_credits === null && b.budget_gems === null)) return;
   await tx`INSERT INTO game.mail_campaign_spend (campaign_id) VALUES (${campaignId}::uuid) ON CONFLICT DO NOTHING`;
-  const [s] = await tx<{ coins_paid: string; credits_paid: string }[]>`
-    SELECT coins_paid, credits_paid FROM game.mail_campaign_spend WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
+  const [s] = await tx<{ coins_paid: string; credits_paid: string; gems_paid: string | null }[]>`
+    SELECT coins_paid, credits_paid, (to_jsonb(s)->>'gems_paid') AS gems_paid
+    FROM game.mail_campaign_spend s WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
   const over =
     (b.budget_coins !== null && Number(s!.coins_paid) + coins > Number(b.budget_coins)) ||
-    (b.budget_credits !== null && Number(s!.credits_paid) + credits > Number(b.budget_credits));
+    (b.budget_credits !== null && Number(s!.credits_paid) + credits > Number(b.budget_credits)) ||
+    (b.budget_gems !== null && Number(s!.gems_paid ?? 0) + gems > Number(b.budget_gems));
   if (over) throw new ApiError('INVALID_STATE', 'the budget of this mail has been used up');
   await tx`UPDATE game.mail_campaign_spend
            SET coins_paid = coins_paid + ${coins}, credits_paid = credits_paid + ${credits}, claims = claims + 1,
-               updated_at = now()
+               ${b.budget_gems !== null ? tx`gems_paid = gems_paid + ${gems},` : tx``} updated_at = now()
            WHERE campaign_id = ${campaignId}::uuid`;
 }
 
@@ -600,6 +645,7 @@ export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: n
           mailId: res.mailId,
           coins: res.coins,
           credits: res.credits,
+          ...(res.gems && { gems: res.gems }),
           ...(res.items && { items: res.items }),
         });
     } catch (e) {
@@ -613,6 +659,7 @@ export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: n
     totals: {
       coins: claimed.reduce((a, c) => a + c.coins, 0),
       credits: claimed.reduce((a, c) => a + c.credits.toFree + c.credits.toReserve + c.credits.pending, 0),
+      gems: claimed.reduce((a, c) => a + (c.gems ?? 0), 0),
     },
   };
 }
@@ -658,6 +705,7 @@ export async function mailHistory(sql: Sql, p: ProfileRow, cursor: string | null
       claimedAt: r.claimed_at.toISOString(),
       coins: res.coins ?? 0,
       credits: cr.toFree + cr.toReserve + cr.pending,
+      ...(res.gems && { gems: res.gems }),
     };
   });
   const last = page[page.length - 1];

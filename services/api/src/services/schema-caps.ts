@@ -138,3 +138,15 @@ export async function v7LiveOpsAvailable(sql: AnySql): Promise<boolean> {
 }
 /** Candidate evidence columns are part of migration 0052. */
 export const csEvidenceAvailable = v7LiveOpsAvailable;
+
+/**
+ * Migration 0053 applied (V8 operations): gems on reward mail and redemption campaigns, and the stored operating mode.
+ * Before it, gems cannot be attached and the operating mode comes from the deploy variable only.
+ */
+let v8Seen = false;
+export async function v8OperationsAvailable(sql: AnySql): Promise<boolean> {
+  if (v8Seen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.operating_mode') IS NOT NULL AS ok`;
+  v8Seen = !!row?.ok;
+  return v8Seen;
+}

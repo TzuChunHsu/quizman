@@ -173,29 +173,30 @@ export async function clawbackCoins(
   userId: string,
   grant: { sourceType: string; sourceId: string },
   transactionGroup: string,
+  currency: Currency = 'coins',
 ): Promise<{ granted: number; recovered: number }> {
   const [g] = await tx<{ id: number; delta: number }[]>`
     SELECT id, delta FROM economy.ledger
-    WHERE source_type = ${grant.sourceType} AND source_id = ${grant.sourceId} AND user_id = ${userId} AND currency = 'coins'`;
+    WHERE source_type = ${grant.sourceType} AND source_id = ${grant.sourceId} AND user_id = ${userId} AND currency = ${currency}`;
   if (!g || g.delta <= 0) return { granted: 0, recovered: 0 };
   const granted = Number(g.delta);
-  const prior = await existing(tx, userId, 'coins', {
+  const prior = await existing(tx, userId, currency, {
     sourceType: 'CLAWBACK',
     sourceId: grant.sourceId,
     transactionGroup,
   });
   if (prior) return { granted, recovered: -prior.delta };
-  const w = await lockWallet(tx, userId, 'coins');
+  const w = await lockWallet(tx, userId, currency);
   const [{ spent } = { spent: 0 }] = await tx<{ spent: number }[]>`
     SELECT coalesce(sum(-delta), 0)::bigint AS spent FROM economy.ledger
-    WHERE user_id = ${userId} AND currency = 'coins' AND id > ${g.id} AND delta < 0`;
+    WHERE user_id = ${userId} AND currency = ${currency} AND id > ${g.id} AND delta < 0`;
   const take = Math.max(0, Math.min(granted - Number(spent), Number(w.balance)));
   if (take === 0) return { granted, recovered: 0 };
   const newBalance = Number(w.balance) - take;
   await tx`UPDATE economy.wallets SET balance = ${newBalance}, revision = revision + 1, updated_at = now()
-           WHERE user_id = ${userId} AND currency = 'coins'`;
+           WHERE user_id = ${userId} AND currency = ${currency}`;
   await tx`
     INSERT INTO economy.ledger (user_id, currency, delta, balance_after, debt_after, source_type, source_id, transaction_group)
-    VALUES (${userId}, 'coins', ${-take}, ${newBalance}, ${w.debt}, 'CLAWBACK', ${grant.sourceId}, ${transactionGroup})`;
+    VALUES (${userId}, ${currency}, ${-take}, ${newBalance}, ${w.debt}, 'CLAWBACK', ${grant.sourceId}, ${transactionGroup})`;
   return { granted, recovered: take };
 }

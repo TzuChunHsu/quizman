@@ -45,6 +45,11 @@ export function mailDraftBody(m, staffId) {
   if (budgetCredits !== null) body.budgetCredits = budgetCredits;
   const items = rewardItems(m.reward_items);
   if (items.length) body.items = items;
+  // V8 汪鑽 (API migration 0053): only sent when used, so a mail without gems reads exactly as before
+  const gems = Number(m.gems ?? 0);
+  if (gems > 0) body.gems = gems;
+  const budgetGems = intOrNull(m.budget_gems);
+  if (budgetGems !== null) body.budgetGems = budgetGems;
   return body;
 }
 
@@ -65,6 +70,11 @@ export function mailProblems(m) {
   const items = rewardItems(m.reward_items);
   if (items.length > 5) out.push('一封信最多附 5 個造型');
   if (items.length && (m.kind === 'NOTICE' || m.audience === 'NOTICE_ALL')) out.push('公告不能附造型');
+  const gems = Number(m.gems ?? 0);
+  if (!Number.isInteger(gems) || gems < 0 || gems > 500) out.push('汪鑽要是 0–500 的整數');
+  if (gems > 0 && (m.kind === 'NOTICE' || m.audience === 'NOTICE_ALL')) out.push('公告不能附汪鑽');
+  const bg = intOrNull(m.budget_gems);
+  if (bg !== null && (gems === 0 || bg < gems)) out.push('汪鑽總預算至少要夠發給一位玩家，而且信件要有汪鑽');
   const bc = intOrNull(m.budget_coins);
   const bk = intOrNull(m.budget_credits);
   if (bc !== null && (coins === 0 || bc < coins)) out.push('金幣總預算至少要夠發給一位玩家，而且信件要有金幣');
@@ -78,11 +88,15 @@ export function mailReportSummary(stats) {
   const parts = [];
   if (Number.isFinite(stats.eligible)) parts.push(`可收到 ${stats.eligible} 人`);
   if (Number.isFinite(stats.claimed)) parts.push(`已領 ${stats.claimed} 人`);
-  if (stats.paid) parts.push(`已發 ${stats.paid.coins ?? 0} 金幣／${stats.paid.credits ?? 0} 靈感`);
+  if (stats.paid)
+    parts.push(
+      `已發 ${stats.paid.coins ?? 0} 金幣／${stats.paid.credits ?? 0} 靈感${stats.paid.gems ? `／${stats.paid.gems} 汪鑽` : ''}`,
+    );
   if (stats.projected) parts.push(`最多 ${stats.projected.coins ?? 0} 金幣／${stats.projected.credits ?? 0} 靈感`);
   const b = stats.budget ?? {};
   if (b.coins) parts.push(`金幣預算剩 ${b.coins.remaining}`);
   if (b.credits) parts.push(`靈感預算剩 ${b.credits.remaining}`);
+  if (b.gems) parts.push(`汪鑽預算剩 ${b.gems.remaining}`);
   if (typeof stats.claimRate === 'number') parts.push(`領取率 ${Math.round(stats.claimRate * 100)}%`);
   return parts.join('・');
 }

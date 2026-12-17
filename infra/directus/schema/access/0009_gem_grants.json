@@ -1,0 +1,1089 @@
+{
+  "version": "0009",
+  "title": "汪鑽發放（信件、兌換碼）",
+  "policies": [
+    {
+      "name": "QuizMan Owner",
+      "icon": "shield_person",
+      "description": "營運者：管理全部內容與設定（含高風險設定群組）、建立與核准發布、提出與決定管理請求、看全部數據。不能改玩家錢包、戰績、交易紀錄、已核准的題目或已發布的版本。；單人營運：自行確認操作與發布（需雙重驗證碼）、回滾內容版本",
+      "enforce_tfa": true,
+      "permissions": [
+        {
+          "collection": "ka_topics",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_topics",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_topics",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_topics",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_questions",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_questions",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_questions",
+          "action": "update",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_questions",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "update",
+          "fields": ["*"],
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft", "in_review"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_variants",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_variants",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_variants",
+          "action": "update",
+          "fields": ["*"],
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft", "in_review"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_variants",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "question": {
+              "status": {
+                "_in": ["draft"]
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_options",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_options",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_options",
+          "action": "update",
+          "fields": ["*"],
+          "permissions": {
+            "variant": {
+              "question": {
+                "status": {
+                  "_in": ["draft", "in_review"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_options",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "variant": {
+              "question": {
+                "status": {
+                  "_in": ["draft"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "collection": "ka_media",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_media",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_media",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_media",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["pending", "rejected"]
+            }
+          }
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_shop_items",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_store_skus",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_announcements",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_official_offers",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "create",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "update",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "create",
+          "fields": ["activate", "expected_active", "notes", "status"],
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_releases",
+          "action": "update",
+          "fields": ["activate", "expected_active", "notes", "status"],
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          },
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review", "approved"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "_and": [
+              {
+                "status": {
+                  "_in": ["draft"]
+                }
+              },
+              {
+                "user_created": {
+                  "_eq": "$CURRENT_USER"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_release_approvals",
+          "action": "create",
+          "fields": ["comment", "confirm_phrase", "otp", "release"]
+        },
+        {
+          "collection": "ka_release_approvals",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "create",
+          "fields": ["change_reason", "group", "overrides"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "update",
+          "fields": ["change_reason", "overrides"]
+        },
+        {
+          "collection": "ka_config_fields",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config_fields",
+          "action": "update",
+          "fields": [
+            "value_integer",
+            "value_number",
+            "value_boolean",
+            "value_choice",
+            "value_text",
+            "value_json",
+            "use_default",
+            "change_reason"
+          ]
+        },
+        {
+          "collection": "ka_question_imports",
+          "action": "create",
+          "fields": ["csv", "title"]
+        },
+        {
+          "collection": "ka_question_imports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_players",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_matches",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_purchases",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "create",
+          "fields": ["action", "otp", "params", "reason", "target_id"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "note"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_topic_stats",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_topic_trend",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_question_stats",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "create",
+          "fields": [
+            "answer_mode",
+            "audience",
+            "difficulty",
+            "from_day",
+            "media_type",
+            "name",
+            "player_type",
+            "release_id",
+            "to_day",
+            "topic"
+          ]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_cms_migrations",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_cms_access_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_dashboards",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_panels",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_files",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_files",
+          "action": "update",
+          "fields": ["description", "filename_download", "focal_point_x", "focal_point_y", "folder", "tags", "title"],
+          "permissions": {
+            "uploaded_by": {
+              "_eq": "$CURRENT_USER"
+            }
+          }
+        },
+        {
+          "collection": "ops_owner_confirmations",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "otp", "phrase"]
+        },
+        {
+          "collection": "ops_owner_confirmations",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_release_rollbacks",
+          "action": "create",
+          "fields": ["reason", "release_id"]
+        },
+        {
+          "collection": "ka_release_rollbacks",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_liveops",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_activity",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "create",
+          "fields": [
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "code_type",
+            "coins",
+            "credits",
+            "description",
+            "ends_at",
+            "gems",
+            "min_account_age_hours",
+            "new_player_max_age_days",
+            "per_player_limit",
+            "public_code",
+            "purpose",
+            "starts_at",
+            "title",
+            "total_limit"
+          ]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "update",
+          "fields": [
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "coins",
+            "credits",
+            "description",
+            "ends_at",
+            "gems",
+            "min_account_age_hours",
+            "new_player_max_age_days",
+            "per_player_limit",
+            "public_code",
+            "purpose",
+            "starts_at",
+            "title",
+            "total_limit"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "QuizMan 遊戲營運",
+      "icon": "sports_esports",
+      "description": "一般設定群組（不含高風險群組）、建立發布單、官方信件草稿、提出與決定管理請求、看營運資料與數據。",
+      "permissions": [
+        {
+          "collection": "ka_topics",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config",
+          "action": "update",
+          "fields": ["change_reason", "overrides"],
+          "permissions": {
+            "group": {
+              "_nin": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"]
+            }
+          },
+          "validation": {
+            "group": {
+              "_nin": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"]
+            }
+          }
+        },
+        {
+          "collection": "ka_config_fields",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_config_fields",
+          "action": "update",
+          "fields": [
+            "value_integer",
+            "value_number",
+            "value_boolean",
+            "value_choice",
+            "value_text",
+            "value_json",
+            "use_default",
+            "change_reason"
+          ]
+        },
+        {
+          "collection": "ka_releases",
+          "action": "create",
+          "fields": ["activate", "expected_active", "notes", "status"],
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_releases",
+          "action": "update",
+          "fields": ["activate", "expected_active", "notes", "status"],
+          "permissions": {
+            "status": {
+              "_in": ["draft", "in_review"]
+            }
+          },
+          "validation": {
+            "status": {
+              "_in": ["draft", "in_review", "approved"]
+            }
+          }
+        },
+        {
+          "collection": "ka_releases",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "_and": [
+              {
+                "status": {
+                  "_in": ["draft"]
+                }
+              },
+              {
+                "user_created": {
+                  "_eq": "$CURRENT_USER"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "create",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "update",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ops_players",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_matches",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_purchases",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "create",
+          "fields": ["action", "otp", "params", "reason", "target_id"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "create",
+          "fields": ["api_request_id", "decision", "note"]
+        },
+        {
+          "collection": "ops_admin_decisions",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_topic_stats",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_topic_trend",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_question_stats",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "create",
+          "fields": [
+            "answer_mode",
+            "audience",
+            "difficulty",
+            "from_day",
+            "media_type",
+            "name",
+            "player_type",
+            "release_id",
+            "to_day",
+            "topic"
+          ]
+        },
+        {
+          "collection": "ana_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_dashboards",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "directus_panels",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_liveops",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ana_activity",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "create",
+          "fields": [
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "code_type",
+            "coins",
+            "credits",
+            "description",
+            "ends_at",
+            "gems",
+            "min_account_age_hours",
+            "new_player_max_age_days",
+            "per_player_limit",
+            "public_code",
+            "purpose",
+            "starts_at",
+            "title",
+            "total_limit"
+          ]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "update",
+          "fields": [
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "coins",
+            "credits",
+            "description",
+            "ends_at",
+            "gems",
+            "min_account_age_hours",
+            "new_player_max_age_days",
+            "per_player_limit",
+            "public_code",
+            "purpose",
+            "starts_at",
+            "title",
+            "total_limit"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "QuizMan 客服",
+      "icon": "support_agent",
+      "description": "查玩家與檢舉（唯讀）、提出暱稱重設、退還報名費、小額補償與信件發布／撤回請求、寫官方信件草稿。",
+      "permissions": [
+        {
+          "collection": "ops_players",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_reports",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "create",
+          "fields": ["action", "params", "reason", "target_id"],
+          "validation": {
+            "action": {
+              "_in": [
+                "nickname_reset",
+                "entry_refund",
+                "credit_compensation",
+                "coin_compensation",
+                "mail_publish",
+                "mail_cancel",
+                "redeem_pause",
+                "redeem_cancel"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "ops_admin_requests",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "create",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_mail_campaigns",
+          "action": "update",
+          "fields": [
+            "audience",
+            "audience_cutoff",
+            "body",
+            "budget_coins",
+            "budget_credits",
+            "budget_gems",
+            "cohort_joined_from",
+            "cohort_joined_to",
+            "cohort_min_level",
+            "coins",
+            "credits",
+            "expires_at",
+            "gems",
+            "kind",
+            "recipients",
+            "starts_at",
+            "title"
+          ],
+          "permissions": {
+            "_or": [
+              {
+                "api_status": {
+                  "_null": true
+                }
+              },
+              {
+                "api_status": {
+                  "_in": ["DRAFT", "ERROR"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "ka_redeem_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        }
+      ]
+    }
+  ]
+}

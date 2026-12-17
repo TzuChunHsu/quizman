@@ -246,6 +246,7 @@ export const AdminActionReqZ = z.strictObject({
     'nickname_reset',
     'credit_compensation',
     'coin_compensation',
+    'gem_compensation',
     'entry_refund',
     'disable_topic_tier',
     'set_flag',
@@ -285,9 +286,12 @@ export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'ALL_PLAYERS', 'USER_LIST', 'NO
 export const MAIL_LIMITS = {
   coins: 5000,
   credits: 20,
+  /** V8: 汪鑽 per player (migration 0053) */
+  gems: 500,
   recipients: 5000,
   budgetCoins: 100_000_000,
   budgetCredits: 1_000_000,
+  budgetGems: 10_000_000,
   maxLevel: 1000,
 } as const;
 
@@ -299,7 +303,7 @@ export const MailCohortZ = z.strictObject({
 });
 export type MailCohort = z.infer<typeof MailCohortZ>;
 
-/** A CMS draft, written through the signed /internal/mail/drafts route. Gems can never be attached. */
+/** A CMS draft, written through the signed /internal/mail/drafts route. Gems need migration 0053 (V8). */
 /** V7 unified rewards: up to 5 cosmetic item ids from the published shop catalog (validated again on publish). */
 export const RewardItemsZ = z
   .array(z.string().regex(/^[a-z0-9_-]{1,64}$/))
@@ -315,6 +319,8 @@ export const MailDraftZ = z
     body: z.string().trim().min(1).max(2000),
     coins: z.number().int().min(0).max(MAIL_LIMITS.coins).default(0),
     credits: z.number().int().min(0).max(MAIL_LIMITS.credits).default(0),
+    /** V8: 汪鑽 per player (migration 0053) */
+    gems: z.number().int().min(0).max(MAIL_LIMITS.gems).default(0),
     audience: z.enum(MAIL_AUDIENCES),
     recipients: z.array(uuid).max(MAIL_LIMITS.recipients).default([]),
     audienceCutoff: z.iso.datetime().nullable().default(null),
@@ -325,13 +331,14 @@ export const MailDraftZ = z
     /** total payout caps for the whole campaign (migration 0050); null = no cap beyond the approvals */
     budgetCoins: z.number().int().min(1).max(MAIL_LIMITS.budgetCoins).nullable().default(null),
     budgetCredits: z.number().int().min(1).max(MAIL_LIMITS.budgetCredits).nullable().default(null),
+    budgetGems: z.number().int().min(1).max(MAIL_LIMITS.budgetGems).nullable().default(null),
     /** V7: cosmetic items attached to reward or compensation mail (migration 0052) */
     items: RewardItemsZ,
     /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
     editedBy: uuid,
   })
   .superRefine((d, ctx) => {
-    const reward = d.coins > 0 || d.credits > 0 || d.items.length > 0;
+    const reward = d.coins > 0 || d.credits > 0 || d.gems > 0 || d.items.length > 0;
     if (reward && (d.kind === 'NOTICE' || d.audience === 'NOTICE_ALL'))
       ctx.addIssue({ code: 'custom', path: ['coins'], message: 'notices and NOTICE_ALL mail carry no attachments' });
     if (d.kind !== 'NOTICE' && !reward)
@@ -361,20 +368,24 @@ export const MailDraftZ = z
         path: ['budgetCredits'],
         message: 'a credit budget needs credits and covers one player',
       });
+    if (d.budgetGems !== null && (d.gems === 0 || d.budgetGems < d.gems))
+      ctx.addIssue({ code: 'custom', path: ['budgetGems'], message: 'a gem budget needs gems and covers one player' });
   });
 export type MailDraft = z.infer<typeof MailDraftZ>;
 
 // ---------------------------------------------------------------- custom redemption codes (ADR 0027)
 export const REDEEM_CODE_TYPES = ['PUBLIC', 'GENERATED'] as const;
 export const REDEEM_PURPOSES = ['EVENT', 'NEW_PLAYER', 'COMMUNITY', 'PARTNER', 'COMPENSATION'] as const;
-/** Hard limits; ADMIN_POLICIES.redeem_activate sets the approvals below them. Gems are never a reward. */
+/** Hard limits; ADMIN_POLICIES.redeem_activate sets the approvals below them. Gems need migration 0053 (V8). */
 export const REDEEM_LIMITS = {
   coins: 5000,
   credits: 20,
+  gems: 500,
   totalLimit: 1_000_000,
   perPlayer: 10,
   budgetCoins: 100_000_000,
   budgetCredits: 1_000_000,
+  budgetGems: 10_000_000,
   batch: 10_000,
   codesPerCampaign: 100_000,
 } as const;
@@ -392,6 +403,8 @@ export const RedeemDraftZ = z
     description: z.string().trim().max(500).default(''),
     coins: z.number().int().min(0).max(REDEEM_LIMITS.coins).default(0),
     credits: z.number().int().min(0).max(REDEEM_LIMITS.credits).default(0),
+    /** V8: 汪鑽 per redemption (migration 0053) */
+    gems: z.number().int().min(0).max(REDEEM_LIMITS.gems).default(0),
     startsAt: z.iso.datetime().nullable().default(null),
     endsAt: z.iso.datetime().nullable().default(null),
     totalLimit: z.number().int().min(1).max(REDEEM_LIMITS.totalLimit).nullable().default(null),
@@ -400,6 +413,7 @@ export const RedeemDraftZ = z
     minAccountAgeHours: z.number().int().min(0).max(8760).default(0),
     budgetCoins: z.number().int().min(0).max(REDEEM_LIMITS.budgetCoins).default(0),
     budgetCredits: z.number().int().min(0).max(REDEEM_LIMITS.budgetCredits).default(0),
+    budgetGems: z.number().int().min(0).max(REDEEM_LIMITS.budgetGems).default(0),
     /** PUBLIC only: the reusable code (8–32 letters and digits after normalisation). Omit to keep the stored code. */
     publicCode: z.string().min(1).max(64).optional(),
     /** V7: cosmetic items handed out with each redemption (migration 0052) */
@@ -408,8 +422,10 @@ export const RedeemDraftZ = z
     editedBy: uuid,
   })
   .superRefine((d, ctx) => {
-    if (d.coins === 0 && d.credits === 0 && d.items.length === 0)
-      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'a campaign needs a coin, credit or item reward' });
+    if (d.coins === 0 && d.credits === 0 && d.gems === 0 && d.items.length === 0)
+      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'a campaign needs a coin, credit, gem or item reward' });
+    if (d.gems > 0 && d.budgetGems < d.gems)
+      ctx.addIssue({ code: 'custom', path: ['budgetGems'], message: 'the gem budget must cover one redemption' });
     if (d.coins > 0 && d.budgetCoins < d.coins)
       ctx.addIssue({ code: 'custom', path: ['budgetCoins'], message: 'the coin budget must cover one redemption' });
     if (d.credits > 0 && d.budgetCredits < d.credits)
@@ -450,6 +466,8 @@ export interface RedeemResultDto {
   title: string;
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
+  /** V8: 汪鑽 granted by this redemption */
+  gems?: number;
   redeemedAt: string;
   /** V7 cosmetics: granted now, already owned (not granted again), or no longer in the catalog */
   items?: { granted: string[]; duplicates: string[]; skipped: string[] };
@@ -460,6 +478,7 @@ export interface RedemptionHistoryItemDto {
   title: string;
   coins: number;
   credits: number;
+  gems?: number;
   redeemedAt: string;
 }
 
@@ -468,7 +487,12 @@ export interface MailItemDto {
   kind: (typeof MAIL_KINDS)[number];
   title: string;
   body: string;
-  attachments: { coins: number; credits: number; items?: { itemId: string; name: string; type: string }[] };
+  attachments: {
+    coins: number;
+    credits: number;
+    gems?: number;
+    items?: { itemId: string; name: string; type: string }[];
+  };
   sentAt: string;
   expiresAt: string | null;
   read: boolean;
@@ -485,6 +509,7 @@ export interface MailHistoryItemDto {
   coins: number;
   /** play credits granted, wherever they went (free balance, reserve, or waiting for room) */
   credits: number;
+  gems?: number;
 }
 /** The Owner's own confirmation (SINGLE_OWNER mode) or cancellation of a request; never an approval. */
 export const OwnerDecisionReqZ = z.strictObject({

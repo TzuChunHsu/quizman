@@ -7,7 +7,8 @@
  * Rules that must hold whatever the caller sends:
  * - Only keyed digests of codes are stored (HMAC-SHA256, versioned dedicated key). Raw codes never reach the
  *   database, the audit log, the idempotency store (its payload is the digest) or a log line.
- * - Rewards are coins (wallet.credit) and play credits (grantCredits); never gems, prices or store products.
+ * - Rewards are coins and, from migration 0053 (V8), 汪鑽 gems (wallet.credit), and play credits (grantCredits);
+ *   never prices or store products. Gems are bounded by their own budget, like coins.
  *   Amounts, limits and budgets come from the approved campaign row, never from the client.
  * - One transaction locks the campaign row, checks every limit, consumes the code, writes the redemption, credits
  *   the ledger (source REDEEM, source id = redemption id) and moves the counters. A pause takes the same lock, so a
@@ -29,7 +30,7 @@ import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { digestRedemptionCode, generateRedemptionCode, normalizeRedemptionCode } from './redemption-code';
 import { activeReleaseId, assertGrantableItems, grantItems } from './reward-grant';
-import { v7LiveOpsAvailable } from './schema-caps';
+import { v7LiveOpsAvailable, v8OperationsAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const REDEEM_SOURCE = 'REDEEM';
@@ -104,6 +105,9 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
     if (!code) throw new ApiError('VALIDATION_FAILED', 'publicCode must be 8–32 letters or digits');
   }
   const v7 = await v7LiveOpsAvailable(sql);
+  const v8 = await v8OperationsAvailable(sql);
+  if (!v8 && (d.gems > 0 || d.budgetGems > 0))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'gem rewards need migration 0053');
   if (d.items.length) {
     if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
     const releaseId = await activeReleaseId(sql);
@@ -124,15 +128,17 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
           new_player_max_age_days = ${d.newPlayerMaxAgeDays}, min_account_age_hours = ${d.minAccountAgeHours},
           budget_coins = ${d.budgetCoins}, budget_credits = ${d.budgetCredits}, revision = revision + 1
           ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
+          ${v8 ? tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}` : tx``}
         WHERE campaign_id = ${d.campaignId}`;
     } else {
       await tx`
         INSERT INTO economy.redeem_campaigns (campaign_id, code_type, purpose, title, description, coins, credits,
           starts_at, ends_at, total_limit, per_player_limit, new_player_max_age_days, min_account_age_hours,
-          budget_coins, budget_credits, created_by)
+          budget_coins, budget_credits, created_by ${v8 ? tx`, gems, budget_gems` : tx``})
         VALUES (${d.campaignId}, ${d.codeType}, ${d.purpose}, ${d.title}, ${d.description}, ${d.coins}, ${d.credits},
           ${ts(d.startsAt)}, ${ts(d.endsAt)}, ${d.totalLimit}, ${d.perPlayerLimit}, ${d.newPlayerMaxAgeDays},
-          ${d.minAccountAgeHours}, ${d.budgetCoins}, ${d.budgetCredits}, ${d.editedBy})`;
+          ${d.minAccountAgeHours}, ${d.budgetCoins}, ${d.budgetCredits}, ${d.editedBy}
+          ${v8 ? tx`, ${d.gems}, ${d.budgetGems}` : tx``})`;
       if (v7 && d.items.length)
         await tx`UPDATE economy.redeem_campaigns SET items = ${tx.json(d.items)} WHERE campaign_id = ${d.campaignId}`;
     }
@@ -236,15 +242,20 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
       budget_credits: string;
       code_count: number;
       item_count: number;
+      gems: number;
+      budget_gems: string;
     }[]
   >`
     SELECT status, revision, code_type, purpose, coins, credits, total_limit, per_player_limit, budget_coins::text,
            budget_credits::text, code_count,
-           coalesce(jsonb_array_length(to_jsonb(rc)->'items'), 0)::int AS item_count
+           coalesce(jsonb_array_length(to_jsonb(rc)->'items'), 0)::int AS item_count,
+           coalesce((to_jsonb(rc)->>'gems')::int, 0) AS gems, coalesce(to_jsonb(rc)->>'budget_gems', '0') AS budget_gems
     FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
   if (c.code_count < 1) throw new ApiError('INVALID_STATE', 'the campaign has no code yet');
+  if (c.gems > 0 && Number(c.budget_gems) < c.gems)
+    throw new ApiError('VALIDATION_FAILED', 'the gem budget must cover at least one redemption');
   return {
     revision: c.revision,
     codeType: c.code_type,
@@ -258,6 +269,8 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
     codeCount: c.code_count,
     // V7: shown to the owner before activation; absent when there are none, as before migration 0052
     ...(c.item_count > 0 && { items: c.item_count }),
+    // V8: absent without gems, so a request without gems looks exactly as before migration 0053
+    ...(c.gems > 0 && { gems: c.gems, budgetGems: Number(c.budget_gems) }),
   };
 }
 
@@ -265,9 +278,10 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
 export function redeemApprovals(p: Record<string, unknown>): number {
   const coins = Number(p.budgetCoins ?? 0);
   const credits = Number(p.budgetCredits ?? 0);
-  if (coins > REDEEM_LIMITS.budgetCoins || credits > REDEEM_LIMITS.budgetCredits)
+  const gems = Number(p.budgetGems ?? 0);
+  if (coins > REDEEM_LIMITS.budgetCoins || credits > REDEEM_LIMITS.budgetCredits || gems > REDEEM_LIMITS.budgetGems)
     throw new ApiError('VALIDATION_FAILED', 'budget over the hard limit');
-  return coins <= 50_000 && credits <= 500 ? 1 : 2;
+  return coins <= 50_000 && credits <= 500 && gems <= 5_000 ? 1 : 2;
 }
 
 async function lockCampaign(tx: TxSql, campaignId: string) {
@@ -358,6 +372,9 @@ interface CampaignRow {
   redeemed_count: number;
   coins_issued: string;
   credits_issued: string;
+  gems: number;
+  budget_gems: string;
+  gems_issued: string;
 }
 
 /** The whole redemption, inside the caller's transaction (the idempotency transaction of the route). */
@@ -385,7 +402,9 @@ export async function redeem(
     SELECT campaign_id, code_type, purpose, title, coins, credits, starts_at, ends_at, total_limit, per_player_limit,
            new_player_max_age_days, min_account_age_hours, budget_coins::text, budget_credits::text, status,
            redeemed_count, coins_issued::text, credits_issued::text,
-           coalesce(to_jsonb(rc)->'items', '[]'::jsonb) AS items
+           coalesce(to_jsonb(rc)->'items', '[]'::jsonb) AS items, coalesce((to_jsonb(rc)->>'gems')::int, 0) AS gems,
+           coalesce(to_jsonb(rc)->>'budget_gems', '0') AS budget_gems,
+           coalesce(to_jsonb(rc)->>'gems_issued', '0') AS gems_issued
     FROM economy.redeem_campaigns rc WHERE campaign_id = ${code.campaign_id}::uuid FOR UPDATE`;
   if (!c || c.status === 'DRAFT' || code.disabled_at) return reject('INVALID', 'this code is not valid');
   if (c.status === 'CANCELLED') return reject('ENDED', 'this event has ended');
@@ -416,7 +435,8 @@ export async function redeem(
     return reject('EXHAUSTED', 'all codes have been claimed');
   if (
     Number(c.coins_issued) + c.coins > Number(c.budget_coins) ||
-    Number(c.credits_issued) + c.credits > Number(c.budget_credits)
+    Number(c.credits_issued) + c.credits > Number(c.budget_credits) ||
+    (c.gems > 0 && Number(c.gems_issued) + c.gems > Number(c.budget_gems))
   )
     return reject('EXHAUSTED', 'all codes have been claimed');
 
@@ -429,7 +449,16 @@ export async function redeem(
   await tx`
     UPDATE economy.redeem_campaigns SET redeemed_count = redeemed_count + 1, coins_issued = coins_issued + ${c.coins},
       credits_issued = credits_issued + ${c.credits}
+      ${c.gems > 0 ? tx`, gems_issued = gems_issued + ${c.gems}` : tx``}
     WHERE campaign_id = ${c.campaign_id}::uuid`;
+  if (c.gems > 0) {
+    await ensureWallets(tx, p.user_id);
+    await credit(tx, p.user_id, 'gems', c.gems, {
+      sourceType: REDEEM_SOURCE,
+      sourceId: redemptionId,
+      transactionGroup: redemptionId,
+    });
+  }
   if (c.coins > 0) {
     await ensureWallets(tx, p.user_id);
     await credit(tx, p.user_id, 'coins', c.coins, {
@@ -455,11 +484,12 @@ export async function redeem(
       now,
     );
   }
+  // redemptions are append-only, so the V8 gem column is written in the insert (only when there are gems: 0053 applied)
   await tx`
     INSERT INTO economy.redemptions (redemption_id, campaign_id, user_id, key_version, code_digest, single_use, coins,
-      credits, credit_result, created_at)
+      credits, credit_result, created_at ${c.gems > 0 ? tx`, gems` : tx``})
     VALUES (${redemptionId}, ${c.campaign_id}, ${p.user_id}, ${code.key_version}, ${code.digest}, ${code.single_use},
-      ${c.coins}, ${c.credits}, ${tx.json(credits as never)}, ${new Date(now)})`;
+      ${c.coins}, ${c.credits}, ${tx.json(credits as never)}, ${new Date(now)} ${c.gems > 0 ? tx`, ${c.gems}` : tx``})`;
   // V7: cosmetics in the same transaction; an owned item is reported, never granted twice or swapped for value
   let items: RedeemResultDto['items'];
   if (c.items.length) {
@@ -473,14 +503,17 @@ export async function redeem(
     title: c.title,
     coins: c.coins,
     credits,
+    ...(c.gems > 0 && { gems: c.gems }),
     redeemedAt: new Date(now).toISOString(),
     ...(items && { items }),
   };
 }
 
 export async function history(sql: Sql, p: ProfileRow): Promise<{ items: RedemptionHistoryItemDto[] }> {
-  const rows = await sql<{ redemption_id: string; title: string; coins: number; credits: number; created_at: Date }[]>`
-    SELECT r.redemption_id, c.title, r.coins, r.credits, r.created_at
+  const rows = await sql<
+    { redemption_id: string; title: string; coins: number; credits: number; gems: number; created_at: Date }[]
+  >`
+    SELECT r.redemption_id, c.title, r.coins, r.credits, coalesce((to_jsonb(r)->>'gems')::int, 0) AS gems, r.created_at
     FROM economy.redemptions r JOIN economy.redeem_campaigns c USING (campaign_id)
     WHERE r.user_id = ${p.user_id}::uuid ORDER BY r.created_at DESC LIMIT ${REDEEM_HISTORY_PAGE}`;
   return {
@@ -489,6 +522,7 @@ export async function history(sql: Sql, p: ProfileRow): Promise<{ items: Redempt
       title: r.title,
       coins: r.coins,
       credits: r.credits,
+      ...(r.gems > 0 && { gems: r.gems }),
       redeemedAt: r.created_at.toISOString(),
     })),
   };
@@ -508,10 +542,13 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
       budget_coins: string;
       budget_credits: string;
       revision: number;
+      gems_issued: string;
+      budget_gems: string;
     }[]
   >`
     SELECT status, code_type, code_count, redeemed_count, total_limit, coins_issued::text, credits_issued::text,
-           budget_coins::text, budget_credits::text, revision
+           budget_coins::text, budget_credits::text, revision,
+           coalesce(to_jsonb(rc)->>'gems_issued', '0') AS gems_issued, coalesce(to_jsonb(rc)->>'budget_gems', '0') AS budget_gems
     FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   const [pace] = await sql<{ last_hour: number; players: number }[]>`
@@ -547,6 +584,8 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
     coinsLeft: Number(c.budget_coins) - Number(c.coins_issued),
     creditsIssued: Number(c.credits_issued),
     creditsLeft: Number(c.budget_credits) - Number(c.credits_issued),
+    gemsIssued: Number(c.gems_issued),
+    gemsLeft: Number(c.budget_gems) - Number(c.gems_issued),
     lockedPlayers24h: locked!.n,
     batches: batchRows
       .filter((b) => b.single_use)

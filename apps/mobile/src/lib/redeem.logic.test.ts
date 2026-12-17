@@ -59,3 +59,21 @@ describe('redemption codes', () => {
     expect(keys.keyFor('BBBB2222')).toBe('k4');
   });
 });
+
+describe('V8 汪鑽 redemption', () => {
+  it('names the gems a code gave', () => {
+    expect(
+      redeemSuccessText(
+        {
+          redemptionId: 'r',
+          title: '開學禮',
+          coins: 0,
+          credits: { toFree: 0, toReserve: 0, pending: 0 },
+          gems: 5,
+          redeemedAt: '2026-12-17T00:00:00Z',
+        },
+        { coins: '柯基幣', play_credit: '靈感' },
+      ),
+    ).toBe('兌換成功：開學禮，得到 5 汪鑽。');
+  });
+});

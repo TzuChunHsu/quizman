@@ -2,7 +2,8 @@
  * Back-office actions (plan §06 後台, §10, T08-03/04). The CMS never writes game tables: it calls this API with a
  * service-signed request. Every action is: request (reason ≥5 chars, idempotency key) → approvals (approver ≠ requester,
  * role checked against ops.staff) → single execution → audit row. Amount limits are enforced server-side.
- * Paid currency (gems) can never be granted by an admin action. A mistaken grant can be clawed back (grant_clawback,
+ * 汪鑽 (gems) are granted only by gem_compensation (V8, migration 0053), under the same budgets, approvals and clawback
+ * as coins; nothing here sells or refunds paid gems. A mistaken grant can be clawed back (grant_clawback,
  * clawback.ts): TOTP, a cooldown and a preview, unspent free value only.
  */
 import { recordAdminReset } from './nickname';
@@ -77,6 +78,11 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   coin_compensation: {
     roles: ['SUPPORT', 'OPS', 'OWNER'],
     approvals: (p) => (num(p, 'amount', 1, 5000) <= 500 ? 1 : 2),
+  },
+  // V8: 汪鑽 are the paid currency, so even a small grant needs a second person in MULTI_APPROVER
+  gem_compensation: {
+    roles: ['OPS', 'OWNER'],
+    approvals: (p) => (num(p, 'amount', 1, 1000) <= 100 ? 1 : 2),
   },
   ban: { roles: ['OPS', 'OWNER'], approvals: (p) => (num(p, 'days', 1, 3650), 1) },
   unban: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
@@ -216,12 +222,13 @@ async function soloUsed(tx: TxSql, now: number, except?: string): Promise<SoloCo
       AND (status <> 'EXECUTED' OR executed_at > ${new Date(now - 86_400_000)})
       AND (status <> 'AWAITING_CONFIRMATION' OR confirm_by > ${new Date(now)})
       AND request_id::text <> ${except ?? ''}`;
-  const used = { coins: 0, credits: 0, broadcasts: 0 };
+  const used = { coins: 0, credits: 0, gems: 0, broadcasts: 0 };
   for (const r of rows) {
     const plan = soloPlan(r.action, r.params);
     if ('blocked' in plan) continue;
     used.coins += plan.cost.coins;
     used.credits += plan.cost.credits;
+    used.gems += plan.cost.gems;
     used.broadcasts += plan.cost.broadcasts;
   }
   return used;
@@ -232,7 +239,7 @@ async function soloUsedAll(tx: TxSql, now: number, except?: string): Promise<Sol
   const used = await soloUsed(tx, now, except);
   const rows = await tx<{ action: AdminActionReq['action']; params: AdminActionReq['params'] }[]>`
     SELECT action, params FROM ops.admin_action_requests
-    WHERE solo_tier = 'TIMELOCK' AND action IN ('coin_compensation', 'credit_compensation')
+    WHERE solo_tier = 'TIMELOCK' AND action IN ('coin_compensation', 'credit_compensation', 'gem_compensation')
       AND status = ANY(${BUDGET_STATUSES})
       AND (status <> 'EXECUTED' OR executed_at > ${new Date(now - 86_400_000)})
       AND (status <> 'AWAITING_CONFIRMATION' OR confirm_by > ${new Date(now)})
@@ -242,6 +249,7 @@ async function soloUsedAll(tx: TxSql, now: number, except?: string): Promise<Sol
     if ('blocked' in plan) continue;
     used.coins += plan.cost.coins;
     used.credits += plan.cost.credits;
+    used.gems += plan.cost.gems;
   }
   return used;
 }
@@ -269,10 +277,13 @@ async function buildPreview(
       broadcastsLimit: SOLO_LIMITS.broadcastRewardsPerDay,
     },
   };
-  if (['ban', 'unban', 'coin_compensation', 'credit_compensation'].includes(req.action)) {
-    const [u] = await tx<{ nickname: string; is_guest: boolean; banned_until: Date | null; coins: string | null }[]>`
+  if (['ban', 'unban', 'coin_compensation', 'credit_compensation', 'gem_compensation'].includes(req.action)) {
+    const [u] = await tx<
+      { nickname: string; is_guest: boolean; banned_until: Date | null; coins: string | null; gems: string | null }[]
+    >`
       SELECT p.nickname, p.is_guest, p.banned_until,
-             (SELECT balance::text FROM economy.wallets w WHERE w.user_id = p.user_id AND w.currency = 'coins') AS coins
+             (SELECT balance::text FROM economy.wallets w WHERE w.user_id = p.user_id AND w.currency = 'coins') AS coins,
+             (SELECT balance::text FROM economy.wallets w WHERE w.user_id = p.user_id AND w.currency = 'gems') AS gems
       FROM game.profiles p WHERE p.user_id::text = ${req.targetId} AND p.deleted_at IS NULL`;
     if (!u) throw new ApiError('NOT_FOUND', 'player not found');
     return {
@@ -282,6 +293,7 @@ async function buildPreview(
         guest: u.is_guest,
         bannedUntil: u.banned_until?.toISOString() ?? null,
         coins: Number(u.coins ?? 0),
+        gems: Number(u.gems ?? 0),
       },
     };
   }
@@ -333,7 +345,7 @@ async function largeGrant(tx: TxSql, req: AdminActionReq, params: AdminActionReq
   const { players, sample } = await eligibleAt(tx, req.targetId, cutoff);
   const coins = Number(params.coins ?? 0);
   const credits = Number(params.credits ?? 0);
-  const over = totalProblem(players, coins, credits);
+  const over = totalProblem(players, coins, credits, Number(params.gems ?? 0));
   if (over) return { unavailable: over };
   return {
     plan,
@@ -528,6 +540,7 @@ export async function ownerDecision(
         Number(row!.params.maxClaims ?? 0),
         Number(row!.params.coins ?? 0),
         Number(row!.params.credits ?? 0),
+        Number(row!.params.gems ?? 0),
       );
       if (over) throw new ApiError('DAILY_LIMIT', over);
     } else {
@@ -680,6 +693,18 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
         transactionGroup: newId(),
       });
       result = { coinsAfter: e.balanceAfter };
+      break;
+    }
+    case 'gem_compensation': {
+      await needUser();
+      await ensureWallets(tx, t);
+      // incoming gems first repay any refund debt (wallet.credit), exactly like a purchase
+      const e = await credit(tx, t, 'gems', num(p, 'amount', 1, 1000), {
+        sourceType: 'COMPENSATION',
+        sourceId: requestId,
+        transactionGroup: newId(),
+      });
+      result = { gemsAfter: e.balanceAfter };
       break;
     }
     case 'entry_refund': {
