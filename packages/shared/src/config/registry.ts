@@ -183,9 +183,11 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     label: '商城報價',
     effect: 'IMMEDIATE',
     approvers: ['Finance'],
-    highRisk: false,
-    consumers: ['services/api/src/services/shop.ts'],
-    tests: ['services/api/test/economy.db.test.ts'],
+    // prices and the real-money top-up switch: the CMS already requires two approvals for this group
+    // (ka-publish manifest.js HIGH_RISK) and only the Owner policy may edit it (access.js HIGH_RISK_GROUPS)
+    highRisk: true,
+    consumers: ['services/api/src/services/shop.ts', 'services/api/src/services/iap-provider.ts'],
+    tests: ['services/api/test/economy.db.test.ts', 'services/api/test/iap-provider.test.ts'],
   },
   {
     group: 'emotes',

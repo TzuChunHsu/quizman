@@ -18,6 +18,7 @@ import { CONFIG_REGISTRY, groupFor } from './registry';
 import { scanKeyUsage } from './key-usage';
 import { knownGapFor, KNOWN_UNREAD_KEYS } from './known-gaps';
 import { configEditorFields } from './editor';
+import { CONFIG_FIELD_HELP } from './field-help';
 
 /** Source roots that count as runtime consumers (tests, simulations and the config definition are excluded). */
 export const CONSUMER_ROOTS = [
@@ -78,6 +79,11 @@ for (const g of CONFIG_REGISTRY) {
     problems.push(`group ${g.group}: ${g.directusCollection} is not a selectable ka_config group`);
   if (g.highRisk && !hookHighRisk.has(g.group))
     problems.push(`group ${g.group}: highRisk but missing from HIGH_RISK in ka-publish/src/manifest.js`);
+  // the editor shows the registry's flag; it must match the 2-person rule the hook enforces
+  if (!g.highRisk && hookHighRisk.has(g.group))
+    problems.push(
+      `group ${g.group}: 2-person in ka-publish/src/manifest.js HIGH_RISK but highRisk false in registry.ts`,
+    );
   for (const c of g.consumers) {
     const p = resolve(root, c);
     if (!existsSync(p)) problems.push(`group ${g.group}: consumer ${c} not found`);
@@ -242,6 +248,8 @@ for (const k of keys)
     // a key inside a whole-JSON field (array or record) is edited through its parent
     if (![...editorKeys].some((e) => k.startsWith(`${e}.`))) problems.push(`key ${k}: no typed editor field`);
   }
+for (const k of Object.keys(CONFIG_FIELD_HELP))
+  if (!editorKeys.has(k)) problems.push(`field-help.ts: ${k} is not a typed editor field`);
 const editorCurrent = existsSync(editorPath) ? readFileSync(editorPath, 'utf8') : '';
 if (editorCurrent !== editorJson) {
   if (process.env.CI) problems.push('infra/directus/schema/config-fields.json is stale: run pnpm config:coverage');

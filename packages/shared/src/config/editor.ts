@@ -8,6 +8,7 @@
  * The output is committed as infra/directus/schema/config-fields.json and checked by `pnpm config:coverage`.
  */
 import { z } from 'zod';
+import { CONFIG_FIELD_HELP } from './field-help';
 import { knownGapFor } from './known-gaps';
 import { CONFIG_REGISTRY } from './registry';
 import { DEFAULT_CONFIG, GameConfigSchema } from './schema';
@@ -32,6 +33,8 @@ export interface EditorField {
    * offers no control that changes nothing in the game
    */
   inactive?: string;
+  /** plain-language help shown beside the field (field-help.ts) */
+  help?: string;
   default: unknown;
 }
 
@@ -91,6 +94,8 @@ function walk(node: Node, path: string[], out: EditorField[]) {
   };
   const gap = knownGapFor(key);
   if (gap && !field.fixed) field.inactive = gap.issue;
+  const help = CONFIG_FIELD_HELP[key];
+  if (help) field.help = help;
   out.push(field);
 }
 
