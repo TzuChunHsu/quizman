@@ -81,6 +81,13 @@ jobs:
           pnpm cs:bundle --check
       - name: Directus publish hook tests
         run: node --test infra/directus/extensions/ka-publish/src/*.test.js
+      - name: Real Directus 12.7 runtime (Core licence path, guard-enforced rules) against the API on an isolated database
+        run: |
+          d="$RUNNER_TEMP/directus-12"
+          mkdir -p "$d"
+          (cd "$d" && npm init -y >/dev/null && npm install --no-audit --no-fund --save-exact directus@12.7.0)
+          cd services/api
+          DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" npx vitest run test/directus-liveops.cms.test.ts
       - name: Capacity model tables are current
         run: |
           python3 tools/capacity/model_q4.py --check

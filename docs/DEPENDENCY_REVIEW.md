@@ -139,6 +139,18 @@ The Owner applies (docs/OWNER_SETUP_REQUIRED.md C0) and sets the key as the `qui
 it (services/cms/src/directus-env.ts). Core also requires telemetry to Directus; whether the Grant changes that is not
 verified.
 
+### Follow-up 2026-12-17: permission rules without a licence
+
+The access versions now hold 45 custom rules. `ka-publish` tries to install them natively; when Directus refuses one
+(`RESOURCE_RESTRICTED`), it installs the plain form of each such row and enforces the declared rule itself in filter
+events on every create, read, update and delete (`infra/directus/extensions/ka-publish/src/guard.js`). With a licence
+that includes custom rules the native rows return and the guard does nothing extra. `KA_ACCESS_RULES` forces `native`
+or `hook`; the default is `auto`. The collection and seat caps are not something the hook can or should work around,
+so the Grant key stays required in production.
+
+CI installs the `directus@12.7.0` npm package (the same release as the pinned image) into a temporary folder for the
+runtime test only; it is not added to any lockfile or shipped.
+
 ## 2026-12-12 integration · ADR 0024
 
 | Mobile dependency              | Pinned version | Licence    | Purpose                    | Approved |

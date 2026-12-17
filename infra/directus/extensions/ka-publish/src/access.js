@@ -56,6 +56,34 @@ export function normPerm(p) {
 }
 
 export const permKey = (p) => `${p.collection}|${p.action}`;
+
+/** True when Directus calls this row a custom permission rule (refused without the licence entitlement). */
+export function isCustomRule(perm) {
+  const p = normPerm(perm);
+  return !p.fields.includes('*') || !emptyObj(p.permissions) || !emptyObj(p.validation) || !emptyObj(p.presets);
+}
+
+/** The plain form of a rule: same collection and action, nothing limited (guard.js enforces the declared rule). */
+export function plainPerm(perm) {
+  const p = normPerm(perm);
+  return {
+    collection: p.collection,
+    action: p.action,
+    fields: ['*'],
+    permissions: null,
+    validation: null,
+    presets: null,
+  };
+}
+
+/** The row to install for a declared rule: 'native' as written, 'hook' in plain form when it is a custom rule. */
+export const installedPerm = (perm, mode) => (mode === 'hook' && isCustomRule(perm) ? plainPerm(perm) : normPerm(perm));
+
+/** Directus refused a permission row because the licence lacks custom permission rules. */
+export const isRuleRestriction = (e) =>
+  e?.code === 'RESOURCE_RESTRICTED' ||
+  e?.extensions?.code === 'RESOURCE_RESTRICTED' ||
+  /custom_permission_rules/.test(String(e?.message ?? ''));
 export const samePerm = (a, b) => stableJson(normPerm(a)) === stableJson(normPerm(b));
 
 // ------------------------------------------------------------------------------------------------- migrations
@@ -363,9 +391,12 @@ export function policyProblems(policy) {
  *                 permissions, validation, presets }], presets: [{ id, role, collection, bookmark }],
  *                 users: [{ id, role, status }] }
  *   repair:     'invariants' (default) or 'all'.
+ *   rules:      'native' (default) installs each declared permission as written; 'hook' installs the plain form of
+ *               rules Directus refuses without a licence (guard.js enforces them). A row in either form counts as in
+ *               place, so switching modes never reports hand edits.
  * Returns { ops, report }. ops run in order; report has critical, warnings, info and the versions applied.
  */
-export function planAccess({ migrations, applied, current, repair = 'invariants' }) {
+export function planAccess({ migrations, applied, current, repair = 'invariants', rules = 'native' }) {
   const ops = [];
   const report = { versions: [], critical: [], warnings: [], info: [], changes: [] };
   const crit = (m) => report.critical.push(m);
@@ -476,6 +507,22 @@ export function planAccess({ migrations, applied, current, repair = 'invariants'
   }
   const index = (pol) => new Map((pol?.permissions ?? []).map((p) => [permKey(p), p]));
   const managed = new Set([...target.policies.keys(), ...before.policies.keys()]);
+  // native mode after hook-mode starts (a licence was added): every custom rule sits in plain form and none natively.
+  // Those rows are upgraded quietly. One plain row among native ones is a hand edit and goes through the checks below.
+  let fromHook = false;
+  let upgraded = 0;
+  if (rules === 'native') {
+    let plain = 0;
+    let native = 0;
+    for (const [name, pol] of before.policies) {
+      for (const d of pol.permissions.filter(isCustomRule)) {
+        const row = (currentPerms.get(name)?.get(permKey(d)) ?? [])[0];
+        if (row && samePerm(row, d)) native += 1;
+        else if (row && samePerm(row, plainPerm(d))) plain += 1;
+      }
+    }
+    fromHook = plain > 0 && native === 0;
+  }
   for (const name of managed) {
     const want = index(target.policies.get(name));
     const was = index(before.policies.get(name));
@@ -491,15 +538,24 @@ export function planAccess({ migrations, applied, current, repair = 'invariants'
         ops.push({ op: 'deletePermission', policy: name, key, id: x.id });
       }
       const changedByMigration = stableJson(d) !== stableJson(prev);
-      const matches = row ? d && samePerm(row, d) : !d;
+      const body = d && installedPerm(d, rules);
+      // in hook mode a row Directus kept from a licensed start is still in place; in native mode a plain row from a
+      // hook-mode start is upgraded to the declared rule without a warning
+      const inPlace = row && d && (samePerm(row, body) || (rules === 'hook' && samePerm(row, d)));
+      const matches = row ? inPlace : !d;
       if (matches) continue;
       const label = `政策「${name}」的 ${key}`;
       const fix = () => {
-        if (d && row) ops.push({ op: 'updatePermission', policy: name, key, id: row.id, body: d });
-        else if (d) ops.push({ op: 'createPermission', policy: name, key, body: d });
+        if (d && row) ops.push({ op: 'updatePermission', policy: name, key, id: row.id, body });
+        else if (d) ops.push({ op: 'createPermission', policy: name, key, body });
         else ops.push({ op: 'deletePermission', policy: name, key, id: row.id });
       };
       if (changedByMigration && !blocked) {
+        fix();
+        continue;
+      }
+      if (fromHook && row && d && samePerm(row, plainPerm(d))) {
+        upgraded += 1;
         fix();
         continue;
       }
@@ -515,6 +571,13 @@ export function planAccess({ migrations, applied, current, repair = 'invariants'
       else if (!d) warn(`${label} 是手動加上的權限（比設定檔寬，保留不動；請確認是否需要）`);
       else warn(`${label} 與設定檔不同（手動修改，保留不動；請確認是否需要）`);
     }
+  }
+
+  if (upgraded) report.info.push(`${upgraded} 條權限規則改由 Directus 原生檢查（授權已包含自訂權限規則）`);
+  if (rules === 'hook') {
+    let n = 0;
+    for (const name of target.policies.keys()) n += target.policies.get(name).permissions.filter(isCustomRule).length;
+    report.info.push(`Directus 授權不含自訂權限規則：${n} 條欄位或狀態限制由 ka-publish 在每次存取時檢查`);
   }
 
   // 5. policies this file does not manage: report only

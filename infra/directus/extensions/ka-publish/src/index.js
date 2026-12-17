@@ -26,8 +26,11 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import { mountGuard } from './guard.js';
 import {
   accessRunner,
+  foldMigrations,
+  isRuleRestriction,
   migrationFiles,
   planAccess,
   questionLockProblem,
@@ -260,23 +263,32 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (plan.problem) throw refuse(plan.problem);
     // write with the editor's own permissions (a GameOps editor cannot change high-risk groups) and in the same
     // transaction; ka_config's own save filter then asks the API to validate the whole config
-    const cfg = new ItemsService('ka_config', {
-      schema: context?.schema ?? (await getSchema()),
-      accountability: context?.accountability ?? null,
-      knex: context?.database,
-    });
-    const existing = new Set((await cfg.readByQuery({ limit: -1, fields: ['group'] })).map((r) => r.group));
-    for (const [group, overrides] of plan.groups) {
-      const change_reason = `${keys.join(', ')}：${plan.reason}`.slice(0, 2000);
-      try {
-        if (existing.has(group)) await cfg.updateOne(group, { overrides, change_reason });
-        else await cfg.createOne({ group, overrides, change_reason });
-      } catch (e) {
-        if (e?.status === 403 || e?.code === 'FORBIDDEN')
-          throw refuse(`你的角色不能修改「${group}」群組的設定（高風險設定由 Owner 修改，發布時需雙人核准）。`);
-        throw e;
+    const schema = context?.schema ?? (await getSchema());
+    const write = async (trx) => {
+      const cfg = new ItemsService('ka_config', { schema, accountability: context?.accountability ?? null, knex: trx });
+      const system = new ItemsService('ka_config', { schema, knex: trx });
+      const existing = new Set((await system.readByQuery({ limit: -1, fields: ['group'] })).map((r) => r.group));
+      for (const [group, overrides] of plan.groups) {
+        const change_reason = `${keys.join(', ')}：${plan.reason}`.slice(0, 2000);
+        // a group nobody has overridden yet has no row: add an empty one (no change to the game) so the edit itself
+        // is an update checked against the editor's own rules, like any other
+        if (!existing.has(group))
+          await system.createOne(
+            { group, overrides: {}, change_reason: '（設定編輯器建立空白群組列）' },
+            { emitEvents: false },
+          );
+        try {
+          await cfg.updateOne(group, { overrides, change_reason });
+        } catch (e) {
+          if (e?.status === 403 || e?.code === 'FORBIDDEN' || /狀態不允許/.test(e?.message ?? ''))
+            throw refuse(`你的角色不能修改「${group}」群組的設定（高風險設定由 Owner 修改，發布時需雙人核准）。`);
+          throw e;
+        }
       }
-    }
+    };
+    const db = context?.database;
+    if (db?.transaction) await db.transaction(write);
+    else await write(db);
     return storedPayload(payload);
   });
 
@@ -367,14 +379,32 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const migrations = [];
     for (const n of names) migrations.push(JSON.parse(await readFile(new URL(n, dir), 'utf8')));
     const items = async (c) => new ItemsService(c, { schema: await getSchema() });
-    const applied = await (
-      await items('ka_cms_migrations')
-    ).readByQuery({ limit: -1, fields: ['version', 'checksum'] });
-    const current = await readAccessWithServices(services, getSchema);
     const repair = String(env.KA_ACCESS_REPAIR ?? 'invariants') === 'all' ? 'all' : 'invariants';
-    const { ops, report } = planAccess({ migrations, applied, current, repair });
     const run = accessRunner(services, getSchema, items);
-    for (const o of ops) await run(o);
+    // KA_ACCESS_RULES: native (licence with custom permission rules), hook (guard.js enforces them) or auto (default):
+    // try native and fall back to hook the first time Directus refuses a rule. Either way every rule is enforced.
+    const wanted = String(env.KA_ACCESS_RULES ?? 'auto');
+    const attempt = async (rules) => {
+      const applied = await (
+        await items('ka_cms_migrations')
+      ).readByQuery({ limit: -1, fields: ['version', 'checksum'] });
+      const current = await readAccessWithServices(services, getSchema);
+      const plan = planAccess({ migrations, applied, current, repair, rules });
+      for (const o of plan.ops) await run(o);
+      return plan;
+    };
+    let ops, report;
+    try {
+      ({ ops, report } = await attempt(wanted === 'hook' ? 'hook' : 'native'));
+      accessRules = wanted === 'hook' ? 'hook' : 'native';
+    } catch (e) {
+      if (wanted !== 'auto' || !isRuleRestriction(e)) throw e;
+      logger.warn('ka-publish access: Directus refused a custom permission rule (licence); the hook enforces them');
+      ({ ops, report } = await attempt('hook'));
+      accessRules = 'hook';
+    }
+    guard.refresh();
+    logger.info(`ka-publish access rules: ${accessRules}`);
     const text = reportText(report);
     for (const line of text.split('\n')) logger[report.critical.length ? 'warn' : 'info'](`ka-publish access ${line}`);
     // keep a row only when something happened, so a quiet restart leaves no noise
@@ -390,6 +420,34 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
   }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
+
+  // ---------------------------------------------------------------- permission guard (src/guard.js)
+  // Enforces every declared access rule that Directus is not holding itself (no licence for custom rules).
+  let accessRules = 'unknown';
+  const guard = mountGuard({
+    filter,
+    services,
+    getSchema,
+    logger,
+    refuse,
+    loadDeclared: async () => {
+      const dir = new URL('../schema/access/', import.meta.url);
+      let names = [];
+      try {
+        names = migrationFiles(await readdir(dir));
+      } catch (e) {
+        if (e?.code !== 'ENOENT') throw e;
+      }
+      const all = [];
+      for (const n of names) all.push(JSON.parse(await readFile(new URL(n, dir), 'utf8')));
+      const applied = new Set(
+        (await (await svc('ka_cms_migrations')).readByQuery({ limit: -1, fields: ['version'] }).catch(() => [])).map(
+          (r) => r.version,
+        ),
+      );
+      return foldMigrations(all.filter((m) => applied.has(m.version))).policies;
+    },
+  });
 
   async function readAll(name, filter) {
     return (await svc(name)).readByQuery({ limit: -1, ...(filter ? { filter } : {}) });
