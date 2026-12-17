@@ -3,11 +3,12 @@ import { rewardUnit } from '../lib/rewarded';
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card } from './ui';
 import { Icon } from './icons';
-import { Sheet } from './game';
+import { Dialog, Sheet } from './game';
 import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
 import { Pop } from './play-feedback';
@@ -29,6 +30,8 @@ import {
   watchAndClaim,
 } from '../lib/liveops';
 import { useDisplay } from '../state/display';
+import { shouldShowSupplyPopup, supplyPopupKey } from '../lib/experience';
+import { useExperience } from '../lib/experience-query';
 import { font, usePalette, makeThemedStyles, radius, space } from '../theme';
 
 function useNames() {
@@ -157,6 +160,98 @@ export function SupplyCard({
         )}
       </Pop>
     </Card>
+  );
+}
+
+/**
+ * 每日補給 popup (V7 §7): at most `supplyPopup.maxPerDay` times per Taipei day, only while today's stamp is
+ * unclaimed, never over an announcement, never for guests. The day comes from the server; the phone clock can't add
+ * a claim, and a dismissal counts as a showing.
+ */
+export function SupplyPopup({
+  liveops,
+  userId,
+  isGuest,
+  announcementOpen,
+  onMessage,
+}: {
+  liveops: LiveOps | undefined;
+  userId: string | undefined;
+  isGuest: boolean;
+  announcementOpen: boolean;
+  onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
+}) {
+  const palette = usePalette();
+  const s = useStyles();
+  const names = useNames();
+  const refresh = useRefreshRewards();
+  const settings = useExperience();
+  const [shown, setShown] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const key = userId && settings.today ? supplyPopupKey(userId, settings.today) : null;
+  useEffect(() => {
+    setOpen(false);
+    setShown(null);
+    if (!key) return;
+    let live = true;
+    void AsyncStorage.getItem(key).then((v) => live && setShown(Number(v ?? 0) || 0));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  const w = liveops?.weeklySupply;
+  const eligible =
+    shown !== null &&
+    shouldShowSupplyPopup({ settings, supply: w, shownToday: shown, announcementOpen, isGuest });
+  useEffect(() => {
+    if (!eligible || open || !key) return;
+    setOpen(true);
+    const next = (shown ?? 0) + 1;
+    setShown(next);
+    void AsyncStorage.setItem(key, String(next));
+  }, [eligible, open, key, shown]);
+  if (!w || !open) return null;
+  const today = w.nextDay ? w.days[w.nextDay - 1] : null;
+  const close = () => setOpen(false);
+  return (
+    <Dialog visible={open} title="今日補給" onClose={close}>
+      <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
+        {w.days.map((_, i) => (
+          <View key={i} style={[s.cell, i < w.claimedDays && s.cellDone]}>
+            {i < w.claimedDays ? (
+              <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
+            ) : (
+              <Text style={s.cellText}>{i + 1}</Text>
+            )}
+          </View>
+        ))}
+      </View>
+      <Body small muted>
+        七天的印章，漏掉的日子不會歸零。
+      </Body>
+      {today ? (
+        <Button
+          label={`領第 ${w.nextDay} 天：${supplyDayText(today, names)}`}
+          busy={busy}
+          onPress={() => {
+            setBusy(true);
+            claimSupply()
+              .then(() => {
+                cue('gift_open');
+                onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+                close();
+              })
+              .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+              .finally(() => {
+                setBusy(false);
+                void refresh();
+              });
+          }}
+        />
+      ) : null}
+      <Button label="之後再說" kind="quiet" onPress={close} />
+    </Dialog>
   );
 }
 

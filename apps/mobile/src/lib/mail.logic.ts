@@ -9,7 +9,7 @@ export interface MailItem {
   kind: MailKind;
   title: string;
   body: string;
-  attachments: { coins: number; credits: number };
+  attachments: { coins: number; credits: number; items?: { itemId: string; name: string; type: string }[] };
   sentAt: string;
   expiresAt: string | null;
   read: boolean;
@@ -62,10 +62,12 @@ export function expiryText(m: Pick<MailItem, 'expiresAt' | 'claimable'>, nowMs: 
 export function attachmentParts(
   a: MailItem['attachments'],
   names: { coins: string; play_credit: string },
-): { kind: 'coins' | 'play_credit'; text: string }[] {
-  const out: { kind: 'coins' | 'play_credit'; text: string }[] = [];
+): { kind: 'coins' | 'play_credit' | 'item'; text: string }[] {
+  const out: { kind: 'coins' | 'play_credit' | 'item'; text: string }[] = [];
   if (a.coins > 0) out.push({ kind: 'coins', text: `${names.coins} ×${a.coins.toLocaleString('zh-TW')}` });
   if (a.credits > 0) out.push({ kind: 'play_credit', text: `${names.play_credit} ×${a.credits}` });
+  // V7 cosmetics: named by the catalog; one the player already owns is not given twice
+  for (const i of a.items ?? []) out.push({ kind: 'item', text: `造型「${i.name}」` });
   return out;
 }
 

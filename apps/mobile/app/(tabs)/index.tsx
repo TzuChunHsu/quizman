@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
 import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
-import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/components/liveops';
+import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
@@ -176,6 +176,7 @@ function HomeContent() {
           xpLabel={xpLabel}
           resources={resources}
           onPressPlayer={() => router.push('/profile')}
+          onPressAvatar={() => router.push('/wardrobe')}
           trailing={
             <HudIconButton
               icon="mail"
@@ -341,6 +342,13 @@ function HomeContent() {
         )}
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
+      <SupplyPopup
+        liveops={liveops.data}
+        userId={m.userId}
+        isGuest={m.isGuest}
+        announcementOpen={!!urgent || !home.data}
+        onMessage={setMsg}
+      />
       <LowSparksSheet
         visible={lowSparks}
         onClose={() => setLowSparks(false)}

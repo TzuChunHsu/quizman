@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Tag } from '../src/components/game';
-import { ResourceIcon } from '../src/components/icons';
+import { Icon, ResourceIcon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
 import { profileQueryOptions } from '../src/lib/profile-query';
@@ -28,6 +28,8 @@ import {
 } from '../src/lib/mail.logic';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
+import { announceGain } from '../src/state/feedback';
+import { useSession } from '../src/state/session';
 import { font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const KIND_TONE: Record<MailKind, 'navy' | 'corgi' | 'green'> = {
@@ -82,7 +84,13 @@ export default function MailScreen() {
     setBusy(m.mailId);
     setMsg(null);
     try {
-      await api(`/v1/me/mail/${m.mailId}/claim`, { method: 'POST', idempotencyKey: key });
+      const r = await api<{ mailId: string; coins: number; alreadyClaimed?: boolean }>(
+        `/v1/me/mail/${m.mailId}/claim`,
+        { method: 'POST', idempotencyKey: key },
+      );
+      const userId = useSession.getState().me?.userId;
+      if (userId && r && !r.alreadyClaimed && r.coins > 0)
+        announceGain({ txId: `mail:${m.mailId}`, userId, kind: 'coins', amount: r.coins });
       const got = attachmentParts(m.attachments, names)
         .map((p) => p.text)
         .join('、');
@@ -270,8 +278,12 @@ function Letter({
           {parts.length > 0 ? (
             <View style={styles.attachRow}>
               {parts.map((p) => (
-                <View key={p.kind} style={[styles.attach, m.claimed && styles.attachDone]}>
-                  <ResourceIcon kind={p.kind} size={18} />
+                <View key={p.kind + p.text} style={[styles.attach, m.claimed && styles.attachDone]}>
+                  {p.kind === 'item' ? (
+                    <Icon name="sparkle" size={18} color={palette.navy} />
+                  ) : (
+                    <ResourceIcon kind={p.kind} size={18} />
+                  )}
                   <Text style={[styles.attachText, m.claimed && { color: palette.inkSoft }]}>{p.text}</Text>
                 </View>
               ))}

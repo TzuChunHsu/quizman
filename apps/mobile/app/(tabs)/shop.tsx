@@ -3,14 +3,18 @@
  * with the wallet, two quiet rewarded-ad tiles (daily 汪鑽, free 柯基幣), the 儲值與禮包 entry, then the shelf by
  * category (頭像 / 頭像框 / 個人名牌 / 稱號 / 表情包 / 組合包 first). Item prices come from a server quote and are
  * confirmed before charging. Platform purchases live on the store page (app/store.tsx).
+ *
+ * V7 §8/§11: tapping a price first asks 購買 or 預覽. 預覽 shows the item on the player's current look without
+ * changing what is equipped; after a purchase the player is offered to wear it straight away. The rotating shelves
+ * at the top only choose which catalog items to feature; prices, availability and ownership stay the catalog's.
  */
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate } from '../../src/components/cosmetics';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
-import { CostLine, HudCounter, Sheet, Tag } from '../../src/components/game';
+import { CostLine, Dialog, HudCounter, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
@@ -19,6 +23,7 @@ import { cosmeticCdnRoot, useCosmeticEquipment, useHomeThemes } from '../../src/
 import { homeThemePalette } from '../../src/lib/theme.logic';
 import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
 import { cue } from '../../src/lib/feedback';
+import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
 import { applyShopPurchase, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
@@ -73,7 +78,12 @@ export default function ShopScreen() {
     price: number;
     currency: 'coins' | 'gems';
     key: string;
+    item: Shop['items'][number];
   } | null>(null);
+  // V7: the 購買／預覽 choice shown before anything is quoted, and the "wear it now?" offer after a purchase
+  const [choice, setChoice] = useState<Shop['items'][number] | null>(null);
+  const [bought, setBought] = useState<Shop['items'][number] | null>(null);
+  const params = useLocalSearchParams<{ item?: string }>();
   const outfit = useCosmeticEquipment();
   const themes = useHomeThemes();
   const [previewId, setPreview] = useState<string | null>(null);
@@ -89,6 +99,17 @@ export default function ShopScreen() {
     (i) => i.type !== 'home_theme' || (themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId)),
   );
   const preview = items.find((item) => item.itemId === previewId);
+  const rotation = useQuery({
+    queryKey: ['shop', 'rotation', me?.userId],
+    queryFn: ({ signal }) => api<Rotation>('/v1/shop/rotation', { signal }),
+    enabled: !!me?.userId,
+    staleTime: 60_000,
+  });
+  const shelves = rotationShelves(rotation.data, items);
+  // opened from the wardrobe with an item: show its preview once the catalog has it
+  useEffect(() => {
+    if (params.item && items.some((i) => i.itemId === params.item)) setPreview(params.item);
+  }, [params.item, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = !!firstPage?.purchasesEnabled;
   const isSelectedTheme = (item: Shop['items'][number]) =>
     item.type === 'home_theme' && !!item.assetId && outfit.data?.home_theme?.assetId === item.assetId;
@@ -108,7 +129,7 @@ export default function ShopScreen() {
         method: 'POST',
         body: { itemId: i.itemId, ...(i.type === 'home_theme' && { themeAssetId: i.assetId }) },
       });
-      setConfirm({ ...q, name: i.name, type: i.type, key: newKey() });
+      setConfirm({ ...q, name: i.name, type: i.type, key: newKey(), item: i });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'PRICE_CHANGED') refreshChangedOffer(me?.userId);
       setMsg({ kind: 'error', text: errorText(e) });
@@ -129,8 +150,11 @@ export default function ShopScreen() {
       });
       if (useSession.getState().me?.userId !== buyer) return;
       cue('purchase');
-      setMsg({ kind: 'success', text: `買到了「${confirm.name}」，可以裝備了。` });
+      setMsg({ kind: 'success', text: `買到了「${confirm.name}」。` });
       await applyShopPurchase(qc, buyer, result.granted);
+      void qc.invalidateQueries({ queryKey: ['wardrobe', buyer] });
+      // a bundle has no slot of its own; anything else can be worn straight away
+      if (confirm.type !== 'bundle') setBought({ ...confirm.item, owned: true });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'PRICE_CHANGED') refreshChangedOffer(me?.userId);
       setMsg({ kind: 'error', text: errorText(e) });
@@ -198,6 +222,40 @@ export default function ShopScreen() {
       </Card>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
+
+      {shelves.map((shelf) => (
+        <View key={shelf.key} style={{ gap: space.sm }}>
+          <View style={styles.shelfHead}>
+            <SectionTitle>{shelf.title}</SectionTitle>
+            <Text style={styles.signNote}>{endsInText(shelf.endsAt, Date.now())}</Text>
+          </View>
+          <View style={styles.shelf}>
+            {shelf.items.map((i) => (
+              <Pressable
+                key={i.itemId}
+                style={styles.featured}
+                accessibilityRole="button"
+                accessibilityLabel={`${i.name}，${i.price ?? ''} ${i.currency ? names[i.currency] : ''}`}
+                onPress={() => (i.owned ? setPreview(i.itemId) : setChoice(i))}
+              >
+                <View style={styles.preview}>
+                  <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
+                  {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} />}
+                </View>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {i.name}
+                </Text>
+                {i.price && i.currency ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <ResourceIcon kind={i.currency} size={16} />
+                    <Text style={styles.priceText}>{i.price}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
 
       <SectionTitle>造型</SectionTitle>
       {themes.data?.enabled && outfit.data?.home_theme && (
@@ -271,7 +329,7 @@ export default function ShopScreen() {
                       label={`${i.price}`}
                       a11y={`用 ${i.price} 個${names[i.currency]}購買「${i.name}」`}
                       disabled={!open || busy === i.itemId}
-                      onPress={() => void quote(i)}
+                      onPress={() => setChoice(i)}
                     />
                   ) : (
                     <Text style={styles.notForSale}>非賣品</Text>
@@ -362,7 +420,7 @@ export default function ShopScreen() {
                 }}
               />
             ) : preview.currency && preview.price && open ? (
-              <Button label="查看購買價格" busy={busy === preview.itemId} onPress={() => void quote(preview)} />
+              <Button label="購買" icon="store" busy={busy === preview.itemId} onPress={() => void quote(preview)} />
             ) : null}
           </>
         )}
@@ -393,6 +451,54 @@ export default function ShopScreen() {
           </>
         )}
       </Sheet>
+
+      <Dialog visible={!!choice} onClose={() => setChoice(null)} title={choice?.name ?? ''}>
+        {choice && (
+          <>
+            <Body muted>
+              {choice.price} {choice.currency ? names[choice.currency] : ''}・{TYPES[choice.type]?.label ?? choice.type}
+            </Body>
+            <Button
+              label="購買"
+              icon="store"
+              busy={busy === choice.itemId}
+              onPress={() => {
+                const i = choice;
+                setChoice(null);
+                void quote(i);
+              }}
+            />
+            <Button
+              label="預覽"
+              kind="secondary"
+              onPress={() => {
+                setPreview(choice.itemId);
+                setChoice(null);
+              }}
+            />
+            <Button label="先不要" kind="quiet" onPress={() => setChoice(null)} />
+          </>
+        )}
+      </Dialog>
+
+      <Dialog visible={!!bought} onClose={() => setBought(null)} title="現在穿上嗎？">
+        {bought && (
+          <>
+            <Body>「{bought.name}」已經放進衣櫃了。</Body>
+            <Button
+              label="穿上"
+              icon="check"
+              busy={busy === bought.itemId}
+              onPress={() => {
+                const i = bought;
+                setBought(null);
+                void equip(i);
+              }}
+            />
+            <Button label="之後再說" kind="quiet" onPress={() => setBought(null)} />
+          </>
+        )}
+      </Dialog>
 
       <Sheet visible={needLink && !!me?.isGuest} onClose={() => setNeedLink(false)} title="先綁定帳號">
         <Body>{LINK_TO_BUY}</Body>
@@ -493,5 +599,18 @@ const useStyles = makeThemedStyles((palette) =>
     pricePressed: { opacity: 0.8 },
     priceText: { fontSize: font.lead, fontWeight: '800', color: palette.buzzerDeep },
     confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    shelfHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
+    featured: {
+      width: '31%',
+      flexGrow: 1,
+      maxWidth: '33%',
+      padding: space.sm,
+      gap: space.xs,
+      alignItems: 'center',
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      backgroundColor: palette.plaster,
+    },
   }),
 );

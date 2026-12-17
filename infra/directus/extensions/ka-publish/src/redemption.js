@@ -6,6 +6,7 @@
 // for a GENERATED campaign come from a custom route that streams them to the requesting staff member as a CSV
 // download with no-store: nothing is written to Directus files, items, logs or activity.
 // Activation, pause, resume and cancel are admin actions (ops_admin_requests: redeem_*), never fields here.
+import { rewardItems } from './mail.js';
 import { signRequest } from './manifest.js';
 
 export const REDEEM_COLLECTION = 'ka_redeem_campaigns';
@@ -70,6 +71,8 @@ export function draftFromRow(row, staffId, publicCode) {
     editedBy: staffId,
   };
   if (typeof publicCode === 'string' && publicCode.trim() !== '') d.publicCode = publicCode;
+  const items = rewardItems(row.reward_items);
+  if (items.length) d.items = items;
   return d;
 }
 

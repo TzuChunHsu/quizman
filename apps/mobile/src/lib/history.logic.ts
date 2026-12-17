@@ -60,6 +60,8 @@ export interface RankedSeasonView {
   draws: number;
   winRatePct: number | null;
   currentWinStreak: number;
+  /** V7 §15, present only when flags.rankedProgress is on */
+  progress?: import('./experience').RankedProgress | null;
   bestWinStreak: number;
 }
 

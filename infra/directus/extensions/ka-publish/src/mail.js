@@ -8,6 +8,15 @@ export const MAIL_COLLECTION = 'ka_mail_campaigns';
 const iso = (v) => (v ? new Date(v).toISOString() : null);
 const intOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
+/**
+ * V7 reward items: the editor lists shop item ids (a tag list or one per comma). The API checks each id against the
+ * published catalog; this only tidies the list.
+ */
+export function rewardItems(v) {
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\s]+/) : [];
+  return [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
+}
+
 /** The signed /internal/mail/drafts body for one row. Cohort and budget fields are only sent when used. */
 export function mailDraftBody(m, staffId) {
   const body = {
@@ -34,6 +43,8 @@ export function mailDraftBody(m, staffId) {
   const budgetCredits = intOrNull(m.budget_credits);
   if (budgetCoins !== null) body.budgetCoins = budgetCoins;
   if (budgetCredits !== null) body.budgetCredits = budgetCredits;
+  const items = rewardItems(m.reward_items);
+  if (items.length) body.items = items;
   return body;
 }
 
@@ -51,6 +62,9 @@ export function mailProblems(m) {
       out.push('註冊期間的結束要晚於開始');
   } else if (m.cohort_joined_from || m.cohort_joined_to || intOrNull(m.cohort_min_level) !== null)
     out.push('族群條件只用在「指定族群」');
+  const items = rewardItems(m.reward_items);
+  if (items.length > 5) out.push('一封信最多附 5 個造型');
+  if (items.length && (m.kind === 'NOTICE' || m.audience === 'NOTICE_ALL')) out.push('公告不能附造型');
   const bc = intOrNull(m.budget_coins);
   const bk = intOrNull(m.budget_credits);
   if (bc !== null && (coins === 0 || bc < coins)) out.push('金幣總預算至少要夠發給一位玩家，而且信件要有金幣');

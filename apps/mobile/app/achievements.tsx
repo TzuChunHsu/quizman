@@ -19,6 +19,8 @@ import {
   STATE_LABEL,
   toggleShowcase,
 } from '../src/lib/achievements.logic';
+import { nearCompletion, remainingText } from '../src/lib/experience';
+import { useExperience } from '../src/lib/experience-query';
 import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
@@ -26,6 +28,7 @@ export default function AchievementsScreen() {
   const palette = usePalette();
   const styles = useStyles();
   const qc = useQueryClient();
+  const exp = useExperience();
   const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
   const [category, setCategory] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -51,6 +54,7 @@ export default function AchievementsScreen() {
       </Screen>
     );
   const list = awards.data.achievements;
+  const near = nearCompletion(list, exp.achievements);
   const shown = showcaseItems(list, picked);
 
   const save = async () => {
@@ -70,6 +74,20 @@ export default function AchievementsScreen() {
   return (
     <Screen>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
+      {near.length > 0 && (
+        <View style={styles.near} accessible accessibilityLabel="快完成的成就">
+          <Text style={styles.shelfTitle}>快完成了</Text>
+          {near.map((a) => (
+            <View key={a.id} style={styles.nearRow}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.nearTitle}>{a.title}</Text>
+                <ProgressBar fraction={a.pct / 100} label={`${a.title} ${a.pct}%`} />
+              </View>
+              <Text style={styles.nearLeft}>{remainingText(a)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       {slots > 0 && (
         <View style={styles.shelf}>
           <View style={styles.shelfHead}>
@@ -186,6 +204,17 @@ const RARITY_TONE: Record<AchievementView['rarity'], 'navy' | 'green' | 'red' | 
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    near: {
+      gap: space.sm,
+      padding: space.md,
+      borderRadius: radius.tile,
+      backgroundColor: palette.wainscot,
+      borderWidth: 1,
+      borderColor: palette.wainscotDeep,
+    },
+    nearRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    nearTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    nearLeft: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '600' },
     shelf: {
       backgroundColor: palette.wainscot,
       borderRadius: radius.tile,
