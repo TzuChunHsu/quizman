@@ -636,32 +636,50 @@ describe('Category Survival room', () => {
     }
   });
 
-  for (const mode of ['CUSTOM_CATEGORY', 'SYSTEM_CONSENSUS'] as const) {
-    it(`completes a ${mode} consensus vote after hibernation`, async () => {
-      vi.useFakeTimers({ now: T0, toFake: ['Date'] });
-      try {
-        const h = harness(mode);
-        await h.object().webSocketMessage(h.host, msg('START', {}));
-        expect(h.pins).toHaveLength(mode === 'CUSTOM_CATEGORY' ? 0 : 1);
-        expect(h.state().phase).toBe('SURVIVAL');
-        vi.setSystemTime(h.state().cs!.revealUntil);
-        await h.object().alarm();
-        const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
-        await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '火龍果' }));
-        expect(h.state().cs!.accepted).toHaveLength(0);
-        const vote = h.state().cs!.activeVote!;
-        expect(vote).not.toBeNull();
-        const voter = turn === A ? h.guest : h.host;
-        await h.object().webSocketMessage(voter, msg('CS_VOTE', { voteId: vote.voteId, choice: 'ACCEPT' }));
-        expect(h.state().cs!.accepted.map((a) => a.canonical)).toEqual(['火龍果']);
-        expect(h.state().cs!.activeVote).toBeNull();
-        expect(h.state().phase).toBe('SURVIVAL');
-        if (mode === 'CUSTOM_CATEGORY') expect(h.state().cs!.candidateOutbox).toEqual([]);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-  }
+  // V7 §6: a custom category uses the challenge window (the other player can accept early); a two-player game in a
+  // system category is a strict duel, so an unknown answer is refused instead of opening a vote.
+  it('accepts a CUSTOM_CATEGORY answer through the challenge window after hibernation', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('CUSTOM_CATEGORY');
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      expect(h.pins).toHaveLength(0);
+      expect(h.state().phase).toBe('SURVIVAL');
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '火龍果' }));
+      expect(h.state().cs!.accepted).toHaveLength(0);
+      const pending = h.state().cs!.pending!;
+      expect(pending).not.toBeNull();
+      const other = turn === A ? h.guest : h.host;
+      await h.object().webSocketMessage(other, msg('CS_CHALLENGE', { pendingId: pending.pendingId, action: 'ACCEPT' }));
+      expect(h.state().cs!.accepted.map((a) => a.canonical)).toEqual(['火龍果']);
+      expect(h.state().cs!.pending ?? null).toBeNull();
+      expect(h.state().phase).toBe('SURVIVAL');
+      expect(h.state().cs!.candidateOutbox).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses an unknown SYSTEM_CONSENSUS answer in a two-player duel after hibernation', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('SYSTEM_CONSENSUS');
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      expect(h.pins).toHaveLength(1);
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_SUBMIT', { text: '火龍果' }));
+      expect(h.state().cs!.accepted).toHaveLength(0);
+      expect(h.state().cs!.activeVote).toBeNull();
+      expect(h.state().cs!.pending ?? null).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('does not build a full answer wall for a delta-only turn', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });

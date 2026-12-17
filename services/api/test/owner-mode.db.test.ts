@@ -132,15 +132,12 @@ describe('single owner: confirmation instead of a second approver', () => {
     await ownerCall(later.requestId, { owner, decision: 'CANCEL' });
   });
 
-  it('protects value: re-authentication, cooldown, then runs', async () => {
+  it('protects value: fresh re-authentication, no waiting period (V7 §3), then runs', async () => {
     const p = await player();
     const r = await request({ action: 'coin_compensation', targetId: p, params: { amount: 1_000 } });
     expect(r.result.tier).toBe('PROTECTED');
+    expect(SOLO_LIMITS.protectedCooldownMinutes).toBe(0);
     const phrase = r.result.confirmPhrase;
-    expect(
-      (await ownerCall(r.requestId, { owner, decision: 'CONFIRM', phrase, reauth: reauth() })).body.error?.code,
-    ).toBe('INVALID_STATE'); // cooldown
-    h.clock.t += SOLO_LIMITS.protectedCooldownMinutes * 60_000;
     expect((await ownerCall(r.requestId, { owner, decision: 'CONFIRM', phrase })).body.error?.code).toBe('FORBIDDEN');
     expect(
       (await ownerCall(r.requestId, { owner, decision: 'CONFIRM', phrase, reauth: reauth(10 * 60_000) })).body.error

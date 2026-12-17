@@ -1,16 +1,21 @@
 /**
  * 我的 (NEW-UI-03): the player's student ID card, report card, badges and milestones, then the places a player
  * looks things up. Settings and account actions open from the gear in the header only (app/settings.tsx); the
- * pencil on the card edits the nickname (app/profile-edit.tsx).
+ * pencil on the card opens the rename sheet (V7 §9) and the avatar opens the wardrobe (V7 §10).
  */
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Share, View } from 'react-native';
 import { Banner, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
+import { RenameSheet } from '../../src/components/RenameSheet';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { xpFraction } from '../../src/lib/campus.logic';
+import { shareText } from '../../src/lib/experience';
+import { useExperience } from '../../src/lib/experience-query';
+import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 
@@ -19,6 +24,8 @@ export default function Profile() {
   const outfit = useCosmeticEquipment();
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const [renaming, setRenaming] = useState(false);
+  const exp = useExperience();
   if (!me) return <Screen edges={[]}>{null}</Screen>;
   const xpLabel =
     me.xp.toNext === null
@@ -33,7 +40,8 @@ export default function Profile() {
         level={me.xp.level}
         xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}
         xpLabel={xpLabel}
-        onEdit={() => router.push('/profile-edit')}
+        onEdit={() => setRenaming(true)}
+        onAvatarPress={() => router.push('/wardrobe')}
         tags={
           me.ratings.length === 0 ? (
             <Tag text="本季尚未參加排位" tone="navy" />
@@ -56,6 +64,7 @@ export default function Profile() {
         />
       )}
 
+      <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
       <PlayerRecord />
 
       <SectionTitle>查詢</SectionTitle>
@@ -67,6 +76,22 @@ export default function Profile() {
           <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
           <MenuRow icon="store" label="收藏與造型" onPress={() => router.push('/shop')} />
           <MenuRow icon="play" label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
+          {exp.shareCard && !me.isGuest ? (
+            <MenuRow
+              icon="share"
+              label="分享我的檔案"
+              value="只分享公開資料"
+              onPress={() => {
+                const best = [...me.ratings].sort((a, b) => b.rating - a.rating)[0];
+                const message = shareText(
+                  exp.shareCard,
+                  { nickname: me.nickname, level: me.xp.level, rank: rankTierLabel(best?.tier) },
+                  exp.shareCard!.fields,
+                );
+                void Share.share({ message }).catch(() => undefined);
+              }}
+            />
+          ) : null}
         </MenuGroup>
       </View>
     </Screen>

@@ -350,6 +350,10 @@ export class RoomDO implements DurableObject {
           return await this.apply((cfg, s) =>
             core.survivalVote(cfg, s, userId, msg.payload.voteId, msg.payload.choice, now),
           );
+        case 'CS_CHALLENGE':
+          return await this.apply((cfg, s) =>
+            core.survivalChallenge(cfg, s, userId, msg.payload.pendingId, msg.payload.action === 'CHALLENGE', now),
+          );
         case 'CS_TOPIC_VOTE':
           return await this.apply((cfg, s) => core.survivalTopicVote(cfg, s, userId, msg.payload.categoryId, now));
         case 'CS_REMATCH':

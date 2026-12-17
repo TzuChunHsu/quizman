@@ -72,6 +72,7 @@ export function validateSurvivalSettings(
   } else {
     if (s.customCategory) throw new ApiError('VALIDATION_FAILED', 'custom category requires custom mode');
     if (validationMode === 'SYSTEM_CONSENSUS') assertFlag(cfg, 'csConsensus');
+    if (validationMode === 'SYSTEM_CHALLENGE') assertFlag(cfg, 'csChallenge');
     assertCategoryListed(s.categoryId, banks);
   }
   const v = cfg.survival;

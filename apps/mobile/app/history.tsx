@@ -21,6 +21,7 @@ import {
   type HistoryPage,
   type RankedSeasonView,
 } from '../src/lib/history.logic';
+import { rankProgressText } from '../src/lib/experience';
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
@@ -66,6 +67,7 @@ export default function History() {
                   {s.seasonName}・{labels[s.answerMode]}
                 </Text>
                 <Text style={styles.seasonLine}>{rankedLine(s)}</Text>
+                {s.current && s.progress ? <Text style={styles.seasonLine}>{rankProgressText(s.progress)}</Text> : null}
               </View>
               {s.current ? <Tag text="本季" tone="corgi" /> : null}
               <View style={{ alignItems: 'flex-end' }}>

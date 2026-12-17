@@ -667,6 +667,8 @@ export function internalRoutes() {
               bankVersion: z.number().int().min(0),
               normalizationVersion: z.string().min(1).max(64),
               acceptedAtMs: z.number().int().min(0),
+              // V7 §6: rooms send the evidence only for answers that were not accepted unanimously
+              evidence: z.enum(['UNANIMOUS', 'MAJORITY', 'UNCHALLENGED']).optional(),
             }),
           )
           .max(100),

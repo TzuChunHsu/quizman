@@ -93,10 +93,20 @@ export const FLAGS_ADDED_OFF = [
   'dynamicLoadingThemes',
   'retentionV5',
   'customRedeem',
+  'csChallenge',
+  'paidRename',
+  'supplyPopup',
+  'shopRotation',
+  'wardrobe',
+  'appearancePresets',
+  'hudFeedback',
+  'achievementHints',
+  'rankedProgress',
+  'shareCard',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
-export const GROUPS_ADDED_BEHIND_FLAG = ['survival'] as const satisfies readonly (keyof GameConfig)[];
+export const GROUPS_ADDED_BEHIND_FLAG = ['survival', 'experience'] as const satisfies readonly (keyof GameConfig)[];
 
 /**
  * Keys added inside existing rule groups by the 2026Q4 economy rework. A release stored before them is read with
@@ -131,6 +141,23 @@ const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, u
   { path: ['survival', 'maxMatchMs'], legacy: () => DEFAULT_CONFIG.survival.maxMatchMs },
   { path: ['survival', 'speedTurnSeconds'], legacy: () => DEFAULT_CONFIG.survival.speedTurnSeconds },
   { path: ['survival', 'coopTargetOptions'], legacy: () => [...DEFAULT_CONFIG.survival.coopTargetOptions] },
+  // V7 Category Survival V3: a release stored before it keeps the V5 unanimous vote and no duel fallback
+  { path: ['survival', 'challengeSeconds'], legacy: () => DEFAULT_CONFIG.survival.challengeSeconds },
+  { path: ['survival', 'votePolicy'], legacy: () => 'UNANIMOUS' },
+  { path: ['survival', 'duelStrict'], legacy: () => false },
+  { path: ['survival', 'maxDisputeSkipsPerPlayer'], legacy: () => DEFAULT_CONFIG.survival.maxDisputeSkipsPerPlayer },
+  { path: ['survival', 'maxDisputesPerMatch'], legacy: () => DEFAULT_CONFIG.survival.maxDisputesPerMatch },
+  { path: ['survival', 'collectUnchallenged'], legacy: () => false },
+  { path: ['survival', 'defaultValidationMode'], legacy: () => 'SYSTEM_STRICT' },
+  { path: ['survival', 'candidateReviewGroups'], legacy: () => DEFAULT_CONFIG.survival.candidateReviewGroups },
+  // V7 paid rename keys: the flag (read as false) keeps the original free-change behaviour for an old release
+  { path: ['user', 'freeNicknameChanges'], legacy: () => 1 },
+  { path: ['user', 'nicknameChangePrice'], legacy: () => DEFAULT_CONFIG.user.nicknameChangePrice },
+  { path: ['user', 'nicknameChangeCurrency'], legacy: () => DEFAULT_CONFIG.user.nicknameChangeCurrency },
+  { path: ['user', 'nicknameDiscountPct'], legacy: () => 0 },
+  { path: ['user', 'freeRenameUntil'], legacy: () => '' },
+  { path: ['rewards', 'supplyPopup'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.supplyPopup) },
+  { path: ['shop', 'rotation'], legacy: () => structuredClone(DEFAULT_CONFIG.shop.rotation) },
 ];
 
 function fillMissing(root: Record<string, unknown>, path: readonly string[], value: () => unknown): void {

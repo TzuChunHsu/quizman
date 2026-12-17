@@ -299,6 +299,7 @@ export default function RootLayout() {
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
+            <Stack.Screen name="wardrobe" options={{ title: '衣櫃' }} />
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
             <Stack.Screen name="announcements" options={{ title: '公告中心' }} />
             <Stack.Screen name="mail" options={{ title: '官方信箱' }} />

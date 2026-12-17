@@ -1746,6 +1746,24 @@
       "default": 20
     },
     {
+      "key": "rewards.supplyPopup.maxPerDay",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 3,
+      "default": 1
+    },
+    {
+      "key": "rewards.supplyPopup.deferToAnnouncements",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
       "key": "credits.version",
       "group": "credits",
       "groupLabel": "靈感（入場／回復／補充）",
@@ -2363,6 +2381,92 @@
       ]
     },
     {
+      "key": "shop.rotation.dailySlots",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 12,
+      "default": 6
+    },
+    {
+      "key": "shop.rotation.weeklySlots",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 12,
+      "default": 3
+    },
+    {
+      "key": "shop.rotation.featuredSlots",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 6,
+      "default": 2
+    },
+    {
+      "key": "shop.rotation.sections.daily",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "shop.rotation.sections.weekly",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "shop.rotation.sections.featured",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "shop.rotation.sections.all",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "shop.rotation.eligibleTypes",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "avatar",
+        "frame",
+        "nameplate",
+        "title",
+        "bundle"
+      ]
+    },
+    {
+      "key": "shop.rotation.seed",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000000,
+      "default": 1
+    },
+    {
       "key": "emotes.cooldownMs",
       "group": "emotes",
       "groupLabel": "表情",
@@ -2411,7 +2515,7 @@
     {
       "key": "user.nicknameMin",
       "group": "user",
-      "groupLabel": "暱稱規則",
+      "groupLabel": "暱稱規則與改名價格",
       "highRisk": false,
       "kind": "integer",
       "min": 1,
@@ -2421,7 +2525,7 @@
     {
       "key": "user.nicknameMax",
       "group": "user",
-      "groupLabel": "暱稱規則",
+      "groupLabel": "暱稱規則與改名價格",
       "highRisk": false,
       "kind": "integer",
       "min": 1,
@@ -2431,12 +2535,62 @@
     {
       "key": "user.nicknameChangeCooldownMs",
       "group": "user",
-      "groupLabel": "暱稱規則",
+      "groupLabel": "暱稱規則與改名價格",
       "highRisk": false,
       "kind": "integer",
       "min": 0,
       "max": 2592000000,
       "default": 86400000
+    },
+    {
+      "key": "user.freeNicknameChanges",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5,
+      "default": 1
+    },
+    {
+      "key": "user.nicknameChangePrice",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 10000,
+      "default": 30
+    },
+    {
+      "key": "user.nicknameChangeCurrency",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "enum",
+      "choices": [
+        "coins",
+        "gems"
+      ],
+      "default": "gems"
+    },
+    {
+      "key": "user.nicknameDiscountPct",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 90,
+      "default": 0
+    },
+    {
+      "key": "user.freeRenameUntil",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "json",
+      "default": ""
     },
     {
       "key": "leaderboard.cacheTtlS",
@@ -2681,6 +2835,86 @@
       "highRisk": true,
       "kind": "boolean",
       "default": false
+    },
+    {
+      "key": "flags.csChallenge",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "flags.paidRename",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "flags.supplyPopup",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.shopRotation",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.wardrobe",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.appearancePresets",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.hudFeedback",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.achievementHints",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.rankedProgress",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "flags.shareCard",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
     },
     {
       "key": "resources.displayNames.play_credit",
@@ -3073,7 +3307,7 @@
       "kind": "integer",
       "min": 4,
       "max": 20,
-      "default": 8
+      "default": 5
     },
     {
       "key": "survival.maxVotesPerTurn",
@@ -3115,6 +3349,201 @@
         30,
         50,
         100
+      ]
+    },
+    {
+      "key": "survival.challengeSeconds",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 2,
+      "max": 15,
+      "default": 4
+    },
+    {
+      "key": "survival.votePolicy",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "enum",
+      "choices": [
+        "MAJORITY",
+        "UNANIMOUS"
+      ],
+      "default": "MAJORITY"
+    },
+    {
+      "key": "survival.duelStrict",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "survival.maxDisputeSkipsPerPlayer",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5,
+      "default": 2
+    },
+    {
+      "key": "survival.maxDisputesPerMatch",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 2,
+      "max": 20,
+      "default": 6
+    },
+    {
+      "key": "survival.collectUnchallenged",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "survival.defaultValidationMode",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "enum",
+      "choices": [
+        "SYSTEM_STRICT",
+        "SYSTEM_CONSENSUS",
+        "SYSTEM_CHALLENGE",
+        "CUSTOM_CATEGORY"
+      ],
+      "default": "SYSTEM_CHALLENGE"
+    },
+    {
+      "key": "survival.candidateReviewGroups",
+      "group": "survival",
+      "groupLabel": "逛三園",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 20,
+      "default": 3
+    },
+    {
+      "key": "experience.wardrobe.slots",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "avatar",
+        "frame",
+        "nameplate",
+        "title",
+        "home_theme"
+      ]
+    },
+    {
+      "key": "experience.wardrobe.presetLimit",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "key": "experience.feedback.intensity",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "enum",
+      "choices": [
+        "OFF",
+        "SUBTLE",
+        "STANDARD"
+      ],
+      "default": "STANDARD"
+    },
+    {
+      "key": "experience.feedback.durationMs",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 300,
+      "max": 900,
+      "default": 500
+    },
+    {
+      "key": "experience.feedback.sound",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "experience.achievements.nearCompletionLimit",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5,
+      "default": 3
+    },
+    {
+      "key": "experience.achievements.nearMinPct",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 10,
+      "max": 99,
+      "default": 60
+    },
+    {
+      "key": "experience.achievements.milestoneIds",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "json",
+      "default": []
+    },
+    {
+      "key": "experience.shareCard.fields",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "nickname",
+        "avatar",
+        "frame",
+        "nameplate",
+        "title",
+        "level",
+        "rank",
+        "achievements",
+        "collection"
+      ]
+    },
+    {
+      "key": "experience.shareCard.templates",
+      "group": "experience",
+      "groupLabel": "玩家體驗（衣櫃、回饋、成就提示、分享卡）",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "classic",
+        "night",
+        "campus"
       ]
     }
   ]

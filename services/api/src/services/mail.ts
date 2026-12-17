@@ -24,7 +24,8 @@ import {
 import { newId } from '../lib/ids';
 import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
-import { mailTargetingAvailable } from './schema-caps';
+import { activeReleaseId, assertGrantableItems, describeItems, grantItems, type ItemGrant } from './reward-grant';
+import { mailTargetingAvailable, v7LiveOpsAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const MAIL_SOURCE = 'MAIL_REWARD';
@@ -39,6 +40,8 @@ interface Row {
   body: string;
   coins: number;
   credits: number;
+  /** V7 cosmetic item ids (migration 0052; [] before it) */
+  items: string[];
   starts_at: Date | null;
   published_at: Date;
   expires_at: Date | null;
@@ -59,6 +62,13 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
   const cohort = d.audience === 'COHORT' ? d.cohort : null;
   if (!v2 && (cohort || d.budgetCoins !== null || d.budgetCredits !== null))
     throw new ApiError('FEATURE_UNAVAILABLE', 'targeted mail and budgets need migration 0050');
+  const v7 = await v7LiveOpsAvailable(sql);
+  if (d.items.length) {
+    if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
+    const releaseId = await activeReleaseId(sql);
+    if (!releaseId) throw new ApiError('FEATURE_UNAVAILABLE', 'no published release');
+    await assertGrantableItems(sql, releaseId, d.items);
+  }
   return sql.begin(async (tx) => {
     const [cur] = await tx<{ status: string; revision: number }[]>`
       SELECT status, revision FROM game.mail_campaigns WHERE campaign_id = ${d.campaignId} FOR UPDATE`;
@@ -79,6 +89,7 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
         UPDATE game.mail_campaigns SET kind = ${d.kind}, title = ${d.title}, body = ${d.body}, coins = ${d.coins},
           credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
           starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
+          ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
           ${
             extra
               ? tx`, cohort_joined_from = ${extra.cohort_joined_from}, cohort_joined_to = ${extra.cohort_joined_to},
@@ -103,6 +114,7 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
           expires_at: ts(d.expiresAt),
           created_by: d.editedBy,
           ...extra,
+          ...(v7 && { items: tx.json(d.items) }),
         })}`;
     }
     const ids = [...new Set(d.recipients)];
@@ -148,9 +160,17 @@ const isoOrNull = (v: string | null) => (v ? new Date(v).toISOString() : null);
  */
 export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promise<MailPublishParams> {
   const [c] = await sql<
-    ({ status: string; revision: number; coins: number; credits: number; audience: string } & V2Facts)[]
+    ({
+      status: string;
+      revision: number;
+      coins: number;
+      credits: number;
+      audience: string;
+      item_count: number;
+    } & V2Facts)[]
   >`
-    SELECT c.status, c.revision, c.coins, c.credits, c.audience, ${v2Facts(sql)}
+    SELECT c.status, c.revision, c.coins, c.credits, c.audience, ${v2Facts(sql)},
+      coalesce(jsonb_array_length(to_jsonb(c)->'items'), 0)::int AS item_count
     FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
@@ -163,6 +183,8 @@ export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promis
     audience: c.audience,
     recipients: n,
   };
+  // V7: the approver sees how many cosmetics go with the mail; absent when there are none, as before 0052
+  if (c.item_count > 0) facts.items = c.item_count;
   if (c.budget_coins !== null) facts.budgetCoins = Number(c.budget_coins);
   if (c.budget_credits !== null) facts.budgetCredits = Number(c.budget_credits);
   if (c.audience === 'COHORT') {
@@ -184,7 +206,7 @@ export function mailApprovals(p: Record<string, unknown>): number {
   const credits = Number(p.credits ?? 0);
   if (coins > MAIL_LIMITS.coins || credits > MAIL_LIMITS.credits)
     throw new ApiError('VALIDATION_FAILED', 'attachment over the hard limit');
-  const reward = coins > 0 || credits > 0;
+  const reward = coins > 0 || credits > 0 || Number(p.items ?? 0) > 0;
   if (!reward) return 1;
   if (p.audience === 'USER_LIST' && Number(p.recipients ?? 0) <= 50 && coins <= 500 && credits <= 3) return 1;
   return 2;
@@ -368,11 +390,11 @@ function visibleMailPage(sql: Sql | TxSql, userId: string, now: number, campaign
 async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
   return sql<Row[]>`
     SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
-           s.read_at, s.claimed_at, s.claim_result
+           coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items, s.read_at, s.claimed_at, s.claim_result
     ${visibleMailPage(sql, userId, now, campaignId)}`;
 }
 
-const hasReward = (r: Pick<Row, 'coins' | 'credits'>) => r.coins > 0 || r.credits > 0;
+const hasReward = (r: Pick<Row, 'coins' | 'credits' | 'items'>) => r.coins > 0 || r.credits > 0 || r.items.length > 0;
 
 function dto(r: Row): MailItemDto {
   return {
@@ -380,7 +402,11 @@ function dto(r: Row): MailItemDto {
     kind: r.kind,
     title: r.title,
     body: r.body,
-    attachments: { coins: r.coins, credits: r.credits },
+    attachments: {
+      coins: r.coins,
+      credits: r.credits,
+      ...(r.items.length && { items: r.items.map((itemId) => ({ itemId, name: itemId, type: 'unknown' })) }),
+    },
     sentAt: (r.starts_at ?? r.published_at).toISOString(),
     expiresAt: r.expires_at?.toISOString() ?? null,
     read: r.read_at !== null,
@@ -389,9 +415,22 @@ function dto(r: Row): MailItemDto {
   };
 }
 
+/** Replace attached item ids with their catalog names (one read for the whole page). */
+async function named(sql: Sql, rows: Row[]) {
+  const ids = [...new Set(rows.flatMap((r) => r.items))];
+  if (!ids.length) return rows.map((r) => dto(r));
+  const releaseId = await activeReleaseId(sql);
+  const names = new Map((releaseId ? await describeItems(sql, releaseId, ids) : []).map((i) => [i.itemId, i]));
+  return rows.map((r) => {
+    const d = dto(r);
+    if (d.attachments.items) d.attachments.items = d.attachments.items.map((i) => names.get(i.itemId) ?? i);
+    return d;
+  });
+}
+
 export async function listMail(sql: Sql, p: ProfileRow, now: number) {
   const rows = await visible(sql, p.user_id, now);
-  const items = rows.map((r) => dto(r));
+  const items = await named(sql, rows);
   return { items, unread: items.filter((i) => !i.read).length, claimable: items.filter((i) => i.claimable).length };
 }
 
@@ -399,9 +438,9 @@ export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
   // Match the visible inbox page, but transfer only two aggregate integers for the frequently polled badge.
   const [count] = await sql<{ unread: number; claimable: number }[]>`
     SELECT count(*) FILTER (WHERE read_at IS NULL)::int AS unread,
-           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0))::int AS claimable
+           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0 OR jsonb_array_length(items) > 0))::int AS claimable
     FROM (
-      SELECT s.read_at, s.claimed_at, c.coins, c.credits
+      SELECT s.read_at, s.claimed_at, c.coins, c.credits, coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items
       ${visibleMailPage(sql, p.user_id, now)}
     ) page`;
   return count ?? { unread: 0, claimable: 0 };
@@ -410,7 +449,7 @@ export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
 export async function getMail(sql: Sql, p: ProfileRow, campaignId: string, now: number) {
   const [r] = await visible(sql, p.user_id, now, campaignId);
   if (!r) throw new ApiError('NOT_FOUND', 'mail not found');
-  return dto(r);
+  return (await named(sql, [r]))[0]!;
 }
 
 /** Lock (creating if needed) the caller's state row for a mail they can see. */
@@ -443,6 +482,8 @@ export interface ClaimResult {
   mailId: string;
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
+  /** V7 cosmetics: granted now, already owned (not granted again), or no longer in the catalog */
+  items?: ItemGrant;
 }
 
 export async function claimMail(
@@ -486,7 +527,20 @@ export async function claimMail(
           now,
         )
       : { toFree: 0, toReserve: 0, pending: 0 };
-  const result: ClaimResult = { mailId: campaignId, coins, credits };
+  let items: ItemGrant | undefined;
+  if (r.items.length) {
+    const releaseId = await activeReleaseId(tx);
+    items = releaseId
+      ? await grantItems(
+          tx,
+          releaseId,
+          p.user_id,
+          r.items,
+          r.kind === 'MAINTENANCE_COMPENSATION' ? 'COMPENSATION' : 'REWARD',
+        )
+      : { granted: [], duplicates: [], skipped: [...r.items] };
+  }
+  const result: ClaimResult = { mailId: campaignId, coins, credits, ...(items && { items }) };
   await tx`UPDATE game.mail_state SET claimed_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)}),
              claim_result = ${tx.json(result as never)}
            WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
@@ -541,7 +595,13 @@ export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: n
   for (const r of rows) {
     try {
       const res = await tx.savepoint((sp) => claimMail(sp as unknown as TxSql, cfg, p, r.campaign_id, now));
-      if (!res.alreadyClaimed) claimed.push({ mailId: res.mailId, coins: res.coins, credits: res.credits });
+      if (!res.alreadyClaimed)
+        claimed.push({
+          mailId: res.mailId,
+          coins: res.coins,
+          credits: res.credits,
+          ...(res.items && { items: res.items }),
+        });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       failed.push({ mailId: r.campaign_id, code: e.code });

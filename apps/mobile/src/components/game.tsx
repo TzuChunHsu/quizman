@@ -2,7 +2,7 @@
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
@@ -13,6 +13,9 @@ import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from '.
 import { ProgressBar } from './campus';
 import { Button, Display } from './ui';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
+import { feedbackMotion } from '../lib/experience';
+import { useExperience } from '../lib/experience-query';
+import { useFeedback } from '../state/feedback';
 
 // ---------------------------------------------------------------- HUD
 
@@ -29,14 +32,22 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
   const palette = usePalette();
   const styles = useStyles();
   const f = useFont(font.body);
-  const previous = useRef(r.balance);
-  const [rise, setRise] = useState<number>();
+  const reduce = useGameplayReduceMotion();
+  const settings = useExperience();
+  // V7 §13: only an announced grant (deduplicated by its ledger id) shows "+N"; a refetch or resume never does
+  const gainKind = r.kind === 'play_credit' ? 'credits' : r.kind;
+  const pending = useFeedback((s) => s.pending.find((p) => p.kind === gainKind));
+  const [gain, setGain] = useState<{ id: string; amount: number }>();
   useEffect(() => {
-    const prior = previous.current;
-    previous.current = r.balance;
-    if (prior !== undefined && r.balance !== undefined && r.balance > prior) setRise(r.balance);
-    else if (prior !== r.balance) setRise(undefined);
-  }, [r.balance]);
+    if (!pending) return;
+    useFeedback.getState().take(pending.kind);
+    const motion = feedbackMotion(settings.feedback, reduce);
+    if (!motion.show) return;
+    setGain({ id: pending.txId, amount: pending.amount });
+    const t = setTimeout(() => setGain(undefined), motion.durationMs + 600);
+    return () => clearTimeout(t);
+  }, [pending, r.kind, reduce, settings.feedback]);
+  const rise = gain && feedbackMotion(settings.feedback, reduce).animate ? gain.id : undefined;
   const inner = (
     <>
       <ResourceIcon kind={r.kind} size={22} />
@@ -49,6 +60,15 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
           {r.value}
         </Text>
       </Pop>
+      {gain ? (
+        <Text
+          style={styles.hudGain}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${r.label}增加 ${gain.amount}`}
+        >
+          +{gain.amount}
+        </Text>
+      ) : null}
       {r.onPress ? (
         <View style={styles.hudPlus}>
           <Icon name="plus" size={11} color={palette.navy} strokeWidth={3.5} />
@@ -85,6 +105,7 @@ export function PlayerHud({
   xpLabel,
   resources,
   onPressPlayer,
+  onPressAvatar,
   note,
   trailing,
 }: {
@@ -94,6 +115,8 @@ export function PlayerHud({
   xpLabel: string;
   resources: HudResource[];
   onPressPlayer?: () => void;
+  /** V7 §10: the avatar opens the wardrobe to try on and change the look */
+  onPressAvatar?: () => void;
   note?: ReactNode;
   /** a small control at the right of the player row (the mailbox envelope) */
   trailing?: ReactNode;
@@ -111,7 +134,18 @@ export function PlayerHud({
           accessibilityLabel={`${nickname}，等級 ${level}，${xpLabel}，查看個人頁`}
           style={[styles.hudPlayer, { flex: 1 }]}
         >
-          <AvatarRing level={level} size={52} />
+          {onPressAvatar ? (
+            <Pressable
+              onPress={onPressAvatar}
+              accessibilityRole="button"
+              accessibilityLabel="打開衣櫃，試穿和更換造型"
+              hitSlop={4}
+            >
+              <AvatarRing level={level} size={52} />
+            </Pressable>
+          ) : (
+            <AvatarRing level={level} size={52} />
+          )}
           <View style={{ flex: 1, gap: 5 }}>
             <Display size={font.lead} color={palette.white} numberOfLines={1}>
               {nickname}
@@ -268,6 +302,7 @@ export function StudentId({
   xpLabel,
   tags,
   onEdit,
+  onAvatarPress,
   outfit,
 }: {
   name: string;
@@ -276,19 +311,32 @@ export function StudentId({
   xpFraction: number;
   xpLabel: string;
   tags?: ReactNode;
+  /** the pencil beside the nickname (V7 §9: opens the rename sheet) */
   onEdit?: () => void;
+  /** tapping the avatar opens the wardrobe (V7 §10) */
+  onAvatarPress?: () => void;
   outfit?: EquipmentArt;
 }) {
   const palette = usePalette();
   const styles = useStyles();
+  const avatar = (
+    <CosmeticAvatar size={76} outfit={outfit} fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />} />
+  );
   return (
     <View style={styles.sid}>
       <View style={styles.sidBody}>
-        <CosmeticAvatar
-          size={76}
-          outfit={outfit}
-          fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />}
-        />
+        {onAvatarPress ? (
+          <Pressable
+            onPress={onAvatarPress}
+            accessibilityRole="button"
+            accessibilityLabel="打開衣櫃，試穿和更換造型"
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
+          >
+            {avatar}
+          </Pressable>
+        ) : (
+          avatar
+        )}
         <View style={{ flex: 1, gap: 4 }}>
           <Display size={font.title} color={palette.white} numberOfLines={1}>
             {name}
@@ -302,7 +350,7 @@ export function StudentId({
           <Pressable
             onPress={onEdit}
             accessibilityRole="button"
-            accessibilityLabel="編輯個人資料"
+            accessibilityLabel="修改暱稱"
             hitSlop={8}
             style={({ pressed }) => [styles.sidEdit, pressed && { opacity: 0.6 }]}
           >
@@ -702,6 +750,7 @@ const useStyles = makeThemedStyles((palette) =>
     hudCounterDark: { backgroundColor: palette.navyFill },
     hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
     hudNum: { flex: 1, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    hudGain: { color: palette.correctFill, fontWeight: '800', fontSize: font.small, fontVariant: ['tabular-nums'] },
     hudPlus: {
       width: 18,
       height: 18,

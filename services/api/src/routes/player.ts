@@ -13,6 +13,8 @@ import {
   CreditQuoteReqZ,
   EntryQuoteReqZ,
   EquipReqZ,
+  WardrobeOutfitReqZ,
+  AppearancePresetReqZ,
   FinishReqZ,
   JoinRoomReqZ,
   NicknameReqZ,
@@ -46,6 +48,7 @@ import { classicRank, rankedRank } from '../services/leaderboards';
 import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
 import { survivalCatalog } from '../services/category-banks';
+import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
 import { awardsView, setShowcase, statsView } from '../services/stats';
@@ -60,6 +63,7 @@ import {
   patchSettings,
   requestDeletion,
 } from '../services/profiles';
+import { renameNickname, renameQuote } from '../services/nickname';
 import { equip, equippedArt, listCatalogPage, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
 import * as redemption from '../services/redemption';
@@ -191,13 +195,41 @@ export function playerRoutes() {
     return ok(c, { settings });
   });
 
-  r.post('/me/nickname', async (c) => {
-    const { nickname } = await body(c, NicknameReqZ);
+  // V7 §9: what the rename sheet shows (free or paid, price, balance before and after, cooldown, quote expiry)
+  r.get('/me/nickname/quote', async (c) => {
     const d = c.get('deps');
     const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    return ok(c, await renameQuote(d.sql, config, c.get('profile'), now));
+  });
+
+  r.post('/me/nickname', async (c) => {
+    const req = await body(c, NicknameReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'nickname', 10, 3_600_000, now);
+    // A change that may cost currency runs under the Idempotency-Key; app versions that send none keep the V6 rule
+    // (they never see a price, so the server never charges them: renameNickname refuses a paid change without a quote).
+    if (c.req.header('Idempotency-Key')) {
+      const key = idempotencyKey(c);
+      return idem(c, 'me.nickname', req, async (tx) => {
+        const { config } = await loadActiveConfig(tx, now, { fresh: true });
+        return {
+          body: await renameNickname(tx, config, userId, req.nickname, now, {
+            idempotencyKey: key,
+            expect: req.expect,
+          }),
+        };
+      });
+    }
     const { config } = await loadActiveConfig(d.sql, now);
-    await rateLimit(d.sql, c.get('user').userId, 'nickname', 10, 3_600_000, now);
-    return ok(c, await d.sql.begin((tx) => changeNickname(tx, config, c.get('user').userId, nickname, now)));
+    if (config.flags.paidRename)
+      return ok(
+        c,
+        await d.sql.begin((tx) => renameNickname(tx, config, userId, req.nickname, now, { idempotencyKey: null })),
+      );
+    return ok(c, await d.sql.begin((tx) => changeNickname(tx, config, userId, req.nickname, now)));
   });
 
   r.post('/me/delete', async (c) => {
@@ -360,7 +392,17 @@ export function playerRoutes() {
     return ok(c, await history(c.get('deps').sql, c.get('user').userId, { ...q, now: c.get('deps').now() }));
   });
 
-  r.get('/me/ranked', async (c) => ok(c, await rankedSummary(c.get('deps').sql, c.get('user').userId)));
+  r.get('/me/ranked', async (c) => {
+    const d = c.get('deps');
+    const summary = await rankedSummary(d.sql, c.get('user').userId);
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    if (!config.flags.rankedProgress) return ok(c, summary);
+    // V7 §15: display-only tier progress for each season line; ratings themselves are untouched
+    return ok(c, {
+      ...summary,
+      seasons: summary.seasons.map((s) => ({ ...s, progress: experience.rankedProgress(config, s.rating) })),
+    });
+  });
 
   // NEW-UI-10 個人名次: the caller's own place on one board, same filters and tie order as the public page.
   r.get('/me/leaderboard-rank', async (c) => {
@@ -415,6 +457,59 @@ export function playerRoutes() {
     const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: req.slot === 'home_theme' });
     if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
+  });
+
+  // ---------------------------------------------------------------- V7 wardrobe (equip, outfits, presets)
+  const presetNo = (c: C) => {
+    const n = Number(c.req.param('presetNo'));
+    if (!Number.isInteger(n) || n < 1 || n > 10) throw new ApiError('VALIDATION_FAILED', 'invalid preset number');
+    return n;
+  };
+
+  r.get('/me/wardrobe', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const { releaseId, config } = await loadActiveConfig(d.sql, now);
+    return ok(c, await experience.wardrobeView(d.sql, config, releaseId, c.get('user').userId, now), 200, {
+      'Cache-Control': 'private, no-store',
+    });
+  });
+
+  r.post('/me/wardrobe/outfit', async (c) => {
+    const req = await body(c, WardrobeOutfitReqZ);
+    const d = c.get('deps');
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: 'home_theme' in req.items });
+    if (req.items.home_theme) assertFlag(config, 'dynamicHomeThemes');
+    const items = req.items as Record<string, string | null>;
+    return ok(c, await d.sql.begin((tx) => experience.equipOutfit(tx, config, releaseId, c.get('user').userId, items)));
+  });
+
+  r.put('/me/wardrobe/presets/:presetNo', async (c) => {
+    const req = await body(c, AppearancePresetReqZ);
+    const no = presetNo(c);
+    const d = c.get('deps');
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
+    const items = req.items as Record<string, string>;
+    return ok(
+      c,
+      await d.sql.begin((tx) =>
+        experience.savePreset(tx, config, releaseId, c.get('user').userId, no, req.name, items),
+      ),
+    );
+  });
+
+  r.delete('/me/wardrobe/presets/:presetNo', async (c) => {
+    const no = presetNo(c);
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await d.sql.begin((tx) => experience.deletePreset(tx, config, c.get('user').userId, no)));
+  });
+
+  r.post('/me/wardrobe/presets/:presetNo/apply', async (c) => {
+    const no = presetNo(c);
+    const d = c.get('deps');
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await d.sql.begin((tx) => experience.applyPreset(tx, config, releaseId, c.get('user').userId, no)));
   });
 
   // ---------------------------------------------------------------- topics (catalog + player progress)
@@ -622,6 +717,16 @@ export function playerRoutes() {
         : {}),
     });
     return ok(c, { ...catalog, purchasesEnabled: active.config.flags.purchases }, 200, {
+      'Cache-Control': 'private, no-store',
+    });
+  });
+
+  // V7 §8: today's and this week's featured shelves; deterministic, no rerolls, prices stay the catalog's
+  r.get('/shop/rotation', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const { releaseId, config } = await loadActiveConfig(d.sql, now);
+    return ok(c, await experience.shopRotation(d.sql, config, releaseId, c.get('user').userId, now), 200, {
       'Cache-Control': 'private, no-store',
     });
   });
@@ -1097,6 +1202,7 @@ export function playerRoutes() {
       clubPass: await club.clubStatus(d.sql, config, u.userId, now),
       weeklySupply: await club.supplyStatus(d.sql, config, u.userId, now),
       dailyPlays: await club.dailyPlaysStatus(d.sql, config, u.userId, now),
+      experience: experience.experienceSettings(config, now),
     });
   });
 

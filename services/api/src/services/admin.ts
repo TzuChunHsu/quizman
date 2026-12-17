@@ -5,6 +5,7 @@
  * Paid currency (gems) can never be granted by an admin action. A mistaken grant can be clawed back (grant_clawback,
  * clawback.ts): TOTP, a cooldown and a preview, unspent free value only.
  */
+import { recordAdminReset } from './nickname';
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
 import { ApiError, uuid, type AdminActionReq } from '@ka/shared';
@@ -24,7 +25,10 @@ import {
   confirmPhrase,
   confirmProblem,
   LARGE_GRANT,
+  isCompensation,
   largeGrantPlan,
+  OVER_BUDGET,
+  overBudgetProblem,
   reauthProblem,
   soloPlan,
   SOLO_LIMITS,
@@ -223,6 +227,25 @@ async function soloUsed(tx: TxSql, now: number, except?: string): Promise<SoloCo
   return used;
 }
 
+/** Everything single-owner compensation and mail handed out in 24 hours, including over-budget compensation. */
+async function soloUsedAll(tx: TxSql, now: number, except?: string): Promise<SoloCost> {
+  const used = await soloUsed(tx, now, except);
+  const rows = await tx<{ action: AdminActionReq['action']; params: AdminActionReq['params'] }[]>`
+    SELECT action, params FROM ops.admin_action_requests
+    WHERE solo_tier = 'TIMELOCK' AND action IN ('coin_compensation', 'credit_compensation')
+      AND status = ANY(${BUDGET_STATUSES})
+      AND (status <> 'EXECUTED' OR executed_at > ${new Date(now - 86_400_000)})
+      AND (status <> 'AWAITING_CONFIRMATION' OR confirm_by > ${new Date(now)})
+      AND request_id::text <> ${except ?? ''}`;
+  for (const r of rows) {
+    const plan = soloPlan(r.action, r.params);
+    if ('blocked' in plan) continue;
+    used.coins += plan.cost.coins;
+    used.credits += plan.cost.credits;
+  }
+  return used;
+}
+
 /** Server-read facts the Owner confirms: who or what is affected, by how much, and how to undo it. */
 async function buildPreview(
   tx: TxSql,
@@ -348,7 +371,16 @@ async function soloRequest(
   let plan: { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string };
   let large: Awaited<ReturnType<typeof largeGrant>> | null = null;
   const over = 'blocked' in first ? first.blocked : budgetProblem(used, first.cost);
-  if (over) {
+  let overBudget = false;
+  if (over && isCompensation(req.action) && !('blocked' in first)) {
+    // V7 §3: compensation over the budget is a high-risk single-owner path, never a second admin
+    if (!req.reauth) return { unavailable: `${over}；超額補償要在提出時輸入驗證器 App 的驗證碼（TOTP）` };
+    reauthProblem(req.reauth, now, 'an over-budget compensation');
+    const ceiling = overBudgetProblem(await soloUsedAll(tx, now), first.cost);
+    if (ceiling) return { unavailable: `${over}；${ceiling}` };
+    plan = { ...first, tier: 'TIMELOCK', cooldownMinutes: OVER_BUDGET.lockMinutes };
+    overBudget = true;
+  } else if (over) {
     // a reward mail over the daily limits (to everyone or to a list) may still go out alone under the time lock
     if (req.action !== 'mail_publish' || !(Number(params.coins ?? 0) > 0 || Number(params.credits ?? 0) > 0))
       return { unavailable: over };
@@ -367,6 +399,15 @@ async function soloRequest(
   if (dup) throw new ApiError('CONFLICT', `the same action is already open or was just done (${dup.request_id})`);
   const preview = await buildPreview(tx, req, params, plan, used);
   if (large) preview.largeGrant = large.preview;
+  if (overBudget)
+    preview.overBudget = {
+      reason: over,
+      lockMinutes: OVER_BUDGET.lockMinutes,
+      ceiling: {
+        coins: SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay,
+        credits: SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay,
+      },
+    };
   const phrase = confirmPhrase(requestId);
   const notBefore = new Date(now + plan.cooldownMinutes * 60_000);
   const confirmBy = new Date(
@@ -471,7 +512,13 @@ export async function ownerDecision(
     // the budget again, without this request: two requests made side by side cannot both pass
     const [row] = await tx<{ action: AdminActionReq['action']; params: AdminActionReq['params'] }[]>`
       SELECT action, params FROM ops.admin_action_requests WHERE request_id = ${requestId}`;
-    if (r.solo_tier === 'TIMELOCK') {
+    if (r.solo_tier === 'TIMELOCK' && isCompensation(row!.action)) {
+      // over-budget compensation: the ceiling again, without this request
+      const plan = soloPlan(row!.action, row!.params);
+      if ('blocked' in plan) throw new ApiError('INVALID_STATE', plan.blocked);
+      const ceiling = overBudgetProblem(await soloUsedAll(tx, ctx.now, requestId), plan.cost);
+      if (ceiling) throw new ApiError('DAILY_LIMIT', ceiling);
+    } else if (r.solo_tier === 'TIMELOCK') {
       // its own caps instead of the daily budget, checked again: nothing may have slipped in during the cooldown
       const plan = largeGrantPlan(row!.params);
       if ('blocked' in plan) throw new ApiError('INVALID_STATE', plan.blocked);
@@ -605,6 +652,7 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
         UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true
         WHERE user_id = ${t}::uuid AND deleted_at IS NULL RETURNING user_id`;
       if (!profile) throw new ApiError('NOT_FOUND', 'player not found');
+      await recordAdminReset(tx, t); // V7 §9: the player's next change is free
       result = { nickname: nick };
       break;
     }

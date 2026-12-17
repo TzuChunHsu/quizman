@@ -126,6 +126,22 @@ export const EquipReqZ = z.strictObject({
   itemId: z.string().min(1).max(64).nullable(),
 });
 
+/** V7 wardrobe: a whole outfit, slot → item id (null puts the slot back to its default). */
+const WardrobeSlotZ = z.enum(['avatar', 'frame', 'nameplate', 'title', 'home_theme']);
+const ItemIdZ = z.string().regex(/^[a-z0-9_-]{1,64}$/);
+export const WardrobeOutfitReqZ = z.strictObject({
+  items: z.partialRecord(WardrobeSlotZ, ItemIdZ.nullable()).refine((o) => Object.keys(o).length > 0, {
+    message: 'choose at least one slot',
+  }),
+});
+/** V7 appearance preset: a short name and the items it puts on. */
+export const AppearancePresetReqZ = z.strictObject({
+  name: z.string().trim().min(1).max(12),
+  items: z.partialRecord(WardrobeSlotZ, ItemIdZ).refine((o) => Object.keys(o).length > 0, {
+    message: 'a preset needs at least one item',
+  }),
+});
+
 // ---------- me ----------
 export const SettingsPatchZ = z.strictObject({
   bgm: z.boolean().optional(),
@@ -145,7 +161,17 @@ export const SettingsPatchZ = z.strictObject({
   analyticsConsent: z.boolean().optional(),
   lowDataMode: z.boolean().optional(),
 });
-export const NicknameReqZ = z.strictObject({ nickname: z.string().min(1).max(64) });
+export const NicknameReqZ = z.strictObject({
+  nickname: z.string().min(1).max(64),
+  /** V7 §9: the price the player saw on the rename sheet; required when the change is not free */
+  expect: z
+    .strictObject({
+      price: z.number().int().min(0).max(100_000),
+      currency: z.enum(['coins', 'gems']),
+      expiresAt: z.string().datetime(),
+    })
+    .optional(),
+});
 export const ReportReqZ = z.strictObject({
   targetType: z.enum(['QUESTION', 'NICKNAME', 'PLAYER_BEHAVIOR', 'ANSWER_ALIAS', 'IMAGE_RIGHTS']),
   targetId: z.string().min(1).max(64),
@@ -176,7 +202,7 @@ export const CreateSurvivalRoomReqZ = z.strictObject({
   turnSeconds: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]).optional(),
   maxPlayers: z.number().int().min(2).max(12),
   allowSpectators: z.boolean().optional(),
-  validationMode: z.enum(['SYSTEM_STRICT', 'SYSTEM_CONSENSUS', 'CUSTOM_CATEGORY']).optional(),
+  validationMode: z.enum(['SYSTEM_STRICT', 'SYSTEM_CONSENSUS', 'SYSTEM_CHALLENGE', 'CUSTOM_CATEGORY']).optional(),
   customCategory: z
     .strictObject({ title: z.string().trim().min(1).max(48), rules: z.string().trim().max(200).optional() })
     .optional(),
@@ -274,6 +300,13 @@ export const MailCohortZ = z.strictObject({
 export type MailCohort = z.infer<typeof MailCohortZ>;
 
 /** A CMS draft, written through the signed /internal/mail/drafts route. Gems can never be attached. */
+/** V7 unified rewards: up to 5 cosmetic item ids from the published shop catalog (validated again on publish). */
+export const RewardItemsZ = z
+  .array(z.string().regex(/^[a-z0-9_-]{1,64}$/))
+  .max(5)
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'each item once' })
+  .default([]);
+
 export const MailDraftZ = z
   .strictObject({
     campaignId: uuid,
@@ -292,11 +325,13 @@ export const MailDraftZ = z
     /** total payout caps for the whole campaign (migration 0050); null = no cap beyond the approvals */
     budgetCoins: z.number().int().min(1).max(MAIL_LIMITS.budgetCoins).nullable().default(null),
     budgetCredits: z.number().int().min(1).max(MAIL_LIMITS.budgetCredits).nullable().default(null),
+    /** V7: cosmetic items attached to reward or compensation mail (migration 0052) */
+    items: RewardItemsZ,
     /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
     editedBy: uuid,
   })
   .superRefine((d, ctx) => {
-    const reward = d.coins > 0 || d.credits > 0;
+    const reward = d.coins > 0 || d.credits > 0 || d.items.length > 0;
     if (reward && (d.kind === 'NOTICE' || d.audience === 'NOTICE_ALL'))
       ctx.addIssue({ code: 'custom', path: ['coins'], message: 'notices and NOTICE_ALL mail carry no attachments' });
     if (d.kind !== 'NOTICE' && !reward)
@@ -367,12 +402,14 @@ export const RedeemDraftZ = z
     budgetCredits: z.number().int().min(0).max(REDEEM_LIMITS.budgetCredits).default(0),
     /** PUBLIC only: the reusable code (8–32 letters and digits after normalisation). Omit to keep the stored code. */
     publicCode: z.string().min(1).max(64).optional(),
+    /** V7: cosmetic items handed out with each redemption (migration 0052) */
+    items: RewardItemsZ,
     /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
     editedBy: uuid,
   })
   .superRefine((d, ctx) => {
-    if (d.coins === 0 && d.credits === 0)
-      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'a campaign needs a coin or credit reward' });
+    if (d.coins === 0 && d.credits === 0 && d.items.length === 0)
+      ctx.addIssue({ code: 'custom', path: ['coins'], message: 'a campaign needs a coin, credit or item reward' });
     if (d.coins > 0 && d.budgetCoins < d.coins)
       ctx.addIssue({ code: 'custom', path: ['budgetCoins'], message: 'the coin budget must cover one redemption' });
     if (d.credits > 0 && d.budgetCredits < d.credits)
@@ -414,6 +451,8 @@ export interface RedeemResultDto {
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
   redeemedAt: string;
+  /** V7 cosmetics: granted now, already owned (not granted again), or no longer in the catalog */
+  items?: { granted: string[]; duplicates: string[]; skipped: string[] };
 }
 
 export interface RedemptionHistoryItemDto {
@@ -429,7 +468,7 @@ export interface MailItemDto {
   kind: (typeof MAIL_KINDS)[number];
   title: string;
   body: string;
-  attachments: { coins: number; credits: number };
+  attachments: { coins: number; credits: number; items?: { itemId: string; name: string; type: string }[] };
   sentAt: string;
   expiresAt: string | null;
   read: boolean;

@@ -54,6 +54,14 @@ preview_urls = false
 [env.main.observability]
 enabled = true
 
+# Run the fetch handler next to the game database (Supabase quizman-staging, Tokyo, AWS ap-northeast-1; see
+# docs/OWNER_SETUP_REQUIRED.md). A hot player request makes several sequential SQL round trips through Hyperdrive,
+# whose pool sits near the database, so each trip from a Taiwan edge pays the cross-region latency; placed here, only
+# the client hop does. Placement covers fetch() only: cron ticks and Durable Objects are unaffected. Rollback: deploy
+# the previous version in Cloudflare → Deployments, or remove this table.
+[env.main.placement]
+region = "aws:ap-northeast-1"
+
 [env.main.vars]
 # Promotion (docs/PRODUCTION_PROMOTION.md) changes exactly these three: "public", "production", "PRODUCTION".
 RELEASE_STAGE = "closed-test"

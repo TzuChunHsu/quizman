@@ -293,6 +293,13 @@ export const RewardsSchema = z
     }),
     /** ranked: beating a player on a win streak of ≥ minOpponentStreak pays a one-off bonus (0 = off) */
     streakBreaker: z.strictObject({ minOpponentStreak: int(2, 20), coins: int(0, 500) }),
+    /** V7 daily supply popup (flags.supplyPopup): shown on launch when today's 每週補給 day is claimable */
+    supplyPopup: z.strictObject({
+      /** popups per Taipei day; dismissing counts, so 1 means at most once a day */
+      maxPerDay: int(0, 3),
+      /** wait for a blocking announcement to close first, so two dialogs never stack */
+      deferToAnnouncements: z.boolean(),
+    }),
   })
   .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' })
   .refine((r) => r.dailyPlays.tiers.every((t, i, a) => i === 0 || t.plays > a[i - 1]!.plays), {
@@ -431,6 +438,19 @@ export const ShopSchema = z.strictObject({
     }),
   /** gem packs shown with the 推薦 badge (product ids) */
   recommendedProductIds: z.array(z.string().regex(/^[A-Za-z0-9._-]{3,100}$/)).max(3),
+  /**
+   * V7 rotating shop (flags.shopRotation): a deterministic selection from the published catalog for each Taipei day
+   * and ISO week. It only chooses which existing items are featured; prices and availability stay the catalog's.
+   */
+  rotation: z.strictObject({
+    dailySlots: int(0, 12),
+    weeklySlots: int(0, 12),
+    featuredSlots: int(0, 6),
+    sections: z.strictObject({ daily: z.boolean(), weekly: z.boolean(), featured: z.boolean(), all: z.boolean() }),
+    eligibleTypes: z.array(z.enum(['avatar', 'frame', 'nameplate', 'title', 'home_theme', 'bundle'])).min(1),
+    /** rotation seed version: changing it reshuffles future days without touching past selections */
+    seed: int(1, 1_000_000),
+  }),
 });
 
 export const EMOTE_IDS = ['surprised', 'sweat', 'clap', 'respect', 'cheer', 'gg'] as const;
@@ -442,8 +462,65 @@ export const EmotesSchema = z.strictObject({
 });
 
 export const UserSchema = z
-  .strictObject({ nicknameMin: int(1, 24), nicknameMax: int(1, 24), nicknameChangeCooldownMs: ms(0, 30 * 86_400) })
+  .strictObject({
+    nicknameMin: int(1, 24),
+    nicknameMax: int(1, 24),
+    nicknameChangeCooldownMs: ms(0, 30 * 86_400),
+    /** V7 direct paid nickname change (flags.paidRename): free changes before the price applies */
+    freeNicknameChanges: int(0, 5),
+    /** V7 price of each later change, in nicknameChangeCurrency (draft; Owner economy review) */
+    nicknameChangePrice: int(1, 10_000),
+    nicknameChangeCurrency: z.enum(['coins', 'gems']),
+    /** V7 approved promotional discount on the change price, in percent */
+    nicknameDiscountPct: int(0, 90),
+    /** V7 temporary free-rename campaign: changes are free until this ISO time ('' = none) */
+    freeRenameUntil: z.union([z.literal(''), z.string().datetime()]),
+  })
   .refine((u) => u.nicknameMin <= u.nicknameMax, { message: 'nicknameMin must be ≤ nicknameMax' });
+
+/**
+ * V7 player experience: wardrobe, presets, resource feedback, achievement hints, ranked progress and share cards.
+ * Presentation only; nothing here changes ownership, prices, ratings or rewards.
+ */
+export const COSMETIC_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'home_theme'] as const;
+export const SHARE_CARD_FIELDS = [
+  'nickname',
+  'avatar',
+  'frame',
+  'nameplate',
+  'title',
+  'level',
+  'rank',
+  'achievements',
+  'collection',
+] as const;
+export const ExperienceSchema = z.strictObject({
+  wardrobe: z.strictObject({
+    /** equippable categories shown in the wardrobe, in order */
+    slots: z.array(z.enum(COSMETIC_SLOTS)).min(1).max(COSMETIC_SLOTS.length),
+    /** saved appearance presets per player (0 = presets off) */
+    presetLimit: int(0, 10),
+  }),
+  feedback: z.strictObject({
+    intensity: z.enum(['OFF', 'SUBTLE', 'STANDARD']),
+    /** resource count-up duration */
+    durationMs: int(300, 900),
+    sound: z.boolean(),
+  }),
+  achievements: z.strictObject({
+    /** near-completion cards on the achievements screen (0 = hidden) */
+    nearCompletionLimit: int(0, 5),
+    /** progress percentage from which an achievement counts as near completion */
+    nearMinPct: int(10, 99),
+    /** achievement ids that get the major-milestone celebration */
+    milestoneIds: z.array(z.string().regex(/^[a-z0-9_.-]{2,64}$/)).max(30),
+  }),
+  shareCard: z.strictObject({
+    /** public fields a player may include; anything private is never offered */
+    fields: z.array(z.enum(SHARE_CARD_FIELDS)).min(1),
+    templates: z.array(z.enum(['classic', 'night', 'campus'])).min(1),
+  }),
+});
 
 export const LeaderboardSchema = z.strictObject({ cacheTtlS: int(15, 60), pageSize: int(10, 100) });
 
@@ -505,6 +582,26 @@ export const FlagsSchema = z.strictObject({
    * until the App Store policy question is resolved.
    */
   customRedeem: z.boolean(),
+  /** V7 Category Survival Challenge mode (provisional answers with a challenge window). */
+  csChallenge: z.boolean(),
+  /** V7 direct paid nickname change; off = the original one free change plus a free cooldown change. */
+  paidRename: z.boolean(),
+  /** V7 daily supply popup with the seven-day stamp card. */
+  supplyPopup: z.boolean(),
+  /** V7 rotating shop sections. */
+  shopRotation: z.boolean(),
+  /** V7 wardrobe and full-appearance try-on. */
+  wardrobe: z.boolean(),
+  /** V7 saved appearance presets. */
+  appearancePresets: z.boolean(),
+  /** V7 resource change feedback in the HUD. */
+  hudFeedback: z.boolean(),
+  /** V7 near-completion achievement hints. */
+  achievementHints: z.boolean(),
+  /** V7 ranked progress to the next tier and settlement highlights. */
+  rankedProgress: z.boolean(),
+  /** V7 shareable player card. */
+  shareCard: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -603,6 +700,22 @@ export const SurvivalSchema = z
     speedTurnSeconds: int(3, 10),
     /** V5 cooperative mode configurable answer targets (A11, default 30/50/100) */
     coopTargetOptions: z.array(int(10, 300)).min(1).max(6),
+    /** V7 provisional challenge window in seconds (Challenge mode, default 4s) */
+    challengeSeconds: int(2, 15),
+    /** V7 vote policy: strict majority of the frozen eligible voters, or everyone */
+    votePolicy: z.enum(['MAJORITY', 'UNANIMOUS']),
+    /** V7 final duels in system categories use the official bank only (no single-opponent veto) */
+    duelStrict: z.boolean(),
+    /** V7 two-player custom disputes a player may turn into a turn skip */
+    maxDisputeSkipsPerPlayer: int(0, 5),
+    /** V7 disputes in one two-player custom match before it ends as an agreed draw */
+    maxDisputesPerMatch: int(2, 20),
+    /** V7 queue unchallenged acceptances as weak candidate evidence */
+    collectUnchallenged: z.boolean(),
+    /** V7 validation mode preselected when a room is created */
+    defaultValidationMode: z.enum(['SYSTEM_STRICT', 'SYSTEM_CONSENSUS', 'SYSTEM_CHALLENGE', 'CUSTOM_CATEGORY']),
+    /** V7 independent player groups after which a community candidate is marked for priority review */
+    candidateReviewGroups: int(1, 20),
   })
   .superRefine((v, ctx) => {
     if (!v.turnSecondsOptions.includes(v.defaultTurnSeconds))
@@ -640,6 +753,7 @@ export const GameConfigSchema = z.strictObject({
   copy: CopySchema,
   ops: OpsSchema,
   survival: SurvivalSchema,
+  experience: ExperienceSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -731,6 +845,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       ],
     },
     streakBreaker: { minOpponentStreak: 3, coins: 20 },
+    supplyPopup: { maxPerDay: 1, deferToAnnouncements: true },
   },
   credits: {
     ...DEFAULT_CREDIT_POLICY,
@@ -800,9 +915,26 @@ export const DEFAULT_CONFIG: GameConfig = {
       },
     ],
     recommendedProductIds: ['quizman.gems.600'],
+    rotation: {
+      dailySlots: 6,
+      weeklySlots: 3,
+      featuredSlots: 2,
+      sections: { daily: true, weekly: true, featured: true, all: true },
+      eligibleTypes: ['avatar', 'frame', 'nameplate', 'title', 'bundle'],
+      seed: 1,
+    },
   },
   emotes: { cooldownMs: 3_000, perMatchCap: 12, allowedPhases: ['LOBBY', 'REVEAL'], defaultIds: [...EMOTE_IDS] },
-  user: { nicknameMin: 2, nicknameMax: 16, nicknameChangeCooldownMs: 86_400_000 },
+  user: {
+    nicknameMin: 2,
+    nicknameMax: 16,
+    nicknameChangeCooldownMs: 86_400_000,
+    freeNicknameChanges: 1,
+    nicknameChangePrice: 30,
+    nicknameChangeCurrency: 'gems',
+    nicknameDiscountPct: 0,
+    freeRenameUntil: '',
+  },
   leaderboard: { cacheTtlS: 30, pageSize: 50 },
   flags: {
     purchases: true,
@@ -833,6 +965,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     dynamicLoadingThemes: false,
     retentionV5: false,
     customRedeem: false,
+    csChallenge: false,
+    paidRename: false,
+    supplyPopup: true,
+    shopRotation: true,
+    wardrobe: true,
+    appearancePresets: true,
+    hudFeedback: true,
+    achievementHints: true,
+    rankedProgress: true,
+    shareCard: true,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
@@ -875,11 +1017,28 @@ export const DEFAULT_CONFIG: GameConfig = {
     minSubmitGapMs: 250,
     maxAcceptedAnswers: 400,
     maxAnswerChars: 32,
-    voteSeconds: 8,
+    voteSeconds: 5,
     maxVotesPerTurn: 2,
     maxMatchMs: 900_000,
     speedTurnSeconds: 6,
     coopTargetOptions: [30, 50, 100],
+    challengeSeconds: 4,
+    votePolicy: 'MAJORITY',
+    duelStrict: true,
+    maxDisputeSkipsPerPlayer: 2,
+    maxDisputesPerMatch: 6,
+    collectUnchallenged: false,
+    defaultValidationMode: 'SYSTEM_CHALLENGE',
+    candidateReviewGroups: 3,
+  },
+  experience: {
+    wardrobe: { slots: ['avatar', 'frame', 'nameplate', 'title', 'home_theme'], presetLimit: 3 },
+    feedback: { intensity: 'STANDARD', durationMs: 500, sound: true },
+    achievements: { nearCompletionLimit: 3, nearMinPct: 60, milestoneIds: [] },
+    shareCard: {
+      fields: ['nickname', 'avatar', 'frame', 'nameplate', 'title', 'level', 'rank', 'achievements', 'collection'],
+      templates: ['classic', 'night', 'campus'],
+    },
   },
 };
 

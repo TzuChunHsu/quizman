@@ -52,6 +52,8 @@ export interface RedeemResult {
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
   redeemedAt: string;
+  /** V7 cosmetics granted with the code; owned ones are reported, never granted twice */
+  items?: { granted: string[]; duplicates: string[]; skipped: string[] };
 }
 
 /** "兌換成功：新年禮，得到 100 柯基幣、2 靈感（1 靈感已存進待領取）". */
@@ -64,7 +66,9 @@ export function redeemSuccessText(r: RedeemResult, names: { coins: string; play_
     .filter(Boolean)
     .join('、');
   const pending = r.credits.pending > 0 ? `（${r.credits.pending} ${names.play_credit}已存進待領取）` : '';
-  return `兌換成功：${r.title}，得到 ${parts}${pending}。`;
+  const items = r.items?.granted.length ? `${parts ? '、' : ''}${r.items.granted.length} 個造型` : '';
+  const owned = r.items?.duplicates.length ? `（${r.items.duplicates.length} 個造型你已經有了，不會重複發）` : '';
+  return `兌換成功：${r.title}，得到 ${parts}${items}${pending}${owned}。`;
 }
 
 /** One key per normalised code: a retry of the same code reuses it, a different code gets a new one. */

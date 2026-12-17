@@ -35,6 +35,9 @@ import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { rankProgressText, settlementHighlights } from '../../src/lib/experience';
+import { useExperience } from '../../src/lib/experience-query';
+import type { RankedSeasonView } from '../../src/lib/history.logic';
 import {
   categoryName,
   cuesFor,
@@ -43,6 +46,7 @@ import {
   parseCatalog,
   parseCsEvents,
   applyCsDelta,
+  buildCsChallengePayload,
   buildCsVotePayload,
   parseCsView,
   parseStandings,
@@ -169,6 +173,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [survivalRecord, setSurvivalRecord] = useState(false);
   const [rematching, setRematching] = useState(false);
   const [rankPromoted, setRankPromoted] = useState<string | null>(null);
+  const [settle, setSettle] = useState<{ delta: number; lines: string[]; progress: string } | null>(null);
+  const rankedProgressOn = useExperience().rankedProgress;
   const endPlayed = useRef(false);
   const initialRatings = useRef(me?.ratings);
   const rulesRef = useRef<MatchRulesView | null>(null);
@@ -539,7 +545,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   // Settlement may arrive after MATCH_END. Confirm promotion using the server's updated rating, not the score.
   useEffect(() => {
-    if (!ranked || end?.status !== 'COMPLETED' || myRank !== 1 || allTied) return;
+    if (!ranked || end?.status !== 'COMPLETED' || myRank === undefined) return;
     const mode = question?.answerMode ?? lobby?.settings?.answerMode;
     const before = initialRatings.current?.find((x) => x.answerMode === mode);
     if (!before) return;
@@ -553,9 +559,24 @@ function MatchScreen({ roomId }: { roomId: string }) {
       if (profile && rating && rating.games > before.games) {
         qc.setQueryData(['me'], profile);
         useSession.getState().setMe(profile);
-        if (rating.tier !== before.tier && rating.rating > before.rating) {
+        if (myRank === 1 && !allTied && rating.tier !== before.tier && rating.rating > before.rating) {
           setRankPromoted(rating.tier);
           cue('rank_up');
+        }
+        // V7 §15: settlement highlights from the server's own season view; the client computes no rating.
+        if (rankedProgressOn) {
+          const view = await api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { retries: 0 }).catch(() => null);
+          const season = view?.seasons.find((x) => x.current && x.answerMode === mode);
+          if (open && season)
+            setSettle({
+              delta: rating.rating - before.rating,
+              lines: settlementHighlights(
+                { tier: before.tier, nextTier: null, pointsToNext: null, progressPct: 0 },
+                season.progress ?? null,
+                season.currentWinStreak,
+              ),
+              progress: rankProgressText(season.progress),
+            });
         }
       } else if (++attempt < 4) timer = setTimeout(() => void read(), 900 * attempt);
     };
@@ -564,7 +585,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       open = false;
       clearTimeout(timer);
     };
-  }, [allTied, end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked]);
+  }, [allTied, end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked, rankedProgressOn]);
 
   async function rematch() {
     if (rematching) return;
@@ -714,6 +735,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
           }}
           onPass={() => sock.current?.send('CS_PASS', {})}
           onVote={(voteId, choice) => sock.current?.send('CS_VOTE', buildCsVotePayload(voteId, choice))}
+          onChallenge={(pendingId, action) =>
+            sock.current?.send('CS_CHALLENGE', buildCsChallengePayload(pendingId, action))
+          }
         />
       </Screen>
     );
@@ -768,6 +792,19 @@ function MatchScreen({ roomId }: { roomId: string }) {
           )}
           {err && <Banner kind="error" text={err} />}
           {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
+          {settle && (
+            <View style={{ gap: 2 }} accessible accessibilityLabel="排位結算">
+              <Text style={{ textAlign: 'center', fontWeight: '800' }}>
+                {`積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`}
+              </Text>
+              {settle.lines.map((l) => (
+                <Text key={l} style={{ textAlign: 'center' }}>
+                  {l}
+                </Text>
+              ))}
+              {settle.progress ? <Text style={{ textAlign: 'center' }}>{settle.progress}</Text> : null}
+            </View>
+          )}
           {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
           <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
           <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />

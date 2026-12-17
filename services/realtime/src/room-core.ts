@@ -13,6 +13,8 @@ import {
   cancelCs,
   castCsTopicVote,
   castCsVote,
+  challengeCs,
+  acceptPendingCs,
   createCsState,
   judgeText,
   leaveCs,
@@ -950,7 +952,7 @@ export function leave(cfg: GameConfig, s0: RoomState, userId: string, now: numbe
     if (s.phase === 'SURVIVAL') {
       // a survival player who leaves is eliminated (LEFT); the game goes on for the others
       const effects = lockEffects([lockChange(s, userId, 'FORFEITED', 'left during match')]);
-      const r = csApply(cfg, s, leaveCs(s.cs!, userId, now), now);
+      const r = csApply(cfg, s, leaveCs(s.cs!, userId, now, survivalLimits(cfg)), now);
       return { ...r, effects: [...effects, ...r.effects] };
     }
     const effects = hasMatchLock(s) ? lockEffects([lockChange(s, userId, 'FORFEITED', 'left during match')]) : [];
@@ -999,7 +1001,7 @@ function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
         r.state.phase === 'SURVIVAL' &&
         r.state.cs!.players.some((x) => x.id === p.userId && x.alive)
       ) {
-        const next = csApply(cfg, r.state, leaveCs(r.state.cs!, p.userId, now), now);
+        const next = csApply(cfg, r.state, leaveCs(r.state.cs!, p.userId, now, survivalLimits(cfg)), now);
         r = { state: next.state, out: [...r.out, ...next.out], effects: [...r.effects, ...next.effects] };
       }
     return r;
@@ -1135,7 +1137,7 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
     // players whose grace ran out are out first (LEFT), then the turn clock runs
     let r = checkForfeit(cfg, s, now, out);
     if (r.state.phase === 'SURVIVAL') {
-      const t = csApply(cfg, r.state, tickCs(r.state.cs!, now), now);
+      const t = csApply(cfg, r.state, tickCs(r.state.cs!, now, survivalLimits(cfg)), now);
       r = { state: t.state, out: [...r.out, ...t.out], effects: [...r.effects, ...t.effects] };
     }
     return { ...r, effects: [...effects, ...r.effects] };
@@ -1228,6 +1230,12 @@ export function survivalLimits(cfg: GameConfig): CsLimits {
     voteMs: cfg.survival.voteSeconds * 1000,
     maxVotesPerTurn: cfg.survival.maxVotesPerTurn,
     maxMatchMs: cfg.survival.maxMatchMs,
+    challengeMs: cfg.survival.challengeSeconds * 1000,
+    votePolicy: cfg.survival.votePolicy,
+    duelStrict: cfg.survival.duelStrict,
+    maxDisputeSkipsPerPlayer: cfg.survival.maxDisputeSkipsPerPlayer,
+    maxDisputesPerMatch: cfg.survival.maxDisputesPerMatch,
+    collectUnchallenged: cfg.survival.collectUnchallenged,
   };
 }
 
@@ -1283,7 +1291,9 @@ export function survivalLoaded(
             ? 'CUSTOM_CATEGORY'
             : settings.validationMode === 'SYSTEM_CONSENSUS' && cfg.flags.csConsensus
               ? 'SYSTEM_CONSENSUS'
-              : 'SYSTEM_STRICT',
+              : settings.validationMode === 'SYSTEM_CHALLENGE' && cfg.flags.csChallenge
+                ? 'SYSTEM_CHALLENGE'
+                : 'SYSTEM_STRICT',
         subMode:
           settings.subMode === 'COOP' && cfg.flags.csCoopMode
             ? 'COOP'
@@ -1345,6 +1355,7 @@ function refusal(code: string): never {
     NOT_YOUR_TURN: 'it is not your turn',
     TOO_FAST: 'slow down',
     TOO_MANY_ATTEMPTS: 'too many attempts this turn',
+    CHALLENGE_IN_PROGRESS: 'an answer is waiting for challenges',
   };
   throw new RoomError(code === 'TOO_FAST' ? 'RATE_LIMITED' : 'INVALID_STATE', messages[code] ?? code);
 }
@@ -1397,6 +1408,28 @@ export function survivalVote(
   return csApply(cfg, s0, r, now);
 }
 
+/** V7 Challenge mode: challenge (true) or explicitly accept (false) the answer in its challenge window. */
+export function survivalChallenge(
+  cfg: GameConfig,
+  s0: RoomState,
+  userId: string,
+  pendingId: string,
+  challenge: boolean,
+  now: number,
+): Step {
+  if (!cfg.flags.csChallenge && !cfg.flags.csCustomCategories) {
+    throw new RoomError('MODE_DISABLED', 'challenge mode is disabled');
+  }
+  if (s0.phase !== 'SURVIVAL' || !s0.cs) throw new RoomError('INVALID_STATE', 'no game is running');
+  if (!s0.players[userId] || s0.players[userId]!.left) throw new RoomError('FORBIDDEN', 'not a player');
+  const limits = survivalLimits(cfg);
+  const r = challenge
+    ? challengeCs(s0.cs, userId, pendingId, now, limits)
+    : acceptPendingCs(s0.cs, userId, pendingId, now, limits);
+  if (r.refused) refusal(r.refused);
+  return csApply(cfg, s0, r, now);
+}
+
 /** Cast a room topic vote before Category Survival starts (A11). */
 export function survivalTopicVote(
   cfg: GameConfig,
@@ -1433,7 +1466,10 @@ function endSurvival(cfg: GameConfig, s: RoomState, now: number, out: Outbound[]
     effects.push({
       kind: 'CS_CANDIDATES_FLUSH',
       matchId: s.matchId,
-      items: s.cs.candidateOutbox,
+      // Unanimous items stay in the V2 wire shape so an API deployed before this room still accepts the batch.
+      items: s.cs.candidateOutbox.map(({ evidence, ...item }) =>
+        evidence && evidence !== 'UNANIMOUS' ? { ...item, evidence } : item,
+      ),
     });
   }
   return step(s, out, effects);

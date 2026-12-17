@@ -161,7 +161,7 @@ export async function tableSums(session, tables) {
 const SESSION_SETUP = "SET TimeZone = 'UTC'; SET extra_float_digits = 1; SET row_security = off;";
 
 // ------------------------------------------------------------------------------------------------ processes
-function run(bin, cmd, args, { env = {}, stdin, owner } = {}) {
+export function run(bin, cmd, args, { env = {}, stdin, owner } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(join(bin, cmd), args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -174,6 +174,11 @@ function run(bin, cmd, args, { env = {}, stdin, owner } = {}) {
     p.stderr.setEncoding('utf8').on('data', (d) => (err += d));
     p.on('error', reject);
     p.on('exit', (code) => resolve({ code, out, err }));
+    // A tool that never reads stdin (pg_ctl, initdb) may exit before the write lands: that EPIPE is not a failure,
+    // the exit code and stderr decide. Without this handler it is an uncaught exception that ends the whole job.
+    p.stdin.on('error', (e) => {
+      if (e?.code !== 'EPIPE') reject(e);
+    });
     p.stdin.end(stdin ?? '');
   });
 }

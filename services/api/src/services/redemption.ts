@@ -28,6 +28,8 @@ import { newId } from '../lib/ids';
 import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { digestRedemptionCode, generateRedemptionCode, normalizeRedemptionCode } from './redemption-code';
+import { activeReleaseId, assertGrantableItems, grantItems } from './reward-grant';
+import { v7LiveOpsAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const REDEEM_SOURCE = 'REDEEM';
@@ -101,6 +103,13 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
     code = await digestsFor(keys, d.publicCode);
     if (!code) throw new ApiError('VALIDATION_FAILED', 'publicCode must be 8–32 letters or digits');
   }
+  const v7 = await v7LiveOpsAvailable(sql);
+  if (d.items.length) {
+    if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
+    const releaseId = await activeReleaseId(sql);
+    if (!releaseId) throw new ApiError('FEATURE_UNAVAILABLE', 'no published release');
+    await assertGrantableItems(sql, releaseId, d.items);
+  }
   return sql.begin(async (tx) => {
     const [cur] = await tx<{ status: string; code_type: string }[]>`
       SELECT status, code_type FROM economy.redeem_campaigns WHERE campaign_id = ${d.campaignId} FOR UPDATE`;
@@ -114,6 +123,7 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
           total_limit = ${d.totalLimit}, per_player_limit = ${d.perPlayerLimit},
           new_player_max_age_days = ${d.newPlayerMaxAgeDays}, min_account_age_hours = ${d.minAccountAgeHours},
           budget_coins = ${d.budgetCoins}, budget_credits = ${d.budgetCredits}, revision = revision + 1
+          ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
         WHERE campaign_id = ${d.campaignId}`;
     } else {
       await tx`
@@ -123,6 +133,8 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
         VALUES (${d.campaignId}, ${d.codeType}, ${d.purpose}, ${d.title}, ${d.description}, ${d.coins}, ${d.credits},
           ${ts(d.startsAt)}, ${ts(d.endsAt)}, ${d.totalLimit}, ${d.perPlayerLimit}, ${d.newPlayerMaxAgeDays},
           ${d.minAccountAgeHours}, ${d.budgetCoins}, ${d.budgetCredits}, ${d.editedBy})`;
+      if (v7 && d.items.length)
+        await tx`UPDATE economy.redeem_campaigns SET items = ${tx.json(d.items)} WHERE campaign_id = ${d.campaignId}`;
     }
     if (code) {
       // one code text means one campaign, under any key version
@@ -223,11 +235,13 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
       budget_coins: string;
       budget_credits: string;
       code_count: number;
+      item_count: number;
     }[]
   >`
     SELECT status, revision, code_type, purpose, coins, credits, total_limit, per_player_limit, budget_coins::text,
-           budget_credits::text, code_count
-    FROM economy.redeem_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+           budget_credits::text, code_count,
+           coalesce(jsonb_array_length(to_jsonb(rc)->'items'), 0)::int AS item_count
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
   if (c.code_count < 1) throw new ApiError('INVALID_STATE', 'the campaign has no code yet');
@@ -242,6 +256,8 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
     budgetCoins: Number(c.budget_coins),
     budgetCredits: Number(c.budget_credits),
     codeCount: c.code_count,
+    // V7: shown to the owner before activation; absent when there are none, as before migration 0052
+    ...(c.item_count > 0 && { items: c.item_count }),
   };
 }
 
@@ -329,6 +345,7 @@ interface CampaignRow {
   title: string;
   coins: number;
   credits: number;
+  items: string[];
   starts_at: Date | null;
   ends_at: Date | null;
   total_limit: number | null;
@@ -367,8 +384,9 @@ export async function redeem(
   const [c] = await tx<CampaignRow[]>`
     SELECT campaign_id, code_type, purpose, title, coins, credits, starts_at, ends_at, total_limit, per_player_limit,
            new_player_max_age_days, min_account_age_hours, budget_coins::text, budget_credits::text, status,
-           redeemed_count, coins_issued::text, credits_issued::text
-    FROM economy.redeem_campaigns WHERE campaign_id = ${code.campaign_id}::uuid FOR UPDATE`;
+           redeemed_count, coins_issued::text, credits_issued::text,
+           coalesce(to_jsonb(rc)->'items', '[]'::jsonb) AS items
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${code.campaign_id}::uuid FOR UPDATE`;
   if (!c || c.status === 'DRAFT' || code.disabled_at) return reject('INVALID', 'this code is not valid');
   if (c.status === 'CANCELLED') return reject('ENDED', 'this event has ended');
   if (c.status === 'PAUSED') return reject('PAUSED', 'this code is paused for now');
@@ -442,7 +460,22 @@ export async function redeem(
       credits, credit_result, created_at)
     VALUES (${redemptionId}, ${c.campaign_id}, ${p.user_id}, ${code.key_version}, ${code.digest}, ${code.single_use},
       ${c.coins}, ${c.credits}, ${tx.json(credits as never)}, ${new Date(now)})`;
-  return { redemptionId, title: c.title, coins: c.coins, credits, redeemedAt: new Date(now).toISOString() };
+  // V7: cosmetics in the same transaction; an owned item is reported, never granted twice or swapped for value
+  let items: RedeemResultDto['items'];
+  if (c.items.length) {
+    const releaseId = await activeReleaseId(tx);
+    items = releaseId
+      ? await grantItems(tx, releaseId, p.user_id, c.items, c.purpose === 'COMPENSATION' ? 'COMPENSATION' : 'REWARD')
+      : { granted: [], duplicates: [], skipped: [...c.items] };
+  }
+  return {
+    redemptionId,
+    title: c.title,
+    coins: c.coins,
+    credits,
+    redeemedAt: new Date(now).toISOString(),
+    ...(items && { items }),
+  };
 }
 
 export async function history(sql: Sql, p: ProfileRow): Promise<{ items: RedemptionHistoryItemDto[] }> {
@@ -479,7 +512,7 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
   >`
     SELECT status, code_type, code_count, redeemed_count, total_limit, coins_issued::text, credits_issued::text,
            budget_coins::text, budget_credits::text, revision
-    FROM economy.redeem_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   const [pace] = await sql<{ last_hour: number; players: number }[]>`
     SELECT count(*) FILTER (WHERE created_at > ${new Date(now - 3_600_000)})::int AS last_hour,

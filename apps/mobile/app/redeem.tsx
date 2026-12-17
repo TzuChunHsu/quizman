@@ -22,6 +22,7 @@ import {
   type RedeemResult,
 } from '../src/lib/redeem.logic';
 import { useDisplay } from '../src/state/display';
+import { announceGain } from '../src/state/feedback';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
@@ -78,6 +79,9 @@ export default function RedeemScreen() {
       });
       keys.current.settle(c);
       setCode('');
+      const userId = useSession.getState().me?.userId;
+      if (userId && r.coins > 0)
+        announceGain({ txId: `redeem:${r.redemptionId}`, userId, kind: 'coins', amount: r.coins });
       setMsg({ kind: 'success', text: redeemSuccessText(r, names) });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['redeem-history'] }),

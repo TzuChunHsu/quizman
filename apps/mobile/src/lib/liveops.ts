@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, newKey } from './api';
 import type { AdPlacement, LiveOps } from './liveops.logic';
 import { useSession } from '../state/session';
+import { announceGain } from '../state/feedback';
 
 export function useLiveOps() {
   const me = useSession((s) => s.me);
@@ -151,6 +152,19 @@ export async function watchAndClaim(placement: Exclude<AdPlacement, 'reviveClass
 }
 
 export const claimClubDaily = () => api('/v1/club/daily', { method: 'POST', idempotencyKey: newKey() });
-export const claimSupply = () => api('/v1/supply/claim', { method: 'POST', idempotencyKey: newKey() });
+/** Claim today's 每週補給 and show the "+N" in the HUD once, keyed by the supply cycle and day. */
+export async function claimSupply() {
+  const r = await api<{ day: number; cycle: number; reward: { coins?: number; gems?: number; credits?: number } }>(
+    '/v1/supply/claim',
+    { method: 'POST', idempotencyKey: newKey() },
+  );
+  const userId = useSession.getState().me?.userId;
+  if (userId && r?.reward)
+    for (const kind of ['coins', 'gems', 'credits'] as const) {
+      const amount = r.reward[kind] ?? 0;
+      if (amount > 0) announceGain({ txId: `supply:${r.cycle}:${r.day}:${kind}`, userId, kind, amount });
+    }
+  return r;
+}
 export const claimDailyPlays = (plays: number) =>
   api('/v1/daily-plays/claim', { method: 'POST', body: { plays }, idempotencyKey: newKey() });
