@@ -125,7 +125,7 @@ describe('launch cosmetic catalog', () => {
       ).status,
     ).toBe(200);
     const mine = await call(h, 'GET', '/v1/me/equipment', { token: owner.tok });
-    expect(mine.body.data).toEqual({ avatar: { assetId: avatar.asset_id, name: avatar.name } });
+    expect(mine.body.data).toEqual({ avatar: { itemId: avatar.id, assetId: avatar.asset_id, name: avatar.name } });
     const theirs = await call(h, 'GET', '/v1/me/equipment', { token: other.tok });
     expect(theirs.body.data).toEqual({});
     expect((await call(h, 'GET', '/v1/me/equipment')).status).toBe(401);

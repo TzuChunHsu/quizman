@@ -79,7 +79,7 @@ jobs:
           psql postgres://postgres:postgres@127.0.0.1:54329/postgres -c 'create database ka_smoke'
           MIGRATOR_DATABASE_URL="$SMOKE_DATABASE_URL" pnpm db:migrate
           pnpm runtime:smoke
-      - name: Apple signed-data verification vectors inside workerd (ADR 0029)
+      - name: Apple signed-data verification vectors inside workerd (ADR 0030)
         run: pnpm --filter @ka/api run test:workerd
       - name: Question bank sample validation
         run: pnpm qb:validate tools/question-bank/samples/sample-questions.json

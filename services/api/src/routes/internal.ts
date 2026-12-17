@@ -61,9 +61,14 @@ import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { effectiveMode, modeState, setMode } from '../services/operating-mode';
 import { dashboardFigures } from '../services/dashboards';
+import { cosmeticUsage } from '../services/cosmetic-usage';
+import { forgetRevoked } from '../services/cosmetic-art';
+import { auditStorage, syncRevokedStorage } from '../services/cosmetic-revoke';
+import type { Deps } from '../deps';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
+import { cosmeticManifestProblems, cosmeticStoreReview } from '../services/cosmetic-release';
 import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
 import { settleMatch } from '../services/settlement';
 
@@ -116,6 +121,41 @@ async function requireSurvivalReviewer(sql: AnySql, staffId: string): Promise<'O
   return staff.role;
 }
 
+/**
+ * After an executed cosmetic_revoke / cosmetic_unrevoke has committed: this worker forgets its cached revocation set
+ * and storage is brought in line (archive + delete + purge, or copy back). A storage problem never undoes the
+ * revocation itself; the response says what is left and POST /internal/admin/cosmetics/storage-sync runs it again.
+ */
+async function afterRevocation<T extends { status: string; result?: unknown }>(
+  d: Deps,
+  out: T,
+  actor: string,
+): Promise<T> {
+  const rev = (out.result as { cosmeticRevocation?: { assetVersionId: string } } | null | undefined)
+    ?.cosmeticRevocation;
+  if (out.status !== 'EXECUTED' || !rev) return out;
+  forgetRevoked(d.sql);
+  const storage = await revocationStorage(d, rev.assetVersionId, actor);
+  return { ...out, result: { ...(out.result as object), storage } };
+}
+
+async function revocationStorage(d: Deps, versionId: string, actor: string) {
+  const config = (await loadActiveConfig(d.sql, d.now())).config;
+  try {
+    const r = await syncRevokedStorage(
+      d.sql,
+      { cosmetic: d.cosmeticStore ?? null, media: d.mediaStore },
+      { cdnBase: config.cosmetics.cdnBaseUrl, purge: d.cdnPurge ?? null },
+      versionId,
+    );
+    await auditStorage(d.sql, actor, versionId, r);
+    return r;
+  } catch (e) {
+    d.log('error', 'cosmetic storage sync failed', { versionId, error: (e as Error).message });
+    return { complete: false, problems: [`storage sync failed: ${(e as Error).message}; run it again`] };
+  }
+}
+
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -134,6 +174,7 @@ export function internalRoutes() {
     await next();
   });
 
+  const requireCosmeticFiles = (env: string) => env === 'production' || env === 'staging';
   const gate = (env: string, requested: 'enforce' | 'warn' | undefined, configured: 'enforce' | 'warn') =>
     env === 'production' || env === 'staging' ? 'enforce' : (requested ?? configured);
 
@@ -148,7 +189,25 @@ export function internalRoutes() {
         errors: m.error.issues.slice(0, 50).map((i) => `${i.path.join('.')}: ${i.message}`),
         warnings: [],
       });
-    return ok(c, await validateManifest(m.data, gate(d.environment, undefined, d.poolGate)));
+    const now = d.now();
+    const report = await validateManifest(m.data, gate(d.environment, undefined, d.poolGate), now);
+    const review = await cosmeticStoreReview(d.sql, m.data, {
+      config: report.config,
+      now,
+      store: d.cosmeticStore ?? null,
+      requireFiles: requireCosmeticFiles(d.environment),
+    });
+    const errors = [...report.errors, ...review.errors];
+    // the CMS refuses to send a release to review while any of these stand (ASSET-11)
+    const cosmeticErrors = [...cosmeticManifestProblems(m.data, report.config, now).errors, ...review.errors];
+    return ok(c, {
+      ...report,
+      ok: errors.length === 0,
+      errors,
+      warnings: [...report.warnings, ...review.warnings],
+      cosmetics: review.preview,
+      cosmeticErrors,
+    });
   });
 
   r.post('/releases/publish', async (c) => {
@@ -168,6 +227,8 @@ export function internalRoutes() {
       activate: raw.activate,
       actor: raw.actor,
       now: d.now(),
+      cosmeticStore: d.cosmeticStore ?? null,
+      requireCosmeticFiles: requireCosmeticFiles(d.environment),
     });
     return ok(c, res, res.replayed ? 200 : 201);
   });
@@ -201,7 +262,8 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, AdminActionReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(c, await requestAction(d.sql, req, { now: d.now(), rng: d.rng, mode }), 201);
+    const out = await requestAction(d.sql, req, { now: d.now(), rng: d.rng, mode });
+    return ok(c, await afterRevocation(d, out, req.requestedBy), 201);
   });
 
   // the Owner's own confirmation (SINGLE_OWNER) or a cancellation; never counted as an approval
@@ -209,20 +271,18 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, OwnerDecisionReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(
-      c,
-      await ownerDecision(
-        d.sql,
-        uuid.parse(c.req.param('requestId')),
-        req.owner,
-        req.decision,
-        { phrase: req.phrase, reauth: req.reauth },
-        { now: d.now(), rng: d.rng, mode },
-      ),
+    const out = await ownerDecision(
+      d.sql,
+      uuid.parse(c.req.param('requestId')),
+      req.owner,
+      req.decision,
+      { phrase: req.phrase, reauth: req.reauth },
+      { now: d.now(), rng: d.rng, mode },
     );
+    return ok(c, await afterRevocation(d, out, req.owner));
   });
 
-  // ------------------------------------------------------------ IAP (ADR 0029)
+  // ------------------------------------------------------------ IAP (ADR 0030)
   /**
    * Apple verification self-test inside the deployed Worker: library load, pinned root, Apple's real chain, a foreign
    * root refused, and with ?online=true Apple's OCSP checks. Reads and writes nothing; signed like every CMS route.
@@ -265,14 +325,12 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, AdminApproveReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(
-      c,
-      await approveAction(d.sql, uuid.parse(c.req.param('requestId')), req.approver, req.decision, req.note, {
-        now: d.now(),
-        rng: d.rng,
-        mode,
-      }),
-    );
+    const out = await approveAction(d.sql, uuid.parse(c.req.param('requestId')), req.approver, req.decision, req.note, {
+      now: d.now(),
+      rng: d.rng,
+      mode,
+    });
+    return ok(c, await afterRevocation(d, out, req.approver));
   });
 
   // ------------------------------------------------------------ topic analytics (CMS, admin only; NEW-ANALYTICS-*)
@@ -346,6 +404,22 @@ export function internalRoutes() {
     const mode = await effectiveMode(d.sql, d.operatingMode);
     return ok(c, await dashboardFigures(d.sql, d.now(), mode));
   });
+  // ASSET-13: run the storage step of a revocation again (after a partial run, or once buckets are bound). OWNER only;
+  // it only follows the recorded state, it never revokes or restores anything by itself.
+  r.post('/admin/cosmetics/storage-sync', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ assetVersionId: uuid, staffId: uuid }));
+    const [s] = await d.sql<{ role: string; active: boolean }[]>`
+      SELECT role, active FROM ops.staff WHERE user_id = ${req.staffId}`;
+    if (!s?.active || s.role !== 'OWNER') throw new ApiError('FORBIDDEN', 'only the Owner can run the storage sync');
+    return ok(c, await revocationStorage(d, req.assetVersionId, req.staffId));
+  });
+
+  // cosmetic usage for the CMS (ASSET-10): counts per item and per asset version, no user ids, deleted accounts excluded
+  r.get('/analytics/cosmetics', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await cosmeticUsage(d.sql, d.now()));
+  });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {
     const d = c.get('deps');
@@ -392,8 +466,17 @@ export function internalRoutes() {
   // Directus sends the cropped WebP it made; the API checks it and stores it under its hash. Nothing is published.
   r.post('/media', async (c) => {
     const d = c.get('deps');
-    const input = await body(c, z.strictObject({ editedBy: uuid, dataBase64: z.string().min(1) }));
-    return ok(c, await storeMedia(d.sql, d.mediaStore, input));
+    const input = await body(
+      c,
+      z.strictObject({
+        editedBy: uuid,
+        dataBase64: z.string().min(1),
+        purpose: z.enum(['question', 'cosmetic']).optional(),
+        type: z.string().max(32).optional(),
+        variant: z.string().max(64).optional(),
+      }),
+    );
+    return ok(c, await storeMedia(d.sql, { media: d.mediaStore, cosmetic: d.cosmeticStore ?? null }, input));
   });
 
   // ------------------------------------------------------------ config check on save (CMS, KI-CMS-01)

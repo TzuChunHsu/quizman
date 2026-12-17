@@ -105,6 +105,7 @@ Supabase 運算規格（每月價格，Pro 的 10 美元額度可抵）：Micro 
 - 磁碟：§6 的資料庫大小減 8 GB 內含，× 0.125。
 - 流出：遊戲流出（每 DAU 每月約 14 MB）＋每日完整備份流出（§7），減 250 GB 內含，× 0.09。
 - R2：備份壓縮檔（約資料庫的三成）＋作答封存檔，扣掉 10 GB 免費額度，× 0.0185。兩情境都在 1 到 8 美元之間。
+- R2 cosmetic art (ASSET, ADR 0029; estimate, not measured on R2): one asset version is about 0.02 to 0.35 MB across its variants (registry targets), so 600 versions take under about 200 MB of the shared 10 GB and cost nothing extra. Writes are one Class A operation per new file at render time (a few thousand per catalog), and reads are Class B only on CDN cache misses because objects are immutable for a year; egress is free. The local backup mirrors the same bytes once and then only new hashes.
 - 第 6 個月時作答封存還沒開始（要等局結束滿 180 天），差異只來自出題紀錄。
 - Supabase Pro 預設開啟 Spend Cap：開著時超過內含量不會收費，而是被限制用量，對遊戲來說等於變慢或中斷。表中的超額費用是「關掉 Spend Cap」時的金額。
 

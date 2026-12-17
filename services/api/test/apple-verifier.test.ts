@@ -1,5 +1,5 @@
 /**
- * ADR 0029: Apple signed-data verification (src/services/apple). Runs in Node; test/workerd/apple-vectors.mjs runs the
+ * ADR 0030: Apple signed-data verification (src/services/apple). Runs in Node; test/workerd/apple-vectors.mjs runs the
  * same vectors inside workerd, and the runtime smoke calls the deployed self-test route in the real bundle.
  */
 import { X509Certificate, createHash } from 'node:crypto';

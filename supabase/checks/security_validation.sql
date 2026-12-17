@@ -394,5 +394,22 @@ checks AS (
                               FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')), 'none') END
   FROM unnest(ARRAY['game.solo_runs', 'game.matches', 'game.match_players', 'game.rating_history',
                     'game.personal_bests', 'game.player_stats', 'ops.settlement_inbox','economy.ad_sessions']) AS t
+
+  UNION ALL
+  -- 0056 (ASSET-04): cosmetic versions and revocations are append-only for the API and guarded by a trigger
+  SELECT 'cosmetics.append_only',
+         to_regclass('content.cosmetic_revocations') IS NULL
+         OR (count(*) FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'UPDATE')
+                                 OR has_table_privilege('ka_api', to_regclass(t), 'DELETE')) = 0
+             AND (SELECT count(*) FROM pg_trigger
+                  WHERE NOT tgisinternal AND tgfoid = to_regprocedure('content.forbid_content_mutation()')
+                    AND tgrelid IN (to_regclass('content.cosmetic_asset_versions'),
+                                    to_regclass('content.cosmetic_revocations'))) = 2),
+         CASE WHEN to_regclass('content.cosmetic_revocations') IS NULL THEN 'not created yet (0056)'
+              ELSE coalesce('ka_api may change: ' || string_agg(t, ', ')
+                              FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'UPDATE')
+                                         OR has_table_privilege('ka_api', to_regclass(t), 'DELETE')),
+                            'immutable; triggers present') END
+  FROM unnest(ARRAY['content.cosmetic_asset_versions', 'content.cosmetic_revocations']) AS t
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;

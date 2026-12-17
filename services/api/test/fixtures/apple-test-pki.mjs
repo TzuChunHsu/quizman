@@ -1,5 +1,5 @@
 /**
- * Throwaway Apple-shaped PKI for tests (ADR 0029). Generated with openssl at test time, so no private key is ever
+ * Throwaway Apple-shaped PKI for tests (ADR 0030). Generated with openssl at test time, so no private key is ever
  * committed: root → intermediate (Apple WWDR OID 1.2.840.113635.100.6.2.1) → leaf (receipt-signing OID
  * 1.2.840.113635.100.6.11.1), plus an unrelated root. Used by test/apple-verifier.test.ts (Node) and
  * test/workerd/apple-vectors.mjs (workerd). These certificates are never trusted by production code, which pins

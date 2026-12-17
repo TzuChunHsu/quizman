@@ -10,7 +10,8 @@ icon. The handoff spec titles the product "QuizMan 考考你".
 
 ## Decision
 
-- Keep the Owner's original file unchanged at `apps/mobile/assets/brand/quizman-icon-source.jpg` and derive every
+- Keep the Owner's original file unchanged at `apps/mobile/assets/brand/quizman-icon-source.jpg` (moved to
+  `art/brand/quizman-icon-source.jpg` in ASSET-12 so it is not bundled into the app) and derive every
   size from it with a reproducible script (see [ASSET_RIGHTS.md](../ASSET_RIGHTS.md)).
 - iOS/Expo icon: `icon.png` 1024×1024, opaque (App Store rejects alpha in the marketing icon).
 - Android adaptive icon: the full artwork scaled to 720 px with rounded corners, centred on a 1024 transparent canvas

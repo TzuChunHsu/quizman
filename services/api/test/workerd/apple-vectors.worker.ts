@@ -1,5 +1,5 @@
 /**
- * Test-only Worker for test/workerd/apple-vectors.mjs (ADR 0029): runs the Apple verifier inside workerd with the
+ * Test-only Worker for test/workerd/apple-vectors.mjs (ADR 0030): runs the Apple verifier inside workerd with the
  * test PKI it is sent, and returns each outcome. Never deployed; it is not referenced by any wrangler.toml.
  */
 import {

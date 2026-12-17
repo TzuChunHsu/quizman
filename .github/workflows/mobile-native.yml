@@ -9,6 +9,7 @@ on:
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-native.yml'
+      - '.github/actions/ios-simulator-build/**'
   workflow_dispatch:
 
 permissions:
@@ -67,65 +68,54 @@ jobs:
         if: ${{ failure() && steps.android_apk.outcome == 'failure' }}
         run: node scripts/probe-android-repositories.mjs
 
+  # iOS runs on the Apple silicon macos-26 image first. GitHub sometimes cannot assign that image at all ("The job was
+  # not acquired by Runner of type hosted even after multiple attempts"), which cancels the job before any build
+  # step. In that case ios-fallback runs the same composite build on the macos-15 Apple silicon image, and ios-build
+  # reports one result: success only when one of the two actually compiled the app. A runner shortage therefore never
+  # counts as a pass, and a compile failure on either image still fails the check.
   ios:
     if: ${{ github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft }}
     runs-on: macos-26
     # Run #20 spent 37m35s after runner assignment; leave headroom for a normal full build.
     timeout-minutes: 50
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
-      - run: npx -y npm@11 ci --no-audit --no-fund
-      - run: npm exec -- expo prebuild --platform ios --no-install
-      # Downloaded pod sources only. Pods are still installed and compiled on every run.
-      - name: Restore the CocoaPods download cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/ios/Podfile.lock') }}
-          restore-keys: pods-${{ runner.os }}-
-      - run: pod install --project-directory=ios
-      - name: Build an unsigned iOS Simulator app
-        run: |
-          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
-          test -n "$workspace"
-          scheme=$(basename "$workspace" .xcworkspace)
-          set -o pipefail
-          # The runner is Apple silicon. A generic Simulator destination otherwise compiles every target twice
-          # (arm64 and x86_64: 611 compile tasks each in run 8f9dd5a). This job is a compile check, not a release
-          # artifact; EAS store builds are unaffected.
-          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/quizman-ios" \
-            -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            build 2>&1 | tee "$RUNNER_TEMP/quizman-xcode.log"
-          test -n "$(find "$RUNNER_TEMP/quizman-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
+      - uses: ./.github/actions/ios-simulator-build
 
-      - name: Report iOS Simulator build architecture evidence
-        continue-on-error: true
+  ios-fallback:
+    needs: ios
+    # Only when the primary job was cancelled without a result (no runner, or its time limit). A primary compile
+    # failure is a real failure and is not retried elsewhere. A cancelled workflow run skips this job too.
+    if: ${{ !cancelled() && needs.ios.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ios-simulator-build
+
+  ios-build:
+    needs: [ios, ios-fallback]
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require one compiled iOS Simulator app
+        env:
+          PRIMARY: ${{ needs.ios.result }}
+          FALLBACK: ${{ needs['ios-fallback'].result }}
         run: |
-          node --test scripts/xcode-architecture-tasks.test.mjs
+          echo "macos-26 primary: $PRIMARY; macos-15 fallback: $FALLBACK"
           {
-            echo '### iOS Simulator architecture evidence'
-            node scripts/xcode-architecture-tasks.mjs "$RUNNER_TEMP/quizman-xcode.log"
-            echo
-            echo 'These counts describe printed build tasks, not every source file or bundled dependency.'
-            shopt -s nullglob
-            apps=("$RUNNER_TEMP"/quizman-ios/Build/Products/Debug-iphonesimulator/*.app)
-            if [[ ${#apps[@]} -eq 1 ]] &&
-              executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist") &&
-              [[ -n "$executable" && "$executable" != */* ]] &&
-              slices=$(lipo -archs "${apps[0]}/$executable"); then
-              printf 'App executable slices: `%s`\n' "$slices"
-            else
-              echo 'App executable slices: unavailable.'
-            fi
+            echo '### iOS compile check'
+            echo "- macos-26 primary: $PRIMARY"
+            echo "- macos-15 fallback: $FALLBACK"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PRIMARY" == "success" || "$FALLBACK" == "success" ]]; then
+            exit 0
+          fi
+          echo "::error::No runner compiled the iOS Simulator app (primary $PRIMARY, fallback $FALLBACK). This is not a pass."
+          exit 1

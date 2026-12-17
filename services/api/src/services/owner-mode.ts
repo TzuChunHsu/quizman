@@ -212,6 +212,10 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return confirm('以 redeem_pause 立即暫停，不需核准');
     case 'announcement_restore':
       return confirm('以 announcement_withdraw 立即撤回公告，不需核准');
+    case 'cosmetic_revoke':
+      return confirm('以 cosmetic_unrevoke 恢復；封存的檔案會複製回 CDN，玩家擁有的道具不受影響');
+    case 'cosmetic_unrevoke':
+      return confirm('以 cosmetic_revoke 再次下架');
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }

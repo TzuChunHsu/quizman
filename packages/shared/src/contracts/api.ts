@@ -142,6 +142,26 @@ export const AppearancePresetReqZ = z.strictObject({
   }),
 });
 
+/**
+ * Cosmetic art in shop, rotation, equipment and wardrobe responses (ASSET-09, docs/COSMETIC_ASSETS.md §6). The
+ * response names the CDN base once (`cdn`); each item carries the asset version id and one sha256 per variant. The
+ * app loads `${cdn}/${sha}.webp`, and only from a host on its own allowlist.
+ */
+export const CosmeticArtZ = z.strictObject({
+  av: z.string().uuid(),
+  f: z.record(z.string().regex(/^[a-z0-9_]{1,48}$/), z.string().regex(/^[a-f0-9]{64}$/)),
+  render: z.record(z.string(), z.unknown()).optional(),
+});
+export type CosmeticArt = z.infer<typeof CosmeticArtZ>;
+/** GET /v1/shop/items/:itemId/art: the detail and equipped variants of one item, with render parameters. */
+export const ShopItemArtResZ = z.strictObject({
+  itemId: ItemIdZ,
+  type: z.string(),
+  cdn: z.string().url().optional(),
+  art: CosmeticArtZ.nullable(),
+});
+export type ShopItemArtRes = z.infer<typeof ShopItemArtResZ>;
+
 // ---------- me ----------
 export const SettingsPatchZ = z.strictObject({
   bgm: z.boolean().optional(),
@@ -160,6 +180,8 @@ export const SettingsPatchZ = z.strictObject({
   statsVisibility: z.enum(['public', 'friends', 'private']).optional(),
   analyticsConsent: z.boolean().optional(),
   lowDataMode: z.boolean().optional(),
+  /** fetch cosmetic pictures ahead of time (ASSET-12); off means on-demand loads only */
+  prefetchArt: z.boolean().optional(),
 });
 export const NicknameReqZ = z.strictObject({
   nickname: z.string().min(1).max(64),
@@ -264,6 +286,9 @@ export const AdminActionReqZ = z.strictObject({
     /** announcements (targetId: announcement id); withdrawing is an immediate kill switch, restoring needs approval */
     'announcement_withdraw',
     'announcement_restore',
+    /** cosmetic art for a rights complaint (targetId: asset version id); OWNER only, confirmation level, ownership kept */
+    'cosmetic_revoke',
+    'cosmetic_unrevoke',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

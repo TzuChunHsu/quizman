@@ -12,21 +12,28 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CosmeticAvatar, CosmeticImage, CosmeticNameplate } from '../../src/components/cosmetics';
+import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
 import { CostLine, Dialog, HudCounter, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
-import { cosmeticCdnRoot, useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
+import {
+  prefetchListArt,
+  useCosmeticEquipment,
+  useHomeThemes,
+  useItemArt,
+  usePrefetchSettings,
+} from '../../src/lib/cosmetics';
 import { homeThemePalette } from '../../src/lib/theme.logic';
-import { cosmeticUrl, isArtType } from '../../src/lib/cosmetics.logic';
+import { isArtType, pickArt } from '../../src/lib/cosmetics.logic';
+import { bundledArt } from '../../src/lib/cosmetics-bundled';
 import { cue } from '../../src/lib/feedback';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import { useLiveOps } from '../../src/lib/liveops';
-import { applyShopPurchase, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
+import { applyShopPurchase, catalogPath, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -106,6 +113,24 @@ export default function ShopScreen() {
     staleTime: 60_000,
   });
   const shelves = rotationShelves(rotation.data, items);
+  const cdn = shop.data?.pages.find((p) => p.cdn)?.cdn;
+  // tapped item: its detail and equipped pictures (ASSET-09), loaded only now
+  const previewArt = useItemArt(previewId, !!preview && isArtType(preview.type));
+  const tapped = previewArt.data?.art ?? undefined;
+  // fetch the next page's list pictures ahead only when the server and the player allow it (§6.3)
+  const prefetch = usePrefetchSettings();
+  const lastPage = shop.data?.pages[shop.data.pages.length - 1];
+  const nextCursor = lastPage?.nextCursor ?? null;
+  useEffect(() => {
+    if (!nextCursor || !lastPage) return;
+    const allow = { serverAllows: lastPage.prefetchNextPage === true, ...prefetch };
+    if (!allow.serverAllows || !allow.prefetchArt || allow.lowDataMode) return;
+    const ctrl = new AbortController();
+    api<Shop>(catalogPath(type, nextCursor), { signal: ctrl.signal })
+      .then((next) => prefetchListArt(next.items, next.cdn, allow))
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, [nextCursor?.itemId, type, prefetch.prefetchArt, prefetch.lowDataMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // opened from the wardrobe with an item: show its preview once the catalog has it
   useEffect(() => {
     if (params.item && items.some((i) => i.itemId === params.item)) setPreview(params.item);
@@ -240,7 +265,14 @@ export default function ShopScreen() {
               >
                 <View style={styles.preview}>
                   <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
-                  {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} />}
+                  {isArtType(i.type) && (
+                    <CosmeticImage
+                      type={i.type}
+                      assetId={i.assetId}
+                      art={rotation.data?.art?.[i.itemId] ?? i.art}
+                      cdn={rotation.data?.cdn ?? cdn}
+                    />
+                  )}
                 </View>
                 <Text style={styles.itemName} numberOfLines={1}>
                   {i.name}
@@ -298,7 +330,7 @@ export default function ShopScreen() {
                     onPress={() => setPreview(i.itemId)}
                   >
                     <Icon name={t?.icon ?? 'star'} size={34} color={palette.navy} />
-                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} />}
+                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} />}
                     {i.owned ? (
                       <View style={styles.owned}>
                         <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
@@ -387,23 +419,47 @@ export default function ShopScreen() {
               ) : preview.type === 'nameplate' ? (
                 <>
                   <CosmeticNameplate
-                    assetId={preview.assetId}
+                    art={tapped}
+                    cdn={previewArt.data?.cdn}
                     name={me?.nickname ?? '玩家'}
                     title={outfit.data?.title?.name}
                   />
-                  {!cosmeticUrl(cosmeticCdnRoot, 'nameplate', preview.assetId) && (
-                    <Text style={styles.itemName}>{me?.nickname}</Text>
-                  )}
+                  {!hasNameplate(tapped, previewArt.data?.cdn) && <Text style={styles.itemName}>{me?.nickname}</Text>}
                 </>
               ) : preview.type === 'avatar' || preview.type === 'frame' ? (
                 <CosmeticAvatar
                   size={112}
                   outfit={{
                     ...outfit.data,
-                    ...(preview.assetId && { [preview.type]: { assetId: preview.assetId, name: preview.name } }),
+                    cdn: outfit.data?.cdn ?? previewArt.data?.cdn,
+                    ...(preview.assetId && {
+                      [preview.type]: {
+                        itemId: preview.itemId,
+                        assetId: preview.assetId,
+                        name: preview.name,
+                        art: tapped ?? preview.art,
+                      },
+                    }),
                   }}
                   fallback={<Icon name="idcard" size={50} color={palette.navy} />}
                 />
+              ) : preview.type === 'title' &&
+                (preview.assetId || tapped) &&
+                (pickArt('title', 'detail', tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ||
+                  bundledArt(preview.assetId, ['icon'])) ? (
+                // ASSET-15: the title's own icon (detail size) with its name under it
+                <View style={{ alignItems: 'center', gap: space.xs }}>
+                  <View style={{ width: 96, height: 96 }}>
+                    <CosmeticImage
+                      type="title"
+                      assetId={preview.assetId}
+                      art={tapped ?? preview.art}
+                      cdn={previewArt.data?.cdn ?? cdn}
+                      use="detail"
+                    />
+                  </View>
+                  <Text style={styles.itemName}>{preview.name}</Text>
+                </View>
               ) : (
                 <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
               )}

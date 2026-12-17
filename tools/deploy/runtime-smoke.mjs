@@ -41,7 +41,7 @@ if (build.status !== 0) {
   process.exit(1);
 }
 
-// Upload size of the exact bundle (ADR 0029 added the Apple library to the API). Cloudflare limits a Worker to 3 MiB
+// Upload size of the exact bundle (ADR 0030 added the Apple library to the API). Cloudflare limits a Worker to 3 MiB
 // compressed on the Free plan and 10 MiB on Paid; the budget keeps the Free limit reachable with room to spare.
 const BUNDLE_GZIP_BUDGET = 2 * 1024 * 1024;
 const modules = readdirSync(out).filter((f) => /\.(m?js|wasm)$/.test(f));

@@ -1,4 +1,4 @@
-/** ADR 0029: the shop.iap.provider switch. Pure checks, no database. */
+/** ADR 0030: the shop.iap.provider switch. Pure checks, no database. */
 import { DEFAULT_CONFIG, type GameConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
@@ -12,7 +12,7 @@ const cfg = (provider: GameConfig['shop']['iap']['provider'], purchases = true):
   return c;
 };
 
-describe('IAP provider switch (ADR 0029)', () => {
+describe('IAP provider switch (ADR 0030)', () => {
   it('the native path is not available in this build', () => {
     expect(NATIVE_IAP_AVAILABLE).toBe(false);
   });
@@ -25,7 +25,7 @@ describe('IAP provider switch (ADR 0029)', () => {
   it('native keeps the shop closed while it is not built, and cannot be published', () => {
     expect(purchasesOpen(cfg('native'))).toBe(false);
     expect(iapProviderErrors(cfg('native'))).toEqual([
-      'shop.iap.provider: "native" is not available in this build (ADR 0029); use "revenuecat"',
+      'shop.iap.provider: "native" is not available in this build (ADR 0030); use "revenuecat"',
     ]);
     expect(iapProviderErrors(cfg('revenuecat'))).toEqual([]);
   });

@@ -1,4 +1,4 @@
-# ADR 0029: Self-hosted in-app purchases, step 1: Apple verification in the API Worker
+# ADR 0030: Self-hosted in-app purchases, step 1: Apple verification in the API Worker
 
 Status: proposed (2026-12-17). The Owner approved starting this work on 2026-12-17; this ADR records the technical
 decisions for review. Money, entitlement and sign-in changes in later steps need their own Owner sign-off.

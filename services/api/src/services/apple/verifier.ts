@@ -1,5 +1,5 @@
 /**
- * Apple signed-data verification for the self-hosted IAP path (ADR 0029), built on Apple's official
+ * Apple signed-data verification for the self-hosted IAP path (ADR 0030), built on Apple's official
  * @apple/app-store-server-library (pinned in package.json).
  *
  * Load the library lazily, inside a request, never at module scope: its jsrsasign dependency generates random values

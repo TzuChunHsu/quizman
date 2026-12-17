@@ -103,10 +103,15 @@ export const FLAGS_ADDED_OFF = [
   'achievementHints',
   'rankedProgress',
   'shareCard',
+  'cosmeticAssets',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
-export const GROUPS_ADDED_BEHIND_FLAG = ['survival', 'experience'] as const satisfies readonly (keyof GameConfig)[];
+export const GROUPS_ADDED_BEHIND_FLAG = [
+  'survival',
+  'experience',
+  'cosmetics',
+] as const satisfies readonly (keyof GameConfig)[];
 
 /**
  * Keys added inside existing rule groups by the 2026Q4 economy rework. A release stored before them is read with
@@ -132,7 +137,7 @@ const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, u
   { path: ['rewards', 'dailyPlays'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.dailyPlays) },
   { path: ['shop', 'ads'], legacy: () => ({ ...structuredClone(DEFAULT_CONFIG.shop.ads), provider: 'none' }) },
   { path: ['shop', 'clubPass'], legacy: () => structuredClone(DEFAULT_CONFIG.shop.clubPass) },
-  // ADR 0029: every release stored before the provider key sold through RevenueCat
+  // ADR 0030: every release stored before the provider key sold through RevenueCat
   { path: ['shop', 'iap'], legacy: () => ({ provider: 'revenuecat' }) },
   // no bundle products for an old release: its SKUs grant 汪鑽 only, as they did
   { path: ['shop', 'products'], legacy: () => [] },
@@ -335,6 +340,8 @@ export function publicConfig(c: GameConfig, version: string) {
     user: c.user,
     leaderboard: { pageSize: c.leaderboard.pageSize },
     text: { maxScalars: c.text.maxScalars, hints: c.text.hints },
+    /** ADR 0029: art URLs come with each payload; the app only needs the prefetch default */
+    cosmetics: { prefetchNextPage: c.flags.cosmeticAssets && c.cosmetics.prefetchNextPage },
   };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;

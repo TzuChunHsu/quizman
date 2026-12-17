@@ -165,7 +165,7 @@ The five underlying advisory IDs for minimatch and css-what are already tracked 
 No new exceptions added. Review at the next compatible patch and before the exceptions expire.
 Native transitive binaries, Gitleaks and OSV CI results remain separate checks.
 
-## 2026-12-17 · ADR 0029 (self-hosted IAP, step 1)
+## 2026-12-17 · ADR 0030 (self-hosted IAP, step 1)
 
 | API dependency                  | Pinned version | Licence | Purpose                                               | Approved |
 | ------------------------------- | -------------- | ------- | ----------------------------------------------------- | -------- |

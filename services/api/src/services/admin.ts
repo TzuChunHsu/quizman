@@ -19,6 +19,7 @@ import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
 import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
 import { restoreAnnouncement, withdrawAnnouncement } from './announcements';
+import { executeRevocation, revocationFacts } from './cosmetic-revoke';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
@@ -122,6 +123,18 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   // again needs a second person
   announcement_withdraw: { roles: ['SUPPORT', 'CONTENT', 'OPS', 'OWNER'], approvals: () => 0 },
   announcement_restore: { roles: ['CONTENT', 'OPS', 'OWNER'], approvals: () => 1 },
+  // cosmetic art for a rights complaint (ASSET-13, cosmetic-revoke.ts): the Owner alone may ask, at confirmation
+  // level; the facts are what the confirmation shows (items, owners, equipped, shared files). Ownership never changes.
+  cosmetic_revoke: {
+    roles: ['OWNER'],
+    approvals: () => 1,
+    facts: (tx, t) => revocationFacts(tx, 'cosmetic_revoke', t),
+  },
+  cosmetic_unrevoke: {
+    roles: ['OWNER'],
+    approvals: () => 1,
+    facts: (tx, t) => revocationFacts(tx, 'cosmetic_unrevoke', t),
+  },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -766,6 +779,10 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'announcement_restore':
       result = await restoreAnnouncement(tx, t, r.requested_by, now);
+      break;
+    case 'cosmetic_revoke':
+    case 'cosmetic_unrevoke':
+      result = await executeRevocation(tx, r.action, t, r.reason, r.requested_by);
       break;
     case 'analytics_exclude':
     case 'analytics_include': {

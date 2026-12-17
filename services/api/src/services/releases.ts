@@ -26,7 +26,16 @@ import {
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
 import { iapProviderErrors } from './iap-provider';
-import { announcementTargetingAvailable } from './schema-caps';
+import { announcementTargetingAvailable, cosmeticAssetsAvailable } from './schema-caps';
+import {
+  assertCosmeticSchema,
+  CosmeticAssetVersionZ,
+  cosmeticManifestProblems,
+  cosmeticStoreReview,
+  insertCosmeticVersions,
+  type CosmeticPreview,
+} from './cosmetic-release';
+import type { MediaStore } from '../deps';
 
 const uuid = z.string().uuid();
 const OptionZ = z.strictObject({
@@ -159,6 +168,8 @@ const ShopItemZ = z.strictObject({
   isDefault: z.boolean().default(false),
   bundleItems: z.array(z.string()).default([]),
   themeManifest: ThemeManifestZ.optional(),
+  // ASSET-05: optional without a default, so manifests without cosmetic art keep their hash
+  assetVersionId: uuid.optional(),
 });
 const SkuZ = z.strictObject({
   platform: z.enum(['app_store', 'play_store']),
@@ -178,6 +189,8 @@ export const ManifestZ = z.strictObject({
   questions: z.array(QuestionZ),
   topics: z.array(TopicZ),
   shopItems: z.array(ShopItemZ).default([]),
+  // ASSET-05: immutable cosmetic asset versions; optional without a default (old manifest hashes unchanged)
+  cosmeticAssets: z.array(CosmeticAssetVersionZ).optional(),
   storeSkus: z.array(SkuZ).default([]),
   announcements: z
     .array(
@@ -294,6 +307,8 @@ export interface ValidationReport {
   }[];
   rankedReady: Record<AnswerMode, { unique: number; need: number; ok: boolean; short?: string[] }>;
   config: GameConfig | null;
+  /** release preview for cosmetic art (ASSET-11); set by the database review, null when the release has none */
+  cosmetics?: CosmeticPreview | null;
 }
 
 export async function manifestHash(m: unknown): Promise<string> {
@@ -389,7 +404,11 @@ export function announcementProblems(m: Pick<Manifest, 'announcements' | 'media'
   return out;
 }
 
-export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'): Promise<ValidationReport> {
+export async function validateManifest(
+  m: Manifest,
+  poolGate: 'enforce' | 'warn',
+  now = Date.now(),
+): Promise<ValidationReport> {
   const errors: string[] = [];
   const warnings: string[] = [];
   let config: GameConfig | null = null;
@@ -574,6 +593,9 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
     )
       errors.push(`shop ${s.itemId}: home themes must be purchased separately`);
   }
+  const cosmetic = cosmeticManifestProblems(m, config, now);
+  errors.push(...cosmetic.errors);
+  warnings.push(...cosmetic.warnings);
   for (const id of m.tutorialVariantIds) if (!variantInfo.has(id)) errors.push(`tutorial variant ${id} unknown`);
   for (const problem of announcementProblems(m)) errors.push(problem);
   const { configHash } = { configHash: config ? await sha256(canonicalJson(config)) : '' };
@@ -958,6 +980,10 @@ async function insertManifest(
         }),
       )
     : [];
+  // ASSET-05: versions first (release items reference them); the column is written only when 0056 is present
+  const carriesArt = await assertCosmeticSchema(tx, m);
+  if (carriesArt) await insertCosmeticVersions(tx, m);
+  const cosmeticColumn = carriesArt || (await cosmeticAssetsAvailable(tx));
   for (const s of [...m.shopItems, ...builtInThemes]) {
     if (s.themeManifest) {
       const t = s.themeManifest;
@@ -973,9 +999,11 @@ async function insertManifest(
       if (stored?.manifest_sha256 !== hash)
         throw new ApiError('CONFLICT', 'theme version already exists with different content');
     }
-    await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items)
+    await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items
+               ${cosmeticColumn ? tx`, asset_version_id` : tx``})
              VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},
-                     ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems})`;
+                     ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems}
+                     ${cosmeticColumn ? tx`, ${s.assetVersionId ?? null}` : tx``})`;
   }
   for (const k of m.storeSkus) {
     await tx`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible) VALUES (${m.releaseId}, ${k.platform}, ${k.productId}, ${k.gems}, ${k.visible})`;
@@ -1056,6 +1084,9 @@ export async function publish(
     activate?: { expectedActive: string | null };
     actor: string;
     now?: number;
+    /** cosmetic bucket for the file check (ASSET-05); `requireCosmeticFiles` makes a missing file an error */
+    cosmeticStore?: MediaStore | null;
+    requireCosmeticFiles?: boolean;
   },
 ) {
   const parsed = ManifestZ.safeParse((raw as { manifest?: unknown })?.manifest);
@@ -1085,7 +1116,17 @@ export async function publish(
     const [maxSeq] = await tx<{ seq: number | null }[]>`SELECT max(seq)::bigint AS seq FROM content.releases`;
     if (maxSeq?.seq && m.seq <= maxSeq.seq)
       throw new ApiError('CONFLICT', 'stale manifest (seq not newer than latest release)', { latestSeq: maxSeq.seq });
-    const report = await validateManifest(m, opts.poolGate);
+    const now = opts.now ?? Date.now();
+    const report = await validateManifest(m, opts.poolGate, now);
+    const review = await cosmeticStoreReview(tx, m, {
+      config: report.config,
+      now,
+      store: opts.cosmeticStore ?? null,
+      requireFiles: opts.requireCosmeticFiles === true,
+    });
+    report.errors.push(...review.errors);
+    report.warnings.push(...review.warnings);
+    report.ok = report.errors.length === 0;
     if (!report.ok) {
       throw new ApiError('VALIDATION_FAILED', 'release rejected', { errors: report.errors.slice(0, 50) });
     }

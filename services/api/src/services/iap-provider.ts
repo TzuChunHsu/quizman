@@ -1,5 +1,5 @@
 /**
- * Platform purchase provider (config shop.iap.provider, ADR 0029).
+ * Platform purchase provider (config shop.iap.provider, ADR 0030).
  *
  * - flags.purchases=false is the stop switch ("disabled"): it closes every purchase (store top-ups and 造型館). Store
  *   webhooks keep running, so late grants, refunds and refund reversals are still processed and bought Club Pass days
@@ -35,6 +35,6 @@ export function purchasesOpen(config: IapConfig): boolean {
 /** Release-validation errors for the provider setting (empty when the release may be published). */
 export function iapProviderErrors(config: IapConfig): string[] {
   if (config.shop.iap.provider === 'native' && !NATIVE_IAP_AVAILABLE)
-    return ['shop.iap.provider: "native" is not available in this build (ADR 0029); use "revenuecat"'];
+    return ['shop.iap.provider: "native" is not available in this build (ADR 0030); use "revenuecat"'];
   return [];
 }

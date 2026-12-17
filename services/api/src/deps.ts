@@ -34,8 +34,13 @@ export interface RealtimeClient {
 /** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */
 export interface MediaStore {
   get(key: string): Promise<{ body: ReadableStream | ArrayBuffer | Uint8Array; contentType: string } | null>;
-  putIfAbsent?(key: string, bytes: Uint8Array, contentType: string): Promise<boolean>;
-  put?(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** `cacheControl` is set as the object's Cache-Control metadata (public cosmetic bucket, ADR 0029) */
+  putIfAbsent?(key: string, bytes: Uint8Array, contentType: string, cacheControl?: string): Promise<boolean>;
+  put?(key: string, bytes: Uint8Array, contentType: string, cacheControl?: string): Promise<void>;
+  /** object exists (release validation checks every cosmetic file before publish) */
+  head?(key: string): Promise<boolean>;
+  /** only the cosmetic revoke path (services/cosmetic-revoke.ts) deletes objects */
+  delete?(key: string): Promise<void>;
 }
 
 export interface Secrets {
@@ -74,6 +79,10 @@ export interface Deps {
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
   media: MediaSigner | null;
   mediaStore: MediaStore | null;
+  /** public cosmetic art bucket (COSMETIC_BUCKET, ADR 0029); null: cosmetic uploads answer MEDIA_UNAVAILABLE */
+  cosmeticStore?: MediaStore | null;
+  /** CF_CACHE_PURGE_TOKEN + zone: purge-by-URL on the cosmetic CDN host after a revoke; absent: URLs are listed */
+  cdnPurge?: { zoneId: string; token: string } | null;
   categoryBanks?: CategoryBankSource;
   /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
   redemptionKeys?: RedemptionKeys | null;

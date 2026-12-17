@@ -3,6 +3,7 @@
  * `GET /v1/liveops` (`.experience`), `/v1/me/wardrobe`, `/v1/me/achievements` and `/v1/me/ranked` returned.
  * The server owns every price, grant and rating; nothing here sends an amount or decides a reward.
  */
+import type { CosmeticArt } from './cosmetics.logic';
 
 export type FeedbackIntensity = 'OFF' | 'SUBTLE' | 'STANDARD';
 export type ShareField =
@@ -213,12 +214,17 @@ export interface WardrobeItem {
   isDefault: boolean;
   price: number | null;
   currency: 'coins' | 'gems' | null;
+  /** list pictures (ASSET-09) */
+  art?: CosmeticArt;
 }
 
 export interface Wardrobe {
   slots: string[];
   items: WardrobeItem[];
   equipped: Record<string, string>;
+  /** equipped pictures with render parameters, by slot (ASSET-09) */
+  equippedArt?: Record<string, CosmeticArt>;
+  cdn?: string;
   collection: {
     byType: { type: string; owned: number; total: number }[];
     sets: { setId: string; name: string; owned: number; total: number }[];
@@ -303,6 +309,10 @@ export interface Rotation {
   showAll?: boolean;
   dailyEndsAt?: string;
   weeklyEndsAt?: string;
+  /** list pictures for the featured items, by item id (ASSET-09) */
+  art?: Record<string, CosmeticArt>;
+  cdn?: string;
+  prefetchNextPage?: boolean;
 }
 
 /** Turn the rotation ids into shelves of catalog items; ids the catalog page does not have are left out. */

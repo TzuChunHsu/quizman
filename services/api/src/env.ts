@@ -38,6 +38,11 @@ export interface EnvBindings {
   STORE_ENVIRONMENT?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
+  /** public cosmetic art (ADR 0029); commented out in wrangler.toml until the Owner creates the bucket */
+  COSMETIC_BUCKET?: R2Like;
+  /** optional purge-only token for the cosmetic CDN host, with its zone id */
+  CF_CACHE_PURGE_TOKEN?: string;
+  CF_ZONE_ID?: string;
   CATEGORY_BANK_APPROVALS?: string;
   /** "1:<64 hex>,2:<64 hex>"; the highest version issues new codes (docs/REDEMPTION.md) */
   REDEMPTION_HMAC_KEYS?: string;
@@ -55,8 +60,32 @@ interface R2Like {
   put(
     key: string,
     value: Uint8Array,
-    options?: { httpMetadata?: { contentType?: string }; onlyIf?: Headers },
+    options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; onlyIf?: Headers },
   ): Promise<unknown>;
+  delete?(key: string): Promise<void>;
+}
+
+/** An R2 bucket as a MediaStore: conditional writes, so an existing object is never replaced. */
+export function r2MediaStore(bucket: R2Like): MediaStore {
+  return {
+    async get(key) {
+      const o = await bucket.get(key);
+      return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? 'application/octet-stream' } : null;
+    },
+    async putIfAbsent(key, bytes, contentType, cacheControl) {
+      if (await bucket.head(key)) return false;
+      return (
+        (await bucket.put(key, bytes, {
+          httpMetadata: cacheControl ? { contentType, cacheControl } : { contentType },
+          onlyIf: new Headers({ 'If-None-Match': '*' }),
+        })) !== null
+      );
+    },
+    async head(key) {
+      return (await bucket.head(key)) !== null;
+    },
+    ...(bucket.delete ? { delete: (key: string) => bucket.delete!(key) } : {}),
+  };
 }
 
 export class ConfigError extends Error {}
@@ -151,24 +180,8 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
   const storeEnvironment = env.STORE_ENVIRONMENT === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
   if (environment === 'production' && storeEnvironment !== 'PRODUCTION')
     throw new ConfigError('production must accept PRODUCTION store events only');
-  const mediaStore: MediaStore | null = env.MEDIA_BUCKET
-    ? {
-        async get(key) {
-          const o = await env.MEDIA_BUCKET!.get(key);
-          return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? 'application/octet-stream' } : null;
-        },
-        async putIfAbsent(key, bytes, contentType) {
-          const bucket = env.MEDIA_BUCKET!;
-          if (await bucket.head(key)) return false;
-          return (
-            (await bucket.put(key, bytes, {
-              httpMetadata: { contentType },
-              onlyIf: new Headers({ 'If-None-Match': '*' }),
-            })) !== null
-          );
-        },
-      }
-    : null;
+  const mediaStore: MediaStore | null = env.MEDIA_BUCKET ? r2MediaStore(env.MEDIA_BUCKET) : null;
+  const cosmeticStore: MediaStore | null = env.COSMETIC_BUCKET ? r2MediaStore(env.COSMETIC_BUCKET) : null;
   return {
     sql: connect({ url, max: 5, prepare: false }),
     now,
@@ -195,6 +208,9 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
         : null,
     mediaStore,
+    cosmeticStore,
+    cdnPurge:
+      env.CF_CACHE_PURGE_TOKEN && env.CF_ZONE_ID ? { zoneId: env.CF_ZONE_ID, token: env.CF_CACHE_PURGE_TOKEN } : null,
     categoryBanks: createCategoryBankSource(
       env.CATEGORY_BANK_APPROVALS,
       env.CATEGORY_BANK_BUCKET,

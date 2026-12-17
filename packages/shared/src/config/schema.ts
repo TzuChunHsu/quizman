@@ -6,6 +6,12 @@
  */
 import { z } from 'zod';
 import {
+  cosmeticBudgetProblems,
+  defaultCosmeticBudgets,
+  isAllowedCosmeticCdn,
+  COSMETIC_DEFAULT_CDN,
+} from '../cosmetics/registry';
+import {
   DEFAULT_CLASSIC_RULES,
   DEFAULT_CREDIT_POLICY,
   DEFAULT_MATCHMAKING_RULES,
@@ -405,7 +411,7 @@ export const AdsSchema = z.strictObject({
 });
 
 /**
- * Which platform purchase path sells store products (ADR 0029). 'revenuecat' is the current SDK + webhook path.
+ * Which platform purchase path sells store products (ADR 0030). 'revenuecat' is the current SDK + webhook path.
  * 'native' is the self-hosted App Store / Google Play path; it is not available yet, so a release that selects it is
  * refused at validation and store top-ups stay closed if one ever arrives. flags.purchases=false stops every purchase
  * ("disabled"): store webhooks keep processing late grants, refunds and reversals whatever this says, and a store
@@ -616,6 +622,11 @@ export const FlagsSchema = z.strictObject({
   rankedProgress: z.boolean(),
   /** V7 shareable player card. */
   shareCard: z.boolean(),
+  /**
+   * Cosmetic art from the CMS (ADR 0029, docs/COSMETIC_ASSETS.md; default off). Needs the public cosmetic bucket,
+   * its custom domain and migration 0056 first; payloads omit art while it is off.
+   */
+  cosmeticAssets: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -740,6 +751,32 @@ export const SurvivalSchema = z
       });
   });
 
+/**
+ * Cosmetic art delivery (ADR 0029). The hard byte limit per variant is code (cosmetics/registry.ts); `budgets` only
+ * tunes the target and warning sizes the CMS shows, and can never exceed the hard limit. Missing entries use the
+ * registry defaults.
+ */
+export const CosmeticsSchema = z.strictObject({
+  /** https origin of the public cosmetic bucket; must be an allowlisted host the app accepts */
+  cdnBaseUrl: z
+    .string()
+    .max(200)
+    .refine(isAllowedCosmeticCdn, 'must be https://quizman-cdn.codegi.org (the only host the app accepts)'),
+  /** prefetch the next shop page's list images on Wi-Fi or when the player allows it on mobile data */
+  prefetchNextPage: z.boolean(),
+  budgets: z
+    .record(
+      z.string().regex(/^[a-z_]{1,32}$/),
+      z.record(
+        z.string().regex(/^[a-z_]{1,32}$/),
+        z.strictObject({ targetBytes: z.number().int().min(1), warnBytes: z.number().int().min(1) }),
+      ),
+    )
+    .superRefine((b, ctx) => {
+      for (const message of cosmeticBudgetProblems(b)) ctx.addIssue({ code: 'custom', message });
+    }),
+});
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -768,6 +805,7 @@ export const GameConfigSchema = z.strictObject({
   ops: OpsSchema,
   survival: SurvivalSchema,
   experience: ExperienceSchema,
+  cosmetics: CosmeticsSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -990,6 +1028,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     achievementHints: true,
     rankedProgress: true,
     shareCard: true,
+    cosmeticAssets: false,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
@@ -1055,6 +1094,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       templates: ['classic', 'night', 'campus'],
     },
   },
+  cosmetics: { cdnBaseUrl: COSMETIC_DEFAULT_CDN, prefetchNextPage: true, budgets: defaultCosmeticBudgets() },
 };
 
 /** Retired keys (plan §19.7) — refuse instead of silently ignoring. */

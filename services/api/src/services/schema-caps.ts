@@ -83,6 +83,7 @@ export function resetSchemaCapsCache(): void {
   announcementTargetingSeen = false;
   mailTargetingSeen = false;
   activitySeen = false;
+  cosmeticAssetsSeen = false;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
@@ -166,4 +167,20 @@ export async function economyDailyAvailable(sql: AnySql): Promise<boolean> {
   const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('analytics.economy_daily') IS NOT NULL AS ok`;
   economyDailySeen = !!row?.ok;
   return economyDailySeen;
+}
+
+/**
+ * Migration 0056 applied (ADR 0029): content.cosmetic_asset_versions, content.cosmetic_revocations and
+ * content.release_shop_items.asset_version_id. Without it a release publishes without art, payloads carry none, and a
+ * release that carries cosmetic asset versions is refused with FEATURE_UNAVAILABLE.
+ */
+let cosmeticAssetsSeen = false;
+export async function cosmeticAssetsAvailable(sql: AnySql): Promise<boolean> {
+  if (cosmeticAssetsSeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('content.cosmetic_revocations') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'content.release_shop_items'::regclass
+                     AND attname = 'asset_version_id' AND NOT attisdropped) AS ok`;
+  cosmeticAssetsSeen = !!row?.ok;
+  return cosmeticAssetsSeen;
 }

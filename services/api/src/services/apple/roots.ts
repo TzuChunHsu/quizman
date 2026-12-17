@@ -1,5 +1,5 @@
 /**
- * The only certificate authority a production Apple verifier trusts (ADR 0029): "Apple Root CA - G3", the root of
+ * The only certificate authority a production Apple verifier trusts (ADR 0030): "Apple Root CA - G3", the root of
  * StoreKit 2 signed transactions, App Store Server Notifications V2 and signed AppTransaction payloads.
  *
  * Provenance: the DER below is the copy Apple ships as REAL_APPLE_ROOT_BASE64_ENCODED in the unit tests of

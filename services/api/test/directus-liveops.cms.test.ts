@@ -155,10 +155,20 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ana_topic_stats', 'ana_topic_trend', 'ana_question_stats', 'ana_liveops');
     // V8 additions this test does not exercise (dashboards.db.test.ts and v8-mode.db.test.ts cover them)
     unused.push('ops_operating_mode_changes', 'ana_kpi', 'ana_economy_daily');
+    // ASSET additions (cosmetic-assets.test.js and cosmetic-job-queue.db.test.ts cover them)
+    unused.push('ka_cosmetic_assets', 'ana_cosmetic_usage');
     const collections = JSON.parse(await readFile(join(hook, 'schema', 'collections.json'), 'utf8'));
     await writeFile(
       join(hook, 'schema', 'collections.json'),
-      JSON.stringify(collections.filter((c: { collection: string }) => !unused.includes(c.collection))),
+      JSON.stringify(
+        collections
+          .filter((c: { collection: string }) => !unused.includes(c.collection))
+          // and the links into them (ka_shop_items.asset_version), which would point at a missing collection
+          .map((c: { fields?: { schema?: { foreign_key_table?: string } }[] }) => ({
+            ...c,
+            fields: c.fields?.filter((f) => !unused.includes(f.schema?.foreign_key_table ?? '')),
+          })),
+      ),
     );
     const env = {
       PATH: process.env.PATH ?? '',

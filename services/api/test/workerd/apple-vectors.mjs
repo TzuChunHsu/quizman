@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Apple verification inside workerd (ADR 0029). Bundles test/workerd/apple-vectors.worker.ts with wrangler, using the
+ * Apple verification inside workerd (ADR 0030). Bundles test/workerd/apple-vectors.worker.ts with wrangler, using the
  * API Worker's compatibility date and flags, runs it in workerd and checks every vector: the six transaction vectors of
  * test/fixtures/apple-test-pki.mjs, a foreign root, an unreachable OCSP responder (must be retryable) and the offline
  * self-test against Apple's real chain. No network and no Cloudflare account are used.
