@@ -1,5 +1,5 @@
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -31,6 +31,8 @@ import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
+import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
+import { useMatchTicket, usePendingInvite } from '../src/state/match';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -93,6 +95,7 @@ function PublicConfig() {
 function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
+  const inviteParams = useGlobalSearchParams<{ code?: string; t?: string }>();
   const { signedIn, setSignedIn, setMe } = useSession();
   // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
   // (/r/CODE, /run/…) keeps its route instead of bouncing through /welcome to the home tab
@@ -104,6 +107,7 @@ function AuthGate() {
     let refresh: ReturnType<typeof setTimeout> | undefined;
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const userId = session?.user.id ?? null;
+      const previousUser = currentUser;
       const changed = userId !== currentUser;
       currentUser = userId;
       const requestGeneration = ++generation;
@@ -116,6 +120,8 @@ function AuthGate() {
         void queryClient.cancelQueries(privateQueries);
         queryClient.removeQueries(privateQueries);
         setMe(null);
+        // a room ticket belongs to the account that joined; a pending invite is kept for whoever signs in next
+        if (previousUser !== undefined) useMatchTicket.getState().set(null);
       }
       setSignedIn(!!session);
       setAuthReady(true);
@@ -140,9 +146,19 @@ function AuthGate() {
   useEffect(() => {
     if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
-    if (!signedIn && !onWelcome) router.replace('/welcome');
-    if (signedIn && onWelcome) router.replace('/');
-  }, [authReady, signedIn, segments, router]);
+    if (!signedIn && !onWelcome) {
+      // keep an invite opened while signed out so sign-in lands in the room instead of on the home tab
+      const invite = pendingInviteFrom(segments, inviteParams, Date.now());
+      if (invite) usePendingInvite.getState().set(invite);
+      router.replace('/welcome');
+    }
+    if (signedIn && onWelcome) {
+      const pending = usePendingInvite.getState();
+      const href = pendingInviteHref(pending.p, Date.now());
+      pending.set(null);
+      router.replace(href ?? '/');
+    }
+  }, [authReady, signedIn, segments, router, inviteParams]);
 
   return null;
 }
