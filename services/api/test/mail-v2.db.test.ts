@@ -97,7 +97,11 @@ describe('drafts', () => {
     expect(await code({ audience: 'ALL_REGISTERED', cohort: { minLevel: 3 } })).toBe('VALIDATION_FAILED');
     expect(await code({ audience: 'ALL_REGISTERED', budgetCoins: 50 })).toBe('VALIDATION_FAILED'); // < one player
     expect(await code({ audience: 'ALL_REGISTERED', budgetCredits: 5 })).toBe('VALIDATION_FAILED'); // no credits
-    expect(await code({ audience: 'ALL_REGISTERED', gems: 1 })).toBe('VALIDATION_FAILED');
+    // V8 (0053) allows gems; a gem budget still has to pay one player, and gems stay under the hard limit. Before 0053
+    // gems are FEATURE_UNAVAILABLE (upgrade-paths.db.test.ts).
+    expect(await code({ audience: 'ALL_REGISTERED', budgetGems: 5 })).toBe('VALIDATION_FAILED'); // no gems
+    expect(await code({ audience: 'ALL_REGISTERED', gems: 10, budgetGems: 5 })).toBe('VALIDATION_FAILED'); // < one player
+    expect(await code({ audience: 'ALL_REGISTERED', gems: 501 })).toBe('VALIDATION_FAILED'); // over MAIL_LIMITS.gems
     const ok = await draft({ ...base, audience: 'COHORT', cohort: { minLevel: 3 }, budgetCoins: 1_000 });
     expect(ok.body.data).toMatchObject({ status: 'DRAFT', revision: 1 });
   });
