@@ -57,6 +57,7 @@ import {
 } from '../../src/lib/survival.logic';
 import type { AnswerMode, Me, PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
+import { useSocketWake } from '../../src/lib/ws-wake';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
@@ -188,6 +189,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
 
   const sock = useRef<MatchSocket | null>(null);
+  useSocketWake(sock);
   const muted = useMuted((s) => s.ids);
   const toggleMute = useMuted((s) => s.toggle);
   // the socket handler is created once per ticket: read the latest values through refs, not stale closures
