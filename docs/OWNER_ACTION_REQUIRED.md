@@ -1,4 +1,27 @@
-# Owner Action Required (QuizMan V5)
+# Owner Action Required
+
+## V8: the fewest steps that need the Owner (2026-12-17)
+
+Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). The code on
+`main` runs on the hosted game database at 0040, so nothing below blocks the merge. These steps turn on what needs
+migrations 0041–0054.
+
+1. **Create the migration environment once.** GitHub → the repository → Settings → Environments → New environment
+   `game-database`. Add the secret `MIGRATOR_DATABASE_URL` (Supabase → Connect → Session pooler, port 5432, with the
+   database owner's password) and the variable `BACKUP_PUBLIC_KEY` (the one-line public key from the backup Worker's
+   `/keygen`). Optionally add yourself as a required reviewer. Under Settings → Actions → General, allow GitHub Actions
+   to create pull requests, so the workflow can open the ledger pull request.
+2. **Rehearse.** Actions → db-migrate → Run workflow, mode `rehearse`, target empty. It backs up the database, checks
+   the restore, applies 0041–0054 to the copy and runs the security checks. Nothing on the hosted database changes.
+3. **Apply.** Run it again with mode `apply`, target `0054`, confirmation `APPLY 0054`. Each migration runs in its own
+   transaction; nothing is deleted.
+4. **Merge the ledger pull request** the workflow opens. Only then can code that needs 0041–0054 deploy.
+5. **Decide the paid switches** when you are ready: the rename price and `flags.paidRename`, then `flags.customRedeem`
+   (section 6 below). Both stay off until you publish a release that turns them on.
+
+Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
+
+## Earlier releases (V5)
 
 The project remains in development; the current commit and CI determine implementation and verification status. The items below require project owner credentials, cloud dashboards, or physical devices.
 

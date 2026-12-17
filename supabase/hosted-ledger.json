@@ -4,7 +4,7 @@
     "main": {
       "appliedThrough": "0040",
       "recordedAt": "2026-12-15",
-      "evidence": "public.schema_migrations read by the Owner in the Supabase SQL editor; 0041-0053 not applied"
+      "evidence": "public.schema_migrations read by the Owner in the Supabase SQL editor; 0041-0054 not applied"
     },
     "test": {
       "appliedThrough": null,
