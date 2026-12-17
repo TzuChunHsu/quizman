@@ -91,8 +91,15 @@ Branch: `feat/database-architecture-v6` (PR #52). Baseline at takeover: `8f9dd5a
 
 ## §10 Database DB-01..DB-12
 
-See [DATABASE_ARCHITECTURE_V6](DATABASE_ARCHITECTURE_V6.md) for per-item status. Synthetic and hosted figures are
-kept separate; no hosted benchmark has been run. Row-level classes are added there as each item is closed.
+Per-item classes and evidence are in [DATABASE_ARCHITECTURE_V6, "Status by item"](DATABASE_ARCHITECTURE_V6.md#status-by-item-2026-12-17).
+All figures are synthetic and local; no hosted benchmark has been run.
+
+| Class                        | Items                      |
+| ---------------------------- | -------------------------- |
+| IMPLEMENTED AND VERIFIED     | DB-03, DB-07, DB-08, DB-10 |
+| IMPLEMENTED BUT NOT VERIFIED | DB-04, DB-11 (hosted gate) |
+| PARTIALLY IMPLEMENTED        | DB-01, DB-05, DB-06, DB-12 |
+| NOT IMPLEMENTED              | DB-02, DB-09 (by decision) |
 
 ## §11 Account deletion and disaster recovery
 
