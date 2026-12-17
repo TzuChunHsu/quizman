@@ -2654,6 +2654,10 @@
               {
                 "text": "survival",
                 "value": "survival"
+              },
+              {
+                "text": "experience",
+                "value": "experience"
               }
             ]
           },

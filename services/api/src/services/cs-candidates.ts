@@ -2,14 +2,18 @@
  * Category Survival V2 Community Answer Collection & Private R2 Bank Service (A07, A08, A09, A10).
  *
  * Security & data integrity invariants:
- * - Only OPEN official categories accepted unanimously in SYSTEM_CONSENSUS mode may enter candidate storage.
+ * - Only OPEN official categories accepted by players in SYSTEM_CONSENSUS (unanimous or majority vote) or
+ *   SYSTEM_CHALLENGE (accepted by everyone, or upheld by a majority after a challenge) may enter candidate storage.
+ *   Unchallenged answers enter only when config.survival.collectUnchallenged is on. Each item carries its evidence
+ *   type; migration 0052 counts them per candidate (V7 §6) and older schemas keep the V2 counters only.
  * - CUSTOM categories and CLOSED categories are strictly rejected from ingestion.
  * - Every batch item is guarded by an atomic PostgreSQL transaction on `game.cs_candidate_receipts`
  *   (`ON CONFLICT DO NOTHING`) so retries, concurrent batches, or WS resends never inflate counts.
  * - Unique accounts are tracked in `game.cs_candidate_accounts` so repeated matches among the same
  *   players never inflate `distinct_account_count`.
- * - High-priority review threshold (>= 5 distinct matches AND >= 10 distinct accounts) ONLY elevates CMS review
- *   priority (`NEEDS_REVIEW`); it NEVER auto-approves or auto-publishes to the official bank.
+ * - High-priority review threshold (>= 5 distinct matches AND >= 10 distinct accounts, or at least
+ *   config.survival.candidateReviewGroups independent player groups) ONLY elevates CMS review priority
+ *   (`NEEDS_REVIEW`); it NEVER auto-approves or auto-publishes to the official bank.
  * - Private versioned banks live in private R2 with mandatory SHA-256 verification and size limits.
  */
 import type { AnySql, Sql } from '@ka/db';
@@ -21,6 +25,7 @@ import {
   type CsCandidateOutboxItem,
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
+import { csEvidenceAvailable } from './schema-caps';
 
 export type CandidateStatus = 'PENDING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED' | 'MERGED' | 'ARCHIVED';
 
@@ -80,11 +85,22 @@ export const HIGH_PRIORITY_REVIEW_ACCOUNTS = 10;
 export const MAX_PRIVATE_BANK_BYTES = 2 * 1024 * 1024; // 2 MiB
 
 export function shouldElevateReviewPriority(
-  rec: Pick<CandidateRecord, 'distinctMatchCount' | 'distinctAccountCount'>,
+  rec: Pick<CandidateRecord, 'distinctMatchCount' | 'distinctAccountCount'> & { distinctGroupHashCount?: number },
+  reviewGroups = Number.POSITIVE_INFINITY,
 ): boolean {
   return (
-    rec.distinctMatchCount >= HIGH_PRIORITY_REVIEW_MATCHES && rec.distinctAccountCount >= HIGH_PRIORITY_REVIEW_ACCOUNTS
+    (rec.distinctMatchCount >= HIGH_PRIORITY_REVIEW_MATCHES &&
+      rec.distinctAccountCount >= HIGH_PRIORITY_REVIEW_ACCOUNTS) ||
+    (rec.distinctGroupHashCount ?? 0) >= reviewGroups
   );
+}
+
+/** Evidence types that may enter candidate storage for this release (V7 §6). Unknown evidence is refused. */
+export function evidenceAccepted(cfg: GameConfig, evidence: string | undefined): boolean {
+  const e = evidence ?? 'UNANIMOUS';
+  if (e === 'UNANIMOUS' || e === 'MAJORITY') return true;
+  if (e === 'UNCHALLENGED') return cfg.survival.collectUnchallenged;
+  return false;
 }
 
 /**
@@ -150,7 +166,7 @@ export async function ingestCandidateBatch(
   let skippedIneligible = 0;
 
   for (const item of input.items) {
-    if (item.categoryId === 'custom') {
+    if (item.categoryId === 'custom' || !evidenceAccepted(cfg, item.evidence)) {
       skippedIneligible++;
       continue;
     }
@@ -211,8 +227,10 @@ export async function ingestCandidateBatchPg(
   // Each coordinate is immutable within this signed request. Reuse exact normalized aliases,
   // confusables and bans; semantic hints are not stored by the ingestion path.
   const indexes = new Map<string, ReturnType<typeof buildCategoryIndex>>();
+  const reviewGroups = cfg.survival.candidateReviewGroups;
+  const withEvidence = await csEvidenceAvailable(sql);
   for (const item of input.items) {
-    if (item.categoryId === 'custom') {
+    if (item.categoryId === 'custom' || !evidenceAccepted(cfg, item.evidence)) {
       skippedIneligible++;
       continue;
     }
@@ -273,10 +291,13 @@ export async function ingestCandidateBatchPg(
       const newAccounts = insertedAccounts.length;
       const matchInc = prior?.seen_match ? 0 : 1;
       const groupInc = prior?.seen_group ? 0 : 1;
-      const initialStatus =
-        matchInc >= HIGH_PRIORITY_REVIEW_MATCHES && newAccounts >= HIGH_PRIORITY_REVIEW_ACCOUNTS
-          ? 'NEEDS_REVIEW'
-          : 'PENDING';
+      const initialStatus = shouldElevateReviewPriority(
+        { distinctMatchCount: matchInc, distinctAccountCount: newAccounts, distinctGroupHashCount: groupInc },
+        reviewGroups,
+      )
+        ? 'NEEDS_REVIEW'
+        : 'PENDING';
+      const ev = item.evidence ?? 'UNANIMOUS';
 
       // 4. Atomic candidate upsert (never auto-approves)
       await q`
@@ -300,9 +321,19 @@ export async function ingestCandidateBatchPg(
               AND (game.cs_candidate_answers.distinct_match_count + ${matchInc}) >= ${HIGH_PRIORITY_REVIEW_MATCHES}
               AND (game.cs_candidate_answers.distinct_account_count + ${newAccounts}) >= ${HIGH_PRIORITY_REVIEW_ACCOUNTS}
             THEN 'NEEDS_REVIEW'
+            WHEN game.cs_candidate_answers.status = 'PENDING'
+              AND (game.cs_candidate_answers.distinct_group_hash_count + ${groupInc}) >= ${reviewGroups}
+            THEN 'NEEDS_REVIEW'
             ELSE game.cs_candidate_answers.status
           END
       `;
+      if (withEvidence)
+        await q`
+          UPDATE game.cs_candidate_answers SET
+            evidence_unanimous = evidence_unanimous + ${ev === 'UNANIMOUS' ? 1 : 0},
+            evidence_majority = evidence_majority + ${ev === 'MAJORITY' ? 1 : 0},
+            evidence_unchallenged = evidence_unchallenged + ${ev === 'UNCHALLENGED' ? 1 : 0}
+          WHERE category_id = ${item.categoryId} AND normalized_answer = ${check.normalized}`;
       return 'ACCEPTED' as const;
     });
 

@@ -4,16 +4,20 @@
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
 import {
   boardOrder,
+  canChallenge,
   canVoteInActiveVote,
   eliminationText,
   filterAcceptedAnswers,
   isMyTurn,
+  localDuplicate,
   outcomeLabel,
+  validationModeLabel,
+  voteRuleText,
   type CsView,
 } from '../lib/survival.logic';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
@@ -35,6 +39,73 @@ export interface SurvivalStageProps {
   onSubmit(text: string): void;
   onPass(): void;
   onVote?(voteId: string, choice: 'ACCEPT' | 'REJECT' | 'UNSURE'): void;
+  onChallenge?(pendingId: string, action: 'CHALLENGE' | 'ACCEPT'): void;
+}
+
+/**
+ * Answer wall (V7 §6): sits above the input so the player sees what was already said while typing. Two rows of chips
+ * that scroll sideways, newest first, with a search box and the total. Never shows rejected guesses.
+ */
+function AnswerWall({
+  accepted,
+  meId,
+  nameOf,
+}: {
+  accepted: CsView['accepted'];
+  meId: string | undefined;
+  nameOf: (id: string) => string;
+}) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const [q, setQ] = useState('');
+  const list = filterAcceptedAnswers([...accepted].reverse(), q);
+  const rows: [typeof list, typeof list] = [[], []];
+  list.forEach((a, i) => rows[i % 2]!.push(a));
+  return (
+    <View style={styles.wall} accessibilityLabel={`已說過的答案，共 ${accepted.length} 個`}>
+      <View style={styles.wallHead}>
+        <Text style={styles.wallTitle}>已說過（{accepted.length}）</Text>
+        {accepted.length > 6 ? (
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="搜尋"
+            placeholderTextColor={palette.inkSoft}
+            accessibilityLabel="搜尋已出現答案"
+            style={styles.wallSearch}
+          />
+        ) : null}
+      </View>
+      {accepted.length === 0 ? (
+        <Text style={styles.wallEmpty}>還沒有人答對。</Text>
+      ) : list.length === 0 ? (
+        <Text style={styles.wallEmpty}>沒有符合「{q.trim()}」的答案。</Text>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <View style={styles.wallRows}>
+            {rows.map((row, r) => (
+              <View key={r} style={styles.wallItems}>
+                {row.map((item, idx) => (
+                  <Text
+                    key={`${item.canonical}-${idx}`}
+                    style={[
+                      styles.word,
+                      item.playerId === meId && styles.wordMine,
+                      r === 0 && idx === 0 && !q && { fontWeight: '800' },
+                    ]}
+                    accessibilityLabel={`${item.canonical}，${item.playerId === meId ? '你' : nameOf(item.playerId)}`}
+                  >
+                    {item.canonical}
+                    {item.evidence === 'UNCHALLENGED' || item.evidence === 'MAJORITY' ? ' ·投' : ''}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      )}
+    </View>
+  );
 }
 
 function TurnSpotlight({
@@ -128,6 +199,8 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const [text, setText] = useState('');
   const [wallSearch, setWallSearch] = useState('');
   const [votedId, setVotedId] = useState<string | null>(null);
+  const [answeredPending, setAnsweredPending] = useState<string | null>(null);
+  const dup = mine ? localDuplicate(view.accepted, text) : null;
   const lastChange = useRef(0);
   // passing knocks me out, so it takes a second tap
   const [confirmPass, setConfirmPass] = useState(false);
@@ -154,7 +227,10 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </Text>
         {p.categoryRules ? <Text style={styles.boardKicker}>{p.categoryRules}</Text> : null}
         {view.wordChainNextEdge ? <Text style={styles.duel}>接龍開頭：{view.wordChainNextEdge}</Text> : null}
-        {view.twoPlayerVetoWarning ? <Text style={styles.boardKicker}>兩人共識模式：對手擁有否決權</Text> : null}
+        {view.settings.validationMode && view.settings.validationMode !== 'SYSTEM_STRICT' ? (
+          <Text style={styles.boardKicker}>{validationModeLabel[view.settings.validationMode]}</Text>
+        ) : null}
+        {view.twoPlayerVetoWarning ? <Text style={styles.boardKicker}>兩人對戰：有爭議的答案會跳過該回合</Text> : null}
         {view.finalDuel ? <Text style={styles.duel}>最終對決</Text> : null}
       </View>
 
@@ -195,6 +271,8 @@ export function SurvivalStage(p: SurvivalStageProps) {
         })}
       </View>
 
+      {view.phase !== 'CATEGORY_REVEAL' ? <AnswerWall accepted={view.accepted} meId={meId} nameOf={p.nameOf} /> : null}
+
       {mine ? (
         <View style={styles.answer}>
           <TextInput
@@ -217,6 +295,11 @@ export function SurvivalStage(p: SurvivalStageProps) {
             }}
             style={styles.input}
           />
+          {dup ? (
+            <Text style={styles.hint} accessibilityLiveRegion="polite">
+              「{dup}」好像已經有人說過了
+            </Text>
+          ) : null}
           {p.notice ? (
             <Text style={styles.notice} accessibilityLiveRegion="assertive">
               {p.notice}
@@ -247,13 +330,44 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </View>
       ) : null}
 
+      {view.phase === 'CHALLENGE' && view.pending ? (
+        <View style={styles.answer} accessibilityLiveRegion="polite" accessibilityLabel="挑戰時間">
+          <Text style={styles.wallTitle}>
+            {view.pending.submitterId === meId ? '你' : p.nameOf(view.pending.submitterId)} 提出「
+            {view.pending.candidateText}」
+          </Text>
+          <Text style={styles.wallEmpty}>沒有人挑戰就算數；有人挑戰會進入投票。</Text>
+          {canChallenge(view, meId) && p.onChallenge && answeredPending !== view.pending.pendingId ? (
+            <View style={styles.actions}>
+              <Button
+                label="挑戰"
+                kind="danger"
+                compact
+                onPress={() => {
+                  setAnsweredPending(view.pending!.pendingId);
+                  p.onChallenge!(view.pending!.pendingId, 'CHALLENGE');
+                }}
+              />
+              <Button
+                label="同意"
+                compact
+                onPress={() => {
+                  setAnsweredPending(view.pending!.pendingId);
+                  p.onChallenge!(view.pending!.pendingId, 'ACCEPT');
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {view.phase === 'VOTING' && view.activeVote ? (
         <View style={styles.answer} accessibilityLiveRegion="polite" accessibilityLabel="共識投票進行中">
           <Text style={styles.wallTitle}>
             共識投票：{p.nameOf(view.activeVote.submitterId)} 提交「{view.activeVote.candidateText}」
           </Text>
           <Text style={styles.wallEmpty}>
-            已投票 {view.activeVote.votedCount}/{view.activeVote.totalEligible}（所有具資格玩家皆須同意）
+            已投票 {view.activeVote.votedCount}/{view.activeVote.totalEligible}（{voteRuleText(view.activeVote)}）
           </Text>
           {canVoteInActiveVote(view, meId) && p.onVote && votedId !== view.activeVote.voteId ? (
             <View style={styles.actions}>
@@ -288,41 +402,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </View>
       ) : null}
 
-      <View style={styles.wall} accessibilityLabel={`已說過的答案，共 ${view.accepted.length} 個`}>
-        <Text style={styles.wallTitle}>已說過（{view.accepted.length}）</Text>
-        {view.accepted.length > 6 ? (
-          <TextInput
-            value={wallSearch}
-            onChangeText={setWallSearch}
-            placeholder="搜尋已出現答案"
-            placeholderTextColor={palette.inkSoft}
-            accessibilityLabel="搜尋已出現答案"
-            style={styles.input}
-          />
-        ) : null}
-        {view.accepted.length === 0 ? (
-          <Text style={styles.wallEmpty}>還沒有人答對。</Text>
-        ) : (
-          <FlatList
-            data={filterAcceptedAnswers([...view.accepted].reverse(), wallSearch)}
-            keyExtractor={(item, idx) => `${item.canonical}-${idx}`}
-            style={{ maxHeight: 220 }}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item, index }) => (
-              <Text
-                style={[
-                  styles.word,
-                  item.playerId === meId && styles.wordMine,
-                  index === 0 && !wallSearch && { fontWeight: '800' },
-                ]}
-              >
-                {item.canonical} · {item.playerId === meId ? '你' : p.nameOf(item.playerId)}
-              </Text>
-            )}
-          />
-        )}
-      </View>
     </View>
   );
 }
@@ -430,7 +509,20 @@ const useStyles = makeThemedStyles((palette) =>
     tickerOld: { color: palette.inkSoft, fontWeight: '400', fontSize: font.small },
     wall: { gap: space.sm },
     wallTitle: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800' },
-    wallItems: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+    wallSearch: {
+      flex: 1,
+      maxWidth: 180,
+      minHeight: 36,
+      fontSize: font.small,
+      color: palette.ink,
+      borderBottomWidth: 1,
+      borderBottomColor: palette.line,
+      paddingHorizontal: space.sm,
+    },
+    wallRows: { gap: space.xs },
+    wallItems: { flexDirection: 'row', gap: space.xs },
+    hint: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
     wallEmpty: { color: palette.inkSoft, fontSize: font.small },
     word: {
       color: palette.ink,

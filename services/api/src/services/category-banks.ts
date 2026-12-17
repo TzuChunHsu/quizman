@@ -75,7 +75,19 @@ export function survivalCatalog(cfg: GameConfig, banks: readonly CategoryBank[] 
     categories,
     consensusEnabled: cfg.flags.csConsensus,
     customEnabled: cfg.flags.csCustomCategories,
+    challengeEnabled: cfg.flags.csChallenge,
+    defaultValidationMode: survivalDefaultMode(cfg),
+    challengeSeconds: cfg.survival.challengeSeconds,
+    voteSeconds: cfg.survival.voteSeconds,
   };
+}
+
+/** The room creator's default mode: the configured default when its flag is on, else the strict mode (V7 §6). */
+export function survivalDefaultMode(cfg: GameConfig): 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'SYSTEM_CHALLENGE' {
+  const m = cfg.survival.defaultValidationMode;
+  if (m === 'SYSTEM_CHALLENGE' && cfg.flags.csChallenge) return m;
+  if (m === 'SYSTEM_CONSENSUS' && cfg.flags.csConsensus) return m;
+  return 'SYSTEM_STRICT';
 }
 
 /** Resolve only an exact, approved published bank version; never substitute the current version. */

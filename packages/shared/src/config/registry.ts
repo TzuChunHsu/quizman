@@ -200,7 +200,7 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
   {
     group: 'user',
     directusCollection: 'ka_config#user',
-    label: '暱稱規則',
+    label: '暱稱規則與改名價格',
     effect: 'IMMEDIATE',
     approvers: ['Moderator'],
     highRisk: false,
@@ -292,6 +292,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     highRisk: false,
     consumers: ['services/realtime/src/room-core.ts', 'services/api/src/services/matches.ts'],
     tests: ['services/realtime/src/room-core.test.ts', 'services/api/test/category-survival.db.test.ts'],
+  },
+  {
+    group: 'experience',
+    directusCollection: 'ka_config#experience',
+    label: '玩家體驗（衣櫃、回饋、成就提示、分享卡）',
+    effect: 'DISPLAY',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/api/src/services/experience.ts', 'apps/mobile/src/lib/experience.ts'],
+    tests: ['services/api/test/v7.db.test.ts', 'apps/mobile/src/lib/experience.test.ts'],
   },
 ];
 

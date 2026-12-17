@@ -11,6 +11,17 @@
  * - Persistent Candidate Outbox generation ONLY for eligible OPEN SYSTEM_CONSENSUS answers (A07)
  * - Sub-modes: CLASSIC, SPEED, COOP (team target), WORD_CHAIN (zh/en separated), plus room topic voting & highlights (A11)
  * - Monotonic state revision (`rev`) and delta view (`publicCsDelta`) to avoid resending Answer Wall every turn (G02)
+ *
+ * V7 (Category Survival V3):
+ * - SYSTEM_CHALLENGE: an unknown answer in an OPEN category is provisionally held for a short challenge window. If
+ *   nobody challenges it (or every eligible player accepts it early) it counts for this game; a challenge starts the
+ *   consensus vote. CUSTOM_CATEGORY uses the same challenge flow (casual honesty mode).
+ * - Configurable vote policy: MAJORITY (floor(n/2)+1 of the frozen eligible set, the default) or UNANIMOUS.
+ * - Final duels in system categories fall back to deterministic bank validation (no single-opponent veto).
+ * - Two-player custom disputes skip the turn instead of eliminating, bounded per player, and too many disputes in one
+ *   match end it as an agreed draw, so a single opponent can never eliminate the other by rejecting.
+ * - Candidate evidence records how an answer was accepted (unchallenged, majority, unanimous); weak evidence is only
+ *   collected when the room's pinned policy allows it.
  */
 import {
   categoryKey,
@@ -24,9 +35,26 @@ import {
 import { shuffled, type Rng } from './rng';
 
 export type CsOutcomeMode = 'FIRST_OUT' | 'LAST_SURVIVOR';
-export type CsValidationMode = 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY';
+export type CsValidationMode = 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'SYSTEM_CHALLENGE' | 'CUSTOM_CATEGORY';
+export const CS_VALIDATION_MODES: readonly CsValidationMode[] = [
+  'SYSTEM_STRICT',
+  'SYSTEM_CONSENSUS',
+  'SYSTEM_CHALLENGE',
+  'CUSTOM_CATEGORY',
+];
+export type CsVotePolicy = 'MAJORITY' | 'UNANIMOUS';
+/** How a reviewed answer was accepted; OFFICIAL answers come from the bank and are never reviewed. */
+export type CsEvidence = 'OFFICIAL' | 'UNCHALLENGED' | 'MAJORITY' | 'UNANIMOUS';
 export type CsSubMode = 'CLASSIC' | 'SPEED' | 'COOP' | 'WORD_CHAIN';
-export type CsPhase = 'LOBBY' | 'TOPIC_VOTE' | 'CATEGORY_REVEAL' | 'TURN' | 'VOTING' | 'SETTLED' | 'CANCELLED';
+export type CsPhase =
+  | 'LOBBY'
+  | 'TOPIC_VOTE'
+  | 'CATEGORY_REVEAL'
+  | 'TURN'
+  | 'CHALLENGE'
+  | 'VOTING'
+  | 'SETTLED'
+  | 'CANCELLED';
 export type CsEliminationReason = 'TIMEOUT' | 'PASS' | 'LEFT';
 export type CsVoteChoice = 'ACCEPT' | 'REJECT' | 'UNSURE';
 
@@ -76,6 +104,18 @@ export interface CsLimits {
   maxVotesPerTurn?: number;
   /** V5 hard max match duration in ms so open-set games never run indefinitely (default 15 min). */
   maxMatchMs?: number;
+  /** V7 provisional challenge window in ms (default 4000). */
+  challengeMs?: number;
+  /** V7 vote policy (default MAJORITY). */
+  votePolicy?: CsVotePolicy;
+  /** V7: with two players left in a system category, unknown answers are judged by the bank only (default true). */
+  duelStrict?: boolean;
+  /** V7: disputed answers a player may turn into a turn skip in a two-player custom game (default 2). */
+  maxDisputeSkipsPerPlayer?: number;
+  /** V7: disputes in one match after which a two-player custom game ends as an agreed draw (default 6). */
+  maxDisputesPerMatch?: number;
+  /** V7: queue unchallenged acceptances as weak candidate evidence (default false). */
+  collectUnchallenged?: boolean;
 }
 
 export const DEFAULT_CS_LIMITS: CsLimits = {
@@ -85,9 +125,15 @@ export const DEFAULT_CS_LIMITS: CsLimits = {
   maxAttemptsPerTurn: 12,
   minSubmitGapMs: 250,
   maxAcceptedAnswers: 400,
-  voteMs: 8000,
+  voteMs: 5000,
   maxVotesPerTurn: 2,
   maxMatchMs: 900_000,
+  challengeMs: 4000,
+  votePolicy: 'MAJORITY',
+  duelStrict: true,
+  maxDisputeSkipsPerPlayer: 2,
+  maxDisputesPerMatch: 6,
+  collectUnchallenged: false,
 };
 
 export interface CsPlayer {
@@ -107,6 +153,23 @@ export interface CsAcceptedAnswer {
   /** Milliseconds the player used on that turn. */
   tookMs: number;
   viaConsensus?: boolean;
+  /** V7: how a reviewed answer was accepted (absent for official bank answers). */
+  evidence?: Exclude<CsEvidence, 'OFFICIAL'>;
+}
+
+/** V7: an unknown answer waiting out its challenge window. Never part of history until it is finalized. */
+export interface CsPending {
+  pendingId: string;
+  submitterId: string;
+  rawText: string;
+  normalizedKey: string;
+  startedAt: number;
+  deadline: number;
+  /** The submitter's remaining turn time, frozen while the answer is pending. */
+  pausedRemainingMs: number;
+  /** Fixed at the start; leaving never lowers it. */
+  eligibleVoterIds: string[];
+  accepts: string[];
 }
 
 export interface CsActiveVote {
@@ -121,6 +184,8 @@ export interface CsActiveVote {
   /** Fixed snapshot of alive players (excluding submitter) at vote start; leaving does NOT reduce threshold. */
   eligibleVoterIds: string[];
   votes: Record<string, CsVoteChoice>;
+  /** V7: the policy pinned when the vote started (absent on V5 states: unanimous). */
+  policy?: CsVotePolicy;
 }
 
 export interface CsCandidateOutboxItem {
@@ -131,6 +196,8 @@ export interface CsCandidateOutboxItem {
   bankVersion: number;
   normalizationVersion: string;
   acceptedAtMs: number;
+  /** V7: how the answer was accepted. Unchallenged acceptance is weak evidence, never explicit agreement. */
+  evidence?: Exclude<CsEvidence, 'OFFICIAL'>;
 }
 
 export interface CsTopicVoteState {
@@ -172,6 +239,12 @@ export interface CsState {
   usedNormalizedKeys: string[];
   accepted: CsAcceptedAnswer[];
   activeVote: CsActiveVote | null;
+  /** V7: the answer in its challenge window (absent on V5 states). */
+  pending?: CsPending | null;
+  /** V7: turn skips taken through two-player custom disputes, by player. */
+  disputeSkips?: Record<string, number>;
+  /** V7: disputes in this match. */
+  disputes?: number;
   topicVote: CsTopicVoteState | null;
   /** Persistent outbox of eligible OPEN SYSTEM_CONSENSUS answers ready for batch submission. */
   candidateOutbox: CsCandidateOutboxItem[];
@@ -186,6 +259,7 @@ export interface CsState {
     | 'ANSWER_CAP'
     | 'COOP_TARGET_REACHED'
     | 'MATCH_TIME_LIMIT'
+    | 'DISPUTE_DRAW'
     | null;
 }
 
@@ -200,7 +274,31 @@ export type CsEvent =
       finalDuel: boolean;
       wordChainNextEdge?: string | null;
     }
-  | { type: 'accepted'; playerId: string; answerId: string; canonical: string; tookMs: number; viaConsensus?: boolean }
+  | {
+      type: 'accepted';
+      playerId: string;
+      answerId: string;
+      canonical: string;
+      tookMs: number;
+      viaConsensus?: boolean;
+      evidence?: Exclude<CsEvidence, 'OFFICIAL'>;
+    }
+  | {
+      type: 'challenge_started';
+      pendingId: string;
+      submitterId: string;
+      candidateText: string;
+      deadline: number;
+      pausedRemainingMs: number;
+      eligibleCount: number;
+    }
+  | {
+      type: 'challenge_completed';
+      pendingId: string;
+      outcome: 'UNCHALLENGED' | 'ACCEPTED_BY_ALL' | 'CHALLENGED' | 'SUBMITTER_LEFT';
+      challengerId?: string;
+    }
+  | { type: 'dispute_skip'; playerId: string; candidateText: string; skipsLeft: number }
   | { type: 'rejected'; playerId: string; result: 'DUPLICATE' | 'INVALID'; reason?: string; canonical?: string }
   | {
       type: 'vote_started';
@@ -216,7 +314,7 @@ export type CsEvent =
       voteId: string;
       approved: boolean;
       candidateText: string;
-      reason: 'UNANIMOUS_ACCEPT' | 'REJECTED' | 'TIMEOUT' | 'SUBMITTER_LEFT' | 'NO_ELIGIBLE_VOTERS';
+      reason: 'UNANIMOUS_ACCEPT' | 'MAJORITY_ACCEPT' | 'REJECTED' | 'TIMEOUT' | 'SUBMITTER_LEFT' | 'NO_ELIGIBLE_VOTERS';
       tally: { accept: number; reject: number; unsure: number; missing: number };
     }
   | { type: 'eliminated'; playerId: string; reason: CsEliminationReason }
@@ -246,7 +344,8 @@ export type CsSubmitRefusal =
   | 'VOTE_LIMIT_REACHED'
   | 'NOT_ELIGIBLE_VOTER'
   | 'ALREADY_VOTED'
-  | 'VOTE_NOT_FOUND';
+  | 'VOTE_NOT_FOUND'
+  | 'CHALLENGE_IN_PROGRESS';
 
 export interface CsStep {
   state: CsState;
@@ -259,6 +358,7 @@ export interface CsStep {
 export function validateCsSettings(s: CsSettings, limits: CsLimits = DEFAULT_CS_LIMITS): string[] {
   const errs: string[] = [];
   const mode = s.validationMode ?? 'SYSTEM_STRICT';
+  if (!(CS_VALIDATION_MODES as readonly string[]).includes(mode)) errs.push('validationMode is not supported');
   if (mode === 'CUSTOM_CATEGORY') {
     if (!s.customCategory?.title?.trim() || s.customCategory.title.trim().length > 48) {
       errs.push('customCategory.title must be 1–48 characters');
@@ -311,6 +411,9 @@ export function createCsState(settings: CsSettings): CsState {
     usedNormalizedKeys: [],
     accepted: [],
     activeVote: null,
+    pending: null,
+    disputeSkips: {},
+    disputes: 0,
     topicVote: null,
     candidateOutbox: [],
     wordChainNextEdge: null,
@@ -326,7 +429,12 @@ const effectiveTurnMs = (s: CsState) =>
 const alive = (s: CsState) => s.players.filter((p) => p.alive);
 const player = (s: CsState, id: string) => s.players.find((p) => p.id === id);
 export const currentPlayerId = (s: CsState): string | null =>
-  s.phase === 'TURN' || s.phase === 'VOTING' ? (s.order[s.turnIndex] ?? null) : null;
+  s.phase === 'TURN' || s.phase === 'VOTING' || s.phase === 'CHALLENGE' ? (s.order[s.turnIndex] ?? null) : null;
+
+/** The frozen threshold for a vote: strict majority of the eligible set, or all of it. */
+export function voteThreshold(policy: CsVotePolicy, eligible: number): number {
+  return policy === 'UNANIMOUS' ? eligible : Math.floor(eligible / 2) + 1;
+}
 
 export function computeCsHighlights(s: CsState): CsHighlights {
   let fastest: CsHighlights['fastestAnswer'] = null;
@@ -437,6 +545,7 @@ export function startCs(
 function beginTurn(s: CsState, index: number, now: number, events: CsEvent[]): void {
   s.phase = 'TURN';
   s.activeVote = null;
+  s.pending = null;
   s.turnIndex = index;
   s.turnStartedAt = now;
   const ms = effectiveTurnMs(s);
@@ -482,6 +591,7 @@ function placements(s: CsState): CsPlacement[] {
 function settle(s: CsState, reason: NonNullable<CsState['settledReason']>, events: CsEvent[]): void {
   s.phase = 'SETTLED';
   s.activeVote = null;
+  s.pending = null;
   s.settledReason = reason;
   events.push({ type: 'settled', reason, placements: placements(s), highlights: computeCsHighlights(s) });
 }
@@ -527,8 +637,11 @@ function recordAcceptedAnswer(
   limits: CsLimits,
   events: CsEvent[],
   viaConsensus: boolean,
+  evidence?: Exclude<CsEvidence, 'OFFICIAL'>,
+  submittedAt?: number,
 ): void {
-  const tookMs = Math.max(0, now - s.turnStartedAt);
+  // A reviewed answer counts the time up to its submission, not the review pause.
+  const tookMs = Math.max(0, (submittedAt ?? now) - s.turnStartedAt);
   s.usedAnswerIds.push(answerId);
   if (!s.usedNormalizedKeys.includes(normalizedKey)) s.usedNormalizedKeys.push(normalizedKey);
   s.accepted.push({
@@ -538,6 +651,7 @@ function recordAcceptedAnswer(
     atMs: now,
     tookMs,
     ...(viaConsensus ? { viaConsensus: true } : {}),
+    ...(evidence ? { evidence } : {}),
   });
   player(s, playerId)!.accepted++;
   if (s.settings.subMode === 'WORD_CHAIN' && s.settings.wordChainLang) {
@@ -551,6 +665,7 @@ function recordAcceptedAnswer(
     canonical,
     tookMs,
     ...(viaConsensus ? { viaConsensus: true } : {}),
+    ...(evidence ? { evidence } : {}),
   });
 
   // Check cooperative target first (A11)
@@ -584,8 +699,16 @@ function tallyVote(v: CsActiveVote) {
   return { accept, reject, unsure, missing };
 }
 
-function resumeTurnAfterFailedVote(s: CsState, vote: CsActiveVote, now: number, events: CsEvent[]): void {
+const policyOf = (v: CsActiveVote): CsVotePolicy => v.policy ?? 'UNANIMOUS';
+
+function resumeTurnAfterFailedVote(
+  s: CsState,
+  vote: { pausedRemainingMs: number; submitterId: string },
+  now: number,
+  events: CsEvent[],
+): void {
   s.activeVote = null;
+  s.pending = null;
   s.phase = 'TURN';
   s.attemptsThisTurn++;
   // Restore exact remaining time; never reset the turn clock (A05)
@@ -595,8 +718,126 @@ function resumeTurnAfterFailedVote(s: CsState, vote: CsActiveVote, now: number, 
   }
 }
 
+/** Accepted review: record it, queue candidate evidence where the pinned policy allows it, start the next turn. */
+function acceptReviewed(
+  s: CsState,
+  r: { submitterId: string; rawText: string; normalizedKey: string; startedAt: number; id: string },
+  evidence: Exclude<CsEvidence, 'OFFICIAL'>,
+  now: number,
+  limits: CsLimits,
+  events: CsEvent[],
+): void {
+  const validationMode = s.settings.validationMode ?? 'SYSTEM_STRICT';
+  const collect =
+    (validationMode === 'SYSTEM_CONSENSUS' || validationMode === 'SYSTEM_CHALLENGE') &&
+    s.categoryType === 'OPEN' &&
+    !!s.categoryId &&
+    isContentSafeAnswer(r.rawText) &&
+    s.candidateOutbox.length < 200 &&
+    (evidence !== 'UNCHALLENGED' || (limits.collectUnchallenged ?? DEFAULT_CS_LIMITS.collectUnchallenged!));
+  // NEVER queue CUSTOM or CLOSED categories or unsafe text (A07).
+  if (collect) {
+    s.candidateOutbox.push({
+      receiptKey: `${s.categoryId}:${r.normalizedKey}:${r.id}`,
+      categoryId: s.categoryId!,
+      normalizedAnswer: r.normalizedKey,
+      displayAnswer: r.rawText,
+      bankVersion: s.bankVersion ?? 1,
+      normalizationVersion: s.normalizationProfile,
+      acceptedAtMs: now,
+      evidence,
+    });
+  }
+  s.activeVote = null;
+  s.pending = null;
+  recordAcceptedAnswer(
+    s,
+    r.submitterId,
+    `consensus:${r.normalizedKey}`,
+    r.rawText,
+    r.normalizedKey,
+    now,
+    0,
+    limits,
+    events,
+    true,
+    evidence,
+    r.startedAt,
+  );
+}
+
+/**
+ * Decide a vote if its outcome is already fixed. UNANIMOUS: any non-accept fails, all accept passes. MAJORITY: passes
+ * at floor(n/2)+1 accepts, fails as soon as that can no longer be reached. At the deadline missing votes count as
+ * not accepting.
+ */
+function resolveVote(s: CsState, now: number, limits: CsLimits, events: CsEvent[], atDeadline: boolean): boolean {
+  const vote = s.activeVote!;
+  const tally = tallyVote(vote);
+  const n = vote.eligibleVoterIds.length;
+  const need = voteThreshold(policyOf(vote), n);
+  const passed = tally.accept >= need;
+  const failed = !passed && (atDeadline || tally.accept + tally.missing < need);
+  if (!passed && !failed) return false;
+  if (passed) {
+    const unanimous = tally.accept === n;
+    events.push({
+      type: 'vote_completed',
+      voteId: vote.voteId,
+      approved: true,
+      candidateText: vote.rawText,
+      reason: unanimous ? 'UNANIMOUS_ACCEPT' : 'MAJORITY_ACCEPT',
+      tally,
+    });
+    acceptReviewed(s, { ...vote, id: vote.voteId }, unanimous ? 'UNANIMOUS' : 'MAJORITY', now, limits, events);
+    return true;
+  }
+  events.push({
+    type: 'vote_completed',
+    voteId: vote.voteId,
+    approved: false,
+    candidateText: vote.rawText,
+    reason: atDeadline && tally.missing > 0 && tally.reject === 0 && tally.unsure === 0 ? 'TIMEOUT' : 'REJECTED',
+    tally,
+  });
+  resumeTurnAfterFailedVote(s, vote, now, events);
+  return true;
+}
+
+/**
+ * A two-player custom game has one possible voter, so a dispute cannot be fairly voted. The disputed answer does not
+ * count, but the submitter is not eliminated either: the turn passes (bounded per player). Too many disputes in one
+ * match end it as an agreed draw, so repeated disputes can never extend the game without limit.
+ */
+function disputeTwoPlayerCustom(s: CsState, pending: CsPending, now: number, limits: CsLimits, events: CsEvent[]) {
+  const maxSkips = limits.maxDisputeSkipsPerPlayer ?? DEFAULT_CS_LIMITS.maxDisputeSkipsPerPlayer!;
+  const maxDisputes = limits.maxDisputesPerMatch ?? DEFAULT_CS_LIMITS.maxDisputesPerMatch!;
+  s.disputeSkips = { ...(s.disputeSkips ?? {}) };
+  s.disputes = (s.disputes ?? 0) + 1;
+  const used = s.disputeSkips[pending.submitterId] ?? 0;
+  if (s.disputes >= maxDisputes) {
+    s.pending = null;
+    settle(s, 'DISPUTE_DRAW', events);
+    return;
+  }
+  if (used < maxSkips) {
+    s.disputeSkips[pending.submitterId] = used + 1;
+    events.push({
+      type: 'dispute_skip',
+      playerId: pending.submitterId,
+      candidateText: pending.rawText,
+      skipsLeft: maxSkips - used - 1,
+    });
+    s.pending = null;
+    beginTurn(s, nextAliveIndex(s, s.turnIndex), now, events);
+    return;
+  }
+  // No skips left: the answer simply does not count and the submitter's own remaining time resumes.
+  resumeTurnAfterFailedVote(s, pending, now, events);
+}
+
 /** Advance the clock: end reveal, resolve expired vote, enforce max match time, or eliminate on turn timeout. */
-export function tickCs(prev: CsState, now: number): CsStep {
+export function tickCs(prev: CsState, now: number, limits: CsLimits = DEFAULT_CS_LIMITS): CsStep {
   if (prev.phase === 'SETTLED' || prev.phase === 'CANCELLED' || prev.phase === 'LOBBY') {
     return { state: prev, events: [] };
   }
@@ -625,21 +866,21 @@ export function tickCs(prev: CsState, now: number): CsStep {
     beginTurn(s, 0, now, events);
     return { state: s, events };
   }
+  if (prev.phase === 'CHALLENGE' && prev.pending && now >= prev.pending.deadline) {
+    // Nobody challenged: accepted for this game, as weak evidence only.
+    const s = clone(prev);
+    s.rev++;
+    const events: CsEvent[] = [];
+    const p = s.pending!;
+    events.push({ type: 'challenge_completed', pendingId: p.pendingId, outcome: 'UNCHALLENGED' });
+    acceptReviewed(s, { ...p, id: p.pendingId }, 'UNCHALLENGED', p.deadline, limits, events);
+    return { state: s, events };
+  }
   if (prev.phase === 'VOTING' && prev.activeVote && now >= prev.activeVote.deadline) {
     const s = clone(prev);
     s.rev++;
     const events: CsEvent[] = [];
-    const vote = s.activeVote!;
-    // Missing vote !== accept (A05): timeout always rejects unless everyone accepted earlier
-    events.push({
-      type: 'vote_completed',
-      voteId: vote.voteId,
-      approved: false,
-      candidateText: vote.rawText,
-      reason: 'TIMEOUT',
-      tally: tallyVote(vote),
-    });
-    resumeTurnAfterFailedVote(s, vote, vote.deadline, events);
+    resolveVote(s, s.activeVote!.deadline, limits, events, true);
     return { state: s, events };
   }
   if (prev.phase === 'TURN' && now >= prev.turnDeadline) {
@@ -653,6 +894,20 @@ export function tickCs(prev: CsState, now: number): CsStep {
   return { state: prev, events: [] };
 }
 
+/** How an unknown answer is reviewed in this state, or null when it is rejected outright. */
+function reviewKind(s: CsState, reason: string, limits: CsLimits): 'VOTE' | 'CHALLENGE' | null {
+  if (reason !== 'NOT_IN_CATEGORY') return null;
+  const mode = s.settings.validationMode ?? 'SYSTEM_STRICT';
+  if (mode === 'CUSTOM_CATEGORY') return 'CHALLENGE';
+  if (s.categoryType !== 'OPEN') return null;
+  // Final duels in system categories use the bank only: one opponent must not veto (or wave through) an answer.
+  const duel = alive(s).length <= 2;
+  if (duel && (limits.duelStrict ?? DEFAULT_CS_LIMITS.duelStrict!)) return null;
+  if (mode === 'SYSTEM_CONSENSUS') return 'VOTE';
+  if (mode === 'SYSTEM_CHALLENGE') return 'CHALLENGE';
+  return null;
+}
+
 /** A player submits an answer on their turn. Implements the full server validation pipeline (A04, A05). */
 export function submitCs(
   prev: CsState,
@@ -663,7 +918,16 @@ export function submitCs(
   limits: CsLimits = DEFAULT_CS_LIMITS,
 ): CsStep {
   if (prev.phase === 'VOTING') return { state: prev, events: [], refused: 'VOTE_IN_PROGRESS' };
-  if (prev.phase === 'TURN' && now >= prev.turnDeadline) return tickCs(prev, now);
+  if (prev.phase === 'CHALLENGE') {
+    if (prev.pending && now >= prev.pending.deadline) {
+      const t = tickCs(prev, now, limits);
+      if (t.state.phase !== 'TURN') return { ...t, refused: 'CHALLENGE_IN_PROGRESS' };
+      const r = submitCs(t.state, playerId, raw, index, now, limits);
+      return { ...r, events: [...t.events, ...r.events] };
+    }
+    return { state: prev, events: [], refused: 'CHALLENGE_IN_PROGRESS' };
+  }
+  if (prev.phase === 'TURN' && now >= prev.turnDeadline) return tickCs(prev, now, limits);
   if (prev.phase !== 'TURN') return { state: prev, events: [], refused: 'NOT_RUNNING' };
   if (currentPlayerId(prev) !== playerId) return { state: prev, events: [], refused: 'NOT_YOUR_TURN' };
   const validationMode = prev.settings.validationMode ?? 'SYSTEM_STRICT';
@@ -727,17 +991,14 @@ export function submitCs(
     return { state: s, events, judgement };
   }
 
-  const eligibleForConsensus =
-    judgement.reason === 'NOT_IN_CATEGORY' &&
-    ((validationMode === 'SYSTEM_CONSENSUS' && s.categoryType === 'OPEN') || validationMode === 'CUSTOM_CATEGORY');
-
-  if (!eligibleForConsensus) {
+  const kind = reviewKind(s, judgement.reason, limits);
+  if (!kind) {
     s.attemptsThisTurn++;
     events.push({ type: 'rejected', playerId, result: 'INVALID', reason: judgement.reason });
     return { state: s, events, judgement };
   }
 
-  // Step 10: Open/Custom unknown answer -> initiate Consensus Vote (A05)
+  // Step 10: unknown answer in a reviewable category -> challenge window or consensus vote (A05, V7 §6.2)
   const maxVotes = limits.maxVotesPerTurn ?? DEFAULT_CS_LIMITS.maxVotesPerTurn!;
   if (s.votesThisTurn >= maxVotes) {
     return { state: prev, events: [], refused: 'VOTE_LIMIT_REACHED' };
@@ -749,35 +1010,150 @@ export function submitCs(
     return { state: s, events, judgement };
   }
 
-  const voteMs = limits.voteMs ?? DEFAULT_CS_LIMITS.voteMs!;
   const pausedRemainingMs = Math.max(0, s.turnDeadline - now);
-  const voteId = `v-${++s.voteSeq}-${now}`;
   s.votesThisTurn++;
+  const rawText = raw.trim();
+  if (kind === 'CHALLENGE') {
+    const challengeMs = limits.challengeMs ?? DEFAULT_CS_LIMITS.challengeMs!;
+    const pendingId = `p-${++s.voteSeq}-${now}`;
+    s.phase = 'CHALLENGE';
+    s.pending = {
+      pendingId,
+      submitterId: playerId,
+      rawText,
+      normalizedKey: normKey,
+      startedAt: now,
+      deadline: now + challengeMs,
+      pausedRemainingMs,
+      eligibleVoterIds,
+      accepts: [],
+    };
+    events.push({
+      type: 'challenge_started',
+      pendingId,
+      submitterId: playerId,
+      candidateText: rawText,
+      deadline: s.pending.deadline,
+      pausedRemainingMs,
+      eligibleCount: eligibleVoterIds.length,
+    });
+    return { state: s, events, judgement };
+  }
+  startVote(s, playerId, rawText, normKey, now, pausedRemainingMs, eligibleVoterIds, {}, limits, events);
+  return { state: s, events, judgement };
+}
+
+function startVote(
+  s: CsState,
+  submitterId: string,
+  rawText: string,
+  normalizedKey: string,
+  now: number,
+  pausedRemainingMs: number,
+  eligibleVoterIds: string[],
+  votes: Record<string, CsVoteChoice>,
+  limits: CsLimits,
+  events: CsEvent[],
+  startedAt = now,
+): void {
+  const voteMs = limits.voteMs ?? DEFAULT_CS_LIMITS.voteMs!;
+  const voteId = `v-${++s.voteSeq}-${now}`;
   s.phase = 'VOTING';
+  s.pending = null;
   s.activeVote = {
     voteId,
-    submitterId: playerId,
-    rawText: raw.trim(),
-    normalizedKey: normKey,
-    startedAt: now,
+    submitterId,
+    rawText,
+    normalizedKey,
+    startedAt,
     deadline: now + voteMs,
     pausedRemainingMs,
     eligibleVoterIds,
-    votes: {},
+    votes,
+    policy: limits.votePolicy ?? DEFAULT_CS_LIMITS.votePolicy!,
   };
   events.push({
     type: 'vote_started',
     voteId,
-    submitterId: playerId,
-    candidateText: s.activeVote.rawText,
+    submitterId,
+    candidateText: rawText,
     deadline: s.activeVote.deadline,
     pausedRemainingMs,
     eligibleCount: eligibleVoterIds.length,
   });
-  return { state: s, events, judgement };
 }
 
-/** Cast a consensus vote on the active unknown answer (A05). */
+/** An eligible player challenges the pending answer: a consensus vote starts (V7 §6.2). */
+export function challengeCs(
+  prev: CsState,
+  playerId: string,
+  pendingId: string,
+  now: number,
+  limits: CsLimits = DEFAULT_CS_LIMITS,
+): CsStep {
+  if (prev.phase !== 'CHALLENGE' || !prev.pending) return { state: prev, events: [], refused: 'NOT_RUNNING' };
+  if (now >= prev.pending.deadline) return tickCs(prev, now, limits);
+  if (prev.pending.pendingId !== pendingId) return { state: prev, events: [], refused: 'VOTE_NOT_FOUND' };
+  if (!prev.pending.eligibleVoterIds.includes(playerId) || !player(prev, playerId)?.alive)
+    return { state: prev, events: [], refused: 'NOT_ELIGIBLE_VOTER' };
+  if (prev.pending.accepts.includes(playerId)) return { state: prev, events: [], refused: 'ALREADY_VOTED' };
+  const s = clone(prev);
+  s.rev++;
+  const events: CsEvent[] = [];
+  const p = s.pending!;
+  events.push({ type: 'challenge_completed', pendingId: p.pendingId, outcome: 'CHALLENGED', challengerId: playerId });
+  const custom = (s.settings.validationMode ?? 'SYSTEM_STRICT') === 'CUSTOM_CATEGORY';
+  if (custom && p.eligibleVoterIds.length === 1) {
+    disputeTwoPlayerCustom(s, p, now, limits, events);
+    return { state: s, events };
+  }
+  // The challenger's challenge is their rejection; early accepts stand.
+  const votes: Record<string, CsVoteChoice> = { [playerId]: 'REJECT' };
+  for (const id of p.accepts) votes[id] = 'ACCEPT';
+  startVote(
+    s,
+    p.submitterId,
+    p.rawText,
+    p.normalizedKey,
+    now,
+    p.pausedRemainingMs,
+    p.eligibleVoterIds,
+    votes,
+    limits,
+    events,
+    p.startedAt,
+  );
+  resolveVote(s, now, limits, events, false);
+  return { state: s, events };
+}
+
+/** An eligible player explicitly accepts the pending answer; when all have, it is accepted at once. */
+export function acceptPendingCs(
+  prev: CsState,
+  playerId: string,
+  pendingId: string,
+  now: number,
+  limits: CsLimits = DEFAULT_CS_LIMITS,
+): CsStep {
+  if (prev.phase !== 'CHALLENGE' || !prev.pending) return { state: prev, events: [], refused: 'NOT_RUNNING' };
+  if (now >= prev.pending.deadline) return tickCs(prev, now, limits);
+  if (prev.pending.pendingId !== pendingId) return { state: prev, events: [], refused: 'VOTE_NOT_FOUND' };
+  if (!prev.pending.eligibleVoterIds.includes(playerId) || !player(prev, playerId)?.alive)
+    return { state: prev, events: [], refused: 'NOT_ELIGIBLE_VOTER' };
+  if (prev.pending.accepts.includes(playerId)) return { state: prev, events: [], refused: 'ALREADY_VOTED' };
+  const s = clone(prev);
+  s.rev++;
+  const events: CsEvent[] = [];
+  const p = s.pending!;
+  p.accepts.push(playerId);
+  if (p.eligibleVoterIds.every((id) => p.accepts.includes(id))) {
+    events.push({ type: 'challenge_completed', pendingId: p.pendingId, outcome: 'ACCEPTED_BY_ALL' });
+    acceptReviewed(s, { ...p, id: p.pendingId }, 'UNANIMOUS', now, limits, events);
+  }
+  return { state: s, events };
+}
+
+/** Cast a consensus vote on the active unknown answer (A05, V7 §6.3). */
 export function castCsVote(
   prev: CsState,
   voterId: string,
@@ -787,7 +1163,7 @@ export function castCsVote(
   limits: CsLimits = DEFAULT_CS_LIMITS,
 ): CsStep {
   if (prev.phase !== 'VOTING' || !prev.activeVote) return { state: prev, events: [], refused: 'NOT_RUNNING' };
-  if (now >= prev.activeVote.deadline) return tickCs(prev, now);
+  if (now >= prev.activeVote.deadline) return tickCs(prev, now, limits);
   if (prev.activeVote.voteId !== voteId) return { state: prev, events: [], refused: 'VOTE_NOT_FOUND' };
   if (voterId === prev.activeVote.submitterId || !prev.activeVote.eligibleVoterIds.includes(voterId)) {
     return { state: prev, events: [], refused: 'NOT_ELIGIBLE_VOTER' };
@@ -800,64 +1176,15 @@ export function castCsVote(
   const s = clone(prev);
   s.rev++;
   const events: CsEvent[] = [];
-  const vote = s.activeVote!;
-  vote.votes[voterId] = choice;
-
-  // Any REJECT or UNSURE fails unanimity immediately (A05: Unsure !== Accept)
-  if (choice !== 'ACCEPT') {
-    events.push({
-      type: 'vote_completed',
-      voteId: vote.voteId,
-      approved: false,
-      candidateText: vote.rawText,
-      reason: 'REJECTED',
-      tally: tallyVote(vote),
-    });
-    resumeTurnAfterFailedVote(s, vote, now, events);
-    return { state: s, events };
-  }
-
-  const tally = tallyVote(vote);
-  if (tally.accept === vote.eligibleVoterIds.length) {
-    // Unanimous explicit ACCEPT!
-    events.push({
-      type: 'vote_completed',
-      voteId: vote.voteId,
-      approved: true,
-      candidateText: vote.rawText,
-      reason: 'UNANIMOUS_ACCEPT',
-      tally,
-    });
-    const answerId = `consensus:${vote.normalizedKey}`;
-    // Queue eligible OPEN SYSTEM_CONSENSUS answer to persistent candidate outbox (A07)
-    // NEVER queue CUSTOM categories or CLOSED categories or unsafe text!
-    const validationMode = s.settings.validationMode ?? 'SYSTEM_STRICT';
-    if (
-      validationMode === 'SYSTEM_CONSENSUS' &&
-      s.categoryType === 'OPEN' &&
-      s.categoryId &&
-      isContentSafeAnswer(vote.rawText) &&
-      s.candidateOutbox.length < 200
-    ) {
-      s.candidateOutbox.push({
-        receiptKey: `${s.categoryId}:${vote.normalizedKey}:${vote.voteId}`,
-        categoryId: s.categoryId,
-        normalizedAnswer: vote.normalizedKey,
-        displayAnswer: vote.rawText,
-        bankVersion: s.bankVersion ?? 1,
-        normalizationVersion: s.normalizationProfile,
-        acceptedAtMs: now,
-      });
-    }
-    s.activeVote = null;
-    recordAcceptedAnswer(s, vote.submitterId, answerId, vote.rawText, vote.normalizedKey, now, 0, limits, events, true);
-  }
+  s.activeVote!.votes[voterId] = choice;
+  resolveVote(s, now, limits, events, false);
   return { state: s, events };
 }
 
 /** The current player gives up their turn and is eliminated (or skips turn in COOP). */
 export function passCs(prev: CsState, playerId: string, now: number): CsStep {
   if (prev.phase === 'VOTING') return { state: prev, events: [], refused: 'VOTE_IN_PROGRESS' };
+  if (prev.phase === 'CHALLENGE') return { state: prev, events: [], refused: 'CHALLENGE_IN_PROGRESS' };
   if (prev.phase === 'TURN' && now >= prev.turnDeadline) return tickCs(prev, now);
   if (prev.phase !== 'TURN') return { state: prev, events: [], refused: 'NOT_RUNNING' };
   if (currentPlayerId(prev) !== playerId) return { state: prev, events: [], refused: 'NOT_YOUR_TURN' };
@@ -869,8 +1196,13 @@ export function passCs(prev: CsState, playerId: string, now: number): CsStep {
 }
 
 /** A player leaves. Before start this only matters to the room; during play it eliminates them. */
-export function leaveCs(prev: CsState, playerId: string, now: number): CsStep {
-  if (prev.phase !== 'TURN' && prev.phase !== 'CATEGORY_REVEAL' && prev.phase !== 'VOTING') {
+export function leaveCs(prev: CsState, playerId: string, now: number, limits: CsLimits = DEFAULT_CS_LIMITS): CsStep {
+  if (
+    prev.phase !== 'TURN' &&
+    prev.phase !== 'CATEGORY_REVEAL' &&
+    prev.phase !== 'VOTING' &&
+    prev.phase !== 'CHALLENGE'
+  ) {
     return { state: prev, events: [] };
   }
   if (!player(prev, playerId)?.alive) return { state: prev, events: [] };
@@ -882,6 +1214,26 @@ export function leaveCs(prev: CsState, playerId: string, now: number): CsStep {
   const s = clone(prev);
   s.rev++;
   const events: CsEvent[] = [];
+  if (s.phase === 'CHALLENGE' && s.pending) {
+    if (s.pending.submitterId === playerId) {
+      events.push({ type: 'challenge_completed', pendingId: s.pending.pendingId, outcome: 'SUBMITTER_LEFT' });
+      s.pending = null;
+      s.phase = 'TURN';
+    }
+    // An eligible player leaving never lowers the frozen set: the window simply runs out (or others accept).
+    eliminate(s, playerId, 'LEFT', now, events);
+    return { state: s, events };
+  }
+  if (s.phase === 'VOTING' && s.activeVote && policyOf(s.activeVote) === 'MAJORITY') {
+    const vote = s.activeVote;
+    if (vote.submitterId !== playerId) {
+      // A leaving voter stays in the frozen set as an abstention; the threshold never drops.
+      if (vote.eligibleVoterIds.includes(playerId) && !(playerId in vote.votes)) vote.votes[playerId] = 'UNSURE';
+      resolveVote(s, now, limits, events, false);
+      eliminate(s, playerId, 'LEFT', now, events);
+      return { state: s, events };
+    }
+  }
   if (s.phase === 'VOTING' && s.activeVote) {
     const vote = s.activeVote;
     if (vote.submitterId === playerId) {
@@ -953,26 +1305,18 @@ export function publicCsView(s: CsState) {
     players: s.players,
     currentPlayerId: currentPlayerId(s),
     turnDeadline: s.phase === 'TURN' ? s.turnDeadline : null,
-    pausedRemainingMs: s.phase === 'VOTING' && s.activeVote ? s.activeVote.pausedRemainingMs : null,
+    pausedRemainingMs: pausedOf(s),
     matchDeadline: s.matchDeadline > 0 ? s.matchDeadline : null,
     revealUntil: s.phase === 'CATEGORY_REVEAL' ? s.revealUntil : null,
-    accepted: s.accepted.map(({ playerId, canonical, tookMs, viaConsensus }) => ({
+    accepted: s.accepted.map(({ playerId, canonical, tookMs, viaConsensus, evidence }) => ({
       playerId,
       canonical,
       tookMs,
       ...(viaConsensus ? { viaConsensus } : {}),
+      ...(evidence ? { evidence } : {}),
     })),
-    activeVote: s.activeVote
-      ? {
-          voteId: s.activeVote.voteId,
-          submitterId: s.activeVote.submitterId,
-          candidateText: s.activeVote.rawText,
-          deadline: s.activeVote.deadline,
-          eligibleVoterIds: s.activeVote.eligibleVoterIds,
-          votedCount: Object.keys(s.activeVote.votes).length,
-          totalEligible: s.activeVote.eligibleVoterIds.length,
-        }
-      : null,
+    activeVote: s.activeVote ? voteView(s.activeVote) : null,
+    pending: pendingView(s),
     topicVote: s.topicVote
       ? {
           options: s.topicVote.options,
@@ -981,7 +1325,9 @@ export function publicCsView(s: CsState) {
         }
       : null,
     wordChainNextEdge: s.wordChainNextEdge,
-    twoPlayerVetoWarning: s.players.length === 2 && validationMode !== 'SYSTEM_STRICT',
+    // V7: no single-opponent veto any more; the flag now warns that two-player custom disputes skip the turn.
+    twoPlayerVetoWarning: validationMode === 'CUSTOM_CATEGORY' && alive(s).length === 2,
+    disputeSkips: s.disputeSkips ?? {},
     finalDuel: s.finalDuel,
     settledReason: s.settledReason,
     placements: s.phase === 'SETTLED' ? placements(s) : null,
@@ -999,23 +1345,13 @@ export function publicCsDelta(s: CsState, events: CsEvent[]) {
     phase: s.phase,
     currentPlayerId: currentPlayerId(s),
     turnDeadline: s.phase === 'TURN' ? s.turnDeadline : null,
-    pausedRemainingMs: s.phase === 'VOTING' && s.activeVote ? s.activeVote.pausedRemainingMs : null,
+    pausedRemainingMs: pausedOf(s),
     acceptedCount: s.accepted.length,
     wordChainNextEdge: s.wordChainNextEdge,
     finalDuel: s.finalDuel,
     players: s.players,
-    activeVote:
-      s.phase === 'VOTING' && s.activeVote
-        ? {
-            voteId: s.activeVote.voteId,
-            submitterId: s.activeVote.submitterId,
-            candidateText: s.activeVote.rawText,
-            deadline: s.activeVote.deadline,
-            eligibleVoterIds: [...s.activeVote.eligibleVoterIds],
-            votedCount: Object.keys(s.activeVote.votes).length,
-            totalEligible: s.activeVote.eligibleVoterIds.length,
-          }
-        : null,
+    activeVote: s.phase === 'VOTING' && s.activeVote ? voteView(s.activeVote) : null,
+    pending: pendingView(s),
     topicVote:
       s.phase === 'TOPIC_VOTE' && s.topicVote
         ? {
@@ -1027,4 +1363,40 @@ export function publicCsDelta(s: CsState, events: CsEvent[]) {
     coopTarget: s.settings.subMode === 'COOP' ? (s.settings.coopTarget ?? null) : null,
     events,
   };
+}
+
+function pausedOf(s: CsState): number | null {
+  if (s.phase === 'VOTING' && s.activeVote) return s.activeVote.pausedRemainingMs;
+  if (s.phase === 'CHALLENGE' && s.pending) return s.pending.pausedRemainingMs;
+  return null;
+}
+
+/** In-progress choices stay hidden: only counts and the frozen threshold are public. */
+function voteView(v: CsActiveVote) {
+  return {
+    voteId: v.voteId,
+    submitterId: v.submitterId,
+    candidateText: v.rawText,
+    deadline: v.deadline,
+    eligibleVoterIds: [...v.eligibleVoterIds],
+    votedCount: Object.keys(v.votes).length,
+    totalEligible: v.eligibleVoterIds.length,
+    policy: policyOf(v),
+    threshold: voteThreshold(policyOf(v), v.eligibleVoterIds.length),
+  };
+}
+
+function pendingView(s: CsState) {
+  const p = s.phase === 'CHALLENGE' ? s.pending : null;
+  return p
+    ? {
+        pendingId: p.pendingId,
+        submitterId: p.submitterId,
+        candidateText: p.rawText,
+        deadline: p.deadline,
+        eligibleVoterIds: [...p.eligibleVoterIds],
+        acceptedBy: [...p.accepts],
+        totalEligible: p.eligibleVoterIds.length,
+      }
+    : null;
 }

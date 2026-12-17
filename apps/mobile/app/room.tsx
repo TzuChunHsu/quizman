@@ -19,6 +19,9 @@ import {
   survivalSeatSteps,
   type CsOutcome,
   type CsValidationMode,
+  availableModes,
+  validationModeHint,
+  validationModeLabel,
 } from '../src/lib/survival.logic';
 import type { AnswerMode } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
@@ -49,7 +52,15 @@ export default function Room() {
   const [game, setGame] = useState<'QUIZ' | 'SURVIVAL'>('QUIZ');
   const survival = game === 'SURVIVAL' && !!cs;
   const [categoryId, setCategoryId] = useState('random');
-  const [validationMode, setValidationMode] = useState<CsValidationMode>('SYSTEM_STRICT');
+  const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
+  const modes = availableModes(cs);
+  // the creator's pick, else the server's default for this release; a mode switched off since falls back to strict
+  const validationMode: CsValidationMode =
+    pickedMode && modes.includes(pickedMode)
+      ? pickedMode
+      : cs?.defaultValidationMode && modes.includes(cs.defaultValidationMode)
+        ? cs.defaultValidationMode
+        : 'SYSTEM_STRICT';
   const [customTitle, setCustomTitle] = useState('');
   const custom = validationMode === 'CUSTOM_CATEGORY' && !!cs?.customEnabled;
   const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
@@ -208,17 +219,18 @@ export default function Room() {
               onChange={setCsPlayers}
             />
           </View>
-          {cs.consensusEnabled || cs.customEnabled ? (
-            <Segmented
-              label="答案判定"
-              options={[
-                { value: 'SYSTEM_STRICT' as const, label: '系統判定' },
-                ...(cs.consensusEnabled ? [{ value: 'SYSTEM_CONSENSUS' as const, label: '系統＋投票' }] : []),
-                ...(cs.customEnabled ? [{ value: 'CUSTOM_CATEGORY' as const, label: '自訂分類' }] : []),
-              ]}
-              value={validationMode}
-              onChange={setValidationMode}
-            />
+          {modes.length > 1 ? (
+            <>
+              <Segmented
+                label="答案判定"
+                options={modes.map((m) => ({ value: m, label: validationModeLabel[m] }))}
+                value={validationMode}
+                onChange={setValidationMode}
+              />
+              <Body muted small>
+                {validationModeHint[validationMode]}
+              </Body>
+            </>
           ) : null}
           <SectionTitle>分類</SectionTitle>
           {custom ? (

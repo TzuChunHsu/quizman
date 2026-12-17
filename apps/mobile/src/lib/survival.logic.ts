@@ -5,7 +5,7 @@
 
 export type CsOutcome = 'FIRST_OUT' | 'LAST_SURVIVOR';
 export type CsEliminationReason = 'TIMEOUT' | 'PASS' | 'LEFT';
-export type CsSettledReason = 'ELIMINATION' | 'LAST_SURVIVOR' | 'BANK_EXHAUSTED' | 'ANSWER_CAP';
+export type CsSettledReason = 'ELIMINATION' | 'LAST_SURVIVOR' | 'BANK_EXHAUSTED' | 'ANSWER_CAP' | 'DISPUTE_DRAW';
 
 export interface CsPlayerView {
   id: string;
@@ -24,7 +24,7 @@ export interface CsPlacementView {
 
 /** publicCsView in packages/game-engine/src/category-survival.ts */
 export interface CsView {
-  phase: 'LOBBY' | 'TOPIC_VOTE' | 'CATEGORY_REVEAL' | 'TURN' | 'VOTING' | 'SETTLED' | 'CANCELLED';
+  phase: 'LOBBY' | 'TOPIC_VOTE' | 'CATEGORY_REVEAL' | 'TURN' | 'CHALLENGE' | 'VOTING' | 'SETTLED' | 'CANCELLED';
   rev?: number;
   settings: {
     categoryId: string;
@@ -41,7 +41,13 @@ export interface CsView {
   currentPlayerId: string | null;
   turnDeadline: number | null;
   revealUntil: number | null;
-  accepted: { playerId: string; canonical: string; tookMs: number; viaConsensus?: boolean }[];
+  accepted: {
+    playerId: string;
+    canonical: string;
+    tookMs: number;
+    viaConsensus?: boolean;
+    evidence?: 'UNCHALLENGED' | 'MAJORITY' | 'UNANIMOUS';
+  }[];
   pausedRemainingMs?: number | null;
   activeVote?: {
     voteId: string;
@@ -51,7 +57,20 @@ export interface CsView {
     eligibleVoterIds: string[];
     votedCount: number;
     totalEligible: number;
+    policy?: 'MAJORITY' | 'UNANIMOUS';
+    threshold?: number;
   } | null;
+  /** V7 Challenge mode: an answer waiting out its challenge window. Only counts and ids are public. */
+  pending?: {
+    pendingId: string;
+    submitterId: string;
+    candidateText: string;
+    deadline: number;
+    eligibleVoterIds: string[];
+    acceptedBy: string[];
+    totalEligible: number;
+  } | null;
+  disputeSkips?: Record<string, number>;
   wordChainNextEdge?: string | null;
   twoPlayerVetoWarning?: boolean;
   finalDuel: boolean;
@@ -66,6 +85,13 @@ export type CsEventView =
   | { type: 'rejected'; playerId: string; result: 'DUPLICATE' | 'INVALID'; reason?: string; canonical?: string }
   | { type: 'eliminated'; playerId: string; reason: CsEliminationReason }
   | { type: 'final_duel'; playerIds: [string, string] }
+  | { type: 'challenge_started'; pendingId: string; submitterId: string; candidateText: string; deadline: number }
+  | {
+      type: 'challenge_completed';
+      pendingId: string;
+      outcome: 'UNCHALLENGED' | 'ACCEPTED_BY_ALL' | 'CHALLENGED' | 'SUBMITTER_LEFT';
+    }
+  | { type: 'dispute_skip'; playerId: string; candidateText: string; skipsLeft: number }
   | { type: 'settled'; reason: CsSettledReason; placements: CsPlacementView[] }
   | { type: 'cancelled' };
 
@@ -81,7 +107,22 @@ export interface CsCategory {
   maxPlayers: number;
 }
 
-export type CsValidationMode = 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY';
+export type CsValidationMode = 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'SYSTEM_CHALLENGE' | 'CUSTOM_CATEGORY';
+
+/** Player-facing names of the judging modes (V7 §6). */
+export const validationModeLabel: Record<CsValidationMode, string> = {
+  SYSTEM_STRICT: '嚴格模式',
+  SYSTEM_CONSENSUS: '共識模式',
+  SYSTEM_CHALLENGE: '挑戰模式',
+  CUSTOM_CATEGORY: '自訂分類',
+};
+
+export const validationModeHint: Record<CsValidationMode, string> = {
+  SYSTEM_STRICT: '只算題庫裡的答案。',
+  SYSTEM_CONSENSUS: '題庫外的答案由其他玩家投票，過半同意就算數。',
+  SYSTEM_CHALLENGE: '題庫外的答案先算數，4 秒內有人挑戰才進入投票。',
+  CUSTOM_CATEGORY: '自己出分類，答案由大家判斷；兩人對戰時爭議會跳過該回合。',
+};
 
 export interface CsCatalog {
   enabled: boolean;
@@ -90,6 +131,8 @@ export interface CsCatalog {
   categories: CsCategory[];
   consensusEnabled?: boolean;
   customEnabled?: boolean;
+  challengeEnabled?: boolean;
+  defaultValidationMode?: CsValidationMode;
 }
 
 /** MATCH_END standings for a survival room (survivalStandings in services/realtime/src/room-core.ts). */
@@ -133,7 +176,56 @@ export function parseCatalog(v: unknown): CsCatalog | null {
     categories,
     consensusEnabled: v.consensusEnabled === true,
     customEnabled: v.customEnabled === true,
+    challengeEnabled: v.challengeEnabled === true,
+    defaultValidationMode:
+      v.defaultValidationMode === 'SYSTEM_CONSENSUS' || v.defaultValidationMode === 'SYSTEM_CHALLENGE'
+        ? v.defaultValidationMode
+        : 'SYSTEM_STRICT',
   };
+}
+
+/** Modes the room creator can pick, in display order; the strict mode is always offered. */
+export function availableModes(cs: CsCatalog | null): CsValidationMode[] {
+  if (!cs) return ['SYSTEM_STRICT'];
+  return [
+    'SYSTEM_STRICT',
+    ...(cs.challengeEnabled ? (['SYSTEM_CHALLENGE'] as const) : []),
+    ...(cs.consensusEnabled ? (['SYSTEM_CONSENSUS'] as const) : []),
+    ...(cs.customEnabled ? (['CUSTOM_CATEGORY'] as const) : []),
+  ];
+}
+
+/**
+ * Local duplicate hint for the answer wall (V7 §6): compares a typed guess with what the wall already shows, after the
+ * same light folding the player would expect (width, case, spaces). Advisory only: the server still judges.
+ */
+export function foldForWall(t: string): string {
+  return t.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+export function localDuplicate(accepted: readonly { canonical: string }[], typed: string): string | null {
+  const k = foldForWall(typed);
+  if (!k) return null;
+  return accepted.find((a) => foldForWall(a.canonical) === k)?.canonical ?? null;
+}
+
+/** Whether I may challenge or accept the open pending answer (not my own, I am an eligible voter). */
+export function canChallenge(view: CsView | null, meId: string | undefined): boolean {
+  const p = view?.pending;
+  if (!view || !meId || view.phase !== 'CHALLENGE' || !p) return false;
+  if (p.submitterId === meId) return false;
+  return p.eligibleVoterIds.includes(meId) && !p.acceptedBy.includes(meId);
+}
+
+export function buildCsChallengePayload(pendingId: string, action: 'CHALLENGE' | 'ACCEPT') {
+  return { pendingId, action };
+}
+
+/** Text for the vote rule under the ballot. */
+export function voteRuleText(v: NonNullable<CsView['activeVote']>): string {
+  if (v.policy === 'UNANIMOUS') return '所有具資格玩家皆須同意';
+  const need = v.threshold ?? Math.floor(v.totalEligible / 2) + 1;
+  return `需 ${need} 票同意（過半）`;
 }
 
 /** Seats to offer for a category: 2 up to the smallest of the room cap and the category's own cap. */
@@ -261,6 +353,12 @@ export function eventLine(e: CsEventView, me: string | undefined, name: (id: str
       return `最終對決：${who(e.playerIds[0])} vs ${who(e.playerIds[1])}`;
     case 'cancelled':
       return '這一局已取消';
+    case 'challenge_started':
+      return `${who(e.submitterId)} 提出「${e.candidateText}」，可以挑戰`;
+    case 'challenge_completed':
+      return e.outcome === 'CHALLENGED' ? '有人挑戰，進入投票' : null;
+    case 'dispute_skip':
+      return `「${e.candidateText}」有爭議，${who(e.playerId)} 跳過本回合`;
     default:
       return null;
   }
@@ -276,6 +374,8 @@ export function settledText(reason: CsSettledReason | null): string {
       return '有人出局，這一局結束。';
     case 'LAST_SURVIVOR':
       return '只剩一人存活，這一局結束。';
+    case 'DISPUTE_DRAW':
+      return '爭議太多，這一局以平手結束。';
     default:
       return '';
   }
@@ -372,6 +472,7 @@ export function applyCsDelta(
     currentPlayerId: string | null;
     turnDeadline: number | null;
     pausedRemainingMs?: number | null;
+    pending?: CsView['pending'];
     acceptedCount: number;
     wordChainNextEdge?: string | null;
     finalDuel: boolean;
@@ -412,6 +513,7 @@ export function applyCsDelta(
       finalDuel: delta.finalDuel,
       players: delta.players ?? prev.players,
       activeVote: delta.phase === 'VOTING' ? (delta.activeVote ?? prev.activeVote ?? null) : null,
+      pending: delta.phase === 'CHALLENGE' ? (delta.pending ?? prev.pending ?? null) : null,
       accepted,
     },
     needsResync,

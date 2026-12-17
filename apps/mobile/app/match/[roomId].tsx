@@ -43,6 +43,7 @@ import {
   parseCatalog,
   parseCsEvents,
   applyCsDelta,
+  buildCsChallengePayload,
   buildCsVotePayload,
   parseCsView,
   parseStandings,
@@ -714,6 +715,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
           }}
           onPass={() => sock.current?.send('CS_PASS', {})}
           onVote={(voteId, choice) => sock.current?.send('CS_VOTE', buildCsVotePayload(voteId, choice))}
+          onChallenge={(pendingId, action) =>
+            sock.current?.send('CS_CHALLENGE', buildCsChallengePayload(pendingId, action))
+          }
         />
       </Screen>
     );

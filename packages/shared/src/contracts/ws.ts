@@ -49,6 +49,11 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
       choice: z.enum(['ACCEPT', 'REJECT', 'UNSURE']),
     }),
   ),
+  // V7 Challenge mode: challenge or explicitly accept the answer in its challenge window
+  env(
+    'CS_CHALLENGE',
+    z.strictObject({ pendingId: z.string().min(4).max(64), action: z.enum(['CHALLENGE', 'ACCEPT']) }),
+  ),
   env('CS_TOPIC_VOTE', z.strictObject({ categoryId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/) })),
   env('CS_REMATCH', z.strictObject({})),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),

@@ -77,6 +77,7 @@ export function resetSchemaCapsCache(): void {
   liveOpsSeen = false;
   minimizationV2Seen = false;
   supportRequestsGone = false;
+  v7Seen = false;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
@@ -122,3 +123,18 @@ export async function activityAvailable(sql: AnySql): Promise<boolean> {
   activitySeen = !!row?.ok;
   return activitySeen;
 }
+
+/**
+ * Migration 0052 applied (V7 live-ops): candidate evidence counters, paid nickname changes, appearance presets and
+ * item attachments for mail and redemption rewards. Without it those features answer FEATURE_UNAVAILABLE (or keep their
+ * V6 behaviour) and nothing else changes.
+ */
+let v7Seen = false;
+export async function v7LiveOpsAvailable(sql: AnySql): Promise<boolean> {
+  if (v7Seen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.nickname_changes') IS NOT NULL AS ok`;
+  v7Seen = !!row?.ok;
+  return v7Seen;
+}
+/** Candidate evidence columns are part of migration 0052. */
+export const csEvidenceAvailable = v7LiveOpsAvailable;
