@@ -955,6 +955,75 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 19. **財務／安全／排名／稽核**：玩家權益
 20. **決策與證據**：KEEP，維持；API 內找不到讀取端；需確認 App 顯示來源，不刪
 
+### `economy.iap_purchase_intents` — KEEP（維持，0057）
+
+1. **欄位**：intent_id uuid NOT NULL, user_id uuid NOT NULL, platform text NOT NULL, product_id text NOT NULL, environment text NOT NULL, created_at timestamp with time zone NOT NULL, expires_at timestamp with time zone NOT NULL
+2. **目的**：原生購買意圖：intent_id 就是 StoreKit appAccountToken，用來證明是哪個帳號開始的購買
+3. **來源**：POST /v1/iap/intents（目前在所有部署中關閉）
+4. **讀取**：services/api/src/services/iap-apple.ts
+5. **寫入**：services/api/src/services/iap-apple.ts
+6. **寫入頻率**：每次開始原生購買（目前 0）
+7. **每列平均**：約 200 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：帳號歸屬是購買爭議的依據
+12. **依賴**：RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT | 觸發器禁止 UPDATE/DELETE | 被引用：economy.iap_transactions
+13. **清理影響**：刪除會讓已付款交易無法證明帳號歸屬
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
+18. **隱私／刪帳號**：user_id 為玩家 ID
+19. **財務／安全／排名／稽核**：財務／稽核依據
+20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）
+
+### `economy.iap_transaction_events` — KEEP（維持，0057）
+
+1. **欄位**：id bigint NOT NULL, platform text NOT NULL, store_transaction_id text NOT NULL, environment text NOT NULL, source text NOT NULL, status text NOT NULL, detail text, evidence_sha256 text NOT NULL, created_at timestamp with time zone NOT NULL
+2. **目的**：原生購買每次提交的只增證據紀錄（只存簽章資料的 SHA-256，不存收據）
+3. **來源**：POST /v1/iap/transactions；之後 App Store Server Notifications（IAP-04）
+4. **讀取**：稽核與客服（IAP-07 唯讀檢視）
+5. **寫入**：services/api/src/services/iap-apple.ts
+6. **寫入頻率**：每次提交原生交易（目前 0）
+7. **每列平均**：約 200 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：不可變的稽核證據
+12. **依賴**：FK (platform, store_transaction_id, environment) → economy.iap_transactions | RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT | 觸發器禁止 UPDATE/DELETE
+13. **清理影響**：刪除會失去購買爭議的證據
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
+18. **隱私／刪帳號**：不含個資
+19. **財務／安全／排名／稽核**：財務／稽核依據
+20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）
+
+### `economy.iap_transactions` — KEEP（維持，0057）
+
+1. **欄位**：platform text NOT NULL, store_transaction_id text NOT NULL, environment text NOT NULL, provider text NOT NULL, original_transaction_id text, product_id text NOT NULL, user_id uuid, intent_id uuid, status text NOT NULL, detail text, evidence_sha256 text NOT NULL, purchased_at timestamp with time zone, revoked_at timestamp with time zone, created_at timestamp with time zone NOT NULL, updated_at timestamp with time zone NOT NULL
+2. **目的**：原生購買每筆平台交易目前的判定（VERIFIED、GRANTED、REFUNDED、REJECTED）；入帳紀錄仍是 economy.store_transactions
+3. **來源**：POST /v1/iap/transactions（目前在所有部署中關閉）
+4. **讀取**：services/api/src/services/iap-apple.ts
+5. **寫入**：services/api/src/services/iap-apple.ts
+6. **寫入頻率**：每次原生購買或退款（目前 0）
+7. **每列平均**：約 200 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是
+12. **依賴**：FK (intent_id) → economy.iap_purchase_intents | 被引用：economy.iap_transaction_events | RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT,UPDATE | 觸發器：身分欄位不可改、狀態只能往前、禁止 DELETE
+13. **清理影響**：刪除會失去購買與退款依據
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
+18. **隱私／刪帳號**：帳號刪除時保留（以 user_id 關聯，個人資料在 game.profiles 匿名化）
+19. **財務／安全／排名／稽核**：財務／退款／稽核依據
+20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）
+
 ### `economy.inventory` — KEEP（維持）
 
 1. **欄位**：user_id uuid NOT NULL, item_id text NOT NULL, source text NOT NULL, order_id uuid, acquired_at timestamp with time zone NOT NULL

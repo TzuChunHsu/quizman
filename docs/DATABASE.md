@@ -46,7 +46,9 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
   `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,
   `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`, `early_refunds` (refunds that
-  arrived before their purchase, migration 0011).
+  arrived before their purchase, migration 0011); native purchase intents `iap_purchase_intents` (insert-only),
+  verdicts `iap_transactions` (status moves forward only) and evidence `iap_transaction_events` (append-only, digests
+  only, no receipts) (migration 0057, [ADR 0031](adr/0031-provider-neutral-iap-transactions.md)).
 - **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
   `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
   `support_requests`, `rate_limits`, `staff`; `rate_limits_ephemeral` (UNLOGGED: short-lived answer, room ticket and

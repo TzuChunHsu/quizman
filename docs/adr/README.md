@@ -35,4 +35,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0027](0027-isolated-promotion-redemption.md)      | Isolated promotion redemption                                    | accepted; activation amended by 0028           |
 | [0028](0028-single-owner-default.md)               | Single-owner administration is the default (V7 §3)               | accepted (Owner V7)                            |
 | [0029](0029-cosmetic-asset-delivery.md)            | Cosmetic asset delivery from the CMS (public R2, content hashes) | accepted (Owner 2026-12-17)                    |
-| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | proposed; accepted when the IAP-01 PR merges   |
+| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | accepted (Owner 2026-12-17, PR #58)            |
+| [0031](0031-provider-neutral-iap-transactions.md)  | Self-hosted IAP, step 2: provider-neutral purchase transactions  | proposed; accepted when the IAP-02 PR merges   |

@@ -16,7 +16,7 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    migration) together with the daily backup Worker, or move the project to a plan with daily backups.
 4. **For future migrations only:** create the GitHub environment `game-database` with the secret
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
-   described in `docs/DEPLOYMENT_GATES.md` section 2. Migration 0056 (below) is the only one pending.
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056 (below) and 0057 (IAP-02, item 6) are pending.
 
 5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
    `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
@@ -24,6 +24,12 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    `/internal/iap/apple-selftest` requests: the first one after a deploy is the cold run, a second run within a few
    minutes is the warm one. The route allows 6 runs per 10 minutes. This cannot be run from the repository's
    automation, because it needs the CMS signing secret.
+
+6. **Decide on IAP-02 (ADR 0031).** The IAP-02 PR adds the provider-neutral purchase service and migration 0057.
+   Native payments stay unavailable after it merges. Its merge needs your sign-off, and so does applying 0057 to the
+   hosted game database (nothing reads the new tables until native payments are turned on, so it can wait). Two
+   proposed answers are built in for you to confirm: a paid transaction bound to another account goes to that account,
+   and Google Play joins later.
 
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
 
