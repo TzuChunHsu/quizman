@@ -25,7 +25,8 @@ Physical-device and store acceptance (section 4) are still open, so the project 
 The code is in the repository behind `flags.cosmeticAssets` (off), so nothing changes for players until these steps
 are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
 
-1. Accept ADR 0029 and sign off retiring (§10.3) and art changes on owned items (§10.4).
+1. Done 2026-12-17: ADR 0029 accepted; retiring (§10.3) and art changes on owned items (§10.4) signed off; ASSET-17
+   approved.
 2. Cloudflare: done for `env.main` per the Owner's commit `2926469` (bucket `quizman-cosmetics`, domain
    `quizman-cdn.codegi.org`, purge token secret, `CF_ZONE_ID`, `COSMETIC_BUCKET` binding). Still open: confirm the Cache
    Rule on `quizman-cdn.codegi.org`, and create `quizman-cosmetics-test` before the restore drill and the `env.test`
@@ -33,7 +34,8 @@ are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
 3. Apply migration 0056 to the hosted game database (it is the one pending migration after this change).
 4. Render the 22 raster masters the import tool lists (titles, answer effects, victory animations), run the import,
    approve the rights records, then turn on `flags.cosmeticAssets`.
-5. Run the cosmetic restore drill and approve ASSET-17, the removal of `art/output/` from `main`.
+5. Create `quizman-cosmetics-test` and run the cosmetic restore drill. Removing `art/output/` (the rest of ASSET-17)
+   follows it.
 6. Sign off each further cosmetic type as it is enabled ([COSMETIC_TYPE_ENABLEMENT.md](COSMETIC_TYPE_ENABLEMENT.md));
    `title` is the first.
 

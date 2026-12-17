@@ -23,3 +23,6 @@ __pycache__/
 
 # Generated UI review screenshots (historical evidence remains in Git history)
 /reports/screens/**/*.png
+
+# Rendered audio masters (python3 tools/audio/synth.py); byte-identical on every run, not committed.
+tools/audio/out/

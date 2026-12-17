@@ -10,7 +10,7 @@ Usage:
   python3 tools/audio/synth.py            # write WAV masters to tools/audio/out, encode AAC .m4a into the app
   python3 tools/audio/synth.py --check    # re-render and compare PCM hashes with apps/mobile/assets/audio/manifest.json
 
-Needs numpy and ffmpeg (encoding only). Masters (WAV) are not committed; the app ships mono AAC.
+Needs numpy and ffmpeg (encoding only). Masters (WAV) are not committed (.gitignore); the app ships mono AAC.
 """
 from __future__ import annotations
 
