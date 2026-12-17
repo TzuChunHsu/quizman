@@ -10,9 +10,9 @@
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useDisplay } from '../state/display';
 import { cue } from '../lib/feedback';
-import { countdownCue, stageTime } from '../lib/stage.logic';
+import { countdownCue, sameBeat, stageBeat, stageTime } from '../lib/stage.logic';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
@@ -58,6 +58,45 @@ export function useRemaining(deadline: string | number, active: boolean) {
   }, [deadline, active]);
   return ms;
 }
+
+/**
+ * The whole second left and whether time is up, re-rendering only when either changes (about once a second), so
+ * the question, options and answer input are not redrawn by the 100 ms countdown.
+ */
+export function useRemainingBeat(deadline: string | number, limitMs: number, active: boolean) {
+  const [beat, setBeat] = useState(() => stageBeat(serverClock.remainingMs(deadline), limitMs));
+  useEffect(() => {
+    const update = () => {
+      const next = stageBeat(serverClock.remainingMs(deadline), limitMs);
+      setBeat((prev) => (sameBeat(prev, next) ? prev : next));
+      return next;
+    };
+    if (update().expired || !active) return;
+    const t = setInterval(() => {
+      if (update().expired) clearInterval(t);
+    }, 100);
+    return () => clearInterval(t);
+  }, [deadline, limitMs, active]);
+  return beat;
+}
+
+/** The timer bar with its own 100 ms clock, isolated from the rest of the question screen. */
+const LiveTimerBar = memo(function LiveTimerBar({
+  deadline,
+  active,
+  limitMs,
+  position,
+  zones,
+}: {
+  deadline: string | number;
+  active: boolean;
+  limitMs: number;
+  position: string;
+  zones?: readonly SpeedZone[];
+}) {
+  const remaining = useRemaining(deadline, active);
+  return <TimerBar remainingMs={remaining} limitMs={limitMs} position={position} zones={zones} />;
+});
 
 /** Speed markers represent elapsed time on the remaining-time track. */
 export function TimerBar({
@@ -131,14 +170,14 @@ export function QuestionView({
 }: QuestionViewProps) {
   const palette = usePalette();
   const styles = useStyles();
-  const remaining = useRemaining(q.deadlineAt, !locked && !reveal);
+  const timing = !locked && !reveal;
+  const { seconds: beat, expired } = useRemainingBeat(q.deadlineAt, q.limitMs, timing);
   const [text, setText] = useState('');
   const lastChange = useRef(0);
-  const disabled = locked || !!reveal || remaining <= 0;
+  const disabled = locked || !!reveal || expired;
   const threshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const fever = streak >= threshold;
   const reduce = useGameplayReduceMotion();
-  const beat = stageTime(remaining, q.limitMs).seconds;
   const lastBeat = useRef(beat);
   useEffect(() => {
     const sound = countdownCue(lastBeat.current, beat, locked || !!reveal);
@@ -221,7 +260,13 @@ export function QuestionView({
         {reveal ? (
           <Text style={styles.qnum}>{positionText}</Text>
         ) : (
-          <TimerBar remainingMs={remaining} limitMs={q.limitMs} position={positionText} zones={speedZones} />
+          <LiveTimerBar
+            deadline={q.deadlineAt}
+            active={timing}
+            limitMs={q.limitMs}
+            position={positionText}
+            zones={speedZones}
+          />
         )}
         {(fever || q.categoryLabel) && (
           <View style={styles.boardMeta}>
