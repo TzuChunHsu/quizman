@@ -310,3 +310,6 @@ export async function topicCatalog(
   });
   return { questionCount: cfg.topic.questionCount, entryCost: cfg.credits.entryCost.TOPIC, topics };
 }
+
+/** The same bucketed, signed picture link, for other public pictures (announcement images). */
+export const publicImage = image;

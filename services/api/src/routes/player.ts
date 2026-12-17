@@ -66,7 +66,8 @@ import * as redemption from '../services/redemption';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
-import { announcementReadsAvailable, liveOpsAvailable } from '../services/schema-caps';
+import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvailable } from '../services/schema-caps';
+import * as notices from '../services/announcements';
 import * as club from '../services/club';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -120,6 +121,14 @@ const runIdParam = (c: C) => {
 };
 
 const activityUser = (c: C) => ({ userId: c.get('user').userId, sessionId: requireSession(c.get('user')) });
+
+/** Who is asking, for announcement targeting (platform and version come from the app's own headers). */
+const viewerOf = (c: C) =>
+  notices.announcementViewer(
+    c.get('profile').is_guest,
+    c.req.header('X-Client-Platform'),
+    c.req.header('X-Client-Version'),
+  );
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
 const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId') => {
@@ -746,12 +755,22 @@ export function playerRoutes() {
     const now = d.now();
     const limit = c.req.query('preview') === '1' ? 1 : 20;
     const active = await loadActiveConfig(d.sql, now);
-    const announcements = await d.sql`
-      SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
-      WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})
-      ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
-      LIMIT ${limit}`;
-    const data = { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance };
+    const { items: announcements, unreadCount } = await notices.homeAnnouncements(d.sql, {
+      releaseId: active.releaseId,
+      viewer: viewerOf(c),
+      userId: c.get('user').userId,
+      limit,
+      now,
+      media: d.media,
+    });
+    const data = {
+      cards: active.config.ui.homeCards,
+      // the release the notices belong to, so the lobby can mark an urgent notice read
+      releaseId: active.releaseId,
+      announcements,
+      maintenance: active.config.global.maintenance,
+      ...(unreadCount === null ? {} : { unreadCount }),
+    };
     // Hash the current eligible window, not just the active release: notices may start or expire without a release.
     const etag = await sha256(JSON.stringify(data));
     const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
@@ -781,6 +800,8 @@ export function playerRoutes() {
     // Resolve the anchor and page with one SQL round trip, retaining PostgreSQL's timestamp precision. A left
     // join distinguishes a valid exhausted cursor (one null row) from an unknown or not-yet-visible cursor.
     const readAvailable = await announcementReadsAvailable(d.sql);
+    const v2 = await announcementTargetingAvailable(d.sql);
+    const viewer = viewerOf(c);
     const userId = c.get('user').userId;
     const rows = await d.sql<
       ({ announcement_id: string; title: string; body: string; read: boolean | null } | { announcement_id: null })[]
@@ -796,6 +817,13 @@ export function playerRoutes() {
       )
       SELECT notice.announcement_id, notice.title, notice.body,
              ${
+               v2
+                 ? d.sql`notice.link_url, notice.starts_at, notice.ends_at, notice.category, notice.priority,
+                         notice.pinned, notice.urgent, notice.action_screen,
+                         notice.object_key, notice.media_alt, notice.media_width, notice.media_height,`
+                 : d.sql``
+             }
+             ${
                readAvailable
                  ? d.sql`EXISTS (
                    SELECT 1 FROM game.announcement_reads
@@ -805,10 +833,19 @@ export function playerRoutes() {
              } AS read
       FROM anchor
       LEFT JOIN LATERAL (
-        SELECT announcement_id, title, body, starts_at FROM content.release_announcements
+        SELECT announcement_id, title, body, starts_at
+          ${
+            v2
+              ? d.sql`, n.link_url, n.ends_at, n.category, n.priority, n.pinned, n.urgent, n.action_screen,
+                      m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height`
+              : d.sql``
+          }
+        FROM content.release_announcements n
+        ${v2 ? d.sql`LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id` : d.sql``}
         WHERE release_id = ${releaseId}
           AND (starts_at IS NULL OR starts_at <= ${new Date(now)})
           AND (ends_at IS NULL OR ends_at > ${new Date(now)})
+          ${v2 ? d.sql`AND NOT n.pinned ${notices.visibleToViewer(d.sql, viewer)}` : d.sql``}
           ${
             input.after
               ? d.sql`AND (
@@ -824,10 +861,16 @@ export function playerRoutes() {
       ORDER BY notice.starts_at DESC NULLS LAST, notice.announcement_id ASC`;
     if (!rows.length) throw new ApiError('VALIDATION_FAILED', 'invalid announcement cursor');
     const window = rows.filter((row) => row.announcement_id !== null);
-    const items = window.slice(0, input.limit);
-    const last = items.at(-1);
+    const page = window.slice(0, input.limit);
+    const last = page.at(-1);
     const nextCursor = last && window.length > input.limit ? { releaseId, after: last.announcement_id } : null;
-    const data = { releaseId, items, nextCursor };
+    const items = v2 ? await notices.announcementImages(page as never[], d.media, now) : page;
+    // pinned notices sit on a shelf above the stream (first page only) and are left out of the stream itself
+    const pinned =
+      v2 && input.after === undefined
+        ? await notices.pinnedAnnouncements(d.sql, { releaseId, viewer, userId, now, media: d.media })
+        : undefined;
+    const data = { releaseId, items, nextCursor, ...(pinned ? { pinned } : {}) };
     const etag = await sha256(JSON.stringify(data));
     const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
@@ -843,6 +886,8 @@ export function playerRoutes() {
     const userId = c.get('user').userId;
     if (!(await announcementReadsAvailable(d.sql)))
       throw new ApiError('FEATURE_UNAVAILABLE', 'announcement read state is unavailable');
+    const v2 = await announcementTargetingAvailable(d.sql);
+    const viewer = viewerOf(c);
     await d.sql.begin(async (tx) => {
       const [profile] = await tx<{ deleted_at: Date | null }[]>`
         SELECT deleted_at FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
@@ -856,6 +901,7 @@ export function playerRoutes() {
           JOIN active USING (release_id)
           WHERE n.announcement_id = ${notice.data} AND (n.starts_at IS NULL OR n.starts_at <= ${now})
             AND (n.ends_at IS NULL OR n.ends_at > ${now})
+            ${v2 ? notices.visibleToViewer(tx, viewer) : tx``}
         ), recorded AS (
           INSERT INTO game.announcement_reads (user_id, release_id, announcement_id)
           SELECT ${userId}, release_id, announcement_id FROM visible

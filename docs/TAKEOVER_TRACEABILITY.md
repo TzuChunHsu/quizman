@@ -45,12 +45,14 @@ Branch: `feat/database-architecture-v6` (PR #52). Baseline at takeover: `8f9dd5a
 
 ## §5 Announcements
 
-| Requirement                                                                               | Class                    | Evidence / gap                                       |
-| ----------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------- |
-| Lobby preview, keyset paging, release-aware ETag, read receipts (0047)                    | IMPLEMENTED AND VERIFIED | handoff; announcement DB tests                       |
-| Typed categories, priority/pinning, schedule/expiry, audience, platform/version targeting | PARTIALLY IMPLEMENTED    | in progress                                          |
-| Banner, center, detail, urgent dialog, media and safe actions                             | PARTIALLY IMPLEMENTED    | center exists; urgent dialog, media and actions open |
-| Directus preview, approval, publish, withdraw, versions, rollback                         | NOT IMPLEMENTED          | reuses signed release; workflow open                 |
+| Requirement                                                                               | Class                        | Evidence / gap                                     |
+| ----------------------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------- |
+| Lobby preview, keyset paging, release-aware ETag, read receipts (0047)                    | IMPLEMENTED AND VERIFIED     | handoff; announcement DB tests                     |
+| Typed categories, priority/pinning, schedule/expiry, audience, platform/version targeting | IMPLEMENTED AND VERIFIED     | 0049; `announcements-v2.db.test.ts`                |
+| Emergency withdrawal across releases and rollback; restore with second person             | IMPLEMENTED AND VERIFIED     | `announcements-v2.db.test.ts`                      |
+| Banner, center, pinned shelf, detail, urgent dialog, media and safe actions (app)         | IMPLEMENTED BUT NOT VERIFIED | `announcements.test.ts`, mobile tsc; no device run |
+| Directus fields, save validation, audience preview line, approval via release             | IMPLEMENTED BUT NOT VERIFIED | `announcements.test.js`; no real Directus run      |
+| Migration 0049 on hosted database                                                         | OWNER ACTION REQUIRED        | additive; not applied                              |
 
 ## §6 Reward mailbox
 
@@ -118,7 +120,7 @@ kept separate; no hosted benchmark has been run. Row-level classes are added the
 
 | Requirement                                         | Class                    | Evidence / gap                          |
 | --------------------------------------------------- | ------------------------ | --------------------------------------- |
-| Game migrations 0041–0044, 0046–0048 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
+| Game migrations 0041–0044, 0046–0049 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
 | 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                   |
 | Hosted migration, CMS 0004/0005, deployment         | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7     |
 | Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed       |

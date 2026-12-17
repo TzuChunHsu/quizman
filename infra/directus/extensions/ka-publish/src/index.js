@@ -18,6 +18,7 @@ import {
   releasePhrase,
   releasePreview,
 } from './owner.js';
+import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -783,6 +784,20 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   action(`${REDEEM_COLLECTION}.items.update`, async ({ keys }) => {
     for (const id of keys ?? []) await syncRedeem(id).catch(() => null);
   });
+
+  // ---------------------------------------------------------------- announcements V2 (src/announcements.js)
+  async function announcementSave(payload, keys) {
+    const rows = await svc(ANNOUNCEMENT_COLLECTION);
+    for (const id of keys.length ? keys : [null]) {
+      const merged = { ...(id ? await rows.readOne(id) : {}), ...payload };
+      const problems = announcementProblems(merged);
+      if (problems.length) throw new Error(`公告無法儲存：${problems.join('；')}`);
+      if (keys.length <= 1) payload.audience_summary = audienceSummary(merged);
+    }
+    return payload;
+  }
+  filter(`${ANNOUNCEMENT_COLLECTION}.items.create`, (payload) => announcementSave(payload, []));
+  filter(`${ANNOUNCEMENT_COLLECTION}.items.update`, (payload, meta) => announcementSave(payload, meta?.keys ?? []));
 
   async function syncRedeem(id) {
     const r = await signedFetch(env, 'GET', `/internal/redeem/campaigns/${id}`);

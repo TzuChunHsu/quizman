@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Linking } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Body, Button, Screen } from '../src/components/ui';
+import { categoryLabel, noticeDestination, noticeLabel, type Notice } from '../src/lib/announcements.logic';
 import {
   ApiError,
   errorText,
@@ -21,6 +25,7 @@ export default function Announcements() {
 
 function AnnouncementCenter({ accountId }: { accountId?: string }) {
   const client = useQueryClient();
+  const router = useRouter();
   const [cursor, setCursor] = useState<AnnouncementCursor | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const key = ['announcements', accountId, cursor] as const;
@@ -35,18 +40,35 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
     mutationFn: ({ releaseId, id }: { releaseId: string; id: string }) => markAnnouncementRead(releaseId, id),
     onSuccess: (_data, { releaseId, id }) => {
       client.setQueriesData<ConditionalValue<AnnouncementPage>>({ queryKey: ['announcements', accountId] }, (old) =>
-        old?.data.releaseId === releaseId && old.data.items.some((item) => item.announcement_id === id)
+        old?.data.releaseId === releaseId &&
+        [...old.data.items, ...(old.data.pinned ?? [])].some((item) => item.announcement_id === id)
           ? {
               data: {
                 ...old.data,
                 items: old.data.items.map((item) => (item.announcement_id === id ? { ...item, read: true } : item)),
+                pinned: old.data.pinned?.map((item) => (item.announcement_id === id ? { ...item, read: true } : item)),
               },
             }
           : old,
       );
     },
   });
-  const selected = page.data?.items.find((item) => item.announcement_id === selectedId);
+  const selected = [...(page.data?.pinned ?? []), ...(page.data?.items ?? [])].find(
+    (item) => item.announcement_id === selectedId,
+  );
+  const destination = selected ? noticeDestination(selected) : null;
+  const open = (item: Notice) => {
+    setSelectedId(item.announcement_id);
+    if (item.read === false) markRead.mutate({ releaseId: page.data!.releaseId, id: item.announcement_id });
+  };
+  const row = (item: Notice) => (
+    <Button
+      key={item.announcement_id}
+      label={noticeLabel(item)}
+      kind={item.urgent ? 'primary' : 'secondary'}
+      onPress={() => open(item)}
+    />
+  );
   const restart = () => {
     setSelectedId(null);
     if (!cursor) return void page.refetch();
@@ -66,8 +88,26 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
         <SkeletonRows rows={3} />
       ) : selected ? (
         <>
-          <SectionTitle>{selected.title}</SectionTitle>
+          <SectionTitle>{`【${categoryLabel(selected.category)}】${selected.title}`}</SectionTitle>
+          {selected.image && (
+            <Image
+              source={{ uri: selected.image.url }}
+              accessibilityLabel={selected.image.alt}
+              style={{ width: '100%', aspectRatio: selected.image.width / selected.image.height, borderRadius: 12 }}
+              contentFit="cover"
+            />
+          )}
           <Body>{selected.body}</Body>
+          {destination && (
+            <Button
+              label={destination.label}
+              onPress={() =>
+                destination.kind === 'screen'
+                  ? router.push(destination.route as never)
+                  : void Linking.openURL(destination.url)
+              }
+            />
+          )}
           {selected.read === false && markRead.isError && markRead.variables?.id === selectedId && page.data && (
             <Button
               label="重試標記已讀"
@@ -79,22 +119,18 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
         </>
       ) : (
         <>
+          {page.data?.pinned?.length ? (
+            <>
+              <SectionTitle>置頂公告</SectionTitle>
+              {page.data.pinned.map(row)}
+              <SectionTitle>最新公告</SectionTitle>
+            </>
+          ) : null}
           {page.data?.items.length ? (
-            page.data.items.map((item) => (
-              <Button
-                key={item.announcement_id}
-                label={item.read === false ? `未讀・${item.title}` : item.title}
-                kind="secondary"
-                onPress={() => {
-                  setSelectedId(item.announcement_id);
-                  if (item.read === false)
-                    markRead.mutate({ releaseId: page.data!.releaseId, id: item.announcement_id });
-                }}
-              />
-            ))
-          ) : (
+            page.data.items.map(row)
+          ) : !page.data?.pinned?.length ? (
             <EmptyView text="目前沒有公告。" />
-          )}
+          ) : null}
           {page.data?.nextCursor && (
             <Button
               label="查看更早公告"

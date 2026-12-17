@@ -151,6 +151,8 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return { blocked: '兌換碼活動啟用需要另一位人員核准，不能單人確認' };
     case 'redeem_resume':
       return confirm('以 redeem_pause 立即暫停，不需核准');
+    case 'announcement_restore':
+      return confirm('以 announcement_withdraw 立即撤回公告，不需核准');
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }

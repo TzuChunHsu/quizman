@@ -84,3 +84,16 @@ export async function announcementReadsAvailable(sql: AnySql): Promise<boolean> 
   const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.announcement_reads') IS NOT NULL AS ok`;
   return !!row?.ok;
 }
+
+/**
+ * Migration 0049 applied (announcements V2): notices carry category, priority, pinning, urgency, audience, platform
+ * and app-version targeting, a picture and a safe in-app action, and content.announcement_withdrawals exists.
+ * Without it the API serves V1 notices and refuses to publish a release that uses any V2 field.
+ */
+let announcementTargetingSeen = false;
+export async function announcementTargetingAvailable(sql: AnySql): Promise<boolean> {
+  if (announcementTargetingSeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('content.announcement_withdrawals') IS NOT NULL AS ok`;
+  announcementTargetingSeen = !!row?.ok;
+  return announcementTargetingSeen;
+}

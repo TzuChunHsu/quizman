@@ -234,6 +234,9 @@ export const AdminActionReqZ = z.strictObject({
     'redeem_pause',
     'redeem_resume',
     'redeem_cancel',
+    /** announcements (targetId: announcement id); withdrawing is an immediate kill switch, restoring needs approval */
+    'announcement_withdraw',
+    'announcement_restore',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

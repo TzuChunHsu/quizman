@@ -45,6 +45,30 @@ export function reviewProblem(next) {
   return null;
 }
 
+/**
+ * One approved ka_announcements row as a release notice. V2 fields (migration 0049) are sent only when they differ
+ * from the V1 behaviour, so a V1-only notice keeps the exact manifest it always had.
+ */
+export const announcementEntry = (mediaRef) => (a) =>
+  clean({
+    announcementId: a.id,
+    title: a.title,
+    body: a.body,
+    startsAt: iso(a.starts_at),
+    endsAt: iso(a.ends_at),
+    linkUrl: a.link_url || undefined,
+    category: a.category && a.category !== 'NOTICE' ? a.category : undefined,
+    priority: a.priority ? a.priority : undefined,
+    pinned: a.pinned === true ? true : undefined,
+    urgent: a.urgent === true ? true : undefined,
+    audience: a.audience && a.audience !== 'ALL' ? a.audience : undefined,
+    platforms: Array.isArray(a.platforms) && a.platforms.length ? a.platforms : undefined,
+    minAppVersion: a.min_app_version || undefined,
+    maxAppVersion: a.max_app_version || undefined,
+    actionScreen: a.action_screen || undefined,
+    mediaVersionId: a.image ? mediaRef(a.image) : undefined,
+  });
+
 /** cms = { topics, questions, prompts, variants, options, media, shopItems, skus, announcements, offers, cfg: {group: overrides} } */
 export function buildManifest(cms, release) {
   const approvedQ = cms.questions.filter((q) => q.status === 'approved');
@@ -187,6 +211,8 @@ export function buildManifest(cms, release) {
         showPassRate: t.show_pass_rate === true ? true : undefined,
       });
     });
+  // computed before media: a notice's picture is an approved ka_media row published with the release
+  const announcements = cms.announcements.filter((a) => a.status === 'approved').map(announcementEntry(mediaRef));
   const config = {};
   for (const [group, overrides] of Object.entries(cms.cfg ?? {}))
     if (overrides && Object.keys(overrides).length) config[group] = overrides;
@@ -237,18 +263,7 @@ export function buildManifest(cms, release) {
       gems: k.gems,
       visible: k.visible !== false,
     })),
-    announcements: cms.announcements
-      .filter((a) => a.status === 'approved')
-      .map((a) =>
-        clean({
-          announcementId: a.id,
-          title: a.title,
-          body: a.body,
-          startsAt: iso(a.starts_at),
-          endsAt: iso(a.ends_at),
-          linkUrl: a.link_url || undefined,
-        }),
-      ),
+    announcements,
     officialOffers: cms.offers.map((o) =>
       clean({
         offerId: o.id,

@@ -8,6 +8,7 @@ import { ServerClock } from './clock.logic';
 import { activeRunIdFrom, apiErrorText } from './errors.logic';
 import { accessToken, supabase } from './supabase';
 import type { ApiEnvelope } from './types';
+import type { Notice } from './announcements.logic';
 import { resourceErrorText } from './remote-config.logic';
 import { useDisplay } from '../state/display';
 import { useUpdateGate } from '../state/update-gate';
@@ -86,6 +87,7 @@ async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Pro
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
     'X-Request-Id': Crypto.randomUUID(),
+    ...(APP_CONFIG.platform ? { 'X-Client-Platform': APP_CONFIG.platform } : {}),
     ...o.headers,
   };
   if (o.auth !== false) {
@@ -190,8 +192,10 @@ export interface AnnouncementCursor {
 
 export interface AnnouncementPage {
   releaseId: string;
-  items: { announcement_id: string; title: string; body: string; read?: boolean | null }[];
+  items: Notice[];
   nextCursor: AnnouncementCursor | null;
+  /** first page only, on a server with announcements V2: pinned notices, highest priority first */
+  pinned?: Notice[];
 }
 
 /** Read only from the current release; the server validates the cursor when content changes. */
@@ -225,6 +229,7 @@ function fetchConditionalRepresentation<T>(
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
     'X-Request-Id': Crypto.randomUUID(),
+    ...(APP_CONFIG.platform ? { 'X-Client-Platform': APP_CONFIG.platform } : {}),
   };
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
   const authenticated = path !== '/v1/config' && path !== '/v1/catalog/themes';

@@ -10,8 +10,14 @@ import { z } from 'zod';
 import type { Sql, TxSql } from '@ka/db';
 import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
 import {
+  ANNOUNCEMENT_ACTIONS,
+  ANNOUNCEMENT_AUDIENCES,
+  ANNOUNCEMENT_CATEGORIES,
+  ANNOUNCEMENT_PLATFORMS,
+  APP_VERSION_RE,
   ApiError,
   canonicalJson,
+  compareAppVersions,
   LAUNCH_HOME_THEMES,
   resolveConfig,
   sha256,
@@ -19,6 +25,7 @@ import {
   type GameConfig,
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
+import { announcementTargetingAvailable } from './schema-caps';
 
 const uuid = z.string().uuid();
 const OptionZ = z.strictObject({
@@ -180,6 +187,17 @@ export const ManifestZ = z.strictObject({
         startsAt: z.string().optional(),
         endsAt: z.string().optional(),
         linkUrl: z.string().url().startsWith('https://').optional(),
+        // V2 fields (migration 0049). Optional without defaults, so V1 manifests keep their hash.
+        category: z.enum(ANNOUNCEMENT_CATEGORIES).optional(),
+        priority: z.number().int().min(0).max(100).optional(),
+        pinned: z.boolean().optional(),
+        urgent: z.boolean().optional(),
+        audience: z.enum(ANNOUNCEMENT_AUDIENCES).optional(),
+        platforms: z.array(z.enum(ANNOUNCEMENT_PLATFORMS)).min(1).max(2).optional(),
+        minAppVersion: z.string().regex(APP_VERSION_RE).optional(),
+        maxAppVersion: z.string().regex(APP_VERSION_RE).optional(),
+        actionScreen: z.enum(ANNOUNCEMENT_ACTIONS).optional(),
+        mediaVersionId: uuid.optional(),
       }),
     )
     .default([]),
@@ -321,6 +339,52 @@ export function coverProblems(
   check(t.coverMediaVersionId, 'cover', 640, 2048);
   check(t.coverThumbMediaVersionId, 'cover thumbnail', 240, 800);
   if (t.coverThumbMediaVersionId && !t.coverMediaVersionId) out.push('cover thumbnail without a cover');
+  return out;
+}
+
+type ManifestAnnouncement = Manifest['announcements'][number];
+const V2_ANNOUNCEMENT_FIELDS = [
+  'category',
+  'priority',
+  'pinned',
+  'urgent',
+  'audience',
+  'platforms',
+  'minAppVersion',
+  'maxAppVersion',
+  'actionScreen',
+  'mediaVersionId',
+] as const satisfies readonly (keyof ManifestAnnouncement)[];
+
+/** True when a notice uses anything beyond V1 (which needs migration 0049 to be stored). */
+export function usesAnnouncementV2(a: ManifestAnnouncement): boolean {
+  return V2_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined);
+}
+
+/** Rules the database also enforces (0049), checked first so the CMS gets a readable reason instead of a SQL error. */
+export function announcementProblems(m: Pick<Manifest, 'announcements' | 'media'>): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const a of m.announcements) {
+    const at = `announcement ${a.announcementId}`;
+    if (seen.has(a.announcementId)) out.push(`${at}: listed twice`);
+    seen.add(a.announcementId);
+    const starts = a.startsAt ? Date.parse(a.startsAt) : null;
+    const ends = a.endsAt ? Date.parse(a.endsAt) : null;
+    if (starts !== null && Number.isNaN(starts)) out.push(`${at}: startsAt is not a date`);
+    if (ends !== null && Number.isNaN(ends)) out.push(`${at}: endsAt is not a date`);
+    if (starts !== null && ends !== null && !(starts < ends)) out.push(`${at}: endsAt must be after startsAt`);
+    if (a.urgent && ends === null) out.push(`${at}: an urgent notice needs an end time`);
+    if (a.linkUrl && a.actionScreen) out.push(`${at}: choose either an external link or an in-app screen`);
+    if (a.minAppVersion && a.maxAppVersion && compareAppVersions(a.minAppVersion, a.maxAppVersion) > 0)
+      out.push(`${at}: minAppVersion is above maxAppVersion`);
+    if (a.platforms && new Set(a.platforms).size !== a.platforms.length) out.push(`${at}: platform listed twice`);
+    if (a.mediaVersionId) {
+      const md = m.media.find((x) => x.mediaVersionId === a.mediaVersionId);
+      if (!md) out.push(`${at}: picture ${a.mediaVersionId} is not in this release's media`);
+      else if (md.width < 320 || md.width > 2048) out.push(`${at}: picture must be 320–2048 px wide (got ${md.width})`);
+    }
+  }
   return out;
 }
 
@@ -509,6 +573,7 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
       errors.push(`shop ${s.itemId}: home themes must be purchased separately`);
   }
   for (const id of m.tutorialVariantIds) if (!variantInfo.has(id)) errors.push(`tutorial variant ${id} unknown`);
+  for (const problem of announcementProblems(m)) errors.push(problem);
   const { configHash } = { configHash: config ? await sha256(canonicalJson(config)) : '' };
   return {
     ok: errors.length === 0,
@@ -921,8 +986,18 @@ async function insertManifest(
     if (!h)
       await tx`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release) VALUES (${k.platform}, ${k.productId}, ${k.gems}, ${m.releaseId})`;
   }
+  const v2 = m.announcements.length > 0 && (await announcementTargetingAvailable(tx));
+  if (!v2 && m.announcements.some(usesAnnouncementV2))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'announcement targeting needs database migration 0049');
   for (const a of m.announcements) {
-    await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url) VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null})`;
+    if (v2)
+      await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,
+                 category, priority, pinned, urgent, audience, platforms, min_app_version, max_app_version, action_screen, media_version_id)
+               VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null},
+                 ${a.category ?? 'NOTICE'}, ${a.priority ?? 0}, ${a.pinned ?? false}, ${a.urgent ?? false}, ${a.audience ?? 'ALL'},
+                 ${a.platforms ?? null}::text[], ${a.minAppVersion ?? null}, ${a.maxAppVersion ?? null}, ${a.actionScreen ?? null}, ${a.mediaVersionId ?? null})`;
+    else
+      await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url) VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null})`;
   }
   for (const o of m.officialOffers) {
     await tx`INSERT INTO content.release_official_offers (release_id, offer_id, platform, product_id, display_name, starts_at, ends_at) VALUES (${m.releaseId}, ${o.offerId}, ${o.platform}, ${o.productId}, ${o.displayName}, ${o.startsAt ?? null}, ${o.endsAt ?? null})`;

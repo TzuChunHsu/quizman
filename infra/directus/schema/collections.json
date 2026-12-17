@@ -1412,6 +1412,212 @@
         "schema": {}
       },
       {
+        "field": "category",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "公告類型；App 會顯示對應標籤",
+          "options": {
+            "choices": [
+              {
+                "text": "一般公告",
+                "value": "NOTICE"
+              },
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "維護",
+                "value": "MAINTENANCE"
+              },
+              {
+                "text": "版本更新",
+                "value": "UPDATE"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "NOTICE"
+        }
+      },
+      {
+        "field": "priority",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "大廳排序 0–100，數字越大越前面（緊急與置頂仍排在最前）"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "pinned",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "置頂：固定顯示在公告中心最上方（最多 5 則）"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "urgent",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "緊急：玩家開啟 App 時跳出提示，直到讀過為止。必須設定結束時間。"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "誰看得到",
+          "options": {
+            "choices": [
+              {
+                "text": "所有玩家（含訪客）",
+                "value": "ALL"
+              },
+              {
+                "text": "已綁定帳號的玩家",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "尚未綁定的訪客",
+                "value": "GUESTS"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "ALL"
+        }
+      },
+      {
+        "field": "platforms",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "select-multiple-checkbox",
+          "note": "只給某個平台看；都不勾＝所有平台",
+          "options": {
+            "choices": [
+              {
+                "text": "Android",
+                "value": "android"
+              },
+              {
+                "text": "iOS",
+                "value": "ios"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "min_app_version",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "最低 App 版本（例如 1.4.0）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "max_app_version",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "最高 App 版本（例如 1.3.9，提醒舊版更新用）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "action_screen",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "按鈕帶玩家到 App 內的頁面；和外部連結只能選一個",
+          "options": {
+            "choices": [
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "主題挑戰",
+                "value": "TOPICS"
+              },
+              {
+                "text": "對戰",
+                "value": "BATTLE"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "經典模式",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "信箱",
+                "value": "MAIL"
+              },
+              {
+                "text": "排行榜",
+                "value": "LEADERBOARD"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENTS"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "image",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "公告圖片（320–2048px 寬）。選一筆已核准的 ka_media；未核准不會發布。",
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
+        },
+        "schema": {
+          "foreign_key_table": "ka_media",
+          "foreign_key_column": "id"
+        }
+      },
+      {
+        "field": "audience_summary",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預覽：誰會看到這則公告（儲存時自動更新）"
+        },
+        "schema": {}
+      },
+      {
         "field": "status",
         "type": "string",
         "meta": {
@@ -2724,6 +2930,14 @@
               {
                 "text": "redeem_cancel（兌換碼取消，不能復原）",
                 "value": "redeem_cancel"
+              },
+              {
+                "text": "announcement_withdraw（立即撤回公告，所有版本都隱藏）",
+                "value": "announcement_withdraw"
+              },
+              {
+                "text": "announcement_restore（恢復已撤回的公告，需他人核准）",
+                "value": "announcement_restore"
               }
             ]
           },

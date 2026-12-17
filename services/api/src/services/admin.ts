@@ -16,6 +16,7 @@ import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './cred
 import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
 import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
+import { restoreAnnouncement, withdrawAnnouncement } from './announcements';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
@@ -107,6 +108,10 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   redeem_pause: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
   redeem_resume: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
   redeem_cancel: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
+  // announcements: hiding a published notice everywhere (even after a rollback) is a safe kill switch; showing it
+  // again needs a second person
+  announcement_withdraw: { roles: ['SUPPORT', 'CONTENT', 'OPS', 'OWNER'], approvals: () => 0 },
+  announcement_restore: { roles: ['CONTENT', 'OPS', 'OWNER'], approvals: () => 1 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -679,6 +684,12 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'redeem_cancel':
       result = await executeStatus(tx, redeemTarget(t), 'CANCELLED', now);
+      break;
+    case 'announcement_withdraw':
+      result = await withdrawAnnouncement(tx, t, r.reason, r.requested_by, now);
+      break;
+    case 'announcement_restore':
+      result = await restoreAnnouncement(tx, t, r.requested_by, now);
       break;
     case 'analytics_exclude':
     case 'analytics_include': {

@@ -7,13 +7,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
-import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
-import { api, errorText, fetchHomeRepresentation, serverClock } from '../../src/lib/api';
+import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
+import {
+  categoryLabel,
+  noticeDestination,
+  noticeLabel,
+  urgentNotice,
+  type Notice,
+} from '../../src/lib/announcements.logic';
 import type { ConditionalValue } from '../../src/lib/request-optimizer';
 import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
@@ -40,7 +47,9 @@ import {
 
 interface Home {
   cards: string[];
-  announcements: { announcement_id: string; title: string; body: string }[];
+  /** absent on servers older than announcements V2 */
+  releaseId?: string;
+  announcements: Notice[];
   maintenance: boolean;
 }
 
@@ -92,6 +101,8 @@ function HomeContent() {
   });
   const liveops = useLiveOps();
   const [lowSparks, setLowSparks] = useState(false);
+  // urgent notices closed in this app session; the server's read mark keeps them closed after that
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   useEffect(() => {
     if (me.data) setMe(me.data);
@@ -139,6 +150,17 @@ function HomeContent() {
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;
   const notice = home.data?.announcements[0];
+  const urgent = urgentNotice(notice, dismissed);
+  const urgentDestination = urgent ? noticeDestination(urgent) : null;
+  const closeUrgent = () => {
+    if (!urgent) return;
+    setDismissed((s) => new Set(s).add(urgent.announcement_id));
+    const releaseId = home.data?.releaseId;
+    if (releaseId)
+      void markAnnouncementRead(releaseId, urgent.announcement_id)
+        .then(() => queryClient.invalidateQueries({ queryKey: ['announcements'] }))
+        .catch(() => null); // still closed for this session; the next launch asks again
+  };
   const covers = [...(topics.data?.topics ?? [])]
     .sort((a, b) => b.tiers.reduce((n, t) => n + t.plays, 0) - a.tiers.reduce((n, t) => n + t.plays, 0))
     .slice(0, 6);
@@ -174,10 +196,13 @@ function HomeContent() {
         <View style={styles.body}>
           {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
 
-          <View
+          <Pressable
             style={styles.board}
             accessible
-            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? notice.title : boardGreeting(now)}`}
+            accessibilityRole={notice ? 'button' : undefined}
+            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? noticeLabel(notice) : boardGreeting(now)}`}
+            disabled={!notice}
+            onPress={() => router.push('/announcements')}
           >
             <View style={styles.signLight} />
             <View style={{ flex: 1, gap: 6 }}>
@@ -187,7 +212,7 @@ function HomeContent() {
               </Display>
             </View>
             <Mascot size={64} />
-          </View>
+          </Pressable>
 
           {m.isGuest && (
             <Banner
@@ -298,6 +323,24 @@ function HomeContent() {
 
         <Button label="公告中心" kind="quiet" onPress={() => router.push('/announcements')} />
       </ScrollView>
+      <Dialog
+        visible={!!urgent}
+        title={urgent ? `【${categoryLabel(urgent.category)}】${urgent.title}` : ''}
+        onClose={closeUrgent}
+      >
+        <Body>{urgent?.body ?? ''}</Body>
+        {urgentDestination && (
+          <Button
+            label={urgentDestination.label}
+            onPress={() => {
+              closeUrgent();
+              if (urgentDestination.kind === 'screen') router.push(urgentDestination.route as never);
+              else void Linking.openURL(urgentDestination.url);
+            }}
+          />
+        )}
+        <Button label="知道了" kind="secondary" onPress={closeUrgent} />
+      </Dialog>
       <LowSparksSheet
         visible={lowSparks}
         onClose={() => setLowSparks(false)}

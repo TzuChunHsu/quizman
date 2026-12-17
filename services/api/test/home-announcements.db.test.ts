@@ -84,7 +84,8 @@ it('pages the active release without duplicate ties, stale releases, or unpublis
   expect(first.headers.get('Vary')).toBe('Authorization');
   const firstData = await readPage(first);
   expect(firstData.items.map((r) => r.announcement_id)).toEqual(ids.slice(0, 2));
-  expect(firstData.items[0]).not.toHaveProperty('link_url');
+  // V2 (0049): the stream carries the link and in-app action for the detail view
+  expect(firstData.items[0]).toHaveProperty('link_url');
   const etag = first.headers.get('ETag')!;
   expect(etag).toBeTruthy();
   expect((await request('?limit=2', etag)).status).toBe(304);
