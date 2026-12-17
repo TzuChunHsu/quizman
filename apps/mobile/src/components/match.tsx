@@ -7,9 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate } from './cosmetics';
-import { cosmeticCdnRoot } from '../lib/cosmetics';
-import { cosmeticUrl, type EquipmentArt } from '../lib/cosmetics.logic';
+import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
 import { Mascot } from './campus';
@@ -379,12 +378,13 @@ function DuelSide({
 }) {
   const styles = useStyles();
   const name = player.connected ? player.nickname : `${player.nickname}・離線`;
-  const nameplate = outfit?.nameplate?.assetId;
+  const nameplate = outfit?.nameplate?.art;
   return (
     <View style={[styles.duelSide, !player.connected && { opacity: 0.58 }]}>
       <View style={[styles.metalFrame, !mine && styles.rivalFrame]}>
         <CosmeticAvatar
           size={29}
+          use="match"
           outfit={outfit}
           fallback={<Mascot size={29} mood={leading < 0 ? 'think' : 'happy'} />}
         />
@@ -400,8 +400,8 @@ function DuelSide({
         )}
         {sticker?.userId === player.userId && <StickerBubble sticker={sticker} />}
       </View>
-      {cosmeticUrl(cosmeticCdnRoot, 'nameplate', nameplate) ? (
-        <CosmeticNameplate compact assetId={nameplate} name={name} />
+      {hasNameplate(nameplate, outfit?.cdn) ? (
+        <CosmeticNameplate compact art={nameplate} cdn={outfit?.cdn} name={name} />
       ) : (
         <Text style={styles.duelName} numberOfLines={1}>
           {name}

@@ -32,6 +32,7 @@ describe('settings page (NEW-UI-04)', () => {
         'lowDataMode',
         'lowPowerMode',
         'muteEmotes',
+        'prefetchArt',
         'reduceMotion',
         'sfx',
       ].sort(),

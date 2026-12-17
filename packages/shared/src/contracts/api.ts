@@ -180,6 +180,8 @@ export const SettingsPatchZ = z.strictObject({
   statsVisibility: z.enum(['public', 'friends', 'private']).optional(),
   analyticsConsent: z.boolean().optional(),
   lowDataMode: z.boolean().optional(),
+  /** fetch cosmetic pictures ahead of time (ASSET-12); off means on-demand loads only */
+  prefetchArt: z.boolean().optional(),
 });
 export const NicknameReqZ = z.strictObject({
   nickname: z.string().min(1).max(64),

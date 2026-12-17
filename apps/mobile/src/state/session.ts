@@ -18,6 +18,7 @@ export interface Settings {
   statsVisibility?: 'public' | 'friends' | 'private';
   analyticsConsent?: boolean;
   lowDataMode?: boolean;
+  prefetchArt?: boolean;
 }
 
 interface SessionState {

@@ -358,7 +358,7 @@ export function StudentId({
           </Pressable>
         ) : null}
       </View>
-      <CosmeticNameplate name={name} assetId={outfit?.nameplate?.assetId} title={outfit?.title?.name} />
+      <CosmeticNameplate name={name} art={outfit?.nameplate?.art} cdn={outfit?.cdn} title={outfit?.title?.name} />
       <View style={styles.sidXp}>
         <Text style={styles.sidXpText}>{xpLabel}</Text>
         <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />

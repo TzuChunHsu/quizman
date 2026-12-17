@@ -9,7 +9,8 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { CosmeticAvatar, CosmeticImage, CosmeticNameplate } from '../src/components/cosmetics';
+import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../src/components/cosmetics';
+import { useItemArt } from '../src/lib/cosmetics';
 import { Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
@@ -56,16 +57,23 @@ export default function WardrobeScreen() {
   const current = slot ?? w?.slots[0] ?? 'avatar';
 
   const look = useMemo(() => (w ? tryOnOutfit(w.equipped, trying) : {}), [w, trying]);
+  // a nameplate being tried on needs its slices, which only the item's own art carries
+  const triedPlate = w && look.nameplate && look.nameplate !== w.equipped.nameplate ? look.nameplate : null;
+  const plateArt = useItemArt(triedPlate);
   const art: EquipmentArt = useMemo(() => {
-    const out: EquipmentArt = {};
+    const out: EquipmentArt = { cdn: w?.cdn ?? plateArt.data?.cdn };
     if (!w) return out;
     for (const [s, id] of Object.entries(look)) {
       const item = id ? w.items.find((i) => i.itemId === id) : undefined;
-      if (item && (s === 'avatar' || s === 'frame' || s === 'nameplate' || s === 'title' || s === 'home_theme'))
-        out[s] = { assetId: item.assetId, name: item.name };
+      if (item && (s === 'avatar' || s === 'frame' || s === 'nameplate' || s === 'title' || s === 'home_theme')) {
+        // worn: its equipped pictures; tried on: the tapped item's art, else its list pictures
+        const worn = w.equipped[s] === id ? w.equippedArt?.[s] : undefined;
+        const tried = s === 'nameplate' && id === triedPlate ? (plateArt.data?.art ?? undefined) : undefined;
+        out[s] = { itemId: item.itemId, assetId: item.assetId, name: item.name, art: worn ?? tried ?? item.art };
+      }
     }
     return out;
-  }, [look, w]);
+  }, [look, w, triedPlate, plateArt.data]);
   const changes = w ? outfitChanges(w, trying) : {};
   const toBuy = w ? unownedTried(w, trying) : [];
   const dirty = Object.keys(trying).length > 0;
@@ -191,8 +199,8 @@ export default function WardrobeScreen() {
       <Card style={styles.stage}>
         <CosmeticAvatar size={120} outfit={art} fallback={<Icon name="idcard" size={54} color={palette.navy} />} />
         <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
-          <CosmeticNameplate assetId={art.nameplate?.assetId} name={me?.nickname ?? '玩家'} title={titleName} />
-          {!art.nameplate ? <Text style={styles.name}>{me?.nickname}</Text> : null}
+          <CosmeticNameplate art={art.nameplate?.art} cdn={art.cdn} name={me?.nickname ?? '玩家'} title={titleName} />
+          {!hasNameplate(art.nameplate?.art, art.cdn) ? <Text style={styles.name}>{me?.nickname}</Text> : null}
           {titleName ? <Tag text={titleName} tone="gold" /> : null}
         </View>
         {dirty ? (
@@ -235,6 +243,7 @@ export default function WardrobeScreen() {
               item={i}
               selected={look[current] === i.itemId}
               equipped={w.equipped[current] === i.itemId}
+              cdn={w.cdn}
               onPress={() => setTrying((t) => ({ ...t, [current]: i.itemId }))}
             />
           ))}
@@ -318,11 +327,13 @@ function ItemTile({
   item,
   selected,
   equipped,
+  cdn,
   onPress,
 }: {
   item: WardrobeItem;
   selected: boolean;
   equipped: boolean;
+  cdn?: string;
   onPress: () => void;
 }) {
   const styles = useStyles();
@@ -337,7 +348,7 @@ function ItemTile({
     >
       <View style={styles.art}>
         <Icon name="star" size={24} color={palette.navy} />
-        {isArtType(item.type) && <CosmeticImage type={item.type} assetId={item.assetId} />}
+        {isArtType(item.type) && <CosmeticImage type={item.type} assetId={item.assetId} art={item.art} cdn={cdn} />}
       </View>
       <Text style={styles.tileName} numberOfLines={2}>
         {item.name}
