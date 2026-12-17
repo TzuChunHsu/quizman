@@ -29,3 +29,15 @@ Use normalized ASCII code identifiers and server-keyed HMAC; never include raw i
 idempotency request data, audit, telemetry or ordinary exports. Keep redemption evidence independent of
 generic request-cache expiry. Additional store activation requires a verified platform/region/reward matrix
 and separate approval, regardless of isolated test results.
+
+## Implementation record (2026-12-17)
+
+Implemented on PR #52 under the Owner's takeover instruction of 2026-12-17 ("Option A"): migration `0048`, the
+player and CMS routes, the admin actions, the Directus collection and the Android-only app screen. Details and the
+remaining activation gate are in [REDEMPTION.md](../REDEMPTION.md).
+
+- iOS is denied on the server (Guideline 3.1.1 does not clearly allow free in-game currency by custom code).
+- Android is allowed for free 柯基幣 and 靈感 only (Google Play Payments policy covers purchased items).
+- The platform gate reads a client header. Per this ADR that is not sufficient authority by itself, so activation
+  waits for the Owner's decision on platform authority (REDEMPTION.md, Activation gate item 3).
+- No new dependency or paid service was added.

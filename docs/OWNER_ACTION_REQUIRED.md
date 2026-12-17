@@ -10,8 +10,8 @@ The V5 foundations are on GitHub `main`; draft PR #52 contains additional V5 and
 
 - Check the hosted migration ledger and compare it with the checked-in migration bundle. Do not assume staging and production are at the same revision.
 - Verify paired backups and an isolated restore before applying the approved migrations in staging. Follow [Disaster Recovery](DISASTER_RECOVERY.md) and [Production Promotion](PRODUCTION_PROMOTION.md).
-- From a verified Game floor of 0040, the ordered bundle applies 0041 (participant-only seven-day Category Survival history), 0042 (empty optional ordinal catalog), 0043 (unused exposure timestamp index removal with a lock timeout), 0044 (private realtime deletion outbox), then 0046 (only the API can clear equipment; no inventory or ledger deletion) and 0047 (private announcement read receipts). Keep 0045 out: the prepared receipt copy is synthetic-only. Validate the Game API and workers against the upgraded target before authorizing any feature rollout.
-- Verify the CMS project separately. Confirm canonical collections and fields, then confirm the CMS access ledger through 0004 before turning on publication or sync. Game migrations do not fix CMS schema drift.
+- From a verified Game floor of 0040, the ordered bundle applies 0041 (participant-only seven-day Category Survival history), 0042 (empty optional ordinal catalog), 0043 (unused exposure timestamp index removal with a lock timeout), 0044 (private realtime deletion outbox), then 0046 (only the API can clear equipment; no inventory or ledger deletion), 0047 (private announcement read receipts) and 0048 (custom redemption tables; additive, unused while `flags.customRedeem` is off). Keep 0045 out: the prepared receipt copy is synthetic-only. Validate the Game API and workers against the upgraded target before authorizing any feature rollout.
+- Verify the CMS project separately. Confirm canonical collections and fields, then confirm the CMS access ledger through 0005 before turning on publication or sync. Game migrations do not fix CMS schema drift.
 
 ## 3. Private R2 Category Bank & Worker Secrets
 
@@ -27,6 +27,14 @@ The V5 foundations are on GitHub `main`; draft PR #52 contains additional V5 and
 
 Keep all ten V5 flags `false` during initial deployment. Only after separate authorization, exercise approved flags one domain at a time in staging while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage. Do not activate deferred flags or receipt deletion. [Isolated acceptance](V5_IMPLEMENTATION_TRACKER.md#isolated-flag-acceptance) describes what each flag actually tests.
 
-## 6. Separate Merge from Production Deployment
+## 6. Custom Redemption Codes (keep off until authorized)
+
+Redemption is implemented and off. Before any activation: authorize migration 0048 on the hosted database, set a new
+`REDEMPTION_HMAC_KEYS` Workers secret (`openssl rand -hex 32` per key version; never reuse another secret), decide
+whether a client-asserted platform is acceptable or a server-verifiable signal is required first, confirm the region,
+and separately authorize a release with `flags.customRedeem: true`. On a CMS that already exists, add the four
+`redeem_*` choices to `ops_admin_requests.action` once. Full list: [Redemption](REDEMPTION.md#activation-gate-owner-action-required).
+
+## 7. Separate Merge from Production Deployment
 
 GitHub CI has no production credentials or deploy job. Cloudflare Workers Builds is a separate trigger and its dashboard settings must be verified independently. With the four code-defined main environments at `closed-test`, Workers Builds can run `wrangler deploy --env main` on a push to its configured production branch. Merging the draft is not safe as an independent action while that auto-deployment is enabled. Before a merge-only authorization, the owner must verify an approved no-auto-deploy arrangement for every target. Do not change release stage merely to suppress a deployment: it affects runtime and store policy. After an independently authorized merge, verify the new main SHA and GitHub CI; deploy that exact revision only after the separate database, rollback and deployment approvals.

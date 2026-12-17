@@ -4,6 +4,7 @@
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
+import { draftFromRow, mountRedemption, REDEEM_COLLECTION, refusalText, splitPayload } from './redemption.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
@@ -17,6 +18,7 @@ import {
   releasePhrase,
   releasePreview,
 } from './owner.js';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
@@ -102,16 +104,12 @@ async function reportCsv(env, path, label) {
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
 
-  init('routes.custom.before', ({ app }) =>
-    mountCandidateModeration(app, {
-      env,
-      // One system-context read of the authenticated actor's link; never pass through a client-supplied actor ID.
-      readStaff: async (user) =>
-        (await svc('directus_users')).readOne(user, {
-          fields: ['status', 'ka_staff_id'],
-        }),
-    }),
-  );
+  // One system-context read of the authenticated actor's link; never pass through a client-supplied actor ID.
+  const readStaff = async (user) => (await svc('directus_users')).readOne(user, { fields: ['status', 'ka_staff_id'] });
+  init('routes.custom.before', ({ app }) => {
+    mountCandidateModeration(app, { env, readStaff });
+    mountRedemption(app, { env, readStaff });
+  });
 
   // ---------------------------------------------------------------- table setup on start
   // Adds missing collections, fields, relations and dashboards from schema/*.json (uploaded beside this hook, or
@@ -611,6 +609,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { emitEvents: false },
     );
     if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
+    if (String(req.action).startsWith('redeem_')) await syncRedeem(req.target_id);
   }
 
   // A clawback, and a large reward payout, need the requester's authenticator code when proposed. The code is checked
@@ -749,6 +748,53 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   schedule('*/5 * * * *', async () => {
     const live = await readAll('ka_mail_campaigns', { api_status: { _eq: 'PUBLISHED' } }).catch(() => []);
     for (const m of live.slice(0, 50)) await syncMail(m.id).catch(() => null);
+  });
+
+  // ---------------------------------------------------------------- custom redemption campaigns (src/redemption.js)
+  // Saving sends the draft to the API before Directus writes the row; a refused draft is not saved. The typed public
+  // code is removed from the payload here, so it never reaches the table, revisions or activity.
+  async function redeemSave(payload, keys, accountability) {
+    const { clean, publicCode } = splitPayload(payload);
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) throw new Error('這個 CMS 帳號沒有連結 staff id，不能編輯兌換碼活動。');
+    const campaigns = await svc(REDEEM_COLLECTION);
+    // a new row gets its id here so the API draft and the CMS row share it
+    if (!keys.length && !clean.id) clean.id = randomUUID();
+    for (const id of keys.length ? keys : [clean.id]) {
+      const current = keys.length ? await campaigns.readOne(id) : {};
+      const r = await signedFetch(
+        env,
+        'POST',
+        '/internal/redeem/drafts',
+        draftFromRow({ ...current, ...clean, id }, staffId, publicCode),
+      );
+      if (!r.ok) throw new Error(refusalText(r.error));
+    }
+    // api_* fields are written by the actions below in system context; editors cannot set them
+    return clean;
+  }
+  filter(`${REDEEM_COLLECTION}.items.create`, (payload, meta, { accountability }) =>
+    redeemSave(payload, [], accountability),
+  );
+  filter(`${REDEEM_COLLECTION}.items.update`, (payload, meta, { accountability }) =>
+    redeemSave(payload, meta?.keys ?? [], accountability),
+  );
+  action(`${REDEEM_COLLECTION}.items.create`, ({ key }) => syncRedeem(key).catch(() => null));
+  action(`${REDEEM_COLLECTION}.items.update`, async ({ keys }) => {
+    for (const id of keys ?? []) await syncRedeem(id).catch(() => null);
+  });
+
+  async function syncRedeem(id) {
+    const r = await signedFetch(env, 'GET', `/internal/redeem/campaigns/${id}`);
+    if (!r.ok) return;
+    const { status, revision, ...stats } = r.data;
+    await (await svc(REDEEM_COLLECTION))
+      .updateOne(id, { api_status: status, api_revision: revision, api_stats: stats }, { emitEvents: false })
+      .catch(() => null);
+  }
+  schedule('*/5 * * * *', async () => {
+    const live = await readAll(REDEEM_COLLECTION, { api_status: { _in: ['ACTIVE', 'PAUSED'] } }).catch(() => []);
+    for (const m of live.slice(0, 50)) await syncRedeem(m.id).catch(() => null);
   });
 
   // ---------------------------------------------------------------- media pipeline (NEW-TOPIC-02, src/media.js)

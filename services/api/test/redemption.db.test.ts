@@ -245,6 +245,22 @@ describe('CMS drafts, code batches and activation', () => {
     const [audit] = await h.admin<{ detail: Record<string, unknown> }[]>`
       SELECT detail FROM ops.audit_log WHERE action = 'redeem:codes_generated' AND target = ${campaignId}`;
     expect(audit!.detail).toMatchObject({ count: 25 });
+
+    // a batch whose download was lost is listed by id (never by code) and can be disabled before activation
+    const listed = (await stats(campaignId)) as { batches: { batchId: string; codes: number; disabled: number }[] };
+    expect(listed.batches).toEqual([
+      expect.objectContaining({ batchId: g.body.data.batchId, codes: 25, used: 0, disabled: 0 }),
+    ]);
+    expect(JSON.stringify(listed)).not.toContain(codes[0]);
+    const off = await signedCall(
+      h,
+      'POST',
+      `/internal/redeem/campaigns/${campaignId}/batches/${g.body.data.batchId}/disable`,
+      { requestedBy: ops1 },
+      SECRETS.publishSigning,
+    );
+    expect(off.body.data).toMatchObject({ disabled: 25 });
+    expect(((await stats(campaignId)) as typeof listed).batches[0]).toMatchObject({ disabled: 25 });
   });
 });
 

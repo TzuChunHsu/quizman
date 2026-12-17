@@ -1696,6 +1696,249 @@
     ]
   },
   {
+    "collection": "ka_redeem_campaigns",
+    "meta": {
+      "note": "兌換碼活動（草稿存這裡；啟用、暫停、恢復、取消要在 ops_admin_requests 申請 redeem_activate / redeem_pause / redeem_resume / redeem_cancel 並經審核）。兌換碼本身不會存在 CMS。",
+      "singleton": false,
+      "icon": "redeem",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_redeem_campaigns"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "code_type",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "建立後不能改",
+          "options": {
+            "choices": [
+              {
+                "text": "公開兌換碼（一組碼多人用，可限總數）",
+                "value": "PUBLIC"
+              },
+              {
+                "text": "一次性兌換碼（批次產生，每組只能用一次）",
+                "value": "GENERATED"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "purpose",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "新玩家",
+                "value": "NEW_PLAYER"
+              },
+              {
+                "text": "社群",
+                "value": "COMMUNITY"
+              },
+              {
+                "text": "合作夥伴",
+                "value": "PARTNER"
+              },
+              {
+                "text": "補償",
+                "value": "COMPENSATION"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "1–40 字，玩家兌換成功時會看到"
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "note": "內部說明，最多 500 字，玩家看不到"
+        },
+        "schema": {}
+      },
+      {
+        "field": "public_code",
+        "type": "alias",
+        "meta": {
+          "required": false,
+          "special": ["no-data"],
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "公開兌換碼才填：8–32 個英文和數字。只在存檔時送到伺服器，CMS 不保存；留空＝沿用已存的碼"
+        },
+        "schema": null
+      },
+      {
+        "field": "coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "柯基幣，每次兌換 0–5000"
+        },
+        "schema": {}
+      },
+      {
+        "field": "credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "靈感，每次兌換 0–20；超過上限會進待領取"
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝啟用後立刻開始"
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝不會自動結束"
+        },
+        "schema": {}
+      },
+      {
+        "field": "total_limit",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "總兌換次數上限（公開碼）；留空＝只受預算限制"
+        },
+        "schema": {}
+      },
+      {
+        "field": "per_player_limit",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每位玩家最多兌換次數 1–10；一次性兌換碼固定 1"
+        },
+        "schema": {}
+      },
+      {
+        "field": "new_player_max_age_days",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "新玩家活動必填：帳號建立幾天內可以兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "min_account_age_hours",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "帳號至少要建立幾小時才能兌換（防小號）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "這個活動最多發出的柯基幣；用完就停止兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "這個活動最多發出的靈感；用完就停止兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "DRAFT／ACTIVE／PAUSED／CANCELLED（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_revision",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "送審時 API 讀這個版本；送審後再改草稿會讓啟用失敗（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_stats",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "已兌換次數、玩家數、剩餘預算、各批次（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ka_releases",
     "meta": {
       "note": "發布單：草稿→審核→核准（簽章送 API）→已發布/失敗",
@@ -2465,6 +2708,22 @@
               {
                 "text": "grant_clawback（錯誤獎勵回收）",
                 "value": "grant_clawback"
+              },
+              {
+                "text": "redeem_activate（兌換碼活動啟用，需他人核准）",
+                "value": "redeem_activate"
+              },
+              {
+                "text": "redeem_pause（兌換碼緊急暫停）",
+                "value": "redeem_pause"
+              },
+              {
+                "text": "redeem_resume（兌換碼恢復）",
+                "value": "redeem_resume"
+              },
+              {
+                "text": "redeem_cancel（兌換碼取消，不能復原）",
+                "value": "redeem_cancel"
               }
             ]
           },

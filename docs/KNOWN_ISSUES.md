@@ -67,7 +67,7 @@ not listed, or listed but read. Editing these keys in Directus changes nothing u
 | KI-CFG-08 | `pool.mediaWeights.*`                 | Selection does not weight prompt media types.                                                                                                                           |
 | KI-CFG-09 | `text.defaultProfile`                 | **Closed 2026-12-11.** A text variant without a profile is judged and stored with the release ruleset's default; the ruleset must list it in `allowedProfiles`.         |
 | KI-CFG-10 | `text.hints.*` (first-character hint) | Only the category label and length hint exist.                                                                                                                          |
-| KI-CFG-11 | `flags.customRedeem`                  | **Must stay unread** (invariant 8: no custom-code route).                                                                                                               |
+| KI-CFG-11 | `flags.customRedeem`                  | **Closed 2026-12-17.** Read by the redeem route and the app; stays `false` until activation is authorized (REDEMPTION.md).                                              |
 | KI-CFG-12 | `presentation.soundAssetIds`          | Connected to the mobile allowlist. Device verification pending.                                                                                                         |
 | KI-CFG-13 | `flags.categorySurvival`              | **Closed 2026-12-12.** Rooms, the API and the room DO read the flag; it stays off until a bank is reviewed and the app screens ship (KI-CS-01..03).                     |
 

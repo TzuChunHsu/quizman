@@ -533,6 +533,19 @@ test('GameOps: normal config groups only, mail drafts, admin requests and decisi
   yes('GameOps', 'read', 'ops_purchases');
   no('GameOps', 'create', 'ka_release_approvals', { payload: { release: 'r' } });
   no('GameOps', 'update', 'ka_questions', { item: Q('draft'), payload: { explanation: 'x' } });
+  // redemption campaigns: drafts only, no api_* fields, never deleted; activation is an admin request
+  yes('GameOps', 'create', 'ka_redeem_campaigns', { payload: { code_type: 'PUBLIC', title: 't', public_code: 'X' } });
+  yes('GameOps', 'update', 'ka_redeem_campaigns', { item: { api_status: 'DRAFT' }, payload: { coins: 10 } });
+  no('GameOps', 'update', 'ka_redeem_campaigns', { item: { api_status: 'ACTIVE' }, payload: { coins: 10 } });
+  no('GameOps', 'update', 'ka_redeem_campaigns', { item: { api_status: 'DRAFT' }, payload: { api_status: 'ACTIVE' } });
+  no('GameOps', 'update', 'ka_redeem_campaigns', {
+    item: { api_status: 'DRAFT' },
+    payload: { code_type: 'GENERATED' },
+  });
+  no('GameOps', 'delete', 'ka_redeem_campaigns', { item: { api_status: 'DRAFT' } });
+  yes('GameOps', 'create', 'ops_admin_requests', {
+    payload: { action: 'redeem_activate', target_id: 'c', reason: 'x' },
+  });
 });
 
 test('Support: players and reports read-only, small requests and mail drafts only', () => {
@@ -545,12 +558,24 @@ test('Support: players and reports read-only, small requests and mail drafts onl
     'coin_compensation',
     'mail_publish',
     'mail_cancel',
+    'redeem_pause',
+    'redeem_cancel',
   ])
     yes('Support', 'create', 'ops_admin_requests', { payload: { action, target_id: 't', params: {}, reason: 'x' } });
-  for (const action of ['ban', 'unban', 'set_flag', 'disable_topic_tier', 'analytics_exclude'])
+  for (const action of [
+    'ban',
+    'unban',
+    'set_flag',
+    'disable_topic_tier',
+    'analytics_exclude',
+    'redeem_activate',
+    'redeem_resume',
+  ])
     no('Support', 'create', 'ops_admin_requests', { payload: { action, target_id: 't', params: {}, reason: 'x' } });
   no('Support', 'create', 'ops_admin_decisions', { payload: { api_request_id: 'r', decision: 'APPROVE' } });
   yes('Support', 'create', 'ka_mail_campaigns', { payload: { title: 't' } });
+  yes('Support', 'read', 'ka_redeem_campaigns');
+  no('Support', 'create', 'ka_redeem_campaigns', { payload: { title: 't' } });
   no('Support', 'read', 'ops_purchases');
   no('Support', 'read', 'ana_topic_stats');
   no('Support', 'update', 'ka_config', { item: { group: 'ui' }, payload: { overrides: {} } });
@@ -747,4 +772,31 @@ test('access 0004 adds only the two Live Ops read permissions to a CMS at 0003',
   apply(state, next.ops);
   assert.deepEqual(state.permissions.slice(0, before.length), before);
   assert.deepEqual(plan(state, { migrations: throughLiveOps }).ops, []);
+});
+
+test('access 0005 adds only the redemption campaign permissions and two Support request actions to a CMS at 0004', () => {
+  const prior = migrations.filter((migration) => migration.version <= '0004');
+  const throughRedeem = migrations.filter((migration) => migration.version <= '0005');
+  const state = freshDirectus();
+  apply(state, plan(state, { migrations: prior }).ops);
+  const next = plan(state, { migrations: throughRedeem });
+  assert.deepEqual(next.report.versions, ['0005']);
+  assert.deepEqual(
+    next.ops
+      .filter((op) => op.op !== 'recordVersion')
+      .map((op) => [op.op, op.policy, op.key])
+      .sort(),
+    [
+      ['createPermission', 'QuizMan Owner', 'ka_redeem_campaigns|create'],
+      ['createPermission', 'QuizMan Owner', 'ka_redeem_campaigns|read'],
+      ['createPermission', 'QuizMan Owner', 'ka_redeem_campaigns|update'],
+      ['createPermission', 'QuizMan 客服', 'ka_redeem_campaigns|read'],
+      ['createPermission', 'QuizMan 遊戲營運', 'ka_redeem_campaigns|create'],
+      ['createPermission', 'QuizMan 遊戲營運', 'ka_redeem_campaigns|read'],
+      ['createPermission', 'QuizMan 遊戲營運', 'ka_redeem_campaigns|update'],
+      ['updatePermission', 'QuizMan 客服', 'ops_admin_requests|create'],
+    ].sort(),
+  );
+  apply(state, next.ops);
+  assert.deepEqual(plan(state, { migrations: throughRedeem }).ops, []);
 });

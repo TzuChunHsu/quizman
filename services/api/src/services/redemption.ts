@@ -488,6 +488,14 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
   const [batches] = await sql<{ disabled: number }[]>`
     SELECT count(*) FILTER (WHERE disabled_at IS NOT NULL)::int AS disabled FROM economy.redeem_codes
     WHERE campaign_id = ${campaignId}::uuid`;
+  // per batch, newest first: a batch whose CSV download was lost shows here and can be disabled by its id
+  const batchRows = await sql<
+    { batch_id: string; created_at: Date; codes: number; used: number; disabled: number; single_use: boolean }[]
+  >`
+    SELECT batch_id, min(created_at) AS created_at, count(*)::int AS codes, sum(used_count)::int AS used,
+           count(*) FILTER (WHERE disabled_at IS NOT NULL)::int AS disabled, bool_and(single_use) AS single_use
+    FROM economy.redeem_codes WHERE campaign_id = ${campaignId}::uuid
+    GROUP BY batch_id ORDER BY min(created_at) DESC LIMIT 100`;
   const [locked] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM ops.rate_limits
     WHERE bucket = 'redeem.fail' AND hits >= ${REDEEM_LOCKOUT.failures} AND window_start > ${new Date(now - 86_400_000)}`;
@@ -507,5 +515,14 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
     creditsIssued: Number(c.credits_issued),
     creditsLeft: Number(c.budget_credits) - Number(c.credits_issued),
     lockedPlayers24h: locked!.n,
+    batches: batchRows
+      .filter((b) => b.single_use)
+      .map((b) => ({
+        batchId: b.batch_id,
+        createdAt: b.created_at.toISOString(),
+        codes: b.codes,
+        used: b.used,
+        disabled: b.disabled,
+      })),
   };
 }

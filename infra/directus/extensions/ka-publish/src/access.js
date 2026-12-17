@@ -291,6 +291,16 @@ export function permissionProblems(policyName, perm) {
   }
   if (p.collection === 'ka_mail_campaigns' && p.action === 'delete')
     add('mail', 'mail campaigns are never deleted (withdraw with mail_cancel)');
+  // redemption campaigns follow the mail rule: drafts only, api_* stamped by the hook, never deleted
+  if (p.collection === 'ka_redeem_campaigns' && p.action === 'update') {
+    if (!within(allowedValues(p.permissions, ['api_status']), ['DRAFT', 'ERROR']) && !mailFilterOk(p.permissions))
+      add('redeem', 'ka_redeem_campaigns update must be limited to drafts (api_status empty, DRAFT or ERROR)');
+    if (fieldsTouch(p.fields, MAIL_STAMPED)) add('redeem', 'ka_redeem_campaigns update may not reach the api_* fields');
+  }
+  if (p.collection === 'ka_redeem_campaigns' && p.action === 'create' && fieldsTouch(p.fields, MAIL_STAMPED))
+    add('redeem', 'ka_redeem_campaigns create may not set the api_* fields');
+  if (p.collection === 'ka_redeem_campaigns' && p.action === 'delete')
+    add('redeem', 'redemption campaigns are never deleted (end them with redeem_cancel)');
   if (p.collection === 'ka_config' && p.action === 'delete') add('config', 'ka_config rows are never deleted');
   if (p.collection === 'ka_config' && (p.action === 'update' || p.action === 'create') && policyName !== OWNER_POLICY) {
     const missing = (f) => HIGH_RISK_GROUPS.filter((g) => !excludedValues(f, ['group']).has(g));
