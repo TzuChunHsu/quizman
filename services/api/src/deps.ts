@@ -3,6 +3,7 @@ import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
+import type { AppleVerifier } from './services/apple/verifier';
 import type { MediaSigner } from './services/content';
 
 export type RealtimeAccountRevocation = {
@@ -86,5 +87,10 @@ export interface Deps {
   categoryBanks?: CategoryBankSource;
   /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
   redemptionKeys?: RedemptionKeys | null;
+  /**
+   * Apple signed-transaction verifier for the native purchase path (ADR 0031). Not wired in any deployed environment
+   * yet (IAP-04 adds the bundle id and App Apple ID); absent: /v1/iap/transactions answers FEATURE_UNAVAILABLE.
+   */
+  appleVerifier?: AppleVerifier | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }
