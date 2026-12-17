@@ -9,8 +9,9 @@ follow the Owner's specification v2 (2026-12-17), so code comments that cite a s
 
 - Everything is behind `flags.cosmeticAssets` (default **off**). With the flag off, players see exactly what they saw
   before: bundled art and icon or text fallbacks.
-- Code, CMS schema and tests are done for ASSET-01 to ASSET-16. ASSET-17 (removing `art/output/` from `main`) waits for
-  the Owner (§17).
+- Code, CMS schema and tests are done for ASSET-01 to ASSET-16. The Owner accepted ADR 0029, signed off §10.3 and §10.4
+  and approved ASSET-17 on 2026-12-17. ASSET-17 is partly done: the audio masters are gone; removing `art/output/`
+  still waits for the art import and the restore drill (§17).
 - Nothing outside the repository has been created or changed: no R2 bucket, DNS record, Cache Rule, secret or hosted
   migration. Those are the Owner steps in §12.
 
@@ -108,7 +109,7 @@ Cloudflare secret, set `CF_ZONE_ID` and enabled the main `COSMETIC_BUCKET` bindi
 and the test bucket were not confirmed, and this session could not reach `quizman-cdn.codegi.org` to check. Every other
 step below is still open. Steps in order:
 
-1. Accept ADR 0029 and sign off §10.3 and §10.4.
+1. Accept ADR 0029 and sign off §10.3 and §10.4. Done by the Owner on 2026-12-17.
 2. Cloudflare dashboard, without touching zone-wide settings or any Songla record:
    - create the R2 bucket `quizman-cosmetics` (and `quizman-cosmetics-test` for the drill);
    - connect the custom domain `quizman-cdn.codegi.org` to it and keep the r2.dev URL disabled;
@@ -158,10 +159,26 @@ The local daily backup has a `cosmetics` target that mirrors every published der
 sha256-verified and incremental, and `restore-cosmetics` reproduces them in a test bucket. Details and evidence:
 [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md#cosmetic-art-backup-and-restore-drill-asset-16).
 
-## 17. Repository cleanup (ASSET-17, not started)
+## 17. Repository cleanup (ASSET-17, approved 2026-12-17, partly done)
 
-Waits for the Owner: import the 196 items (§15), approve them, pass the §16 drill, then remove `art/output/**`,
-`art/manifest.json` and `tools/audio/out/*.wav` from `main` without rewriting history, and move the tests to fixtures.
+Done:
+
+- `tools/audio/out/*.wav` (47 files, 6.8 MB) removed from `main` without rewriting history and ignored from now on. A
+  fresh `python3 tools/audio/synth.py` run reproduced all 47 masters byte for byte against the removed files, and
+  `--check` matched all 47 cues in the app manifest.
+- The app icon master already lives in `art/brand/quizman-icon-source.jpg`.
+
+Still blocked, in this order:
+
+1. Import the 196 items (§15) into the hosted CMS and approve them. This needs migration 0056 on the hosted game
+   database, the Directus licence check and the 22 raster masters.
+2. Pass the §16 restore drill. It needs the `quizman-cosmetics-test` bucket, which does not exist yet.
+3. Then remove `art/output/**` and `art/manifest.json`. `art/manifest.json` is also read by the question bank tools
+   (`tools/question-bank`: category art ids, AI draft checks), the registry size test, the mobile bundled-asset
+   manifest and the import tool, so those move to a small fixture or to the CMS in the same change.
+
+Removing `art/output/` before steps 1 and 2 would leave the import with only git history as its source, which is what
+the drill is meant to prevent, so it is not done yet.
 
 ## 18. Deviations from the specification
 

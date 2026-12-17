@@ -277,32 +277,32 @@ The Owner asked on 2026-12-17 for ASSET-01 to ASSET-17 to be implemented. Everyt
 numbers were taken, so the migration is `0056_cosmetic_asset_versions.sql` and the access file is
 `0011_cosmetic_assets.json`. Its `KI-SHOP-03` was taken too and is recorded as KI-SHOP-04.
 
-| ID        | Group | Task                                                                                  | Owner sign-off        |
-| --------- | ----- | ------------------------------------------------------------------------------------- | --------------------- |
-| ASSET-01  | A     | ADR 0029, this table, KI-SHOP-04; type registry in `@ka/shared`; CMS and app copies   | ADR acceptance        |
-| ASSET-02  | A     | Config keys and flag; `wrangler.toml` binding block; Owner setup doc                  | —                     |
-| ASSET-03  | B     | `storeMedia` purpose `cosmetic` → `COSMETIC_BUCKET`, cache metadata, registry checks  | —                     |
-| ASSET-04  | B     | Migration 0056, schema probe, upgrade-path test                                       | Apply to hosted       |
-| ASSET-05  | C     | Manifest schema, release validation and publish                                       | —                     |
-| ASSET-06  | D     | Directus collection, access 0011, versioning, immutability, size report               | —                     |
-| ASSET-07  | D     | Rendering job queue (lease, heartbeat, retries, concurrency 1)                        | —                     |
-| ASSET-08  | D     | `ka_shop_items.asset_version`, manifest emission, retired items stay with owners      | **Yes (§10.3)**       |
-| ASSET-09  | E     | API payloads, `/v1/shop/items/:itemId/art`, ETag coverage, revocation filter          | —                     |
-| ASSET-10  | E     | Usage aggregate `/internal/analytics/cosmetics` and `ana_cosmetic_usage`              | —                     |
-| ASSET-11  | F     | Release preview: new assets, art swaps on owned items (high-risk), unsupported types  | **Yes (§10.4)**       |
-| ASSET-12  | G     | App: server art, host allowlist, render parameters, download policy, bundled defaults | —                     |
-| ASSET-13  | H     | Revocation: actions, archive copy, shared-hash rule, purge                            | —                     |
-| ASSET-14  | H     | Bulk import tool through the Directus API (dry run, idempotent, drafts only)          | —                     |
-| ASSET-15  | I     | Checklist (COSMETIC_TYPE_ENABLEMENT.md); first type `title` drawn by the app          | per type              |
-| ASSET-15a | I     | Enable `emote_pack` per the checklist (follow-up, not started)                        | per type              |
-| ASSET-15b | I     | Enable `profile_background` per the checklist (follow-up, not started)                | per type              |
-| ASSET-15c | I     | Enable `battle_background` per the checklist (follow-up, not started)                 | per type              |
-| ASSET-15d | I     | Enable `vs_banner` per the checklist (follow-up, not started)                         | per type              |
-| ASSET-15e | I     | Enable `answer_effect` per the checklist (follow-up, not started)                     | per type              |
-| ASSET-15f | I     | Enable `victory_animation` per the checklist (follow-up, not started)                 | per type              |
-| ASSET-15g | I     | Enable `bundle` per the checklist (follow-up, not started)                            | per type              |
-| ASSET-16  | J     | `cosmetics` backup target and `restore-cosmetics` (R2 drill not run: no bucket yet)   | Drill evidence        |
-| ASSET-17  | J     | Remove `art/output/` from `main` (no history rewrite)                                 | **Yes** (not started) |
+| ID        | Group | Task                                                                                  | Owner sign-off      |
+| --------- | ----- | ------------------------------------------------------------------------------------- | ------------------- |
+| ASSET-01  | A     | ADR 0029, this table, KI-SHOP-04; type registry in `@ka/shared`; CMS and app copies   | ADR acceptance      |
+| ASSET-02  | A     | Config keys and flag; `wrangler.toml` binding block; Owner setup doc                  | —                   |
+| ASSET-03  | B     | `storeMedia` purpose `cosmetic` → `COSMETIC_BUCKET`, cache metadata, registry checks  | —                   |
+| ASSET-04  | B     | Migration 0056, schema probe, upgrade-path test                                       | Apply to hosted     |
+| ASSET-05  | C     | Manifest schema, release validation and publish                                       | —                   |
+| ASSET-06  | D     | Directus collection, access 0011, versioning, immutability, size report               | —                   |
+| ASSET-07  | D     | Rendering job queue (lease, heartbeat, retries, concurrency 1)                        | —                   |
+| ASSET-08  | D     | `ka_shop_items.asset_version`, manifest emission, retired items stay with owners      | **Yes (§10.3)**     |
+| ASSET-09  | E     | API payloads, `/v1/shop/items/:itemId/art`, ETag coverage, revocation filter          | —                   |
+| ASSET-10  | E     | Usage aggregate `/internal/analytics/cosmetics` and `ana_cosmetic_usage`              | —                   |
+| ASSET-11  | F     | Release preview: new assets, art swaps on owned items (high-risk), unsupported types  | **Yes (§10.4)**     |
+| ASSET-12  | G     | App: server art, host allowlist, render parameters, download policy, bundled defaults | —                   |
+| ASSET-13  | H     | Revocation: actions, archive copy, shared-hash rule, purge                            | —                   |
+| ASSET-14  | H     | Bulk import tool through the Directus API (dry run, idempotent, drafts only)          | —                   |
+| ASSET-15  | I     | Checklist (COSMETIC_TYPE_ENABLEMENT.md); first type `title` drawn by the app          | per type            |
+| ASSET-15a | I     | Enable `emote_pack` per the checklist (follow-up, not started)                        | per type            |
+| ASSET-15b | I     | Enable `profile_background` per the checklist (follow-up, not started)                | per type            |
+| ASSET-15c | I     | Enable `battle_background` per the checklist (follow-up, not started)                 | per type            |
+| ASSET-15d | I     | Enable `vs_banner` per the checklist (follow-up, not started)                         | per type            |
+| ASSET-15e | I     | Enable `answer_effect` per the checklist (follow-up, not started)                     | per type            |
+| ASSET-15f | I     | Enable `victory_animation` per the checklist (follow-up, not started)                 | per type            |
+| ASSET-15g | I     | Enable `bundle` per the checklist (follow-up, not started)                            | per type            |
+| ASSET-16  | J     | `cosmetics` backup target and `restore-cosmetics` (R2 drill not run: no bucket yet)   | Drill evidence      |
+| ASSET-17  | J     | Audio masters removed; `art/output/` removal waits for import and drill (§17)         | Approved 2026-12-17 |
 
 ## IAP — Self-hosted in-app purchases (Owner approval 2026-12-17)
 

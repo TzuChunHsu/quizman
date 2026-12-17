@@ -34,5 +34,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0026](0026-exposure-at-opening.md)                | Record question exposure at opening, not plan creation           | proposed; supersedes 0007                      |
 | [0027](0027-isolated-promotion-redemption.md)      | Isolated promotion redemption                                    | accepted; activation amended by 0028           |
 | [0028](0028-single-owner-default.md)               | Single-owner administration is the default (V7 §3)               | accepted (Owner V7)                            |
-| [0029](0029-cosmetic-asset-delivery.md)            | Cosmetic asset delivery from the CMS (public R2, content hashes) | proposed, **Owner accepts before the flag**    |
-| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | proposed, **needs Owner review**               |
+| [0029](0029-cosmetic-asset-delivery.md)            | Cosmetic asset delivery from the CMS (public R2, content hashes) | accepted (Owner 2026-12-17)                    |
+| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | proposed; accepted when the IAP-01 PR merges   |

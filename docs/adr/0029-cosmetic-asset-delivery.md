@@ -1,7 +1,9 @@
 # ADR 0029: Cosmetic asset delivery from the CMS
 
-Status: proposed (2026-12-17, Owner "Cosmetic Asset Management — Implementation Specification v2"). Code is merged
-behind `flags.cosmeticAssets=false`; the Owner accepts this ADR and the §12 gates before the flag is turned on.
+Status: accepted (Owner, 2026-12-17: "全部核准", together with the §10.3 and §10.4 sign-offs and ASSET-17). Proposed the
+same day in the Owner's "Cosmetic Asset Management — Implementation Specification v2". Code is merged behind
+`flags.cosmeticAssets=false`; the remaining hosted gates in docs/COSMETIC_ASSETS.md §12 still come before the flag is
+turned on.
 
 ## Context
 

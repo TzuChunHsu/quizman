@@ -14,7 +14,7 @@ effects). Source of truth for IDs, durations, sizes and hashes: `apps/mobile/ass
 | Generator            | `tools/audio/synth.py` (numpy synthesis + ffmpeg AAC encoding), fixed seed 20261212                                |
 | Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS) |
 | Music format         | Mono AAC-LC in MP4 (`.m4a`), 32 kHz, 64 kbit/s target, peak normalised to 0.70 (about -3 dBFS)                     |
-| Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (tracked separately)                             |
+| Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                  |
 | Total size           | Effects 242,903 bytes (about 237 KiB); music 403,442 bytes (about 394 KiB); all 646,345 bytes (about 631 KiB)      |
 | Rights               | Original work made in this repository; no samples, recordings or third-party sound libraries                       |
 | Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 music loops. Section 23.8: 12 of 12 effects                                 |
