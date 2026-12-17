@@ -801,3 +801,56 @@ test('access 0005 adds only the redemption campaign permissions and two Support 
   apply(state, next.ops);
   assert.deepEqual(plan(state, { migrations: throughRedeem }).ops, []);
 });
+
+test('access 0011 adds the cosmetic asset collections and narrows shop item fields on a CMS at 0010', () => {
+  const prior = migrations.filter((migration) => migration.version <= '0010');
+  const through = migrations.filter((migration) => migration.version <= '0011');
+  const state = freshDirectus();
+  apply(state, plan(state, { migrations: prior }).ops);
+  const next = plan(state, { migrations: through });
+  assert.deepEqual(next.report.versions, ['0011']);
+  const ops = next.ops.filter((op) => op.op !== 'recordVersion').map((op) => [op.op, op.policy, op.key]);
+  // only the new collections and the shop item field lists change; nothing is deleted
+  for (const [op, , key] of ops) {
+    assert.notEqual(op, 'deletePermission');
+    assert.match(key, /^(ka_cosmetic_assets|ana_cosmetic_usage|ka_shop_items)\|/);
+  }
+  const keys = ops.map(([, policy, key]) => `${policy} ${key}`);
+  for (const k of [
+    'QuizMan Owner ka_cosmetic_assets|create',
+    'QuizMan Owner ka_cosmetic_assets|update',
+    'QuizMan Owner ka_cosmetic_assets|delete',
+    'QuizMan Owner ana_cosmetic_usage|read',
+    'QuizMan 遊戲營運 ka_cosmetic_assets|read',
+    'QuizMan 客服 ka_cosmetic_assets|read',
+    'QuizMan 內容編輯 ka_cosmetic_assets|create',
+    'QuizMan 內容審核 ka_cosmetic_assets|read',
+  ])
+    assert.ok(keys.includes(k), k);
+  assert.ok(!keys.some((k) => k.startsWith('QuizMan 財務 ')));
+  apply(state, next.ops);
+  assert.deepEqual(plan(state, { migrations: through }).ops, []);
+
+  const folded = [...foldMigrations(through).policies.values()];
+  const perms = (policy, key) =>
+    folded.find((p) => p.name === policy).permissions.filter((p) => `${p.collection}|${p.action}` === key);
+  // the Owner approves; the content editor only works on drafts and never sets the status
+  const [ownerUpdate] = perms('QuizMan Owner', 'ka_cosmetic_assets|update');
+  assert.ok(ownerUpdate.fields.includes('status'));
+  const [editorUpdate] = perms('QuizMan 內容編輯', 'ka_cosmetic_assets|update');
+  assert.ok(!editorUpdate.fields.includes('status'));
+  // no policy may write the fields the job runner and the hook stamp
+  for (const p of folded)
+    for (const perm of p.permissions.filter(
+      (x) => x.collection === 'ka_cosmetic_assets' && ['create', 'update'].includes(x.action),
+    ))
+      for (const f of ['version', 'job_status', 'job_id', 'files', 'size_report', 'job_requested_by', 'lease_owner'])
+        assert.ok(
+          !(perm.fields ?? []).includes(f) && !(perm.fields ?? []).includes('*'),
+          `${p.name} ${perm.action} ${f}`,
+        );
+  // approved and retired versions are never deleted
+  for (const p of folded)
+    for (const perm of p.permissions.filter((x) => x.collection === 'ka_cosmetic_assets' && x.action === 'delete'))
+      assert.deepEqual(perm.permissions, { status: { _in: ['draft'] } });
+});

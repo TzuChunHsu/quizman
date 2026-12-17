@@ -39,6 +39,20 @@ import {
   storedPayload,
 } from './config-fields.js';
 import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
+import {
+  assetIdProblem,
+  cosmeticSaveProblem,
+  createRunner,
+  defaultRender,
+  deleteProblem,
+  needsJob,
+  nextVersion,
+  queuedJob,
+  runOnce,
+  shopItemAssetPatch,
+  sqlJobStore,
+} from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
@@ -126,7 +140,7 @@ async function reportCsv(env, path, label) {
   }
 }
 
-export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
+export default ({ action, filter, init, schedule }, { services, getSchema, env, logger, database }) => {
   const { ItemsService } = services;
 
   // One system-context read of the authenticated actor's link; never pass through a client-supplied actor ID.
@@ -499,6 +513,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       if (row.overrides && Object.keys(row.overrides).length) cfg[row.group] = row.overrides;
     }
+    const shopItems = await readAll('ka_shop_items');
+    // a CMS that has not created ka_cosmetic_assets yet has no art to send; once any item links a version, a read
+    // failure stops the publish instead of sending the item without its art
+    const cosmeticAssets = await readAll('ka_cosmetic_assets').catch((e) => {
+      if (shopItems.some((s) => s.asset_version)) throw e;
+      logger.warn(`ka-publish: cosmetic assets not read: ${e?.message ?? e}`);
+      return [];
+    });
     const manifest = buildManifest(
       {
         topics: await readAll('ka_topics'),
@@ -507,7 +529,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         variants: await readAll('ka_variants'),
         options: await readAll('ka_options'),
         media: await readAll('ka_media'),
-        shopItems: await readAll('ka_shop_items'),
+        shopItems,
+        cosmeticAssets,
         skus: await readAll('ka_store_skus'),
         announcements: await readAll('ka_announcements'),
         offers: await readAll('ka_official_offers'),
@@ -1101,6 +1124,187 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const rows = await readAll('ka_media', { source: { _in: keys } }).catch(() => []);
     for (const row of rows) await run('media', processRow(row.id, accountability));
   });
+
+  // ---------------------------------------------------------------- cosmetic asset versions (ASSET-06/07/08)
+  // src/cosmetic-assets.js holds the rules; this wires them to Directus. The job runner renders each registry variant
+  // with Directus's asset service and stores it through the signed /internal/media route (purpose `cosmetic`), so the
+  // CMS never holds a bucket credential. One job at a time per container; leases let several containers share the
+  // queue (docs/COSMETIC_ASSETS.md).
+  const COSMETIC = 'ka_cosmetic_assets';
+  const runnerId = `${hostname()}-${randomUUID().slice(0, 8)}`;
+  const cosmeticItems = async (context) =>
+    new ItemsService(COSMETIC, { schema: context?.schema ?? (await getSchema()) });
+
+  // Filters only check (a role cannot be given the job fields, so the hook stamps them afterwards in system context,
+  // like every other hook-written field); the actions stamp the version number and queue the job.
+  filter(`${COSMETIC}.items.create`, async (payload, meta, context) => {
+    const next = { status: 'draft', ...payload };
+    const idProblem = assetIdProblem(next);
+    if (idProblem) throw refuse(idProblem);
+    const same = await (
+      await cosmeticItems(context)
+    ).readByQuery({
+      limit: -1,
+      fields: ['type'],
+      filter: { asset_id: { _eq: next.asset_id } },
+    });
+    if (same.some((r) => r.type !== next.type)) throw refuse('這個素材代碼已經用在另一種類型');
+    const problem = cosmeticSaveProblem(null, next, Object.keys(payload));
+    if (problem) throw refuse(problem);
+    if (next.source && !(await staffIdOf(context?.accountability)))
+      throw forbid('這個 CMS 帳號沒有連結 staff id，不能上傳素材。');
+    return { ...payload, render: defaultRender(next.type, payload.render) };
+  });
+
+  filter(`${COSMETIC}.items.update`, async (payload, meta, context) => {
+    const keys = meta?.keys ?? [];
+    const changed = Object.keys(payload);
+    const rows = keys.length ? await (await cosmeticItems(context)).readMany(keys) : [];
+    let jobs = 0;
+    for (const row of rows) {
+      const next = { ...row, ...payload };
+      const problem = cosmeticSaveProblem(row, next, changed);
+      if (problem) throw refuse(keys.length > 1 ? `${row.asset_id} v${row.version}：${problem}` : problem);
+      if (needsJob(row, next, changed)) jobs++;
+    }
+    if (!jobs) return payload;
+    // each job needs its own id: re-render one version at a time
+    if (keys.length > 1) throw refuse('換圖、改顯示參數或重新處理一次只能選一個素材版本');
+    if (!(await staffIdOf(context?.accountability))) throw forbid('這個 CMS 帳號沒有連結 staff id，不能上傳素材。');
+    return payload;
+  });
+
+  filter(`${COSMETIC}.items.delete`, async (keys, meta, context) => {
+    const ids = Array.isArray(keys) ? keys : (meta?.keys ?? []);
+    const rows = ids.length ? await (await cosmeticItems(context)).readMany(ids, { fields: ['id', 'status'] }) : [];
+    const shop = new ItemsService('ka_shop_items', { schema: context?.schema ?? (await getSchema()) });
+    for (const row of rows) {
+      const used = await shop.readByQuery({ limit: -1, fields: ['id'], filter: { asset_version: { _eq: row.id } } });
+      const problem = deleteProblem(row, used.length);
+      if (problem) throw refuse(problem);
+    }
+    return keys;
+  });
+
+  async function stampCosmetic(id, changed, accountability) {
+    const items = await svc(COSMETIC);
+    const row = await items.readOne(id);
+    if (!row) return false;
+    const patch = {};
+    if (row.version == null) {
+      const same = await items.readByQuery({
+        limit: -1,
+        fields: ['version'],
+        filter: { asset_id: { _eq: row.asset_id }, id: { _neq: id } },
+      });
+      patch.version = nextVersion(same.map((r) => r.version));
+    }
+    const isNew = row.version == null;
+    if (needsJob(isNew ? null : row, row, changed))
+      Object.assign(patch, queuedJob(randomUUID(), await staffIdOf(accountability)));
+    else if (isNew) Object.assign(patch, { job_status: null, process_note: '請上傳原始圖檔' });
+    else if (row.reprocess) patch.reprocess = false;
+    if (Object.keys(patch).length) await items.updateOne(id, patch, { emitEvents: false });
+    return patch.job_status === 'queued';
+  }
+
+  // ASSET-08: a shop item points at an approved version of its own type and takes its asset id; retiring stamps the
+  // time it went off sale (owners keep it; the manifest lists it with availableTo so nobody else can buy it)
+  const shopItemSave = async (payload, keys, context) => {
+    if (!['asset_version', 'type'].some((f) => f in payload)) return payload;
+    const schema = context?.schema ?? (await getSchema());
+    const shop = new ItemsService('ka_shop_items', { schema });
+    const rows = keys.length
+      ? await shop.readMany(keys, { fields: ['id', 'type', 'status', 'asset_version'] })
+      : [null];
+    const versions = new ItemsService(COSMETIC, { schema });
+    let out = payload;
+    for (const prev of rows) {
+      const next = { ...(prev ?? {}), ...payload };
+      const version = next.asset_version
+        ? await versions.readOne(next.asset_version, { fields: ['id', 'asset_id', 'type', 'status'] }).catch(() => null)
+        : null;
+      const r = shopItemAssetPatch(prev, { ...next, status: prev?.status }, version, null);
+      if (r.problem) throw refuse(r.problem);
+      if (r.patch.asset_id) out = { ...out, asset_id: r.patch.asset_id };
+    }
+    return out;
+  };
+  filter('ka_shop_items.items.create', (payload, meta, context) => shopItemSave(payload, [], context));
+  filter('ka_shop_items.items.update', (payload, meta, context) => shopItemSave(payload, meta?.keys ?? [], context));
+  async function stampRetired(keys) {
+    const shop = await svc('ka_shop_items');
+    const now = new Date().toISOString();
+    for (const row of await shop.readMany(keys, { fields: ['id', 'status', 'retired_at'] })) {
+      const { patch } = shopItemAssetPatch(
+        { status: row.retired_at ? 'retired' : null },
+        { status: row.status },
+        null,
+        now,
+      );
+      if ('retired_at' in patch) await shop.updateOne(row.id, { retired_at: patch.retired_at }, { emitEvents: false });
+    }
+  }
+  action('ka_shop_items.items.create', ({ key, payload }) =>
+    payload?.status === 'retired' ? run('shop item', stampRetired([key])) : undefined,
+  );
+  action('ka_shop_items.items.update', ({ keys, payload }) =>
+    'status' in (payload ?? {}) ? run('shop item', stampRetired(keys)) : undefined,
+  );
+
+  const cosmeticBudgets = async () =>
+    (await readAll('ka_config', { group: { _eq: 'cosmetics' } }).catch(() => []))[0]?.overrides?.budgets ?? {};
+  const cosmeticStore = sqlJobStore(async (sql, params) => (await database.raw(sql, params)).rows ?? []);
+  const cosmeticRunner = createRunner(async () =>
+    runOnce({
+      store: cosmeticStore,
+      owner: runnerId,
+      now: Date.now,
+      budgets: await cosmeticBudgets(),
+      render: (fileId, params) => (params ? renderWebp(fileId, params) : renderWebp(fileId)),
+      upload: (bytes, type, variant, staffId) =>
+        signedFetch(
+          env,
+          'POST',
+          '/internal/media',
+          {
+            editedBy: staffId,
+            dataBase64: Buffer.from(bytes).toString('base64'),
+            purpose: 'cosmetic',
+            type,
+            variant,
+          },
+          AbortSignal.timeout(60_000),
+        ),
+      sourceBytes: async (fileId) =>
+        (
+          await new services.FilesService({ schema: await getSchema() })
+            .readOne(fileId, { fields: ['filesize'] })
+            .catch(() => null)
+        )?.filesize ?? null,
+    }).then((r) => {
+      if (r.outcome !== 'idle') logger.info(`ka-publish cosmetic job ${r.id}: ${r.outcome}`);
+      return r;
+    }),
+  );
+  const kickCosmetic = () => run('cosmetic', cosmeticRunner.kick());
+  const afterCosmeticSave = (ids, payload, accountability) =>
+    run(
+      'cosmetic',
+      (async () => {
+        let queued = false;
+        for (const id of ids) queued = (await stampCosmetic(id, Object.keys(payload ?? {}), accountability)) || queued;
+        if (queued) kickCosmetic();
+      })(),
+    );
+  action(`${COSMETIC}.items.create`, ({ key, payload }, { accountability }) =>
+    afterCosmeticSave([key], payload, accountability),
+  );
+  action(`${COSMETIC}.items.update`, ({ keys, payload }, { accountability }) =>
+    afterCosmeticSave(keys, payload, accountability),
+  );
+  // queued retries, reclaimed leases after a restart, and jobs queued while another container was busy
+  schedule('* * * * *', () => (cosmeticRunner.busy() ? undefined : kickCosmetic()));
 
   // ---------------------------------------------------------------- topic analytics projection (src/analytics.js)
   // Read-only copies of the API's admin analytics for Insights dashboards and drill-down. Synthetic development runs
