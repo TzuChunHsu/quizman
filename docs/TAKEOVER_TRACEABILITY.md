@@ -103,11 +103,14 @@ All figures are synthetic and local; no hosted benchmark has been run.
 
 ## §11 Account deletion and disaster recovery
 
-| Requirement                                      | Class                    | Evidence / gap               |
-| ------------------------------------------------ | ------------------------ | ---------------------------- |
-| Atomic tombstone and scrub                       | IMPLEMENTED AND VERIFIED | deletion DB tests            |
-| Durable deletion intent, Auth deletion, sessions | PARTIALLY IMPLEMENTED    | ACCOUNT_DELETION_BOUNDARY.md |
-| Restore cannot revive private data               | PARTIALLY IMPLEMENTED    | loopback fixture only        |
+| Requirement                                        | Class                    | Evidence / gap                                                                                                                    |
+| -------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Atomic tombstone and scrub                         | IMPLEMENTED AND VERIFIED | deletion DB tests                                                                                                                 |
+| Durable deletion intent, realtime access fence     | IMPLEMENTED AND VERIFIED | account-deletion-boundary, realtime-deletion-chain DB tests                                                                       |
+| Supabase Auth user deletion and session revocation | OWNER ACTION REQUIRED    | needs an approved project-scoped credential; app JWTs are already denied by the Game API                                          |
+| Restore cannot revive private data                 | IMPLEMENTED AND VERIFIED | dr-deletion-replay.db.test.ts: production backup job, Owner restore tool, signed journal, replay, deletion job on the real schema |
+| Journal export cadence, storage and key custody    | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2                                                                                                       |
+| Hosted restore drill                               | OWNER ACTION REQUIRED    | isolated non-production target only; never the live database                                                                      |
 
 ## §12 Ranked fairness
 

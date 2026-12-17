@@ -20,3 +20,11 @@ reconnection behavior in an isolated non-production target. Never store email ad
 
 The offline test needs Node only. The PostgreSQL test is opt-in: set `TEST_RESTORE_FIXTURE_URL` to a fresh,
 disposable PostgreSQL database named `quizman_restore_fixture` on loopback. The test creates synthetic schemas.
+
+## Producer and real-schema rehearsal
+
+`deletion-journal.mjs` builds the journal from `ops.account_deletion_jobs` in one read-only REPEATABLE READ
+transaction, using database-side intent times so the window compares with the backup's start time, and signs it
+with an Ed25519 key held by the operator. `services/api/test/dr-deletion-replay.db.test.ts` runs the whole path on
+the migrated QuizMan schema with the production backup and restore tools. Scheduled export, storage independent of
+the databases, retention and key custody remain Owner decisions.

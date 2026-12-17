@@ -17,6 +17,14 @@ deletion. Economy history required for reconciliation and audit is not erased by
 - The Game API tombstone is not Supabase Auth token/session revocation. No provider admin credential or live
   session was used. A production provider action needs an approved, project-scoped mechanism and a durable retry
   and acknowledgment path. Existing Realtime sockets need separate explicit disconnect testing.
+- Restore rehearsal on the real schema (`services/api/test/dr-deletion-replay.db.test.ts`): the production backup
+  job dumps the game database, a player deletes their account after the backup started, and the Owner restore
+  tool rebuilds a disposable target. The restored copy alone brings the player's nickname and exposure data back.
+  The read-only journal producer (`tools/backup/deletion-journal.mjs`) captures the deletion from the source, the
+  signed journal is verified and replayed on the target, and the scheduled deletion job then scrubs it. Replays are
+  idempotent; tampered, foreign-key and wrong-backup journals are refused; wallets and the other players are
+  unchanged. This is still not a production promotion control: journal export cadence, independent storage and
+  signing-key custody are Owner decisions, and Auth revocation is not part of it.
 - The signed deletion replay test is an isolated restore fixture, not a production backup-promotion control.
   Restoring a production snapshot requires a trusted, independently retained deletion journal, the Auth/session
   checks above, and an isolated restore-and-replay rehearsal before switching traffic.
