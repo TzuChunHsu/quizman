@@ -475,3 +475,53 @@ export function usagePatches(rows, data, syncedAt) {
   }
   return out;
 }
+
+// ------------------------------------------------------------------------------------ release review (ASSET-11)
+// Sending a release to review asks the API to validate the manifest (/internal/releases/validate). Cosmetic errors,
+// such as an on-sale item of a type the app does not draw yet, refuse the submission; the art summary goes into the
+// release's review preview, and art that changes for owners makes the release high-risk.
+
+/** Does this manifest carry versioned art? An unreachable API then refuses the submission instead of letting it by. */
+export function usesArt(manifest) {
+  return (
+    (manifest?.cosmeticAssets?.length ?? 0) > 0 ||
+    (manifest?.shopItems ?? []).some((s) => s.assetVersionId !== undefined && s.assetVersionId !== null)
+  );
+}
+
+const MAX_LISTED = 10;
+
+/** The refusal shown on the release form, or null when there is nothing to refuse. */
+export function artSubmitProblem(validate, manifest) {
+  if (!validate?.ok) return usesArt(manifest) ? '無法向 API 檢查這次發布的外觀素材，請稍後再送審。' : null;
+  const errs = validate.data?.cosmeticErrors ?? [];
+  if (!errs.length) return null;
+  const shown = errs.slice(0, MAX_LISTED).join('；');
+  const more = errs.length > MAX_LISTED ? `（另有 ${errs.length - MAX_LISTED} 項）` : '';
+  return `外觀素材有問題，請修正後再送審：${shown}${more}`;
+}
+
+const kbNumber = (bytes) => Math.round((Number(bytes) || 0) / 100) / 10;
+
+/**
+ * The art summary stored in the review preview. When the API could not be asked and the release carries art, the
+ * summary says so and counts as high-risk, so the Owner's confirmation still needs the authenticator code.
+ */
+export function artPreview(validate, manifest) {
+  const c = validate?.ok ? validate.data?.cosmetics : null;
+  if (!c) return usesArt(manifest) ? { checked: false, highRisk: true } : undefined;
+  const changes = c.ownedArtChanges ?? [];
+  return {
+    checked: true,
+    newVersions: (c.newVersions ?? []).map((v) => `${v.assetId} v${v.version}`),
+    ownedArtChanges: changes.map((x) => ({
+      itemId: x.itemId,
+      owners: x.owners,
+      note: x.owners === null ? '預設物品：所有玩家都會看到新圖' : `${x.owners} 位擁有者會看到新圖`,
+    })),
+    goingOnSale: c.goingOnSale ?? [],
+    goingOffSale: c.goingOffSale ?? [],
+    downloadKB: Object.fromEntries(Object.entries(c.downloadBytes ?? {}).map(([use, b]) => [use, kbNumber(b)])),
+    highRisk: Boolean(c.highRisk),
+  };
+}

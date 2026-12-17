@@ -260,6 +260,11 @@ describe('publishing cosmetic art (ASSET-05)', () => {
     for (const owner of [uid(), uid()])
       await h.admin`
         INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${owner}, 'av-husky', 'REWARD')`;
+    // a deleted account still has its inventory row during the grace period, but is not counted as an owner
+    const gone = uid();
+    await h.admin`INSERT INTO game.profiles (user_id, nickname, public_alias, is_guest, deleted_at)
+                  VALUES (${gone}, 'p', ${`g${gone.slice(0, 8)}`}, false, now())`;
+    await h.admin`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${gone}, 'av-husky', 'REWARD')`;
     const v2 = cosmeticVersion('avatar', 'avatar-husky', { version: 2 });
     upload(v2);
     const manifest = body(
@@ -279,5 +284,29 @@ describe('publishing cosmetic art (ASSET-05)', () => {
     expect(r.body.data.warnings).toContain(
       'shop av-husky: art changes for 2 owner(s); this release needs the high-risk approval',
     );
+  });
+
+  it('reports cosmetic errors separately so the CMS can refuse to send the release to review', async () => {
+    const plate = cosmeticVersion('profile_background', 'profile_background-cms');
+    upload(plate);
+    const manifest = body(
+      [plate],
+      [
+        shopItem('bg-cms', 'profile_background', 'profile_background-cms', {
+          assetVersionId: plate.assetVersionId,
+        }),
+      ],
+    );
+    seq--;
+    const r = await signedCall(h, 'POST', '/internal/releases/validate', { manifest }, SECRETS.publishSigning);
+    expect(r.status).toBe(200);
+    expect(r.body.data.ok).toBe(false);
+    expect(r.body.data.cosmeticErrors).toEqual([
+      'shop bg-cms: profile_background items cannot be sold yet (the app does not draw this type); list it as not for sale',
+    ]);
+    const clean = body([], [shopItem('av-clean', 'avatar', 'avatar-clean')]);
+    seq--;
+    const ok = await signedCall(h, 'POST', '/internal/releases/validate', { manifest: clean }, SECRETS.publishSigning);
+    expect(ok.body.data.cosmeticErrors).toEqual([]);
   });
 });

@@ -332,8 +332,10 @@ export async function cosmeticStoreReview(
   });
   const owners = changed.length
     ? await sql<{ item_id: string; n: number }[]>`
-        SELECT item_id, count(*)::int AS n FROM economy.inventory
-        WHERE item_id = ANY(${changed.map((s) => s.itemId)}::text[]) GROUP BY item_id`
+        SELECT inv.item_id, count(*)::int AS n FROM economy.inventory inv
+        WHERE inv.item_id = ANY(${changed.map((s) => s.itemId)}::text[])
+          AND NOT EXISTS (SELECT 1 FROM game.profiles p WHERE p.user_id = inv.user_id AND p.deleted_at IS NOT NULL)
+        GROUP BY inv.item_id`
     : [];
   const ownerCount = new Map(owners.map((o) => [o.item_id, o.n]));
   const ownedArtChanges = changed

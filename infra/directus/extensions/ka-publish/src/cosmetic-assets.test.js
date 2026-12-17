@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  artPreview,
+  artSubmitProblem,
+  usesArt,
   usagePatches,
   usageRows,
   versionUsage,
@@ -489,4 +492,50 @@ test('version usage is written only where it changed', () => {
   );
   assert.equal(patches[0].usage.updated_at, 'T1');
   assert.equal(patches[1].usage, null);
+});
+
+test('a release with art is refused when the API cannot check it or reports cosmetic errors', () => {
+  const art = { shopItems: [{ itemId: 'a', assetVersionId: 'v' }] };
+  const plain = { shopItems: [{ itemId: 'a' }] };
+  assert.equal(usesArt(art), true);
+  assert.equal(usesArt(plain), false);
+  assert.equal(usesArt({ cosmeticAssets: [{}], shopItems: [] }), true);
+  assert.match(artSubmitProblem({ ok: false }, art), /無法向 API 檢查/);
+  assert.equal(artSubmitProblem({ ok: false }, plain), null);
+  assert.equal(artSubmitProblem({ ok: true, data: { cosmeticErrors: [] } }, art), null);
+  const many = Array.from({ length: 12 }, (_, i) => `shop x${i}: bad`);
+  const msg = artSubmitProblem({ ok: true, data: { cosmeticErrors: many } }, plain);
+  assert.match(msg, /shop x0: bad/);
+  assert.match(msg, /另有 2 項/);
+  assert.doesNotMatch(msg, /shop x10/);
+});
+
+test('the art preview summarises the API review and fails safe to high-risk', () => {
+  const art = { shopItems: [{ itemId: 'a', assetVersionId: 'v' }] };
+  assert.deepEqual(artPreview({ ok: false }, art), { checked: false, highRisk: true });
+  assert.equal(artPreview({ ok: false }, { shopItems: [] }), undefined);
+  const p = artPreview(
+    {
+      ok: true,
+      data: {
+        cosmetics: {
+          newVersions: [{ assetId: 'avatar-a', version: 2 }],
+          ownedArtChanges: [
+            { itemId: 'av-a', owners: 3 },
+            { itemId: 'av-default', owners: null },
+          ],
+          goingOnSale: ['av-b'],
+          goingOffSale: [],
+          downloadBytes: { list: 12345, detail: 0, equipped: 0, match: 0 },
+          highRisk: true,
+        },
+      },
+    },
+    art,
+  );
+  assert.deepEqual(p.newVersions, ['avatar-a v2']);
+  assert.equal(p.ownedArtChanges[0].note, '3 位擁有者會看到新圖');
+  assert.match(p.ownedArtChanges[1].note, /所有玩家/);
+  assert.equal(p.downloadKB.list, 12.3);
+  assert.equal(p.highRisk, true);
 });

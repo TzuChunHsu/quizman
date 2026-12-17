@@ -36,6 +36,19 @@ test('the preview counts sections and marks high-risk groups with a cooldown', (
   assert.equal(releasePreview(manifest, ['topic']).highRisk, false);
 });
 
+test('art that changes for owners makes the release high-risk even with no high-risk config group', () => {
+  const art = { highRisk: true, ownedArtChanges: [{ itemId: 'av-a', owners: 2 }] };
+  const p = releasePreview(manifest, ['topic'], art);
+  assert.equal(p.highRisk, true);
+  assert.equal(p.artHighRisk, true);
+  assert.deepEqual(p.highRiskGroups, []);
+  assert.deepEqual(p.cosmetics, art);
+  const calm = releasePreview(manifest, ['topic'], { highRisk: false });
+  assert.equal(calm.highRisk, false);
+  assert.equal(calm.artHighRisk, false);
+  assert.equal('cosmetics' in releasePreview(manifest, ['topic']), false);
+});
+
 test('the phrase is six characters tied to the release and its content', () => {
   const a = releasePhrase('rel-1', 'h1');
   assert.match(a, /^[0-9A-F]{6}$/);

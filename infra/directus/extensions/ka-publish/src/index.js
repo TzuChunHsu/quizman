@@ -55,6 +55,9 @@ import {
   USAGE_COLLECTION,
   usagePatches,
   usageRows,
+  artPreview,
+  artSubmitProblem,
+  usesArt,
 } from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -574,7 +577,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (rel.status !== 'in_review' || !rel.date_created) return;
     const { cfg, manifest } = await releaseContent(rel, []);
     const hash = contentHash(manifest);
-    const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)));
+    const art = artPreview(await validateRelease(manifest), manifest);
+    const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)), art);
     await releases.updateOne(
       id,
       {
@@ -589,6 +593,36 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   action('ka_releases.items.create', ({ key, payload }) =>
     payload?.status === 'in_review' ? run('release review', stampReview(key)) : null,
   );
+
+  // The API's dry run of a manifest (/internal/releases/validate). Returns { ok:false } when the API cannot be asked.
+  async function validateRelease(manifest) {
+    try {
+      return await signedFetch(env, 'POST', '/internal/releases/validate', { manifest });
+    } catch (e) {
+      logger.warn(`ka-publish: release validate failed: ${e?.message ?? e}`);
+      return { ok: false };
+    }
+  }
+  // Cosmetic art blocks the submission itself (ASSET-11): an on-sale item of a type the app does not draw, a missing
+  // variant or file, a revoked version on sale. A release with art is refused while the API cannot be asked.
+  async function artSubmitCheck(rel) {
+    const { manifest } = await releaseContent(
+      { ...rel, date_created: rel.date_created ?? new Date().toISOString() },
+      [],
+    );
+    const problem = artSubmitProblem(await validateRelease(manifest), manifest);
+    if (problem) throw refuse(problem);
+  }
+  filter('ka_releases.items.create', async (payload) => {
+    if (payload?.status === 'in_review') await artSubmitCheck(payload);
+    return payload;
+  });
+  filter('ka_releases.items.update', async (payload, meta) => {
+    if (payload?.status !== 'in_review') return payload;
+    const releases = await svc('ka_releases');
+    for (const id of meta?.keys ?? []) await artSubmitCheck({ ...(await releases.readOne(id)), ...payload });
+    return payload;
+  });
 
   action('ka_releases.items.update', async ({ keys, payload }) => {
     if (payload?.status === 'in_review') {
@@ -620,10 +654,28 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       const { mode } = ownerConfirmed
         ? await modeOf(await staffIdOfUser(rel.user_created))
         : { mode: 'MULTI_APPROVER' };
+      // art that changes for owners needs the high-risk path (ASSET-11): two approvals, or an Owner confirmation that
+      // was made with the authenticator code. Owner counts can grow after review, so it is checked again here.
+      const art = usesArt(manifest) ? artPreview(await validateRelease(manifest), manifest) : undefined;
+      const artProblem = !art
+        ? null
+        : !art.checked
+          ? '無法向 API 檢查這次發布的外觀素材，請稍後再發布。'
+          : art.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk
+            ? '送審後有玩家買了換圖的物品，這次發布現在需要高風險確認：請改回草稿後重新送審。'
+            : null;
+      if (artProblem) {
+        await releases.updateOne(
+          id,
+          { status: 'failed', publish_result: { error: artProblem } },
+          { emitEvents: false },
+        );
+        continue;
+      }
       const problem = publishProblem({
         release: rel,
         approvals: rows,
-        cfgGroups: Object.keys(cfg),
+        cfgGroups: art?.highRisk ? [...Object.keys(cfg), 'cosmetics'] : Object.keys(cfg),
         minApprovals: Number(env.KA_PUBLISH_REQUIRED_APPROVALS ?? 1),
         mode,
         currentHash: contentHash(manifest),
