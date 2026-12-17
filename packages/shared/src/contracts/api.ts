@@ -286,6 +286,9 @@ export const AdminActionReqZ = z.strictObject({
     /** announcements (targetId: announcement id); withdrawing is an immediate kill switch, restoring needs approval */
     'announcement_withdraw',
     'announcement_restore',
+    /** cosmetic art for a rights complaint (targetId: asset version id); OWNER only, confirmation level, ownership kept */
+    'cosmetic_revoke',
+    'cosmetic_unrevoke',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

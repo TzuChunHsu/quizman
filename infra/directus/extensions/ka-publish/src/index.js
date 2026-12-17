@@ -58,6 +58,9 @@ import {
   artPreview,
   artSubmitProblem,
   usesArt,
+  REVOCATION_ACTIONS,
+  revocationPatch,
+  revocationTarget,
 } from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -893,6 +896,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     );
     if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
     if (String(req.action).startsWith('redeem_')) await syncRedeem(req.target_id);
+    await markRevocation(req.action, req.params, r.data.status, r.data.result);
+  }
+
+  // show a revocation's outcome (when, and what storage did) on the asset version row it came from
+  async function markRevocation(actionName, params, status, result) {
+    const patch = revocationPatch(actionName, status, result);
+    if (!patch || !params?.cms_asset) return;
+    const assets = await svc('ka_cosmetic_assets');
+    await assets.updateOne(params.cms_asset, patch, { emitEvents: false }).catch((e) => {
+      logger.warn(`ka-publish revocation mirror failed: ${e?.message ?? e}`);
+    });
   }
 
   // A clawback, and a large reward payout, need the requester's authenticator code when proposed. The code is checked
@@ -902,6 +916,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (!user) return payload;
     const otp = payload.otp;
     delete payload.otp;
+    // ASSET-13: the Owner names the asset version row; the API knows the version by its derived id
+    if (REVOCATION_ACTIONS.includes(payload.action)) {
+      const assets = await svc('ka_cosmetic_assets');
+      const row = await assets.readOne(payload.target_id).catch(() => null);
+      const t = revocationTarget(row);
+      if (t.problem) throw refuse(t.problem);
+      payload.params = { ...(payload.params ?? {}), cms_asset: row.id };
+      payload.target_id = t.targetId;
+    }
     const verified = await checkOtp(context, otp);
     if (verified) pending.set(`request:${user}:${payload.action}:${payload.target_id}`, new Date().toISOString());
     return payload;
@@ -946,6 +969,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { emitEvents: false },
     );
     if (String(payload.action).startsWith('mail_')) await syncMail(payload.target_id);
+    if (r.ok) await markRevocation(payload.action, payload.params, r.data.status, r.data.result);
   });
 
   action('ops_admin_decisions.items.create', async ({ key, payload }, { accountability }) => {

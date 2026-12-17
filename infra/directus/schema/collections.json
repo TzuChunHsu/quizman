@@ -1412,6 +1412,26 @@
           "readonly": true
         },
         "schema": {}
+      },
+      {
+        "field": "revoked_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "版權下架時間（cosmetic_revoke）；空白表示目前沒有下架。玩家擁有的道具不受影響"
+        },
+        "schema": {}
+      },
+      {
+        "field": "revoke_storage",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最近一次下架或恢復時的檔案處理：封存、刪除、保留（與其他版本共用）的檔案與需清除快取的網址"
+        },
+        "schema": {}
       }
     ]
   },
@@ -3774,6 +3794,14 @@
               {
                 "text": "announcement_restore（恢復已撤回的公告，需他人核准）",
                 "value": "announcement_restore"
+              },
+              {
+                "text": "cosmetic_revoke（版權下架外觀素材，Owner 專用；目標填素材版本那一列的 ID）",
+                "value": "cosmetic_revoke"
+              },
+              {
+                "text": "cosmetic_unrevoke（恢復已下架的外觀素材，Owner 專用）",
+                "value": "cosmetic_unrevoke"
               }
             ]
           },

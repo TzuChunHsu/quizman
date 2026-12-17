@@ -61,6 +61,9 @@ import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matc
 import { effectiveMode, modeState, setMode } from '../services/operating-mode';
 import { dashboardFigures } from '../services/dashboards';
 import { cosmeticUsage } from '../services/cosmetic-usage';
+import { forgetRevoked } from '../services/cosmetic-art';
+import { auditStorage, syncRevokedStorage } from '../services/cosmetic-revoke';
+import type { Deps } from '../deps';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
@@ -114,6 +117,41 @@ async function requireSurvivalReviewer(sql: AnySql, staffId: string): Promise<'O
     SELECT role FROM ops.staff WHERE user_id = ${staffId}::uuid AND active AND role = 'OWNER'`;
   if (!staff) throw new ApiError('FORBIDDEN', 'active owner required');
   return staff.role;
+}
+
+/**
+ * After an executed cosmetic_revoke / cosmetic_unrevoke has committed: this worker forgets its cached revocation set
+ * and storage is brought in line (archive + delete + purge, or copy back). A storage problem never undoes the
+ * revocation itself; the response says what is left and POST /internal/admin/cosmetics/storage-sync runs it again.
+ */
+async function afterRevocation<T extends { status: string; result?: unknown }>(
+  d: Deps,
+  out: T,
+  actor: string,
+): Promise<T> {
+  const rev = (out.result as { cosmeticRevocation?: { assetVersionId: string } } | null | undefined)
+    ?.cosmeticRevocation;
+  if (out.status !== 'EXECUTED' || !rev) return out;
+  forgetRevoked(d.sql);
+  const storage = await revocationStorage(d, rev.assetVersionId, actor);
+  return { ...out, result: { ...(out.result as object), storage } };
+}
+
+async function revocationStorage(d: Deps, versionId: string, actor: string) {
+  const config = (await loadActiveConfig(d.sql, d.now())).config;
+  try {
+    const r = await syncRevokedStorage(
+      d.sql,
+      { cosmetic: d.cosmeticStore ?? null, media: d.mediaStore },
+      { cdnBase: config.cosmetics.cdnBaseUrl, purge: d.cdnPurge ?? null },
+      versionId,
+    );
+    await auditStorage(d.sql, actor, versionId, r);
+    return r;
+  } catch (e) {
+    d.log('error', 'cosmetic storage sync failed', { versionId, error: (e as Error).message });
+    return { complete: false, problems: [`storage sync failed: ${(e as Error).message}; run it again`] };
+  }
 }
 
 export function internalRoutes() {
@@ -222,7 +260,8 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, AdminActionReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(c, await requestAction(d.sql, req, { now: d.now(), rng: d.rng, mode }), 201);
+    const out = await requestAction(d.sql, req, { now: d.now(), rng: d.rng, mode });
+    return ok(c, await afterRevocation(d, out, req.requestedBy), 201);
   });
 
   // the Owner's own confirmation (SINGLE_OWNER) or a cancellation; never counted as an approval
@@ -230,17 +269,15 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, OwnerDecisionReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(
-      c,
-      await ownerDecision(
-        d.sql,
-        uuid.parse(c.req.param('requestId')),
-        req.owner,
-        req.decision,
-        { phrase: req.phrase, reauth: req.reauth },
-        { now: d.now(), rng: d.rng, mode },
-      ),
+    const out = await ownerDecision(
+      d.sql,
+      uuid.parse(c.req.param('requestId')),
+      req.owner,
+      req.decision,
+      { phrase: req.phrase, reauth: req.reauth },
+      { now: d.now(), rng: d.rng, mode },
     );
+    return ok(c, await afterRevocation(d, out, req.owner));
   });
 
   // which operating mode applies, and the CMS user's staff role (releases are checked in the CMS hook)
@@ -267,14 +304,12 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, AdminApproveReqZ);
     const mode = await effectiveMode(d.sql, d.operatingMode);
-    return ok(
-      c,
-      await approveAction(d.sql, uuid.parse(c.req.param('requestId')), req.approver, req.decision, req.note, {
-        now: d.now(),
-        rng: d.rng,
-        mode,
-      }),
-    );
+    const out = await approveAction(d.sql, uuid.parse(c.req.param('requestId')), req.approver, req.decision, req.note, {
+      now: d.now(),
+      rng: d.rng,
+      mode,
+    });
+    return ok(c, await afterRevocation(d, out, req.approver));
   });
 
   // ------------------------------------------------------------ topic analytics (CMS, admin only; NEW-ANALYTICS-*)
@@ -348,6 +383,17 @@ export function internalRoutes() {
     const mode = await effectiveMode(d.sql, d.operatingMode);
     return ok(c, await dashboardFigures(d.sql, d.now(), mode));
   });
+  // ASSET-13: run the storage step of a revocation again (after a partial run, or once buckets are bound). OWNER only;
+  // it only follows the recorded state, it never revokes or restores anything by itself.
+  r.post('/admin/cosmetics/storage-sync', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ assetVersionId: uuid, staffId: uuid }));
+    const [s] = await d.sql<{ role: string; active: boolean }[]>`
+      SELECT role, active FROM ops.staff WHERE user_id = ${req.staffId}`;
+    if (!s?.active || s.role !== 'OWNER') throw new ApiError('FORBIDDEN', 'only the Owner can run the storage sync');
+    return ok(c, await revocationStorage(d, req.assetVersionId, req.staffId));
+  });
+
   // cosmetic usage for the CMS (ASSET-10): counts per item and per asset version, no user ids, deleted accounts excluded
   r.get('/analytics/cosmetics', async (c) => {
     const d = c.get('deps');

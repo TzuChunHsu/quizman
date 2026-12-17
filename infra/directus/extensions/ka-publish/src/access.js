@@ -277,6 +277,9 @@ const HOOK_STAMPED = {
     'preview',
     'process_note',
     'usage',
+    // ASSET-13: the outcome of a cosmetic_revoke / cosmetic_unrevoke request
+    'revoked_at',
+    'revoke_storage',
   ],
   // ASSET-08: set by the hook when an item is retired
   ka_shop_items: ['retired_at'],

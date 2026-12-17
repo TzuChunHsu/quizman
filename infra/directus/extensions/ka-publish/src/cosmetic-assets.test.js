@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  revocationPatch,
+  revocationTarget,
   artPreview,
   artSubmitProblem,
   usesArt,
@@ -538,4 +540,33 @@ test('the art preview summarises the API review and fails safe to high-risk', ()
   assert.match(p.ownedArtChanges[1].note, /所有玩家/);
   assert.equal(p.downloadKB.list, 12.3);
   assert.equal(p.highRisk, true);
+});
+
+// revocation (ASSET-13)
+const revRow = {
+  id: 'row-1',
+  asset_id: 'avatar-shiba',
+  version: 2,
+  status: 'approved',
+  files: { icon: { sha256: 'a'.repeat(64) } },
+};
+test('revocation maps the CMS row to the API version id and refuses drafts and empty rows', () => {
+  assert.deepEqual(revocationTarget(revRow), { targetId: assetVersionId(revRow) });
+  assert.match(revocationTarget(null).problem, /找不到/);
+  assert.match(revocationTarget({ ...revRow, status: 'draft' }).problem, /核准/);
+  assert.match(revocationTarget({ ...revRow, files: {} }).problem, /檔案/);
+});
+test('revocation writes the outcome only when the request ran', () => {
+  const at = '2026-12-17T16:00:00.000Z';
+  const storage = { state: 'REVOKED', complete: true };
+  assert.equal(revocationPatch('cosmetic_revoke', 'AWAITING_CONFIRMATION', {}), null);
+  assert.equal(revocationPatch('ban', 'EXECUTED', { cosmeticRevocation: { action: 'REVOKE', at } }), null);
+  assert.deepEqual(
+    revocationPatch('cosmetic_revoke', 'EXECUTED', { cosmeticRevocation: { action: 'REVOKE', at }, storage }),
+    { revoked_at: at, revoke_storage: storage },
+  );
+  assert.deepEqual(
+    revocationPatch('cosmetic_unrevoke', 'EXECUTED', { cosmeticRevocation: { action: 'UNREVOKE', at } }),
+    { revoked_at: null, revoke_storage: null },
+  );
 });

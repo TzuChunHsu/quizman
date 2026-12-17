@@ -525,3 +525,30 @@ export function artPreview(validate, manifest) {
     highRisk: Boolean(c.highRisk),
   };
 }
+
+// ----------------------------------------------------------------------------------------- revocation (ASSET-13)
+// cosmetic_revoke / cosmetic_unrevoke are ordinary admin requests (ops_admin_requests). The Owner may type the CMS
+// row id of the asset version as the target; the hook swaps in the id the game database knows and keeps the row id in
+// params.cms_asset so the result can be shown on that row. The API decides everything else (OWNER only, preview,
+// confirmation, storage).
+
+export const REVOCATION_ACTIONS = ['cosmetic_revoke', 'cosmetic_unrevoke'];
+
+/** The API target for a revocation request, or a zh-TW refusal. `row` is the ka_cosmetic_assets row, if found. */
+export function revocationTarget(row) {
+  if (!row) return { problem: '找不到這個素材版本；目標請填素材版本那一列的 ID' };
+  if (row.status !== 'approved' && row.status !== 'retired') return { problem: '只有核准過的素材版本可以下架或恢復' };
+  if (!row.files || Object.keys(row.files).length === 0) return { problem: '這個素材版本還沒有檔案' };
+  return { targetId: assetVersionId(row) };
+}
+
+/** What to write on the asset version row once the request has an outcome; null when nothing changed yet. */
+export function revocationPatch(action, status, result) {
+  if (status !== 'EXECUTED' || !REVOCATION_ACTIONS.includes(action)) return null;
+  const rev = result?.cosmeticRevocation;
+  if (!rev) return null;
+  return {
+    revoked_at: rev.action === 'REVOKE' ? rev.at : null,
+    revoke_storage: result.storage ?? null,
+  };
+}
