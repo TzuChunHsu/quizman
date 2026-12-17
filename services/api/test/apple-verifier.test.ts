@@ -155,7 +155,8 @@ describe('self-test and library loading', () => {
 
   it('a root whose bytes or fingerprint differ from the pin is refused, never used', async () => {
     const tampered = Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64');
-    tampered[tampered.length - 5] ^= 1;
+    const at = tampered.length - 5;
+    tampered.writeUInt8(tampered.readUInt8(at) ^ 1, at);
     await expect(pinnedCertificate(tampered.toString('base64'), APPLE_ROOT_CA_G3_SHA256)).rejects.toThrow(/pinned/);
     await expect(pinnedCertificate(APPLE_ROOT_CA_G3_BASE64, '0'.repeat(64))).rejects.toThrow(/pinned/);
     await expect(pinnedCertificate(APPLE_ROOT_CA_G3_BASE64, APPLE_ROOT_CA_G3_SHA256)).resolves.toHaveLength(
