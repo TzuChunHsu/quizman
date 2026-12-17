@@ -184,7 +184,7 @@ Summary: 407 keys in 27 groups; 395 statically read; 12 not read (known gaps). S
 | `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.supplyPopup.maxPerDay` | `1` | integer 0…3 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, liveops.tsx, experience.ts | READ |
 | `rewards.supplyPopup.deferToAnnouncements` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
-| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +12 | READ |
+| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +13 | READ |
 | `credits.freeCap` | `10` | integer 1…30 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `20` | integer 0…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -363,8 +363,8 @@ Summary: 407 keys in 27 groups; 395 statically read; 12 not read (known gaps). S
 | `experience.achievements.milestoneIds` | `[]` | array len 0…30 of string /^[a-z0-9_.-]{2,64}$/ | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
 | `experience.shareCard.fields` | `["nickname","avatar","frame","nameplate","title","level","ra` | array len 1…∞ of nickname / avatar / frame / nameplate / title / level / rank / achievements / collection | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, profile.tsx, experience.ts | READ |
 | `experience.shareCard.templates` | `["classic","night","campus"]` | array len 1…∞ of classic / night / campus | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
-| `cosmetics.cdnBaseUrl` | `"https://quizman-cdn.codegi.org"` | string chars 0…200 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: cosmetic-art.ts | READ |
-| `cosmetics.prefetchNextPage` | `true` | boolean | ka_config#cosmetics | Owner (2-person) | next request after activation | server: cosmetic-art.ts | READ |
+| `cosmetics.cdnBaseUrl` | `"https://quizman-cdn.codegi.org"` | string chars 0…200 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: internal.ts, cosmetic-art.ts | READ |
+| `cosmetics.prefetchNextPage` | `true` | boolean | ka_config#cosmetics | Owner (2-person) | next request after activation | server+app: cosmetic-art.ts, shop.tsx, cosmetics.logic.ts, shop-catalog-query.ts | READ |
 | `cosmetics.budgets.avatar.icon.targetBytes` | `8000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
 | `cosmetics.budgets.avatar.icon.warnBytes` | `12000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
 | `cosmetics.budgets.avatar.thumb.targetBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
