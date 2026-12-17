@@ -9,7 +9,13 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../src/components/cosmetics';
+import {
+  CosmeticAvatar,
+  CosmeticImage,
+  CosmeticNameplate,
+  CosmeticTitleIcon,
+  hasNameplate,
+} from '../src/components/cosmetics';
 import { useItemArt } from '../src/lib/cosmetics';
 import { Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
@@ -199,9 +205,17 @@ export default function WardrobeScreen() {
       <Card style={styles.stage}>
         <CosmeticAvatar size={120} outfit={art} fallback={<Icon name="idcard" size={54} color={palette.navy} />} />
         <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
-          <CosmeticNameplate art={art.nameplate?.art} cdn={art.cdn} name={me?.nickname ?? '玩家'} title={titleName} />
+          <CosmeticNameplate
+            art={art.nameplate?.art}
+            cdn={art.cdn}
+            name={me?.nickname ?? '玩家'}
+            title={titleName}
+            titleIcon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} size={12} />}
+          />
           {!hasNameplate(art.nameplate?.art, art.cdn) ? <Text style={styles.name}>{me?.nickname}</Text> : null}
-          {titleName ? <Tag text={titleName} tone="gold" /> : null}
+          {titleName ? (
+            <Tag text={titleName} tone="gold" icon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} />} />
+          ) : null}
         </View>
         {dirty ? (
           <Button label="不試了，換回原本的" kind="quiet" compact onPress={() => setTrying({})} />

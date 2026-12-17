@@ -11,6 +11,7 @@ import {
   type ArtUse,
   type CosmeticArt,
   type EquipmentArt,
+  type EquippedSlot,
 } from '../lib/cosmetics.logic';
 
 /**
@@ -97,6 +98,32 @@ export function CosmeticAvatar({
   );
 }
 
+/**
+ * The equipped title's small icon (ASSET-15, first enabled type after the launch three): `icon_small`, bundled first,
+ * then the server's art. Nothing when there is neither, so the title text stands alone as before.
+ */
+export function CosmeticTitleIcon({
+  slot,
+  cdn,
+  size = 16,
+}: {
+  slot?: EquippedSlot;
+  cdn?: string | null;
+  size?: number;
+}) {
+  if (!slot) return null;
+  const local = bundledArt(
+    slot.assetId,
+    variantsFor('title', 'equipped').map((v) => v.name),
+  );
+  if (local === null && !pickArt('title', 'equipped', slot.art, cdn)) return null;
+  return (
+    <View style={{ width: size, height: size }} accessible={false}>
+      <CosmeticImage type="title" assetId={slot.assetId} art={slot.art} cdn={cdn} use="equipped" />
+    </View>
+  );
+}
+
 /** Whether CosmeticNameplate will draw anything for this art (the screen otherwise keeps its plain name). */
 export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined) {
   return nameplateSlices(art, cdn, 17) !== null;
@@ -111,12 +138,15 @@ export function CosmeticNameplate({
   cdn,
   name,
   title,
+  titleIcon,
   compact,
 }: {
   art?: CosmeticArt;
   cdn?: string | null;
   name: string;
   title?: string;
+  /** the equipped title's icon (CosmeticTitleIcon), drawn before the title text */
+  titleIcon?: ReactNode;
   compact?: boolean;
 }) {
   const height = compact ? 17 : 53;
@@ -142,9 +172,12 @@ export function CosmeticNameplate({
           {name}
         </Text>
         {!compact && title ? (
-          <Text style={{ color: s.colour, fontSize: 10 }} numberOfLines={1}>
-            {title}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            {titleIcon}
+            <Text style={{ color: s.colour, fontSize: 10 }} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
         ) : null}
       </View>
     </View>

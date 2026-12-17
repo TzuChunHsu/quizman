@@ -27,7 +27,8 @@ import {
   usePrefetchSettings,
 } from '../../src/lib/cosmetics';
 import { homeThemePalette } from '../../src/lib/theme.logic';
-import { isArtType } from '../../src/lib/cosmetics.logic';
+import { isArtType, pickArt } from '../../src/lib/cosmetics.logic';
+import { bundledArt } from '../../src/lib/cosmetics-bundled';
 import { cue } from '../../src/lib/feedback';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
@@ -442,6 +443,23 @@ export default function ShopScreen() {
                   }}
                   fallback={<Icon name="idcard" size={50} color={palette.navy} />}
                 />
+              ) : preview.type === 'title' &&
+                (preview.assetId || tapped) &&
+                (pickArt('title', 'detail', tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ||
+                  bundledArt(preview.assetId, ['icon'])) ? (
+                // ASSET-15: the title's own icon (detail size) with its name under it
+                <View style={{ alignItems: 'center', gap: space.xs }}>
+                  <View style={{ width: 96, height: 96 }}>
+                    <CosmeticImage
+                      type="title"
+                      assetId={preview.assetId}
+                      art={tapped ?? preview.art}
+                      cdn={previewArt.data?.cdn ?? cdn}
+                      use="detail"
+                    />
+                  </View>
+                  <Text style={styles.itemName}>{preview.name}</Text>
+                </View>
               ) : (
                 <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
               )}

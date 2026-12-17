@@ -116,3 +116,16 @@ describe('bundled defaults (§9)', () => {
     expect(bundledArt('avatar-default', ['thumb'])).toBeNull();
   });
 });
+
+describe('titles (ASSET-15, first enabled type)', () => {
+  it('the equipped title uses icon_small and the shop detail uses icon', () => {
+    const a = art({ icon_small: sha('1'), icon: sha('2') });
+    expect(pickArt('title', 'equipped', a, cdn)).toEqual({ variant: 'icon_small', uri: `${cdn}/${sha('1')}.webp` });
+    expect(pickArt('title', 'detail', a, cdn)).toEqual({ variant: 'icon', uri: `${cdn}/${sha('2')}.webp` });
+    expect(pickArt('title', 'list', a, cdn)?.variant).toBe('icon_small');
+  });
+  it('a title without art, or from another host, draws no icon', () => {
+    expect(pickArt('title', 'equipped', undefined, cdn)).toBeNull();
+    expect(pickArt('title', 'equipped', art({ icon_small: sha('1') }), 'https://example.com')).toBeNull();
+  });
+});
