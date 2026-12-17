@@ -525,6 +525,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     expect(bought.status, JSON.stringify(bought.body.error)).toBe(200);
     expect((await equip()).status).toBe(200);
     expect((await call(h, 'GET', '/v1/me/equipment', { token: tok })).body.data.home_theme).toEqual({
+      itemId: 'home-theme-test',
       assetId: 'test-home-v1',
       name: '測試主題',
     });

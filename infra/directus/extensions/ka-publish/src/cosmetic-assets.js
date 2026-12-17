@@ -423,3 +423,55 @@ export function shopItemAssetPatch(prev, next, version, nowIso) {
   if (next.status !== 'retired' && prev?.status === 'retired') patch.retired_at = null;
   return { patch };
 }
+
+// ---------------------------------------------------------------------------------------------- usage (ASSET-10)
+// The API's /internal/analytics/cosmetics answer, turned into the ana_cosmetic_usage projection (one row per item,
+// replaced whole on each sync) and a read-only `usage` summary per asset version row (matched by asset id and
+// version, which the game database keeps unique). Counts only: the API sends no user ids and neither do these rows.
+
+export const USAGE_COLLECTION = 'ana_cosmetic_usage';
+
+export function usageRows(data, syncedAt) {
+  return (data?.items ?? []).map((i) => ({
+    id: i.itemId,
+    item_type: i.itemType,
+    asset_version_id: i.assetVersionId ?? null,
+    owners: Number(i.owners) || 0,
+    equipped: Number(i.equipped) || 0,
+    on_sale: Boolean(i.onSale),
+    releases: Array.isArray(i.releases) ? i.releases : [],
+    synced_at: syncedAt,
+  }));
+}
+
+/** `{ key: 'asset_id|version', usage }` for each version the game database knows. */
+export function versionUsage(data, syncedAt) {
+  return (data?.versions ?? []).map((v) => ({
+    key: `${v.assetId}|${v.version}`,
+    usage: {
+      asset_version_id: v.assetVersionId,
+      owners: Number(v.owners) || 0,
+      equipped: Number(v.equipped) || 0,
+      on_sale: Boolean(v.onSale),
+      releases: Number(v.releases) || 0,
+      // when these figures last changed; an unchanged sync leaves the row alone
+      updated_at: syncedAt,
+    },
+  }));
+}
+
+/** Rows whose stored usage differs from the new one, so an unchanged sync writes nothing. */
+export function usagePatches(rows, data, syncedAt) {
+  const fresh = new Map(versionUsage(data, syncedAt).map((u) => [u.key, u.usage]));
+  const out = [];
+  for (const r of rows ?? []) {
+    const next = fresh.get(`${r.asset_id}|${r.version}`) ?? null;
+    const prev = r.usage ?? null;
+    const same =
+      next && prev
+        ? ['asset_version_id', 'owners', 'equipped', 'on_sale', 'releases'].every((k) => prev[k] === next[k])
+        : next === prev;
+    if (!same) out.push({ id: r.id, usage: next });
+  }
+  return out;
+}

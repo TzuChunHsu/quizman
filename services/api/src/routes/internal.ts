@@ -60,6 +60,7 @@ import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { effectiveMode, modeState, setMode } from '../services/operating-mode';
 import { dashboardFigures } from '../services/dashboards';
+import { cosmeticUsage } from '../services/cosmetic-usage';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
@@ -343,6 +344,11 @@ export function internalRoutes() {
     const d = c.get('deps');
     const mode = await effectiveMode(d.sql, d.operatingMode);
     return ok(c, await dashboardFigures(d.sql, d.now(), mode));
+  });
+  // cosmetic usage for the CMS (ASSET-10): counts per item and per asset version, no user ids, deleted accounts excluded
+  r.get('/analytics/cosmetics', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await cosmeticUsage(d.sql, d.now()));
   });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {

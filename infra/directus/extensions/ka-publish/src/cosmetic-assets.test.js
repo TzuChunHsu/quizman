@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  usagePatches,
+  usageRows,
+  versionUsage,
   JOB,
   assetIdProblem,
   assetVersionId,
@@ -423,4 +426,67 @@ test('the runner runs one pass at a time and folds kicks into the running pass',
   await a;
   assert.equal(max, 1);
   assert.equal(runner.busy(), false);
+});
+
+test('usage rows carry counts only, one per item', () => {
+  const data = {
+    items: [
+      {
+        itemId: 'av-a',
+        itemType: 'avatar',
+        assetVersionId: 'v-1',
+        owners: 3,
+        equipped: 1,
+        onSale: true,
+        releases: ['r2', 'r1'],
+      },
+      {
+        itemId: 'np-b',
+        itemType: 'nameplate',
+        assetVersionId: null,
+        owners: 0,
+        equipped: 0,
+        onSale: false,
+        releases: ['r1'],
+      },
+    ],
+  };
+  const rows = usageRows(data, 'T');
+  assert.deepEqual(rows[0], {
+    id: 'av-a',
+    item_type: 'avatar',
+    asset_version_id: 'v-1',
+    owners: 3,
+    equipped: 1,
+    on_sale: true,
+    releases: ['r2', 'r1'],
+    synced_at: 'T',
+  });
+  assert.equal(rows[1].asset_version_id, null);
+  assert.deepEqual(usageRows({}, 'T'), []);
+});
+
+test('version usage is written only where it changed', () => {
+  const data = {
+    versions: [
+      { assetVersionId: 'v-1', assetId: 'avatar-a', version: 1, owners: 2, equipped: 1, onSale: true, releases: 1 },
+      { assetVersionId: 'v-2', assetId: 'avatar-a', version: 2, owners: 0, equipped: 0, onSale: false, releases: 0 },
+    ],
+  };
+  const [first] = versionUsage(data, 'T1');
+  assert.equal(first.key, 'avatar-a|1');
+  const rows = [
+    { id: 'a1', asset_id: 'avatar-a', version: 1, usage: { ...first.usage, updated_at: 'T0' } },
+    { id: 'a2', asset_id: 'avatar-a', version: 2, usage: null },
+    { id: 'a3', asset_id: 'avatar-a', version: 3, usage: { owners: 5 } },
+    { id: 'a4', asset_id: 'avatar-a', version: 4, usage: null },
+  ];
+  const patches = usagePatches(rows, data, 'T1');
+  // a1 unchanged; a2 gains figures; a3 is not in the game database (never published) so its stale figures clear
+  assert.deepEqual(
+    patches.map((p) => p.id),
+    ['a2', 'a3'],
+  );
+  assert.equal(patches[0].usage.updated_at, 'T1');
+  assert.equal(patches[1].usage, null);
 });

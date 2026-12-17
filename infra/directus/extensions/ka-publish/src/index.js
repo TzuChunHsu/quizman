@@ -52,6 +52,9 @@ import {
   runOnce,
   shopItemAssetPatch,
   sqlJobStore,
+  USAGE_COLLECTION,
+  usagePatches,
+  usageRows,
 } from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -1392,6 +1395,27 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   schedule('9,39 * * * *', () => run('dashboards sync', syncDashboards()));
   init('app.after', () => {
     setTimeout(() => run('dashboards sync', syncDashboards()), 35000).unref?.();
+  });
+
+  // cosmetic usage (ASSET-10): owners, equippers, on-sale state and releases per item and per asset version, counts
+  // only, so the Owner sees what a swap or a revocation touches. The item projection is replaced whole; a version row's
+  // read-only `usage` is written only when its figures change.
+  async function syncCosmeticUsage() {
+    const r = await signedFetch(env, 'GET', '/internal/analytics/cosmetics');
+    if (!r.ok) throw new Error(`cosmetic usage: ${r.error?.code ?? r.status}`);
+    const at = r.data.generatedAt;
+    const rows = usageRows(r.data, at);
+    const s = await svc(USAGE_COLLECTION);
+    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+    await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
+    const assets = await svc('ka_cosmetic_assets');
+    const current = await assets.readByQuery({ fields: ['id', 'asset_id', 'version', 'usage'], limit: -1 });
+    for (const p of usagePatches(current, r.data, at))
+      await assets.updateOne(p.id, { usage: p.usage }, { emitEvents: false });
+  }
+  schedule('14,44 * * * *', () => run('cosmetic usage sync', syncCosmeticUsage()));
+  init('app.after', () => {
+    setTimeout(() => run('cosmetic usage sync', syncCosmeticUsage()), 40000).unref?.();
   });
 
   let lastSnapshot = null;
