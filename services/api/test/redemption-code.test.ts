@@ -1,6 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { digestRedemptionCode, normalizeRedemptionCode } from '../src/services/redemption-code';
+import {
+  digestRedemptionCode,
+  generateRedemptionCode,
+  isGeneratedRedemptionCode,
+  normalizeRedemptionCode,
+} from '../src/services/redemption-code';
 
 describe('server-only redemption code identifiers', () => {
   const key = '84'.repeat(32);
@@ -35,5 +40,38 @@ describe('server-only redemption code identifiers', () => {
       'Invalid redemption key configuration',
     );
     await expect(digestRedemptionCode(key, 0, 'GAME2026XY')).rejects.toThrow('Invalid redemption key configuration');
+  });
+});
+
+describe('generated single-use code format', () => {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+  it('produces distinct printable 16-symbol payloads with one check symbol', () => {
+    const codes = Array.from({ length: 256 }, () => generateRedemptionCode());
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const code of codes) {
+      expect(code).toMatch(new RegExp(`^[${alphabet}]{17}$`));
+      expect(isGeneratedRedemptionCode(code)).toBe(true);
+    }
+  });
+
+  it('accepts case and visual grouping, but detects all single-symbol changes and adjacent swaps', () => {
+    // Fixed vectors protect the format and catch swapping the last payload symbol with its check symbol.
+    expect(isGeneratedRedemptionCode('2'.repeat(15) + '34')).toBe(true);
+    expect(isGeneratedRedemptionCode('2'.repeat(15) + '43')).toBe(false);
+    const code = generateRedemptionCode();
+    expect(isGeneratedRedemptionCode(code.toLowerCase().replace(/(.{4})/g, '$1-'))).toBe(true);
+    expect(isGeneratedRedemptionCode(code.slice(1))).toBe(false);
+    expect(isGeneratedRedemptionCode('I' + code.slice(1))).toBe(false);
+    for (let i = 0; i < code.length; i++) {
+      for (const symbol of alphabet) {
+        if (symbol !== code[i])
+          expect(isGeneratedRedemptionCode(code.slice(0, i) + symbol + code.slice(i + 1))).toBe(false);
+      }
+      if (i < code.length - 1 && code[i] !== code[i + 1]) {
+        const swapped = code.slice(0, i) + code[i + 1] + code[i] + code.slice(i + 2);
+        expect(isGeneratedRedemptionCode(swapped)).toBe(false);
+      }
+    }
   });
 });

@@ -1,6 +1,7 @@
 # Redemption codes — implementation approved; activation gated
 
-**Not implemented and not reachable.** There is no route, screen, table or job for custom codes. `flags.customRedeem`
+**Not reachable.** Server-only format and digest helpers do not implement redemption. There is no route, screen,
+table or job for custom codes. `flags.customRedeem`
 defaults to `false`. The owner approved isolated implementation in [ADR 0027](adr/0027-isolated-promotion-redemption.md); store activation still requires the policy gate below and separate approval (plan T00-11, T02B-07).
 
 ## Policy gate (must be answered first)
@@ -16,7 +17,9 @@ defaults to `false`. The owner approved isolated implementation in [ADR 0027](ad
 - Tables: `economy.redeem_campaigns` (budget, per-user limit, total limit, starts/ends, status), `redeem_codes`
   (HMAC-SHA256 of the normalised code, never the plain code), `redeem_counters`, `redemptions` (unique
   redemption issuance identity and separate single-use consumption constraints; the unique `(campaign, user)` belongs on the counter).
-- Codes: Web Crypto CSPRNG, 16 chars from the unambiguous alphabet plus a check character; shown once at generation.
+- Codes: the server helper generates 16 unambiguous symbols (80 random bits from Web Crypto) plus a typo check
+  symbol. The check detects single-symbol changes and adjacent swaps; it is not authorization. The future protected
+  issuance flow must show the raw code once and store only its keyed digest and key version.
 - Redeem = one transaction: lock campaign row → check status, window, budget, counters → insert redemption (unique) →
   ledger credit with `source_type=REDEEM, source_id=redemption id` → audit. Idempotency key required.
 - Abuse: per-user and per-IP rate limits, guests excluded, lockout after repeated invalid attempts, pause switch that
