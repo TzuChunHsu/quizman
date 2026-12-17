@@ -52,7 +52,7 @@ const DYNAMIC = new Set([
 ]);
 
 const EXCLUDE_FILE =
-  /(\.test\.|\.spec\.|[\\/]test[\\/]|config[\\/](schema|registry|resolve|coverage-cli|key-usage|known-gaps)\.ts$|[\\/]sim[\\/])/;
+  /(\.test\.|\.spec\.|[\\/]test[\\/]|config[\\/](schema|registry|resolve|coverage-cli|key-usage|known-gaps|editor)\.ts$|[\\/]sim[\\/])/;
 
 function walk(dir: string, out: string[]): void {
   if (!existsSync(dir)) return;

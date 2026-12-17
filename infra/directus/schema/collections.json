@@ -2688,6 +2688,317 @@
     ]
   },
   {
+    "collection": "ka_config_fields",
+    "meta": {
+      "note": "逐項設定編輯器：每個設定鍵一列，型別、範圍與預設值都由伺服器的設定 schema 產生。這裡不存值：儲存時寫進「遊戲設定覆寫」(ka_config) 對應群組，伺服器會再驗證整份設定；發布仍需核准。",
+      "icon": "tune",
+      "singleton": false,
+      "group": null,
+      "sort_field": null,
+      "display_template": "{{key}}（{{range_text}}）"
+    },
+    "schema": {
+      "name": "ka_config_fields"
+    },
+    "fields": [
+      {
+        "field": "key",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "設定鍵",
+          "width": "half"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "length": 160,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "group",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "設定群組",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "group_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "群組名稱",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "high_risk",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "高風險群組：只有 Owner 能改，發布需雙人核准",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "輸入型別（由 schema 產生）",
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "range_text",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "允許的範圍或選項",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "default_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預設值",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "current_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "目前覆寫值；沒有覆寫時顯示「（使用預設）」",
+          "width": "full"
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_integer",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（整數）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 integer 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "integer"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_number",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（數字）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 number 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "number"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_boolean",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "新的值（開／關）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 boolean 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "boolean"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_choice",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值：從「允許的範圍或選項」中擇一，照原樣輸入",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 enum 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "enum"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_text",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（文字）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 string 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "string"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_json",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "input-code",
+          "note": "新的值：整段 JSON（陣列或物件整個取代）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 json 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "json"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ],
+          "options": {
+            "language": "json"
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "use_default",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "勾選後移除覆寫，回到預設值",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "change_reason",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "interface": "input-multiline",
+          "note": "修改原因（必填），會一起寫進設定覆寫的紀錄",
+          "width": "full"
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_by",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["user-updated"],
+          "readonly": true,
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "special": ["date-updated"],
+          "readonly": true,
+          "width": "half"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ops_players",
     "meta": {
       "note": "玩家（最小化 PII，唯讀投影）",

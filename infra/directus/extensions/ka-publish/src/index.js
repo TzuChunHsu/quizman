@@ -21,6 +21,7 @@ import {
 import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
 import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
 import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
+import { FIELDS_COLLECTION, fieldRows, fillRow, planFieldSave, storedPayload } from './config-fields.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -125,6 +126,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     setTimeout(() => {
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
+        .then(() => syncConfigFields())
         .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
   });
@@ -210,6 +212,73 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   };
   filter('ka_config.items.create', (payload, meta, context) => checkConfig(payload, [], context));
   filter('ka_config.items.update', (payload, meta, context) => checkConfig(payload, meta?.keys ?? [], context));
+
+  // ---------------------------------------------------------------- typed config editor (KI-CMS-01, src/config-fields.js)
+  let fieldsFile = null;
+  async function configFields() {
+    if (!fieldsFile) {
+      try {
+        fieldsFile = JSON.parse(await readFile(new URL('../schema/config-fields.json', import.meta.url), 'utf8'));
+      } catch (e) {
+        if (e?.code !== 'ENOENT') throw e;
+        fieldsFile = { fields: [] };
+      }
+    }
+    return new Map(fieldsFile.fields.map((f) => [f.key, f]));
+  }
+  // metadata rows follow the server schema on every start: new keys appear, retired keys go; values never live here
+  async function syncConfigFields() {
+    const rows = fieldRows({ fields: [...(await configFields()).values()] });
+    if (!rows.length) return;
+    const s = await svc(FIELDS_COLLECTION);
+    for (let i = 0; i < rows.length; i += 200) await s.upsertMany(rows.slice(i, i + 200), { emitEvents: false });
+    await s.deleteByQuery({ filter: { key: { _nin: rows.map((r) => r.key) } }, limit: -1 }, { emitEvents: false });
+    logger.info(`ka-publish config editor: ${rows.length} keys`);
+  }
+  const overridesByGroup = async (schema) =>
+    new Map(
+      (
+        await new ItemsService('ka_config', { schema: schema ?? (await getSchema()) }).readByQuery({
+          limit: -1,
+          fields: ['group', 'overrides'],
+        })
+      ).map((r) => [r.group, r.overrides ?? {}]),
+    );
+  filter(`${FIELDS_COLLECTION}.items.read`, async (items, meta, context) => {
+    if (!Array.isArray(items) || !items.length) return items;
+    const fields = await configFields();
+    const groups = await overridesByGroup(context?.schema);
+    return items.map((row) => fillRow(row, fields.get(row?.key), groups));
+  });
+  filter(`${FIELDS_COLLECTION}.items.create`, () => {
+    throw refuse('設定鍵由伺服器的設定 schema 產生，不能手動新增。');
+  });
+  filter(`${FIELDS_COLLECTION}.items.update`, async (payload, meta, context) => {
+    // the start-up sync writes metadata with emitEvents off and never reaches this filter
+    const keys = (meta?.keys ?? []).map(String);
+    const plan = planFieldSave(keys, payload, await configFields(), await overridesByGroup(context?.schema));
+    if (plan.problem) throw refuse(plan.problem);
+    // write with the editor's own permissions (a GameOps editor cannot change high-risk groups) and in the same
+    // transaction; ka_config's own save filter then asks the API to validate the whole config
+    const cfg = new ItemsService('ka_config', {
+      schema: context?.schema ?? (await getSchema()),
+      accountability: context?.accountability ?? null,
+      knex: context?.database,
+    });
+    const existing = new Set((await cfg.readByQuery({ limit: -1, fields: ['group'] })).map((r) => r.group));
+    for (const [group, overrides] of plan.groups) {
+      const change_reason = `${keys.join(', ')}：${plan.reason}`.slice(0, 2000);
+      try {
+        if (existing.has(group)) await cfg.updateOne(group, { overrides, change_reason });
+        else await cfg.createOne({ group, overrides, change_reason });
+      } catch (e) {
+        if (e?.status === 403 || e?.code === 'FORBIDDEN')
+          throw refuse(`你的角色不能修改「${group}」群組的設定（高風險設定由 Owner 修改，發布時需雙人核准）。`);
+        throw e;
+      }
+    }
+    return storedPayload(payload);
+  });
 
   // ---------------------------------------------------------------- browser CSV import of drafts (KI-QB-01)
   // The API checks the pasted sheet; the rows are created with the editor's own permissions in one transaction, so
