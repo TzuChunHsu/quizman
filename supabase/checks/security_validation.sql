@@ -411,5 +411,29 @@ checks AS (
                                          OR has_table_privilege('ka_api', to_regclass(t), 'DELETE')),
                             'immutable; triggers present') END
   FROM unnest(ARRAY['content.cosmetic_asset_versions', 'content.cosmetic_revocations']) AS t
+
+  UNION ALL
+  -- 0057 (IAP-02): the native purchase ledger is never deleted by the API; intents and evidence events are
+  -- append-only, and verdicts move forward only (trigger economy.iap_transactions_forward_only)
+  SELECT 'iap.ledger_guarded',
+         to_regclass('economy.iap_transaction_events') IS NULL
+         OR (count(*) FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')
+                                 OR (t <> 'economy.iap_transactions'
+                                     AND has_table_privilege('ka_api', to_regclass(t), 'UPDATE'))) = 0
+             AND (SELECT count(*) FROM pg_trigger
+                  WHERE NOT tgisinternal AND tgfoid = 'ops.forbid_mutation()'::regprocedure
+                    AND tgrelid IN (to_regclass('economy.iap_purchase_intents'),
+                                    to_regclass('economy.iap_transaction_events'))) = 2
+             AND (SELECT count(*) FROM pg_trigger
+                  WHERE NOT tgisinternal AND tgrelid = to_regclass('economy.iap_transactions')
+                    AND tgfoid = to_regprocedure('economy.iap_transactions_forward_only()')) = 1),
+         CASE WHEN to_regclass('economy.iap_transaction_events') IS NULL THEN 'not created yet (0057)'
+              ELSE coalesce('ka_api may change: ' || string_agg(t, ', ')
+                              FILTER (WHERE has_table_privilege('ka_api', to_regclass(t), 'DELETE')
+                                         OR (t <> 'economy.iap_transactions'
+                                             AND has_table_privilege('ka_api', to_regclass(t), 'UPDATE'))),
+                            'guarded; triggers present') END
+  FROM unnest(ARRAY['economy.iap_purchase_intents', 'economy.iap_transactions',
+                    'economy.iap_transaction_events']) AS t
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;

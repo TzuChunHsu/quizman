@@ -84,6 +84,7 @@ export function resetSchemaCapsCache(): void {
   mailTargetingSeen = false;
   activitySeen = false;
   cosmeticAssetsSeen = false;
+  iapLedgerSeen = false;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
@@ -183,4 +184,18 @@ export async function cosmeticAssetsAvailable(sql: AnySql): Promise<boolean> {
                      AND attname = 'asset_version_id' AND NOT attisdropped) AS ok`;
   cosmeticAssetsSeen = !!row?.ok;
   return cosmeticAssetsSeen;
+}
+
+/**
+ * Migration 0057 applied (ADR 0031): economy.iap_purchase_intents, economy.iap_transactions and
+ * economy.iap_transaction_events. Without it the native purchase path answers FEATURE_UNAVAILABLE; RevenueCat
+ * settlement never reads these tables and is unaffected.
+ */
+let iapLedgerSeen = false;
+export async function iapLedgerAvailable(sql: AnySql): Promise<boolean> {
+  if (iapLedgerSeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('economy.iap_transaction_events') IS NOT NULL AS ok`;
+  iapLedgerSeen = !!row?.ok;
+  return iapLedgerSeen;
 }
