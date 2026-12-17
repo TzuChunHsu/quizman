@@ -2192,6 +2192,16 @@
         "schema": {}
       },
       {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "用量與異常監控：已兌換、最近一小時、預算剩餘、停用代碼、被鎖定的玩家（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
         "field": "api_result",
         "type": "json",
         "meta": {

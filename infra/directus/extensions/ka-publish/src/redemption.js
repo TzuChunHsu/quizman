@@ -16,11 +16,38 @@ const uuid = (v) => typeof v === 'string' && UUID.test(v);
 const MAX_BATCH = 10_000;
 
 /** Fields the API may echo back into the item; everything else the editor owns. */
-export const API_FIELDS = ['api_status', 'api_revision', 'api_result', 'api_stats'];
+export const API_FIELDS = ['api_status', 'api_revision', 'api_result', 'api_stats', 'api_report'];
 
 const num = (v, d = 0) => (v === null || v === undefined || v === '' ? d : Number(v));
 const nullableNum = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 const iso = (v) => (v ? new Date(v).toISOString() : null);
+
+/**
+ * One zh-TW line for the campaign list and the 「獎勵活動」 dashboard, from the API's usage and abuse figures
+ * (campaignStats). Locked players are counted across all campaigns: a failed guess cannot name the campaign it aimed at.
+ */
+export function redeemReportSummary(stats) {
+  if (!stats || typeof stats !== 'object') return '';
+  const n = (v) => (Number.isFinite(v) ? v : null);
+  const parts = [];
+  if (n(stats.redeemed) !== null)
+    parts.push(
+      `已兌換 ${stats.redeemed} 次${n(stats.players) !== null ? `（${stats.players} 人）` : ''}` +
+        (n(stats.totalLimit) !== null ? `／上限 ${stats.totalLimit}` : ''),
+    );
+  if (n(stats.lastHour) !== null) parts.push(`最近一小時 ${stats.lastHour} 次`);
+  if (n(stats.coinsIssued) !== null || n(stats.creditsIssued) !== null)
+    parts.push(`已發 ${stats.coinsIssued ?? 0} 金幣／${stats.creditsIssued ?? 0} 靈感`);
+  if (n(stats.coinsLeft) !== null && (stats.coinsIssued > 0 || stats.coinsLeft > 0))
+    parts.push(`金幣預算剩 ${stats.coinsLeft}`);
+  if (n(stats.creditsLeft) !== null && (stats.creditsIssued > 0 || stats.creditsLeft > 0))
+    parts.push(`靈感預算剩 ${stats.creditsLeft}`);
+  if (n(stats.codes) !== null && stats.codeType === 'GENERATED')
+    parts.push(`代碼 ${stats.codes} 組（停用 ${stats.disabledCodes ?? 0}）`);
+  if (n(stats.lockedPlayers24h) !== null && stats.lockedPlayers24h > 0)
+    parts.push(`注意：24 小時內 ${stats.lockedPlayers24h} 位玩家因猜錯太多次被暫時鎖定（全部活動合計）`);
+  return parts.join('・');
+}
 
 /** The draft the API validates (RedeemDraftZ). `row` is the merged item; publicCode only when the editor typed one. */
 export function draftFromRow(row, staffId, publicCode) {

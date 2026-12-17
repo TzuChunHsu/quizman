@@ -445,6 +445,81 @@
           }
         }
       ]
+    },
+    {
+      "name": "獎勵活動",
+      "icon": "redeem",
+      "color": "#B9770E",
+      "note": "兌換碼與獎勵信件的用量。數字由遊戲伺服器每 5 分鐘回寫；啟用、暫停與發送都要走管理請求與第二人核准。",
+      "panels": [
+        {
+          "name": "進行中的兌換碼活動",
+          "icon": "confirmation_number",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 24,
+          "height": 12,
+          "show_header": true,
+          "note": "已兌換、最近一小時、預算剩餘、停用代碼、被鎖定的玩家",
+          "options": {
+            "collection": "ka_redeem_campaigns",
+            "limit": 20,
+            "sortField": "title",
+            "sortDirection": "asc",
+            "displayTemplate": "{{title}}｜{{api_status}}｜{{api_report}}",
+            "filter": {
+              "_and": [
+                {
+                  "api_status": {
+                    "_in": ["ACTIVE", "PAUSED"]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "已發送的獎勵信件",
+          "icon": "mail",
+          "type": "list",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 24,
+          "height": 12,
+          "show_header": true,
+          "note": "可收到人數、已領、已發、預算剩餘",
+          "options": {
+            "collection": "ka_mail_campaigns",
+            "limit": 20,
+            "sortField": "title",
+            "sortDirection": "asc",
+            "displayTemplate": "{{title}}｜{{api_report}}",
+            "filter": {
+              "_and": [
+                {
+                  "api_status": {
+                    "_eq": "PUBLISHED"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "怎麼看這頁",
+          "icon": "help",
+          "type": "label",
+          "position_x": 1,
+          "position_y": 13,
+          "width": 48,
+          "height": 4,
+          "show_header": false,
+          "options": {
+            "text": "「最近一小時」突然變多，或「被鎖定的玩家」增加，可能有人在猜代碼：可以申請暫停活動或停用某一批代碼。這頁只顯示數字，不會發出任何獎勵。"
+          }
+        }
+      ]
     }
   ]
 }

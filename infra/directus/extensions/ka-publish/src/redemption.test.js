@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codesCsv, draftFromRow, mountRedemption, refusalText, splitPayload } from './redemption.js';
+import {
+  codesCsv,
+  draftFromRow,
+  mountRedemption,
+  redeemReportSummary,
+  refusalText,
+  splitPayload,
+} from './redemption.js';
 import { signRequest } from './manifest.js';
 
 const USER = '00000000-0000-4000-8000-000000000001';
@@ -182,4 +189,43 @@ test('disable a batch and read stats through the signed API', async () => {
   const s = await m.send(`${BASE}/:campaignId/stats`, { body: {} });
   assert.equal(s.status, 200);
   assert.equal(m.calls.at(-1)[1].method, 'GET');
+});
+
+test('redeemReportSummary: usage, pace, budgets and a lockout warning in one line', () => {
+  const line = redeemReportSummary({
+    codeType: 'GENERATED',
+    codes: 500,
+    disabledCodes: 100,
+    redeemed: 42,
+    players: 40,
+    totalLimit: null,
+    lastHour: 7,
+    coinsIssued: 2100,
+    coinsLeft: 7900,
+    creditsIssued: 0,
+    creditsLeft: 0,
+    lockedPlayers24h: 3,
+  });
+  assert.equal(
+    line,
+    '已兌換 42 次（40 人）・最近一小時 7 次・已發 2100 金幣／0 靈感・金幣預算剩 7900・代碼 500 組（停用 100）・' +
+      '注意：24 小時內 3 位玩家因猜錯太多次被暫時鎖定（全部活動合計）',
+  );
+  assert.equal(
+    redeemReportSummary({
+      codeType: 'PUBLIC',
+      redeemed: 0,
+      players: 0,
+      totalLimit: 100,
+      lastHour: 0,
+      lockedPlayers24h: 0,
+    }),
+    '已兌換 0 次（0 人）／上限 100・最近一小時 0 次',
+  );
+  assert.equal(redeemReportSummary(null), '');
+});
+
+test('splitPayload drops the API-written report line too', () => {
+  const { clean } = splitPayload({ title: 't', api_report: 'forged', api_status: 'ACTIVE' });
+  assert.deepEqual(clean, { title: 't' });
 });

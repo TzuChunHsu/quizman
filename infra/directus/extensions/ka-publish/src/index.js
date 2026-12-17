@@ -4,7 +4,14 @@
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
-import { draftFromRow, mountRedemption, REDEEM_COLLECTION, refusalText, splitPayload } from './redemption.js';
+import {
+  draftFromRow,
+  mountRedemption,
+  REDEEM_COLLECTION,
+  redeemReportSummary,
+  refusalText,
+  splitPayload,
+} from './redemption.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
@@ -170,6 +177,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       name: 'DirectusError',
       code: 'INVALID_PAYLOAD',
       status: 400,
+      extensions: { reason: message },
+    });
+  // a save by a CMS account that is not linked to a staff id is a permission problem, not a server error
+  const forbid = (message) =>
+    Object.assign(new Error(message), {
+      name: 'DirectusError',
+      code: 'FORBIDDEN',
+      status: 403,
       extensions: { reason: message },
     });
   const saveProblem = (next) => originProblem(next) ?? reviewProblem(next);
@@ -853,7 +868,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const rows = await svc(MAIL_COLLECTION);
     for (const id of keys.length ? keys : [null]) {
       const problems = mailProblems({ ...(id ? await rows.readOne(id) : {}), ...payload });
-      if (problems.length) throw new Error(`信件無法儲存：${problems.join('；')}`);
+      if (problems.length) throw refuse(`信件無法儲存：${problems.join('；')}`);
     }
     return payload;
   }
@@ -890,7 +905,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   async function redeemSave(payload, keys, accountability) {
     const { clean, publicCode } = splitPayload(payload);
     const staffId = await staffIdOf(accountability);
-    if (!staffId) throw new Error('這個 CMS 帳號沒有連結 staff id，不能編輯兌換碼活動。');
+    if (!staffId) throw forbid('這個 CMS 帳號沒有連結 staff id，不能編輯兌換碼活動。');
     const campaigns = await svc(REDEEM_COLLECTION);
     // a new row gets its id here so the API draft and the CMS row share it
     if (!keys.length && !clean.id) clean.id = randomUUID();
@@ -902,7 +917,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         '/internal/redeem/drafts',
         draftFromRow({ ...current, ...clean, id }, staffId, publicCode),
       );
-      if (!r.ok) throw new Error(refusalText(r.error));
+      if (!r.ok) throw refuse(refusalText(r.error));
     }
     // api_* fields are written by the actions below in system context; editors cannot set them
     return clean;
@@ -924,7 +939,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     for (const id of keys.length ? keys : [null]) {
       const merged = { ...(id ? await rows.readOne(id) : {}), ...payload };
       const problems = announcementProblems(merged);
-      if (problems.length) throw new Error(`公告無法儲存：${problems.join('；')}`);
+      if (problems.length) throw refuse(`公告無法儲存：${problems.join('；')}`);
       if (keys.length <= 1) payload.audience_summary = audienceSummary(merged);
     }
     return payload;
@@ -939,7 +954,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await (await svc(REDEEM_COLLECTION))
       .updateOne(
         id,
-        { api_status: status, api_revision: revision, api_stats: stats, api_report: mailReportSummary(stats) },
+        { api_status: status, api_revision: revision, api_stats: stats, api_report: redeemReportSummary(stats) },
         { emitEvents: false },
       )
       .catch(() => null);

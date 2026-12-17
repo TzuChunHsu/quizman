@@ -7,7 +7,11 @@
  *   - the typed config editor: GameOps edits a key it may change, out-of-range and reasonless saves are refused,
  *     a high-risk group is refused by the row rule on ka_config, the Owner's invalid combination is refused by the
  *     API's config check, and "use default" removes the override,
- *   - least privilege: Support reads neither projection nor editor; nobody can create editor rows.
+ *   - LiveOps drafts: GameOps saves a redemption campaign (the typed code becomes a keyed digest and appears in no
+ *     CMS or Game table) and a budgeted reward mail as API drafts; refused drafts are not saved; the Owner's
+ *     announcement gets its field checks and audience line; nothing is published or paid,
+ *   - least privilege: Support reads neither projection nor editor and cannot create campaigns; nobody can create
+ *     editor rows.
  *   - the Core licence path: Directus without a licence refuses custom permission rules, so the hook installs the
  *     plain rows and enforces the declared rules itself (src/guard.js). Every check above runs through that path.
  * Core also caps active collections at 25 and seats at 3, so the fixture leaves out eight projection collections this
@@ -105,7 +109,9 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
   let roles: Role[] = [];
 
   beforeAll(async () => {
-    h = await setup('cms_liveops', { overrides: { now: () => Date.now() } });
+    h = await setup('cms_liveops', {
+      overrides: { now: () => Date.now(), redemptionKeys: { active: 1, keys: { 1: 'c3'.repeat(32) } } },
+    });
     // the Game side: one registered player and one guest played today
     const release = (await publishSynthetic(h, { releaseId: 'cms-liveops-1', seq: 1 })).manifest.releaseId;
     for (const guest of [false, true]) {
@@ -215,6 +221,10 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     const board = boards.body.data.find((d: { name: string }) => d.name === '活躍玩家');
     expect(board.panels.map((p: { name: string }) => p.name)).toEqual(
       expect.arrayContaining(['今日活躍（DAU）', '近 30 天活躍（MAU）', '數字是否精確']),
+    );
+    const rewards = boards.body.data.find((d: { name: string }) => d.name === '獎勵活動');
+    expect(rewards.panels.map((p: { name: string }) => p.name)).toEqual(
+      expect.arrayContaining(['進行中的兌換碼活動', '已發送的獎勵信件']),
     );
     roles = (await call('/roles?fields=id,name&limit=-1', { bearer: admin })).body.data;
     for (const name of ['Owner', 'GameOps', 'Support'])
@@ -329,6 +339,167 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     });
   });
 
+  it('LiveOps drafts: a redemption campaign, a reward mail and an announcement save through the real hook', async () => {
+    const opsStaff = randomUUID();
+    await h.admin`INSERT INTO ops.staff (user_id, role) VALUES (${opsStaff}, 'OPS')`;
+    const link = await call(`/users/${users.GameOps!.id}`, {
+      method: 'PATCH',
+      bearer: admin,
+      body: { ka_staff_id: opsStaff },
+    });
+    expect(link.status, JSON.stringify(link.body)).toBe(200);
+    const t = users.GameOps!.token;
+
+    // Redemption: the draft reaches the API before Directus writes the row; the typed code is kept as a keyed digest.
+    const code = 'LIVEOPSREHEARSAL7';
+    const made = await call('/items/ka_redeem_campaigns', {
+      method: 'POST',
+      bearer: t,
+      body: {
+        code_type: 'PUBLIC',
+        purpose: 'COMMUNITY',
+        title: '社群兌換演練',
+        coins: 50,
+        total_limit: 100,
+        per_player_limit: 1,
+        budget_coins: 5000,
+        public_code: code,
+      },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const redeemId = made.body.data.id as string;
+    expect(
+      await h.admin`SELECT status, created_by FROM economy.redeem_campaigns WHERE campaign_id = ${redeemId}`,
+    ).toEqual([{ status: 'DRAFT', created_by: opsStaff }]);
+    expect(await h.admin`SELECT single_use FROM economy.redeem_codes WHERE campaign_id = ${redeemId}`).toEqual([
+      { single_use: false },
+    ]);
+    await until('the redemption status on the CMS row', async () => {
+      const r = await call(`/items/ka_redeem_campaigns/${redeemId}?fields=api_status`, { bearer: t });
+      return r.body?.data?.api_status === 'DRAFT';
+    });
+    // the usage and abuse line the 「獎勵活動」 dashboard lists
+    const report = await call(`/items/ka_redeem_campaigns/${redeemId}?fields=api_report`, { bearer: t });
+    expect(report.body.data.api_report).toBe(
+      '已兌換 0 次（0 人）／上限 100・最近一小時 0 次・已發 0 金幣／0 靈感・金幣預算剩 5000',
+    );
+    const forged = await call(`/items/ka_redeem_campaigns/${redeemId}`, {
+      method: 'PATCH',
+      bearer: t,
+      body: { api_report: '偽造' },
+    });
+    expect(forged.status).toBeGreaterThanOrEqual(400);
+    // A draft the API refuses is not saved, and the message does not repeat the code.
+    const refused = await call('/items/ka_redeem_campaigns', {
+      method: 'POST',
+      bearer: t,
+      body: { code_type: 'PUBLIC', purpose: 'COMMUNITY', title: '沒有獎勵', public_code: 'NOREWARD123' },
+    });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(refused.body)).toContain('兌換碼活動沒有存檔');
+    expect(JSON.stringify(refused.body)).not.toContain('NOREWARD123');
+    expect(
+      (await call('/items/ka_redeem_campaigns?filter[title][_eq]=沒有獎勵&fields=id', { bearer: t })).body.data,
+    ).toEqual([]);
+    // Support may not create campaigns: checked in the least-privilege test once Support has a seat.
+
+    // Reward mail: saved as an API draft with its budget; a budget below one attachment is refused before saving.
+    const mail = await call('/items/ka_mail_campaigns', {
+      method: 'POST',
+      bearer: t,
+      body: {
+        kind: 'EVENT_REWARD',
+        title: '活動獎勵演練',
+        body: '感謝參加活動',
+        coins: 30,
+        audience: 'ALL_REGISTERED',
+        budget_coins: 300,
+      },
+    });
+    expect(mail.status, JSON.stringify(mail.body)).toBe(200);
+    const mailId = mail.body.data.id as string;
+    await until('the mail draft in the Game API', async () => {
+      const [m] =
+        await h.admin`SELECT status, coins, budget_coins FROM game.mail_campaigns WHERE campaign_id = ${mailId}`;
+      return m && m.status === 'DRAFT' && m.coins === 30 && Number(m.budget_coins) === 300;
+    });
+    const tooSmall = await call('/items/ka_mail_campaigns', {
+      method: 'POST',
+      bearer: t,
+      body: {
+        kind: 'EVENT_REWARD',
+        title: '預算不足',
+        body: '預算不足',
+        coins: 30,
+        audience: 'ALL_REGISTERED',
+        budget_coins: 10,
+      },
+    });
+    expect(tooSmall.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(tooSmall.body)).toContain('信件無法儲存');
+    // Nothing is published and nobody is paid: publishing is only the approved admin action.
+    expect(await h.admin`SELECT count(*)::int AS n FROM game.mail_state WHERE campaign_id = ${mailId}`).toEqual([
+      { n: 0 },
+    ]);
+
+    // Announcement (Owner): field checks run at save time and the audience line is written for the reviewer.
+    const o = users.Owner!.token;
+    const badAnnouncement = await call('/items/ka_announcements', {
+      method: 'POST',
+      bearer: o,
+      body: { title: '緊急維護', body: '今晚維護', status: 'draft', urgent: true },
+    });
+    expect(badAnnouncement.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(badAnnouncement.body)).toContain('緊急公告必須設定結束時間');
+    const announcement = await call('/items/ka_announcements', {
+      method: 'POST',
+      bearer: o,
+      body: {
+        title: '新題庫上線',
+        body: '本週新增題目',
+        status: 'draft',
+        category: 'UPDATE',
+        audience: 'REGISTERED',
+        platforms: ['android'],
+        min_app_version: '1.4.0',
+      },
+    });
+    expect(announcement.status, JSON.stringify(announcement.body)).toBe(200);
+    const saved = await call(`/items/ka_announcements/${announcement.body.data.id}?fields=audience_summary`, {
+      bearer: o,
+    });
+    expect(saved.body.data.audience_summary).toBe('已綁定帳號的玩家・Android・App 1.4.0 以上');
+    // GameOps has no announcement permissions.
+    expect((await call('/items/ka_announcements', { bearer: t })).status).toBe(403);
+
+    // The typed code never reached the CMS database (rows, revisions, activity) or any Game table.
+    const scan = async (url: string) => {
+      const db = connect({ url, max: 1 });
+      try {
+        const tables = await db<{ s: string; t: string }[]>`
+          SELECT table_schema AS s, table_name AS t FROM information_schema.tables
+          WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema')`;
+        const hits: string[] = [];
+        for (const { s, t: table } of tables) {
+          const [r] = await db.unsafe<{ n: number }[]>(
+            `SELECT count(*)::int AS n FROM "${s}"."${table}" x WHERE strpos(upper(x::text), $1) > 0`,
+            [code],
+          );
+          if (r!.n > 0) hits.push(`${s}.${table}`);
+        }
+        return hits;
+      } finally {
+        await db.end();
+      }
+    };
+    const cmsUrl = new URL(ADMIN_URL);
+    cmsUrl.pathname = `/${CMS_DB}`;
+    expect(await scan(cmsUrl.toString())).toEqual([]);
+    const gameUrl = new URL(ADMIN_URL);
+    gameUrl.pathname = '/ka_test_cms_liveops';
+    expect(await scan(gameUrl.toString())).toEqual([]);
+  });
+
   it('least privilege: nobody creates editor rows or edits their metadata; Support sees neither page', async () => {
     const create = await call('/items/ka_config_fields', {
       method: 'POST',
@@ -359,6 +530,12 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     expect((await call('/items/ka_config_fields?limit=1', { bearer: support })).status).toBe(403);
     expect((await call('/items/ana_activity', { bearer: support })).status).toBe(403);
     expect((await call('/items/ka_config', { bearer: support })).status).toBe(403);
+    const supportRedeem = await call('/items/ka_redeem_campaigns', {
+      method: 'POST',
+      bearer: support,
+      body: { code_type: 'PUBLIC', purpose: 'COMMUNITY', title: '客服不可建立', coins: 1, budget_coins: 1 },
+    });
+    expect(supportRedeem.status).toBe(403);
     // Support may file only the requests on its list, and only its own profile
     const ask = await call('/items/ops_admin_requests', {
       method: 'POST',

@@ -11,7 +11,7 @@
  * custody and journal storage).
  */
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +20,7 @@ import { connect, type Sql } from '@ka/db';
 import { migrate } from '@ka/db/tooling';
 import { processDeletions } from '../src/jobs/tasks';
 import { requestDeletion } from '../src/services/profiles';
+import { credit, ensureWallets } from '../src/services/wallet';
 import { ADMIN_URL, setup, uid, withTestMigrationLock, type Harness } from './helpers';
 // @ts-expect-error plain ESM module without types (runs inside the backup container)
 import * as backup from '../../backup/container/backup.mjs';
@@ -80,6 +81,71 @@ async function seedPlayer(sql: Sql, userId: string, name: string) {
     VALUES (${userId}, 0, '\\x01'::bytea, 1)`;
 }
 
+// Reward and financial records that a restore must bring back exactly (superuser reads, so RLS does not hide rows).
+const REWARD_TABLES = [
+  'economy.redeem_campaigns',
+  'economy.redeem_codes',
+  'economy.redeem_player_counts',
+  'economy.redemptions',
+  'game.mail_campaigns',
+  'game.mail_campaign_spend',
+  'game.mail_state',
+  'economy.ledger',
+  'economy.wallets',
+] as const;
+async function tableDigest(sql: Sql, table: (typeof REWARD_TABLES)[number]) {
+  const [row] = await sql.unsafe<{ n: number; md5: string }[]>(
+    `SELECT count(*)::int AS n, md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS md5 FROM ${table} t`,
+  );
+  return row!;
+}
+
+/**
+ * The rows that one code redemption and one mail claim write (redemption.ts redeem, mail.ts claim), seeded directly:
+ * the routes themselves are covered by redemption.db.test.ts and mail-v2.db.test.ts; this file tests that a restore
+ * brings those rows back and that the deletion replay leaves them alone.
+ */
+async function seedRewards(sql: Sql, players: string[]) {
+  const redeem = randomUUID();
+  const mail = randomUUID();
+  const digest = 'ab'.repeat(32);
+  await sql`INSERT INTO economy.redeem_campaigns (campaign_id, code_type, purpose, title, coins, total_limit, budget_coins,
+              status, code_count, redeemed_count, coins_issued, created_by, activate_request, activated_at)
+            VALUES (${redeem}, 'PUBLIC', 'COMMUNITY', '還原演練', 50, 100, 1000, 'ACTIVE', 1, ${players.length},
+              ${50 * players.length}, 'ops-dr', 'req-dr-redeem', now())`;
+  await sql`INSERT INTO economy.redeem_codes (key_version, digest, campaign_id, batch_id, single_use)
+            VALUES (1, ${digest}, ${redeem}, ${randomUUID()}, false)`;
+  await sql`INSERT INTO game.mail_campaigns (campaign_id, kind, title, body, coins, audience, status, created_by,
+              publish_request, published_at, budget_coins)
+            VALUES (${mail}, 'EVENT_REWARD', '還原演練', '還原演練信件', 30, 'ALL_REGISTERED', 'PUBLISHED', 'ops-dr',
+              'req-dr-mail', now(), 300)`;
+  await sql`INSERT INTO game.mail_campaign_spend (campaign_id, coins_paid, claims)
+            VALUES (${mail}, ${30 * players.length}, ${players.length})`;
+  await sql.begin(async (tx) => {
+    for (const userId of players) {
+      const redemptionId = randomUUID();
+      await tx`INSERT INTO economy.redeem_player_counts (campaign_id, user_id, uses) VALUES (${redeem}, ${userId}, 1)`;
+      await tx`INSERT INTO economy.redemptions (redemption_id, campaign_id, user_id, key_version, code_digest, single_use,
+                 coins, credits)
+               VALUES (${redemptionId}, ${redeem}, ${userId}, 1, ${digest}, false, 50, 0)`;
+      await ensureWallets(tx, userId);
+      await credit(tx, userId, 'coins', 50, {
+        sourceType: 'REDEEM',
+        sourceId: redemptionId,
+        transactionGroup: redemptionId,
+      });
+      await credit(tx, userId, 'coins', 30, {
+        sourceType: 'MAIL_REWARD',
+        sourceId: `${mail}:${userId}`,
+        transactionGroup: randomUUID(),
+      });
+      await tx`INSERT INTO game.mail_state (campaign_id, user_id, read_at, claimed_at, claim_result)
+               VALUES (${mail}, ${userId}, now(), now(),
+                 ${tx.json({ mailId: mail, coins: 30, credits: { toFree: 0, toReserve: 0, pending: 0 } })})`;
+    }
+  });
+}
+
 beforeAll(async () => {
   h = await setup('dr_deletion_replay');
   root = connect({ url: ADMIN_URL, max: 1 });
@@ -91,6 +157,7 @@ beforeAll(async () => {
     [keeper, 'stays'],
   ] as const)
     await seedPlayer(h.admin, u, n);
+  await seedRewards(h.admin, [after, keeper]);
   await h.api.begin((tx) => requestDeletion(tx, before, h.clock.now()));
   await processDeletions(h.admin, h.clock.now());
 }, 120_000);
@@ -161,6 +228,12 @@ describe('restore plus signed deletion replay does not revive a deleted account'
     expect(late).toEqual({ nickname: 'late', deleted_at: null });
     const [gone] = await target<{ nickname: string }[]>`SELECT nickname FROM game.profiles WHERE user_id = ${before}`;
     expect(gone!.nickname).toBe('已刪除玩家');
+    // Redemptions, mail claims, budgets, ledger and wallets come back row for row.
+    for (const table of REWARD_TABLES) {
+      const restored = await tableDigest(target, table);
+      expect(restored, table).toEqual(await tableDigest(h.admin, table));
+      expect(restored.n, table).toBeGreaterThan(0);
+    }
   }, 120_000);
 
   it('the verified replay and the scheduled job scrub the late player in the restored copy only', async () => {
@@ -198,6 +271,8 @@ describe('restore plus signed deletion replay does not revive a deleted account'
     expect(await target`SELECT nickname FROM game.profiles WHERE user_id = ${keeper}`).toEqual([{ nickname: 'stays' }]);
     expect(await target`SELECT 1 FROM game.player_long_term_exposures WHERE user_id = ${keeper}`).toHaveLength(1);
     expect(await target`SELECT * FROM economy.wallets ORDER BY 1, 2`).toEqual(wallets);
+    for (const table of ['economy.redemptions', 'economy.ledger', 'game.mail_campaign_spend'] as const)
+      expect(await tableDigest(target, table), table).toEqual(await tableDigest(h.admin, table));
 
     // Replaying the same journal writes nothing more.
     const outbox = await target`SELECT count(*)::int AS n FROM ops.projection_outbox`;
