@@ -4224,6 +4224,96 @@
     ]
   },
   {
+    "collection": "ops_iap_selftests",
+    "meta": {
+      "note": "Apple 購買驗證自檢（只有 Owner）：確認伺服器能驗證 Apple 的交易簽章。只讀檢查，不會改任何資料；勾選線上會向 Apple 查詢憑證狀態，10 分鐘最多 6 次。",
+      "icon": "verified",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_iap_selftests"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "online",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "勾選＝線上檢查（向 Apple 查詢憑證是否被撤銷）；不勾＝離線檢查"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（回寫）PASSED、FAILED、RATE_LIMITED、ERROR 或 REJECTED"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（回寫）伺服器的自檢報告"
+        },
+        "schema": {}
+      },
+      {
+        "field": "wall_ms",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（回寫）從後台送出到收到結果的毫秒數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "note": "建立者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ops_operating_mode_changes",
     "meta": {
       "note": "營運模式：單人營運（預設，Owner 一人用驗證碼自行確認）或多人審批（需要另一位管理員核准）。只有 Owner 可以切換，需要驗證碼並寫下原因；每次切換都會記錄。",
