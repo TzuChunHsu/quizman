@@ -521,6 +521,15 @@ export const OwnerDecisionReqZ = z.strictObject({
 });
 export type OwnerDecisionReq = z.infer<typeof OwnerDecisionReqZ>;
 
+/** V8 §7: the Owner switches the back-office operating mode (needs migration 0053, a fresh TOTP and a reason). */
+export const OperatingModeSetReqZ = z.strictObject({
+  owner: uuid,
+  mode: z.enum(['SINGLE_OWNER', 'MULTI_APPROVER']),
+  reason: z.string().trim().min(5).max(500),
+  reauth: z.strictObject({ method: z.literal('TOTP'), at: z.iso.datetime() }).optional(),
+});
+export type OperatingModeSetReq = z.infer<typeof OperatingModeSetReqZ>;
+
 export const AdminApproveReqZ = z.strictObject({
   approver: uuid,
   decision: z.enum(['APPROVE', 'REJECT']),

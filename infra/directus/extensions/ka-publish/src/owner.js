@@ -39,7 +39,11 @@ export const releasePhrase = (releaseKey, reviewHash) =>
  * Can the creator of this release confirm it alone? Returns a message in Traditional Chinese, or null.
  * otpVerified is true only when the hook checked a fresh authenticator code for this user just now.
  */
+export const MODE_UNKNOWN_TEXT =
+  '無法確認目前的營運模式（API 沒有回應或回傳了未知的模式），為了安全已拒絕這個操作，請稍後再試。';
+
 export function releaseConfirmProblem({ release, mode, role, phrase, otpVerified, currentHash, now }) {
+  if (mode !== 'SINGLE_OWNER' && mode !== 'MULTI_APPROVER') return MODE_UNKNOWN_TEXT;
   if (mode !== 'SINGLE_OWNER') return '目前是多人審批模式：發布需要另一位審核者核准，不能自己確認。';
   if (role !== 'OWNER') return '只有 Owner 可以單獨確認自己建立的發布。';
   if (release.status !== 'in_review') return '請先把發布狀態改成「送審」（in_review），再確認。';
@@ -71,6 +75,7 @@ export function publishProblem({ release, approvals, cfgGroups, minApprovals, mo
   const approvers = approvals.filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL').map((a) => a.user_created);
   const multi = approvalProblem({ ...release, approvals: approvers }, cfgGroups, minApprovals);
   if (!multi) return null;
+  if (mode !== 'SINGLE_OWNER' && mode !== 'MULTI_APPROVER') return MODE_UNKNOWN_TEXT;
   if (mode !== 'SINGLE_OWNER') return multi;
   const own = approvals.filter((a) => a.kind === 'OWNER_CONFIRM' && a.user_created === release.user_created);
   if (!own.length) return multi;

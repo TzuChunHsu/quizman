@@ -63,6 +63,8 @@ async function player() {
   expect((await call(h, 'GET', '/v1/me', { token: tok })).status).toBe(200);
   return { id, tok };
 }
+const reason = (r: { body: { error: { details: unknown } | null } }) =>
+  (r.body.error?.details as { reason?: string } | undefined)?.reason;
 const gems = async (userId: string) =>
   Number(
     (await h.admin`SELECT balance FROM economy.wallets WHERE user_id = ${userId} AND currency = 'gems'`)[0]?.balance ??
@@ -272,8 +274,8 @@ describe('gems in redemption codes', () => {
     expect(ra.status, JSON.stringify(ra.body.error)).toBe(200);
     expect(ra.body.data.gems).toBe(5);
     expect(await gems(a.id)).toBe(5);
-    expect((await redeem(a.tok, 'GEMCODE01')).body.error?.details?.reason).toBe('ALREADY_REDEEMED');
-    expect((await redeem(b.tok, 'GEMCODE01')).body.error?.details?.reason).toBe('EXHAUSTED');
+    expect(reason(await redeem(a.tok, 'GEMCODE01'))).toBe('ALREADY_REDEEMED');
+    expect(reason(await redeem(b.tok, 'GEMCODE01'))).toBe('EXHAUSTED');
     expect(await gems(b.id)).toBe(0);
     const [row] = await h.admin`SELECT gems FROM economy.redemptions WHERE campaign_id = ${campaignId}`;
     expect(row).toMatchObject({ gems: 5 });

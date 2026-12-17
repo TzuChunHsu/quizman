@@ -1,11 +1,11 @@
 {
   "version": "0009",
-  "title": "汪鑽發放（信件、兌換碼）",
+  "title": "汪鑽發放（信件、兌換碼）與營運模式切換",
   "policies": [
     {
       "name": "QuizMan Owner",
       "icon": "shield_person",
-      "description": "營運者：管理全部內容與設定（含高風險設定群組）、建立與核准發布、提出與決定管理請求、看全部數據。不能改玩家錢包、戰績、交易紀錄、已核准的題目或已發布的版本。；單人營運：自行確認操作與發布（需雙重驗證碼）、回滾內容版本",
+      "description": "營運者：管理全部內容與設定（含高風險設定群組）、建立與核准發布、提出與決定管理請求、看全部數據。不能改玩家錢包、戰績、交易紀錄、已核准的題目或已發布的版本。；單人營運：自行確認操作與發布（需雙重驗證碼）、回滾內容版本；切換營運模式（單人營運／多人審批，需要驗證碼）",
       "enforce_tfa": true,
       "permissions": [
         {
@@ -646,6 +646,16 @@
               }
             ]
           }
+        },
+        {
+          "collection": "ops_operating_mode_changes",
+          "action": "create",
+          "fields": ["mode", "otp", "reason"]
+        },
+        {
+          "collection": "ops_operating_mode_changes",
+          "action": "read",
+          "fields": ["*"]
         }
       ]
     },
@@ -971,6 +981,11 @@
               }
             ]
           }
+        },
+        {
+          "collection": "ops_operating_mode_changes",
+          "action": "read",
+          "fields": ["*"]
         }
       ]
     },
@@ -1080,6 +1095,11 @@
         },
         {
           "collection": "ka_redeem_campaigns",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ops_operating_mode_changes",
           "action": "read",
           "fields": ["*"]
         }

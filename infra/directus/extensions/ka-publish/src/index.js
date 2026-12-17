@@ -18,6 +18,7 @@ import { processMedia, rowFields, sizeNote } from './media.js';
 import {
   changedGroups,
   contentHash,
+  MODE_UNKNOWN_TEXT,
   OTP_FORMAT,
   otpReplayGuard,
   publishProblem,
@@ -500,10 +501,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     return { cfg, manifest };
   }
 
-  // The operating mode and the staff role come from the API (OPERATING_MODE on the API Worker), never from the CMS.
+  // The operating mode and the staff role come from the API (the Owner's stored choice, else OPERATING_MODE on the API
+  // Worker), never from the CMS. Fail closed: an unreachable API or an unknown mode reads as UNKNOWN with no role, and
+  // every step that depends on the mode refuses (owner.js MODE_UNKNOWN_TEXT); it never falls back to another mode.
   async function modeOf(staffId) {
     const r = await signedFetch(env, 'GET', `/internal/admin/mode?staffId=${encodeURIComponent(staffId ?? '')}`);
-    return r.ok ? { mode: r.data.mode, role: r.data.role } : { mode: 'MULTI_APPROVER', role: null };
+    const known = r.ok && (r.data?.mode === 'SINGLE_OWNER' || r.data?.mode === 'MULTI_APPROVER');
+    return known ? { mode: r.data.mode, role: r.data.role ?? null } : { mode: 'UNKNOWN', role: null };
   }
 
   // The last published release's config, to tell which groups this release changes.
@@ -707,6 +711,43 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await mirrorRequest(payload.api_request_id, r);
   });
 
+  // ---------------------------------------------------------------- operating mode (V8 §7, Owner)
+  // The Owner switches between 單人營運 (SINGLE_OWNER, the default) and 多人審批 (MULTI_APPROVER). The authenticator
+  // code is checked here against the Owner's own Directus two-factor secret and never stored; the API checks the role,
+  // the code's freshness and the reason again, stores the choice and audits it. Anything else is refused.
+  filter('ops_operating_mode_changes.items.create', async (payload, meta, context) => {
+    const user = context?.accountability?.user;
+    if (!user) return payload;
+    const otp = payload.otp;
+    delete payload.otp;
+    if (payload.mode !== 'SINGLE_OWNER' && payload.mode !== 'MULTI_APPROVER')
+      throw refuse('營運模式只能是「單人營運」或「多人審批」。');
+    const { mode, role } = await modeOf(await staffIdOf(context.accountability));
+    if (mode === 'UNKNOWN') throw refuse(MODE_UNKNOWN_TEXT);
+    if (role !== 'OWNER') throw refuse('只有 Owner 可以切換營運模式。');
+    if (!(await checkOtp(context, otp))) throw refuse('切換營運模式需要輸入驗證器 App 上的 6 位數字驗證碼。');
+    pending.set(`mode:${user}`, new Date().toISOString());
+    return payload;
+  });
+  action('ops_operating_mode_changes.items.create', async ({ key, payload }, { accountability }) => {
+    const rows = await svc('ops_operating_mode_changes');
+    const reauthAt = pending.get(`mode:${accountability?.user}`) ?? null;
+    pending.delete(`mode:${accountability?.user}`);
+    const staffId = await staffIdOf(accountability);
+    const done = (api_status, api_result) =>
+      rows.updateOne(key, { reauth_at: reauthAt, api_status, api_result }, { emitEvents: false });
+    if (!staffId) return done('REJECTED', { error: 'CMS user is not linked to a staff id' });
+    if (!reauthAt) return done('REJECTED', { error: 'no verified authenticator code' });
+    const r = await signedFetch(env, 'POST', '/internal/admin/mode', {
+      owner: staffId,
+      mode: payload.mode,
+      reason: String(payload.reason ?? '').slice(0, 500),
+      reauth: { method: 'TOTP', at: reauthAt },
+    });
+    await done(r.ok ? 'APPLIED' : 'REJECTED', r.ok ? r.data : r.error);
+    logger.info(`ka-publish operating mode: ${r.ok ? `set to ${payload.mode}` : 'refused'} (${r.status})`);
+  });
+
   // ---------------------------------------------------------------- rollback to an earlier release (Owner)
   // Points the game back at an earlier published (VERIFIED) release. The API checks the active release did not change
   // in between (compare-and-set), records the move in active_release_history and the audit log.
@@ -715,7 +756,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const staffId = await staffIdOf(accountability);
     const done = (api_status, api_result) => rows.updateOne(key, { api_status, api_result }, { emitEvents: false });
     if (!staffId) return done('REJECTED', { error: 'CMS user is not linked to a staff id' });
-    const { role } = await modeOf(staffId);
+    const { mode, role } = await modeOf(staffId);
+    if (mode === 'UNKNOWN') return done('REJECTED', { error: MODE_UNKNOWN_TEXT });
     if (role !== 'OWNER') return done('REJECTED', { error: '只有 Owner 可以回滾發布。' });
     const list = await signedFetch(env, 'GET', '/internal/releases');
     if (!list.ok) return done('ERROR', list.error);

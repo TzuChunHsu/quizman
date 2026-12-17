@@ -3802,6 +3802,127 @@
     ]
   },
   {
+    "collection": "ops_operating_mode_changes",
+    "meta": {
+      "note": "營運模式：單人營運（預設，Owner 一人用驗證碼自行確認）或多人審批（需要另一位管理員核准）。只有 Owner 可以切換，需要驗證碼並寫下原因；每次切換都會記錄。",
+      "icon": "tune",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_operating_mode_changes"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "mode",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "單人營運（預設）",
+                "value": "SINGLE_OWNER"
+              },
+              {
+                "text": "多人審批",
+                "value": "MULTI_APPROVER"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "reason",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "note": "為什麼切換（5–500 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "otp",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "驗證器 App 上的 6 位數字（只用來驗證，不會儲存）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reauth_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "重新驗證時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "note": "建立者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ana_topic_stats",
     "meta": {
       "note": "主題營運分析（唯讀，每 10 分鐘由 API 同步）。7/30/90 天及全部；比率在樣本不足時留空。",

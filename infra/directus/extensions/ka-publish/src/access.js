@@ -215,6 +215,7 @@ export const APPEND_ONLY = [
   'ka_release_approvals',
   'ka_release_rollbacks',
   'ops_owner_confirmations',
+  'ops_operating_mode_changes',
   'ops_admin_requests',
   'ops_admin_decisions',
   'ana_reports',
@@ -245,6 +246,7 @@ const HOOK_STAMPED = {
   ka_release_approvals: ['kind', 'reauth_at', 'confirmed_hash', 'user_created', 'date_created'],
   ops_owner_confirmations: ['reauth_at', 'api_status', 'api_result', 'user_created', 'date_created'],
   ka_release_rollbacks: ['api_status', 'api_result', 'user_created', 'date_created'],
+  ops_operating_mode_changes: ['reauth_at', 'api_status', 'api_result', 'user_created', 'date_created'],
   ops_admin_requests: [
     'api_request_id',
     'api_status',
@@ -257,7 +259,7 @@ const HOOK_STAMPED = {
   ops_admin_decisions: ['api_status', 'api_result'],
 };
 // The Owner's own confirmations and release rollbacks: no other policy may create them.
-export const OWNER_ONLY = ['ops_owner_confirmations', 'ka_release_rollbacks'];
+export const OWNER_ONLY = ['ops_owner_confirmations', 'ka_release_rollbacks', 'ops_operating_mode_changes'];
 const USER_PROTECTED = [
   'role',
   'policies',
