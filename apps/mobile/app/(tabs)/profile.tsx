@@ -1,14 +1,16 @@
 /**
  * 我的 (NEW-UI-03): the player's student ID card, report card, badges and milestones, then the places a player
  * looks things up. Settings and account actions open from the gear in the header only (app/settings.tsx); the
- * pencil on the card edits the nickname (app/profile-edit.tsx).
+ * pencil on the card opens the rename sheet (V7 §9) and the avatar opens the wardrobe (V7 §10).
  */
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Banner, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
+import { RenameSheet } from '../../src/components/RenameSheet';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { xpFraction } from '../../src/lib/campus.logic';
 import { useDisplay } from '../../src/state/display';
@@ -19,6 +21,7 @@ export default function Profile() {
   const outfit = useCosmeticEquipment();
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const [renaming, setRenaming] = useState(false);
   if (!me) return <Screen edges={[]}>{null}</Screen>;
   const xpLabel =
     me.xp.toNext === null
@@ -33,7 +36,8 @@ export default function Profile() {
         level={me.xp.level}
         xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}
         xpLabel={xpLabel}
-        onEdit={() => router.push('/profile-edit')}
+        onEdit={() => setRenaming(true)}
+        onAvatarPress={() => router.push('/wardrobe')}
         tags={
           me.ratings.length === 0 ? (
             <Tag text="本季尚未參加排位" tone="navy" />
@@ -56,6 +60,7 @@ export default function Profile() {
         />
       )}
 
+      <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
       <PlayerRecord />
 
       <SectionTitle>查詢</SectionTitle>

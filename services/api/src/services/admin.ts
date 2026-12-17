@@ -5,6 +5,7 @@
  * Paid currency (gems) can never be granted by an admin action. A mistaken grant can be clawed back (grant_clawback,
  * clawback.ts): TOTP, a cooldown and a preview, unspent free value only.
  */
+import { recordAdminReset } from './nickname';
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
 import { ApiError, uuid, type AdminActionReq } from '@ka/shared';
@@ -648,6 +649,7 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
         UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true
         WHERE user_id = ${t}::uuid AND deleted_at IS NULL RETURNING user_id`;
       if (!profile) throw new ApiError('NOT_FOUND', 'player not found');
+      await recordAdminReset(tx, t); // V7 §9: the player's next change is free
       result = { nickname: nick };
       break;
     }

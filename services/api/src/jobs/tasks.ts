@@ -17,7 +17,7 @@ import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
-import { supportRequestsPresent } from '../services/schema-caps';
+import { supportRequestsPresent, v7LiveOpsAvailable } from '../services/schema-caps';
 import {
   activeRetention,
   OPEN_REPORT_STATUSES,
@@ -348,6 +348,11 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await eraseActivity(tx, j.user_id);
       if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
+      if (await v7LiveOpsAvailable(tx)) {
+        // V7 §21: saved outfits and the rename history are personal and have no legal retention need
+        await tx`DELETE FROM game.appearance_presets WHERE user_id = ${j.user_id}`;
+        await tx`DELETE FROM game.nickname_changes WHERE user_id = ${j.user_id}`;
+      }
       if (await supportRequestsPresent(tx))
         await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;

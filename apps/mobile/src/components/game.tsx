@@ -268,6 +268,7 @@ export function StudentId({
   xpLabel,
   tags,
   onEdit,
+  onAvatarPress,
   outfit,
 }: {
   name: string;
@@ -276,19 +277,32 @@ export function StudentId({
   xpFraction: number;
   xpLabel: string;
   tags?: ReactNode;
+  /** the pencil beside the nickname (V7 §9: opens the rename sheet) */
   onEdit?: () => void;
+  /** tapping the avatar opens the wardrobe (V7 §10) */
+  onAvatarPress?: () => void;
   outfit?: EquipmentArt;
 }) {
   const palette = usePalette();
   const styles = useStyles();
+  const avatar = (
+    <CosmeticAvatar size={76} outfit={outfit} fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />} />
+  );
   return (
     <View style={styles.sid}>
       <View style={styles.sidBody}>
-        <CosmeticAvatar
-          size={76}
-          outfit={outfit}
-          fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />}
-        />
+        {onAvatarPress ? (
+          <Pressable
+            onPress={onAvatarPress}
+            accessibilityRole="button"
+            accessibilityLabel="打開衣櫃，試穿和更換造型"
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
+          >
+            {avatar}
+          </Pressable>
+        ) : (
+          avatar
+        )}
         <View style={{ flex: 1, gap: 4 }}>
           <Display size={font.title} color={palette.white} numberOfLines={1}>
             {name}
@@ -302,7 +316,7 @@ export function StudentId({
           <Pressable
             onPress={onEdit}
             accessibilityRole="button"
-            accessibilityLabel="編輯個人資料"
+            accessibilityLabel="修改暱稱"
             hitSlop={8}
             style={({ pressed }) => [styles.sidEdit, pressed && { opacity: 0.6 }]}
           >

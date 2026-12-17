@@ -145,7 +145,17 @@ export const SettingsPatchZ = z.strictObject({
   analyticsConsent: z.boolean().optional(),
   lowDataMode: z.boolean().optional(),
 });
-export const NicknameReqZ = z.strictObject({ nickname: z.string().min(1).max(64) });
+export const NicknameReqZ = z.strictObject({
+  nickname: z.string().min(1).max(64),
+  /** V7 §9: the price the player saw on the rename sheet; required when the change is not free */
+  expect: z
+    .strictObject({
+      price: z.number().int().min(0).max(100_000),
+      currency: z.enum(['coins', 'gems']),
+      expiresAt: z.string().datetime(),
+    })
+    .optional(),
+});
 export const ReportReqZ = z.strictObject({
   targetType: z.enum(['QUESTION', 'NICKNAME', 'PLAYER_BEHAVIOR', 'ANSWER_ALIAS', 'IMAGE_RIGHTS']),
   targetId: z.string().min(1).max(64),
