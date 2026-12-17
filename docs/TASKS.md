@@ -301,5 +301,5 @@ numbers were taken, so the migration is `0056_cosmetic_asset_versions.sql` and t
 | ASSET-15e | I     | Enable `answer_effect` per the checklist (follow-up, not started)                     | per type              |
 | ASSET-15f | I     | Enable `victory_animation` per the checklist (follow-up, not started)                 | per type              |
 | ASSET-15g | I     | Enable `bundle` per the checklist (follow-up, not started)                            | per type              |
-| ASSET-16  | J     | `cosmetics` backup target and restore drill                                           | Drill evidence        |
+| ASSET-16  | J     | `cosmetics` backup target and `restore-cosmetics` (R2 drill not run: no bucket yet)   | Drill evidence        |
 | ASSET-17  | J     | Remove `art/output/` from `main` (no history rewrite)                                 | **Yes** (not started) |

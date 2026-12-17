@@ -16,9 +16,25 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    migration) together with the daily backup Worker, or move the project to a plan with daily backups.
 4. **For future migrations only:** create the GitHub environment `game-database` with the secret
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
-   described in `docs/DEPLOYMENT_GATES.md` section 2. Nothing is pending today.
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Migration 0056 (below) is the only one pending.
 
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
+
+## Cosmetic asset management (ASSET, 2026-12-17)
+
+The code is in the repository behind `flags.cosmeticAssets` (off), so nothing changes for players until these steps
+are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
+
+1. Accept ADR 0029 and sign off retiring (§10.3) and art changes on owned items (§10.4).
+2. In Cloudflare, create the buckets `quizman-cosmetics` and `quizman-cosmetics-test`, connect
+   `quizman-cdn.codegi.org` with a Cache Rule, and optionally add `CF_CACHE_PURGE_TOKEN` and `CF_ZONE_ID`. Then ask for
+   the `COSMETIC_BUCKET` binding to be enabled.
+3. Apply migration 0056 to the hosted game database (it is the one pending migration after this change).
+4. Render the 22 raster masters the import tool lists (titles, answer effects, victory animations), run the import,
+   approve the rights records, then turn on `flags.cosmeticAssets`.
+5. Run the cosmetic restore drill and approve ASSET-17, the removal of `art/output/` from `main`.
+6. Sign off each further cosmetic type as it is enabled ([COSMETIC_TYPE_ENABLEMENT.md](COSMETIC_TYPE_ENABLEMENT.md));
+   `title` is the first.
 
 ## Earlier releases (V5)
 
