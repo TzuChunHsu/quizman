@@ -28,6 +28,7 @@ function forgetSchemaChecks() {
   resetRateLimitTableCache();
 }
 import { clearConfigCache } from '../src/services/config-provider';
+import { runScheduled } from '../src/jobs/tasks';
 import { attach, call, idemKey, publishSynthetic, token, withTestMigrationLock, type Harness } from './helpers';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
@@ -227,6 +228,63 @@ describe('migration upgrade paths', () => {
       expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
     },
   );
+
+  // The player surfaces and scheduled jobs added after 0040 (announcements, mail, redemption, survival history,
+  // activity) must answer without a server error on the hosted floor until 0041-0051 are applied: each reads its table
+  // through a schema check and falls back, so a deploy before the migrations does not break the app or the cron tick.
+  it('the current API on 0040 before migrations: new player surfaces and the scheduler degrade without errors', async () => {
+    const name = 'api_before_0040_surfaces';
+    const adm = await createAt(`ka_test_${name}`, '0040');
+    await withTestMigrationLock(async () => {
+      await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+      await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+    });
+    open.push(adm);
+    const player = randomUUID();
+    await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${player}, 'p', 'psurface')`;
+
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.parse('2026-12-17T06:00:00Z') });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-before-surfaces', seq: 1 }, null, true);
+    const tok = await token(g, player);
+    const reads: [string, string, Record<string, unknown>?][] = [
+      ['GET', '/v1/config'],
+      ['GET', '/v1/me'],
+      ['GET', '/v1/announcements'],
+      ['GET', '/v1/me/mail'],
+      ['GET', '/v1/me/mail/unread-count'],
+      ['GET', '/v1/me/mail/history'],
+      ['GET', '/v1/me/equipment'],
+      ['GET', '/v1/topics'],
+      ['GET', '/v1/survival/categories'],
+    ];
+    for (const [method, path] of reads) {
+      const res = await call(g, method as 'GET', path, { token: tok });
+      expect(res.status, `${path} ${JSON.stringify(res.body.error)}`).toBe(200);
+    }
+    // writes on tables that do not exist yet answer a client error, never a 500
+    const read = await call(g, 'PUT', '/v1/announcements/r-before-surfaces/none/read', { token: tok });
+    expect(read.status, JSON.stringify(read.body.error)).toBeLessThan(500);
+    // redemption is behind flags.customRedeem (off): a 403, not a database error
+    const history = await call(g, 'GET', '/v1/me/redeem/history', { token: tok });
+    expect(history.status, JSON.stringify(history.body.error)).toBeLessThan(500);
+    const redeem = await call(g, 'POST', '/v1/me/redeem', {
+      token: tok,
+      body: { code: 'NOTAREALCODE1' },
+      idem: idemKey('redeem-before'),
+    });
+    expect(redeem.status, JSON.stringify(redeem.body.error)).toBeLessThan(500);
+
+    // one scheduler tick on a minute where every step is due, including analytics and the activity job
+    const errors: string[] = [];
+    const res = await runScheduled(g.api, Date.parse('2026-12-17T06:00:00Z'), (level, message, fields) => {
+      if (level === 'error') errors.push(`${message} ${JSON.stringify(fields ?? {})}`);
+    });
+    expect(errors).toEqual([]);
+    expect(Object.entries(res).filter(([, v]) => (v as { error?: boolean })?.error)).toEqual([]);
+  });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {
     const adm = await createAt('ka_test_upgrade_bundle', '0026');
