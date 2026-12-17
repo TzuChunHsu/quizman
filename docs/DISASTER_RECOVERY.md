@@ -94,18 +94,19 @@ macOS 或 Linux 用 cron：`0 */2 * * *` 與 `@reboot` 兩行都執行 `node ser
 
 ## 每一部分怎麼復原
 
-| 部分                                     | 資料在哪裡                      | 保護                                               | 復原方式                                                                             | 會失去什麼                       |
-| ---------------------------------------- | ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
-| Worker 程式與設定                        | GitHub `main`、`wrangler.toml`  | Git 歷史                                           | Workers Builds 重新部署，或在 Cloudflare 後台把 Worker 換回較早的版本（Deployments） | 無                               |
-| Worker secrets                           | Cloudflare（只寫入、讀不回來）  | Owner 的密碼管理器                                 | 依 `OWNER_SETUP_REQUIRED.md` B3、C2、E 重新貼上                                      | 沒存的值要重新產生（兩端一起換） |
-| 遊戲資料庫結構                           | `supabase/migrations/0001…0026` | Git                                                | 新專案 → SQL Editor 貼上 `supabase/bundle/apply_migrations.sql` → 安全檢查           | 無                               |
-| 遊戲資料（帳號、玩家、錢包、交易、帳本） | Supabase `quizman-staging`      | **每日加密備份**（部署後）                         | 下方「還原遊戲資料庫」                                                               | 最近一次備份之後的變更（≤ 24 h） |
-| 已發布的題庫與內容版本                   | 遊戲資料庫的 `content` schema   | 同上                                               | 隨遊戲資料庫還原；或從 CMS 重新發布                                                  | 同上                             |
-| CMS 內容（草稿、審核狀態、信件草稿）     | Supabase `quizman-cms`          | **每日加密備份**（部署後）                         | 下方「還原 CMS 資料庫」                                                              | 最近一次備份之後的草稿修改       |
-| CMS 結構、角色、政策、權限、書籤         | Git（`infra/directus/schema`）  | Git                                                | 全自動：CMS 啟動時建立（見下方「CMS 從零重建」）                                     | 無                               |
-| 遊戲媒體（題目圖片、封面）               | R2 `quizman-media-staging`      | R2 本身的耐久性；沒有版本紀錄                      | 從 CMS 重新處理圖片（CMS 保留原始檔）                                                | 刪錯的物件                       |
-| CMS 上傳的原始檔與 ka-publish 擴充       | R2 `quizman-cms-media`          | 擴充每次啟動由 Worker 重新放入；上傳檔靠 R2 耐久性 | 擴充自動；上傳檔無版本紀錄                                                           | 刪錯的上傳檔                     |
-| 備份本身                                 | R2 `quizman-backups`（私有）    | 加密、保留 14 天＋8 週＋6 個月                     | —                                                                                    | 私密金鑰遺失＝所有備份無法還原   |
+| 部分                                     | 資料在哪裡                                                                                  | 保護                                                      | 復原方式                                                                             | 會失去什麼                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
+| Worker 程式與設定                        | GitHub `main`、`wrangler.toml`                                                              | Git 歷史                                                  | Workers Builds 重新部署，或在 Cloudflare 後台把 Worker 換回較早的版本（Deployments） | 無                               |
+| Worker secrets                           | Cloudflare（只寫入、讀不回來）                                                              | Owner 的密碼管理器                                        | 依 `OWNER_SETUP_REQUIRED.md` B3、C2、E 重新貼上                                      | 沒存的值要重新產生（兩端一起換） |
+| 遊戲資料庫結構                           | `supabase/migrations/0001…0026`                                                             | Git                                                       | 新專案 → SQL Editor 貼上 `supabase/bundle/apply_migrations.sql` → 安全檢查           | 無                               |
+| 遊戲資料（帳號、玩家、錢包、交易、帳本） | Supabase `quizman-staging`                                                                  | **每日加密備份**（部署後）                                | 下方「還原遊戲資料庫」                                                               | 最近一次備份之後的變更（≤ 24 h） |
+| 已發布的題庫與內容版本                   | 遊戲資料庫的 `content` schema                                                               | 同上                                                      | 隨遊戲資料庫還原；或從 CMS 重新發布                                                  | 同上                             |
+| CMS 內容（草稿、審核狀態、信件草稿）     | Supabase `quizman-cms`                                                                      | **每日加密備份**（部署後）                                | 下方「還原 CMS 資料庫」                                                              | 最近一次備份之後的草稿修改       |
+| CMS 結構、角色、政策、權限、書籤         | Git（`infra/directus/schema`）                                                              | Git                                                       | 全自動：CMS 啟動時建立（見下方「CMS 從零重建」）                                     | 無                               |
+| 遊戲媒體（題目圖片、封面）               | R2 `quizman-media-staging`                                                                  | R2 本身的耐久性；沒有版本紀錄                             | 從 CMS 重新處理圖片（CMS 保留原始檔）                                                | 刪錯的物件                       |
+| CMS 上傳的原始檔與 ka-publish 擴充       | R2 `quizman-cms-media`                                                                      | 擴充每次啟動由 Worker 重新放入；上傳檔靠 R2 耐久性        | 擴充自動；上傳檔無版本紀錄                                                           | 刪錯的上傳檔                     |
+| 外觀素材（各尺寸 WebP、封存檔、原圖）    | R2 `quizman-cosmetics`、`quizman-media-staging` 的 `cosmetic-archive/`、`quizman-cms-media` | 本機每日備份的 `cosmetics` 目標（ASSET-16，下方英文段落） | `restore-cosmetics`（下方）                                                          | 最近一次本機備份之後新增的素材   |
+| 備份本身                                 | R2 `quizman-backups`（私有）                                                                | 加密、保留 14 天＋8 週＋6 個月                            | —                                                                                    | 私密金鑰遺失＝所有備份無法還原   |
 
 ## 目標
 
@@ -222,3 +223,51 @@ Run `BENCH_BACKUP_TARGET=game BENCH_BACKUP_DATABASE_URL=postgres://postgres:post
 | 5,010 synthetic CMS drafts |             1,232,094 |                  219,202 |
 
 These PostgreSQL 17.12 loopback measurements include the snapshot checks and wire protocol. They exclude TLS overhead, destination restore, encryption and R2 transfer. Actual billed origin egress still requires the provider's usage data around a full Windows run. The local encrypted game restore also verified an active release that reuses another release's bank, with equivalent candidate results after restoration. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-backup-wire-local.jsonl)
+
+## Cosmetic art backup and restore drill (ASSET-16)
+
+The game database backup already holds every cosmetic row (`content.cosmetic_asset_versions`, the revocation log) and
+the CMS database backup holds `ka_cosmetic_assets`. The bytes live in R2 and are covered by the `cosmetics` target of
+the local daily backup (`services/backup/local/cosmetics-backup.mjs`), which runs after the two database targets in
+`local-backup.mjs run` and `if-due`:
+
+- **Derivatives**: every sha256 named by any published asset version is mirrored into
+  `BACKUP_STATE_DIR/cosmetics/files/<aa>/<sha256>.webp`, read from the public CDN (`COSMETIC_CDN_URL`, allowlisted host
+  only, no credential). A file that only revoked versions use is no longer on the CDN and is read from
+  `cosmetic-archive/<sha256>.webp` in the media bucket (`MEDIA_BUCKET_NAME`, default `quizman-media-staging`) through the
+  same wrangler R2 path as the backup upload.
+- **Masters and extra sources** (sprite sheets, stickers) of every CMS asset version row, read from the CMS bucket
+  (`CMS_BUCKET`, default `quizman-cms-media`) by their Directus storage key, into `cosmetics/masters/<aa>/<sha256>`.
+  This needs `CMS_DB_URL`.
+- **Index**: `cosmetics/index.json` (version → files, masters, problems) and `cosmetics/index.manifest.json` (format
+  `quizman-cosmetics-backup/1`, the index's sha256, counts and bytes). The restore refuses an index that does not match
+  its manifest. The backup tooling has no signing key, so this is a checksum manifest like the database manifests, not
+  a cryptographic signature.
+- **Incremental and verified**: each run downloads only hashes it does not hold, re-hashes every held file and fetches a
+  damaged copy again. Every download is compared with its expected sha256 before it is kept.
+- **Status and watchdog**: the result is a `cosmetics` line in `status/latest.json`, so the cloud watchdog alerts on a
+  failure exactly as for the database targets. `local-backup.mjs status` prints the last index summary. On a game
+  database without migration 0056 the target reports `skipped` and does not fail the run. `COSMETICS_BACKUP=0` turns
+  it off.
+
+### Restore drill
+
+```sh
+node services/backup/local/local-backup.mjs restore-cosmetics quizman-cosmetics-test \
+  --archive-bucket quizman-cosmetics-test --masters-bucket quizman-cosmetics-test
+```
+
+The command puts every mirrored derivative into the named bucket as `<sha256>.webp` with
+`Cache-Control: public, max-age=31536000, immutable`, puts files that only revoked versions use under
+`cosmetic-archive/` in the archive bucket (never into the public bucket), and puts masters into the masters bucket
+under their Directus keys. It then reads every object back and compares its sha256, and writes the result to
+`cosmetics/restore-<time>.json`. A production bucket (`quizman-cosmetics`, `quizman-cms-media`,
+`quizman-media-staging`) is refused unless `--live` is given, which is only for a real disaster.
+
+### Evidence
+
+| Date       | Check                                                                              | Result                                                                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-17 | Mirror, incremental run, damaged-copy refetch, archive fallback, restore read-back | Passed in `services/backup/test/cosmetics.test.ts` with in-memory CDN and buckets                                                                                  |
+| 2026-12-17 | `GAME_SQL` and `CMS_SQL` against PostgreSQL 16                                     | Passed against a migrated test database and a CMS fixture with a stand-in `ka_cosmetic_assets` table                                                               |
+| —          | Drill against real R2 (`quizman-cosmetics-test`)                                   | **Not run**: the cosmetic buckets and the CDN domain do not exist yet (Owner setup, docs/COSMETIC_ASSETS.md). Run it before approving ASSET-17 and record it here. |
