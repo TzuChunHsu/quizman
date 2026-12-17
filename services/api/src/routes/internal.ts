@@ -25,6 +25,7 @@ import {
 } from '@ka/shared';
 import { checkDraftCsv } from '@ka/question-bank';
 import { z } from 'zod';
+import { appleSelfTest } from '../services/apple/verifier';
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
@@ -76,6 +77,7 @@ const CMS_PREFIXES = [
   '/internal/analytics',
   '/internal/question-drafts',
   '/internal/config-check',
+  '/internal/iap',
 ];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
@@ -218,6 +220,25 @@ export function internalRoutes() {
         { now: d.now(), rng: d.rng, mode },
       ),
     );
+  });
+
+  // ------------------------------------------------------------ IAP (ADR 0029)
+  /**
+   * Apple verification self-test inside the deployed Worker: library load, pinned root, Apple's real chain, a foreign
+   * root refused, and with ?online=true Apple's OCSP checks. Reads and writes nothing; signed like every CMS route.
+   */
+  r.get('/iap/apple-selftest', async (c) => {
+    const d = c.get('deps');
+    const online = c.req.query('online') === 'true';
+    let report;
+    try {
+      report = await appleSelfTest({ online });
+    } catch (e) {
+      d.log('error', 'apple selftest failed', { error: String((e as Error).message).slice(0, 200) });
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'Apple verification library unavailable');
+    }
+    d.log('info', 'apple selftest', { ...report, online });
+    return ok(c, report);
   });
 
   // which operating mode applies, and the CMS user's staff role (releases are checked in the CMS hook)

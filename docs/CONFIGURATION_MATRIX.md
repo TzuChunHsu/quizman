@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 349 keys in 26 groups; 337 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -225,7 +225,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `text.hints.firstCharInPractice` | `true` | boolean | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `text.hints.firstCharInRanked` | `false` | false | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `shop.quoteTtlMs` | `60000` | integer 15000…120000 | ka_config#shop | Finance | next request after activation | server: credits.ts, room-entry.ts, shop.ts, solo.ts | READ |
-| `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance | next request after activation | server+app: player.ts, webhooks.ts, ads.ts, [runId].tsx +4 | READ |
+| `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance | next request after activation | server+app: player.ts, webhooks.ts, ads.ts, iap-provider.ts +5 | READ |
 | `shop.ads.sessionTtlMs` | `900000` | integer 60000…3600000 | ka_config#shop | Finance | next request after activation | server: ads.ts | READ |
 | `shop.ads.placements.reviveClassic.perDay` | `1` | integer 0…5 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
 | `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance | next request after activation | server+app: api.ts, player.ts, admin.ts, ads.ts +28 | READ |
@@ -237,6 +237,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `shop.ads.placements.shopFreeCoins.coins` | `40` | integer 0…500 | ka_config#shop | Finance | next request after activation | server: ads.ts | READ |
 | `shop.ads.placements.shopFreeCoins.cooldownMs` | `10800000` | integer 600000…86400000 | ka_config#shop | Finance | next request after activation | server: ads.ts, room-core.ts | READ |
 | `shop.ads.placements.shopFreeCoins.perDay` | `2` | integer 0…10 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
+| `shop.iap.provider` | `"revenuecat"` | revenuecat / native | ka_config#shop | Finance | next request after activation | server+app: player.ts, webhooks.ts, ads.ts, iap-provider.ts +5 | READ |
 | `shop.clubPass.dailyGems` | `12` | integer 0…100 | ka_config#shop | Finance | next request after activation | server+app: club.ts, store.tsx, liveops.tsx, remote-config.logic.ts | READ |
 | `shop.clubPass.sparksCapBonus` | `5` | integer 0…20 | ka_config#shop | Finance | next request after activation | server+app: club.ts, credits.ts, store.tsx, remote-config.logic.ts | READ |
 | `shop.clubPass.adFreeTicketsPerDay` | `3` | integer 0…10 | ka_config#shop | Finance | next request after activation | server+app: ads.ts, club.ts, store.tsx, remote-config.logic.ts | READ |
@@ -265,7 +266,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `user.freeRenameUntil` | `""` |  | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `leaderboard.cacheTtlS` | `30` | integer 15…60 | ka_config#leaderboard | Ops | next request after activation | server: public.ts | READ |
 | `leaderboard.pageSize` | `50` | integer 10…100 | ka_config#leaderboard | Ops | next request after activation | server: public.ts | READ |
-| `flags.purchases` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
+| `flags.purchases` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, iap-provider.ts | READ |
 | `flags.revive` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: classic.ts, player.ts, ads.ts, content.ts +2 | READ |
 | `flags.ranked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: ranked-scoring.ts, guards.ts, dashboards.ts, matches.ts +6 | READ |
 | `flags.rankedText` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: guards.ts | READ |

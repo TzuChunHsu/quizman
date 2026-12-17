@@ -57,6 +57,18 @@ export const CHECKS = {
       expect: (s) => (s === 401 || s === 403 ? null : 'expected 401 or 403'),
     },
     {
+      // ADR 0029: the Apple library is imported lazily; a static import would stop the Worker from starting at all
+      name: 'Apple verification self-test runs in the deploy bundle (real Apple chain, foreign root refused)',
+      path: '/internal/iap/apple-selftest',
+      sign: 'PUBLISH_SIGNING_SECRET',
+      expect: (s, b) => {
+        const d = json(b)?.data;
+        return s === 200 && d?.realChain === 'OK' && d?.foreignRoot === 'REJECTED' && d?.ocsp === 'SKIPPED'
+          ? null
+          : 'expected 200 with realChain OK, foreignRoot REJECTED, ocsp SKIPPED';
+      },
+    },
+    {
       name: '/v1/config reads the database through Hyperdrive',
       path: '/v1/config',
       needsDb: true,

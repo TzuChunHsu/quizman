@@ -25,6 +25,7 @@ import {
   type GameConfig,
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
+import { iapProviderErrors } from './iap-provider';
 import { announcementTargetingAvailable } from './schema-caps';
 
 const uuid = z.string().uuid();
@@ -394,6 +395,7 @@ export async function validateManifest(m: Manifest, poolGate: 'enforce' | 'warn'
   let config: GameConfig | null = null;
   try {
     config = resolveConfig(m.config as never);
+    errors.push(...iapProviderErrors(config));
   } catch (e) {
     errors.push(`config: ${(e as Error).message}`);
   }

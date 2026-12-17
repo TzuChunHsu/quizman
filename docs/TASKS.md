@@ -268,3 +268,20 @@ The Owner authorized DBOPT-01 through DBOPT-22 on 2026-12-13. The [V4 ledger](DA
 ## V6 — Database architecture
 
 The Owner's V6 brief authorizes DB-01–DB-12 as a redesign workstream, not automatic hosted migrations or changes to economic or moderation semantics. Follow [the V6 evidence and rollout tracker](DATABASE_ARCHITECTURE_V6.md). The first increment covers DB-03 opening evidence, DB-12 exposure deletion, and DB-04/05 read-only backlog observability. Separate prototype data is not a production migration.
+
+## IAP — Self-hosted in-app purchases (Owner approval 2026-12-17)
+
+Replace RevenueCat step by step, behind flags that default to off. Plan and decisions:
+[ADR 0029](adr/0029-self-hosted-iap-apple-verification.md).
+
+| ID     | Task                                                                            | Status                                                                 |
+| ------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| IAP-01 | Apple verifier in the Worker, CI vectors in workerd, ADR, provider config key   | Built · PR open. Deployed OCSP and CPU check pending (self-test route) |
+| IAP-02 | Provider-neutral transaction service over the existing grant, dedup and refunds | Not started                                                            |
+| IAP-03 | Sandbox allow-list, test identities, App Review access, AppTransaction POC      | Not started · needs Owner sign-off (money and sign-in)                 |
+| IAP-04 | App Store Server API, signed transactions, Server Notifications V2              | Not started                                                            |
+| IAP-05 | expo-iap in the app, finish after grant, interrupted-purchase recovery          | Not started · needs a native build                                     |
+| IAP-06 | Outbox retries, refunds and scheduled reconciliation                            | Not started                                                            |
+| IAP-07 | Directus IAP views and controls                                                 | Not started                                                            |
+| IAP-08 | Sandbox and TestFlight acceptance, deployed checks                              | Owner/External                                                         |
+| IAP-09 | Remove RevenueCat                                                               | Not started · after IAP-08                                             |

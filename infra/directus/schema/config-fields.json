@@ -2321,6 +2321,18 @@
       "default": 2
     },
     {
+      "key": "shop.iap.provider",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": false,
+      "kind": "enum",
+      "choices": [
+        "revenuecat",
+        "native"
+      ],
+      "default": "revenuecat"
+    },
+    {
       "key": "shop.clubPass.dailyGems",
       "group": "shop",
       "groupLabel": "商城報價",

@@ -132,6 +132,8 @@ const LEGACY_FILLS: { path: readonly string[]; legacy: (stored: Record<string, u
   { path: ['rewards', 'dailyPlays'], legacy: () => structuredClone(DEFAULT_CONFIG.rewards.dailyPlays) },
   { path: ['shop', 'ads'], legacy: () => ({ ...structuredClone(DEFAULT_CONFIG.shop.ads), provider: 'none' }) },
   { path: ['shop', 'clubPass'], legacy: () => structuredClone(DEFAULT_CONFIG.shop.clubPass) },
+  // ADR 0029: every release stored before the provider key sold through RevenueCat
+  { path: ['shop', 'iap'], legacy: () => ({ provider: 'revenuecat' }) },
   // no bundle products for an old release: its SKUs grant 汪鑽 only, as they did
   { path: ['shop', 'products'], legacy: () => [] },
   { path: ['shop', 'recommendedProductIds'], legacy: () => [] },

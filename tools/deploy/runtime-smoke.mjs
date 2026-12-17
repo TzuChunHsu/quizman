@@ -15,7 +15,8 @@ import { spawnSync } from 'node:child_process';
 import { request } from 'node:http';
 import { createHash, createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -37,6 +38,21 @@ const build = spawnSync('npx', ['wrangler', 'deploy', '--env', envName, '--dry-r
 });
 if (build.status !== 0) {
   console.error(build.stdout, build.stderr);
+  process.exit(1);
+}
+
+// Upload size of the exact bundle (ADR 0029 added the Apple library to the API). Cloudflare limits a Worker to 3 MiB
+// compressed on the Free plan and 10 MiB on Paid; the budget keeps the Free limit reachable with room to spare.
+const BUNDLE_GZIP_BUDGET = 2 * 1024 * 1024;
+const modules = readdirSync(out).filter((f) => /\.(m?js|wasm)$/.test(f));
+const raw = modules.reduce((n, f) => n + readFileSync(join(out, f)).length, 0);
+const gzip = modules.reduce((n, f) => n + gzipSync(readFileSync(join(out, f)), { level: 9 }).length, 0);
+const kib = (n) => `${(n / 1024).toFixed(1)} KiB`;
+console.log(
+  `${worker}: bundle ${kib(raw)} raw, ${kib(gzip)} gzip (budget ${kib(BUNDLE_GZIP_BUDGET)} gzip, Free limit 3 MiB)`,
+);
+if (gzip > BUNDLE_GZIP_BUDGET) {
+  console.error(`${worker}: bundle is over the ${kib(BUNDLE_GZIP_BUDGET)} gzip budget`);
   process.exit(1);
 }
 
