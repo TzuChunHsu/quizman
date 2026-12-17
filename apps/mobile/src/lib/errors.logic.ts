@@ -57,3 +57,21 @@ export function activeRunIdFrom(code: string, details?: unknown): string | null 
   const id = (details as { runId?: unknown }).runId;
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
+
+/**
+ * True when a paid request failed without a definite answer: the connection dropped, the server failed, or the same
+ * Idempotency-Key is still being processed. The charge may or may not have happened, so the confirm sheet keeps its
+ * quote and key; pressing confirm again replays the same key and the server returns the first result instead of
+ * charging twice. A refusal with a code (INSUFFICIENT_FUNDS, PRICE_CHANGED, QUOTE_EXPIRED, ...) is definite.
+ */
+export function purchaseOutcomeUnknown(code: string, status: number, details?: unknown): boolean {
+  if (code === 'NETWORK' || code === 'TEMPORARY_UNAVAILABLE' || code === 'INTERNAL') return true;
+  if (code === 'CONFLICT') {
+    const reason = details && typeof details === 'object' ? (details as { reason?: unknown }).reason : undefined;
+    return reason === undefined;
+  }
+  return status >= 500;
+}
+
+/** Shown beside the kept confirm sheet after an unknown outcome. */
+export const PURCHASE_OUTCOME_UNKNOWN_TEXT = '還不確定有沒有成功。再按一次確認會沿用同一筆交易，不會重複扣款。';

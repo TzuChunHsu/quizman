@@ -10,6 +10,7 @@ import { cue } from '../src/lib/feedback';
 import { apiErrorText } from '../src/lib/errors.logic';
 import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
+import { useSocketWake } from '../src/lib/ws-wake';
 import { renewalIsFinal } from '../src/lib/ws.logic';
 import { queueOpenNow, scheduleText } from '../src/lib/remote-config.logic';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
@@ -36,6 +37,7 @@ export default function Ranked() {
   const [info, setInfo] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
+  useSocketWake(sock);
   const pending = useRef<Promise<Admission> | null>(null);
   const cancelling = useRef(false);
   const mounted = useRef(true);

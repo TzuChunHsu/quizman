@@ -88,4 +88,75 @@ describe('MatchSocket reconnect feedback', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(renew).not.toHaveBeenCalled();
   });
+
+  it('drops a silent socket and reconnects instead of looking open forever', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', TestSocket);
+    const statuses: string[] = [];
+    const renew = vi.fn(async () => 'fresh-ticket');
+    const client = new MatchSocket('wss://room.example', 'initial-ticket', vi.fn(), (s) => statuses.push(s), renew);
+    client.connect();
+    const first = TestSocket.instances[0]!;
+    first.open();
+    // a reply within the window keeps the socket
+    await vi.advanceTimersByTimeAsync(MatchSocket.PING_MS);
+    first.onmessage?.({ data: JSON.stringify({ type: 'PONG', serverTime: 0, payload: { clientTime: 0 } }) });
+    await vi.advanceTimersByTimeAsync(MatchSocket.PING_MS * 2);
+    expect(statuses).toEqual(['connecting', 'open']);
+    // then silence for STALE_MS
+    await vi.advanceTimersByTimeAsync(MatchSocket.STALE_MS);
+    expect(statuses.at(-1)).toBe('reconnecting');
+    expect(first.readyState).toBe(3);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(TestSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it('ignores callbacks from a replaced socket and cancels the pending reconnect on close', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', TestSocket);
+    const onMessage = vi.fn();
+    const statuses: string[] = [];
+    const renew = vi.fn(async () => 'fresh-ticket');
+    const client = new MatchSocket('wss://room.example', 'initial-ticket', onMessage, (s) => statuses.push(s), renew);
+    client.connect();
+    const first = TestSocket.instances[0]!;
+    first.open();
+    first.close(1006);
+    await vi.advanceTimersByTimeAsync(1000);
+    const second = TestSocket.instances[1]!;
+    second.open();
+    // a late frame and a late close from the old socket change nothing
+    first.onmessage?.({ data: JSON.stringify({ type: 'SNAPSHOT', seq: 9, payload: {} }) });
+    first.onclose?.({ code: 1006 });
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(statuses.at(-1)).toBe('open');
+
+    second.close(1006);
+    expect(statuses.at(-1)).toBe('reconnecting');
+    client.close();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(TestSocket.instances).toHaveLength(2);
+  });
+
+  it('reconnects at once when the app returns to the foreground', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', TestSocket);
+    const renew = vi.fn(async () => 'fresh-ticket');
+    const client = new MatchSocket('wss://room.example', 'initial-ticket', vi.fn(), vi.fn(), renew);
+    client.connect();
+    TestSocket.instances[0]!.open();
+    TestSocket.instances[0]!.close(1006);
+    client.wake();
+    client.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(TestSocket.instances).toHaveLength(2);
+    // the cancelled backoff timer does not open a third socket
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(TestSocket.instances).toHaveLength(2);
+    client.close();
+  });
 });

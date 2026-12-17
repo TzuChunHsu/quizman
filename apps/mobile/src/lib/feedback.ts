@@ -11,6 +11,7 @@ import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
+import { LruPool } from './audio-pool.logic';
 
 const effects = {
   fast_correct: require('../../assets/audio/fast_correct.m4a'),
@@ -61,14 +62,18 @@ const effects = {
   cs_first_out: require('../../assets/audio/cs_first_out.m4a'),
 };
 export type Cue = keyof typeof effects;
-const players = new Map<Cue, AudioPlayer>();
+// The cues a match needs with no load delay stay loaded; others share a small least-recently-used pool, so a
+// long session does not keep one native player per cue (there are more than forty) for the life of the app.
+const PINNED_CUES: ReadonlySet<Cue> = new Set<Cue>(['lock', 'correct', 'wrong', 'fever']);
+const SFX_POOL_SIZE = 12;
+const players = new LruPool<Cue, AudioPlayer>(
+  SFX_POOL_SIZE,
+  PINNED_CUES,
+  (c) => createAudioPlayer(effects[c]),
+  (p) => p.remove(),
+);
 function player(c: Cue) {
-  let p = players.get(c);
-  if (!p) {
-    p = createAudioPlayer(effects[c]);
-    players.set(c, p);
-  }
-  return p;
+  return players.get(c);
 }
 const music = {
   lobby: require('../../assets/audio/bgm_lobby.m4a'),
@@ -91,10 +96,13 @@ export function useGameAudio() {
         /* optional */
       }
     }
-    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    const sub = AppState.addEventListener('change', (state) => {
+      setActive(state === 'active');
+      // nothing plays in the background, so free every non-core player until the app comes back
+      if (state === 'background') players.releaseUnpinned();
+    });
     return () => {
       sub.remove();
-      for (const p of players.values()) p.remove();
       players.clear();
     };
   }, []);
@@ -153,7 +161,7 @@ export function cue(c: Cue) {
       void p
         .seekTo(0)
         .then(() => {
-          if (players.get(c) === p && AppState.currentState === 'active') p.play();
+          if (players.peek(c) === p && AppState.currentState === 'active') p.play();
         })
         .catch(() => undefined);
     }

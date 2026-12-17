@@ -14,7 +14,7 @@
  *     editor rows.
  *   - the Core licence path: Directus without a licence refuses custom permission rules, so the hook installs the
  *     plain rows and enforces the declared rules itself (src/guard.js). Every check above runs through that path.
- * Core also caps active collections at 25 and seats at 3, so the fixture leaves out eleven collections this
+ * Core also caps active collections at 25 and seats at 3, so the fixture leaves out the collections this
  * test does not use, and suspends GameOps before Support gets the third seat.
  * Skipped unless DIRECTUS_LOCAL_CLI points at a local `directus` CLI (npm i directus@12.7.0 in a scratch folder).
  * Never touches a hosted database: both databases are created and dropped on the local test cluster.
@@ -157,6 +157,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ops_operating_mode_changes', 'ana_kpi', 'ana_economy_daily');
     // ASSET additions (cosmetic-assets.test.js and cosmetic-job-queue.db.test.ts cover them)
     unused.push('ka_cosmetic_assets', 'ana_cosmetic_usage');
+    // IAP self-test log (iap-selftest.test.js covers the hook's result mapping)
+    unused.push('ops_iap_selftests');
     const collections = JSON.parse(await readFile(join(hook, 'schema', 'collections.json'), 'utf8'));
     await writeFile(
       join(hook, 'schema', 'collections.json'),

@@ -1,6 +1,7 @@
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
+import { SELFTEST_COLLECTION, selftestPath, selftestResult } from './iap-selftest.js';
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
@@ -867,6 +868,29 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       actor: String(staffId).slice(0, 64),
     });
     await done(r.ok ? 'DONE' : 'ERROR', r.ok ? { from: list.data.active, to: r.data.active } : r.error);
+  });
+
+  // ---------------------------------------------------------------- Apple verification self-test (Owner, ADR 0030)
+  // Read-only diagnostic: the API changes nothing. Online runs are limited by the API (6 per 10 minutes).
+  action(`${SELFTEST_COLLECTION}.items.create`, async ({ key, payload }, { accountability }) => {
+    const rows = await svc(SELFTEST_COLLECTION);
+    const done = (patch) => rows.updateOne(key, patch, { emitEvents: false });
+    const staffId = await staffIdOf(accountability);
+    if (!staffId)
+      return done({ api_status: 'REJECTED', api_result: { error: 'CMS user is not linked to a staff id' } });
+    const { mode, role } = await modeOf(staffId);
+    if (mode === 'UNKNOWN') return done({ api_status: 'REJECTED', api_result: { error: MODE_UNKNOWN_TEXT } });
+    if (role !== 'OWNER')
+      return done({ api_status: 'REJECTED', api_result: { error: '只有 Owner 可以執行 Apple 自檢。' } });
+    const started = performance.now();
+    let r;
+    try {
+      r = await signedFetch(env, 'GET', selftestPath(payload?.online === true), undefined, AbortSignal.timeout(30_000));
+    } catch (e) {
+      r = { ok: false, status: 0, error: { code: e?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK' } };
+    }
+    await done(selftestResult(r, performance.now() - started));
+    logger.info(`ka-publish apple self-test: ${r.ok ? 'answered' : 'failed'} (${r.status})`);
   });
 
   // ---------------------------------------------------------------- admin actions

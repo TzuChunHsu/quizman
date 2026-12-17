@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeRunIdFrom, apiErrorText } from './errors.logic';
+import { activeRunIdFrom, apiErrorText, purchaseOutcomeUnknown } from './errors.logic';
 
 describe('API error text', () => {
   it('never shows the server message; maps codes and the activity-lock conflict', () => {
@@ -22,5 +22,24 @@ describe('active run hand-back', () => {
     expect(activeRunIdFrom('ACTIVE_RUN_EXISTS', {})).toBeNull();
     expect(activeRunIdFrom('ACTIVE_RUN_EXISTS', { runId: 3 })).toBeNull();
     expect(activeRunIdFrom('CONFLICT', { runId: 'r1' })).toBeNull();
+  });
+});
+
+describe('purchase outcome', () => {
+  it('keeps the idempotency key when the result is unknown', () => {
+    expect(purchaseOutcomeUnknown('NETWORK', 0)).toBe(true);
+    expect(purchaseOutcomeUnknown('NETWORK', 502)).toBe(true);
+    expect(purchaseOutcomeUnknown('INTERNAL', 500)).toBe(true);
+    expect(purchaseOutcomeUnknown('TEMPORARY_UNAVAILABLE', 503)).toBe(true);
+    expect(purchaseOutcomeUnknown('CONFLICT', 409)).toBe(true);
+    expect(purchaseOutcomeUnknown('SOMETHING_NEW', 500)).toBe(true);
+  });
+  it('treats a coded refusal as definite', () => {
+    expect(purchaseOutcomeUnknown('INSUFFICIENT_FUNDS', 402)).toBe(false);
+    expect(purchaseOutcomeUnknown('PRICE_CHANGED', 409)).toBe(false);
+    expect(purchaseOutcomeUnknown('QUOTE_EXPIRED', 410)).toBe(false);
+    expect(purchaseOutcomeUnknown('IDEMPOTENCY_CONFLICT', 422)).toBe(false);
+    expect(purchaseOutcomeUnknown('CONFLICT', 409, { reason: 'ACTIVITY_LOCKED' })).toBe(false);
+    expect(purchaseOutcomeUnknown('GUEST_NOT_ALLOWED', 403)).toBe(false);
   });
 });

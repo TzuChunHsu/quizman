@@ -87,6 +87,11 @@ Worker, or whether a separate Node.js runtime is needed. Measured on 2026-12-17:
      later request retries the import.
    - A dedicated "self-test enabled" CMS setting was not added: security controls must not be business settings.
      Signature checks plus the rate limit are the protection; removing the route is a code change.
+   - CMS trigger (added after this ADR was accepted): the Owner-only collection `ops_iap_selftests`
+     (「Apple 購買驗證自檢」) records one run per item. Creating an item with `online` on or off makes the CMS extension
+     send the signed request above and write back the status (`PASSED`, `FAILED`, `RATE_LIMITED`, `ERROR`), the
+     report and the wall time seen by the CMS. Other roles are refused. It is a log, not a setting: it cannot change
+     any check, limit or root, and the route's signature check and rate limit still apply.
 
 9. **Root certificate provenance.** `roots.ts` embeds Apple Root CA - G3 (SHA-256
    `63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179`) and refuses to start a verifier if the bytes

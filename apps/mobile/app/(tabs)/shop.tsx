@@ -32,6 +32,7 @@ import { bundledArt } from '../../src/lib/cosmetics-bundled';
 import { cue } from '../../src/lib/feedback';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
+import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { applyShopPurchase, catalogPath, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
@@ -86,6 +87,8 @@ export default function ShopScreen() {
     currency: 'coins' | 'gems';
     key: string;
     item: Shop['items'][number];
+    /** the last confirm got no definite answer; confirming again reuses `key` */
+    unsure?: boolean;
   } | null>(null);
   // V7: the 購買／預覽 choice shown before anything is quoted, and the "wear it now?" offer after a purchase
   const [choice, setChoice] = useState<Shop['items'][number] | null>(null);
@@ -173,6 +176,8 @@ export default function ShopScreen() {
         body: { quoteId: confirm.quoteId },
         idempotencyKey: confirm.key,
       });
+      // charged: the key is spent, so the sheet closes whatever happens next
+      setConfirm(null);
       if (useSession.getState().me?.userId !== buyer) return;
       cue('purchase');
       setMsg({ kind: 'success', text: `買到了「${confirm.name}」。` });
@@ -181,11 +186,16 @@ export default function ShopScreen() {
       // a bundle has no slot of its own; anything else can be worn straight away
       if (confirm.type !== 'bundle') setBought({ ...confirm.item, owned: true });
     } catch (e) {
+      if (e instanceof ApiError && purchaseOutcomeUnknown(e.code, e.status, e.details)) {
+        // keep the quote and its Idempotency-Key: confirming again replays the same purchase, never a second charge
+        setConfirm((c) => (c ? { ...c, unsure: true } : c));
+        return;
+      }
       if (e instanceof ApiError && e.code === 'PRICE_CHANGED') refreshChangedOffer(me?.userId);
       setMsg({ kind: 'error', text: errorText(e) });
+      setConfirm(null);
     } finally {
       setBusy(null);
-      setConfirm(null);
     }
   };
 
@@ -502,6 +512,7 @@ export default function ShopScreen() {
               left={balance !== undefined ? balance - confirm.price : undefined}
               leftLabel="買完剩"
             />
+            {confirm.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
             <Button label="確認購買" busy={busy === 'confirm'} onPress={() => void purchase()} />
             <Button label="先不要" kind="quiet" onPress={() => setConfirm(null)} />
           </>

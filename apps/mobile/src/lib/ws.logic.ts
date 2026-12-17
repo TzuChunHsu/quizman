@@ -102,3 +102,8 @@ export function queueProbe(msg: { type: string; payload: unknown }): string | nu
   const probe = (msg.payload as { probe?: unknown }).probe;
   return typeof probe === 'string' && /^[A-Za-z0-9_-]{8,32}$/.test(probe) ? probe : null;
 }
+
+/** A socket is stale when nothing (a PONG or any other frame) has arrived for `timeoutMs`. */
+export function isStale(lastHeardAt: number, now: number, timeoutMs: number): boolean {
+  return now - lastHeardAt >= timeoutMs;
+}

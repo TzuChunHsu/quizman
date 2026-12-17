@@ -3,20 +3,30 @@
  * On reconnect it sends RESUME{lastSeq}; the server replies with a SNAPSHOT (never revealing answers early).
  * Connection tickets are single-use, so before each reconnect the socket asks `renew` for a fresh room or queue ticket;
  * a refusal (not a member any more, room closed) stops reconnecting instead of retrying a dead ticket forever.
+ *
+ * Lifecycle rules: only the current socket's callbacks act (a late `onclose` or message from a replaced socket is
+ * ignored); the pending reconnect timer is cancelled by `close()` and by a new connection; a socket that has heard
+ * nothing for `STALE_MS` (three missed PONGs) is dropped and reconnected instead of looking open forever; and
+ * `wake()` (called when the app returns to the foreground) reconnects at once or probes the live socket.
  */
 import * as Crypto from 'expo-crypto';
 import { ApiError, serverClock } from './api';
-import { backoffMs, queueProbe, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
+import { backoffMs, isStale, queueProbe, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
 import type { ServerEnvelope } from './types';
 
 export type Listener = (msg: ServerEnvelope) => void;
 
 export class MatchSocket {
+  static readonly PING_MS = 15_000;
+  static readonly STALE_MS = 45_000;
   private ws: WebSocket | null = null;
   private seq = new SeqTracker();
   private attempt = 0;
   private closed = false;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnecting = false;
+  private lastHeardAt = 0;
 
   constructor(
     private readonly url: string,
@@ -28,16 +38,23 @@ export class MatchSocket {
 
   connect() {
     this.closed = false;
+    this.clearReconnect();
+    this.stopPing();
     if (this.attempt === 0) this.onStatus('connecting');
     const ws = new WebSocket(this.url, ['ka.v1', 'ka.cs-delta', `t.${this.ticket}`]);
     this.ws = ws;
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.attempt = 0;
+      this.lastHeardAt = Date.now();
       this.onStatus('open');
       this.send(this.seq.lastSeq > 0 ? 'RESUME' : 'JOIN', this.seq.lastSeq > 0 ? { lastSeq: this.seq.lastSeq } : {});
-      this.pingTimer = setInterval(() => this.send('PING', { clientTime: Date.now() }), 15_000);
+      this.stopPing();
+      this.pingTimer = setInterval(() => this.heartbeat(ws), MatchSocket.PING_MS);
     };
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      this.lastHeardAt = Date.now();
       let msg: ServerEnvelope;
       try {
         msg = JSON.parse(String(ev.data)) as ServerEnvelope;
@@ -56,32 +73,86 @@ export class MatchSocket {
       if (verdict === 'gap') this.send('RESUME', { lastSeq: msg.seq });
     };
     ws.onclose = (ev) => {
-      if (this.pingTimer) clearInterval(this.pingTimer);
+      if (this.ws !== ws) return;
+      this.stopPing();
+      this.ws = null;
       // 1000 normal, 4000 replaced by a newer connection, 4003 join refused by the room (reason arrives as ERROR)
       if (this.closed || ev.code === 1000 || ev.code === 4000 || ev.code === 4003) {
         this.onStatus('closed');
         return;
       }
-      // Keep the room and queue UI accurate throughout backoff and ticket renewal.
-      if (this.attempt === 0) this.onStatus('reconnecting');
-      this.attempt++;
-      this.schedule();
+      this.dropped();
     };
   }
 
+  /** Foreground return: reconnect now if the socket is gone, otherwise check that the open one is still alive. */
+  wake(): void {
+    if (this.closed) return;
+    const ws = this.ws;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      this.heartbeat(ws);
+      return;
+    }
+    if (ws) return; // still connecting
+    if (this.reconnecting) return; // a ticket renewal is already in flight
+    this.clearReconnect();
+    void this.reconnect();
+  }
+
+  /** Sends a PING, or drops a socket that has been silent too long. False when it dropped the socket. */
+  private heartbeat(ws: WebSocket): boolean {
+    if (this.ws !== ws) return false;
+    if (isStale(this.lastHeardAt, Date.now(), MatchSocket.STALE_MS)) {
+      this.ws = null;
+      this.stopPing();
+      try {
+        ws.close(4900, 'stale');
+      } catch {
+        // already closing
+      }
+      this.dropped();
+      return false;
+    }
+    this.send('PING', { clientTime: Date.now() });
+    return true;
+  }
+
+  private dropped() {
+    // Keep the room and queue UI accurate throughout backoff and ticket renewal.
+    if (this.attempt === 0) this.onStatus('reconnecting');
+    this.attempt++;
+    this.schedule();
+  }
+
+  private stopPing() {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
+  }
+
+  private clearReconnect() {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+  }
+
   private schedule() {
-    setTimeout(
-      () => void this.reconnect(),
+    this.clearReconnect();
+    this.reconnectTimer = setTimeout(
+      () => {
+        this.reconnectTimer = null;
+        void this.reconnect();
+      },
       backoffMs(this.attempt, () => Crypto.getRandomBytes(1)[0]! / 255),
     );
   }
 
   private async reconnect() {
-    if (this.closed) return;
+    if (this.closed || this.reconnecting) return;
     if (this.renew) {
+      this.reconnecting = true;
       try {
         this.ticket = await this.renew();
       } catch (e) {
+        if (this.closed) return;
         if (e instanceof ApiError && renewalIsFinal(e.code)) {
           this.closed = true;
           this.onStatus('closed');
@@ -90,6 +161,8 @@ export class MatchSocket {
         this.attempt++;
         this.schedule();
         return;
+      } finally {
+        this.reconnecting = false;
       }
     }
     if (!this.closed) this.connect();
@@ -108,7 +181,8 @@ export class MatchSocket {
 
   close() {
     this.closed = true;
-    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.clearReconnect();
+    this.stopPing();
     this.send('LEAVE', {});
     this.ws?.close(1000, 'bye');
   }

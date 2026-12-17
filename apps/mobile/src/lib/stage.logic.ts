@@ -10,6 +10,16 @@ export function stageTime(remaining: number, duration: number) {
   };
 }
 
+/** What the question screen itself needs from the clock: the whole second shown and whether time is up. */
+export function stageBeat(remaining: number, duration: number): { seconds: number; expired: boolean } {
+  return { seconds: stageTime(remaining, duration).seconds, expired: !(remaining > 0) };
+}
+
+/** True when two beats would render the same, so the 100 ms timer can skip a re-render of the whole question. */
+export function sameBeat(a: { seconds: number; expired: boolean }, b: { seconds: number; expired: boolean }) {
+  return a.seconds === b.seconds && a.expired === b.expired;
+}
+
 // One cue per descending second. Clock corrections and delayed renders must not replay missed beats.
 export function countdownCue(previous: number, current: number, locked: boolean) {
   if (locked || current >= previous || current > 3 || current < 0) return null;

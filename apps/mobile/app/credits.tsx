@@ -10,7 +10,8 @@ import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/compone
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, errorText, newKey, serverClock } from '../src/lib/api';
+import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
+import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../src/lib/errors.logic';
 import { formatDuration } from '../src/lib/clock.logic';
 import type { Credits } from '../src/lib/types';
 import { pollInterval } from '../src/lib/settings.logic';
@@ -51,6 +52,8 @@ export default function CreditsScreen() {
     credits: number;
     remainingToday: number;
     key: string;
+    /** the last confirm got no definite answer; confirming again reuses `key` */
+    unsure?: boolean;
   } | null>(null);
   const c = q.data;
   useTick(!!c?.nextCreditAt);
@@ -82,13 +85,19 @@ export default function CreditsScreen() {
         body: { quoteId: confirm.quoteId },
         idempotencyKey: confirm.key,
       });
+      setConfirm(null);
       setMsg({ kind: 'success', text: `換到 ${confirm.credits} 個${pc}，放進備用。` });
       await qc.invalidateQueries();
     } catch (e) {
+      if (e instanceof ApiError && purchaseOutcomeUnknown(e.code, e.status, e.details)) {
+        // keep the quote and its Idempotency-Key: confirming again replays the same exchange, never a second charge
+        setConfirm((c) => (c ? { ...c, unsure: true } : c));
+        return;
+      }
       setMsg({ kind: 'error', text: errorText(e) });
+      setConfirm(null);
     } finally {
       setBusy(null);
-      setConfirm(null);
     }
   };
 
@@ -196,6 +205,7 @@ export default function CreditsScreen() {
               left={balance !== undefined ? balance - confirm.price : undefined}
               leftLabel="換完剩"
             />
+            {confirm.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
             <Button label="確認兌換" busy={busy === 'confirm'} onPress={() => void exchange()} />
             <Button label="先不要" kind="quiet" onPress={() => setConfirm(null)} />
           </>

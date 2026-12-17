@@ -7,10 +7,26 @@ describe('ServerClock', () => {
     const c = new ServerClock();
     c.sample(10_500, 10_000, 10_200); // rtt 200 → offset 400
     expect(c.skewMs).toBe(400);
-    c.sample(20_000, 10_000, 15_000); // rtt 5000, ignored
+    c.sample(20_000, 10_000, 15_000); // rtt 5000, worse than the window's best
+    expect(c.skewMs).toBe(400);
+    c.sample(30_000, 20_000, 20_900); // rtt 900 used to overwrite a 200 ms estimate; it no longer does
     expect(c.skewMs).toBe(400);
     expect(c.remainingMs(11_000, 10_000)).toBe(600);
     expect(c.remainingMs(10_000, 10_000)).toBe(0);
+  });
+  it('ignores unusable samples', () => {
+    const c = new ServerClock();
+    c.sample(10_500, 10_000, 10_200);
+    c.sample(Number.NaN, 10_000, 10_100);
+    c.sample(99_000, 10_000, 9_000); // received before sent
+    c.sample(99_000, 10_000, 30_000); // rtt 20 s
+    expect(c.skewMs).toBe(400);
+  });
+  it('lets an old best sample age out of the window', () => {
+    const c = new ServerClock();
+    c.sample(10_500, 10_000, 10_100); // rtt 100 → offset 450
+    for (let i = 0; i < ServerClock.WINDOW; i++) c.sample(100_000 + 1_300, 100_000, 100_300); // rtt 300 → offset 1150
+    expect(c.skewMs).toBe(1150);
   });
   it('formats durations', () => {
     expect(formatDuration(61_000)).toBe('01:01');
