@@ -131,20 +131,21 @@ All figures are synthetic and local; no hosted benchmark has been run.
 
 ## §14 CI
 
-| Requirement                                             | Class                 | Evidence / gap                                                         |
-| ------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
-| checks, security, mobile, android, ios on the final SHA | PARTIALLY IMPLEMENTED | 8f9dd5a: four passed, ios in progress at takeover; re-run on each push |
-| Docker Hub PostgreSQL pull authentication               | NOT IMPLEMENTED       | investigation open                                                     |
-| iOS architecture, timing, caching                       | NOT IMPLEMENTED       | investigation open                                                     |
+| Requirement                                             | Class                        | Evidence / gap                                                                                                                                                                                                           |
+| ------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| checks, security, mobile, android, ios on the final SHA | PARTIALLY IMPLEMENTED        | 8f9dd5a: four passed, ios in progress at takeover; re-run on each push                                                                                                                                                   |
+| Docker Hub PostgreSQL pull authentication               | OWNER ACTION REQUIRED        | The CI PostgreSQL image is pinned by digest and pulled anonymously; no rate-limit failure was seen in the takeover runs. Authenticated pulls need an Owner-created Docker Hub access token stored as a repository secret |
+| iOS architecture, timing, caching                       | IMPLEMENTED BUT NOT VERIFIED | Run 8f9dd5a compiled arm64 and x86_64 (611 compile tasks each, xcodebuild 29 min 43 s). The compile check now builds arm64 only on the Apple silicon runner; EAS store builds are unaffected. No cache was added         |
 
 ## §15–§16 Migrations, deployment and store
 
-| Requirement                                         | Class                    | Evidence / gap                          |
-| --------------------------------------------------- | ------------------------ | --------------------------------------- |
-| Game migrations 0041–0044, 0046–0051 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
-| 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                   |
-| Hosted migration, CMS 0004/0005, deployment         | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7     |
-| Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed       |
+| Requirement                                         | Class                    | Evidence / gap                                                                                      |
+| --------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Game migrations 0041–0044, 0046–0051 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check                                                             |
+| 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                                                                               |
+| CMS access 0004/0005 upgrade from a CMS at 0003     | IMPLEMENTED AND VERIFIED | access.test.js upgrade tests; real Directus 12.7 in CI applies access 0001–0008 on a fresh database |
+| Hosted migration, hosted CMS access, deployment     | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7                                                                 |
+| Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed                                                                   |
 
 ## §17 Exclusions
 

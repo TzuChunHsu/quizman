@@ -77,9 +77,13 @@ jobs:
           test -n "$workspace"
           scheme=$(basename "$workspace" .xcworkspace)
           set -o pipefail
+          # The runner is Apple silicon. A generic Simulator destination otherwise compiles every target twice
+          # (arm64 and x86_64: 611 compile tasks each in run 8f9dd5a). This job is a compile check, not a release
+          # artifact; EAS store builds are unaffected.
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/quizman-ios" \
-            -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/quizman-xcode.log"
+            -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            build 2>&1 | tee "$RUNNER_TEMP/quizman-xcode.log"
           test -n "$(find "$RUNNER_TEMP/quizman-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
 
       - name: Report iOS Simulator build architecture evidence

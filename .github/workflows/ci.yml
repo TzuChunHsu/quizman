@@ -18,20 +18,25 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      gamedb:
-        image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['54329:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Host networking, not a service container: the restore-deletion fixture refuses any server whose own address is
+      # not loopback, and a bridged service container reports its bridge address. The server listens on 127.0.0.1 only.
+      - name: Start PostgreSQL 16.16 on the runner loopback interface
+        run: |
+          docker run -d --name gamedb --network host -e POSTGRES_PASSWORD=postgres \
+            postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6 \
+            -c port=54329 -c listen_addresses=127.0.0.1
+          for attempt in $(seq 1 60); do
+            if docker exec gamedb pg_isready -h 127.0.0.1 -p 54329 -U postgres; then exit 0; fi
+            sleep 2
+          done
+          docker logs gamedb
+          exit 1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
