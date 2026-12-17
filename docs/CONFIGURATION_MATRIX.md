@@ -41,7 +41,7 @@ Summary: 304 keys in 25 groups; 292 statically read; 12 not read (known gaps). S
 | `classic.comboTiers` | `[{"minStreak":3,"multiplierTenths":12},{"minStreak":5,"multi` | array len 0…4 of object | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, content.ts | READ |
 | `classic.textComboScores` | `false` | false | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.stages` | `[{"fromLevel":1,"quota":{"EASY":4,"NORMAL":1,"HARD":0},"time` | array len 1…20 of object | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, content.ts | READ |
-| `classic.maxLevel` | `60` | integer 1…100 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, xp.ts, content.ts | READ |
+| `classic.maxLevel` | `60` | integer 1…100 | ka_config#classic | GameOps | new ruleset/board version | server: api.ts, classic.ts, xp.ts, content.ts | READ |
 | `classic.maxQuestions` | `300` | integer 5…500 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.maxSessionMs` | `14400000` | integer 600000…28800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
 | `classic.idleTimeoutMs` | `600000` | integer 60000…1800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
@@ -164,7 +164,7 @@ Summary: 304 keys in 25 groups; 292 statically read; 12 not read (known gaps). S
 | `xp.dailyCap` | `500` | integer 0…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `xp.curveBase` | `100` | integer 1…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts | READ |
 | `xp.curveStep` | `20` | integer 0…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts | READ |
-| `xp.maxLevel` | `100` | integer 1…1000 | ka_config#xp | Finance | new ruleset/board version | server: classic.ts, xp.ts, content.ts | READ |
+| `xp.maxLevel` | `100` | integer 1…1000 | ka_config#xp | Finance | new ruleset/board version | server: api.ts, classic.ts, xp.ts, content.ts | READ |
 | `xp.milestoneEvery` | `5` | integer 1…100 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts | READ |
 | `xp.milestoneCoins` | `100` | integer 0…10000 | ka_config#xp | Finance | new ruleset/board version | server: rewards.ts | READ |
 | `rewards.dailyChests` | `3` | integer 1…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: classic.ts, profiles.ts, rewards.ts, solo.ts | READ |
@@ -277,9 +277,9 @@ Summary: 304 keys in 25 groups; 292 statically read; 12 not read (known gaps). S
 | `flags.dynamicLoadingThemes` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, redeem.tsx, remote-config.logic.ts | READ |
-| `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +9 | READ |
-| `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +9 | READ |
-| `resources.displayNames.gems` | `"汪鑽"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +9 | READ |
+| `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
+| `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
+| `resources.displayNames.gems` | `"汪鑽"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
 | `resources.iconIds.play_credit` | `"spark"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `resources.iconIds.coins` | `"corgi-coin"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `resources.iconIds.gems` | `"woof-gem"` | string /^[a-z0-9_-]+$/ | ka_config#resources | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |

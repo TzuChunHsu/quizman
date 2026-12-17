@@ -250,10 +250,28 @@ export type AdminActionReq = z.infer<typeof AdminActionReqZ>;
 
 // ---------------------------------------------------------------- official mailbox (NEW-MAIL-*)
 export const MAIL_KINDS = ['NOTICE', 'EVENT_REWARD', 'MAINTENANCE_COMPENSATION'] as const;
-/** ALL_PLAYERS includes eligible guests (guest policy rule 5, 2026-12-11); ALL_REGISTERED stays registered-only. */
-export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'ALL_PLAYERS', 'USER_LIST', 'NOTICE_ALL'] as const;
+/**
+ * ALL_PLAYERS includes eligible guests (guest policy rule 5, 2026-12-11); ALL_REGISTERED stays registered-only.
+ * COHORT (migration 0050) is a targeted broadcast: registered players by sign-up window and level.
+ */
+export const MAIL_AUDIENCES = ['ALL_REGISTERED', 'ALL_PLAYERS', 'USER_LIST', 'NOTICE_ALL', 'COHORT'] as const;
 /** Hard per-player limits on one campaign's attachments; ADMIN_POLICIES.mail_publish sets the approvals below them. */
-export const MAIL_LIMITS = { coins: 5000, credits: 20, recipients: 5000 } as const;
+export const MAIL_LIMITS = {
+  coins: 5000,
+  credits: 20,
+  recipients: 5000,
+  budgetCoins: 100_000_000,
+  budgetCredits: 1_000_000,
+  maxLevel: 1000,
+} as const;
+
+/** COHORT targeting. Every bound is optional, but a cohort needs at least one. */
+export const MailCohortZ = z.strictObject({
+  joinedFrom: z.iso.datetime().nullable().default(null),
+  joinedTo: z.iso.datetime().nullable().default(null),
+  minLevel: z.number().int().min(1).max(MAIL_LIMITS.maxLevel).nullable().default(null),
+});
+export type MailCohort = z.infer<typeof MailCohortZ>;
 
 /** A CMS draft, written through the signed /internal/mail/drafts route. Gems can never be attached. */
 export const MailDraftZ = z
@@ -269,6 +287,11 @@ export const MailDraftZ = z
     audienceCutoff: z.iso.datetime().nullable().default(null),
     startsAt: z.iso.datetime().nullable().default(null),
     expiresAt: z.iso.datetime().nullable().default(null),
+    /** COHORT only (migration 0050) */
+    cohort: MailCohortZ.nullable().default(null),
+    /** total payout caps for the whole campaign (migration 0050); null = no cap beyond the approvals */
+    budgetCoins: z.number().int().min(1).max(MAIL_LIMITS.budgetCoins).nullable().default(null),
+    budgetCredits: z.number().int().min(1).max(MAIL_LIMITS.budgetCredits).nullable().default(null),
     /** the CMS user's linked staff id (directus_users.ka_staff_id); must be active staff */
     editedBy: uuid,
   })
@@ -284,6 +307,25 @@ export const MailDraftZ = z
       ctx.addIssue({ code: 'custom', path: ['recipients'], message: 'recipients are only for USER_LIST' });
     if (d.startsAt && d.expiresAt && Date.parse(d.expiresAt) <= Date.parse(d.startsAt))
       ctx.addIssue({ code: 'custom', path: ['expiresAt'], message: 'expiresAt must be after startsAt' });
+    const c = d.cohort;
+    if (d.audience === 'COHORT') {
+      if (!c || (!c.joinedFrom && !c.joinedTo && c.minLevel === null))
+        ctx.addIssue({ code: 'custom', path: ['cohort'], message: 'COHORT needs a sign-up window or a minimum level' });
+      else if (c.joinedFrom && c.joinedTo && Date.parse(c.joinedTo) <= Date.parse(c.joinedFrom))
+        ctx.addIssue({ code: 'custom', path: ['cohort', 'joinedTo'], message: 'joinedTo must be after joinedFrom' });
+    } else if (c) ctx.addIssue({ code: 'custom', path: ['cohort'], message: 'cohort is only for the COHORT audience' });
+    if (d.budgetCoins !== null && (d.coins === 0 || d.budgetCoins < d.coins))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['budgetCoins'],
+        message: 'a coin budget needs coins and covers one player',
+      });
+    if (d.budgetCredits !== null && (d.credits === 0 || d.budgetCredits < d.credits))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['budgetCredits'],
+        message: 'a credit budget needs credits and covers one player',
+      });
   });
 export type MailDraft = z.infer<typeof MailDraftZ>;
 
@@ -394,6 +436,16 @@ export interface MailItemDto {
   claimed: boolean;
   /** true when the attachment can be claimed now (registered player, not claimed, not expired). */
   claimable: boolean;
+}
+/** One claimed mail in the player's reward history (GET /v1/me/mail/history), archived and cancelled mail included. */
+export interface MailHistoryItemDto {
+  mailId: string;
+  kind: (typeof MAIL_KINDS)[number];
+  title: string;
+  claimedAt: string;
+  coins: number;
+  /** play credits granted, wherever they went (free balance, reserve, or waiting for room) */
+  credits: number;
 }
 /** The Owner's own confirmation (SINGLE_OWNER mode) or cancellation of a request; never an approval. */
 export const OwnerDecisionReqZ = z.strictObject({

@@ -302,6 +302,7 @@ export default function RootLayout() {
             <Stack.Screen name="achievements" options={{ title: '成就' }} />
             <Stack.Screen name="announcements" options={{ title: '公告中心' }} />
             <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
+            <Stack.Screen name="mail-history" options={{ title: '領取紀錄' }} />
             <Stack.Screen name="redeem" options={{ title: '兌換碼' }} />
             <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
             <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />

@@ -19,6 +19,7 @@ import {
   releasePreview,
 } from './owner.js';
 import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
+import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -704,21 +705,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       );
       return;
     }
-    const iso = (v) => (v ? new Date(v).toISOString() : null);
-    const r = await signedFetch(env, 'POST', '/internal/mail/drafts', {
-      campaignId: m.id,
-      kind: m.kind,
-      title: m.title,
-      body: m.body,
-      coins: Number(m.coins ?? 0),
-      credits: Number(m.credits ?? 0),
-      audience: m.audience,
-      recipients: Array.isArray(m.recipients) ? m.recipients : [],
-      audienceCutoff: iso(m.audience_cutoff),
-      startsAt: iso(m.starts_at),
-      expiresAt: iso(m.expires_at),
-      editedBy: staffId,
-    });
+    const r = await signedFetch(env, 'POST', '/internal/mail/drafts', mailDraftBody(m, staffId));
     await campaigns.updateOne(
       id,
       {
@@ -729,7 +716,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       },
       { emitEvents: false },
     );
+    // the preview: who the draft reaches now and the most it can pay, before anyone requests mail_publish
+    if (r.ok) await syncMail(id).catch(() => null);
   }
+
+  // V2 targeting and budget fields are checked before the row is written (src/mail.js); the API checks them again
+  async function mailSave(payload, keys) {
+    const rows = await svc(MAIL_COLLECTION);
+    for (const id of keys.length ? keys : [null]) {
+      const problems = mailProblems({ ...(id ? await rows.readOne(id) : {}), ...payload });
+      if (problems.length) throw new Error(`信件無法儲存：${problems.join('；')}`);
+    }
+    return payload;
+  }
+  filter(`${MAIL_COLLECTION}.items.create`, (payload) => mailSave(payload, []));
+  filter(`${MAIL_COLLECTION}.items.update`, (payload, meta) => mailSave(payload, meta?.keys ?? []));
 
   action('ka_mail_campaigns.items.create', ({ key }, { accountability }) => sendDraft(key, accountability));
   action('ka_mail_campaigns.items.update', async ({ keys }, { accountability }) => {
@@ -742,7 +743,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const campaigns = await svc('ka_mail_campaigns');
     const { status, revision, ...stats } = r.data;
     await campaigns
-      .updateOne(id, { api_status: status, api_revision: revision, api_stats: stats }, { emitEvents: false })
+      .updateOne(
+        id,
+        { api_status: status, api_revision: revision, api_stats: stats, api_report: mailReportSummary(stats) },
+        { emitEvents: false },
+      )
       .catch(() => null);
   }
 
@@ -804,7 +809,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (!r.ok) return;
     const { status, revision, ...stats } = r.data;
     await (await svc(REDEEM_COLLECTION))
-      .updateOne(id, { api_status: status, api_revision: revision, api_stats: stats }, { emitEvents: false })
+      .updateOne(
+        id,
+        { api_status: status, api_revision: revision, api_stats: stats, api_report: mailReportSummary(stats) },
+        { emitEvents: false },
+      )
       .catch(() => null);
   }
   schedule('*/5 * * * *', async () => {

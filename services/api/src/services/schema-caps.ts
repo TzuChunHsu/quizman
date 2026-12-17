@@ -97,3 +97,16 @@ export async function announcementTargetingAvailable(sql: AnySql): Promise<boole
   announcementTargetingSeen = !!row?.ok;
   return announcementTargetingSeen;
 }
+
+/**
+ * Migration 0050 applied (reward mailbox V2): COHORT audience, campaign budgets and the claim-history index. Without it
+ * a draft that uses either is refused with FEATURE_UNAVAILABLE and every V1 mail keeps working.
+ */
+let mailTargetingSeen = false;
+export async function mailTargetingAvailable(sql: AnySql): Promise<boolean> {
+  // forward-only migrations: once applied it stays applied for the life of this isolate
+  if (mailTargetingSeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.mail_campaign_spend') IS NOT NULL AS ok`;
+  mailTargetingSeen = !!row?.ok;
+  return mailTargetingSeen;
+}

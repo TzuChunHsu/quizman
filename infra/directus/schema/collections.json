@@ -1818,6 +1818,10 @@
               {
                 "text": "所有人含訪客（僅通知）",
                 "value": "NOTICE_ALL"
+              },
+              {
+                "text": "指定族群（已綁定玩家，依註冊期間／等級）",
+                "value": "COHORT"
               }
             ]
           },
@@ -1860,6 +1864,51 @@
         "schema": {}
       },
       {
+        "field": "cohort_joined_from",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "指定族群：註冊時間從這天起（含）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "cohort_joined_to",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "指定族群：註冊時間在這天之前；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "cohort_min_level",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "指定族群：最低等級 1–1000；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的金幣；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的靈感；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
         "field": "api_status",
         "type": "string",
         "meta": {
@@ -1884,8 +1933,18 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "已讀／已領／封存人數（API 回寫，不可手改）",
+          "note": "已讀／已領／封存人數、已發金額、可收到人數、預算（API 回寫，不可手改）",
           "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預覽與報表：可收到人數、已領、已發、預算剩餘（API 回寫，不可手改）"
         },
         "schema": {}
       },

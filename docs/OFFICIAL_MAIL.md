@@ -76,6 +76,36 @@ Directus roles ([roles.json](../infra/directus/schema/roles.json)): Support and 
 `mail_publish` / `mail_cancel`; GameOps and Owner approve. Drafts can be edited in Directus only while `api_status`
 is empty, `DRAFT` or `ERROR` (Directus item permission); the API refuses edits to published mail regardless.
 
+## Mailbox V2: targeted campaigns, budgets, preview, reports and history (migration 0050)
+
+Mail types map onto the takeover spec as follows: official = `NOTICE`, event = `EVENT_REWARD`, compensation =
+`MAINTENANCE_COMPENSATION`; individual = `USER_LIST`, global = `ALL_REGISTERED` / `ALL_PLAYERS` / `NOTICE_ALL`,
+targeted = the new `COHORT` audience.
+
+- **COHORT** reaches registered players by sign-up window (`cohort_joined_from` inclusive, `cohort_joined_to`
+  exclusive) and minimum level (`cohort_min_level`). At least one bound is required. Guests are never in a cohort, and
+  the broadcast cutoff still applies (accounts created after publishing are out). The server keeps no per-player
+  activity time, so there is no "returning players" bound; adding one would need a write on every request and an ADR.
+- **Budget**: `budget_coins` / `budget_credits` cap what the whole campaign can pay. Claims of a budgeted campaign lock
+  its `game.mail_campaign_spend` row; the claim that would pass the budget is refused with `INVALID_STATE` before
+  anything is paid, and the app explains that the reward has run out. A budget must cover at least one player and only
+  applies to a currency the mail carries. Campaigns without a budget never touch the spend table.
+- **Approvals**: the server-read params now include the budget and, for a cohort, its bounds, so approvers see them.
+  `COHORT` with value counts as a broadcast (two approvers; in single-owner mode the broadcast limits and the time-locked
+  large payout apply, with the cohort counted at the cutoff).
+- **Preview and report**: `GET /internal/mail/campaigns/:id` returns `eligible` (players the audience reaches at the
+  cutoff, or now for a draft), `projected` (the most it can pay, capped by the budget), `paid` (summed from the
+  players' own claim records), `claimRate` and the remaining budget. The CMS hook fetches it right after each draft
+  save and every 5 minutes for live campaigns, and writes a one-line zh-TW summary to `api_report`.
+- **History**: `GET /v1/me/mail/history?cursor=` lists every reward the player claimed, newest first, including
+  archived mail and mail cancelled after the claim, 30 per page (keyset on claim time and id). The app's 官方信箱 has a
+  領取紀錄 link to it.
+- **Freeze**: the publish freeze trigger now covers the cohort and budget columns.
+- **Before 0050**: drafts that use `COHORT` or a budget are refused with `FEATURE_UNAVAILABLE`; every V1 mail works as
+  before. CMS access migration `0006_mail_targeting` lets the drafting roles edit the five new fields. On an existing
+  CMS, add the `COHORT` choice to `ka_mail_campaigns.audience` once (setup adds missing fields but never changes the
+  choices of an existing field).
+
 ## Player API
 
 All under `/v1`, Bearer token. A mail outside the caller's audience is `NOT_FOUND` (never `FORBIDDEN`), so ids
@@ -91,6 +121,7 @@ cannot be probed.
 | `POST /me/mail/:mailId/claim`   | **Idempotency-Key required**; `{mailId, coins, credits:{toFree,toReserve,pending}, alreadyClaimed}`; guests `RATE_LIMITED` past 30/h per address; expired `EXPIRED` |
 | `POST /me/mail/claim-all`       | **Idempotency-Key required**; `{claimed[], failed[{mailId, code}], totals:{coins, credits}}`                                                                        |
 | `POST /me/mail/:mailId/archive` | removes it from the box; `INVALID_STATE` while a reward can still be claimed                                                                                        |
+| `GET /me/mail/history`          | `{items: MailHistoryItemDto[], nextCursor}`; claimed rewards only, archived and cancelled included                                                                  |
 
 ## Tests
 
@@ -100,11 +131,22 @@ cutoff; the per-address guest limit; server-read params and approval counts; sel
 published mail frozen in the API and the database; replay of a publish request; edit-after-request refused; claim
 once under five concurrent requests; credits through caps into pending; IDOR; guest and cutoff audiences; expiry;
 archive rules; claim-all; cancel keeps claimed rewards; the kill switch. `apps/mobile/src/lib/mail.test.ts` covers
-the wording (Taipei dates, deadlines, attachment names, sort order, badge).
+the wording (Taipei dates, deadlines, attachment names, sort order, badge, history rows, used-up budget).
+
+`services/api/test/mail-v2.db.test.ts` (9 tests, real PostgreSQL, synthetic currency only): draft validation for
+cohorts and budgets; cohort reach by level and sign-up window with guests, older accounts and accounts made after
+publishing excluded (and not probe-able); the CMS preview; 24 concurrent claims against a 7-player budget pay exactly
+the budget, with ledger, spend counter and report in agreement; a lost response replays the same result and a new
+key pays nothing; Claim All skips a used-up budget and pays the rest; a published campaign cannot be published, edited
+or re-budgeted (API and trigger); cancel keeps claimed rewards in the report and history; keyset history paging;
+a deleted account receives nothing. `infra/directus/extensions/ka-publish/src/mail.test.js` covers the CMS draft
+body, the zh-TW save checks and the report line.
 
 ## Not done yet
 
 - Rich text, images and links in mail bodies (plain text only for now).
-- Scheduled publishing reminders and a Directus dashboard panel for mail stats (the counts are on the item).
+- Scheduled publishing reminders and a Directus dashboard panel for mail stats (the counts and report line are on the
+  item).
+- A backup-and-restore drill that includes mail campaigns, state and spend rows (takeover spec §11).
 - Push notifications for new mail (needs the notification service; Owner setup).
 - Guest attachments: open Owner question in [GUEST_POLICY.md](GUEST_POLICY.md).

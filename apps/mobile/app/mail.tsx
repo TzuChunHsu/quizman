@@ -11,11 +11,12 @@ import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Tag } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
-import { api, errorText, newKey, serverClock } from '../src/lib/api';
+import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
 import { profileQueryOptions } from '../src/lib/profile-query';
 import {
   attachmentParts,
   claimAllText,
+  claimErrorText,
   expiryText,
   KIND_LABEL,
   sentText,
@@ -88,7 +89,7 @@ export default function MailScreen() {
       setMsg({ kind: 'success', text: `領到 ${got}。` });
       await refresh();
     } catch (e) {
-      setMsg({ kind: 'error', text: errorText(e) });
+      setMsg({ kind: 'error', text: claimErrorText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
       setBusy(null);
     }
@@ -169,6 +170,9 @@ export default function MailScreen() {
           action={{ label: '綁定', onPress: () => router.push('/settings') }}
         />
       )}
+      <Text accessibilityRole="link" onPress={() => router.push('/mail-history')} style={styles.link}>
+        領取紀錄
+      </Text>
       {items.length === 0 ? (
         <EmptyView text="信箱是空的。官方通知、活動獎勵和維護補償會寄到這裡。" />
       ) : (

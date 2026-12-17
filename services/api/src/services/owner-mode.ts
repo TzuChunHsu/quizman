@@ -75,7 +75,8 @@ export type SoloPlan =
   | { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string }
   | { blocked: string; largeGrant?: boolean };
 
-const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS'];
+// COHORT (migration 0050) is counted like a broadcast: its size is only known when it is counted
+const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS', 'COHORT'];
 const n = (p: AdminActionReq['params'], k: string) => Number(p[k] ?? 0);
 const none: SoloCost = { coins: 0, credits: 0, broadcasts: 0 };
 

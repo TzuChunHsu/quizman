@@ -95,3 +95,40 @@ export function badgeText(c: { unread: number; claimable: number } | undefined):
   if (n <= 0) return null;
   return n > 99 ? '99+' : String(n);
 }
+
+/** One claimed mail in the reward history (GET /v1/me/mail/history). */
+export interface MailHistoryItem {
+  mailId: string;
+  kind: MailKind;
+  title: string;
+  claimedAt: string;
+  coins: number;
+  credits: number;
+}
+
+export interface MailHistoryPage {
+  items: MailHistoryItem[];
+  nextCursor: string | null;
+}
+
+/** The history page path; the cursor is the server's opaque keyset token. */
+export function mailHistoryPath(cursor: string | null): string {
+  return cursor ? `/v1/me/mail/history?cursor=${encodeURIComponent(cursor)}` : '/v1/me/mail/history';
+}
+
+/** "好寶寶貼紙 ×100、愛的小手 ×2", or "（沒有附件）" for a history row that paid nothing (e.g. all credits capped). */
+export function historyReward(
+  h: Pick<MailHistoryItem, 'coins' | 'credits'>,
+  names: { coins: string; play_credit: string },
+) {
+  const parts = attachmentParts({ coins: h.coins, credits: h.credits }, names).map((p) => p.text);
+  return parts.length ? parts.join('、') : '（沒有附件）';
+}
+
+/**
+ * The words for a refused claim. INVALID_STATE on a reward the player can still see means the campaign's total budget
+ * or claim cap ran out; everything else uses the shared error text.
+ */
+export function claimErrorText(code: string | undefined, fallback: string): string {
+  return code === 'INVALID_STATE' ? '這封信的獎勵已經發完了，下次早點來領。' : fallback;
+}

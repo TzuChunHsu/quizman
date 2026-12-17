@@ -377,7 +377,7 @@ export function internalRoutes() {
     const d = c.get('deps');
     const id = uuid.safeParse(c.req.param('campaignId'));
     if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
-    return ok(c, await campaignStats(d.sql, id.data));
+    return ok(c, await campaignStats(d.sql, id.data, d.now()));
   });
 
   // ------------------------------------------------------------ custom redemption campaigns (CMS)

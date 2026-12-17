@@ -244,6 +244,14 @@ export function playerRoutes() {
     }));
   });
 
+  // reward history (mailbox V2): before /me/mail/:mailId so the word is not read as a mail id
+  r.get('/me/mail/history', async (c) => {
+    const d = c.get('deps');
+    if (!(await mailConfig(c)).flags.officialMail) return ok(c, { items: [], nextCursor: null });
+    const cursor = c.req.query('cursor');
+    return ok(c, await mail.mailHistory(d.sql, c.get('profile'), cursor ? cursor.slice(0, 64) : null));
+  });
+
   r.get('/me/mail/:mailId', async (c) => {
     const d = c.get('deps');
     assertFlag(await mailConfig(c), 'officialMail');

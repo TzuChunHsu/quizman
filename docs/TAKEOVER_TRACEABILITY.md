@@ -56,12 +56,17 @@ Branch: `feat/database-architecture-v6` (PR #52). Baseline at takeover: `8f9dd5a
 
 ## §6 Reward mailbox
 
-| Requirement                                                  | Class                    | Evidence / gap                                                         |
-| ------------------------------------------------------------ | ------------------------ | ---------------------------------------------------------------------- |
-| Shared campaigns, claim, Claim All, history, badge counts    | IMPLEMENTED AND VERIFIED | mail DB tests, `mail.test.ts`                                          |
-| Official/event/compensation/individual/global/targeted types | PARTIALLY IMPLEMENTED    | NOTICE, EVENT_REWARD, MAINTENANCE_COMPENSATION; individual = USER_LIST |
-| Campaign budget, preview, scheduling, reports                | PARTIALLY IMPLEMENTED    | schedule and stats exist; budget and report open                       |
-| Concurrency, response loss, deletion, rollback, restore      | PARTIALLY IMPLEMENTED    | replay tests exist; deletion/restore drill open                        |
+| Requirement                                                  | Class                        | Evidence / gap                                                        |
+| ------------------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------- |
+| Shared campaigns, claim, Claim All, history, badge counts    | IMPLEMENTED AND VERIFIED     | mail DB tests; `GET /v1/me/mail/history`; `mail-v2.db.test.ts`        |
+| Official/event/compensation/individual/global/targeted types | IMPLEMENTED AND VERIFIED     | kinds plus USER_LIST, broadcasts and COHORT (0050)                    |
+| Campaign budget, preview, scheduling, cancel, reports        | IMPLEMENTED AND VERIFIED     | 0050 spend counter; `campaignStats` preview and report; DB tests      |
+| Directus campaign fields, report line, access 0006           | IMPLEMENTED BUT NOT VERIFIED | `mail.test.js`; real Directus run open                                |
+| App reward history and used-up budget message                | IMPLEMENTED BUT NOT VERIFIED | `mail.test.ts`; device run open                                       |
+| Concurrency, response loss, repeat delivery, deletion        | IMPLEMENTED AND VERIFIED     | `mail-v2.db.test.ts` (24 concurrent claims vs budget, replay, freeze) |
+| Rollback of a mistaken reward                                | IMPLEMENTED AND VERIFIED     | `grant_clawback` (clawback DB tests)                                  |
+| Backup and restore drill with mail data                      | NOT IMPLEMENTED              | §11                                                                   |
+| Migration 0050 on hosted database                            | OWNER ACTION REQUIRED        | additive; not applied                                                 |
 
 ## §7 Directus admin and LiveOps
 
@@ -120,7 +125,7 @@ kept separate; no hosted benchmark has been run. Row-level classes are added the
 
 | Requirement                                         | Class                    | Evidence / gap                          |
 | --------------------------------------------------- | ------------------------ | --------------------------------------- |
-| Game migrations 0041–0044, 0046–0049 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
+| Game migrations 0041–0044, 0046–0050 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
 | 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                   |
 | Hosted migration, CMS 0004/0005, deployment         | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7     |
 | Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed       |

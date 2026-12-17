@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentParts, badgeText, claimAllText, expiryText, sentText, sortMail, type MailItem } from './mail.logic';
+import {
+  attachmentParts,
+  badgeText,
+  claimAllText,
+  claimErrorText,
+  expiryText,
+  historyReward,
+  mailHistoryPath,
+  sentText,
+  sortMail,
+  type MailItem,
+} from './mail.logic';
 
 const names = { coins: '柯基幣', play_credit: '靈感' };
 const now = Date.parse('2026-12-11T12:00:00Z'); // 20:00 Taipei
@@ -67,5 +78,22 @@ describe('mail view logic', () => {
     expect(badgeText({ unread: 4, claimable: 0 })).toBe('4');
     expect(badgeText({ unread: 0, claimable: 0 })).toBeNull();
     expect(badgeText({ unread: 120, claimable: 0 })).toBe('99+');
+  });
+});
+
+describe('reward history', () => {
+  it('builds the page path with an encoded cursor', () => {
+    expect(mailHistoryPath(null)).toBe('/v1/me/mail/history');
+    expect(mailHistoryPath('1765900000000_abc')).toBe('/v1/me/mail/history?cursor=1765900000000_abc');
+  });
+  it('words the reward of one claimed mail', () => {
+    const names = { coins: '好寶寶貼紙', play_credit: '愛的小手' };
+    expect(historyReward({ coins: 100, credits: 2 }, names)).toBe('好寶寶貼紙 ×100、愛的小手 ×2');
+    expect(historyReward({ coins: 0, credits: 0 }, names)).toBe('（沒有附件）');
+  });
+  it('explains a used-up budget and keeps other errors', () => {
+    expect(claimErrorText('INVALID_STATE', 'x')).toMatch(/發完/);
+    expect(claimErrorText('EXPIRED', 'x')).toBe('x');
+    expect(claimErrorText(undefined, 'x')).toBe('x');
   });
 });

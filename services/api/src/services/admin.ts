@@ -265,13 +265,16 @@ async function buildPreview(
   if (req.action === 'mail_publish') {
     const [m] = await tx<{ kind: string; title: string }[]>`
       SELECT kind, title FROM game.mail_campaigns WHERE campaign_id::text = ${req.targetId}`;
-    const reach = ['ALL_REGISTERED', 'ALL_PLAYERS'].includes(String(params.audience))
-      ? ((
-          await tx<{ n: number }[]>`
+    const reach =
+      params.audience === 'COHORT'
+        ? (await eligibleAt(tx, req.targetId, new Date('9999-12-31T00:00:00Z'))).players // everyone in the cohort today
+        : ['ALL_REGISTERED', 'ALL_PLAYERS'].includes(String(params.audience))
+          ? ((
+              await tx<{ n: number }[]>`
             SELECT count(*)::int AS n FROM game.profiles
             WHERE deleted_at IS NULL AND (${params.audience === 'ALL_PLAYERS'} OR NOT is_guest)`
-        )[0]?.n ?? 0)
-      : Number(params.recipients ?? 0);
+            )[0]?.n ?? 0)
+          : Number(params.recipients ?? 0);
     return { ...base, mail: { kind: m?.kind, title: m?.title, audience: params.audience, playersNow: reach } };
   }
   return base;
