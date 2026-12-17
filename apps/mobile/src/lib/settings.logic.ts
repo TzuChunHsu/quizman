@@ -18,6 +18,7 @@ export interface SettingsLike {
   muteEmotes?: boolean;
   leaderboardAlias?: boolean;
   lowDataMode?: boolean;
+  prefetchArt?: boolean;
   analyticsConsent?: boolean;
 }
 
@@ -33,6 +34,7 @@ export type ToggleKey =
   | 'muteEmotes'
   | 'leaderboardAlias'
   | 'lowDataMode'
+  | 'prefetchArt'
   | 'analyticsConsent';
 
 export interface ToggleDef {
@@ -77,6 +79,11 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
     toggles: [
       { key: 'leaderboardAlias', label: '排行榜使用匿名代號', effect: '排行榜顯示你的代號，不顯示暱稱' },
       { key: 'lowDataMode', label: '省流量模式', effect: '不在背景每 30 秒更新資料，已載入的資料 2 分鐘內不重新下載' },
+      {
+        key: 'prefetchArt',
+        label: '在行動網路下預先載入',
+        effect: '先下載身上的造型和商店下一頁的圖片，捲動更順；App 分辨不出 Wi-Fi，所以關閉時只在看到時才下載',
+      },
       {
         key: 'analyticsConsent',
         label: '同意匿名使用分析',

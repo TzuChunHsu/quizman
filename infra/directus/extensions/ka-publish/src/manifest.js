@@ -2,6 +2,7 @@
 // IDs of immutable game rows are DERIVED from content hashes, so editing an approved question always yields a new
 // version id instead of mutating a published one.
 import { createHash, createHmac } from 'node:crypto';
+import { COSMETIC_TYPE_DATA } from './cosmetic-registry.js';
 
 export function canonicalJson(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
@@ -21,6 +22,64 @@ export function derivedUuid(...parts) {
 }
 
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
+
+/** Asset version id of a ka_cosmetic_assets row: stable for the same asset id, version number and files (ASSET-06). */
+export function cosmeticVersionId(row) {
+  return derivedUuid('cav', row.asset_id, String(row.version), sha256(canonicalJson(row.files ?? {})));
+}
+
+/**
+ * Shop items in a release (ASSET-08, KI-SHOP-04). A retired item stays in the manifest so the players who own it keep
+ * seeing its art, with availableTo at the moment it was retired so nobody else can buy it. Its art version stays
+ * linked; a version that was retired later still renders for owners.
+ */
+function shopEntries(cms, now) {
+  const versions = new Map((cms.cosmeticAssets ?? []).map((v) => [v.id, v]));
+  const used = new Map();
+  const items = cms.shopItems
+    .filter((s) => s.status === 'approved' || s.status === 'retired')
+    .map((s) => {
+      const v = s.asset_version ? versions.get(s.asset_version) : null;
+      const linked = v && (v.status === 'approved' || v.status === 'retired') && v.files ? v : null;
+      if (linked) used.set(linked.id, linked);
+      let availableTo = iso(s.available_to);
+      if (s.status === 'retired') {
+        const off = iso(s.retired_at ?? now);
+        if (!availableTo || off < availableTo) availableTo = off;
+      }
+      return clean({
+        itemId: s.id,
+        type: s.type,
+        name: s.name,
+        description: s.description ?? '',
+        rarity: s.rarity,
+        currency: s.currency || undefined,
+        price: s.price || undefined,
+        priceVersion: s.price_version ?? 1,
+        assetId: linked ? linked.asset_id : s.asset_id,
+        assetVersionId: linked ? cosmeticVersionId(linked) : undefined,
+        sort: s.sort ?? 0,
+        availableFrom: iso(s.available_from),
+        availableTo,
+        isDefault: !!s.is_default,
+        bundleItems: s.bundle_items ?? [],
+        themeManifest: s.theme_manifest ?? undefined,
+      });
+    });
+  const cosmeticAssets = [...used.values()]
+    .sort((a, b) => (a.asset_id === b.asset_id ? a.version - b.version : a.asset_id < b.asset_id ? -1 : 1))
+    .map((v) => ({
+      assetVersionId: cosmeticVersionId(v),
+      assetId: v.asset_id,
+      version: v.version,
+      type: v.type,
+      files: v.files,
+      render: v.render ?? {},
+      minAppVersion: v.min_app_version || COSMETIC_TYPE_DATA[v.type]?.minAppVersion || '0.1.0',
+      rightsRef: v.rights_ref,
+    }));
+  return { items, cosmeticAssets };
+}
 const clean = (o) => JSON.parse(JSON.stringify(o)); // drops undefined
 
 export const QUESTION_ORIGINS = ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER'];
@@ -69,7 +128,10 @@ export const announcementEntry = (mediaRef) => (a) =>
     mediaVersionId: a.image ? mediaRef(a.image) : undefined,
   });
 
-/** cms = { topics, questions, prompts, variants, options, media, shopItems, skus, announcements, offers, cfg: {group: overrides} } */
+/**
+ * cms = { topics, questions, prompts, variants, options, media, shopItems, cosmeticAssets?, skus, announcements, offers,
+ *         cfg: {group: overrides} }
+ */
 export function buildManifest(cms, release) {
   const approvedQ = cms.questions.filter((q) => q.status === 'approved');
   const mediaById = new Map(cms.media.filter((m) => m.status === 'approved').map((m) => [m.id, m]));
@@ -213,6 +275,7 @@ export function buildManifest(cms, release) {
     });
   // computed before media: a notice's picture is an approved ka_media row published with the release
   const announcements = cms.announcements.filter((a) => a.status === 'approved').map(announcementEntry(mediaRef));
+  const shop = shopEntries(cms, release.now ?? Date.now());
   const config = {};
   for (const [group, overrides] of Object.entries(cms.cfg ?? {}))
     if (overrides && Object.keys(overrides).length) config[group] = overrides;
@@ -236,27 +299,9 @@ export function buildManifest(cms, release) {
     })),
     questions,
     topics,
-    shopItems: cms.shopItems
-      .filter((s) => s.status === 'approved')
-      .map((s) =>
-        clean({
-          itemId: s.id,
-          type: s.type,
-          name: s.name,
-          description: s.description ?? '',
-          rarity: s.rarity,
-          currency: s.currency || undefined,
-          price: s.price || undefined,
-          priceVersion: s.price_version ?? 1,
-          assetId: s.asset_id,
-          sort: s.sort ?? 0,
-          availableFrom: iso(s.available_from),
-          availableTo: iso(s.available_to),
-          isDefault: !!s.is_default,
-          bundleItems: s.bundle_items ?? [],
-          themeManifest: s.theme_manifest ?? undefined,
-        }),
-      ),
+    shopItems: shop.items,
+    // only when some item uses versioned art, so a release without it hashes as before
+    cosmeticAssets: shop.cosmeticAssets.length ? shop.cosmeticAssets : undefined,
     storeSkus: cms.skus.map((k) => ({
       platform: k.platform,
       productId: k.product_id,
@@ -279,7 +324,7 @@ export function buildManifest(cms, release) {
 }
 
 // Must include every registry group with highRisk: true (checked by `pnpm config:coverage`). 'shop' is stricter by choice.
-export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop', 'flags'];
+export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop', 'flags', 'cosmetics'];
 
 /** Approvals: distinct users, never the creator; high-risk config changes need two. */
 export function approvalProblem(release, cfgGroupsChanged, minApprovals) {

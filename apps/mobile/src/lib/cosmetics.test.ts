@@ -1,23 +1,131 @@
 import { describe, expect, it } from 'vitest';
-import { cosmeticUrl, FRAME_OPENING } from './cosmetics.logic';
+import { bundledArt } from './cosmetics-bundled';
+import {
+  artBase,
+  artUrl,
+  equippedPrefetchUrls,
+  FRAME_OPENING,
+  frameOpening,
+  isArtType,
+  listPrefetchUrls,
+  mayPrefetch,
+  MAX_EQUIPPED_PREFETCH,
+  nameplateSlices,
+  pickArt,
+  type CosmeticArt,
+} from './cosmetics.logic';
 
-describe('Phase 2 cosmetic asset resolution', () => {
-  const cdn = 'https://assets.codegi.org/cosmetics/package-1/';
+const cdn = 'https://quizman-cdn.codegi.org';
+const sha = (c: string) => c.repeat(64);
+const art = (f: Record<string, string>, render?: Record<string, unknown>): CosmeticArt => ({
+  av: '00000000-0000-4000-8000-000000000001',
+  f,
+  ...(render ? { render } : {}),
+});
 
-  it('loads the small shelf derivative and can render the full nameplate', () => {
-    expect(cosmeticUrl(cdn, 'nameplate', 'nameplate-classic-editorial')).toBe(
-      'https://assets.codegi.org/cosmetics/package-1/nameplate/nameplate-classic-editorial.preview_short.webp',
-    );
-    expect(cosmeticUrl(cdn, 'nameplate', 'nameplate-classic-editorial', true)).toMatch(/\.full\.png$/);
-    expect(cosmeticUrl(cdn, 'frame', 'frame-classic-silver')).toMatch(/\.thumb\.webp$/);
-    expect(FRAME_OPENING / 2).toBe(0.390625);
+describe('cosmetic art resolution (ASSET-12)', () => {
+  it('builds content-addressed URLs only on an https allowlisted host with a 64-hex hash', () => {
+    expect(artUrl(cdn, sha('a'))).toBe(`${cdn}/${sha('a')}.webp`);
+    expect(artUrl(`${cdn}/`, sha('a'))).toBe(`${cdn}/${sha('a')}.webp`);
+    expect(artUrl('http://quizman-cdn.codegi.org', sha('a'))).toBeNull();
+    expect(artUrl('https://evil.example.com', sha('a'))).toBeNull();
+    expect(artUrl('https://quizman-cdn.codegi.org.evil.example', sha('a'))).toBeNull();
+    expect(artUrl(`${cdn}?signed=1`, sha('a'))).toBeNull();
+    expect(artUrl('https://user:pw@quizman-cdn.codegi.org', sha('a'))).toBeNull();
+    expect(artUrl('https://quizman-cdn.codegi.org:8443', sha('a'))).toBeNull();
+    expect(artUrl(cdn, 'A'.repeat(64))).toBeNull();
+    expect(artUrl(cdn, '../../secret')).toBeNull();
+    expect(artUrl(undefined, sha('a'))).toBeNull();
+    expect(artBase('not a url')).toBeNull();
   });
 
-  it('rejects wrong-slot IDs, paths and nonpublic configurations', () => {
-    expect(cosmeticUrl(cdn, 'frame', 'avatar-corgi-classic')).toBeNull();
-    expect(cosmeticUrl(cdn, 'avatar', 'avatar-../../private')).toBeNull();
-    expect(cosmeticUrl(undefined, 'avatar', 'avatar-corgi-classic')).toBeNull();
-    expect(cosmeticUrl('http://assets.codegi.org', 'avatar', 'avatar-corgi-classic')).toBeNull();
-    expect(cosmeticUrl(cdn + '?signed=1', 'avatar', 'avatar-corgi-classic')).toBeNull();
+  it('picks the largest variant sent for a use and ignores unknown variants', () => {
+    const a = art({ icon: sha('1'), thumb: sha('2'), mystery: sha('3') });
+    expect(pickArt('avatar', 'list', a, cdn)?.variant).toBe('thumb');
+    expect(pickArt('avatar', 'list', a, cdn, 'icon')?.variant).toBe('icon');
+    expect(pickArt('avatar', 'match', a, cdn)?.variant).toBe('icon');
+    expect(pickArt('avatar', 'detail', a, cdn)).toBeNull();
+    expect(pickArt('avatar', 'list', a, 'https://elsewhere.example')).toBeNull();
+    expect(pickArt('avatar', 'list', undefined, cdn)).toBeNull();
+  });
+
+  it('takes render parameters from the art, with the registry values as defaults', () => {
+    expect(FRAME_OPENING).toBe(0.78125);
+    expect(frameOpening(art({}, { holeRadiusRatio: 0.4 }))).toBeCloseTo(0.8);
+    expect(frameOpening(art({}, { holeRadiusRatio: 'x' }))).toBe(0.78125);
+    const slices = { slice_left: sha('1'), slice_mid: sha('2'), slice_right: sha('3') };
+    const s = nameplateSlices(art(slices), cdn, 24)!;
+    expect(s.leftWidth).toBe(28);
+    expect(s.rightWidth).toBe(16);
+    expect(s.colour).toBe('#F8FAFC');
+    const custom = nameplateSlices(art(slices, { nineSlice: { left: 120, nameColour: '#112233' } }), cdn, 240)!;
+    expect(custom.leftWidth).toBe(120);
+    expect(custom.colour).toBe('#112233');
+    expect(nameplateSlices(art({ slice_left: sha('1') }), cdn, 24)).toBeNull();
+  });
+
+  it('draws only the types the app supports', () => {
+    expect(isArtType('avatar')).toBe(true);
+    expect(isArtType('title')).toBe(true);
+    expect(isArtType('profile_background')).toBe(false);
+    expect(isArtType('home_theme')).toBe(false);
+  });
+});
+
+describe('download policy (§6.3)', () => {
+  it('fetches ahead only when the server allows it, the player turned it on, and low-data mode is off', () => {
+    expect(mayPrefetch({ serverAllows: true, prefetchArt: true })).toBe(true);
+    expect(mayPrefetch({ serverAllows: true })).toBe(false);
+    expect(mayPrefetch({ serverAllows: false, prefetchArt: true })).toBe(false);
+    expect(mayPrefetch({ serverAllows: true, prefetchArt: true, lowDataMode: true })).toBe(false);
+  });
+
+  it('prefetches at most six equipped files and only list pictures of the next page', () => {
+    const many = art({ thumb: sha('1'), slice_left: sha('2'), slice_mid: sha('3'), slice_right: sha('4') });
+    const urls = equippedPrefetchUrls({
+      cdn,
+      avatar: { assetId: 'avatar-a', name: 'a', art: art({ thumb: sha('5'), icon: sha('6') }) },
+      frame: { assetId: 'frame-a', name: 'f', art: art({ thumb: sha('7') }) },
+      nameplate: { assetId: 'nameplate-a', name: 'n', art: many },
+      title: { assetId: 'title-a', name: 't', art: art({ icon_small: sha('8') }) },
+    });
+    expect(urls.length).toBe(MAX_EQUIPPED_PREFETCH);
+    expect(urls).not.toContain(`${cdn}/${sha('6')}.webp`); // the icon is a list/match variant, not equipped
+    expect(equippedPrefetchUrls({ avatar: { assetId: 'avatar-a', name: 'a', art: art({ thumb: sha('5') }) } })).toEqual(
+      [],
+    );
+    expect(
+      listPrefetchUrls(
+        [
+          { type: 'avatar', art: art({ thumb: sha('1') }) },
+          { type: 'profile_background', art: art({ thumb: sha('2') }) },
+          { type: 'avatar' },
+        ],
+        cdn,
+      ),
+    ).toEqual([`${cdn}/${sha('1')}.webp`]);
+  });
+});
+
+describe('bundled defaults (§9)', () => {
+  it('prefers a bundled file for the first variant it has', () => {
+    const table = { 'avatar-default': { thumb: 7 } };
+    expect(bundledArt('avatar-default', ['thumb', 'icon'], table)).toBe(7);
+    expect(bundledArt('avatar-default', ['full'], table)).toBeNull();
+    expect(bundledArt(undefined, ['thumb'], table)).toBeNull();
+    expect(bundledArt('avatar-default', ['thumb'])).toBeNull();
+  });
+});
+
+describe('titles (ASSET-15, first enabled type)', () => {
+  it('the equipped title uses icon_small and the shop detail uses icon', () => {
+    const a = art({ icon_small: sha('1'), icon: sha('2') });
+    expect(pickArt('title', 'equipped', a, cdn)).toEqual({ variant: 'icon_small', uri: `${cdn}/${sha('1')}.webp` });
+    expect(pickArt('title', 'detail', a, cdn)).toEqual({ variant: 'icon', uri: `${cdn}/${sha('2')}.webp` });
+    expect(pickArt('title', 'list', a, cdn)?.variant).toBe('icon_small');
+  });
+  it('a title without art, or from another host, draws no icon', () => {
+    expect(pickArt('title', 'equipped', undefined, cdn)).toBeNull();
+    expect(pickArt('title', 'equipped', art({ icon_small: sha('1') }), 'https://example.com')).toBeNull();
   });
 });

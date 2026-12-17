@@ -357,6 +357,52 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 19. **財務／安全／排名／稽核**：排名與判題依據（間接）
 20. **決策與證據**：KEEP，維持；0009 觸發器禁止 UPDATE／DELETE；舊題目的判定只能依這裡；本 PR 起題目計畫從這裡取難度
 
+### `content.cosmetic_asset_versions` — KEEP（維持，0056）
+
+1. **欄位**：asset_version_id uuid NOT NULL, asset_id text NOT NULL, version integer NOT NULL, item_type text NOT NULL, files jsonb NOT NULL, render jsonb NOT NULL, min_app_version text NOT NULL, rights_ref text NOT NULL, first_release_id text NOT NULL, created_at timestamp with time zone NOT NULL
+2. **目的**：每個商城物品外觀素材的不可變版本（檔案雜湊、尺寸、大小與顯示參數）
+3. **來源**：CMS 發布（releases.ts 的發布步驟寫入）
+4. **讀取**：services/api/src/services/cosmetic-art.ts（商城與衣櫃的素材資訊）
+5. **寫入**：services/api/src/services/releases.ts（INSERT … ON CONFLICT DO NOTHING）
+6. **寫入頻率**：只在發布新素材版本時
+7. **每列平均**：約 1 kB（每個物品每次改圖一列）
+8. **容量**：數百到數千列
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：已擁有的物品要能顯示當時的圖
+12. **依賴**：FK (first_release_id) → content.releases | 被引用：content.release_shop_items、content.cosmetic_revocations | RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT | 觸發器禁止 UPDATE/DELETE
+13. **清理影響**：刪除會讓已擁有的物品失去圖片
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份；圖檔另有外觀素材桶備份（ASSET-16）
+18. **隱私／刪帳號**：不含個資
+19. **財務／安全／排名／稽核**：權利來源（rights_ref）稽核依據
+20. **決策與證據**：KEEP，維持
+
+### `content.cosmetic_revocations` — KEEP（維持，0056）
+
+1. **欄位**：id bigint NOT NULL, asset_version_id uuid NOT NULL, action text NOT NULL, reason text NOT NULL, actor text NOT NULL, created_at timestamp with time zone NOT NULL
+2. **目的**：外觀素材撤回／恢復的只增紀錄；content.cosmetic_revoked_now 列出目前撤回的版本
+3. **來源**：後台撤回動作（Owner 確認）
+4. **讀取**：services/api/src/services/cosmetic-art.ts（撤回清單快取 ≤60 秒）
+5. **寫入**：services/api/src/services/cosmetic-revoke.ts
+6. **寫入頻率**：很少（權利申訴時）
+7. **每列平均**：約 200 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：撤回理由與時間是稽核依據
+12. **依賴**：FK (asset_version_id) → content.cosmetic_asset_versions | RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT | 觸發器禁止 UPDATE/DELETE
+13. **清理影響**：刪除會讓撤回的圖重新出現
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份
+18. **隱私／刪帳號**：不含個資
+19. **財務／安全／排名／稽核**：稽核
+20. **決策與證據**：KEEP，維持
+
 ### `content.disabled_topic_tiers` — KEEP（維持）
 
 1. **欄位**：topic_id uuid NOT NULL, answer_mode text NOT NULL, difficulty text NOT NULL, reason text NOT NULL, disabled_by text NOT NULL, created_at timestamp with time zone NOT NULL
@@ -497,8 +543,8 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 
 ### `content.release_shop_items` — KEEP（維持）
 
-1. **欄位**：release_id text NOT NULL, item_id text NOT NULL, item_type text NOT NULL, name text NOT NULL, description text NOT NULL, rarity text NOT NULL, currency text, price bigint, price_version integer NOT NULL, asset_id text NOT NULL, sort integer NOT NULL, available_from timestamp with time zone, available_to timestamp with time zone, is_default boolean NOT NULL, bundle_items text[] NOT NULL
-2. **目的**：發布版本內的商城物品與價格
+1. **欄位**：release_id text NOT NULL, item_id text NOT NULL, item_type text NOT NULL, name text NOT NULL, description text NOT NULL, rarity text NOT NULL, currency text, price bigint, price_version integer NOT NULL, asset_id text NOT NULL, sort integer NOT NULL, available_from timestamp with time zone, available_to timestamp with time zone, is_default boolean NOT NULL, bundle_items text[] NOT NULL, asset_version_id uuid（0056）
+2. **目的**：發布版本內的商城物品與價格；asset_version_id 指向該版本顯示的外觀素材版本
 3. **來源**：CMS 發布
 4. **讀取**：services/api/src/services/shop.ts:34,71,105,146,157; services/api/src/services/stats.ts:150
 5. **寫入**：services/api/src/services/releases.ts:630

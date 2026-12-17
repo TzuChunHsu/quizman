@@ -47,7 +47,7 @@ The regular startup seed and its existing production rows remain governed by the
 
 - The shop loads the small matching image, offers try-on, and keeps purchases behind its existing quote confirmation. Equipment changes are read through a scoped authenticated endpoint.
 - The profile and the signed-in player's duel side layer the centered avatar under its frame. The avatar diameter is 78.125% of the frame when present. Nameplate art uses the full asset in the profile, with live text on the left, and the small preview in the duel and shelf.
-- After verification, export approved derivatives to the existing public cosmetic delivery origin under an immutable versioned prefix, separate from private media. The release-specific HTTPS prefix is supplied by `EXPO_PUBLIC_COSMETIC_CDN_URL`. The mobile client constructs only type-matched asset paths from catalog IDs. It preserves the icon and text fallbacks when the prefix or files are unavailable.
+- Superseded by [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) (ADR 0029, ASSET-12): the build-time `EXPO_PUBLIC_COSMETIC_CDN_URL` prefix was removed. The server now sends a CDN base once per response and content-addressed hashes per item; the app accepts only an https base on an allowlisted host and keeps the icon and text fallbacks when art is missing.
 - Keep the previous prefix and catalog release for rollback. Replace the configured prefix and activate the verified previous catalog through the existing publishing workflow. The equipment query adds no migration and uses the active release's existing shop projection.
 
 No R2 assets were uploaded, no pricing was applied to the live catalog, and the optional sticker sets have not been registered as shop packs.

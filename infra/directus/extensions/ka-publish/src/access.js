@@ -260,6 +260,29 @@ const HOOK_STAMPED = {
     'api_confirm_by',
   ],
   ops_admin_decisions: ['api_status', 'api_result'],
+  // ASSET-06/07: version, rendering job, results and usage are written by the hook and the job runner only
+  ka_cosmetic_assets: [
+    'version',
+    'job_status',
+    'job_id',
+    'job_attempt',
+    'job_requested_by',
+    'lease_owner',
+    'lease_expires_at',
+    'heartbeat_at',
+    'next_attempt_at',
+    'job_error',
+    'files',
+    'size_report',
+    'preview',
+    'process_note',
+    'usage',
+    // ASSET-13: the outcome of a cosmetic_revoke / cosmetic_unrevoke request
+    'revoked_at',
+    'revoke_storage',
+  ],
+  // ASSET-08: set by the hook when an item is retired
+  ka_shop_items: ['retired_at'],
 };
 // The Owner's own confirmations and release rollbacks: no other policy may create them.
 export const OWNER_ONLY = ['ops_owner_confirmations', 'ka_release_rollbacks', 'ops_operating_mode_changes'];

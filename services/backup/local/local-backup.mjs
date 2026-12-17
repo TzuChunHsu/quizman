@@ -14,6 +14,8 @@
 //   node services/backup/local/local-backup.mjs if-due   back up only if the last success is older than DUE_HOURS
 //   node services/backup/local/local-backup.mjs status   print the local state
 //   node services/backup/local/local-backup.mjs keygen <path>   make the key pair (private key to <path>, outside the state folder)
+//   node services/backup/local/local-backup.mjs restore-cosmetics <bucket> [--archive-bucket <b>] [--masters-bucket <b>] [--live]
+//                                                     restore drill of the cosmetic art mirror (cosmetics-backup.mjs)
 //
 // Settings come from the environment, never from this repository (docs/DISASTER_RECOVERY.md "本機每日備份"):
 //   GAME_DB_URL, CMS_DB_URL   Session pooler connection strings (a missing CMS_DB_URL skips the CMS database)
@@ -22,6 +24,9 @@
 //   CLOUDFLARE_API_TOKEN      an API token limited to R2 edit on this account (or a prior `wrangler login`)
 //   BACKUP_STATE_DIR          where the state, the lock and the local encrypted copies live (default ~/.quizman-backup)
 //   BACKUP_BUCKET             default quizman-backups; DUE_HOURS default 20; KEEP_LOCAL default 7 local copies
+//   Cosmetic art (ASSET-16): COSMETIC_CDN_URL (default https://quizman-cdn.codegi.org), MEDIA_BUCKET_NAME (where
+//   revoked art is archived, default quizman-media-staging), CMS_BUCKET (masters, default quizman-cms-media);
+//   COSMETICS_BACKUP=0 turns the target off.
 // Node built-ins only. The connection strings never reach a log line (redact()).
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -40,6 +45,15 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupOne, keyId } from '../container/backup.mjs';
+import {
+  CMS_SQL,
+  COSMETICS_DIR,
+  GAME_PROBE_SQL,
+  GAME_SQL,
+  backupCosmetics,
+  loadIndex,
+  restoreCosmetics,
+} from './cosmetics-backup.mjs';
 
 // ------------------------------------------------------------------------------------------------ pure rules
 // The same keys and retention rule as the Worker (src/plan.ts); test/local.test.ts checks they agree.
@@ -118,6 +132,88 @@ function wrangler(args, env) {
   });
   if (r.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(' ')} failed: ${redact(r.stderr || r.stdout)}`);
   return r.stdout;
+}
+
+/** One query through psql (PG_BIN), one row per line; the connection string never reaches an error message. */
+function psqlLines(env, url, sql) {
+  const r = spawnSync(
+    join(env.PG_BIN ?? '', 'psql'),
+    ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', url, '-c', sql],
+    { encoding: 'utf8', shell: false, maxBuffer: 256 * 1024 * 1024 },
+  );
+  if (r.status !== 0) throw new Error(`psql failed: ${redact(r.stderr || r.stdout || r.error?.message || '')}`);
+  return r.stdout.split('\n').filter((l) => l.trim());
+}
+
+/** Object reads and writes through the pinned wrangler (the same R2 path the backup upload uses). */
+function r2Io(env, dir) {
+  const tmp = join(dir, COSMETICS_DIR, '.tmp');
+  mkdirSync(tmp, { recursive: true });
+  let n = 0;
+  return {
+    async getObject(bucket, key) {
+      const file = join(tmp, `get-${process.pid}-${(n += 1)}`);
+      try {
+        wrangler(['r2', 'object', 'get', `${bucket}/${key}`, `--file=${file}`, '--remote'], env);
+        return readFileSync(file);
+      } catch {
+        return null; // missing objects and read errors both count as "not there"; the caller reports the hash
+      } finally {
+        rmSync(file, { force: true });
+      }
+    },
+    async putObject(bucket, key, buf, { contentType, cacheControl } = {}) {
+      const file = join(tmp, `put-${process.pid}-${(n += 1)}`);
+      writeFileSync(file, buf);
+      try {
+        wrangler(
+          [
+            'r2',
+            'object',
+            'put',
+            `${bucket}/${key}`,
+            `--file=${file}`,
+            '--remote',
+            ...(contentType ? [`--content-type=${contentType}`] : []),
+            ...(cacheControl ? [`--cache-control=${cacheControl}`] : []),
+          ],
+          env,
+        );
+      } finally {
+        rmSync(file, { force: true });
+      }
+    },
+  };
+}
+
+/** The ASSET-16 target: the mirror of cosmetic art into BACKUP_STATE_DIR/cosmetics (cosmetics-backup.mjs). */
+async function cosmeticsTarget(env, dir, log) {
+  const r2 = r2Io(env, dir);
+  try {
+    const out = await backupCosmetics({
+      dir,
+      cdn: env.COSMETIC_CDN_URL,
+      archiveBucket: env.MEDIA_BUCKET_NAME ?? 'quizman-media-staging',
+      cmsBucket: env.CMS_BUCKET ?? 'quizman-cms-media',
+      log,
+      io: {
+        gameProbe: async () => psqlLines(env, env.GAME_DB_URL, GAME_PROBE_SQL)[0] === 't',
+        gameRows: async () => psqlLines(env, env.GAME_DB_URL, GAME_SQL).map((l) => JSON.parse(l)),
+        cmsRows: async () =>
+          env.CMS_DB_URL ? psqlLines(env, env.CMS_DB_URL, CMS_SQL).map((l) => JSON.parse(l)) : null,
+        async fetchCdn(url) {
+          const res = await fetch(url, { redirect: 'error' });
+          if (res.status === 404) return null;
+          if (!res.ok) throw new Error(`CDN ${res.status} for ${url}`);
+          return Buffer.from(await res.arrayBuffer());
+        },
+        getObject: r2.getObject,
+      },
+    });
+    return out.result;
+  } catch (e) {
+    return { target: 'cosmetics', ok: false, stage: 'mirror', error: redact(e?.message ?? e) };
+  }
 }
 
 function loadState(dir) {
@@ -222,6 +318,7 @@ export async function runLocal({ env = process.env, now = () => Date.now(), log 
         if (job?.dir) rmSync(job.dir, { recursive: true, force: true });
       }
     }
+    if (env.GAME_DB_URL && env.COSMETICS_BACKUP !== '0') results.push(await cosmeticsTarget(env, dir, log));
     const allOk = results.length > 0 && results.every((r) => r.ok);
     // retention of R2 days this computer uploaded, only after a fully good day (the Worker's rule)
     const days = [...new Set([...(state.days ?? []), ...(allOk ? [day] : [])])];
@@ -280,7 +377,10 @@ export async function runLocal({ env = process.env, now = () => Date.now(), log 
       delete state.lastError;
     } else state.lastError = results.filter((r) => !r.ok).map((r) => `${r.target} ${r.stage}: ${r.error ?? ''}`)[0];
     saveState(dir, state);
-    for (const r of results) log(`${r.target}: ${r.ok ? '成功' : `失敗（${r.stage}）${r.error ?? ''}`}`);
+    for (const r of results)
+      log(
+        `${r.target}: ${r.ok ? (r.stage === 'skipped' ? `略過（${r.note}）` : '成功') : `失敗（${r.stage}）${r.error ?? ''}`}`,
+      );
     return { ok, results, removed: remove };
   } catch (e) {
     state.lastError = redact(e?.message ?? e);
@@ -320,6 +420,25 @@ export function makeKeyPair(stateDir, privatePath) {
 }
 
 // ------------------------------------------------------------------------------------------------ command line
+/** `restore-cosmetics <bucket> [--archive-bucket <b>] [--masters-bucket <b>] [--live]` */
+export function cosmeticRestoreArgs(args) {
+  const out = { bucket: undefined, archiveBucket: undefined, mastersBucket: undefined, live: false };
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--live') out.live = true;
+    else if (a === '--archive-bucket' || a === '--masters-bucket') {
+      const v = args[(i += 1)];
+      if (!v || v.startsWith('--')) throw new Error(`${a} 後面要接 bucket 名稱`);
+      out[a === '--archive-bucket' ? 'archiveBucket' : 'mastersBucket'] = v;
+    } else if (a.startsWith('--')) throw new Error(`不認得的選項 ${a}`);
+    else if (!out.bucket) out.bucket = a;
+    else throw new Error(`多了一個參數 ${a}`);
+  }
+  for (const b of [out.bucket, out.archiveBucket, out.mastersBucket])
+    if (b && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(b)) throw new Error(`bucket 名稱不合法：${b}`);
+  return out;
+}
+
 async function main(cmd, arg) {
   const dir = process.env.BACKUP_STATE_DIR ?? join(homedir(), '.quizman-backup');
   if (cmd === 'keygen') {
@@ -334,11 +453,35 @@ async function main(cmd, arg) {
       return 2;
     }
   }
+  if (cmd === 'restore-cosmetics') {
+    try {
+      const opt = cosmeticRestoreArgs(process.argv.slice(3));
+      const r = await restoreCosmetics({ dir, io: r2Io(process.env, dir), ...opt, log: console.log });
+      const file = join(dir, COSMETICS_DIR, `restore-${r.at.replace(/[:.]/g, '-')}.json`);
+      writeFileSync(file, JSON.stringify({ ...r, bucket: opt.bucket }, null, 2));
+      for (const p of r.problems.slice(0, 20)) console.log(`- ${p}`);
+      console.log(`演練紀錄：${file}（記到 docs/DISASTER_RECOVERY.md）`);
+      return r.ok ? 0 : 1;
+    } catch (e) {
+      console.log(String(e.message ?? e));
+      return 2;
+    }
+  }
   const state = loadState(dir);
   const now = Date.now();
   const since = hoursSinceSuccess(state, now);
   if (cmd === 'status') {
-    console.log(JSON.stringify({ ...state, hoursSinceSuccess: since }, null, 2));
+    const idx = loadIndex(join(dir, COSMETICS_DIR));
+    const cosmetics = idx
+      ? {
+          at: idx.at,
+          versions: idx.versions.length,
+          files: Object.keys(idx.files).length,
+          masters: idx.masters.length,
+          problems: idx.problems.length,
+        }
+      : null;
+    console.log(JSON.stringify({ ...state, hoursSinceSuccess: since, cosmetics }, null, 2));
     return 0;
   }
   if (since !== null && since > 36) console.log(`注意：上次成功的備份是 ${since} 小時前。`);
@@ -349,7 +492,9 @@ async function main(cmd, arg) {
       return 0;
     }
   } else if (cmd !== 'run') {
-    console.log('用法：local-backup.mjs run | if-due | status | keygen <私密金鑰存放路徑>');
+    console.log(
+      '用法：local-backup.mjs run | if-due | status | keygen <私密金鑰存放路徑> | restore-cosmetics <bucket> [--archive-bucket <b>] [--masters-bucket <b>] [--live]',
+    );
     return 2;
   }
   const r = await runLocal();

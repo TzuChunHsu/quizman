@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 407 keys in 27 groups; 395 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -45,13 +45,13 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `classic.maxQuestions` | `300` | integer 5…500 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.maxSessionMs` | `14400000` | integer 600000…28800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
 | `classic.idleTimeoutMs` | `600000` | integer 60000…1800000 | ka_config#classic | GameOps | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
-| `classic.revive.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, category-banks.ts +12 | READ |
+| `classic.revive.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, player.ts, admin.ts +14 | READ |
 | `classic.revive.maxUses` | `2` | integer 0…2 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.revive.prices` | `[30,60]` | array len 0…2 of integer 1…10000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.revive.restoredLives` | `2` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.livesByUse` | `[2,3]` | array len 0…2 of integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
 | `classic.revive.keepStreak` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
-| `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, category-banks.ts +12 | READ |
+| `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: category-bank.ts, classic.ts, player.ts, admin.ts +14 | READ |
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
@@ -118,7 +118,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `room.revealMs` | `3000` | integer 1000…10000 | ka_config#room | GameOps | rooms created after activation | server: category-survival.ts, room-core.ts | READ |
 | `room.comboClimaxDefault` | `true` | boolean | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
 | `room.textSpeedEnabledDefault` | `true` | boolean | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
-| `room.pressure.enabled` | `false` | boolean | ka_config#room | GameOps | rooms created after activation | server+app: category-bank.ts, classic.ts, admin.ts, category-banks.ts +12 | READ |
+| `room.pressure.enabled` | `false` | boolean | ka_config#room | GameOps | rooms created after activation | server+app: category-bank.ts, classic.ts, player.ts, admin.ts +14 | READ |
 | `room.pressure.minElapsedMs` | `12000` | integer 5000…30000 | ka_config#room | GameOps | rooms created after activation | server: room-core.ts | READ |
 | `room.pressure.remainingMs` | `8000` | integer 3000…20000 | ka_config#room | GameOps | rooms created after activation | server+app: room-core.ts, [runId].tsx, QuestionView.tsx, survival.tsx | READ |
 | `room.inviteTtlMs` | `3600000` | integer 60000…86400000 | ka_config#room | GameOps | rooms created after activation | server: matches.ts | READ |
@@ -175,7 +175,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `rewards.rankedDailyCap` | `600` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.friendMatch` | `10` | integer 0…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.friendDailyCap` | `50` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
-| `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, classic.ts, admin.ts, category-banks.ts +12 | READ |
+| `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, classic.ts, player.ts, admin.ts +14 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: clawback.ts, credits.ts, rewards.ts, game.tsx +1 | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, liveops.tsx | READ |
@@ -184,7 +184,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.supplyPopup.maxPerDay` | `1` | integer 0…3 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, liveops.tsx, experience.ts | READ |
 | `rewards.supplyPopup.deferToAnnouncements` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
-| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +10 | READ |
+| `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: category-bank.ts, category-survival.ts, credits.ts, lifecycle.ts +13 | READ |
 | `credits.freeCap` | `10` | integer 1…30 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, home.logic.ts | READ |
 | `credits.initial` | `20` | integer 0…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
@@ -217,7 +217,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `pool.mediaWeights.TEXT_ENTRY.IMAGE` | `40` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `pool.mediaWeights.TEXT_ENTRY.IMAGE_TEXT` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `text.maxScalars` | `64` | integer 1…64 | ka_config#text | Content | new ruleset/board version | server: matcher.ts, judge.ts, matches.ts | READ |
-| `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server+app: matcher.ts, judge.ts, matches.ts, theme-cache.ts | READ |
+| `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server+app: registry-data.ts, registry.ts, matcher.ts, cosmetic-release.ts +4 | READ |
 | `text.defaultProfile` | `"default-v1"` | string | ka_config#text | Content | new ruleset/board version | server: releases.ts | READ |
 | `text.allowedProfiles` | `["default-v1","strict-v1","nfc-loose-v1"]` | array len 1…∞ of string | ka_config#text | Content | new ruleset/board version | server: judge.ts, matches.ts, releases.ts | READ |
 | `text.hints.categoryLabel` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx | READ |
@@ -246,8 +246,8 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `shop.rotation.weeklySlots` | `3` | integer 0…12 | ka_config#shop | Finance | next request after activation | server: experience.ts | READ |
 | `shop.rotation.featuredSlots` | `2` | integer 0…6 | ka_config#shop | Finance | next request after activation | server: experience.ts | READ |
 | `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: player.ts, experience.ts, experience.ts | READ |
-| `shop.rotation.sections.weekly` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: experience.ts, experience.ts | READ |
-| `shop.rotation.sections.featured` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: experience.ts, shop.tsx, experience.ts | READ |
+| `shop.rotation.sections.weekly` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: player.ts, experience.ts, experience.ts | READ |
+| `shop.rotation.sections.featured` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: player.ts, experience.ts, shop.tsx, experience.ts | READ |
 | `shop.rotation.sections.all` | `true` | boolean | ka_config#shop | Finance | next request after activation | server+app: analytics.ts, announcements.ts, deletion-realtime-outbox.ts, experience.ts +8 | READ |
 | `shop.rotation.eligibleTypes` | `["avatar","frame","nameplate","title","bundle"]` | array len 1…∞ of avatar / frame / nameplate / title / home_theme / bundle | ka_config#shop | Finance | next request after activation | server: experience.ts | READ |
 | `shop.rotation.seed` | `1` | integer 1…1000000 | ka_config#shop | Finance | next request after activation | server: synthetic.ts, experience.ts | READ |
@@ -303,6 +303,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `flags.achievementHints` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: experience.ts | READ |
 | `flags.rankedProgress` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, experience.ts, [roomId].tsx, experience.ts +1 | READ |
 | `flags.shareCard` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: experience.ts, profile.tsx, experience.ts | READ |
+| `flags.cosmeticAssets` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-art.ts, cosmetic-release.ts | READ |
 | `resources.displayNames.play_credit` | `"靈感"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
 | `resources.displayNames.coins` | `"柯基幣"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
 | `resources.displayNames.gems` | `"汪鑽"` | string chars 1…20 | ka_config#resources | Content | next /v1/config fetch (app start) | app: index.tsx, shop.tsx, _layout.tsx, classic.tsx +10 | READ |
@@ -352,7 +353,7 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `survival.collectUnchallenged` | `false` | boolean | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, cs-candidates.ts, room-core.ts | READ |
 | `survival.defaultValidationMode` | `"SYSTEM_CHALLENGE"` | SYSTEM_STRICT / SYSTEM_CONSENSUS / SYSTEM_CHALLENGE / CUSTOM_CATEGORY | ka_config#survival | GameOps | rooms created after activation | server+app: category-banks.ts, room.tsx, survival.logic.ts | READ |
 | `survival.candidateReviewGroups` | `3` | integer 1…20 | ka_config#survival | GameOps | rooms created after activation | server: cs-candidates.ts | READ |
-| `experience.wardrobe.slots` | `["avatar","frame","nameplate","title","home_theme"]` | array len 1…5 of avatar / frame / nameplate / title / home_theme | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, achievements.tsx, credits.tsx, wardrobe.tsx +1 | READ |
+| `experience.wardrobe.slots` | `["avatar","frame","nameplate","title","home_theme"]` | array len 1…5 of avatar / frame / nameplate / title / home_theme | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: player.ts, experience.ts, achievements.tsx, credits.tsx +2 | READ |
 | `experience.wardrobe.presetLimit` | `3` | integer 0…10 | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, wardrobe.tsx, experience.ts | READ |
 | `experience.feedback.intensity` | `"STANDARD"` | OFF / SUBTLE / STANDARD | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
 | `experience.feedback.durationMs` | `500` | integer 300…900 | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, game.tsx, experience.ts | READ |
@@ -362,3 +363,61 @@ Summary: 348 keys in 26 groups; 336 statically read; 12 not read (known gaps). S
 | `experience.achievements.milestoneIds` | `[]` | array len 0…30 of string /^[a-z0-9_.-]{2,64}$/ | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
 | `experience.shareCard.fields` | `["nickname","avatar","frame","nameplate","title","level","ra` | array len 1…∞ of nickname / avatar / frame / nameplate / title / level / rank / achievements / collection | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, profile.tsx, experience.ts | READ |
 | `experience.shareCard.templates` | `["classic","night","campus"]` | array len 1…∞ of classic / night / campus | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
+| `cosmetics.cdnBaseUrl` | `"https://quizman-cdn.codegi.org"` | string chars 0…200 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: internal.ts, cosmetic-art.ts | READ |
+| `cosmetics.prefetchNextPage` | `true` | boolean | ka_config#cosmetics | Owner (2-person) | next request after activation | server+app: cosmetic-art.ts, shop.tsx, cosmetics.logic.ts, shop-catalog-query.ts | READ |
+| `cosmetics.budgets.avatar.icon.targetBytes` | `8000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.avatar.icon.warnBytes` | `12000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.avatar.thumb.targetBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.avatar.thumb.warnBytes` | `30000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.avatar.full.targetBytes` | `100000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.avatar.full.warnBytes` | `150000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.frame.icon.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.frame.icon.warnBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.frame.thumb.targetBytes` | `30000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.frame.thumb.warnBytes` | `40000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.frame.full.targetBytes` | `150000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.frame.full.warnBytes` | `200000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.preview_short.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.preview_short.warnBytes` | `25000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.slice_left.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.slice_left.warnBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.slice_mid.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.slice_mid.warnBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.slice_right.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.slice_right.warnBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.full.targetBytes` | `50000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.full.warnBytes` | `80000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.nameplate.preview_long.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.nameplate.preview_long.warnBytes` | `25000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.title.icon_small.targetBytes` | `5000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.title.icon_small.warnBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.title.icon.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.title.icon.warnBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.emote_pack.thumb.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.emote_pack.thumb.warnBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.emote_pack.full.targetBytes` | `40000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.emote_pack.full.warnBytes` | `60000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.profile_background.thumb.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.profile_background.thumb.warnBytes` | `25000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.profile_background.full.targetBytes` | `200000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.profile_background.full.warnBytes` | `300000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.battle_background.thumb.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.battle_background.thumb.warnBytes` | `25000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.battle_background.full.targetBytes` | `200000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.battle_background.full.warnBytes` | `300000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.vs_banner.thumb.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.vs_banner.thumb.warnBytes` | `25000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.vs_banner.full.targetBytes` | `80000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.vs_banner.full.warnBytes` | `150000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.answer_effect.static.targetBytes` | `10000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.answer_effect.static.warnBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.answer_effect.sprite.targetBytes` | `200000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.answer_effect.sprite.warnBytes` | `500000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.victory_animation.static.targetBytes` | `15000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.victory_animation.static.warnBytes` | `30000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.victory_animation.sprite.targetBytes` | `300000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.victory_animation.sprite.warnBytes` | `500000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.bundle.thumb.targetBytes` | `20000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.bundle.thumb.warnBytes` | `30000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |
+| `cosmetics.budgets.bundle.full.targetBytes` | `100000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts | READ |
+| `cosmetics.budgets.bundle.full.warnBytes` | `150000` | integer 1…9007199254740991 | ka_config#cosmetics | Owner (2-person) | next request after activation | server: registry.ts, cosmetic-release.ts | READ |

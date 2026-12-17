@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import type { CosmeticArt } from './cosmetics.logic';
 
 interface CatalogCursor {
   releaseId: string;
@@ -18,9 +19,27 @@ export interface Shop {
     price: number | null;
     owned: boolean;
     isDefault: boolean;
+    /** list pictures (ASSET-09); absent when the item has no art the app may show */
+    art?: CosmeticArt;
   }[];
   types: string[];
   nextCursor: CatalogCursor | null;
+  /** CDN base for `art`, sent once per page when any item has art */
+  cdn?: string;
+  /** published cosmetics.prefetchNextPage */
+  prefetchNextPage?: boolean;
+}
+
+/** The query string of a catalog page, shared by the shelf and the next-page prefetch. */
+export function catalogPath(type: string | null, cursor: CatalogCursor | null) {
+  const q = new URLSearchParams();
+  if (type) q.set('type', type);
+  if (cursor) {
+    q.set('releaseId', cursor.releaseId);
+    q.set('sort', String(cursor.sort));
+    q.set('itemId', cursor.itemId);
+  }
+  return `/v1/shop/catalog?${q}`;
 }
 
 export function shopCatalogOptions(
@@ -33,16 +52,7 @@ export function shopCatalogOptions(
     queryKey,
     enabled: !!userId,
     initialPageParam: null as CatalogCursor | null,
-    queryFn: ({ pageParam, signal }) => {
-      const q = new URLSearchParams();
-      if (type) q.set('type', type);
-      if (pageParam) {
-        q.set('releaseId', pageParam.releaseId);
-        q.set('sort', String(pageParam.sort));
-        q.set('itemId', pageParam.itemId);
-      }
-      return load(`/v1/shop/catalog?${q}`, signal);
-    },
+    queryFn: ({ pageParam, signal }) => load(catalogPath(type, pageParam), signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

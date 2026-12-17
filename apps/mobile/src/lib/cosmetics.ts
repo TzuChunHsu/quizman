@@ -1,20 +1,52 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { useEffect } from 'react';
 import { useSession } from '../state/session';
 import { api, fetchPublicCatalog } from './api';
 import { APP_CONFIG } from './config';
 import type { ConditionalValue } from './request-optimizer';
-import type { EquipmentArt } from './cosmetics.logic';
+import {
+  equippedPrefetchUrls,
+  listPrefetchUrls,
+  mayPrefetch,
+  type CosmeticArt,
+  type EquipmentArt,
+} from './cosmetics.logic';
 
-export const cosmeticCdnRoot = process.env.EXPO_PUBLIC_COSMETIC_CDN_URL;
+/** The player's own switches that decide whether any picture is fetched ahead (§6.3). */
+export function usePrefetchSettings() {
+  const prefetchArt = useSession((s) => s.settings.prefetchArt === true);
+  const lowDataMode = useSession((s) => s.settings.lowDataMode === true);
+  return { prefetchArt, lowDataMode };
+}
 
 export function useCosmeticEquipment() {
   const userId = useSession((s) => s.me?.userId);
-  return useQuery({
+  const settings = usePrefetchSettings();
+  const q = useQuery({
     queryKey: ['equipment', userId],
     queryFn: ({ signal }) => api<EquipmentArt>('/v1/me/equipment', { signal }),
     enabled: !!userId,
     staleTime: 300_000,
   });
+  // launch: what the player wears (at most six files), only when they allow fetching ahead
+  const urls = equippedPrefetchUrls(q.data).join(' ');
+  useEffect(() => {
+    if (!urls || !mayPrefetch({ serverAllows: true, ...settings })) return;
+    void Image.prefetch(urls.split(' '), { cachePolicy: 'disk' }).catch(() => undefined);
+  }, [urls, settings.prefetchArt, settings.lowDataMode]);
+  return q;
+}
+
+/** Shop scrolling: list pictures of the next page only, when the server and the player allow it. */
+export function prefetchListArt(
+  items: { type: string; art?: CosmeticArt }[],
+  cdn: string | undefined,
+  allow: { serverAllows: boolean; prefetchArt: boolean; lowDataMode: boolean },
+) {
+  if (!mayPrefetch(allow)) return;
+  const urls = listPrefetchUrls(items, cdn);
+  if (urls.length) void Image.prefetch(urls, { cachePolicy: 'disk' }).catch(() => undefined);
 }
 
 export interface HomeTheme {
@@ -35,5 +67,20 @@ export function useHomeThemes() {
       fetchPublicCatalog(client.getQueryData<ConditionalValue<HomeThemeCatalog>>(queryKey), signal),
     select: (representation) => representation.data,
     staleTime: 60_000,
+  });
+}
+
+/** Detail and equipped pictures of one item, loaded when the player taps it (GET /v1/shop/items/:itemId/art). */
+export function useItemArt(itemId: string | null | undefined, enabled = true) {
+  const userId = useSession((s) => s.me?.userId);
+  return useQuery({
+    queryKey: ['item-art', userId, itemId],
+    queryFn: ({ signal }) =>
+      api<{ itemId: string; type: string; cdn?: string; art: CosmeticArt | null }>(
+        `/v1/shop/items/${encodeURIComponent(itemId!)}/art`,
+        { signal },
+      ),
+    enabled: !!userId && !!itemId && enabled,
+    staleTime: 300_000,
   });
 }

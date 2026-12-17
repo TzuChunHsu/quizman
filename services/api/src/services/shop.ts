@@ -293,12 +293,23 @@ export async function purchase(
 
 /** Only the signed-in player's equipped assets from the current public catalog. */
 export async function equippedArt(sql: Sql, releaseId: string, userId: string) {
-  const entries = await sql<{ slot: string; asset_id: string; name: string }[]>`
-    SELECT e.slot, i.asset_id, i.name
+  const entries = await sql<{ slot: string; item_id: string; asset_id: string; name: string }[]>`
+    SELECT e.slot, e.item_id, i.asset_id, i.name
     FROM economy.equipment e
     JOIN content.release_shop_items i ON i.item_id = e.item_id AND i.item_type = e.slot AND i.release_id = ${releaseId}
     WHERE e.user_id = ${userId} AND e.slot IN ('avatar', 'frame', 'nameplate', 'title', 'home_theme')`;
-  return Object.fromEntries(entries.map((entry) => [entry.slot, { assetId: entry.asset_id, name: entry.name }]));
+  return Object.fromEntries(
+    entries.map((entry) => [entry.slot, { itemId: entry.item_id, assetId: entry.asset_id, name: entry.name }]),
+  );
+}
+
+/** One item of the active release as the catalog shows it to this player (default, owned or on sale), or null. */
+export async function visibleItem(sql: Sql, releaseId: string, userId: string, itemId: string, now: number) {
+  const [row] = await sql<{ item_id: string; item_type: string }[]>`
+    SELECT i.item_id, i.item_type
+    ${visibleCatalog(sql, releaseId, userId, now, true)}
+    AND i.item_id = ${itemId}`;
+  return row ?? null;
 }
 
 export async function equip(tx: TxSql, releaseId: string, userId: string, slot: string, itemId: string | null) {

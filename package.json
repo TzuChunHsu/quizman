@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test tools/backup/restore-deletion-fixture.test.mjs infra/directus/extensions/ka-candidate-review/test/*.test.js && pnpm -r run test",
+    "test": "node --test tools/backup/restore-deletion-fixture.test.mjs tools/cosmetics/import.test.mjs infra/directus/extensions/ka-candidate-review/test/*.test.js && pnpm -r run test",
     "test:db": "pnpm --filter @ka/api run test:db",
     "simulate": "pnpm --filter @ka/game-engine run simulate",
     "db:up": "docker compose -f infra/dev/docker-compose.yml up -d",

@@ -1,22 +1,66 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { cosmeticUrl, FRAME_OPENING, type ArtType, type EquipmentArt } from '../lib/cosmetics.logic';
-import { cosmeticCdnRoot } from '../lib/cosmetics';
+import { bundledArt } from '../lib/cosmetics-bundled';
+import {
+  frameOpening,
+  nameplateSlices,
+  pickArt,
+  variantsFor,
+  type ArtType,
+  type ArtUse,
+  type CosmeticArt,
+  type EquipmentArt,
+  type EquippedSlot,
+} from '../lib/cosmetics.logic';
 
-export function CosmeticImage({ type, assetId, full = false }: { type: ArtType; assetId?: string; full?: boolean }) {
-  const uri = cosmeticUrl(cosmeticCdnRoot, type, assetId, full);
-  if (!uri) return null;
+/**
+ * One cosmetic picture, resolved bundled → server art → nothing (the caller's fallback stays visible underneath).
+ * The cache key is the content hash in the URL, so new art is a new picture and unchanged art stays cached.
+ */
+export function CosmeticImage({
+  type,
+  assetId,
+  art,
+  cdn,
+  use = 'list',
+  prefer,
+  fit,
+}: {
+  type: ArtType;
+  assetId?: string;
+  art?: CosmeticArt;
+  cdn?: string | null;
+  use?: ArtUse;
+  prefer?: string;
+  fit?: 'contain' | 'cover';
+}) {
+  const local = bundledArt(
+    assetId,
+    variantsFor(type, use).map((v) => v.name),
+  );
+  const remote = local === null ? pickArt(type, use, art, cdn, prefer) : null;
+  if (local === null && !remote) return null;
   return (
     <Image
-      source={{ uri, cacheKey: uri }}
+      source={local ?? { uri: remote!.uri, cacheKey: remote!.uri }}
       style={StyleSheet.absoluteFill}
-      recyclingKey={uri}
+      recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"
-      contentFit={full && type === 'nameplate' ? 'cover' : 'contain'}
-      contentPosition={full && type === 'nameplate' ? 'left center' : 'center'}
+      contentFit={fit ?? 'contain'}
       transition={0}
     />
+  );
+}
+
+/** True when the frame has a picture to draw (bundled or from the server). */
+function hasFrame(outfit: EquipmentArt | undefined, use: ArtUse) {
+  const frame = outfit?.frame;
+  return (
+    bundledArt(
+      frame?.assetId,
+      variantsFor('frame', use).map((v) => v.name),
+    ) !== null || !!pickArt('frame', use, frame?.art, outfit?.cdn)
   );
 }
 
@@ -24,15 +68,16 @@ export function CosmeticAvatar({
   outfit,
   size,
   fallback,
+  use = 'equipped',
 }: {
   outfit?: EquipmentArt;
   size: number;
   fallback: ReactNode;
+  use?: ArtUse;
 }) {
-  const frame = outfit?.frame?.assetId;
-  const avatar = outfit?.avatar?.assetId;
-  const framed = !!cosmeticUrl(cosmeticCdnRoot, 'frame', frame);
-  const opening = framed ? FRAME_OPENING * size : size;
+  const frame = outfit?.frame;
+  const avatar = outfit?.avatar;
+  const opening = hasFrame(outfit, use) ? frameOpening(frame?.art) * size : size;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -46,47 +91,95 @@ export function CosmeticAvatar({
         }}
       >
         {fallback}
-        <CosmeticImage type="avatar" assetId={avatar} />
+        <CosmeticImage type="avatar" assetId={avatar?.assetId} art={avatar?.art} cdn={outfit?.cdn} use={use} />
       </View>
-      <CosmeticImage type="frame" assetId={frame} />
+      <CosmeticImage type="frame" assetId={frame?.assetId} art={frame?.art} cdn={outfit?.cdn} use={use} />
     </View>
   );
 }
 
+/**
+ * The equipped title's small icon (ASSET-15, first enabled type after the launch three): `icon_small`, bundled first,
+ * then the server's art. Nothing when there is neither, so the title text stands alone as before.
+ */
+export function CosmeticTitleIcon({
+  slot,
+  cdn,
+  size = 16,
+}: {
+  slot?: EquippedSlot;
+  cdn?: string | null;
+  size?: number;
+}) {
+  if (!slot) return null;
+  const local = bundledArt(
+    slot.assetId,
+    variantsFor('title', 'equipped').map((v) => v.name),
+  );
+  if (local === null && !pickArt('title', 'equipped', slot.art, cdn)) return null;
+  return (
+    <View style={{ width: size, height: size }} accessible={false}>
+      <CosmeticImage type="title" assetId={slot.assetId} art={slot.art} cdn={cdn} use="equipped" />
+    </View>
+  );
+}
+
+/** Whether CosmeticNameplate will draw anything for this art (the screen otherwise keeps its plain name). */
+export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined) {
+  return nameplateSlices(art, cdn, 17) !== null;
+}
+
+/**
+ * A nameplate drawn from its three slices (left cap, stretched middle, right cap) with the name at the version's
+ * nameX. Without the slices it draws nothing and the screen keeps its plain name.
+ */
 export function CosmeticNameplate({
-  assetId,
+  art,
+  cdn,
   name,
   title,
+  titleIcon,
   compact,
 }: {
-  assetId?: string;
+  art?: CosmeticArt;
+  cdn?: string | null;
   name: string;
   title?: string;
+  /** the equipped title's icon (CosmeticTitleIcon), drawn before the title text */
+  titleIcon?: ReactNode;
   compact?: boolean;
 }) {
-  if (!cosmeticUrl(cosmeticCdnRoot, 'nameplate', assetId)) return null;
   const height = compact ? 17 : 53;
+  const s = nameplateSlices(art, cdn, height);
+  if (!s) return null;
+  const slice = (uri: string, style: object) => (
+    <Image
+      source={{ uri, cacheKey: uri }}
+      style={style}
+      recyclingKey={uri}
+      cachePolicy="memory-disk"
+      contentFit="fill"
+      transition={0}
+    />
+  );
   return (
-    <View
-      style={{
-        width: '100%',
-        height,
-        paddingHorizontal: compact ? 4 : 10,
-        borderRadius: compact ? 4 : 8,
-        overflow: 'hidden',
-        justifyContent: 'center',
-        backgroundColor: '#192337',
-      }}
-    >
-      <CosmeticImage type="nameplate" assetId={assetId} full={!compact} />
-      <Text style={{ color: '#F8FAFC', fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
-        {name}
-      </Text>
-      {!compact && title ? (
-        <Text style={{ color: '#F8FAFC', fontSize: 10 }} numberOfLines={1}>
-          {title}
+    <View style={{ width: '100%', height, flexDirection: 'row', borderRadius: compact ? 4 : 8, overflow: 'hidden' }}>
+      {slice(s.left, { width: s.leftWidth, height })}
+      {slice(s.mid, { flex: 1, height })}
+      {slice(s.right, { width: s.rightWidth, height })}
+      <View style={[StyleSheet.absoluteFill, { paddingLeft: Math.min(s.nameX, 120), justifyContent: 'center' }]}>
+        <Text style={{ color: s.colour, fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
+          {name}
         </Text>
-      ) : null}
+        {!compact && title ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            {titleIcon}
+            <Text style={{ color: s.colour, fontSize: 10 }} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -32,7 +32,8 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   `content_hash` makes its id content-addressed, see [ADR 0017](adr/0017-question-version-identity.md)); per-release
   `release_variants` (with that release's `verified_at`, `volatile`, `valid_from`, `valid_to`), `release_topics`,
   `release_topic_variants`, `release_shop_items`, `release_store_skus`, `release_announcements`,
-  `release_official_offers`; topic covers, featured slot and display switches on `release_topics` (migration 0021,
+  `release_official_offers`; append-only `cosmetic_asset_versions` and `cosmetic_revocations` with the view
+  `cosmetic_revoked_now` (migration 0056, see [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md)); topic covers, featured slot and display switches on `release_topics` (migration 0021,
   see [TOPIC_MANAGEMENT.md](TOPIC_MANAGEMENT.md)); `store_sku_history`; emergency `revoked_questions`, `disabled_topic_tiers`.
 - **game**: `profiles`, `solo_runs` (revision, deadlines, stored `settlement` reward breakdown), `solo_question_plan`, `solo_answers`,
   `question_exposures`, `topic_progress`, `topic_rewards`, `personal_bests`, `level_claims`, `seasons`, `ratings`,

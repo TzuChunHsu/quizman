@@ -7,7 +7,7 @@ import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate } from './cosmetics';
+import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
@@ -358,7 +358,13 @@ export function StudentId({
           </Pressable>
         ) : null}
       </View>
-      <CosmeticNameplate name={name} assetId={outfit?.nameplate?.assetId} title={outfit?.title?.name} />
+      <CosmeticNameplate
+        name={name}
+        art={outfit?.nameplate?.art}
+        cdn={outfit?.cdn}
+        title={outfit?.title?.name}
+        titleIcon={<CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={12} />}
+      />
       <View style={styles.sidXp}>
         <Text style={styles.sidXpText}>{xpLabel}</Text>
         <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
@@ -566,7 +572,16 @@ export function PlayerCard({
   );
 }
 
-export function Tag({ text, tone = 'navy' }: { text: string; tone?: 'navy' | 'corgi' | 'green' | 'red' | 'gold' }) {
+export function Tag({
+  text,
+  tone = 'navy',
+  icon,
+}: {
+  text: string;
+  tone?: 'navy' | 'corgi' | 'green' | 'red' | 'gold';
+  /** a small picture before the text, such as the equipped title's icon */
+  icon?: ReactNode;
+}) {
   const palette = usePalette();
   const styles = useStyles();
   const map = {
@@ -577,7 +592,14 @@ export function Tag({ text, tone = 'navy' }: { text: string; tone?: 'navy' | 'co
     gold: [palette.goldSoft, palette.chalkDeep],
   }[tone];
   return (
-    <View style={[styles.tag, { backgroundColor: map[0] }]}>
+    <View
+      style={[
+        styles.tag,
+        { backgroundColor: map[0] },
+        icon ? { flexDirection: 'row', alignItems: 'center', gap: 4 } : null,
+      ]}
+    >
+      {icon}
       <Text style={[styles.tagText, { color: map[1] }]} numberOfLines={1}>
         {text}
       </Text>

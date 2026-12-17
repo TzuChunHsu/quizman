@@ -2926,6 +2926,14 @@
       "default": true
     },
     {
+      "key": "flags.cosmeticAssets",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
       "key": "resources.displayNames.play_credit",
       "group": "resources",
       "groupLabel": "資源顯示名稱",
@@ -3554,6 +3562,165 @@
         "night",
         "campus"
       ]
+    },
+    {
+      "key": "cosmetics.cdnBaseUrl",
+      "group": "cosmetics",
+      "groupLabel": "外觀素材（CDN 位址、預先載入、檔案大小目標）",
+      "highRisk": true,
+      "kind": "string",
+      "default": "https://quizman-cdn.codegi.org"
+    },
+    {
+      "key": "cosmetics.prefetchNextPage",
+      "group": "cosmetics",
+      "groupLabel": "外觀素材（CDN 位址、預先載入、檔案大小目標）",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "cosmetics.budgets",
+      "group": "cosmetics",
+      "groupLabel": "外觀素材（CDN 位址、預先載入、檔案大小目標）",
+      "highRisk": true,
+      "kind": "json",
+      "default": {
+        "avatar": {
+          "icon": {
+            "targetBytes": 8000,
+            "warnBytes": 12000
+          },
+          "thumb": {
+            "targetBytes": 20000,
+            "warnBytes": 30000
+          },
+          "full": {
+            "targetBytes": 100000,
+            "warnBytes": 150000
+          }
+        },
+        "frame": {
+          "icon": {
+            "targetBytes": 10000,
+            "warnBytes": 15000
+          },
+          "thumb": {
+            "targetBytes": 30000,
+            "warnBytes": 40000
+          },
+          "full": {
+            "targetBytes": 150000,
+            "warnBytes": 200000
+          }
+        },
+        "nameplate": {
+          "preview_short": {
+            "targetBytes": 15000,
+            "warnBytes": 25000
+          },
+          "slice_left": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "slice_mid": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "slice_right": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "full": {
+            "targetBytes": 50000,
+            "warnBytes": 80000
+          },
+          "preview_long": {
+            "targetBytes": 15000,
+            "warnBytes": 25000
+          }
+        },
+        "title": {
+          "icon_small": {
+            "targetBytes": 5000,
+            "warnBytes": 10000
+          },
+          "icon": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          }
+        },
+        "emote_pack": {
+          "thumb": {
+            "targetBytes": 10000,
+            "warnBytes": 15000
+          },
+          "full": {
+            "targetBytes": 40000,
+            "warnBytes": 60000
+          }
+        },
+        "profile_background": {
+          "thumb": {
+            "targetBytes": 15000,
+            "warnBytes": 25000
+          },
+          "full": {
+            "targetBytes": 200000,
+            "warnBytes": 300000
+          }
+        },
+        "battle_background": {
+          "thumb": {
+            "targetBytes": 15000,
+            "warnBytes": 25000
+          },
+          "full": {
+            "targetBytes": 200000,
+            "warnBytes": 300000
+          }
+        },
+        "vs_banner": {
+          "thumb": {
+            "targetBytes": 15000,
+            "warnBytes": 25000
+          },
+          "full": {
+            "targetBytes": 80000,
+            "warnBytes": 150000
+          }
+        },
+        "answer_effect": {
+          "static": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "sprite": {
+            "targetBytes": 200000,
+            "warnBytes": 500000
+          }
+        },
+        "victory_animation": {
+          "static": {
+            "targetBytes": 15000,
+            "warnBytes": 30000
+          },
+          "sprite": {
+            "targetBytes": 300000,
+            "warnBytes": 500000
+          }
+        },
+        "bundle": {
+          "thumb": {
+            "targetBytes": 20000,
+            "warnBytes": 30000
+          },
+          "full": {
+            "targetBytes": 100000,
+            "warnBytes": 150000
+          }
+        }
+      }
     }
   ]
 }

@@ -64,7 +64,8 @@ import {
   requestDeletion,
 } from '../services/profiles';
 import { renameNickname, renameQuote } from '../services/nickname';
-import { equip, equippedArt, listCatalogPage, listShop, purchase, quote } from '../services/shop';
+import { equip, equippedArt, listCatalogPage, listShop, purchase, quote, visibleItem } from '../services/shop';
+import { artScope, cdnFields, itemArt, withArt } from '../services/cosmetic-art';
 import * as mail from '../services/mail';
 import * as redemption from '../services/redemption';
 import * as solo from '../services/solo';
@@ -447,8 +448,21 @@ export function playerRoutes() {
 
   r.get('/me/equipment', async (c) => {
     const d = c.get('deps');
-    const { releaseId } = await loadActiveConfig(d.sql, d.now());
-    return ok(c, await equippedArt(d.sql, releaseId, c.get('user').userId));
+    const now = d.now();
+    const { releaseId, config } = await loadActiveConfig(d.sql, now);
+    const equipped = await equippedArt(d.sql, releaseId, c.get('user').userId);
+    const scope = artScope(config, c.req.header('X-Client-Version'));
+    const art = await itemArt(
+      d.sql,
+      releaseId,
+      Object.values(equipped).map((e) => e.itemId),
+      ['equipped'],
+      { scope, now, withRender: true },
+    );
+    const slots = Object.fromEntries(
+      Object.entries(equipped).map(([slot, e]) => [slot, art.has(e.itemId) ? { ...e, art: art.get(e.itemId) } : e]),
+    );
+    return ok(c, { ...slots, ...(art.size ? { cdn: scope.cdn } : {}) });
   });
 
   r.post('/me/equipment', async (c) => {
@@ -470,9 +484,25 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { releaseId, config } = await loadActiveConfig(d.sql, now);
-    return ok(c, await experience.wardrobeView(d.sql, config, releaseId, c.get('user').userId, now), 200, {
-      'Cache-Control': 'private, no-store',
-    });
+    const view = await experience.wardrobeView(d.sql, config, releaseId, c.get('user').userId, now);
+    // the owned shelf gets list variants; what is worn gets its equipped variants and render parameters
+    const scope = artScope(config, c.req.header('X-Client-Version'));
+    const ids = view.items.map((i) => i.itemId);
+    const listArt = await itemArt(d.sql, releaseId, ids, ['list'], { scope, now });
+    const worn = Object.values(view.equipped);
+    const wornArt = await itemArt(d.sql, releaseId, worn, ['equipped'], { scope, now, withRender: true });
+    const data =
+      listArt.size || wornArt.size
+        ? {
+            ...view,
+            items: withArt(view.items, listArt),
+            equippedArt: Object.fromEntries(
+              Object.entries(view.equipped).flatMap(([slot, id]) => (wornArt.has(id) ? [[slot, wornArt.get(id)]] : [])),
+            ),
+            cdn: scope.cdn,
+          }
+        : view;
+    return ok(c, data, 200, { 'Cache-Control': 'private, no-store' });
   });
 
   r.post('/me/wardrobe/outfit', async (c) => {
@@ -716,9 +746,60 @@ export function playerRoutes() {
         ? { cursor: { releaseId: input.releaseId, sort: input.sort, itemId: input.itemId } }
         : {}),
     });
-    return ok(c, { ...catalog, purchasesEnabled: active.config.flags.purchases }, 200, {
-      'Cache-Control': 'private, no-store',
+    // ASSET-09: list variants only; the ETag covers the CDN base and every hash, so new art is a new representation
+    const scope = artScope(active.config, c.req.header('X-Client-Version'));
+    const art = await itemArt(
+      d.sql,
+      active.releaseId,
+      catalog.items.map((i) => i.itemId),
+      ['list'],
+      { scope, now },
+    );
+    const data = {
+      ...catalog,
+      items: withArt(catalog.items, art),
+      ...cdnFields(scope, art),
+      purchasesEnabled: active.config.flags.purchases,
+    };
+    const etag = await sha256(JSON.stringify(data));
+    const headers = {
+      'Cache-Control': 'private, no-cache',
+      ETag: `W/"${etag}"`,
+      Vary: 'Authorization, X-Client-Version',
+    };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
+  });
+
+  // ASSET-09: one item's detail and equipped variants with render parameters, loaded when the player taps it
+  r.get('/shop/items/:itemId/art', async (c) => {
+    const itemId = c.req.param('itemId');
+    if (!/^[a-z0-9_-]{1,64}$/.test(itemId)) throw new ApiError('VALIDATION_FAILED', 'invalid itemId');
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    const item = await visibleItem(d.sql, active.releaseId, c.get('user').userId, itemId, now);
+    if (!item) throw new ApiError('NOT_FOUND', 'item not found');
+    const scope = artScope(active.config, c.req.header('X-Client-Version'));
+    const art = await itemArt(d.sql, active.releaseId, [itemId], ['detail', 'equipped'], {
+      scope,
+      now,
+      withRender: true,
     });
+    const data = {
+      itemId,
+      type: item.item_type,
+      ...(art.size ? { cdn: scope.cdn } : {}),
+      art: art.get(itemId) ?? null,
+    };
+    const etag = await sha256(JSON.stringify(data));
+    const headers = {
+      'Cache-Control': 'private, max-age=300',
+      ETag: `W/"${etag}"`,
+      Vary: 'Authorization, X-Client-Version',
+    };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
   });
 
   // V7 §8: today's and this week's featured shelves; deterministic, no rerolls, prices stay the catalog's
@@ -726,7 +807,17 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { releaseId, config } = await loadActiveConfig(d.sql, now);
-    return ok(c, await experience.shopRotation(d.sql, config, releaseId, c.get('user').userId, now), 200, {
+    const rotation = await experience.shopRotation(d.sql, config, releaseId, c.get('user').userId, now);
+    if (!rotation.enabled) return ok(c, rotation, 200, { 'Cache-Control': 'private, no-store' });
+    const scope = artScope(config, c.req.header('X-Client-Version'));
+    const art = await itemArt(
+      d.sql,
+      releaseId,
+      [...rotation.featured, ...rotation.weekly, ...rotation.daily],
+      ['list'],
+      { scope, now },
+    );
+    return ok(c, art.size ? { ...rotation, ...cdnFields(scope, art), art: Object.fromEntries(art) } : rotation, 200, {
       'Cache-Control': 'private, no-store',
     });
   });

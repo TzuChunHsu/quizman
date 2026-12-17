@@ -1064,6 +1064,378 @@
     ]
   },
   {
+    "collection": "ka_cosmetic_assets",
+    "meta": {
+      "note": "外觀素材：每一列是一個素材版本。上傳原圖後系統依類型自動產生各尺寸 WebP 並上傳到外觀素材庫；核准後內容不能再改（換圖請按「建立新版本」）。核准需要處理完成、沒有超過大小上限，並填寫授權紀錄。",
+      "singleton": false,
+      "icon": "palette",
+      "group": null,
+      "display_template": "{{asset_id}} v{{version}} {{status}}"
+    },
+    "schema": {
+      "name": "ka_cosmetic_assets"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "asset_id",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "素材代碼：英文小寫、數字、底線或連字號，要以「類型-」開頭，例如 avatar-corgi-classic。建立後不能改。"
+        },
+        "schema": {}
+      },
+      {
+        "field": "version",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "版本號：新代碼為 1，建立新版本時自動加一",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "type",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "avatar",
+                "value": "avatar"
+              },
+              {
+                "text": "frame",
+                "value": "frame"
+              },
+              {
+                "text": "nameplate",
+                "value": "nameplate"
+              },
+              {
+                "text": "title",
+                "value": "title"
+              },
+              {
+                "text": "emote_pack",
+                "value": "emote_pack"
+              },
+              {
+                "text": "profile_background",
+                "value": "profile_background"
+              },
+              {
+                "text": "battle_background",
+                "value": "battle_background"
+              },
+              {
+                "text": "vs_banner",
+                "value": "vs_banner"
+              },
+              {
+                "text": "answer_effect",
+                "value": "answer_effect"
+              },
+              {
+                "text": "victory_animation",
+                "value": "victory_animation"
+              },
+              {
+                "text": "bundle",
+                "value": "bundle"
+              }
+            ]
+          },
+          "note": "外觀類型；建立後不能改"
+        },
+        "schema": {}
+      },
+      {
+        "field": "name",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "內部名稱（玩家看不到）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source",
+        "type": "uuid",
+        "meta": {
+          "interface": "file-image",
+          "special": ["file"],
+          "required": false,
+          "note": "原圖（主圖）。換圖會重新處理。"
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        }
+      },
+      {
+        "field": "extra_sources",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "input-code",
+          "options": {
+            "language": "json"
+          },
+          "note": "表情包：[{\"id\":\"hi\",\"file\":\"<檔案 id>\"}]；動畫：[{\"id\":\"sprite\",\"file\":\"<檔案 id>\"}]"
+        },
+        "schema": {}
+      },
+      {
+        "field": "render",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "input-code",
+          "options": {
+            "language": "json"
+          },
+          "note": "顯示參數；留空會用這個類型的預設值"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reprocess",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "重新處理：勾選並儲存後重新產生各尺寸（只限草稿）"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "job_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "處理狀態：排隊中 queued、處理中 processing、完成 done、失敗 failed",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "job_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "這次處理的編號（系統填入）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "job_attempt",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "第幾次嘗試",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "job_requested_by",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "要求處理的人員代碼（由系統填入）",
+          "readonly": true,
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "lease_owner",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "正在處理的伺服器",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "lease_expires_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "處理鎖到期時間",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "heartbeat_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "最後回報時間",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "next_attempt_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "下次重試時間",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "job_error",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "note": "處理錯誤",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "files",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "各尺寸檔案：雜湊、寬高、位元組",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "size_report",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "大小報告：各尺寸與目標、警告、上限比較，以及每種用途的下載量",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "preview",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "預覽檔名（外觀素材庫）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "草稿 draft",
+                "value": "draft"
+              },
+              {
+                "text": "核准 approved",
+                "value": "approved"
+              },
+              {
+                "text": "停用 retired",
+                "value": "retired"
+              }
+            ]
+          },
+          "note": "核准後只能改成停用"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      },
+      {
+        "field": "rights_ref",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "授權紀錄（art/ASSET_RIGHTS.md 的列或授權書代號）；核准前必填"
+        },
+        "schema": {}
+      },
+      {
+        "field": "min_app_version",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "最低 App 版本；留空用這個類型的預設值"
+        },
+        "schema": {}
+      },
+      {
+        "field": "process_note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "note": "處理結果、錯誤或警告",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "usage",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "用量：擁有人數、裝備人數、是否販售、出現在哪些發布（每 30 分鐘同步）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "revoked_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "版權下架時間（cosmetic_revoke）；空白表示目前沒有下架。玩家擁有的道具不受影響"
+        },
+        "schema": {}
+      },
+      {
+        "field": "revoke_storage",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最近一次下架或恢復時的檔案處理：封存、刪除、保留（與其他版本共用）的檔案與需清除快取的網址"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ka_shop_items",
     "meta": {
       "note": "造型館外觀物品（只影響外觀）。玩家看到的分類：頭像 avatar、頭像框 frame、個人名牌 nameplate、稱號 title、表情包 emote_pack、組合包 bundle；其他欄位值照舊可用。破冰首儲包附的頭像框 id 為 frame-geo-neon-corgi（需先在這裡建立）。",
@@ -1270,6 +1642,36 @@
         "schema": {
           "default_value": "draft"
         }
+      },
+      {
+        "field": "asset_version",
+        "type": "uuid",
+        "meta": {
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "required": false,
+          "note": "外觀素材版本（只能選已核准、同類型的版本）；選了之後素材代碼會自動帶入",
+          "options": {
+            "filter": {
+              "status": {
+                "_eq": "approved"
+              }
+            }
+          }
+        },
+        "schema": {
+          "foreign_key_table": "ka_cosmetic_assets"
+        }
+      },
+      {
+        "field": "retired_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "停用時間（改成停用時系統填入）；已擁有的玩家仍可使用，其他人不能再買",
+          "readonly": true
+        },
+        "schema": {}
       }
     ]
   },
@@ -2722,8 +3124,8 @@
                 "value": "experience"
               },
               {
-                "text": "experience",
-                "value": "experience"
+                "text": "cosmetics",
+                "value": "cosmetics"
               }
             ]
           },
@@ -3392,6 +3794,14 @@
               {
                 "text": "announcement_restore（恢復已撤回的公告，需他人核准）",
                 "value": "announcement_restore"
+              },
+              {
+                "text": "cosmetic_revoke（版權下架外觀素材，Owner 專用；目標填素材版本那一列的 ID）",
+                "value": "cosmetic_revoke"
+              },
+              {
+                "text": "cosmetic_unrevoke（恢復已下架的外觀素材，Owner 專用）",
+                "value": "cosmetic_unrevoke"
               }
             ]
           },
@@ -5708,6 +6118,103 @@
           "required": false,
           "readonly": true,
           "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_cosmetic_usage",
+    "meta": {
+      "note": "外觀物品用量（唯讀，每 30 分鐘從遊戲資料庫同步；只有人數，不含玩家編號，已刪除帳號不計）。",
+      "icon": "insights",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_cosmetic_usage"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "物品代碼"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "item_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "外觀類型",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "asset_version_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "目前版本使用的素材版本",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "owners",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "擁有人數",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "equipped",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "正在裝備的人數",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "on_sale",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "目前是否販售",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "releases",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "出現在哪些發布",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "最後同步時間",
+          "readonly": true
         },
         "schema": {}
       }

@@ -17,17 +17,24 @@ export function changedGroups(cfg, snapshot) {
 /** The hash a review is about: the manifest without approvals, dated by the server-stamped date_created. */
 export const contentHash = (manifest) => sha256(canonicalJson({ ...manifest, approvedBy: [] }));
 
-/** What the Owner sees before confirming a release: counts per section, changed config groups, and risk. */
-export function releasePreview(manifest, changed) {
+/**
+ * What the Owner sees before confirming a release: counts per section, changed config groups, and risk. `art` is the
+ * cosmetic art summary (cosmetic-assets.js artPreview) or undefined when the release has none; art that changes for
+ * players who own the item makes the release high-risk (ASSET-11, docs/COSMETIC_ASSETS.md §10.4).
+ */
+export function releasePreview(manifest, changed, art) {
   const counts = {};
   for (const [k, v] of Object.entries(manifest ?? {})) if (Array.isArray(v)) counts[k] = v.length;
   const risky = changed.filter((g) => HIGH_RISK.includes(g));
+  const artHighRisk = Boolean(art?.highRisk);
+  const highRisk = risky.length > 0 || artHighRisk;
   return {
     counts,
     changedGroups: changed,
     highRiskGroups: risky,
-    highRisk: risky.length > 0,
-    cooldownMinutes: risky.length ? RELEASE_COOLDOWN_MINUTES : 0,
+    highRisk,
+    cooldownMinutes: highRisk ? RELEASE_COOLDOWN_MINUTES : 0,
+    ...(art ? { cosmetics: art, artHighRisk } : {}),
   };
 }
 
