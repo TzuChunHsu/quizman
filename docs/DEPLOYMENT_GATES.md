@@ -60,7 +60,9 @@ expected list → apply of 0041–0053 → plan reports nothing pending; all 200
 After a real `wrangler deploy` (closed-test stage), `deploy.mjs` calls the paths in `quizman.smoke` on the Worker's
 public URL (API: `/health`, `/v1/config`; Realtime: `/health`). `/health` must report the commit just deployed
 (`BUILD_COMMIT`), so the old version still served by the edge cannot pass the smoke; `/v1/config` proves the database
-and the active release answer. Up to 12 attempts, 10 seconds apart; a 4xx stops at once.
+and the active release answer. An environment with no published release yet answers `/v1/config` with 503
+`TEMPORARY_UNAVAILABLE` "no active content release"; the API sends that only after the database returned no release
+row, so the smoke accepts it with a note instead of rolling back code that works. Up to 12 attempts, 10 seconds apart; a 4xx stops at once.
 
 On failure it runs `wrangler rollback --env main --yes` to the version that served before and fails the build. Code is
 backward-compatible with the database by the migration gate, so rolling code back never needs a database change.

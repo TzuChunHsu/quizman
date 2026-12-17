@@ -101,6 +101,15 @@ export function decide(toml, envName, { dryRun = false, approved = false, migrat
  * deployed when one was passed (the edge may still serve the old version for a few seconds).
  */
 export function smokeVerdict(path, status, body, commit) {
+  // The API answers this only after the database returned no active release row, so the database is reachable and the
+  // new code works; there is simply no published content yet (a fresh environment). Rolling back would not change it.
+  if (
+    path === '/v1/config' &&
+    status === 503 &&
+    body?.error?.code === 'TEMPORARY_UNAVAILABLE' &&
+    body.error.message === 'no active content release'
+  )
+    return { good: true, note: '/v1/config: database reachable, no content release is active yet' };
   if (status !== 200) return { good: false, retry: status >= 500 || status === 0, why: `${path} answered ${status}` };
   const data = body && typeof body === 'object' && 'data' in body ? body.data : body;
   if (path === '/health') {

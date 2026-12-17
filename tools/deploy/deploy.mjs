@@ -66,6 +66,7 @@ const expected = commit && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
 const verdict = await runSmoke(fetch, base, smoke.paths, expected);
 if (verdict.good) {
   console.log(`Post-deploy smoke passed on ${base} (${smoke.paths.join(', ')}).`);
+  for (const note of verdict.notes ?? []) console.log(`Note: ${note}`);
   process.exit(0);
 }
 console.error(`Post-deploy smoke failed on ${base}: ${verdict.why}. Rolling back to the previous version.`);

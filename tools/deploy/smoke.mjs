@@ -11,6 +11,7 @@ export async function runSmoke(fetchFn, base, paths, commit, { attempts = 12, wa
   let last = 'no attempt';
   for (let i = 1; i <= attempts; i++) {
     let allGood = true;
+    const notes = [];
     for (const path of paths) {
       let status = 0;
       let body = null;
@@ -30,8 +31,9 @@ export async function runSmoke(fetchFn, base, paths, commit, { attempts = 12, wa
         if (!v.retry) return { good: false, why: last, attempts: i };
         break;
       }
+      if (v.note) notes.push(v.note);
     }
-    if (allGood) return { good: true, attempts: i };
+    if (allGood) return { good: true, attempts: i, notes };
     if (i < attempts) await pause(waitMs);
   }
   return { good: false, why: last, attempts };

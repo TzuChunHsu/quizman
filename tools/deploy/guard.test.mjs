@@ -138,6 +138,17 @@ test('smoke verdicts and base URLs', () => {
     why: '/v1/config answered 404',
   });
   assert.equal(smokeVerdict('/v1/config', 503, null, sha).retry, true);
+  // a fresh environment with no published release: the database answered, so the deploy stands
+  const noRelease = { data: null, error: { code: 'TEMPORARY_UNAVAILABLE', message: 'no active content release' } };
+  assert.equal(smokeVerdict('/v1/config', 503, noRelease, sha).good, true);
+  // any other 503, or the same message on another path or status, still fails and rolls back
+  const other = { data: null, error: { code: 'TEMPORARY_UNAVAILABLE', message: 'database busy' } };
+  assert.equal(smokeVerdict('/v1/config', 503, other, sha).good, false);
+  assert.equal(
+    smokeVerdict('/v1/config', 500, { error: { code: 'INTERNAL', message: 'internal error' } }, sha).good,
+    false,
+  );
+  assert.equal(smokeVerdict('/health', 503, noRelease, sha).good, false);
   assert.equal(smokeVerdict('/v1/config', 200, { data: { releaseId: 'r1' } }, sha).good, true);
   assert.equal(smokeVerdict('/v1/config', 200, { data: {} }, sha).good, false);
   assert.equal(smokeBase(['U = "wss://quizman-realtime.example.dev/"'], 'U'), 'https://quizman-realtime.example.dev');
@@ -159,7 +170,19 @@ test('runSmoke waits for the new commit, stops on a hard failure, and gives up a
   assert.deepEqual(await runSmoke(rolling, 'https://x', ['/health', '/v1/config'], sha, { sleep }), {
     good: true,
     attempts: 3,
+    notes: [],
   });
+  const fresh = await runSmoke(
+    async (u) =>
+      u.endsWith('/health')
+        ? res(200, { data: { status: 'ok', commit: sha } })
+        : res(503, { error: { code: 'TEMPORARY_UNAVAILABLE', message: 'no active content release' } }),
+    'https://x',
+    ['/health', '/v1/config'],
+    sha,
+    { sleep },
+  );
+  assert.deepEqual([fresh.good, fresh.attempts, fresh.notes.length], [true, 1, 1]);
   const hard = await runSmoke(async () => res(404, null), 'https://x', ['/health'], sha, { sleep });
   assert.deepEqual([hard.good, hard.attempts], [false, 1]);
   const down = await runSmoke(
