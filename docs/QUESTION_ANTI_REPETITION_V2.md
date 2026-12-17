@@ -31,3 +31,18 @@ Implemented in `packages/game-engine/src/exposure-bitmap.ts`:
 
 - `services/api/src/services/exposure-v2.ts` (`recordRevealExposures`) writes exposures only when questions are revealed to the player (never on prefetch/room creation), gated by `flags.longTermExposure` (default `false`).
 - Daily aggregated telemetry (`game.selection_telemetry_daily`) tracks exact/family repeat rates, unseen rate, fallback rate, exhaustion, familiarity imbalance, and latency without creating per-selection rows.
+
+## Audit (takeover §9)
+
+`pnpm --filter @ka/game-engine audit:repetition --out ../../reports/anti-repetition-audit.md` drives the production
+selector through 60 consecutive Classic runs and through 200 multiplayer rooms on synthetic pools, and writes
+[the report](../reports/anti-repetition-audit.md). These are model numbers, not player data.
+`src/sim/repetition-audit.test.ts` holds the selector to the bounds on five seeds: no repeat inside a run, no pick
+from the recent window while that difficulty still has older families, the first repeat within 10% of the latest run
+the difficulty quota allows, at least 95% of the attainable unseen share, and Layer 3 measurably better than Layer 2
+alone (first repeat at run 30 against 23 on an 8 × 15 pool; on 8 × 40 no repeat in 60 runs against run 24).
+
+Finding for the Owner: when most families have been seen by part of a room (8 players who have each seen 60% of
+the pool), the selector still prefers the families the fewest players saw, so familiarity imbalance stays at about
+68%, the same as a naive pick. Preferring families everyone has seen would be fairer but less fresh. Selection is
+unchanged until the Owner chooses (OWNER_DECISIONS, room familiarity).
