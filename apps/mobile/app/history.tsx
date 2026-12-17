@@ -67,9 +67,7 @@ export default function History() {
                   {s.seasonName}・{labels[s.answerMode]}
                 </Text>
                 <Text style={styles.seasonLine}>{rankedLine(s)}</Text>
-                {s.current && s.progress ? (
-                  <Text style={styles.seasonLine}>{rankProgressText(s.progress)}</Text>
-                ) : null}
+                {s.current && s.progress ? <Text style={styles.seasonLine}>{rankProgressText(s.progress)}</Text> : null}
               </View>
               {s.current ? <Tag text="本季" tone="corgi" /> : null}
               <View style={{ alignItems: 'flex-end' }}>

@@ -16,8 +16,6 @@ import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { equip } from './shop';
 import { v7LiveOpsAvailable } from './schema-caps';
 
-type Slot = GameConfig['experience']['wardrobe']['slots'][number];
-
 /** Presentation settings for the app; read once per launch with the live-ops status. */
 export function experienceSettings(cfg: GameConfig, now: number) {
   const x = cfg.experience;
@@ -191,7 +189,8 @@ export async function savePreset(
 ) {
   const limit = presetLimit(cfg);
   if (!limit) throw new ApiError('MODE_DISABLED', 'appearance presets are off');
-  if (!(await v7LiveOpsAvailable(tx))) throw new ApiError('FEATURE_UNAVAILABLE', 'appearance presets are not set up yet');
+  if (!(await v7LiveOpsAvailable(tx)))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'appearance presets are not set up yet');
   if (presetNo < 1 || presetNo > limit)
     throw new ApiError('VALIDATION_FAILED', `preset number must be 1 to ${limit}`, { max: limit });
   const outfit = cleanOutfit(cfg, items) as Record<string, string>;
@@ -352,6 +351,7 @@ export function rankedProgress(cfg: GameConfig, rating: number) {
     tier: TIER_ORDER[idx]!,
     nextTier: next === null ? null : TIER_ORDER[idx + 1]!,
     pointsToNext: next === null ? null : Math.max(0, next - rating),
-    progressPct: next === null ? 100 : Math.max(0, Math.min(100, Math.round(((rating - start) / (next - start)) * 100))),
+    progressPct:
+      next === null ? 100 : Math.max(0, Math.min(100, Math.round(((rating - start) / (next - start)) * 100))),
   };
 }

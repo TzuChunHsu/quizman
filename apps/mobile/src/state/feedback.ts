@@ -38,7 +38,8 @@ export const useFeedback = create<FeedbackState>((set, get) => ({
 }));
 
 /** Account switch or sign-out: drop anything not yet shown so another player never sees it. */
-useSession.subscribe((s, prev) => {
+// (optional call: unit tests replace the session store with a plain mock)
+useSession.subscribe?.((s, prev) => {
   if (s.me?.userId !== prev.me?.userId) useFeedback.getState().reset();
 });
 

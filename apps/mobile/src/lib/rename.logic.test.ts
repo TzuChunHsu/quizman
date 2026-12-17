@@ -32,7 +32,10 @@ describe('rename sheet', () => {
     });
   });
   it('not enough gems offers the buy option, guests must link, a cooldown blocks', () => {
-    expect(renameState({ ...base, affordable: false, balance: 5 }, NOW)).toMatchObject({ kind: 'short', button: '購買汪鑽' });
+    expect(renameState({ ...base, affordable: false, balance: 5 }, NOW)).toMatchObject({
+      kind: 'short',
+      button: '購買汪鑽',
+    });
     expect(renameState({ ...base, guestMustLink: true }, NOW).kind).toBe('link');
     expect(renameState({ ...base, cooldownUntil: '2026-12-18T00:00:00.000Z' }, NOW).kind).toBe('cooldown');
   });

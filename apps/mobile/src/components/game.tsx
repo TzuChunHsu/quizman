@@ -61,7 +61,11 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
         </Text>
       </Pop>
       {gain ? (
-        <Text style={styles.hudGain} accessibilityLiveRegion="polite" accessibilityLabel={`${r.label}增加 ${gain.amount}`}>
+        <Text
+          style={styles.hudGain}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${r.label}增加 ${gain.amount}`}
+        >
           +{gain.amount}
         </Text>
       ) : null}

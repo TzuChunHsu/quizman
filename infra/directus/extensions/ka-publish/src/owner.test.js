@@ -68,16 +68,11 @@ test('an edit after review or a wrong phrase blocks the confirmation', () => {
   assert.match(releaseConfirmProblem({ ...ok, release: reviewed(false), phrase: undefined }), /確認碼不符/);
 });
 
-test('a high-risk release waits for the cooldown and then needs a fresh authenticator code', () => {
+test('a high-risk release has no waiting period (V7 §3) but still needs a fresh authenticator code', () => {
   const r = reviewed(true);
-  assert.match(releaseConfirmProblem({ ...ok, release: r, otpVerified: true }), /冷卻/);
-  const later = T0 + RELEASE_COOLDOWN_MINUTES * 60_000;
-  assert.match(releaseConfirmProblem({ ...ok, release: r, now: later }), /驗證碼/);
-  assert.equal(releaseConfirmProblem({ ...ok, release: r, now: later, otpVerified: true }), null);
-  assert.match(
-    releaseConfirmProblem({ ...ok, release: { ...r, review_started_at: null }, now: later, otpVerified: true }),
-    /冷卻/,
-  );
+  assert.equal(RELEASE_COOLDOWN_MINUTES, 0);
+  assert.match(releaseConfirmProblem({ ...ok, release: r }), /驗證碼/);
+  assert.equal(releaseConfirmProblem({ ...ok, release: r, otpVerified: true }), null);
 });
 
 const rel = { user_created: 'owner', approvals: [] };

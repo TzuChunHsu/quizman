@@ -80,7 +80,11 @@ export async function grantItems(
     else wanted.push(id);
   }
   // bundle components must themselves be grantable cosmetics in this release
-  const parts = await catalog(tx, releaseId, [...new Set(wanted)].filter((id) => !top.has(id)));
+  const parts = await catalog(
+    tx,
+    releaseId,
+    [...new Set(wanted)].filter((id) => !top.has(id)),
+  );
   const usable = [...new Set(wanted)].filter((id) => {
     const r = top.get(id) ?? parts.get(id);
     if (!r || r.item_type === 'bundle' || !REWARD_ITEM_TYPES.includes(r.item_type)) {

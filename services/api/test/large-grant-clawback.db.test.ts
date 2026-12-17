@@ -208,8 +208,7 @@ describe('clawback of a mistaken grant', () => {
         .error?.code,
     ).toBe('CONFLICT');
 
-    expect((await confirm(r)).body.error?.code).toBe('INVALID_STATE'); // cooldown
-    h.clock.t += SOLO_LIMITS.clawbackCooldownMinutes * 60_000;
+    // V7 §3: the dry-run preview and TOTP replace the waiting period on the single-owner path
     expect((await confirm(r, false)).body.error?.code).toBe('FORBIDDEN'); // TOTP again at confirmation
     const done = await confirm(r);
     expect(done.body.data?.status, JSON.stringify(done.body.error)).toBe('EXECUTED');

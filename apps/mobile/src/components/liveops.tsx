@@ -202,8 +202,7 @@ export function SupplyPopup({
   }, [key]);
   const w = liveops?.weeklySupply;
   const eligible =
-    shown !== null &&
-    shouldShowSupplyPopup({ settings, supply: w, shownToday: shown, announcementOpen, isGuest });
+    shown !== null && shouldShowSupplyPopup({ settings, supply: w, shownToday: shown, announcementOpen, isGuest });
   useEffect(() => {
     if (!eligible || open || !key) return;
     setOpen(true);
@@ -218,7 +217,15 @@ export function SupplyPopup({
     <Dialog visible={open} title="今日補給" onClose={close}>
       <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
         {w.days.map((_, i) => (
-          <View key={i} style={[s.cell, i < w.claimedDays && s.cellDone]}>
+          <View
+            key={i}
+            style={[
+              s.cell,
+              i === 6 && s.cellSeven,
+              i === w.claimedDays && !w.claimedToday && s.cellToday,
+              i < w.claimedDays && s.cellDone,
+            ]}
+          >
             {i < w.claimedDays ? (
               <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
             ) : (
@@ -228,7 +235,7 @@ export function SupplyPopup({
         ))}
       </View>
       <Body small muted>
-        七天的印章，漏掉的日子不會歸零。
+        {`第 7 天大獎：${supplyDayText(w.days[6] ?? {}, names)}。漏掉的日子不會歸零。`}
       </Body>
       {today ? (
         <Button
@@ -400,6 +407,8 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     cellDone: { backgroundColor: palette.navyFill, borderColor: palette.navyFill },
+    cellToday: { borderWidth: 2, borderColor: palette.buzzer },
+    cellSeven: { borderColor: palette.chalk, borderWidth: 2 },
     cellText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
     track: { height: 6, borderRadius: 3, backgroundColor: palette.line, overflow: 'hidden' },
     fill: { height: 6, backgroundColor: palette.buzzer },

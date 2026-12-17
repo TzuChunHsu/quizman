@@ -403,7 +403,10 @@ async function soloRequest(
     preview.overBudget = {
       reason: over,
       lockMinutes: OVER_BUDGET.lockMinutes,
-      ceiling: { coins: SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay, credits: SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay },
+      ceiling: {
+        coins: SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay,
+        credits: SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay,
+      },
     };
   const phrase = confirmPhrase(requestId);
   const notBefore = new Date(now + plan.cooldownMinutes * 60_000);

@@ -62,7 +62,9 @@ export function parseExperience(raw: unknown): ExperienceSettings {
     },
     rankedProgress: x.rankedProgress === true,
     shareCard: s ? { fields: strings(s.fields) as ShareField[], templates: strings(s.templates) } : null,
-    supplyPopup: p ? { maxPerDay: clamp(p.maxPerDay, 0, 3, 0), deferToAnnouncements: p.deferToAnnouncements !== false } : null,
+    supplyPopup: p
+      ? { maxPerDay: clamp(p.maxPerDay, 0, 3, 0), deferToAnnouncements: p.deferToAnnouncements !== false }
+      : null,
   };
 }
 
@@ -82,7 +84,9 @@ export interface AchievementView {
  */
 export function nearCompletion(list: readonly AchievementView[], s: ExperienceSettings['achievements']) {
   return list
-    .filter((a) => !a.hidden && a.state === 'IN_PROGRESS' && a.progress && a.progress.value > 0 && a.progress.target > 0)
+    .filter(
+      (a) => !a.hidden && a.state === 'IN_PROGRESS' && a.progress && a.progress.value > 0 && a.progress.target > 0,
+    )
     .map((a) => ({ ...a, pct: Math.floor((a.progress!.value / a.progress!.target) * 100) }))
     .filter((a) => a.pct >= s.nearMinPct && a.pct < 100)
     .sort((a, b) => b.pct - a.pct || a.id.localeCompare(b.id))

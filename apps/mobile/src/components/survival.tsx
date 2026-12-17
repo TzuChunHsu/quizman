@@ -401,7 +401,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
           ) : null}
         </View>
       ) : null}
-
     </View>
   );
 }

@@ -160,7 +160,14 @@ const isoOrNull = (v: string | null) => (v ? new Date(v).toISOString() : null);
  */
 export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promise<MailPublishParams> {
   const [c] = await sql<
-    ({ status: string; revision: number; coins: number; credits: number; audience: string; item_count: number } & V2Facts)[]
+    ({
+      status: string;
+      revision: number;
+      coins: number;
+      credits: number;
+      audience: string;
+      item_count: number;
+    } & V2Facts)[]
   >`
     SELECT c.status, c.revision, c.coins, c.credits, c.audience, ${v2Facts(sql)},
       coalesce(jsonb_array_length(to_jsonb(c)->'items'), 0)::int AS item_count
@@ -524,7 +531,13 @@ export async function claimMail(
   if (r.items.length) {
     const releaseId = await activeReleaseId(tx);
     items = releaseId
-      ? await grantItems(tx, releaseId, p.user_id, r.items, r.kind === 'MAINTENANCE_COMPENSATION' ? 'COMPENSATION' : 'REWARD')
+      ? await grantItems(
+          tx,
+          releaseId,
+          p.user_id,
+          r.items,
+          r.kind === 'MAINTENANCE_COMPENSATION' ? 'COMPENSATION' : 'REWARD',
+        )
       : { granted: [], duplicates: [], skipped: [...r.items] };
   }
   const result: ClaimResult = { mailId: campaignId, coins, credits, ...(items && { items }) };
@@ -583,7 +596,12 @@ export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: n
     try {
       const res = await tx.savepoint((sp) => claimMail(sp as unknown as TxSql, cfg, p, r.campaign_id, now));
       if (!res.alreadyClaimed)
-        claimed.push({ mailId: res.mailId, coins: res.coins, credits: res.credits, ...(res.items && { items: res.items }) });
+        claimed.push({
+          mailId: res.mailId,
+          coins: res.coins,
+          credits: res.credits,
+          ...(res.items && { items: res.items }),
+        });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       failed.push({ mailId: r.campaign_id, code: e.code });

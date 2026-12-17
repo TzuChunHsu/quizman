@@ -148,7 +148,12 @@ export default function WardrobeScreen() {
     }
   };
 
-  if (wardrobe.isLoading) return <Screen><SkeletonRows rows={4} /></Screen>;
+  if (wardrobe.isLoading)
+    return (
+      <Screen>
+        <SkeletonRows rows={4} />
+      </Screen>
+    );
   if (wardrobe.error || !w)
     return (
       <Screen>
@@ -171,7 +176,9 @@ export default function WardrobeScreen() {
             />
           )}
           <Button
-            label={Object.keys(changes).length ? '套用這套造型' : dirty ? '試穿中（未擁有的不能套用）' : '點下面的造型試穿'}
+            label={
+              Object.keys(changes).length ? '套用這套造型' : dirty ? '試穿中（未擁有的不能套用）' : '點下面的造型試穿'
+            }
             icon="check"
             busy={busy === 'apply'}
             disabled={!Object.keys(changes).length}
@@ -182,11 +189,7 @@ export default function WardrobeScreen() {
     >
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       <Card style={styles.stage}>
-        <CosmeticAvatar
-          size={120}
-          outfit={art}
-          fallback={<Icon name="idcard" size={54} color={palette.navy} />}
-        />
+        <CosmeticAvatar size={120} outfit={art} fallback={<Icon name="idcard" size={54} color={palette.navy} />} />
         <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
           <CosmeticNameplate assetId={art.nameplate?.assetId} name={me?.nickname ?? '玩家'} title={titleName} />
           {!art.nameplate ? <Text style={styles.name}>{me?.nickname}</Text> : null}
@@ -269,7 +272,13 @@ export default function WardrobeScreen() {
                       busy={busy === `apply:${n}`}
                       onPress={() => void applyPreset(n)}
                     />
-                    <Button label="刪除" kind="quiet" compact busy={busy === `del:${n}`} onPress={() => void deletePreset(n)} />
+                    <Button
+                      label="刪除"
+                      kind="quiet"
+                      compact
+                      busy={busy === `del:${n}`}
+                      onPress={() => void deletePreset(n)}
+                    />
                   </>
                 ) : null}
                 <Button

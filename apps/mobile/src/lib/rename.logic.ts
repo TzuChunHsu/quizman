@@ -54,7 +54,11 @@ export function nameLength(t: string): number {
 }
 
 /** A local check before sending (the server validates again); null when the name may be sent. */
-export function localNameProblem(name: string, current: string | undefined, q: Pick<RenameQuote, 'nicknameMin' | 'nicknameMax'>): string | null {
+export function localNameProblem(
+  name: string,
+  current: string | undefined,
+  q: Pick<RenameQuote, 'nicknameMin' | 'nicknameMax'>,
+): string | null {
   const n = nameLength(name);
   if (n === 0) return '請輸入新的暱稱。';
   if (n < q.nicknameMin || n > q.nicknameMax) return `暱稱需要 ${q.nicknameMin}–${q.nicknameMax} 個字。`;

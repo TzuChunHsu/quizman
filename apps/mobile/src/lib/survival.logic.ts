@@ -200,7 +200,10 @@ export function availableModes(cs: CsCatalog | null): CsValidationMode[] {
  * same light folding the player would expect (width, case, spaces). Advisory only: the server still judges.
  */
 export function foldForWall(t: string): string {
-  return t.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  return t
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, '');
 }
 
 export function localDuplicate(accepted: readonly { canonical: string }[], typed: string): string | null {

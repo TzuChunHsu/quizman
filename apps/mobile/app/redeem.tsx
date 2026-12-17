@@ -80,7 +80,8 @@ export default function RedeemScreen() {
       keys.current.settle(c);
       setCode('');
       const userId = useSession.getState().me?.userId;
-      if (userId && r.coins > 0) announceGain({ txId: `redeem:${r.redemptionId}`, userId, kind: 'coins', amount: r.coins });
+      if (userId && r.coins > 0)
+        announceGain({ txId: `redeem:${r.redemptionId}`, userId, kind: 'coins', amount: r.coins });
       setMsg({ kind: 'success', text: redeemSuccessText(r, names) });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['redeem-history'] }),

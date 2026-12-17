@@ -216,7 +216,10 @@ export function playerRoutes() {
       return idem(c, 'me.nickname', req, async (tx) => {
         const { config } = await loadActiveConfig(tx, now, { fresh: true });
         return {
-          body: await renameNickname(tx, config, userId, req.nickname, now, { idempotencyKey: key, expect: req.expect }),
+          body: await renameNickname(tx, config, userId, req.nickname, now, {
+            idempotencyKey: key,
+            expect: req.expect,
+          }),
         };
       });
     }
@@ -478,10 +481,7 @@ export function playerRoutes() {
     const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: 'home_theme' in req.items });
     if (req.items.home_theme) assertFlag(config, 'dynamicHomeThemes');
     const items = req.items as Record<string, string | null>;
-    return ok(
-      c,
-      await d.sql.begin((tx) => experience.equipOutfit(tx, config, releaseId, c.get('user').userId, items)),
-    );
+    return ok(c, await d.sql.begin((tx) => experience.equipOutfit(tx, config, releaseId, c.get('user').userId, items)));
   });
 
   r.put('/me/wardrobe/presets/:presetNo', async (c) => {
@@ -509,10 +509,7 @@ export function playerRoutes() {
     const no = presetNo(c);
     const d = c.get('deps');
     const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
-    return ok(
-      c,
-      await d.sql.begin((tx) => experience.applyPreset(tx, config, releaseId, c.get('user').userId, no)),
-    );
+    return ok(c, await d.sql.begin((tx) => experience.applyPreset(tx, config, releaseId, c.get('user').userId, no)));
   });
 
   // ---------------------------------------------------------------- topics (catalog + player progress)

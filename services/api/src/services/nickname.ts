@@ -172,7 +172,8 @@ export async function renameNickname(
   let kind: 'FREE' | 'PAID' = 'FREE';
   let charged = 0;
   if (left <= 0 && terms.price > 0) {
-    if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to pay for a nickname change');
+    if (p.is_guest)
+      throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to pay for a nickname change');
     if (p.nickname_changed_at && now - p.nickname_changed_at.getTime() < cfg.user.nicknameChangeCooldownMs)
       throw new ApiError('RATE_LIMITED', 'nickname was changed recently', {
         retryAt: new Date(p.nickname_changed_at.getTime() + cfg.user.nicknameChangeCooldownMs).toISOString(),

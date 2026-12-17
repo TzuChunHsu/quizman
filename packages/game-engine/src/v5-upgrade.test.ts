@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ENCODING_DENSE_BITSET,
   ENCODING_SPARSE_U16,
+  acceptPendingCs,
   buildCategoryIndex,
   buildCustomCategoryIndex,
   castCsTopicVote,
@@ -185,7 +186,9 @@ describe('Category Survival V2 — Consensus Voting, Custom Mode & Sub-Modes (Pa
     const t2 = tickCs(startCs(customInit, ['p1', 'p2'], customIdx, 0, fixedRng()).state, 3000);
     expect(publicCsView(t2.state).twoPlayerVetoWarning).toBe(true);
     const v = submitCs(t2.state, t2.state.order[0]!, '乖乖', customIdx, 4000);
-    const ok = castCsVote(v.state, t2.state.order[1]!, v.state.activeVote!.voteId, 'ACCEPT', 4500);
+    // V7 §6: custom categories use the challenge flow; the other player accepting closes the window early
+    expect(v.state.pending).toBeTruthy();
+    const ok = acceptPendingCs(v.state, t2.state.order[1]!, v.state.pending!.pendingId, 4500);
     expect(ok.state.accepted).toHaveLength(1);
     expect(ok.state.candidateOutbox).toHaveLength(0); // Custom never leaks to official outbox!
   });

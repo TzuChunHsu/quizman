@@ -240,8 +240,8 @@ export async function activateFacts(sql: Sql | TxSql, campaignId: string) {
   >`
     SELECT status, revision, code_type, purpose, coins, credits, total_limit, per_player_limit, budget_coins::text,
            budget_credits::text, code_count,
-           coalesce(jsonb_array_length(to_jsonb(economy.redeem_campaigns)->'items'), 0)::int AS item_count
-    FROM economy.redeem_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+           coalesce(jsonb_array_length(to_jsonb(rc)->'items'), 0)::int AS item_count
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
   if (c.code_count < 1) throw new ApiError('INVALID_STATE', 'the campaign has no code yet');
@@ -385,8 +385,8 @@ export async function redeem(
     SELECT campaign_id, code_type, purpose, title, coins, credits, starts_at, ends_at, total_limit, per_player_limit,
            new_player_max_age_days, min_account_age_hours, budget_coins::text, budget_credits::text, status,
            redeemed_count, coins_issued::text, credits_issued::text,
-           coalesce(to_jsonb(economy.redeem_campaigns)->'items', '[]'::jsonb) AS items
-    FROM economy.redeem_campaigns WHERE campaign_id = ${code.campaign_id}::uuid FOR UPDATE`;
+           coalesce(to_jsonb(rc)->'items', '[]'::jsonb) AS items
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${code.campaign_id}::uuid FOR UPDATE`;
   if (!c || c.status === 'DRAFT' || code.disabled_at) return reject('INVALID', 'this code is not valid');
   if (c.status === 'CANCELLED') return reject('ENDED', 'this event has ended');
   if (c.status === 'PAUSED') return reject('PAUSED', 'this code is paused for now');
@@ -512,7 +512,7 @@ export async function campaignStats(sql: Sql, campaignId: string, now: number) {
   >`
     SELECT status, code_type, code_count, redeemed_count, total_limit, coins_issued::text, credits_issued::text,
            budget_coins::text, budget_credits::text, revision
-    FROM economy.redeem_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+    FROM economy.redeem_campaigns rc WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'redeem campaign not found');
   const [pace] = await sql<{ last_hour: number; players: number }[]>`
     SELECT count(*) FILTER (WHERE created_at > ${new Date(now - 3_600_000)})::int AS last_hour,
