@@ -23,7 +23,7 @@ import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../
 import {
   checkPendingReceipt,
   clearPendingReceipt,
-  restorePendingReceipt,
+  restorePendingReceipts,
   savePendingReceipt,
   type PendingReceipt,
 } from '../src/lib/receipt-recovery';
@@ -66,9 +66,9 @@ export default function StoreScreen() {
   });
   const userId = me?.userId;
   const stored = useQuery({
-    queryKey: ['private-pending-receipt', userId],
+    queryKey: ['private-pending-receipts', userId],
     enabled: nativeReceiptStorage && !!userId && !me?.isGuest,
-    queryFn: () => restorePendingReceipt(receiptStorage, userId!),
+    queryFn: () => restorePendingReceipts(receiptStorage, userId!),
     retry: false,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -77,7 +77,13 @@ export default function StoreScreen() {
   });
   const activeOperation = useRef(false);
   const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
-  const pending = pendingReceipt?.userId === userId ? pendingReceipt : (stored.data ?? null);
+  // every unfinished receipt of this account (v2 list); a second purchase never overwrites the first
+  const local = pendingReceipt?.userId === userId ? pendingReceipt : null;
+  const pendingList: PendingReceipt[] = [
+    ...(stored.data ?? []),
+    ...(local && !stored.data?.some((r) => r.transactionId === local.transactionId) ? [local] : []),
+  ];
+  const pending = pendingList[0] ?? null;
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [needLink, setNeedLink] = useState(false);
@@ -108,10 +114,12 @@ export default function StoreScreen() {
       } catch {
         return;
       }
-      qc.setQueryData(['private-pending-receipt', pending.userId], null);
+      qc.setQueryData<PendingReceipt[]>(['private-pending-receipts', pending.userId], (list) =>
+        (list ?? []).filter((r) => r.transactionId !== pending.transactionId),
+      );
     }
     if (useSession.getState().me?.userId !== pending.userId) return;
-    setPendingReceipt(null);
+    setPendingReceipt((current) => (current?.transactionId === pending.transactionId ? null : current));
     if (status === 'GRANTED') setMsg({ kind: 'success', text: '已確認入帳，請查看錢包與背包。' });
     else setMsg({ kind: 'info', text: '這筆訂單已退款。' });
     await Promise.all(
@@ -132,7 +140,10 @@ export default function StoreScreen() {
       setPendingReceipt(receipt);
       try {
         await savePendingReceipt(receiptStorage, receipt);
-        qc.setQueryData(['private-pending-receipt', receipt.userId], receipt);
+        qc.setQueryData<PendingReceipt[]>(['private-pending-receipts', receipt.userId], (list) => [
+          ...(list ?? []).filter((r) => r.transactionId !== receipt.transactionId),
+          receipt,
+        ]);
       } catch {
         // Preserve the UI guard and continue checking the known receipt in this session.
       }
@@ -151,7 +162,7 @@ export default function StoreScreen() {
     activeStoreOperation = true;
     setBusy(pending.productId);
     try {
-      await confirmReceipt(pending, [0]);
+      for (const receipt of pendingList) await confirmReceipt(receipt, [0]);
     } finally {
       activeOperation.current = false;
       activeStoreOperation = false;
