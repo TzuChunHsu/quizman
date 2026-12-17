@@ -152,6 +152,11 @@ jobs:
         run: |
           python3 tools/sbom/sbom.py --summary | tee -a "$GITHUB_STEP_SUMMARY"
           test -s sbom/quizman.cdx.json
+      # ADR 0030: the pinned Apple root must be byte-for-byte the file Apple publishes (Apple lists no fingerprint)
+      - name: Apple Root CA - G3 matches Apple's published certificate (online)
+        run: |
+          set -o pipefail
+          node tools/apple/verify-root-online.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       # Keep findings visible for review while upstream image fixes are pending.
       - name: OSV-Scanner (local PostgreSQL and Directus images, report only)
         continue-on-error: true

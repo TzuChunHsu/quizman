@@ -69,6 +69,12 @@ export const CHECKS = {
       },
     },
     {
+      name: 'Apple verification self-test takes no caller-supplied certificate, root or URL',
+      path: '/internal/iap/apple-selftest?online=false&root=MIIB',
+      sign: 'PUBLISH_SIGNING_SECRET',
+      expect: (s) => (s === 400 ? null : 'expected 400'),
+    },
+    {
       name: '/v1/config reads the database through Hyperdrive',
       path: '/v1/config',
       needsDb: true,

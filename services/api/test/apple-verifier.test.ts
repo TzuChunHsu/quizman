@@ -22,6 +22,7 @@ import {
   createAppleVerifier,
   createAppleVerifierWithRoots,
   loadAppleLibrary,
+  pinnedCertificate,
   resetAppleLibraryForTests,
   type AppleLibrary,
 } from '../src/services/apple/verifier';
@@ -72,7 +73,7 @@ describe('transaction verification (test PKI, offline)', () => {
   it('accepts a genuine transaction and rejects every forged or foreign one', async () => {
     const v = await createAppleVerifierWithRoots([der(pki.rootDer)], sandbox);
     const vectors = transactionVectors(pki);
-    expect(Object.keys(vectors)).toHaveLength(6);
+    expect(Object.keys(vectors)).toHaveLength(8);
     for (const [name, [jws, expected]] of Object.entries(vectors)) {
       expect(`${name} → ${outcome(await v.verifyTransaction(jws))}`).toBe(`${name} → ${expected}`);
     }
@@ -135,13 +136,31 @@ describe('OCSP failures are retryable, never a grant and never a permanent rejec
 
 describe('self-test and library loading', () => {
   it('validates Apple’s real chain offline and refuses it under a foreign root', async () => {
-    expect(await appleSelfTest({ online: false })).toEqual({
+    expect(await appleSelfTest({ online: false, now: new Date('2026-12-17T00:00:00Z') })).toEqual({
       library: 'loaded',
       rootPinned: true,
       realChain: 'OK',
       foreignRoot: 'REJECTED',
       ocsp: 'SKIPPED',
+      ocspCategory: null,
+      leafValidUntil: '2027-10-13T17:47:23.000Z',
+      leafExpired: false,
     });
+  });
+
+  it('the offline check uses a fixed date, so it keeps passing after the leaf expires; the report says it expired', async () => {
+    const r = await appleSelfTest({ online: false, now: new Date('2028-01-01T00:00:00Z') });
+    expect(r).toMatchObject({ realChain: 'OK', foreignRoot: 'REJECTED', leafExpired: true });
+  });
+
+  it('a root whose bytes or fingerprint differ from the pin is refused, never used', async () => {
+    const tampered = Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64');
+    tampered[tampered.length - 5] ^= 1;
+    await expect(pinnedCertificate(tampered.toString('base64'), APPLE_ROOT_CA_G3_SHA256)).rejects.toThrow(/pinned/);
+    await expect(pinnedCertificate(APPLE_ROOT_CA_G3_BASE64, '0'.repeat(64))).rejects.toThrow(/pinned/);
+    await expect(pinnedCertificate(APPLE_ROOT_CA_G3_BASE64, APPLE_ROOT_CA_G3_SHA256)).resolves.toHaveLength(
+      tampered.length,
+    );
   });
 
   it('a failed library load is reported and retried, not cached', async () => {
@@ -153,5 +172,79 @@ describe('self-test and library loading', () => {
     const real = () => import('@apple/app-store-server-library') as Promise<AppleLibrary>;
     await expect(loadAppleLibrary(real)).resolves.toHaveProperty('SignedDataVerifier');
     resetAppleLibraryForTests();
+  });
+
+  it('a library that loads but cannot build a verifier never yields a pass', async () => {
+    resetAppleLibraryForTests();
+    const real = (await import('@apple/app-store-server-library')) as AppleLibrary;
+    const broken = async () =>
+      ({
+        ...real,
+        SignedDataVerifier: class {
+          constructor() {
+            throw new Error('init failed');
+          }
+        },
+      }) as unknown as AppleLibrary;
+    await expect(createAppleVerifierWithRoots([], sandbox, broken)).rejects.toThrow('init failed');
+    resetAppleLibraryForTests();
+    const r = await appleSelfTest({ online: false }, broken);
+    expect(r.realChain).toBe('RETRYABLE:UNEXPECTED_ERROR');
+    expect(r.foreignRoot).toBe('RETRYABLE:UNEXPECTED_ERROR');
+    resetAppleLibraryForTests();
+  });
+});
+
+describe('online self-test outcomes (no network: the OCSP step is replaced)', () => {
+  type Mode = 'ok' | 'network' | 'revoked' | 'hang';
+  const withOnline = (mode: Mode) => async () => {
+    const real = (await import('@apple/app-store-server-library')) as AppleLibrary;
+    class Verifier extends real.SignedDataVerifier {
+      constructor(...args: ConstructorParameters<typeof real.SignedDataVerifier>) {
+        super(...args);
+        const online = args[1];
+        const inner = (this as unknown as { verifyCertificateChain: (...a: unknown[]) => Promise<unknown> })
+          .verifyCertificateChain;
+        (this as unknown as { verifyCertificateChain: unknown }).verifyCertificateChain = async (...a: unknown[]) => {
+          // the offline part (signatures, chain, dates) still runs for real
+          const key = await inner.call(Object.assign(Object.create(this), { enableOnlineChecks: false }), ...a);
+          if (!online || mode === 'ok') return key;
+          if (mode === 'hang') return new Promise(() => {});
+          throw new real.VerificationException(
+            mode === 'network'
+              ? real.VerificationStatus.RETRYABLE_VERIFICATION_FAILURE
+              : real.VerificationStatus.VERIFICATION_FAILURE,
+          );
+        };
+      }
+    }
+    return { ...real, SignedDataVerifier: Verifier } as unknown as AppleLibrary;
+  };
+  const run = async (mode: Mode, now = new Date('2026-12-17T00:00:00Z')) => {
+    resetAppleLibraryForTests();
+    const r = await appleSelfTest({ online: true, deadlineMs: 200, now }, withOnline(mode));
+    resetAppleLibraryForTests();
+    return { ocsp: r.ocsp, ocspCategory: r.ocspCategory, realChain: r.realChain };
+  };
+
+  it('OK, a network failure, a timeout and a refusal are told apart', async () => {
+    expect(await run('ok')).toEqual({ ocsp: 'OK', ocspCategory: null, realChain: 'OK' });
+    expect(await run('network')).toEqual({
+      ocsp: 'RETRYABLE:RETRYABLE_VERIFICATION_FAILURE',
+      ocspCategory: 'NETWORK',
+      realChain: 'OK',
+    });
+    expect(await run('hang')).toEqual({ ocsp: 'RETRYABLE:TIMEOUT', ocspCategory: 'TIMEOUT', realChain: 'OK' });
+    expect(await run('revoked')).toEqual({
+      ocsp: 'REJECTED:VERIFICATION_FAILURE',
+      ocspCategory: 'CHAIN_OR_REVOCATION',
+      realChain: 'OK',
+    });
+  });
+
+  it('after the leaf expires the online check fails as CERTIFICATE_EXPIRED, never skipped', async () => {
+    const r = await run('ok', new Date('2028-01-01T00:00:00Z'));
+    expect(r.ocspCategory).toBe('CERTIFICATE_EXPIRED');
+    expect(r.ocsp).toMatch(/^REJECTED:/);
   });
 });

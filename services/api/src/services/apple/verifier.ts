@@ -75,12 +75,17 @@ const fromBase64 = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (ch) 
 const hex = (buf: ArrayBuffer): string =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
+/** A certificate as DER, only if its SHA-256 fingerprint is the pinned one; anything else throws (never downgrades). */
+export async function pinnedCertificate(base64: string, sha256Hex: string): Promise<Uint8Array> {
+  const der = fromBase64(base64);
+  const digest = hex(await crypto.subtle.digest('SHA-256', der));
+  if (digest !== sha256Hex) throw new Error('Apple Root CA - G3 does not match its pinned fingerprint');
+  return der;
+}
+
 /** Apple Root CA - G3 as DER, after checking it against the pinned fingerprint. */
 export async function appleRootCertificates(): Promise<Uint8Array[]> {
-  const der = fromBase64(APPLE_ROOT_CA_G3_BASE64);
-  const digest = hex(await crypto.subtle.digest('SHA-256', der));
-  if (digest !== APPLE_ROOT_CA_G3_SHA256) throw new Error('Apple Root CA - G3 does not match its pinned fingerprint');
-  return [der];
+  return [await pinnedCertificate(APPLE_ROOT_CA_G3_BASE64, APPLE_ROOT_CA_G3_SHA256)];
 }
 
 /** Production verifier: trusts Apple Root CA - G3 only. */
@@ -133,6 +138,8 @@ function classify(lib: AppleLibrary, e: unknown): { ok: false; kind: 'REJECTED' 
   return { ok: false, kind: 'RETRYABLE', status: 'UNEXPECTED_ERROR' };
 }
 
+export type AppleOnlineCategory = 'NETWORK' | 'TIMEOUT' | 'CERTIFICATE_EXPIRED' | 'CHAIN_OR_REVOCATION';
+
 export interface AppleSelfTestReport {
   library: 'loaded';
   rootPinned: true;
@@ -140,8 +147,18 @@ export interface AppleSelfTestReport {
   realChain: 'OK' | string;
   /** the same leaf against a root that is not Apple's must fail */
   foreignRoot: 'REJECTED' | string;
-  /** online=true only: OCSP for the real chain at the current time */
+  /** online=true only: Apple's OCSP checks for the real chain at the current time */
   ocsp: 'SKIPPED' | 'OK' | string;
+  /**
+   * online=true and not OK: what kind of failure, so an operator knows what to do. NETWORK and TIMEOUT: Apple's OCSP
+   * responder could not be reached (retry later; nothing is wrong with the certificates). CERTIFICATE_EXPIRED: the
+   * self-test leaf is past its end date (replace it, see roots.ts). CHAIN_OR_REVOCATION: Apple answered and the chain
+   * did not pass (revoked or invalid): investigate before trusting the deployed verifier.
+   */
+  ocspCategory: AppleOnlineCategory | null;
+  /** end of validity of the self-test leaf (the online check uses the current time and stops passing after it) */
+  leafValidUntil: string;
+  leafExpired: boolean;
 }
 
 type ChainCheck = (
@@ -151,38 +168,89 @@ type ChainCheck = (
   effectiveDate: Date,
 ) => Promise<unknown>;
 
+/** Longest the online part of the self-test may take before it reports TIMEOUT (the library's own limit is 30 s). */
+export const APPLE_SELFTEST_ONLINE_DEADLINE_MS = 10_000;
+
+class SelfTestTimeout extends Error {}
+
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SelfTestTimeout()), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Deployed self-test (GET /internal/iap/apple-selftest). Proves inside the real Worker that the library loads, the
  * pinned root is intact, Apple's real certificate chain validates and a foreign root is refused; with online=true it
- * also runs Apple's OCSP checks against the network. It calls the library's chain check directly (the method Apple's
- * own tests use), because a real Apple-signed transaction for this app does not exist before App Store Connect setup.
- * CPU time of a call is visible in Workers Logs (observability is on for the main environment).
+ * also runs Apple's OCSP checks against the network, within {@link APPLE_SELFTEST_ONLINE_DEADLINE_MS}. It calls the
+ * library's chain check directly (the method Apple's own tests use), because a real Apple-signed transaction for this
+ * app does not exist before App Store Connect setup. It takes no certificate, root, URL or date from the caller.
+ * Expiry is never skipped: the offline check uses a fixed date inside the leaf's validity, the online check uses the
+ * current time. CPU time of a call is visible in Workers Logs (observability is on for the main environment).
  */
-export async function appleSelfTest(opts: { online: boolean }, importer?: Importer): Promise<AppleSelfTestReport> {
+export async function appleSelfTest(
+  opts: { online: boolean; deadlineMs?: number; now?: Date },
+  importer?: Importer,
+): Promise<AppleSelfTestReport> {
   const lib = await loadAppleLibrary(importer);
   const [rootDer] = await appleRootCertificates();
   const root = new X509Certificate(Buffer.from(rootDer!));
   const intermediate = new X509Certificate(Buffer.from(fromBase64(APPLE_WWDR_G6_BASE64)));
   const leaf = new X509Certificate(Buffer.from(fromBase64(APPLE_RECEIPT_SIGNING_BASE64)));
+  const now = opts.now ?? new Date();
+  const leafValidUntil = new Date(leaf.validTo);
+  const leafExpired = now.getTime() > leafValidUntil.getTime();
   const chainCheck = (online: boolean) => {
     const v = new lib.SignedDataVerifier([Buffer.from(rootDer!)], online, lib.Environment.PRODUCTION, 'selftest', 1);
     return (v as unknown as { verifyCertificateChain: ChainCheck }).verifyCertificateChain.bind(v);
   };
-  const verdict = async (work: () => Promise<unknown>, expectOk: boolean): Promise<string> => {
+  type Verdict = { text: string; kind: 'OK' | 'REJECTED' | 'RETRYABLE' | 'TIMEOUT' };
+  const verdict = async (work: () => Promise<unknown>, expectOk: boolean): Promise<Verdict> => {
     try {
       await work();
-      return expectOk ? 'OK' : 'ACCEPTED';
+      return expectOk ? { text: 'OK', kind: 'OK' } : { text: 'ACCEPTED', kind: 'OK' };
     } catch (e) {
+      if (e instanceof SelfTestTimeout) return { text: 'RETRYABLE:TIMEOUT', kind: 'TIMEOUT' };
       const c = classify(lib, e);
-      return expectOk ? `${c.kind}:${c.status}` : 'REJECTED';
+      if (expectOk) return { text: `${c.kind}:${c.status}`, kind: c.kind };
+      // only a verdict from the library counts as a refusal; any other error means the check did not run
+      return e instanceof lib.VerificationException
+        ? { text: 'REJECTED', kind: 'REJECTED' }
+        : { text: `${c.kind}:${c.status}`, kind: c.kind };
     }
   };
   const fixed = new Date(APPLE_SELFTEST_EFFECTIVE_DATE_MS);
-  const realChain = await verdict(() => chainCheck(false)([root], leaf, intermediate, fixed), true);
+  const realChain = (await verdict(() => chainCheck(false)([root], leaf, intermediate, fixed), true)).text;
   // the WWDR intermediate posing as the only trusted root: the chain must not validate
-  const foreignRoot = await verdict(() => chainCheck(false)([intermediate], leaf, intermediate, fixed), false);
-  const ocsp = opts.online
-    ? await verdict(() => chainCheck(true)([root], leaf, intermediate, new Date()), true)
-    : 'SKIPPED';
-  return { library: 'loaded', rootPinned: true, realChain, foreignRoot, ocsp };
+  const foreignRoot = (await verdict(() => chainCheck(false)([intermediate], leaf, intermediate, fixed), false)).text;
+  let ocsp = 'SKIPPED';
+  let ocspCategory: AppleOnlineCategory | null = null;
+  if (opts.online) {
+    const deadline = opts.deadlineMs ?? APPLE_SELFTEST_ONLINE_DEADLINE_MS;
+    const v = await verdict(
+      () => withDeadline(Promise.resolve(chainCheck(true)([root], leaf, intermediate, now)), deadline),
+      true,
+    );
+    ocsp = v.text;
+    if (v.kind !== 'OK')
+      ocspCategory = leafExpired
+        ? 'CERTIFICATE_EXPIRED'
+        : v.kind === 'TIMEOUT'
+          ? 'TIMEOUT'
+          : v.kind === 'RETRYABLE'
+            ? 'NETWORK'
+            : 'CHAIN_OR_REVOCATION';
+  }
+  return {
+    library: 'loaded',
+    rootPinned: true,
+    realChain,
+    foreignRoot,
+    ocsp,
+    ocspCategory,
+    leafValidUntil: leafValidUntil.toISOString(),
+    leafExpired,
+  };
 }

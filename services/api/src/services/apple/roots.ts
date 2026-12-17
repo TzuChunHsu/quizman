@@ -3,10 +3,12 @@
  * StoreKit 2 signed transactions, App Store Server Notifications V2 and signed AppTransaction payloads.
  *
  * Provenance: the DER below is the copy Apple ships as REAL_APPLE_ROOT_BASE64_ENCODED in the unit tests of
- * @apple/app-store-server-library 3.1.0. Its SHA-256 fingerprint was checked against the value published independently
- * by the app-store-server-api package (APPLE_ROOT_CA_G3_FINGERPRINT) and against
- * https://www.apple.com/certificateauthority/ (Apple Root CA - G3). The fingerprint is checked again at run time before
- * the certificate is used, and test/apple-roots.test.ts fails if either value changes.
+ * @apple/app-store-server-library 3.1.0. Its SHA-256 fingerprint matches the value published independently by the
+ * app-store-server-api package (APPLE_ROOT_CA_G3_FINGERPRINT). Apple's certificate page
+ * (https://www.apple.com/certificateauthority/) publishes the certificate file but no fingerprint, so the online
+ * comparison is a byte-for-byte check of that file: tools/apple/verify-root-online.mjs, run by CI (security job).
+ * The fingerprint is checked again at run time before the certificate is used, and test/apple-verifier.test.ts fails
+ * if either value changes.
  *
  * Valid 2014-04-30 to 2039-04-30. Test certificates never belong here: they live in services/api/test only.
  */

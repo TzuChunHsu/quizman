@@ -35,6 +35,10 @@ const expectedSelfTest = {
   realChain: 'OK',
   foreignRoot: 'REJECTED',
   ocsp: 'SKIPPED',
+  ocspCategory: null,
+  // the self-test leaf (roots.ts); the offline chain check uses a fixed date, so it passes after this too
+  leafValidUntil: '2027-10-13T17:47:23.000Z',
+  leafExpired: Date.now() > Date.parse('2027-10-13T17:47:23.000Z'),
 };
 
 // a throwaway config with the API Worker's compatibility settings (never deployed)

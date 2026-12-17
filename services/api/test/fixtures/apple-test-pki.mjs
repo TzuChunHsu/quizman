@@ -89,13 +89,13 @@ export function makeTestPki(opts = {}) {
     const chain = [der('leaf'), der('int'), der('root')];
     const b64u = (s) => Buffer.from(s).toString('base64url');
     /** a compact JWS shaped like Apple's: ES256 with the x5c chain in the header */
-    const jws = (payload, signer = 'leaf') => {
-      const h = b64u(JSON.stringify({ alg: 'ES256', x5c: chain }));
+    const jws = (payload, signer = 'leaf', x5c = chain) => {
+      const h = b64u(JSON.stringify({ alg: 'ES256', x5c }));
       const p = b64u(JSON.stringify(payload));
       const s = sign('sha256', Buffer.from(`${h}.${p}`), { key: pem(signer), dsaEncoding: 'ieee-p1363' });
       return `${h}.${p}.${s.toString('base64url')}`;
     };
-    return { rootDer: der('root'), foreignRootDer: der('foreign'), jws };
+    return { rootDer: der('root'), foreignRootDer: der('foreign'), chain, jws };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -142,5 +142,13 @@ export function transactionVectors(pki) {
     ],
     signedByWrongKey: [pki.jws(testTransaction(), 'int'), 'REJECTED:VERIFICATION_FAILURE'],
     notAJws: ['not-a-jws', 'REJECTED:VERIFICATION_FAILURE'],
+    // the chain in the header without its root: Apple's chains always carry three certificates. Library 3.1.0
+    // raises INVALID_CHAIN_LENGTH inside a block that reports it as INVALID_CERTIFICATE; either way it is refused
+    chainWithoutRoot: [pki.jws(testTransaction(), 'leaf', pki.chain.slice(0, 2)), 'REJECTED:INVALID_CERTIFICATE'],
+    // leaf and intermediate in the wrong order: the intermediate does not issue the leaf position
+    chainOutOfOrder: [
+      pki.jws(testTransaction(), 'leaf', [pki.chain[1], pki.chain[0], pki.chain[2]]),
+      'REJECTED:VERIFICATION_FAILURE',
+    ],
   };
 }
