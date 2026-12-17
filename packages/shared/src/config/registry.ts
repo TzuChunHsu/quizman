@@ -303,6 +303,17 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     consumers: ['services/api/src/services/experience.ts', 'apps/mobile/src/lib/experience.ts'],
     tests: ['services/api/test/v7.db.test.ts', 'apps/mobile/src/lib/experience.test.ts'],
   },
+  {
+    group: 'cosmetics',
+    directusCollection: 'ka_config#cosmetics',
+    label: '外觀素材（CDN 位址、預先載入、檔案大小目標）',
+    effect: 'IMMEDIATE',
+    approvers: ['Owner'],
+    // cdnBaseUrl decides where every client loads art from (ADR 0029)
+    highRisk: true,
+    consumers: ['services/api/src/services/cosmetic-art.ts'],
+    tests: ['packages/shared/src/cosmetics/registry.test.ts', 'services/api/test/cosmetic-assets.db.test.ts'],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

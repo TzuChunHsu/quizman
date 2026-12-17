@@ -93,6 +93,13 @@ id = "9cb136d1b2724f50a401c857417c0a97"
 binding = "MEDIA_BUCKET"
 bucket_name = "quizman-media-staging"
 
+# Public cosmetic art (ADR 0029, docs/COSMETIC_ASSETS.md). Uncomment only after the Owner has created the bucket,
+# connected quizman-cdn.codegi.org to it and added the Cache Rule. Without this binding cosmetic uploads answer
+# MEDIA_UNAVAILABLE and payloads carry no art.
+# [[env.main.r2_buckets]]
+# binding = "COSMETIC_BUCKET"
+# bucket_name = "quizman-cosmetics"
+
 [[env.main.services]]
 binding = "REALTIME"
 service = "quizman-realtime"
@@ -126,6 +133,11 @@ id = "REPLACE_TEST_HYPERDRIVE_ID"
 [[env.test.r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "quizman-media-test"
+
+# Test bucket for cosmetic art (ADR 0029); uncomment after the Owner creates it.
+# [[env.test.r2_buckets]]
+# binding = "COSMETIC_BUCKET"
+# bucket_name = "quizman-cosmetics-test"
 
 [[env.test.services]]
 binding = "REALTIME"

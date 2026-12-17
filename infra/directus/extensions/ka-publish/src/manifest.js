@@ -279,7 +279,7 @@ export function buildManifest(cms, release) {
 }
 
 // Must include every registry group with highRisk: true (checked by `pnpm config:coverage`). 'shop' is stricter by choice.
-export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop', 'flags'];
+export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop', 'flags', 'cosmetics'];
 
 /** Approvals: distinct users, never the creator; high-risk config changes need two. */
 export function approvalProblem(release, cfgGroupsChanged, minApprovals) {

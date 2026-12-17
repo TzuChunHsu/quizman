@@ -81,6 +81,7 @@ const CFG_GROUPS = [
   'ops',
   'survival',
   'experience',
+  'cosmetics',
 ];
 
 async function signedFetch(env, method, path, body, signal) {

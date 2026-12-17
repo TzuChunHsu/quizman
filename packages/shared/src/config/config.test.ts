@@ -213,3 +213,54 @@ describe('crypto', () => {
     expect(await verifyToken('other', t, 999)).toBeNull();
   });
 });
+
+describe('cosmetics config (ASSET-02)', () => {
+  const withCosmetics = (patch: Record<string, unknown>) => ({
+    ...DEFAULT_CONFIG,
+    cosmetics: { ...DEFAULT_CONFIG.cosmetics, ...patch },
+  });
+
+  it('defaults to the flag off, the cosmetic CDN and the registry budgets', () => {
+    expect(DEFAULT_CONFIG.flags.cosmeticAssets).toBe(false);
+    expect(DEFAULT_CONFIG.cosmetics.cdnBaseUrl).toBe('https://quizman-cdn.codegi.org');
+    expect(DEFAULT_CONFIG.cosmetics.budgets.avatar?.icon).toEqual({ targetBytes: 8_000, warnBytes: 12_000 });
+    expect(publicConfig(DEFAULT_CONFIG, 'v').cosmetics.prefetchNextPage).toBe(false);
+  });
+
+  it('rejects target above warning, warning above the hard limit, unknown types and variants', () => {
+    expect(() =>
+      validateConfig(withCosmetics({ budgets: { avatar: { icon: { targetBytes: 13_000, warnBytes: 12_000 } } } })),
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      validateConfig(withCosmetics({ budgets: { avatar: { icon: { targetBytes: 8_000, warnBytes: 30_001 } } } })),
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      validateConfig(withCosmetics({ budgets: { dragon: { icon: { targetBytes: 1, warnBytes: 2 } } } })),
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      validateConfig(withCosmetics({ budgets: { avatar: { huge: { targetBytes: 1, warnBytes: 2 } } } })),
+    ).toThrow(ConfigValidationError);
+  });
+
+  it('keeps registry defaults for entries the override leaves out', () => {
+    const c = resolveConfig({
+      cosmetics: { budgets: { avatar: { icon: { targetBytes: 9_000, warnBytes: 11_000 } } } },
+    });
+    expect(c.cosmetics.budgets.avatar?.icon).toEqual({ targetBytes: 9_000, warnBytes: 11_000 });
+    expect(c.cosmetics.budgets.avatar?.full).toEqual(DEFAULT_CONFIG.cosmetics.budgets.avatar?.full);
+  });
+
+  it('accepts only the allowlisted https CDN', () => {
+    for (const bad of ['http://quizman-cdn.codegi.org', 'https://evil.example', 'https://quizman-cdn.codegi.org/x'])
+      expect(() => validateConfig(withCosmetics({ cdnBaseUrl: bad })), bad).toThrow(ConfigValidationError);
+  });
+
+  it('a release stored before the cosmetics group reads it with the flag off', () => {
+    const stored: Record<string, unknown> = structuredClone(DEFAULT_CONFIG);
+    delete stored.cosmetics;
+    delete (stored.flags as Record<string, unknown>).cosmeticAssets;
+    const c = validateStoredConfig(stored);
+    expect(c.flags.cosmeticAssets).toBe(false);
+    expect(c.cosmetics).toEqual(DEFAULT_CONFIG.cosmetics);
+  });
+});
