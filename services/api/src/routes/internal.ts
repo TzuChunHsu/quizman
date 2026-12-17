@@ -371,8 +371,17 @@ export function internalRoutes() {
   // Directus sends the cropped WebP it made; the API checks it and stores it under its hash. Nothing is published.
   r.post('/media', async (c) => {
     const d = c.get('deps');
-    const input = await body(c, z.strictObject({ editedBy: uuid, dataBase64: z.string().min(1) }));
-    return ok(c, await storeMedia(d.sql, d.mediaStore, input));
+    const input = await body(
+      c,
+      z.strictObject({
+        editedBy: uuid,
+        dataBase64: z.string().min(1),
+        purpose: z.enum(['question', 'cosmetic']).optional(),
+        type: z.string().max(32).optional(),
+        variant: z.string().max(64).optional(),
+      }),
+    );
+    return ok(c, await storeMedia(d.sql, { media: d.mediaStore, cosmetic: d.cosmeticStore ?? null }, input));
   });
 
   // ------------------------------------------------------------ config check on save (CMS, KI-CMS-01)
