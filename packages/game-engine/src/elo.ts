@@ -113,6 +113,8 @@ export const DEFAULT_MATCHMAKING_RULES: MatchmakingRules = {
   maxRttMs: 0,
 };
 
+export const RANKED_RTT_SAMPLES = 3;
+
 /** Median of server-measured round trips, or null before the first sample. */
 export function medianRtt(samples: readonly number[] | undefined): number | null {
   if (!samples?.length) return null;
@@ -122,12 +124,14 @@ export function medianRtt(samples: readonly number[] | undefined): number | null
 }
 
 /**
- * 'ok' when the limit is off or the measured median is within it; 'unmeasured' before the first sample (wait, do not
- * pair yet); 'slow' when the median is over the limit.
+ * 'ok' when the limit is off or the measured median is within it; 'unmeasured' until the sample window is
+ * complete (wait, do not pair yet); 'slow' when the median is over the limit.
  */
 export function networkVerdict(rules: MatchmakingRules, samples: readonly number[] | undefined) {
   if (!rules.maxRttMs) return 'ok' as const;
-  const m = medianRtt(samples);
+  const window = samples?.slice(-RANKED_RTT_SAMPLES);
+  if (window?.length !== RANKED_RTT_SAMPLES) return 'unmeasured' as const;
+  const m = medianRtt(window);
   if (m === null) return 'unmeasured' as const;
   return m <= rules.maxRttMs ? ('ok' as const) : ('slow' as const);
 }

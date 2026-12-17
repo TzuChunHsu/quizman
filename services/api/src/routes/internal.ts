@@ -1,3 +1,4 @@
+import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
 /**
  * Service-to-service routes (plan §06, §09 internal). Every call carries an HMAC signature over
  * timestamp + method + path(+query) + sha256(body) with a 5-minute replay window.
@@ -5,7 +6,8 @@
  *  - Realtime DOs and jobs sign with SERVICE_SIGNING_SECRET: match plans, settlements, reservations, room status.
  * The CMS never receives game DB credentials; this is its only write path.
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import type { AnySql } from '@ka/db';
 import {
   AdminActionReqZ,
   AdminApproveReqZ,
@@ -13,6 +15,8 @@ import {
   ApiError,
   ConfigValidationError,
   MailDraftZ,
+  RedeemCodeBatchReqZ,
+  RedeemDraftZ,
   resolveConfig,
   SettlementReqZ,
   uuid,
@@ -24,11 +28,18 @@ import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
-import { pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
-import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../services/cs-candidates';
-import { liveOpsAvailable } from '../services/schema-caps';
+import { currentCategoryBank, pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
+import {
+  exportReviewedCandidatesPg,
+  ingestCandidateBatchPg,
+  listCandidatesForReviewPg,
+  reviewCandidatePg,
+} from '../services/cs-candidates';
+import { activityAvailable, liveOpsAvailable } from '../services/schema-caps';
+import { activitySeries } from '../services/activity';
 import { loadActiveConfig } from '../services/config-provider';
 import {
+  AnalyticsDayZ,
   checkFilter,
   MAX_REPORT_DAYS,
   questionMetrics,
@@ -41,6 +52,7 @@ import {
   type AnalyticsFilter,
 } from '../services/analytics';
 import { campaignStats, upsertDraft } from '../services/mail';
+import * as redemption from '../services/redemption';
 import { publicTopics } from '../services/topics';
 import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
@@ -56,6 +68,7 @@ const CMS_PREFIXES = [
   '/internal/admin',
   '/internal/ops',
   '/internal/mail',
+  '/internal/redeem',
   '/internal/media',
   '/internal/analytics',
   '/internal/question-drafts',
@@ -76,10 +89,9 @@ const LockChangeZ = z.strictObject({
   sessionId: SessionIdZ.optional(),
 });
 
-const DayZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const AnalyticsQueryZ = z.object({
-  from: DayZ,
-  to: DayZ,
+  from: AnalyticsDayZ,
+  to: AnalyticsDayZ,
   topicId: uuid.optional(),
   answerMode: AnswerModeZ.optional(),
   difficulty: z.enum(['EASY', 'NORMAL', 'HARD']).optional(),
@@ -90,6 +102,14 @@ const AnalyticsQueryZ = z.object({
   includeSynthetic: z.enum(['true', 'false']).optional(),
   format: z.enum(['json', 'csv']).default('json'),
 });
+
+/** The signed CMS bridge supplies the staff ID linked to its authenticated reviewer, never a browser-supplied ID. */
+async function requireSurvivalReviewer(sql: AnySql, staffId: string): Promise<'OWNER'> {
+  const [staff] = await sql<{ role: 'OWNER' }[]>`
+    SELECT role FROM ops.staff WHERE user_id = ${staffId}::uuid AND active AND role = 'OWNER'`;
+  if (!staff) throw new ApiError('FORBIDDEN', 'active owner required');
+  return staff.role;
+}
 
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
@@ -278,6 +298,13 @@ export function internalRoutes() {
       WHERE status='ACTIVE' AND starts_at<=${now} AND ends_at>${now}`;
     return ok(c, { generatedAt: now.toISOString(), rows });
   });
+  // Active players per Taipei day (migration 0051). Aggregates only: no player id crosses the HMAC boundary.
+  r.get('/analytics/activity', async (c) => {
+    const d = c.get('deps');
+    if (!(await activityAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'activity unavailable');
+    const days = Math.min(Math.max(Number(c.req.query('days') ?? 90) || 90, 1), 400);
+    return ok(c, { generatedAt: new Date(d.now()).toISOString(), rows: await activitySeries(d.sql, days) });
+  });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {
     const d = c.get('deps');
@@ -305,12 +332,12 @@ export function internalRoutes() {
     return ok(c, { generatedAt: new Date(d.now()).toISOString(), releaseId: active.releaseId, topics, windows, trend });
   });
   r.get('/analytics/reconcile', async (c) => {
-    const q = query(c, z.object({ from: DayZ, to: DayZ }));
+    const q = query(c, z.object({ from: AnalyticsDayZ, to: AnalyticsDayZ }));
     return ok(c, await reconcile(c.get('deps').sql, q.from, q.to, false));
   });
   r.post('/analytics/backfill', async (c) => {
     const d = c.get('deps');
-    const b = await body(c, z.strictObject({ requestedBy: uuid, fromDay: DayZ }));
+    const b = await body(c, z.strictObject({ requestedBy: uuid, fromDay: AnalyticsDayZ }));
     const [staff] = await d.sql<{ role: string }[]>`
       SELECT role FROM ops.staff WHERE user_id = ${b.requestedBy}::uuid AND active AND role IN ('OPS', 'OWNER')`;
     if (!staff) throw new ApiError('FORBIDDEN', 'only active ops or owner staff can start a backfill');
@@ -363,7 +390,38 @@ export function internalRoutes() {
     const d = c.get('deps');
     const id = uuid.safeParse(c.req.param('campaignId'));
     if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
-    return ok(c, await campaignStats(d.sql, id.data));
+    return ok(c, await campaignStats(d.sql, id.data, d.now()));
+  });
+
+  // ------------------------------------------------------------ custom redemption campaigns (CMS)
+  // Drafts and code batches only: activate, pause, resume and cancel are admin actions with approvals.
+  // Raw codes appear in exactly one place: the response to a batch request, for the requesting staff member.
+  const redeemId = (c: Context<AppEnv>) => {
+    const id = uuid.safeParse(c.req.param('campaignId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
+    return id.data;
+  };
+  r.post('/redeem/drafts', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await redemption.upsertDraft(d.sql, await body(c, RedeemDraftZ), d.redemptionKeys));
+  });
+  r.post('/redeem/campaigns/:campaignId/codes', async (c) => {
+    const d = c.get('deps');
+    const input = await body(c, RedeemCodeBatchReqZ);
+    const out = await redemption.generateCodes(d.sql, redeemId(c), input.count, input.requestedBy, d.redemptionKeys);
+    c.header('Cache-Control', 'no-store');
+    return ok(c, out);
+  });
+  r.post('/redeem/campaigns/:campaignId/batches/:batchId/disable', async (c) => {
+    const d = c.get('deps');
+    const batch = uuid.safeParse(c.req.param('batchId'));
+    if (!batch.success) throw new ApiError('VALIDATION_FAILED', 'invalid batch id');
+    const input = await body(c, z.strictObject({ requestedBy: uuid }));
+    return ok(c, await redemption.disableBatch(d.sql, redeemId(c), batch.data, input.requestedBy, d.now()));
+  });
+  r.get('/redeem/campaigns/:campaignId', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await redemption.campaignStats(d.sql, redeemId(c), d.now()));
   });
 
   // ------------------------------------------------------------ ops projection (CMS reads, minimal PII)
@@ -465,7 +523,15 @@ export function internalRoutes() {
       }),
     );
     const cfg = await releaseConfig(d.sql, req.releaseId);
-    return ok(c, pinCategoryBank(cfg, req, d.rng));
+    return ok(
+      c,
+      pinCategoryBank(
+        cfg,
+        req,
+        d.rng,
+        cfg.flags.categorySurvival ? await d.categoryBanks?.current(req.categoryId) : undefined,
+      ),
+    );
   });
 
   r.post('/settlements', async (c) => {
@@ -574,12 +640,19 @@ export function internalRoutes() {
     return ok(c, { status: req.status });
   });
 
+  r.post('/survival/history', async (c) => {
+    const d = c.get('deps');
+    const result = await body(c, SurvivalHistoryResultZ);
+    return ok(c, await storeSurvivalHistory(d.sql, result, d.now()));
+  });
+
   // Category Survival V2 durable candidate outbox ingestion (A7/A8, signed by realtime DO)
   r.post('/survival/candidates', async (c) => {
     const d = c.get('deps');
     const req = await body(
       c,
       z.strictObject({
+        releaseId: z.string().min(1).max(64).optional(),
         matchId: z.string().min(1).max(128),
         groupHash: z.string().min(1).max(128),
         participantCount: z.number().int().min(1).max(64),
@@ -599,39 +672,115 @@ export function internalRoutes() {
           .max(100),
       }),
     );
-    const active = await loadActiveConfig(d.sql, d.now());
-    const result = await ingestCandidateBatchPg(d.sql, active.config, req, resolvePublishedCategoryBank);
+    // Newly deployed rooms send their immutable release. Old outboxes retain the active-config fallback.
+    const cfg = req.releaseId
+      ? await releaseConfig(d.sql, req.releaseId)
+      : (await loadActiveConfig(d.sql, d.now(), { fresh: true })).config;
+    if (!cfg.flags.csCommunityCollection)
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'community answer collection is not enabled for this release');
+    // Resolve the immutable, approved bank once per coordinate before acknowledging any items.
+    const banks = new Map<string, NonNullable<ReturnType<typeof resolvePublishedCategoryBank>>>();
+    for (const item of req.items) {
+      if (item.categoryId === 'custom') continue;
+      const key = `${item.categoryId}:${item.bankVersion}`;
+      if (banks.has(key)) continue;
+      const bank = d.categoryBanks
+        ? await d.categoryBanks.exact(item.categoryId, item.bankVersion)
+        : resolvePublishedCategoryBank(item.categoryId, item.bankVersion);
+      if (!bank) throw new ApiError('TEMPORARY_UNAVAILABLE', 'the pinned category bank version is not available');
+      banks.set(key, bank);
+    }
+    const result = await ingestCandidateBatchPg(
+      d.sql,
+      cfg,
+      req,
+      (id, version) => banks.get(`${id}:${version}`) ?? null,
+    );
     return ok(c, result);
   });
 
   // Directus CMS moderation endpoints for community candidate answers (A9, signed by PUBLISH_SIGNING_SECRET)
-  r.get('/admin/survival/candidates', async (c) => {
+  r.post('/admin/survival/candidates/list', async (c) => {
     const d = c.get('deps');
-    const q = query(
+    const q = await body(
       c,
-      z.object({
+      z.strictObject({
+        staffId: uuid,
         status: z.enum(['PENDING', 'NEEDS_REVIEW', 'APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']).optional(),
         categoryId: z.string().min(1).max(64).optional(),
-        limit: z.coerce.number().int().min(1).max(200).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
       }),
     );
-    return ok(c, { candidates: await listCandidatesForReviewPg(d.sql, q) });
+    const { staffId, ...filters } = q;
+    await requireSurvivalReviewer(d.sql, staffId);
+    return ok(c, {
+      candidates: await listCandidatesForReviewPg(d.sql, filters),
+    });
+  });
+
+  // Read-only hand-off for the next private bank version: what the Owner approved and whether new rooms have it yet.
+  r.post('/admin/survival/candidates/export', async (c) => {
+    const d = c.get('deps');
+    const q = await body(
+      c,
+      z.strictObject({
+        staffId: uuid,
+        categoryId: z.string().min(1).max(64).optional(),
+        limit: z.number().int().min(1).max(1000).optional(),
+      }),
+    );
+    const { staffId, ...filters } = q;
+    const role = await requireSurvivalReviewer(d.sql, staffId);
+    const result = await exportReviewedCandidatesPg(d.sql, (id) => currentCategoryBank(d.categoryBanks, id), filters);
+    const detail = {
+      categoryId: filters.categoryId ?? null,
+      count: result.candidates.length,
+      pending: result.candidates.filter((x) => x.state === 'PENDING_NEXT_VERSION').length,
+    };
+    await d.sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+      VALUES (${staffId}, ${role}, 'survival.candidate_export', ${filters.categoryId ?? 'all'}, ${d.sql.json(detail)}, ${c.get('requestId')})`;
+    return ok(c, result);
   });
 
   r.post('/admin/survival/candidates/:candidateId/review', async (c) => {
     const d = c.get('deps');
-    const candidateId = uuid.parse(c.req.param('candidateId'));
+    const id = uuid.safeParse(c.req.param('candidateId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid candidate ID');
+    const candidateId = id.data;
     const req = await body(
       c,
       z.strictObject({
         status: z.enum(['APPROVED', 'REJECTED', 'MERGED', 'ARCHIVED']),
-        reviewedBy: z.string().min(1).max(64),
+        staffId: uuid,
+        expectedRevision: z.string().regex(/^(?:PENDING|NEEDS_REVIEW|APPROVED|REJECTED|MERGED|ARCHIVED):[0-9]{1,20}$/),
         reviewReason: z.string().max(500).optional(),
         canonicalAnswerId: z.string().min(1).max(128).optional(),
         sourceReference: z.string().max(500).optional(),
       }),
     );
-    return ok(c, { candidate: await reviewCandidatePg(d.sql, { candidateId, ...req }) });
+    const { staffId, expectedRevision, ...decision } = req;
+    const candidate = await d.sql.begin(async (tx) => {
+      const role = await requireSurvivalReviewer(tx, staffId);
+      const [before] = await tx<{ status: string; revision: string }[]>`
+        SELECT status, status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
+        FROM game.cs_candidate_answers WHERE candidate_id = ${candidateId}::uuid FOR UPDATE`;
+      if (!before) throw new ApiError('NOT_FOUND', 'candidate not found');
+      if (before.revision !== expectedRevision) throw new ApiError('CONFLICT', 'candidate changed');
+      const result = await reviewCandidatePg(tx, {
+        candidateId,
+        ...decision,
+        reviewedBy: staffId,
+      });
+      const detail = {
+        from: before.status,
+        to: result.status,
+        canonicalAnswerId: result.canonicalAnswerId,
+      };
+      await tx`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+        VALUES (${staffId}, ${role}, 'survival.candidate_review', ${candidateId}, ${tx.json(detail)}, ${c.get('requestId')})`;
+      return result;
+    });
+    return ok(c, { candidate });
   });
 
   return r;

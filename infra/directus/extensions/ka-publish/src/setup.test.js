@@ -212,3 +212,21 @@ test('serviceRunner creates a seed row through ItemsService', async () => {
   await run({ op: 'createItem', collection: 'ka_shop_items', body: { id: 'x' } });
   assert.deepEqual(made, [['ka_shop_items', 'x']]);
 });
+
+test('repairs hosted Live Ops and shop-manifest drift without touching existing schema', () => {
+  const cur = fullyApplied();
+  cur.collections = cur.collections.filter((name) => name !== 'ana_liveops');
+  delete cur.fields.ana_liveops;
+  cur.fields.ka_shop_items = cur.fields.ka_shop_items.filter((field) => field.field !== 'theme_manifest');
+  const ops = planSetup({ collections, dashboards }, cur);
+  assert.deepEqual(
+    ops.map(({ op, collection }) => [op, collection]),
+    [
+      ['createField', 'ka_shop_items'],
+      ['createCollection', 'ana_liveops'],
+    ],
+  );
+  assert.equal(ops[0].body.field, 'theme_manifest');
+  assert.equal(ops[0].body.type, 'json');
+  assert.equal(ops[1].body.collection, 'ana_liveops');
+});

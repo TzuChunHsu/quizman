@@ -197,3 +197,17 @@ function randomCode() {
   for (let i = 0; i < 5; i++) s += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
   return s;
 }
+
+it('reports an expired candidate receipt backlog without deleting deduplication evidence', async () => {
+  const now = Date.now();
+  const match = randomUUID();
+  await h.admin`INSERT INTO game.cs_candidate_receipts
+    (receipt_key, category_id, normalized_answer, match_id, group_hash, expires_at)
+    VALUES (${randomUUID()}, 'fruit', 'pear', ${match}, 'group', ${new Date(now - DAY)}),
+           (${randomUUID()}, 'fruit', 'plum', ${match}, 'group', ${new Date(now + DAY)})`;
+  const result = await pruneLifecycle(h.api, now);
+  expect(result).toMatchObject({
+    candidateReceipts: { expiredSampleCount: 1, backlogIsLowerBound: false, oldestExpiredAgeMs: DAY },
+  });
+  expect(await h.admin`SELECT receipt_key FROM game.cs_candidate_receipts WHERE match_id = ${match}`).toHaveLength(2);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXTENSION_FILES } from '../src/extension-files.generated';
-import { EXTENSION_PREFIX, syncExtension } from '../src/extension-sync';
+import { EXTENSION_PREFIX, MANAGED_PREFIXES, REVIEW_MODULE_PREFIX, syncExtension } from '../src/extension-sync';
 
 /** Enough of an R2 bucket for the sync: list with metadata, put, delete. */
 function fakeBucket() {
@@ -42,7 +42,7 @@ function fakeBucket() {
 describe('ka-publish hook files in R2', () => {
   it('embeds the hook, its package.json and every schema file the hook reads, and no tests', () => {
     const keys = Object.keys(EXTENSION_FILES);
-    expect(keys.every((k) => k.startsWith(EXTENSION_PREFIX))).toBe(true);
+    expect(keys.every((k) => MANAGED_PREFIXES.some((p) => k.startsWith(p)))).toBe(true);
     for (const k of ['package.json', 'src/index.js', 'src/setup.js', 'src/access.js', 'schema/collections.json'])
       expect(keys).toContain(`${EXTENSION_PREFIX}${k}`);
     expect(keys.some((k) => k.startsWith(`${EXTENSION_PREFIX}schema/access/0001_`))).toBe(true);
@@ -72,6 +72,27 @@ describe('ka-publish hook files in R2', () => {
     expect(r.written).toEqual([`${EXTENSION_PREFIX}src/index.js`]);
     expect(r.removed).toEqual([`${EXTENSION_PREFIX}src/old.js`]);
     expect(objects.has('3f1c0d9e-upload.png')).toBe(true);
+  });
+
+  it('ships the candidate review module with its package.json and runtime sources only', () => {
+    const keys = Object.keys(EXTENSION_FILES).filter((k) => k.startsWith(REVIEW_MODULE_PREFIX));
+    expect(keys.sort()).toEqual([
+      `${REVIEW_MODULE_PREFIX}package.json`,
+      `${REVIEW_MODULE_PREFIX}src/index.js`,
+      `${REVIEW_MODULE_PREFIX}src/review-client.js`,
+    ]);
+    const pkg = JSON.parse(EXTENSION_FILES[`${REVIEW_MODULE_PREFIX}package.json`]!);
+    expect(pkg['directus:extension']).toMatchObject({ type: 'module', path: 'src/index.js' });
+  });
+
+  it('removes stale files in either managed folder and nothing else', async () => {
+    const { bucket, objects } = fakeBucket();
+    await syncExtension(bucket, EXTENSION_FILES);
+    objects.set(`${REVIEW_MODULE_PREFIX}src/old.js`, { body: 'x' });
+    objects.set('extensions/someone-else/index.js', { body: 'y' });
+    const r = await syncExtension(bucket, EXTENSION_FILES);
+    expect(r.removed).toEqual([`${REVIEW_MODULE_PREFIX}src/old.js`]);
+    expect(objects.has('extensions/someone-else/index.js')).toBe(true);
   });
 
   it('refuses a file outside the hook folder', async () => {

@@ -70,7 +70,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 | T02B-04 | Partial      | Idempotency store tested; header only on value-changing routes (KI-REV-04, ADR 0014)                                               |
 | T02B-05 | Done (local) | Settlement contract, Taipei day keys, audit/outbox; `economy.db` concurrent exchanges either side of midnight give one cap per day |
 | T02B-06 | Partial      | Projection outbox + CMS pull with cursor and tombstones; ban via approved admin action                                             |
-| T02B-07 | Not started  | P1 by design (no route)                                                                                                            |
+| T02B-07 | Not started  | Isolated implementation approved (ADR 0027); store activation remains gated                                                        |
 | T02B-08 | Partial      | Free vs reserve credits, refund debt, daily reservations, day keys done; "source lots" for coins/gems not separated by paid/free   |
 
 ## T03 — Single player
@@ -264,3 +264,7 @@ Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 ## Database optimization V4
 
 The Owner authorized DBOPT-01 through DBOPT-22 on 2026-12-13. The [V4 ledger](DATABASE_OPTIMIZATION_V4.md) records evidence, activation limits, and pending acceptance by task. DBOPT-10 extends [Issue #15](https://github.com/TzuChunHsu/quizman/issues/15).
+
+## V6 — Database architecture
+
+The Owner's V6 brief authorizes DB-01–DB-12 as a redesign workstream, not automatic hosted migrations or changes to economic or moderation semantics. Follow [the V6 evidence and rollout tracker](DATABASE_ARCHITECTURE_V6.md). The first increment covers DB-03 opening evidence, DB-12 exposure deletion, and DB-04/05 read-only backlog observability. Separate prototype data is not a production migration.

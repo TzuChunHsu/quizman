@@ -1,8 +1,10 @@
--- CMS database retention report (DBL-08). READ-ONLY: every statement is a SELECT; nothing is deleted or changed.
+-- CMS database retention report (DBL-08). Inspect the same read-only snapshot throughout; no data is changed.
 -- Run in the Supabase SQL editor of the CMS database (or psql) before and after the Directus retention settings are
 -- turned on, and paste the output into the CMS task. Directus system tables are never cleaned by hand: Directus's
 -- own retention job (RETENTION_ENABLED, ACTIVITY_RETENTION, REVISIONS_RETENTION, FLOW_LOGS_RETENTION) does it.
-BEGIN TRANSACTION READ ONLY;
+-- https://directus.com/docs/configuration/logging#log-retention
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL statement_timeout = '30s';
 
 -- 1. Size and age of the tables that grow
 SELECT 'directus_activity' AS table_name, count(*) AS rows, min("timestamp") AS oldest,
@@ -33,11 +35,17 @@ ORDER BY 1;
 -- 2. Expired sessions still stored (Directus removes them on its own; a large number means it does not)
 SELECT count(*) AS expired_sessions FROM directus_sessions WHERE expires < now();
 
--- 3. Activity and revisions older than the proposed limits (what Directus's retention job would remove)
+-- 3. Age buckets for the repository's 90d/30d/30d policy, not evidence the deployed job is enabled.
+-- Directus stores flow logs as activity action 'run'. Durations are elapsed hours, independent of DST.
+-- Revision and activity buckets can overlap because revisions are linked to activity rows; do not sum them.
 SELECT
-  (SELECT count(*) FROM directus_activity WHERE "timestamp" < now() - interval '90 days') AS activity_over_90d,
+  count(*) FILTER (WHERE action <> 'run'
+    AND "timestamp" < now() - interval '2160 hours') AS activity_over_90d,
+  count(*) FILTER (WHERE action = 'run') AS flow_logs_over_30d,
   (SELECT count(*) FROM directus_revisions r JOIN directus_activity a ON a.id = r.activity
-    WHERE a."timestamp" < now() - interval '30 days') AS revisions_over_30d;
+    WHERE a."timestamp" < now() - interval '720 hours') AS revisions_over_30d
+FROM directus_activity
+WHERE "timestamp" < now() - interval '720 hours';
 
 -- 4. Projection tables (rebuildable from the game database with a full re-sync)
 SELECT 'ops_players' AS table_name, count(*) AS rows, count(*) FILTER (WHERE tombstoned) AS tombstoned,
@@ -46,15 +54,15 @@ UNION ALL SELECT 'ops_matches', count(*), count(*) FILTER (WHERE tombstoned), ma
 UNION ALL SELECT 'ops_purchases', count(*), count(*) FILTER (WHERE tombstoned), max("cursor") FROM ops_purchases
 UNION ALL SELECT 'ops_reports', count(*), count(*) FILTER (WHERE tombstoned), max("cursor") FROM ops_reports;
 
--- 5. Files that no item references (candidates for an Owner-approved cleanup; nothing is removed here).
--- A file is kept if a media item uses it as its source or thumbnail, or a report uses it as one of its CSVs.
-SELECT f.id, f.filename_disk, f.type, f.filesize, f.uploaded_on
+-- 5. Screening count only. This is not an orphan count or a deletion list.
+-- ka_media.thumb points to another ka_media row; its source, not its ID, points to directus_files.
+-- The listed relationships do not prove absence of references in JSON, content, custom collections,
+-- URLs, or storage objects. A separate inventory and approved recovery plan are required before cleanup.
+SELECT count(*) AS files_without_listed_references
 FROM directus_files f
-WHERE NOT EXISTS (SELECT 1 FROM ka_media m WHERE m.source = f.id OR m.thumb = f.id)
+WHERE NOT EXISTS (SELECT 1 FROM ka_media m WHERE m.source = f.id)
   AND NOT EXISTS (SELECT 1 FROM ana_reports r WHERE f.id IN (r.topics_csv, r.trend_csv, r.questions_csv))
   AND NOT EXISTS (SELECT 1 FROM directus_users u WHERE u.avatar = f.id)
-  AND NOT EXISTS (SELECT 1 FROM directus_settings s WHERE f.id IN (s.project_logo, s.public_foreground, s.public_background, s.public_favicon))
-ORDER BY f.uploaded_on
-LIMIT 500;
+  AND NOT EXISTS (SELECT 1 FROM directus_settings s WHERE f.id IN (s.project_logo, s.public_foreground, s.public_background, s.public_favicon));
 
 ROLLBACK;

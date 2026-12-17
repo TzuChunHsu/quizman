@@ -12,8 +12,8 @@ An accepted answer enters the Durable Object persistent candidate outbox (`candi
 
 ## Persistence & Idempotency (A07, F04)
 
-- `services/realtime/src/room-do.ts` buffers eligible items in a bounded persistent outbox and emits `CS_CANDIDATES_FLUSH` at match end (zero per-turn PostgreSQL writes).
-- `services/api/src/services/cs-candidates.ts` (`ingestCandidateBatch`) checks `game.cs_candidate_receipts` (`receipt_key` PK, 30-day retention) before upserting `game.cs_candidate_answers` (`UNIQUE(category_id, normalized_answer)`). Retries and duplicate deliveries produce **0** duplicate count increments.
+- `services/realtime/src/room-do.ts` buffers eligible items in a bounded persistent outbox and emits `CS_CANDIDATES_FLUSH` at match end (zero per-turn PostgreSQL writes). It schedules retries until the room-terminal + 24-hour privacy deadline, including when unrelated room effects still need to retry.
+- `services/api/src/services/cs-candidates.ts` (`ingestCandidateBatch`) checks `game.cs_candidate_receipts` (`receipt_key` PK) before upserting `game.cs_candidate_answers` (`UNIQUE(category_id, normalized_answer)`). Retries and duplicate deliveries produce **0** duplicate count increments. The PostgreSQL `expires_at` default is 30-day metadata, not an active cleanup policy. Receipts still carry replay, match, and group evidence after that date and are not pruned by lifecycle jobs.
 - `distinct_group_hash_count` tracks unique participant-group hashes so repeated matches by the same friends cannot farm review trust.
 
 ## Three-Layer Deduplication (A08)

@@ -4,16 +4,25 @@
  * the Bento row (今日進度, 每週補給, 俱樂部月卡) → milestone card → popular topics → news. Every number is server data.
  * Out of 靈感, the buzzer opens the 靈感不足 sheet instead of going dead.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
-import { CostLine, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
-import { api, errorText, serverClock } from '../../src/lib/api';
+import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
+import {
+  categoryLabel,
+  noticeDestination,
+  noticeLabel,
+  urgentNotice,
+  type Notice,
+} from '../../src/lib/announcements.logic';
+import type { ConditionalValue } from '../../src/lib/request-optimizer';
+import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
 import { homeThemePalette } from '../../src/lib/theme.logic';
@@ -38,7 +47,9 @@ import {
 
 interface Home {
   cards: string[];
-  announcements: { announcement_id: string; title: string; body: string }[];
+  /** absent on servers older than announcements V2 */
+  releaseId?: string;
+  announcements: Notice[];
   maintenance: boolean;
 }
 
@@ -69,8 +80,15 @@ function HomeContent() {
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
-  const home = useQuery({ queryKey: ['home'], queryFn: () => api<Home>('/v1/home') });
+  const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
+  const queryClient = useQueryClient();
+  const homeKey = ['home', me.data?.userId] as const;
+  const home = useQuery({
+    queryKey: homeKey,
+    queryFn: ({ signal }) => fetchHomeRepresentation(queryClient.getQueryData<ConditionalValue<Home>>(homeKey), signal),
+    enabled: !!me.data?.userId,
+    select: (representation) => representation.data,
+  });
   const mailCount = useQuery({
     queryKey: ['mail-count'],
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
@@ -83,6 +101,8 @@ function HomeContent() {
   });
   const liveops = useLiveOps();
   const [lowSparks, setLowSparks] = useState(false);
+  // urgent notices closed in this app session; the server's read mark keeps them closed after that
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   useEffect(() => {
     if (me.data) setMe(me.data);
@@ -130,6 +150,17 @@ function HomeContent() {
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;
   const notice = home.data?.announcements[0];
+  const urgent = urgentNotice(notice, dismissed);
+  const urgentDestination = urgent ? noticeDestination(urgent) : null;
+  const closeUrgent = () => {
+    if (!urgent) return;
+    setDismissed((s) => new Set(s).add(urgent.announcement_id));
+    const releaseId = home.data?.releaseId;
+    if (releaseId)
+      void markAnnouncementRead(releaseId, urgent.announcement_id)
+        .then(() => queryClient.invalidateQueries({ queryKey: ['announcements'] }))
+        .catch(() => null); // still closed for this session; the next launch asks again
+  };
   const covers = [...(topics.data?.topics ?? [])]
     .sort((a, b) => b.tiers.reduce((n, t) => n + t.plays, 0) - a.tiers.reduce((n, t) => n + t.plays, 0))
     .slice(0, 6);
@@ -165,10 +196,13 @@ function HomeContent() {
         <View style={styles.body}>
           {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
 
-          <View
+          <Pressable
             style={styles.board}
             accessible
-            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? notice.title : boardGreeting(now)}`}
+            accessibilityRole={notice ? 'button' : undefined}
+            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? noticeLabel(notice) : boardGreeting(now)}`}
+            disabled={!notice}
+            onPress={() => router.push('/announcements')}
           >
             <View style={styles.signLight} />
             <View style={{ flex: 1, gap: 6 }}>
@@ -178,7 +212,7 @@ function HomeContent() {
               </Display>
             </View>
             <Mascot size={64} />
-          </View>
+          </Pressable>
 
           {m.isGuest && (
             <Banner
@@ -287,20 +321,26 @@ function HomeContent() {
           </ScrollView>
         )}
 
-        {(home.data?.announcements.length ?? 0) > 1 && (
-          <View style={styles.body}>
-            <SectionTitle>最新消息</SectionTitle>
-            {home.data!.announcements.slice(1).map((a) => (
-              <View key={a.announcement_id} style={styles.notice}>
-                <Body style={{ fontWeight: '800' }}>{a.title}</Body>
-                <Body muted small>
-                  {a.body}
-                </Body>
-              </View>
-            ))}
-          </View>
-        )}
+        <Button label="公告中心" kind="quiet" onPress={() => router.push('/announcements')} />
       </ScrollView>
+      <Dialog
+        visible={!!urgent}
+        title={urgent ? `【${categoryLabel(urgent.category)}】${urgent.title}` : ''}
+        onClose={closeUrgent}
+      >
+        <Body>{urgent?.body ?? ''}</Body>
+        {urgentDestination && (
+          <Button
+            label={urgentDestination.label}
+            onPress={() => {
+              closeUrgent();
+              if (urgentDestination.kind === 'screen') router.push(urgentDestination.route as never);
+              else void Linking.openURL(urgentDestination.url);
+            }}
+          />
+        )}
+        <Button label="知道了" kind="secondary" onPress={closeUrgent} />
+      </Dialog>
       <LowSparksSheet
         visible={lowSparks}
         onClose={() => setLowSparks(false)}
@@ -346,13 +386,5 @@ const useStyles = makeThemedStyles((palette) =>
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     more: { color: palette.navy, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
-    notice: {
-      backgroundColor: palette.plaster,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderLeftWidth: 4,
-      borderLeftColor: palette.navy,
-      gap: 4,
-    },
   }),
 );

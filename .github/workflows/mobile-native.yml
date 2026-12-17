@@ -32,16 +32,30 @@ jobs:
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npx -y npm@11 ci --no-audit --no-fund
       - run: npm exec -- expo prebuild --platform android --no-install
-      - name: Build an Android debug APK
-        working-directory: apps/mobile/android
+      - name: Build an Android debug APK using the runner JDK
+        id: android_apk
+        working-directory: apps/mobile
         run: |
-          ./gradlew --no-daemon -PreactNativeArchitectures=arm64-v8a :app:assembleDebug
+          # React Native's included Gradle build requires Java 17. The Ubuntu runner provides it,
+          # so this CI-only build does not need the optional Foojay JDK download resolver.
+          export JAVA_HOME="${JAVA_HOME_17_X64:?The runner must provide a JDK 17}"
+          "$JAVA_HOME/bin/javac" -version 2>&1 | grep -Eq '^javac 17([.]|$)'
+          export PATH="$JAVA_HOME/bin:$PATH"
+          node --test scripts/use-runner-jdk.test.mjs scripts/probe-android-repositories.test.mjs
+          node scripts/use-runner-jdk.mjs
+          cd android
+          ./gradlew --no-daemon -Porg.gradle.java.installations.auto-download=false -PreactNativeArchitectures=arm64-v8a :app:assembleDebug
           test -s app/build/outputs/apk/debug/app-debug.apk
           shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Report official Gradle repository reachability after an APK build failure
+        if: ${{ failure() && steps.android_apk.outcome == 'failure' }}
+        run: node scripts/probe-android-repositories.mjs
+
   ios:
     runs-on: macos-26
-    timeout-minutes: 40
+    # Run #20 spent 37m35s after runner assignment; leave headroom for a normal full build.
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: apps/mobile
@@ -62,7 +76,33 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$workspace"
           scheme=$(basename "$workspace" .xcworkspace)
+          set -o pipefail
+          # The runner is Apple silicon. A generic Simulator destination otherwise compiles every target twice
+          # (arm64 and x86_64: 611 compile tasks each in run 8f9dd5a). This job is a compile check, not a release
+          # artifact; EAS store builds are unaffected.
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/quizman-ios" \
-            CODE_SIGNING_ALLOWED=NO build
+            -showBuildTimingSummary CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            build 2>&1 | tee "$RUNNER_TEMP/quizman-xcode.log"
           test -n "$(find "$RUNNER_TEMP/quizman-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
+
+      - name: Report iOS Simulator build architecture evidence
+        continue-on-error: true
+        run: |
+          node --test scripts/xcode-architecture-tasks.test.mjs
+          {
+            echo '### iOS Simulator architecture evidence'
+            node scripts/xcode-architecture-tasks.mjs "$RUNNER_TEMP/quizman-xcode.log"
+            echo
+            echo 'These counts describe printed build tasks, not every source file or bundled dependency.'
+            shopt -s nullglob
+            apps=("$RUNNER_TEMP"/quizman-ios/Build/Products/Debug-iphonesimulator/*.app)
+            if [[ ${#apps[@]} -eq 1 ]] &&
+              executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist") &&
+              [[ -n "$executable" && "$executable" != */* ]] &&
+              slices=$(lipo -archs "${apps[0]}/$executable"); then
+              printf 'App executable slices: `%s`\n' "$slices"
+            else
+              echo 'App executable slices: unavailable.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -16,10 +16,11 @@ import type { AnySql } from '@ka/db';
 import { fail } from '../lib/http';
 import { activeRetention, matchSince, type RetentionPolicy } from '../jobs/lifecycle';
 import { minimizationV2Available } from './schema-caps';
+import { survivalHistoryPage } from './survival-history';
 
 export interface HistoryQuery {
   type?: 'SOLO' | 'MATCH';
-  mode?: 'CLASSIC' | 'TOPIC' | 'RANKED' | 'ROOM';
+  mode?: 'CLASSIC' | 'TOPIC' | 'RANKED' | 'ROOM' | 'CATEGORY_SURVIVAL';
   answerMode?: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
   seasonId?: string;
   limit: number;
@@ -48,6 +49,28 @@ function decode(cursor: string | undefined): { at: Date; id: string } | null {
 }
 
 export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
+  if (q.mode === 'CATEGORY_SURVIVAL') {
+    const before = decode(q.matchesBefore);
+    const rows = await survivalHistoryPage(sql, userId, q.now ?? Date.now(), q.limit + 1, before);
+    const matches = rows.slice(0, q.limit).map((r) => ({
+      kind: 'CATEGORY_SURVIVAL',
+      match_id: r.match_id,
+      ended_at: r.ended_at,
+      rank: r.rank,
+      correct: r.accepted,
+      players: r.players,
+      abandoned: r.abandoned,
+      outcome: r.won ? 'WIN' : null,
+      rating_delta: null,
+    }));
+    const last = matches.at(-1);
+    return {
+      runs: [],
+      matches,
+      nextRunsCursor: null,
+      nextMatchesCursor: rows.length > q.limit && last ? encode(last.ended_at, last.match_id) : null,
+    };
+  }
   const soloMode = q.mode === 'CLASSIC' || q.mode === 'TOPIC' ? q.mode : undefined;
   const matchKind = q.mode === 'RANKED' || q.mode === 'ROOM' ? q.mode : undefined;
   const wantRuns = q.type !== 'MATCH' && !matchKind && !q.seasonId;

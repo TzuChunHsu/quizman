@@ -28,7 +28,7 @@ export class MatchSocket {
 
   connect() {
     this.closed = false;
-    this.onStatus(this.attempt === 0 ? 'connecting' : 'reconnecting');
+    if (this.attempt === 0) this.onStatus('connecting');
     const ws = new WebSocket(this.url, ['ka.v1', 'ka.cs-delta', `t.${this.ticket}`]);
     this.ws = ws;
     ws.onopen = () => {
@@ -62,6 +62,8 @@ export class MatchSocket {
         this.onStatus('closed');
         return;
       }
+      // Keep the room and queue UI accurate throughout backoff and ticket renewal.
+      if (this.attempt === 0) this.onStatus('reconnecting');
       this.attempt++;
       this.schedule();
     };

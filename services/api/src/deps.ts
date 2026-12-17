@@ -1,8 +1,16 @@
+import type { CategoryBankSource } from './services/category-banks';
 import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
 import type { MediaSigner } from './services/content';
+
+export type RealtimeAccountRevocation = {
+  userId: string;
+  lockId: string;
+  kind: 'ROOM' | 'QUEUE';
+  ref: string;
+};
 
 export interface RealtimeClient {
   /** Create/prime a room Durable Object with immutable settings. */
@@ -20,6 +28,7 @@ export interface RealtimeClient {
     userId: string;
   }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
   leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
+  revokeAccount?(notice: RealtimeAccountRevocation): Promise<unknown>;
 }
 
 /** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */
@@ -34,6 +43,15 @@ export interface Secrets {
   serviceSigning: string;
   ticket: string;
   revenuecatWebhookAuth: string;
+}
+
+/**
+ * Dedicated, versioned HMAC keys for redemption code digests (REDEMPTION_HMAC_KEYS). Never a signing or payment
+ * secret. New codes use `active`; lookups try every listed version so a rotation keeps old codes working.
+ */
+export interface RedemptionKeys {
+  active: number;
+  keys: Record<number, string>;
 }
 
 export interface Deps {
@@ -56,5 +74,8 @@ export interface Deps {
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */
   media: MediaSigner | null;
   mediaStore: MediaStore | null;
+  categoryBanks?: CategoryBankSource;
+  /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
+  redemptionKeys?: RedemptionKeys | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

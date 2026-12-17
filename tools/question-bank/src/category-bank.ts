@@ -43,6 +43,11 @@ export const CategoryZ = z.strictObject({
   nameEn: z.string().min(1).max(40),
   /** what counts and what does not; shown to reviewers and, in short form, to players */
   boundaryZhTW: z.string().min(1).max(300),
+  /** V5 explicit type (A03). CUSTOM is a room mode, never an official bank. Absent: CLOSED when closedSet is set. */
+  categoryType: z.enum(['CLOSED', 'OPEN']).optional(),
+  /** V5 optional acceptance and exclusion rules shown to players (A03) */
+  acceptanceRulesZhTW: z.string().min(1).max(300).optional(),
+  exclusionRulesZhTW: z.string().min(1).max(300).optional(),
   difficulty: z.enum(['EASY', 'NORMAL', 'HARD']),
   /** minimum suitable age band */
   ageRating: z.enum(['ALL', '12+', '16+']),
@@ -152,6 +157,9 @@ export function validateCategory(raw: unknown, policy: CapacityPolicy) {
     err(`unknown matcher profile ${c.profile}`);
     return { category: c, issues, capacity: null };
   }
+
+  if (c.categoryType && (c.categoryType === 'CLOSED') !== (c.closedSet !== null))
+    err(`categoryType ${c.categoryType} must ${c.categoryType === 'CLOSED' ? 'have' : 'not have'} a closedSet`);
 
   // answer ids
   const ids = new Set<string>();

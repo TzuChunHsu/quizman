@@ -3,6 +3,8 @@
  * A question whose validTo has passed, or whose validFrom is still ahead, is neither served nor counted as pool.
  * A question whose review is older than pool.verificationDays (volatile or stable) is not served either (KI-CFG-06).
  */
+import { seededRng } from '@ka/game-engine';
+import { sampleBoundedPool } from '../src/services/bounded-pool';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { loadCandidates, poolHealth } from '../src/services/plans';
@@ -119,6 +121,38 @@ describe('verification age (pool.verificationDays, KI-CFG-06)', () => {
     expect(served.has(staleVolatile.questionId)).toBe(false);
     expect(served.has(staleStable.questionId)).toBe(false);
     expect(served.size).toBe(qs.length - 2);
+    const sample = () =>
+      sampleBoundedPool(
+        h.api,
+        {
+          at: T0,
+          releaseId: 'r-verify',
+          answerMode: 'MULTIPLE_CHOICE',
+          locale: 'zh-TW',
+          region: 'TW',
+          topicIds: [b.manifest.topics[0]!.topicId],
+          verificationDays: active.pool.verificationDays,
+        },
+        {
+          count: 20,
+          difficultyQuota: { EASY: 20 },
+          rng: seededRng('bounded-validity'),
+          recentExposure: new Map([[freshVolatile.questionId, T0]]),
+        },
+      );
+    const assertEligibility = (samples: Awaited<ReturnType<typeof sample>>) => {
+      expect(samples).not.toBeNull();
+      const sampled = new Set(samples!.map((p) => p.questionId));
+      expect(sampled.has(freshVolatile.questionId)).toBe(false);
+      expect(sampled.has(staleVolatile.questionId)).toBe(false);
+      expect(sampled.has(staleStable.questionId)).toBe(false);
+      expect(sampled.has(oldStable.questionId)).toBe(true);
+    };
+    assertEligibility(await sample());
+    const [catalog] = await h.admin<{ owner_id: string }[]>`
+      SELECT content.rebuild_selection_ordinals('r-verify') AS owner_id`;
+    expect(catalog?.owner_id).toBe('r-verify');
+    assertEligibility(await sample());
 
     const health = await poolHealth(h.api, active, 'r-verify', b.manifest.topics[0]!.topicId, T0);
     const families = health.rows.filter((x) => x.answer_mode === 'MULTIPLE_CHOICE').reduce((n, x) => n + x.families, 0);

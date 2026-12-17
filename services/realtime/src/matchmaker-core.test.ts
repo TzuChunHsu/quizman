@@ -203,7 +203,12 @@ describe('network-quality limit (ADR 0025)', () => {
 
   it('pairs within the limit, waits for unmeasured players and reports a slow one once', () => {
     const rules = { ...R, maxRttMs: 300 };
-    const s = queue(t('a', 1000, [100]), t('b', 1000), t('c', 1000, [400, 420, 100]), t('d', 1000, [290, 310, 300]));
+    const s = queue(
+      t('a', 1000, [100, 110, 120]),
+      t('b', 1000),
+      t('c', 1000, [400, 420, 100]),
+      t('d', 1000, [290, 310, 300]),
+    );
     const first = matchTick(rules, s, 0);
     expect(first.pairs.map((p) => [p.a.userId, p.b.userId])).toEqual([['a', 'd']]);
     expect(first.slow).toEqual([{ userId: 'c', rttMs: 400, limitMs: 300 }]);

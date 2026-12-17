@@ -20,6 +20,7 @@
 import {
   canonicalJson,
   ClientMessageZ,
+  RealtimeDeletionNoticeZ,
   sha256,
   ticketTag,
   WS_MAX_INBOUND_BYTES,
@@ -42,6 +43,8 @@ import { doTicketStore, TicketGuard } from './ticket-guard';
 interface Persisted {
   state: core.RoomState;
   pendingSettlement: boolean;
+  /** Room-local access fence keyed by the deleted subject; shown to neither clients nor settlement. */
+  accountBlocks?: Record<string, string>;
   lockOutbox?: (core.LockChange & { eventId?: string })[];
   /** shared-entry reservations and releases for the API, sent in order (a release always follows its reserve) */
   entryOutbox?: (EntryEffect & { id: string })[];
@@ -52,8 +55,10 @@ interface Persisted {
     id: string;
     batch: Extract<core.Effect, { kind: 'CS_CANDIDATES_FLUSH' }>;
     attempts: number;
+    nextAttemptAt?: number;
     participantIds?: string[];
   }[];
+  survivalHistory?: { attempts: number; nextAttemptAt?: number };
   retryAt?: number;
   /** when the room reached FINISHED or ABORTED */
   terminalAt?: number;
@@ -70,12 +75,12 @@ interface Attachment {
 interface Frame {
   to: string;
   text: string;
-  legacyText?: string;
+  legacyText?: () => string;
 }
 
 const RETRY_MS = 5_000;
 const LOCK_BATCH_SIZE = 50;
-const MAX_CANDIDATE_RETRIES = 12;
+const MAX_CANDIDATE_RETRY_MS = 3_600_000;
 /** How long an ended room keeps its state for reconnects and late retries before it is deleted. */
 export const PURGE_AFTER_MS = 24 * 3_600_000;
 const TOMBSTONE = 'purged';
@@ -145,10 +150,12 @@ export class RoomDO implements DurableObject {
       await this.save(cfg, { state, pendingSettlement: false, lockOutbox: [] });
       return Response.json({ ok: true });
     }
+    // Only the signed Worker route forwards deletion notices.
+    if (url.pathname === '/account-revoked' && req.method === 'POST') return this.revokeAccount(req);
     if (url.pathname === '/member' && req.method === 'POST') {
       const { userId } = (await req.json()) as { userId: string };
       const data = await this.load();
-      const member = !!data && core.canRenewTicket(data.state, userId);
+      const member = !!data && !this.accountBlocked(data, userId) && core.canRenewTicket(data.state, userId);
       return Response.json({ member, answerMode: member ? data!.state.settings.answerMode : null });
     }
     if (url.pathname === '/leave' && req.method === 'POST') {
@@ -156,6 +163,7 @@ export class RoomDO implements DurableObject {
       const { userId, lockId } = (await req.json()) as { userId: string; lockId?: string };
       const data = await this.load();
       if (!data) return Response.json({ phase: null, member: false });
+      if (this.accountBlocked(data, userId)) return Response.json({ phase: data.state.phase, member: false });
       const p = data.state.players[userId];
       const wasMember = !!p && !p.left && (!p.lockId || !lockId || p.lockId === lockId);
       await this.apply((cfg, s) => core.leave(cfg, s, userId, Date.now(), lockId));
@@ -169,6 +177,46 @@ export class RoomDO implements DurableObject {
     }
     if (url.pathname === '/ws') return this.upgrade(req);
     return new Response('not found', { status: 404 });
+  }
+
+  private accountBlocked(data: Persisted, userId: string): boolean {
+    return Object.hasOwn(data.accountBlocks ?? {}, userId);
+  }
+
+  private closeBlockedSocket(ws: WebSocket): boolean {
+    try {
+      if (ws.readyState === 2 || ws.readyState === 3) return true; // CLOSING or CLOSED
+      ws.close(4003, 'account access revoked');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async revokeAccount(req: Request): Promise<Response> {
+    const input = RealtimeDeletionNoticeZ.safeParse(await req.json().catch(() => null));
+    if (!input.success || input.data.kind !== 'ROOM')
+      return Response.json({ status: 'INVALID_NOTICE' }, { status: 400 });
+    const { ref: roomId, userId, lockId } = input.data;
+    const data = await this.load();
+    const currentLock = data?.state.players[userId]?.lockId ?? data?.state.expectedLocks?.[userId];
+    const priorLock = data?.accountBlocks?.[userId];
+    if (!data || data.state.roomId !== roomId || (priorLock ?? currentLock) !== lockId) {
+      return Response.json({ status: 'NOT_MATCHED' });
+    }
+    if (!priorLock) {
+      const cfg = await releaseConfig(this.env, data.state.releaseId);
+      await this.save(cfg, { ...data, accountBlocks: { ...data.accountBlocks, [userId]: lockId } });
+    }
+    let closed = true;
+    for (const ws of this.ctx.getWebSockets(userId)) {
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (attachment?.userId === userId && !this.closeBlockedSocket(ws)) closed = false;
+    }
+    // This is not a gameplay leave or disconnect. The caller must retry without affecting settlement.
+    return closed
+      ? Response.json({ ...input.data, status: 'REVOKED' })
+      : Response.json({ status: 'RETRY_CLOSE' }, { status: 503 });
   }
 
   private async upgrade(req: Request): Promise<Response> {
@@ -187,7 +235,8 @@ export class RoomDO implements DurableObject {
     if (!this.guard.allowAttempt(userId, now)) return new Response('too many connection attempts', { status: 429 });
     const data = await this.load();
     if (!data) return new Response('room not found', { status: 404 });
-    if (core.ticketRevoked(data.state, userId, iat, lockId)) return new Response('ticket revoked', { status: 403 });
+    if (this.accountBlocked(data, userId) || core.ticketRevoked(data.state, userId, iat, lockId))
+      return new Response('ticket revoked', { status: 403 });
     if (!(await this.guard.consume(jti, exp, Date.now()))) {
       console.warn(JSON.stringify({ level: 'warn', msg: 'ticket replay refused', ticket: ticketTag(jti) }));
       return new Response('ticket already used', { status: 401 });
@@ -244,6 +293,10 @@ export class RoomDO implements DurableObject {
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (!attachment) return null;
     const data = await this.load();
+    if (data && this.accountBlocked(data, attachment.userId)) {
+      this.closeBlockedSocket(ws);
+      return null;
+    }
     const p = data?.state.players[attachment.userId];
     if (!p?.connected || p.left || p.abandoned || p.connectionId !== attachment.connectionId) return null;
     return p.userId;
@@ -400,6 +453,9 @@ export class RoomDO implements DurableObject {
       .map((e) => ({ ...e, id: crypto.randomUUID() }));
     if (entryEffects.length) next.entryOutbox = [...(next.entryOutbox ?? []), ...entryEffects];
     if (r.effects.some((e) => e.kind === 'SETTLE')) next.pendingSettlement = true;
+    const saveSurvivalHistory =
+      data.state.phase !== 'FINISHED' && next.state.phase === 'FINISHED' && next.state.cs?.phase === 'SETTLED';
+    if (saveSurvivalHistory) next.survivalHistory = { attempts: 0 };
     next.pendingPlan =
       next.state.phase === 'WAITING'
         ? (r.effects.find((e) => e.kind === 'REQUEST_PLAN') ?? next.pendingPlan)
@@ -426,21 +482,23 @@ export class RoomDO implements DurableObject {
     const status = r.effects.find((e) => e.kind === 'ROOM_STATUS');
     if (status && next.state.kind === 'ROOM') next.pendingRoomStatus = status.status;
     if (fromAlarm) next.retryAt = undefined;
-    const frames = r.out.map((o) => ({
-      to: o.to,
-      text: JSON.stringify(this.envelope(o.type, o.payload, o.requestId, next.state)),
-      legacyText:
-        o.type === 'CS_DELTA' && next.state.cs
-          ? JSON.stringify(
-              this.envelope(
-                'CS_UPDATE',
-                { survival: publicCsView(next.state.cs), events: (o.payload as { events: unknown }).events },
-                o.requestId,
-                next.state,
-              ),
-            )
-          : undefined,
-    }));
+    const frames = r.out.map((o): Frame => {
+      const envelope = this.envelope(o.type, o.payload, o.requestId, next.state);
+      const cs = next.state.cs;
+      return {
+        to: o.to,
+        text: JSON.stringify(envelope),
+        legacyText:
+          o.type === 'CS_DELTA' && cs
+            ? () =>
+                JSON.stringify({
+                  ...envelope,
+                  type: 'CS_UPDATE',
+                  payload: { survival: publicCsView(cs), events: (o.payload as { events: unknown }).events },
+                })
+            : undefined,
+      };
+    });
     await this.save(cfg, next);
     onCommit?.();
     this.send(frames);
@@ -457,6 +515,7 @@ export class RoomDO implements DurableObject {
     }
     if (fromAlarm || entryEffects.length) await this.flushEntries(cfg);
     if (fromAlarm || csFlush.length) await this.flushCandidates(cfg);
+    if (fromAlarm || saveSurvivalHistory) await this.flushSurvivalHistory(cfg);
     if (
       fromAlarm ||
       status ||
@@ -471,12 +530,19 @@ export class RoomDO implements DurableObject {
   private send(frames: Frame[]) {
     for (const f of frames) {
       const targets = f.to === 'all' ? this.ctx.getWebSockets() : this.ctx.getWebSockets(f.to);
+      let legacyText: string | undefined;
       for (const ws of targets) {
         try {
           const attachment = ws.deserializeAttachment() as Attachment | null;
-          const p = attachment && this.data?.state.players[attachment.userId];
+          const data = this.data;
+          if (!attachment || !data) continue;
+          if (this.accountBlocked(data, attachment.userId)) {
+            this.closeBlockedSocket(ws);
+            continue;
+          }
+          const p = data.state.players[attachment.userId];
           if (!p || p.connectionId !== attachment.connectionId) continue;
-          ws.send(!attachment.supportsCsDelta && f.legacyText ? f.legacyText : f.text);
+          ws.send(!attachment.supportsCsDelta && f.legacyText ? (legacyText ??= f.legacyText()) : f.text);
         } catch {
           /* socket closing; client will RESUME */
         }
@@ -492,7 +558,19 @@ export class RoomDO implements DurableObject {
     const time = core.nextAlarm(cfg, next.state);
     // an ended room with nothing to retry wakes once more, to delete its state
     const purgeAt = terminalAt !== undefined && !retries ? terminalAt + PURGE_AFTER_MS : undefined;
-    const alarm = Math.min(time ?? Infinity, retryAt ?? Infinity, purgeAt ?? Infinity);
+    const candidate = next.candidateOutbox?.[0];
+    const candidateAt = candidate ? (candidate.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
+    // An unrelated pending retry suppresses purgeAt, but must not postpone the candidate privacy deadline.
+    const candidateDeadline = candidate && terminalAt !== undefined ? terminalAt + PURGE_AFTER_MS : undefined;
+    const historyAt = next.survivalHistory ? (next.survivalHistory.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
+    const alarm = Math.min(
+      time ?? Infinity,
+      retryAt ?? Infinity,
+      purgeAt ?? Infinity,
+      candidateAt ?? Infinity,
+      candidateDeadline ?? Infinity,
+      historyAt ?? Infinity,
+    );
     await this.ctx.storage.transaction(async (tx) => {
       await tx.put('room', next);
       if (Number.isFinite(alarm)) await tx.setAlarm(alarm);
@@ -686,7 +764,16 @@ export class RoomDO implements DurableObject {
     const body = { ...core.settlementPayload(st), rulesetHash: await sha256(canonicalJson(st.rules)) };
     const summaryHash = await sha256(canonicalJson(body));
     try {
-      await apiCall(this.env, 'POST', '/internal/settlements', { ...body, summaryHash });
+      const ack = await apiCall<{
+        replayed?: unknown;
+        result?: { matchId?: unknown; status?: unknown };
+      } | null>(this.env, 'POST', '/internal/settlements', { ...body, summaryHash });
+      if (
+        typeof ack?.replayed !== 'boolean' ||
+        ack.result?.matchId !== body.matchId ||
+        ack.result.status !== body.status
+      )
+        throw new Error('settlement acknowledgement did not identify the submitted match and status');
     } catch (err) {
       // retried by the alarm; a CONFLICT means a different summary was already accepted → stop retrying
       if (err instanceof ApiCallError && (err.code === 'CONFLICT' || err.code === 'VALIDATION_FAILED')) {
@@ -704,53 +791,107 @@ export class RoomDO implements DurableObject {
     }
     await this.save(cfg, { ...data, pendingSettlement: false });
   }
-  /** Deliver buffered Category Survival community candidate batches to the API with bounded alarm retries (A7). */
+  /** Send only the numeric terminal result, not the game's answer wall or display names. */
+  private async flushSurvivalHistory(cfg: GameConfig) {
+    const d = this.data!;
+    const pending = d.survivalHistory;
+    if (!pending || !d.state.cs || !d.state.matchId || d.state.endedAt === null) return;
+    const now = Date.now();
+    if (d.terminalAt !== undefined && now >= d.terminalAt + PURGE_AFTER_MS) {
+      console.error(
+        JSON.stringify({ level: 'error', msg: 'survival history delivery expired', matchId: d.state.matchId }),
+      );
+      await this.save(cfg, { ...d, survivalHistory: undefined });
+      return;
+    }
+    if ((pending.nextAttemptAt ?? 0) > now) return;
+    try {
+      const ack = await apiCall<{ status: string }>(this.env, 'POST', '/internal/survival/history', {
+        matchId: d.state.matchId,
+        endedAtMs: d.state.endedAt,
+        players: core.survivalStandings(d.state).map(({ userId, rank, won, abandoned, accepted }) => ({
+          userId,
+          rank,
+          won,
+          abandoned,
+          accepted,
+        })),
+      });
+      if (!['RECORDED', 'SCHEMA_PENDING', 'OUTSIDE_WINDOW'].includes(ack?.status))
+        throw new Error('survival history acknowledgement missing');
+    } catch {
+      const attempts = pending.attempts + 1;
+      const delay = Math.min(MAX_CANDIDATE_RETRY_MS, RETRY_MS * 2 ** Math.min(10, attempts - 1));
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          msg: 'survival history delivery will retry',
+          matchId: d.state.matchId,
+          attempts,
+        }),
+      );
+      await this.save(cfg, { ...d, survivalHistory: { attempts, nextAttemptAt: now + delay } });
+      return;
+    }
+    await this.save(cfg, { ...d, survivalHistory: undefined });
+  }
+
+  /** Retry candidate delivery independently until the room's existing privacy retention deadline. */
   private async flushCandidates(cfg: GameConfig) {
     while ((this.data?.candidateOutbox?.length ?? 0) > 0) {
       const d = this.data!;
       const item = d.candidateOutbox![0]!;
+      const now = Date.now();
+      if (d.terminalAt !== undefined && now >= d.terminalAt + PURGE_AFTER_MS) {
+        console.error(
+          JSON.stringify({ level: 'error', msg: 'survival candidates expired', matchId: item.batch.matchId }),
+        );
+        await this.save(cfg, { ...d, candidateOutbox: [] });
+        return;
+      }
+      if ((item.nextAttemptAt ?? 0) > now) return;
       const participantIds = item.participantIds ?? Object.keys(d.state.players).sort();
       const groupHash = await sha256(participantIds.join(',') || d.state.roomId);
       const accountHashes = await Promise.all(participantIds.map((uid) => sha256(`cs-acct:${uid}`)));
       try {
-        await apiCall(this.env, 'POST', '/internal/survival/candidates', {
-          matchId: item.batch.matchId,
-          groupHash,
-          participantCount: Math.max(1, participantIds.length),
-          accountHashes,
-          items: item.batch.items,
-        });
+        const ack = await apiCall<{ accepted: number; skippedDuplicates: number; skippedIneligible: number }>(
+          this.env,
+          'POST',
+          '/internal/survival/candidates',
+          {
+            releaseId: d.state.releaseId,
+            matchId: item.batch.matchId,
+            groupHash,
+            participantCount: Math.max(1, participantIds.length),
+            accountHashes,
+            items: item.batch.items,
+          },
+        );
+        const counts = [ack?.accepted, ack?.skippedDuplicates, ack?.skippedIneligible];
+        if (
+          counts.some((count) => !Number.isSafeInteger(count) || count < 0) ||
+          counts.reduce((sum, count) => sum + count, 0) !== item.batch.items.length
+        )
+          throw new Error('candidate acknowledgement did not account for the full batch');
       } catch (err) {
-        const nextAttempts = item.attempts + 1;
-        const terminalClientErr =
-          err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429;
+        const attempts = item.attempts + 1;
+        const delay = Math.min(MAX_CANDIDATE_RETRY_MS, RETRY_MS * 2 ** Math.min(10, attempts - 1));
         console.error(
           JSON.stringify({
             level: 'error',
-            msg: 'survival candidates flush failed',
+            msg: 'survival candidates flush failed; retry scheduled',
             matchId: item.batch.matchId,
-            attempts: nextAttempts,
-            dropped: terminalClientErr || nextAttempts >= MAX_CANDIDATE_RETRIES,
+            attempts,
             message: (err as Error).message,
           }),
         );
-        if (terminalClientErr || nextAttempts >= MAX_CANDIDATE_RETRIES) {
-          await this.save(cfg, {
-            ...d,
-            candidateOutbox: d.candidateOutbox!.filter((e) => e.id !== item.id),
-          });
-          continue;
-        }
         await this.save(cfg, {
           ...d,
-          candidateOutbox: d.candidateOutbox!.map((e) => (e.id === item.id ? { ...e, attempts: nextAttempts } : e)),
+          candidateOutbox: [{ ...item, attempts, nextAttemptAt: now + delay }, ...d.candidateOutbox!.slice(1)],
         });
         return;
       }
-      await this.save(cfg, {
-        ...d,
-        candidateOutbox: d.candidateOutbox!.filter((e) => e.id !== item.id),
-      });
+      await this.save(cfg, { ...d, candidateOutbox: d.candidateOutbox!.slice(1) });
     }
   }
 }
@@ -761,7 +902,6 @@ function retriesPending(d: Persisted): boolean {
     d.pendingRoomStatus ||
     d.pendingSettlement ||
     d.lockOutbox?.length ||
-    d.entryOutbox?.length ||
-    d.candidateOutbox?.length
+    d.entryOutbox?.length
   );
 }

@@ -32,7 +32,7 @@ When it is on, the ranked queue measures each player's round trip itself:
    A wrong, replayed or late nonce (over 10 s) is ignored. The client sends no time of its own, so it cannot claim a
    faster network; answering late only hurts itself.
 3. The queue keeps the newest 3 samples per ticket and refreshes one on every 15-second keep-alive PING.
-4. Only tickets whose median sample is within the limit are paired. A ticket with no sample yet waits. A ticket over the
+4. Only tickets with three samples whose median is within the limit are paired. A ticket with an incomplete window waits. A ticket over the
    limit stays in the queue, gets one `QUEUE_STATUS { status: 'NETWORK_SLOW', rttMs, limitMs, suggest: ['FRIEND_ROOM'] }`
    and is paired automatically if its network improves.
 

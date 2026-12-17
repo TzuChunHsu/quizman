@@ -374,6 +374,32 @@ describe('topic analytics', () => {
     expect(long.body.error?.code).toBe('VALIDATION_FAILED');
   });
 
+  it('rejects impossible report dates as validation errors and accepts a leap day', async () => {
+    const get = (path: string) => signedCall(h, 'GET', '/internal/analytics' + path, undefined, SECRETS.publishSigning);
+    for (const path of [
+      '/topics?from=2026-02-29&to=2026-03-01',
+      '/trend?from=2026-04-30&to=2026-04-31&period=month',
+      '/reconcile?from=0000-01-01&to=0000-02-01',
+    ]) {
+      const res = await get(path);
+      expect(res.status).toBe(400);
+      expect(res.body.error?.code).toBe('VALIDATION_FAILED');
+    }
+    expect((await get('/topics?from=2028-02-29&to=2028-02-29')).status).toBe(200);
+    const cursor = () => h.admin`SELECT cursor_at, last_result FROM analytics.job_state WHERE name='topic_runs'`;
+    const before = await cursor();
+    const backfill = await signedCall(
+      h,
+      'POST',
+      '/internal/analytics/backfill',
+      { requestedBy: ops1, fromDay: '2026-02-29' },
+      SECRETS.publishSigning,
+    );
+    expect(backfill.status).toBe(400);
+    expect(backfill.body.error?.code).toBe('VALIDATION_FAILED');
+    expect(await cursor()).toEqual(before);
+  });
+
   it('reports per-question exposure, answers, timing and the option spread to admins only', async () => {
     const qs = await questionMetrics(h.api, { ...all, topicId });
     expect(qs.reduce((n, q) => n + q.shown, 0)).toBe(63); // 33 + 10 (late) + 20 (B in Dec/Jan)

@@ -92,7 +92,7 @@ export async function applyActivePointer(sql: AnySql, now: number, row: ActivePo
     if (f.flag === 'maintenance') config.global.maintenance = f.enabled;
     else if (f.flag === 'classic') config.global.modeEnabled.CLASSIC = config.global.modeEnabled.CLASSIC && f.enabled;
     else if (f.flag === 'topic') config.global.modeEnabled.TOPIC = config.global.modeEnabled.TOPIC && f.enabled;
-    else if (f.flag in config.flags && f.flag !== 'customRedeem') {
+    else if (f.flag in config.flags) {
       // kill switches can only DISABLE a feature that the release enables, never enable a disabled one
       const k = f.flag as keyof GameConfig['flags'];
       (config.flags as Record<string, boolean>)[k] = (config.flags[k] as boolean) && f.enabled;

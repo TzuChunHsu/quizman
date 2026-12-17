@@ -638,7 +638,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
     status === 'closed' && !end && !csEnd ? (
       <Banner kind="error" text="連線已結束，無法回到這一局。" action={{ label: '回首頁', onPress: leave }} />
     ) : status !== 'open' && status !== 'closed' ? (
-      <Banner kind="warn" text={status === 'reconnecting' ? '重新連線中…作答不會遺失。' : '連線中…'} />
+      <Banner
+        kind="warn"
+        text={status === 'reconnecting' ? '重新連線中…連線恢復後會同步伺服器上的作答狀態。' : '連線中…'}
+      />
     ) : null;
 
   const nickname = (id: string) => lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';

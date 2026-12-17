@@ -33,7 +33,12 @@ import { publicQuestion, releaseConfig, revealFor, rulesetId, type MediaSigner }
 import { creditProjection, policyFrom, refundEntry, spendForEntry } from './credits';
 import { judgeSubmission, loadVariantKey } from './judge';
 import { planClassicLevel, planTopic, poolHealth, type PlannedQuestion } from './plans';
-import { recordFactExposuresTx } from './exposure-v2';
+import {
+  buildSelectionTelemetryDelta,
+  lockActiveExposureUsers,
+  recordFactExposuresTx,
+  recordSelectionTelemetryPg,
+} from './exposure-v2';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
 import { minimizationV2Available } from './schema-caps';
 import { snapshotOf } from './run-snapshots';
@@ -727,6 +732,41 @@ export async function entryQuote(
   };
 }
 
+/** The savepoint lets optional telemetry fail without aborting an authoritative solo transaction. */
+function soloSelectionMetric(
+  tx: TxSql,
+  cfg: GameConfig,
+  now: number,
+  dimensions: { mode: string; topicId?: string; difficulty?: string },
+) {
+  let result: Parameters<typeof buildSelectionTelemetryDelta>[1] | undefined;
+  const started = performance.now();
+  let adjacentFallback = false;
+  return {
+    capture: cfg.flags.longTermExposure
+      ? (selection: NonNullable<typeof result>, adjacent = false) => {
+          adjacentFallback = adjacent;
+          result = selection;
+        }
+      : undefined,
+    async record(exhausted = false) {
+      if (!cfg.flags.longTermExposure || (!exhausted && result === undefined)) return;
+      const delta = buildSelectionTelemetryDelta(
+        { ...dimensions, dayKey: dayKey(now, cfg.global.rewardTimezone), latencyMs: performance.now() - started },
+        result ?? null,
+      );
+      try {
+        if (adjacentFallback) delta.fallbackOccurred = true;
+        await tx.savepoint((sp) => recordSelectionTelemetryPg(sp as unknown as TxSql, delta));
+      } catch {
+        console.warn(
+          JSON.stringify({ level: 'warn', msg: 'solo selection telemetry unavailable', mode: dimensions.mode }),
+        );
+      }
+    },
+  };
+}
+
 export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, userId: string, quoteId: string) {
   const { now, rng } = ctx;
   const [q] = await tx<
@@ -774,9 +814,15 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
     throw e;
   }
   // plan BEFORE charging: pool shortage never costs a credit
+  const metric = soloSelectionMetric(tx, cfg, now, {
+    mode: q.mode,
+    topicId: q.topic_id ?? undefined,
+    difficulty: q.difficulty ?? undefined,
+  });
   if (q.mode === 'TOPIC') {
     const planned = await planTopic(tx, cfg, rng, {
       at: now,
+      onSelection: metric.capture,
       releaseId: q.release_id,
       userId,
       topicId: q.topic_id!,
@@ -787,6 +833,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
   } else {
     const planned = await planClassicLevel(tx, cfg, rng, {
       at: now,
+      onSelection: metric.capture,
       releaseId: q.release_id,
       userId,
       answerMode: q.answer_mode,
@@ -800,6 +847,7 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
   }
   const spent = await spendForEntry(tx, userId, policyFrom(cfg), q.cost, runId, quoteId, now);
   await tx`UPDATE economy.entry_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
+  await metric.record();
   const [run] = await tx<RunRow[]>`SELECT * FROM game.solo_runs WHERE run_id = ${runId}`;
   return {
     run: runDto(cfg, run!),
@@ -834,6 +882,8 @@ function storedSettlement(run: RunRow) {
 export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: string, expectedRevision: number) {
   return sql.begin(async (tx) => {
     let run = await lockRun(tx, runId, userId);
+    if (!(await lockActiveExposureUsers(tx, [run.user_id])).has(run.user_id))
+      throw new ApiError('UNAUTHORIZED', 'player account is unavailable');
     const cfg = await releaseConfig(tx, run.release_id);
     const rec = await reconcile(tx, cfg, run, ctx.now);
     run = rec.run;
@@ -852,8 +902,10 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
       const prior = await tx<{ question_id: string; fact_family_id: string; category: string }[]>`
         SELECT qv.question_id, qv.fact_family_id, qv.primary_category AS category FROM ${PLAN_FROM(tx)}
         WHERE q.run_id = ${run.run_id} ORDER BY q.question_index`;
+      const metric = soloSelectionMetric(tx, cfg, ctx.now, { mode: 'CLASSIC' });
       const planned = await planClassicLevel(tx, cfg, ctx.rng, {
         at: ctx.now,
+        onSelection: metric.capture,
         releaseId: run.release_id,
         userId,
         answerMode: run.answer_mode,
@@ -864,6 +916,7 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
       });
       if (!planned) {
         const f = await finishRun(tx, cfg, run, 'POOL_EXHAUSTED', ctx.now);
+        await metric.record(true);
         return { run: runDto(cfg, f.run), question: null, settlement: f.settlement };
       }
       p = await insertPlan(
@@ -874,6 +927,7 @@ export async function openNext(sql: Sql, ctx: SoloCtx, userId: string, runId: st
         stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode],
         ctx.now,
       );
+      await metric.record();
     }
     if (!p) throw new ApiError('INVALID_STATE', 'no further questions');
     const opened = new Date(ctx.now);

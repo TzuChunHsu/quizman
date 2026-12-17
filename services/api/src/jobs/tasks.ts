@@ -9,10 +9,14 @@ import { newId } from '../lib/ids';
 import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
+import { eraseActivity, runActivityJob } from '../services/activity';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
+import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
+import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
-import { recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
+import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
+import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
 import { supportRequestsPresent } from '../services/schema-caps';
 import {
   activeRetention,
@@ -86,20 +90,42 @@ async function inBatches(batch: (limit: number) => Promise<number>, maxBatches =
   return total;
 }
 
+type ExposurePruneTarget = { row_tid: string; user_id: string; context_id: string; question_index: number };
+
 /** Delete bounded raw exposure batches only after their long-term history is persisted in the same transaction. */
 async function pruneExposureBatch(
   sql: Sql,
   cfg: GameConfig | null,
-  remove: (tx: TxSql) => Promise<FactExposureRow[]>,
+  pick: (tx: TxSql) => Promise<ExposurePruneTarget[]>,
 ): Promise<number> {
   return sql.begin(async (tx) => {
-    const rows = await remove(tx);
-    if (cfg?.flags.longTermExposure) await recordFactExposuresTx(tx, cfg, rows);
+    const candidates = await pick(tx);
+    if (!candidates.length) return 0;
+    // Lock profiles before raw rows, as reveal writers and account deletion do. The tuple identifier
+    // also guards against deleting a candidate changed since the bounded, lock-free selection.
+    const active = cfg?.flags.longTermExposure
+      ? await lockActiveExposureUsers(tx, [...new Set(candidates.map((r) => r.user_id))])
+      : null;
+    const rows = await tx<FactExposureRow[]>`
+      DELETE FROM game.question_exposures e USING unnest(
+        ${candidates.map((r) => r.row_tid)}::tid[], ${candidates.map((r) => r.user_id)}::uuid[],
+        ${candidates.map((r) => r.context_id)}::uuid[], ${candidates.map((r) => r.question_index)}::int[]
+      ) AS candidate(tid, user_id, context_id, question_index)
+      WHERE e.ctid = candidate.tid AND e.user_id = candidate.user_id AND e.context_id = candidate.context_id
+        AND e.question_index = candidate.question_index
+      RETURNING e.user_id, e.fact_family_id
+    `;
+    if (cfg && active)
+      await recordFactExposuresTx(
+        tx,
+        cfg,
+        rows.filter((r) => active.has(r.user_id)),
+      );
     return rows.length;
   });
 }
 
-async function tableExists(sql: Sql, name: string) {
+async function tableExists(sql: Sql | TxSql, name: string) {
   const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
   return !!row?.ok;
 }
@@ -152,9 +178,8 @@ export async function pruneExposures(
           sql,
           opts.config ?? null,
           async (tx) =>
-            tx<FactExposureRow[]>`
-          DELETE FROM game.question_exposures d WHERE d.ctid = ANY(ARRAY(
-            SELECT e.ctid
+            tx<ExposurePruneTarget[]>`
+            SELECT e.ctid::text AS row_tid, e.user_id, e.context_id, e.question_index
             FROM unnest(${ids}::uuid[]) AS u(user_id)
             CROSS JOIN LATERAL (
               SELECT x.exposed_at AS floor_at FROM game.question_exposures x WHERE x.user_id = u.user_id
@@ -165,7 +190,7 @@ export async function pruneExposures(
               WHERE y.user_id = e.user_id AND y.topic_id = e.topic_id AND y.answer_mode = e.answer_mode
                 AND y.difficulty = e.difficulty
               ORDER BY y.exposed_at DESC OFFSET ${keepTopic - 1} LIMIT 1)
-            LIMIT ${n})) RETURNING user_id, fact_family_id`,
+            LIMIT ${n}`,
         ),
       // a page whose backlog is larger than this finishes on a later visit
       PRUNE_MAX_BATCHES,
@@ -226,12 +251,10 @@ export async function pruneEphemeral(sql: Sql, now: number) {
     pruneExposureBatch(
       sql,
       active?.config ?? null,
-      async (tx) =>
-        tx<
-          FactExposureRow[]
-        >`DELETE FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} AND ctid = ANY(ARRAY(
-          SELECT ctid FROM game.question_exposures WHERE exposed_at < ${exposureCutoff} LIMIT ${n}))
-          RETURNING user_id, fact_family_id`,
+      async (tx) => tx<ExposurePruneTarget[]>`
+        SELECT ctid::text AS row_tid, user_id, context_id, question_index FROM game.question_exposures
+        WHERE exposed_at < ${exposureCutoff} LIMIT ${n}
+      `,
     ),
   );
   if (migrated) exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
@@ -260,18 +283,29 @@ export async function pruneEphemeral(sql: Sql, now: number) {
             : sql``
         }
       LIMIT ${PURGE_BATCH})`;
-  return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count };
+  const survivalCutoff = new Date(now - SURVIVAL_HISTORY_MS);
+  const survivalHistory = (await survivalHistoryAvailable(sql))
+    ? await inBatches(
+        async (n) =>
+          (
+            await sql`
+      DELETE FROM game.cs_match_history WHERE ended_at < ${survivalCutoff}
+      AND ctid = ANY(ARRAY(SELECT ctid FROM game.cs_match_history WHERE ended_at < ${survivalCutoff} LIMIT ${n}))`
+          ).count,
+      )
+    : 0;
+  return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count, survivalHistory };
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
 export async function rolloverSeason(sql: Sql, now: number) {
-  const { config, configHash } = await loadActiveConfig(sql, now);
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('season.rollover'))`;
     const [cur] = await tx<
       { season_id: string; ends_at: Date }[]
     >`SELECT season_id, ends_at FROM game.seasons WHERE status = 'ACTIVE' FOR UPDATE`;
     if (cur && cur.ends_at.getTime() > now) return { action: 'none' as const };
+    const { config, configHash } = await loadActiveConfig(tx, now, { fresh: true });
     const start = cur ? cur.ends_at : new Date(now);
     const end = new Date(start.getTime() + config.rating.seasonDays * DAY);
     const seasonId = newId();
@@ -308,7 +342,12 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
   for (const j of jobs) {
     await sql.begin(async (tx) => {
       await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
+      await tx`DELETE FROM game.question_exposures WHERE user_id = ${j.user_id}`;
+      if (await tableExists(tx, 'game.player_long_term_exposures'))
+        await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
+      await eraseActivity(tx, j.user_id);
+      if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
       if (await supportRequestsPresent(tx))
         await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;
@@ -387,7 +426,7 @@ export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
-  opts: { budgetMs?: number; clock?: () => number } = {},
+  opts: { budgetMs?: number; clock?: () => number; revokeRealtimeAccount?: RealtimeClient['revokeAccount'] } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
   const clock = opts.clock ?? Date.now;
@@ -402,11 +441,18 @@ export async function runScheduled(
 
   const results: Record<string, unknown> = {};
   const records: Record<string, StepRecord> = {};
+  const revoke = opts.revokeRealtimeAccount;
   // most important first, so a slow tick only ever postpones the cleanup and the analytics
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
     ['expire', () => expireReservationsAndRooms(sql, now)],
     ['season', () => rolloverSeason(sql, now)],
+    ...(revoke
+      ? ([['realtimeDeletions', () => deliverRealtimeDeletions(sql, now, revoke)]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
     ['deletions', () => processDeletions(sql, now)],
     ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],
@@ -419,6 +465,8 @@ export async function runScheduled(
     ...(analyticsDue(now)
       ? ([
           ['analytics', () => runAnalyticsJob(sql, now)],
+          // daily and monthly active players (migration 0051)
+          ['activity', () => runActivityJob(sql, now)],
           // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
           ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
         ] as [string, () => Promise<unknown>][])

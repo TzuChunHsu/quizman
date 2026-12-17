@@ -1,3 +1,4 @@
+import * as engine from '@ka/game-engine';
 import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { RealtimeEnv } from './api-client';
@@ -11,12 +12,14 @@ const LOCK = '00000000-0000-4000-8000-00000000000d';
 
 type EntryReply = (path: string, body: Record<string, unknown>) => Response;
 
-function roomHarness(opts: { sharedEntry?: boolean } = {}) {
+function roomHarness(opts: { sharedEntry?: boolean; pendingSettlement?: boolean } = {}) {
   const cfg = opts.sharedEntry
     ? { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, roomSharedEntry: true } }
     : DEFAULT_CONFIG;
   const entryCalls: { path: string; body: Record<string, unknown> }[] = [];
   let entryReply: EntryReply = () => Response.json({ data: { ok: true } });
+  const settlementCalls: Record<string, unknown>[] = [];
+  let settlementReply: unknown;
   const now = Date.now();
   const lobby = createRoomState({
     roomId: ROOM,
@@ -41,7 +44,25 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
   });
   const host = join(cfg, lobby, { userId: A, nickname: 'Host' }, now).state;
   const joined = join(cfg, host, { userId: B, nickname: 'Guest', lockId: LOCK, connectionId: 'current' }, now).state;
-  let room: { state: RoomState; pendingSettlement: boolean } | null = { state: joined, pendingSettlement: false };
+  if (opts.pendingSettlement) {
+    joined.phase = 'FINISHED';
+    joined.matchId = ROOM;
+    joined.endStatus = 'COMPLETED';
+    joined.endedAt = now;
+    joined.rules = cfg.pvp.mc;
+    joined.plan = {
+      matchId: ROOM,
+      releaseId: joined.releaseId,
+      rules: cfg.pvp.mc,
+      limitMs: 15000,
+      textLimits: { maxScalars: 64, maxBytes: 256 },
+      questions: [],
+    };
+  }
+  let room: { state: RoomState; pendingSettlement: boolean } | null = {
+    state: joined,
+    pendingSettlement: opts.pendingSettlement ?? false,
+  };
   let tombstone: number | undefined;
   let alarm: number | null = null;
   let failCommit = false;
@@ -102,6 +123,10 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
           entryCalls.push({ path: pathname, body });
           return entryReply(pathname, body);
         }
+        if (pathname === '/internal/settlements') {
+          settlementCalls.push((await req.json()) as Record<string, unknown>);
+          return Response.json({ data: settlementReply ?? null });
+        }
         if (pathname === '/internal/activity-locks/transitions') effects.push(await req.json());
         else if (pathname === `/internal/rooms/${ROOM}/status`) statuses.push(await req.json());
         else throw new Error(`unexpected API call ${pathname}`);
@@ -112,6 +137,10 @@ function roomHarness(opts: { sharedEntry?: boolean } = {}) {
   } as RealtimeEnv;
 
   return {
+    settlementCalls,
+    settlementReply: (value: unknown) => {
+      settlementReply = value;
+    },
     object: () => new RoomDO(ctx, env),
     state: (): RoomState => room!.state,
     stored: () => room,
@@ -293,6 +322,76 @@ describe('durable room transitions', () => {
   });
 });
 
+describe('delivery of account deletion to a friend room', () => {
+  it('persists, closes and acknowledges only the exact subject and lock, without going through gameplay leave', async () => {
+    const c = roomHarness({ sharedEntry: true });
+    const room = c.object();
+    const post = (lockId: string) =>
+      new Request('https://room/account-revoked', {
+        method: 'POST',
+        body: JSON.stringify({ userId: B, lockId, kind: 'ROOM', ref: ROOM }),
+      });
+    await room.webSocketMessage(
+      c.current,
+      JSON.stringify({
+        v: 1,
+        type: 'ENTRY_CLAIM',
+        requestId: 'revocation-held-fee',
+        payload: { quoteId: LOCK, consent: true },
+      }),
+    );
+    expect(c.state().entry).toMatchObject({ status: 'HELD', payerId: B });
+    const before = structuredClone(c.state());
+    const frameCount = c.frames.length;
+    const invalid = await room.fetch(post(A));
+    expect(await invalid.json()).toEqual({ status: 'NOT_MATCHED' });
+    expect(c.closed).toEqual([]);
+    c.failCommit();
+    await expect(room.fetch(post(LOCK))).rejects.toThrow('storage unavailable');
+    expect(c.closed).toEqual([]);
+    c.resumeCommit();
+    const result = await room.fetch(post(LOCK));
+    expect(await result.json()).toEqual({ userId: B, lockId: LOCK, kind: 'ROOM', ref: ROOM, status: 'REVOKED' });
+    expect(c.closed).toContain(4003);
+    const coldRoom = c.object();
+    await coldRoom.webSocketMessage(c.current, ready);
+    await coldRoom.webSocketClose(c.current);
+    expect(c.state()).toEqual(before);
+    expect(c.effects).toEqual([]);
+    expect(c.entryCalls.map(({ path }) => path)).toEqual(['/internal/room-entries/reserve']);
+    expect(c.frames).toHaveLength(frameCount);
+  });
+});
+
+describe('settlement acknowledgements', () => {
+  it('keeps the canonical settlement pending on incomplete or unrelated 200s and clears it on confirmed replay', async () => {
+    const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const c = roomHarness({ pendingSettlement: true });
+      for (const invalid of [
+        {},
+        { replayed: false, result: { matchId: A, status: 'COMPLETED' } },
+        { replayed: false, result: { matchId: ROOM, status: 'ABORTED' } },
+        { result: { matchId: ROOM, status: 'COMPLETED' } },
+      ]) {
+        c.settlementReply(invalid);
+        await c.object().alarm();
+        expect(c.stored()?.pendingSettlement).toBe(true);
+        expect(c.alarm()).toBeLessThan(Date.now() + 60_000);
+      }
+      c.settlementReply({ replayed: true, result: { matchId: ROOM, status: 'COMPLETED' } });
+      await c.object().alarm();
+      expect(c.stored()?.pendingSettlement).toBe(false);
+      expect(c.settlementCalls).toHaveLength(5);
+      expect(new Set(c.settlementCalls.map((call) => call.summaryHash)).size).toBe(1);
+      expect(c.alarm()).toBeGreaterThan(Date.now() + PURGE_AFTER_MS - 60_000);
+      expect(c.entryCalls).toEqual([]);
+    } finally {
+      logs.mockRestore();
+    }
+  });
+});
+
 describe('friend room shared entry', () => {
   const QUOTE = '00000000-0000-4000-8000-0000000000e1';
   const claim = JSON.stringify({
@@ -383,7 +482,10 @@ describe('Category Survival room', () => {
     banned: [],
   };
 
-  function harness(mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT') {
+  function harness(
+    mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT',
+    deltaClients: string[] = [],
+  ) {
     const lobby = createRoomState({
       roomId: ROOM,
       code: 'ABCDEF',
@@ -420,10 +522,14 @@ describe('Category Survival room', () => {
     const store = new Map<string, unknown>([['room', { state: s, pendingSettlement: false }]]);
     const sent: { to: string; text: string }[] = [];
     const pins: Record<string, unknown>[] = [];
+    const candidateCalls: Record<string, unknown>[] = [];
+    const historyCalls: Record<string, unknown>[] = [];
+    let historyReply = () => Response.json({ data: { status: 'RECORDED' } });
+    let candidateReply = () => Response.json({ data: {} });
     let pinReply = () => Response.json({ data: { categoryId: 'fruits', version: 4, bank } });
     const sock = (userId: string, connectionId: string) =>
       ({
-        deserializeAttachment: () => ({ userId, connectionId }),
+        deserializeAttachment: () => ({ userId, connectionId, supportsCsDelta: deltaClients.includes(userId) }),
         send: (raw: string) => void sent.push({ to: userId, text: raw }),
         close: () => undefined,
       }) as unknown as WebSocket;
@@ -455,6 +561,14 @@ describe('Category Survival room', () => {
             pins.push((await req.json()) as Record<string, unknown>);
             return pinReply();
           }
+          if (pathname === '/internal/survival/history') {
+            historyCalls.push((await req.json()) as Record<string, unknown>);
+            return historyReply();
+          }
+          if (pathname === '/internal/survival/candidates') {
+            candidateCalls.push((await req.json()) as Record<string, unknown>);
+            return candidateReply();
+          }
           return Response.json({ data: { ok: true } });
         },
       },
@@ -469,6 +583,15 @@ describe('Category Survival room', () => {
       guest: sockets[1]!,
       sent,
       pins,
+      candidateCalls,
+      historyCalls,
+      historyReply: (fn: () => Response) => {
+        historyReply = fn;
+      },
+      candidateReply: (fn: () => Response) => {
+        candidateReply = fn;
+      },
+      nextAlarm: () => Number(store.get('alarm')),
       pinReply: (fn: () => Response) => {
         pinReply = fn;
       },
@@ -539,6 +662,93 @@ describe('Category Survival room', () => {
       }
     });
   }
+
+  it('does not build a full answer wall for a delta-only turn', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    const full = vi.spyOn(engine, 'publicCsView');
+    try {
+      const h = harness('SYSTEM_CONSENSUS', [A, B]);
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      h.sent.length = 0;
+      full.mockClear();
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      expect(h.sent.map(({ text }) => JSON.parse(text).type)).toEqual(['CS_DELTA', 'CS_DELTA']);
+      expect(full).not.toHaveBeenCalled();
+    } finally {
+      full.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends the same sequence number to modern and legacy clients for one turn', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('SYSTEM_CONSENSUS', [A]);
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      h.sent.length = 0;
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const frames = h.sent.map(({ text }) => JSON.parse(text));
+      expect(frames.map((frame) => frame.type)).toEqual(['CS_DELTA', 'CS_UPDATE']);
+      expect(frames.map((frame) => frame.seq)).toEqual([h.state().seq, h.state().seq]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an unacknowledged community batch and retries it with its original release', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness('SYSTEM_CONSENSUS');
+      const st = h.stored();
+      st.candidateOutbox = [
+        {
+          id: 'batch-1',
+          attempts: 0,
+          batch: { kind: 'CS_CANDIDATES_FLUSH', matchId: ROOM, items: [{}] },
+          participantIds: [A, B],
+        },
+      ];
+      h.candidateReply(() => Response.json({ data: { accepted: 0, skippedDuplicates: 0, skippedIneligible: 0 } }));
+      await h.object().alarm();
+      expect(h.stored().candidateOutbox).toHaveLength(1);
+      expect(h.candidateCalls[0]).toMatchObject({ releaseId: 'cs-config' });
+      h.candidateReply(() => Response.json({ data: { accepted: 1, skippedDuplicates: 0, skippedIneligible: 0 } }));
+      vi.setSystemTime(h.nextAlarm());
+      await h.object().alarm();
+      expect(h.candidateCalls).toHaveLength(2);
+      expect(h.stored().candidateOutbox).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries completed survival history after hibernation without sending answers or nicknames', async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
+    try {
+      const h = harness();
+      h.historyReply(() => Response.json({}, { status: 503 }));
+      await h.object().webSocketMessage(h.host, msg('START', {}));
+      vi.setSystemTime(h.state().cs!.revealUntil);
+      await h.object().alarm();
+      const turn = h.state().cs!.order[h.state().cs!.turnIndex]!;
+      await h.object().webSocketMessage(turn === A ? h.host : h.guest, msg('CS_PASS', {}));
+      expect(h.historyCalls).toHaveLength(1);
+      expect(h.stored().survivalHistory).toBeDefined();
+      const first = h.historyCalls[0]!;
+      expect(first).toMatchObject({ matchId: h.state().matchId, endedAtMs: h.state().endedAt });
+      expect(first.players).toHaveLength(2);
+      expect(JSON.stringify(first)).not.toMatch(/nickname|eliminatedReason|acceptedAnswers/);
+      h.historyReply(() => Response.json({ data: { status: 'RECORDED' } }));
+      vi.setSystemTime(h.nextAlarm());
+      await h.object().alarm();
+      expect(h.historyCalls).toEqual([first, first]);
+      expect(h.stored().survivalHistory).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('a refused pin returns the room to the lobby; an outage keeps the request for the alarm', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });

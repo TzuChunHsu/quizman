@@ -171,6 +171,7 @@ export async function quote(
   itemId: string,
   now: number,
   guest = false,
+  themeAssetId?: string,
 ) {
   const [i] = await sql<
     ItemRow[]
@@ -184,6 +185,8 @@ export async function quote(
     (i.item_type === 'home_theme' && !cfg.flags.dynamicHomeThemes)
   )
     throw new ApiError('NOT_FOUND', 'item not for sale');
+  if (themeAssetId !== undefined && (i.item_type !== 'home_theme' || i.asset_id !== themeAssetId))
+    throw new ApiError('PRICE_CHANGED', 'the preview changed; confirm the current offer');
   // guests buy with 柯基幣 only (guest policy rule 2); the quote binds the currency, so the purchase cannot switch
   if (guest && i.currency !== 'coins')
     throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to use 汪鑽');
@@ -231,8 +234,24 @@ export async function purchase(
   if (!i || !available(i, now) || (i.item_type === 'home_theme' && !allowThemes))
     throw new ApiError('NOT_FOUND', 'item no longer for sale');
   const partial = allowPartialBundles && i.item_type === 'bundle';
+  let changedTheme = false;
+  if (q.release_id !== activeReleaseId) {
+    // A signed versioned theme is the product the player previewed. A different asset at the same price
+    // still needs a fresh confirmation. Preserve existing cross-release quotes for other cosmetics.
+    const [quoted] = await tx<{ item_type: string; asset_id: string }[]>`
+      SELECT item_type, asset_id FROM content.release_shop_items
+      WHERE release_id = ${q.release_id} AND item_id = ${q.item_id}`;
+    changedTheme =
+      (i.item_type === 'home_theme' || quoted?.item_type === 'home_theme') &&
+      (i.item_type !== quoted?.item_type || i.asset_id !== quoted?.asset_id);
+  }
   await tx`SELECT pg_advisory_xact_lock(hashtext('shop-purchase'), hashtext(${userId}))`;
-  if (i.currency !== q.currency || i.price_version !== q.price_version || (partial && q.release_id !== activeReleaseId))
+  if (
+    i.currency !== q.currency ||
+    i.price_version !== q.price_version ||
+    changedTheme ||
+    (partial && q.release_id !== activeReleaseId)
+  )
     throw new ApiError('PRICE_CHANGED', 'price changed; confirm the new price', {
       price: i.price,
       currency: i.currency,

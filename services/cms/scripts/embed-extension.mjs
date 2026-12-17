@@ -1,4 +1,4 @@
-// Copies the ka-publish Directus hook and the CMS schema files into src/extension-files.generated.ts, so the CMS
+// Copies the ka-publish Directus hook, the CMS schema files and the Owner-only candidate review module into src/extension-files.generated.ts, so the CMS
 // Worker can put them in its R2 bucket on every container start (src/extension-sync.ts). The Owner then never uploads
 // extension files by hand, and every push to main ships the hook that matches the code.
 // Usage: node scripts/embed-extension.mjs          write the file
@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../../..');
 const hook = join(root, 'infra/directus/extensions/ka-publish');
+const reviewModule = join(root, 'infra/directus/extensions/ka-candidate-review');
 const schema = join(root, 'infra/directus/schema');
 const out = resolve(import.meta.dirname, '../src/extension-files.generated.ts');
 // The container's boot supervisor (container/boot.cjs), started with `node -e` in place of the image's entrypoint.
@@ -23,8 +24,16 @@ for (const n of readdirSync(join(hook, 'src')).sort())
 add('schema/collections.json', join(schema, 'collections.json'));
 add('schema/dashboards.json', join(schema, 'dashboards.json'));
 add('schema/seed-items.json', join(schema, 'seed-items.json'));
+add('schema/config-fields.json', join(schema, 'config-fields.json'));
 for (const n of readdirSync(join(schema, 'access')).sort())
   if (/^\d{4}_[\w-]+\.json$/.test(n)) add(`schema/access/${n}`, join(schema, 'access', n));
+
+// The review module is plain ESM that Directus bundles into its App at start-up (verified on Directus 12.7 by
+// infra/directus/scripts/e2e-candidate-review.mjs). Only its package.json and runtime sources ship.
+files['extensions/ka-candidate-review/package.json'] = readFileSync(join(reviewModule, 'package.json'), 'utf8');
+for (const n of readdirSync(join(reviewModule, 'src')).sort())
+  if (n.endsWith('.js') && !n.endsWith('.test.js'))
+    files[`extensions/ka-candidate-review/src/${n}`] = readFileSync(join(reviewModule, 'src', n), 'utf8');
 
 const digest = createHash('sha256');
 for (const [k, v] of Object.entries(files)) digest.update(`${k}\n${v}\n`);

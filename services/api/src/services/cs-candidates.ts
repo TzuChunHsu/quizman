@@ -12,7 +12,7 @@
  *   priority (`NEEDS_REVIEW`); it NEVER auto-approves or auto-publishes to the official bank.
  * - Private versioned banks live in private R2 with mandatory SHA-256 verification and size limits.
  */
-import type { Sql } from '@ka/db';
+import type { AnySql, Sql } from '@ka/db';
 import {
   buildCategoryIndex,
   categoryKey,
@@ -97,6 +97,7 @@ export function checkCandidateAgainstBank(
   rawDisplay: string,
   bank: CategoryBank | null,
   profile = 'default-v1',
+  options?: { index: () => ReturnType<typeof buildCategoryIndex>; semanticHints: false },
 ): { eligible: boolean; normalized: string; reason?: string; semanticHints?: string[] } {
   if (!isContentSafeAnswer(rawDisplay)) {
     return { eligible: false, normalized: '', reason: 'UNSAFE_CONTENT' };
@@ -111,13 +112,14 @@ export function checkCandidateAgainstBank(
     if (bank.closedSet !== null || bank.categoryType === 'CLOSED' || bank.categoryType === 'CUSTOM') {
       return { eligible: false, normalized, reason: 'CATEGORY_NOT_OPEN' };
     }
-    const idx = buildCategoryIndex(bank);
+    const idx = options?.index() ?? buildCategoryIndex(bank);
     if (idx.accepted.has(normalized)) {
       return { eligible: false, normalized, reason: 'ALREADY_IN_OFFICIAL_BANK' };
     }
     if (idx.rejected.has(normalized)) {
       return { eligible: false, normalized, reason: 'KNOWN_REJECTED_OR_BANNED' };
     }
+    if (options?.semanticHints === false) return { eligible: true, normalized };
     const hints: string[] = [];
     for (const a of bank.answers) {
       const ck = categoryKey(a.canonical, profile);
@@ -206,6 +208,9 @@ export async function ingestCandidateBatchPg(
 
   const accountHashes = [...new Set((input.accountHashes ?? []).filter((h) => h.length > 0 && h.length <= 128))];
 
+  // Each coordinate is immutable within this signed request. Reuse exact normalized aliases,
+  // confusables and bans; semantic hints are not stored by the ingestion path.
+  const indexes = new Map<string, ReturnType<typeof buildCategoryIndex>>();
   for (const item of input.items) {
     if (item.categoryId === 'custom') {
       skippedIneligible++;
@@ -216,7 +221,17 @@ export async function ingestCandidateBatchPg(
       skippedIneligible++;
       continue;
     }
-    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile);
+    const key = `${bank.id}:${bank.version}`;
+    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile, {
+      semanticHints: false,
+      index: () => {
+        const cached = indexes.get(key);
+        if (cached) return cached;
+        const index = buildCategoryIndex(bank);
+        indexes.set(key, index);
+        return index;
+      },
+    });
     if (!check.eligible) {
       skippedIneligible++;
       continue;
@@ -297,11 +312,13 @@ export async function ingestCandidateBatchPg(
   return { accepted, skippedDuplicates, skippedIneligible };
 }
 
+export type CandidateModerationRecord = CandidateRecord & { revision: string };
+
 /** CMS moderation listing for Directus review queue (A9). */
 export async function listCandidatesForReviewPg(
   sql: Sql,
   opts: { status?: CandidateStatus; categoryId?: string; limit?: number } = {},
-): Promise<CandidateRecord[]> {
+): Promise<CandidateModerationRecord[]> {
   const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
   const rows = await sql<
     {
@@ -320,12 +337,14 @@ export async function listCandidatesForReviewPg(
       review_reason: string | null;
       reviewed_by: string | null;
       source_reference: string | null;
+      revision: string;
     }[]
   >`
     SELECT candidate_id, category_id, normalized_answer, display_answer,
            accepted_count, distinct_match_count, distinct_account_count, distinct_group_hash_count,
            bank_version, normalization_version, status, canonical_answer_id,
-           review_reason, reviewed_by, source_reference
+           review_reason, reviewed_by, source_reference,
+           status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
     FROM game.cs_candidate_answers
     WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})
       AND (${opts.categoryId ?? null}::text IS NULL OR category_id = ${opts.categoryId ?? null})
@@ -351,12 +370,13 @@ export async function listCandidatesForReviewPg(
     reviewReason: r.review_reason,
     reviewedBy: r.reviewed_by,
     sourceReference: r.source_reference,
+    revision: r.revision,
   }));
 }
 
 /** CMS human moderation decision for a candidate answer (A9). */
 export async function reviewCandidatePg(
-  sql: Sql,
+  sql: AnySql,
   params: {
     candidateId: string;
     status: 'APPROVED' | 'REJECTED' | 'MERGED' | 'ARCHIVED';
@@ -365,7 +385,7 @@ export async function reviewCandidatePg(
     canonicalAnswerId?: string;
     sourceReference?: string;
   },
-): Promise<CandidateRecord> {
+): Promise<CandidateModerationRecord> {
   if (params.status === 'MERGED' && !params.canonicalAnswerId) {
     throw new ApiError('VALIDATION_FAILED', 'MERGED requires canonicalAnswerId');
   }
@@ -386,12 +406,13 @@ export async function reviewCandidatePg(
       review_reason: string | null;
       reviewed_by: string | null;
       source_reference: string | null;
+      revision: string;
     }[]
   >`
     UPDATE game.cs_candidate_answers
     SET status = ${params.status},
         reviewed_by = ${params.reviewedBy},
-        reviewed_at = now(),
+        reviewed_at = GREATEST(clock_timestamp(), reviewed_at + interval '1 microsecond'),
         review_reason = ${params.reviewReason ?? null},
         canonical_answer_id = COALESCE(${params.canonicalAnswerId ?? null}, canonical_answer_id),
         source_reference = COALESCE(${params.sourceReference ?? null}, source_reference)
@@ -399,7 +420,8 @@ export async function reviewCandidatePg(
     RETURNING candidate_id, category_id, normalized_answer, display_answer,
               accepted_count, distinct_match_count, distinct_account_count, distinct_group_hash_count,
               bank_version, normalization_version, status, canonical_answer_id,
-              review_reason, reviewed_by, source_reference
+              review_reason, reviewed_by, source_reference,
+           status || ':' || COALESCE((EXTRACT(EPOCH FROM reviewed_at) * 1000000)::bigint, 0)::text AS revision
   `;
   if (!r) throw new ApiError('NOT_FOUND', 'candidate not found');
   return {
@@ -418,6 +440,7 @@ export async function reviewCandidatePg(
     reviewReason: r.review_reason,
     reviewedBy: r.reviewed_by,
     sourceReference: r.source_reference,
+    revision: r.revision,
   };
 }
 
@@ -441,6 +464,7 @@ export async function loadPrivateCategoryBankFromR2(
   categoryId: string,
   version: number,
   expectedSha256: string,
+  maxBytes = MAX_PRIVATE_BANK_BYTES,
 ): Promise<CategoryBank> {
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(categoryId) || !Number.isInteger(version) || version < 1) {
     throw new ApiError('VALIDATION_FAILED', 'invalid private bank coordinates');
@@ -451,12 +475,12 @@ export async function loadPrivateCategoryBankFromR2(
   const key = `category-banks/v${version}/${categoryId}.json`;
   const obj = await bucket.get(key);
   if (!obj) throw new ApiError('NOT_FOUND', `private bank ${key} not found`);
-  if (typeof obj.size === 'number' && obj.size > MAX_PRIVATE_BANK_BYTES) {
-    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${MAX_PRIVATE_BANK_BYTES} bytes`);
+  if (typeof obj.size === 'number' && obj.size > maxBytes) {
+    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${maxBytes} bytes`);
   }
   const raw = await obj.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_PRIVATE_BANK_BYTES) {
-    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${MAX_PRIVATE_BANK_BYTES} bytes`);
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
+    throw new ApiError('INVALID_STATE', `private bank ${key} exceeds ${maxBytes} bytes`);
   }
   const actual = await sha256Hex(raw);
   if (actual !== expectedSha256.toLowerCase()) {
@@ -471,5 +495,117 @@ export async function loadPrivateCategoryBankFromR2(
   if (!bank || bank.id !== categoryId || bank.version !== version || !Array.isArray(bank.answers)) {
     throw new ApiError('INVALID_STATE', `bank metadata mismatch for ${key}`);
   }
+  // A digest authenticates the approved artifact; it does not validate the IDs used by the room's used-answer set.
+  const answerPrefix = `${categoryId}.`;
+  if (
+    bank.answers.some(
+      (answer) =>
+        typeof answer?.id !== 'string' ||
+        !answer.id.startsWith(answerPrefix) ||
+        !/^\d{4,}$/.test(answer.id.slice(answerPrefix.length)),
+    )
+  ) {
+    throw new ApiError('INVALID_STATE', `invalid answer ID for ${key}`);
+  }
   return bank;
+}
+
+/** Where a reviewed candidate stands against the bank that new rooms currently start with. */
+export type CandidateBankState =
+  /** The bank already accepts the answer (for MERGED: as the reviewed canonical answer). */
+  | 'IN_CURRENT_BANK'
+  /** Approved and still waiting for the next private bank version. */
+  | 'PENDING_NEXT_VERSION'
+  /** The current bank accepts it as a different answer, rejects it, or lacks the MERGED target: a reviewer must look. */
+  | 'CONFLICT'
+  /** No current bank exists for the category. */
+  | 'NO_CURRENT_BANK';
+
+export interface ReviewedCandidateExport {
+  candidateId: string;
+  categoryId: string;
+  status: 'APPROVED' | 'MERGED';
+  displayAnswer: string;
+  canonicalAnswerId: string | null;
+  reviewedAt: string | null;
+  distinctMatchCount: number;
+  distinctAccountCount: number;
+  state: CandidateBankState;
+  detail: string | null;
+}
+
+export function candidateBankState(
+  bank: CategoryBank | undefined,
+  candidate: { status: 'APPROVED' | 'MERGED'; displayAnswer: string; canonicalAnswerId: string | null },
+): { state: CandidateBankState; detail: string | null } {
+  if (!bank) return { state: 'NO_CURRENT_BANK', detail: null };
+  const index = buildCategoryIndex(bank);
+  const key = categoryKey(candidate.displayAnswer, bank.profile);
+  const hit = index.accepted.get(key);
+  if (candidate.status === 'MERGED') {
+    if (!candidate.canonicalAnswerId || !bank.answers.some((a) => a.id === candidate.canonicalAnswerId))
+      return { state: 'CONFLICT', detail: 'merge target is not in the current bank' };
+    if (hit?.answerId === candidate.canonicalAnswerId) return { state: 'IN_CURRENT_BANK', detail: null };
+  } else if (hit) {
+    return { state: 'IN_CURRENT_BANK', detail: hit.answerId };
+  }
+  if (hit) return { state: 'CONFLICT', detail: `accepted as ${hit.answerId}` };
+  const rejected = index.rejected.get(key);
+  if (rejected) return { state: 'CONFLICT', detail: `listed as ${rejected.toLowerCase()}` };
+  return { state: 'PENDING_NEXT_VERSION', detail: null };
+}
+
+/**
+ * Reviewed (APPROVED or MERGED) candidates with their state against the current banks. Read-only: building and
+ * publishing the next private bank version stays a human, offline step (tools/question-bank merge-candidates).
+ */
+export async function exportReviewedCandidatesPg(
+  sql: AnySql,
+  currentBanks: (categoryId: string) => Promise<CategoryBank | undefined>,
+  opts: { categoryId?: string; limit?: number } = {},
+): Promise<{ candidates: ReviewedCandidateExport[]; currentVersions: Record<string, number | null> }> {
+  const limit = Math.min(Math.max(opts.limit ?? 500, 1), 1000);
+  const rows = await sql<
+    {
+      candidate_id: string;
+      category_id: string;
+      status: 'APPROVED' | 'MERGED';
+      display_answer: string;
+      canonical_answer_id: string | null;
+      reviewed_at: Date | null;
+      distinct_match_count: number;
+      distinct_account_count: number;
+    }[]
+  >`
+    SELECT candidate_id, category_id, status, display_answer, canonical_answer_id, reviewed_at,
+           distinct_match_count, distinct_account_count
+    FROM game.cs_candidate_answers
+    WHERE status IN ('APPROVED', 'MERGED')
+      AND (${opts.categoryId ?? null}::text IS NULL OR category_id = ${opts.categoryId ?? null})
+    ORDER BY category_id, reviewed_at NULLS LAST, candidate_id
+    LIMIT ${limit}
+  `;
+  const banks = new Map<string, CategoryBank | undefined>();
+  for (const id of new Set(rows.map((r) => r.category_id))) banks.set(id, await currentBanks(id));
+  const currentVersions: Record<string, number | null> = {};
+  for (const [id, bank] of banks) currentVersions[id] = bank?.version ?? null;
+  return {
+    currentVersions,
+    candidates: rows.map((r) => {
+      const base = {
+        status: r.status,
+        displayAnswer: r.display_answer,
+        canonicalAnswerId: r.canonical_answer_id,
+      };
+      return {
+        candidateId: r.candidate_id,
+        categoryId: r.category_id,
+        ...base,
+        reviewedAt: r.reviewed_at ? r.reviewed_at.toISOString() : null,
+        distinctMatchCount: r.distinct_match_count,
+        distinctAccountCount: r.distinct_account_count,
+        ...candidateBankState(banks.get(r.category_id), base),
+      };
+    }),
+  };
 }

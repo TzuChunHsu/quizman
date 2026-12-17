@@ -4,7 +4,7 @@
  * each other's current window. Oldest ticket is served first; ties broken by smallest rating gap then join order.
  * After promptAfterMs a waiting player gets a QUEUE_STATUS prompt (e.g. suggest the other answer mode / a room).
  */
-import { medianRtt, networkVerdict, searchRange, type MatchmakingRules } from '@ka/game-engine';
+import { medianRtt, networkVerdict, RANKED_RTT_SAMPLES, searchRange, type MatchmakingRules } from '@ka/game-engine';
 
 export interface QueueTicket {
   userId: string;
@@ -22,7 +22,7 @@ export interface QueueTicket {
   slowNotified?: boolean;
 }
 
-export const RTT_SAMPLES = 3;
+export const RTT_SAMPLES = RANKED_RTT_SAMPLES;
 
 /** Record one measured round trip on a ticket, keeping the newest RTT_SAMPLES. */
 export function recordRtt(s: QueueState, lockId: string, rttMs: number): QueueState {

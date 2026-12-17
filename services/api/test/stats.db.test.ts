@@ -314,3 +314,37 @@ describe('achievement showcase (NEW-PROF-06)', () => {
     ).rejects.toThrow(/check/i);
   });
 });
+
+it('unlocks nine-star mastery once, only for three difficulties of one topic and answer mode', async () => {
+  const userId = uid();
+  const tok = await token(h, userId);
+  await call(h, 'GET', '/v1/me', { token: tok });
+  const secondTopic = uid();
+  const awardId = 'topic_mastery_1';
+  const put = (topic: string, mode: string, difficulty: string, ruleset = 'test') =>
+    h.admin`
+      INSERT INTO game.topic_progress
+        (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars)
+      VALUES (${userId}, ${topic}, ${mode}, ${difficulty}, ${ruleset}, 10, 3)`;
+  const record = (eventKey: string) =>
+    h.api.begin((tx) =>
+      recordStats(
+        tx,
+        { userId, eventKey, mode: 'TOPIC', answerMode: 'MULTIPLE_CHOICE', questions: 10, correct: 10 },
+        h.clock.now(),
+      ),
+    );
+  await put(topicId, 'MULTIPLE_CHOICE', 'EASY');
+  await put(topicId, 'MULTIPLE_CHOICE', 'EASY', 'retired');
+  await put(topicId, 'MULTIPLE_CHOICE', 'NORMAL');
+  await put(secondTopic, 'MULTIPLE_CHOICE', 'HARD');
+  await put(topicId, 'TEXT_ENTRY', 'HARD');
+  expect(await record(`run:${uid()}`)).not.toContain(awardId);
+  await put(topicId, 'MULTIPLE_CHOICE', 'HARD');
+  const eventKey = `run:${uid()}`;
+  expect(await record(eventKey)).toContain(awardId);
+  expect(await record(eventKey)).toEqual([]);
+  expect(await record(`run:${uid()}`)).not.toContain(awardId);
+  const { achievements } = (await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data;
+  expect(achievements.find((a: { id: string }) => a.id === awardId)).toMatchObject({ state: 'UNLOCKED' });
+});

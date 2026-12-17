@@ -27,3 +27,10 @@ export {
   type DraftManifest,
   type DraftTopic,
 } from './ai-drafts';
+export {
+  mergeApprovedCandidates,
+  ReviewedCandidatesFileZ,
+  type MergeOutcome,
+  type MergeResult,
+  type ReviewedCandidatesFile,
+} from './merge-candidates';

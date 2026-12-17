@@ -3,6 +3,15 @@
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import { importReport, planDraftImport } from './drafts.js';
+import { mountCandidateModeration } from './candidate-moderation.js';
+import {
+  draftFromRow,
+  mountRedemption,
+  REDEEM_COLLECTION,
+  redeemReportSummary,
+  refusalText,
+  splitPayload,
+} from './redemption.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
@@ -16,11 +25,19 @@ import {
   releasePhrase,
   releasePreview,
 } from './owner.js';
+import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
+import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
+import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
+import { FIELDS_COLLECTION, fieldRows, fillRow, planFieldSave, storedPayload } from './config-fields.js';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import { mountGuard } from './guard.js';
 import {
   accessRunner,
+  foldMigrations,
+  isRuleRestriction,
   migrationFiles,
   planAccess,
   questionLockProblem,
@@ -56,7 +73,7 @@ const CFG_GROUPS = [
   'survival',
 ];
 
-async function signedFetch(env, method, path, body) {
+async function signedFetch(env, method, path, body, signal) {
   const text = body === undefined ? '' : JSON.stringify(body);
   const ts = Date.now();
   const res = await fetch(`${env.KA_API_URL}${path}`, {
@@ -67,25 +84,46 @@ async function signedFetch(env, method, path, body) {
       'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, method, path, text, ts),
     },
     body: method === 'GET' ? undefined : text,
+    signal,
   });
   const json = await res.json().catch(() => null);
   return { ok: res.ok && !json?.error, status: res.status, data: json?.data, error: json?.error };
 }
 
-// CSV and other non-JSON answers (signed the same way)
-async function signedText(env, path) {
+// A zero-row report is a successful, empty CSV. A rejection or HTML/JSON response is not.
+async function reportCsv(env, path, label) {
   const ts = Date.now();
-  const res = await fetch(`${env.KA_API_URL}${path}`, {
-    headers: {
-      'X-KA-Timestamp': String(ts),
-      'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'GET', path, '', ts),
-    },
-  });
-  return { ok: res.ok, text: await res.text() };
+  let res;
+  try {
+    res = await fetch(`${env.KA_API_URL}${path}`, {
+      headers: {
+        'X-KA-Timestamp': String(ts),
+        'X-KA-Signature': signRequest(env.KA_PUBLISH_SIGNING_SECRET, 'GET', path, '', ts),
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new Error(`${label} CSV request failed`);
+  }
+  if (!res.ok) throw new Error(`${label} CSV failed (HTTP ${res.status})`);
+  if (res.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'text/csv')
+    throw new Error(`${label} CSV returned an unexpected content type`);
+  try {
+    return await res.text();
+  } catch {
+    throw new Error(`${label} CSV download failed`);
+  }
 }
 
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger }) => {
   const { ItemsService } = services;
+
+  // One system-context read of the authenticated actor's link; never pass through a client-supplied actor ID.
+  const readStaff = async (user) => (await svc('directus_users')).readOne(user, { fields: ['status', 'ka_staff_id'] });
+  init('routes.custom.before', ({ app }) => {
+    mountCandidateModeration(app, { env, readStaff });
+    mountRedemption(app, { env, readStaff });
+  });
 
   // ---------------------------------------------------------------- table setup on start
   // Adds missing collections, fields, relations and dashboards from schema/*.json (uploaded beside this hook, or
@@ -98,6 +136,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     setTimeout(() => {
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
+        .then(() => syncConfigFields())
         .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
   });
@@ -138,6 +177,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       name: 'DirectusError',
       code: 'INVALID_PAYLOAD',
       status: 400,
+      extensions: { reason: message },
+    });
+  // a save by a CMS account that is not linked to a staff id is a permission problem, not a server error
+  const forbid = (message) =>
+    Object.assign(new Error(message), {
+      name: 'DirectusError',
+      code: 'FORBIDDEN',
+      status: 403,
       extensions: { reason: message },
     });
   const saveProblem = (next) => originProblem(next) ?? reviewProblem(next);
@@ -183,6 +230,82 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   };
   filter('ka_config.items.create', (payload, meta, context) => checkConfig(payload, [], context));
   filter('ka_config.items.update', (payload, meta, context) => checkConfig(payload, meta?.keys ?? [], context));
+
+  // ---------------------------------------------------------------- typed config editor (KI-CMS-01, src/config-fields.js)
+  let fieldsFile = null;
+  async function configFields() {
+    if (!fieldsFile) {
+      try {
+        fieldsFile = JSON.parse(await readFile(new URL('../schema/config-fields.json', import.meta.url), 'utf8'));
+      } catch (e) {
+        if (e?.code !== 'ENOENT') throw e;
+        fieldsFile = { fields: [] };
+      }
+    }
+    return new Map(fieldsFile.fields.map((f) => [f.key, f]));
+  }
+  // metadata rows follow the server schema on every start: new keys appear, retired keys go; values never live here
+  async function syncConfigFields() {
+    const rows = fieldRows({ fields: [...(await configFields()).values()] });
+    if (!rows.length) return;
+    const s = await svc(FIELDS_COLLECTION);
+    for (let i = 0; i < rows.length; i += 200) await s.upsertMany(rows.slice(i, i + 200), { emitEvents: false });
+    await s.deleteByQuery({ filter: { key: { _nin: rows.map((r) => r.key) } }, limit: -1 }, { emitEvents: false });
+    logger.info(`ka-publish config editor: ${rows.length} keys`);
+  }
+  const overridesByGroup = async (schema) =>
+    new Map(
+      (
+        await new ItemsService('ka_config', { schema: schema ?? (await getSchema()) }).readByQuery({
+          limit: -1,
+          fields: ['group', 'overrides'],
+        })
+      ).map((r) => [r.group, r.overrides ?? {}]),
+    );
+  filter(`${FIELDS_COLLECTION}.items.read`, async (items, meta, context) => {
+    if (!Array.isArray(items) || !items.length) return items;
+    const fields = await configFields();
+    const groups = await overridesByGroup(context?.schema);
+    return items.map((row) => fillRow(row, fields.get(row?.key), groups));
+  });
+  filter(`${FIELDS_COLLECTION}.items.create`, () => {
+    throw refuse('設定鍵由伺服器的設定 schema 產生，不能手動新增。');
+  });
+  filter(`${FIELDS_COLLECTION}.items.update`, async (payload, meta, context) => {
+    // the start-up sync writes metadata with emitEvents off and never reaches this filter
+    const keys = (meta?.keys ?? []).map(String);
+    const plan = planFieldSave(keys, payload, await configFields(), await overridesByGroup(context?.schema));
+    if (plan.problem) throw refuse(plan.problem);
+    // write with the editor's own permissions (a GameOps editor cannot change high-risk groups) and in the same
+    // transaction; ka_config's own save filter then asks the API to validate the whole config
+    const schema = context?.schema ?? (await getSchema());
+    const write = async (trx) => {
+      const cfg = new ItemsService('ka_config', { schema, accountability: context?.accountability ?? null, knex: trx });
+      const system = new ItemsService('ka_config', { schema, knex: trx });
+      const existing = new Set((await system.readByQuery({ limit: -1, fields: ['group'] })).map((r) => r.group));
+      for (const [group, overrides] of plan.groups) {
+        const change_reason = `${keys.join(', ')}：${plan.reason}`.slice(0, 2000);
+        // a group nobody has overridden yet has no row: add an empty one (no change to the game) so the edit itself
+        // is an update checked against the editor's own rules, like any other
+        if (!existing.has(group))
+          await system.createOne(
+            { group, overrides: {}, change_reason: '（設定編輯器建立空白群組列）' },
+            { emitEvents: false },
+          );
+        try {
+          await cfg.updateOne(group, { overrides, change_reason });
+        } catch (e) {
+          if (e?.status === 403 || e?.code === 'FORBIDDEN' || /狀態不允許/.test(e?.message ?? ''))
+            throw refuse(`你的角色不能修改「${group}」群組的設定（高風險設定由 Owner 修改，發布時需雙人核准）。`);
+          throw e;
+        }
+      }
+    };
+    const db = context?.database;
+    if (db?.transaction) await db.transaction(write);
+    else await write(db);
+    return storedPayload(payload);
+  });
 
   // ---------------------------------------------------------------- browser CSV import of drafts (KI-QB-01)
   // The API checks the pasted sheet; the rows are created with the editor's own permissions in one transaction, so
@@ -271,14 +394,32 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const migrations = [];
     for (const n of names) migrations.push(JSON.parse(await readFile(new URL(n, dir), 'utf8')));
     const items = async (c) => new ItemsService(c, { schema: await getSchema() });
-    const applied = await (
-      await items('ka_cms_migrations')
-    ).readByQuery({ limit: -1, fields: ['version', 'checksum'] });
-    const current = await readAccessWithServices(services, getSchema);
     const repair = String(env.KA_ACCESS_REPAIR ?? 'invariants') === 'all' ? 'all' : 'invariants';
-    const { ops, report } = planAccess({ migrations, applied, current, repair });
     const run = accessRunner(services, getSchema, items);
-    for (const o of ops) await run(o);
+    // KA_ACCESS_RULES: native (licence with custom permission rules), hook (guard.js enforces them) or auto (default):
+    // try native and fall back to hook the first time Directus refuses a rule. Either way every rule is enforced.
+    const wanted = String(env.KA_ACCESS_RULES ?? 'auto');
+    const attempt = async (rules) => {
+      const applied = await (
+        await items('ka_cms_migrations')
+      ).readByQuery({ limit: -1, fields: ['version', 'checksum'] });
+      const current = await readAccessWithServices(services, getSchema);
+      const plan = planAccess({ migrations, applied, current, repair, rules });
+      for (const o of plan.ops) await run(o);
+      return plan;
+    };
+    let ops, report;
+    try {
+      ({ ops, report } = await attempt(wanted === 'hook' ? 'hook' : 'native'));
+      accessRules = wanted === 'hook' ? 'hook' : 'native';
+    } catch (e) {
+      if (wanted !== 'auto' || !isRuleRestriction(e)) throw e;
+      logger.warn('ka-publish access: Directus refused a custom permission rule (licence); the hook enforces them');
+      ({ ops, report } = await attempt('hook'));
+      accessRules = 'hook';
+    }
+    guard.refresh();
+    logger.info(`ka-publish access rules: ${accessRules}`);
     const text = reportText(report);
     for (const line of text.split('\n')) logger[report.critical.length ? 'warn' : 'info'](`ka-publish access ${line}`);
     // keep a row only when something happened, so a quiet restart leaves no noise
@@ -294,6 +435,34 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
   }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
+
+  // ---------------------------------------------------------------- permission guard (src/guard.js)
+  // Enforces every declared access rule that Directus is not holding itself (no licence for custom rules).
+  let accessRules = 'unknown';
+  const guard = mountGuard({
+    filter,
+    services,
+    getSchema,
+    logger,
+    refuse,
+    loadDeclared: async () => {
+      const dir = new URL('../schema/access/', import.meta.url);
+      let names = [];
+      try {
+        names = migrationFiles(await readdir(dir));
+      } catch (e) {
+        if (e?.code !== 'ENOENT') throw e;
+      }
+      const all = [];
+      for (const n of names) all.push(JSON.parse(await readFile(new URL(n, dir), 'utf8')));
+      const applied = new Set(
+        (await (await svc('ka_cms_migrations')).readByQuery({ limit: -1, fields: ['version'] }).catch(() => [])).map(
+          (r) => r.version,
+        ),
+      );
+      return foldMigrations(all.filter((m) => applied.has(m.version))).policies;
+    },
+  });
 
   async function readAll(name, filter) {
     return (await svc(name)).readByQuery({ limit: -1, ...(filter ? { filter } : {}) });
@@ -585,6 +754,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { emitEvents: false },
     );
     if (String(req.action).startsWith('mail_')) await syncMail(req.target_id);
+    if (String(req.action).startsWith('redeem_')) await syncRedeem(req.target_id);
   }
 
   // A clawback, and a large reward payout, need the requester's authenticator code when proposed. The code is checked
@@ -678,21 +848,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       );
       return;
     }
-    const iso = (v) => (v ? new Date(v).toISOString() : null);
-    const r = await signedFetch(env, 'POST', '/internal/mail/drafts', {
-      campaignId: m.id,
-      kind: m.kind,
-      title: m.title,
-      body: m.body,
-      coins: Number(m.coins ?? 0),
-      credits: Number(m.credits ?? 0),
-      audience: m.audience,
-      recipients: Array.isArray(m.recipients) ? m.recipients : [],
-      audienceCutoff: iso(m.audience_cutoff),
-      startsAt: iso(m.starts_at),
-      expiresAt: iso(m.expires_at),
-      editedBy: staffId,
-    });
+    const r = await signedFetch(env, 'POST', '/internal/mail/drafts', mailDraftBody(m, staffId));
     await campaigns.updateOne(
       id,
       {
@@ -703,7 +859,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       },
       { emitEvents: false },
     );
+    // the preview: who the draft reaches now and the most it can pay, before anyone requests mail_publish
+    if (r.ok) await syncMail(id).catch(() => null);
   }
+
+  // V2 targeting and budget fields are checked before the row is written (src/mail.js); the API checks them again
+  async function mailSave(payload, keys) {
+    const rows = await svc(MAIL_COLLECTION);
+    for (const id of keys.length ? keys : [null]) {
+      const problems = mailProblems({ ...(id ? await rows.readOne(id) : {}), ...payload });
+      if (problems.length) throw refuse(`信件無法儲存：${problems.join('；')}`);
+    }
+    return payload;
+  }
+  filter(`${MAIL_COLLECTION}.items.create`, (payload) => mailSave(payload, []));
+  filter(`${MAIL_COLLECTION}.items.update`, (payload, meta) => mailSave(payload, meta?.keys ?? []));
 
   action('ka_mail_campaigns.items.create', ({ key }, { accountability }) => sendDraft(key, accountability));
   action('ka_mail_campaigns.items.update', async ({ keys }, { accountability }) => {
@@ -716,13 +886,82 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const campaigns = await svc('ka_mail_campaigns');
     const { status, revision, ...stats } = r.data;
     await campaigns
-      .updateOne(id, { api_status: status, api_revision: revision, api_stats: stats }, { emitEvents: false })
+      .updateOne(
+        id,
+        { api_status: status, api_revision: revision, api_stats: stats, api_report: mailReportSummary(stats) },
+        { emitEvents: false },
+      )
       .catch(() => null);
   }
 
   schedule('*/5 * * * *', async () => {
     const live = await readAll('ka_mail_campaigns', { api_status: { _eq: 'PUBLISHED' } }).catch(() => []);
     for (const m of live.slice(0, 50)) await syncMail(m.id).catch(() => null);
+  });
+
+  // ---------------------------------------------------------------- custom redemption campaigns (src/redemption.js)
+  // Saving sends the draft to the API before Directus writes the row; a refused draft is not saved. The typed public
+  // code is removed from the payload here, so it never reaches the table, revisions or activity.
+  async function redeemSave(payload, keys, accountability) {
+    const { clean, publicCode } = splitPayload(payload);
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) throw forbid('這個 CMS 帳號沒有連結 staff id，不能編輯兌換碼活動。');
+    const campaigns = await svc(REDEEM_COLLECTION);
+    // a new row gets its id here so the API draft and the CMS row share it
+    if (!keys.length && !clean.id) clean.id = randomUUID();
+    for (const id of keys.length ? keys : [clean.id]) {
+      const current = keys.length ? await campaigns.readOne(id) : {};
+      const r = await signedFetch(
+        env,
+        'POST',
+        '/internal/redeem/drafts',
+        draftFromRow({ ...current, ...clean, id }, staffId, publicCode),
+      );
+      if (!r.ok) throw refuse(refusalText(r.error));
+    }
+    // api_* fields are written by the actions below in system context; editors cannot set them
+    return clean;
+  }
+  filter(`${REDEEM_COLLECTION}.items.create`, (payload, meta, { accountability }) =>
+    redeemSave(payload, [], accountability),
+  );
+  filter(`${REDEEM_COLLECTION}.items.update`, (payload, meta, { accountability }) =>
+    redeemSave(payload, meta?.keys ?? [], accountability),
+  );
+  action(`${REDEEM_COLLECTION}.items.create`, ({ key }) => syncRedeem(key).catch(() => null));
+  action(`${REDEEM_COLLECTION}.items.update`, async ({ keys }) => {
+    for (const id of keys ?? []) await syncRedeem(id).catch(() => null);
+  });
+
+  // ---------------------------------------------------------------- announcements V2 (src/announcements.js)
+  async function announcementSave(payload, keys) {
+    const rows = await svc(ANNOUNCEMENT_COLLECTION);
+    for (const id of keys.length ? keys : [null]) {
+      const merged = { ...(id ? await rows.readOne(id) : {}), ...payload };
+      const problems = announcementProblems(merged);
+      if (problems.length) throw refuse(`公告無法儲存：${problems.join('；')}`);
+      if (keys.length <= 1) payload.audience_summary = audienceSummary(merged);
+    }
+    return payload;
+  }
+  filter(`${ANNOUNCEMENT_COLLECTION}.items.create`, (payload) => announcementSave(payload, []));
+  filter(`${ANNOUNCEMENT_COLLECTION}.items.update`, (payload, meta) => announcementSave(payload, meta?.keys ?? []));
+
+  async function syncRedeem(id) {
+    const r = await signedFetch(env, 'GET', `/internal/redeem/campaigns/${id}`);
+    if (!r.ok) return;
+    const { status, revision, ...stats } = r.data;
+    await (await svc(REDEEM_COLLECTION))
+      .updateOne(
+        id,
+        { api_status: status, api_revision: revision, api_stats: stats, api_report: redeemReportSummary(stats) },
+        { emitEvents: false },
+      )
+      .catch(() => null);
+  }
+  schedule('*/5 * * * *', async () => {
+    const live = await readAll(REDEEM_COLLECTION, { api_status: { _in: ['ACTIVE', 'PAUSED'] } }).catch(() => []);
+    for (const m of live.slice(0, 50)) await syncRedeem(m.id).catch(() => null);
   });
 
   // ---------------------------------------------------------------- media pipeline (NEW-TOPIC-02, src/media.js)
@@ -853,6 +1092,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     setTimeout(() => run('live ops sync', syncLiveOps()), 25000).unref?.();
   });
 
+  // daily, weekly and monthly active players (API migration 0051); aggregates only, no player ids
+  async function syncActivity() {
+    const r = await signedFetch(env, 'GET', '/internal/analytics/activity?days=120');
+    // before the API migration the route answers FEATURE_UNAVAILABLE: keep the panels empty, do not fail the hook
+    if (!r.ok && r.error?.code === 'FEATURE_UNAVAILABLE') return;
+    if (!r.ok) throw new Error(`activity: ${r.error?.code ?? r.status}`);
+    const rows = activityRows(r.data, r.data.generatedAt);
+    const s = await svc(ACTIVITY_COLLECTION);
+    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+    await s.deleteByQuery({ filter: { synced_at: { _neq: r.data.generatedAt } }, limit: -1 }, { emitEvents: false });
+  }
+  schedule('5,35 * * * *', () => run('activity sync', syncActivity()));
+  init('app.after', () => {
+    setTimeout(() => run('activity sync', syncActivity()), 30000).unref?.();
+  });
+
   let lastSnapshot = null;
   async function syncAnalytics() {
     const r = await signedFetch(env, 'GET', `/internal/analytics/snapshot?v=1${synth()}`);
@@ -903,57 +1158,120 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
   }
 
-  async function runReport(id) {
+  async function runReport(id, isCurrent) {
     const reports = await svc('ana_reports');
     const r = await reports.readOne(id);
-    await reports.updateOne(id, { status: 'PENDING', error: null }, { emitEvents: false });
+    if (!isCurrent()) return;
+    const update = (values) => isCurrent() && reports.updateOne(id, values, { emitEvents: false });
+    await update({
+      status: 'PENDING',
+      error: null,
+      summary: null,
+      topics_csv: null,
+      trend_csv: null,
+      questions_csv: null,
+      generated_at: null,
+    });
+    if (!isCurrent()) return;
     const q = reportQuery(r) + synth();
-    const res = await signedFetch(env, 'GET', `/internal/analytics/topics?${q}`);
-    if (!res.ok) {
-      await reports.updateOne(
-        id,
-        { status: 'ERROR', error: res.error?.message ?? `HTTP ${res.status}` },
-        { emitEvents: false },
-      );
+    let res;
+    try {
+      res = await signedFetch(env, 'GET', `/internal/analytics/topics?${q}`, undefined, AbortSignal.timeout(20_000));
+    } catch {
+      await update({ status: 'ERROR', error: 'Analytics summary request failed' });
       return;
     }
+    if (!isCurrent()) return;
+    const rows = res.data?.rows;
+    const validRows =
+      Array.isArray(rows) &&
+      rows.every(
+        (row) =>
+          row &&
+          (row.topicId === null || typeof row.topicId === 'string') &&
+          typeof row.answerMode === 'string' &&
+          typeof row.difficulty === 'string',
+      );
+    if (!res.ok || !validRows) {
+      await update({
+        status: 'ERROR',
+        error: res.ok
+          ? 'Analytics summary returned an unexpected response'
+          : (res.error?.message ?? `HTTP ${res.status}`),
+      });
+      return;
+    }
+
+    // Validate all requested exports before writing any file; an all-topic report never requests per-question CSV.
+    let topicsCsv, trendCsv, questionsCsv;
+    try {
+      topicsCsv = await reportCsv(env, `/internal/analytics/topics?${q}&format=csv`, 'Topics');
+      if (!isCurrent()) return;
+      trendCsv = await reportCsv(env, `/internal/analytics/trend?${q}&period=day&format=csv`, 'Trend');
+      if (!isCurrent()) return;
+      questionsCsv = r.topic
+        ? await reportCsv(env, `/internal/analytics/topics/${r.topic}/questions?${q}&format=csv`, 'Questions')
+        : '';
+    } catch (error) {
+      await update({ status: 'ERROR', error: error.message });
+      return;
+    }
+    if (!isCurrent()) return;
     const stamp = `${r.from_day}_${r.to_day}`.replace(/[^0-9_-]/g, '');
-    const topicsCsv = await signedText(env, `/internal/analytics/topics?${q}&format=csv`);
-    const trendCsv = await signedText(env, `/internal/analytics/trend?${q}&period=day&format=csv`);
-    const questionsCsv = r.topic
-      ? await signedText(env, `/internal/analytics/topics/${r.topic}/questions?${q}&format=csv`)
-      : null;
+    let files;
+    try {
+      const topics = topicsCsv ? await saveCsv(`topics_${stamp}`, topicsCsv) : null;
+      if (!isCurrent()) return;
+      const trend = trendCsv ? await saveCsv(`trend_${stamp}`, trendCsv) : null;
+      if (!isCurrent()) return;
+      const questions = questionsCsv ? await saveCsv(`questions_${stamp}`, questionsCsv) : null;
+      files = { topics_csv: topics, trend_csv: trend, questions_csv: questions };
+    } catch {
+      // Do not attach a partially uploaded report or delete storage objects here.
+      await update({ status: 'ERROR', error: 'Could not save the analytics CSV files' });
+      return;
+    }
     const total =
-      res.data.rows.find(
+      rows.find(
         (x) =>
           (r.topic ? x.topicId === r.topic : x.topicId === null) && x.answerMode === 'ALL' && x.difficulty === 'ALL',
       ) ?? null;
     const pctOf = (x) => (x?.rate === null || x?.rate === undefined ? null : Math.round(x.rate * 1000) / 10);
-    await reports.updateOne(
-      id,
-      {
-        status: 'DONE',
-        summary: total && {
-          players: total.players,
-          started: total.started,
-          completed: total.completed,
-          passRate: pctOf(total.passRate),
-          threeStarRate: pctOf(total.threeStarRate),
-          accuracy: pctOf(total.accuracy),
-          note: pctOf(total.passRate) === null ? '樣本不足：比率需至少 20 場完成' : null,
-        },
-        topics_csv: topicsCsv.ok && topicsCsv.text ? await saveCsv(`topics_${stamp}`, topicsCsv.text) : null,
-        trend_csv: trendCsv.ok && trendCsv.text ? await saveCsv(`trend_${stamp}`, trendCsv.text) : null,
-        questions_csv:
-          questionsCsv?.ok && questionsCsv.text ? await saveCsv(`questions_${stamp}`, questionsCsv.text) : null,
-        generated_at: new Date().toISOString(),
+    await update({
+      status: 'DONE',
+      ...files,
+      summary: total && {
+        players: total.players,
+        started: total.started,
+        completed: total.completed,
+        passRate: pctOf(total.passRate),
+        threeStarRate: pctOf(total.threeStarRate),
+        accuracy: pctOf(total.accuracy),
+        note: pctOf(total.passRate) === null ? '樣本不足：比率需至少 20 場完成' : null,
       },
-      { emitEvents: false },
-    );
+      generated_at: new Date().toISOString(),
+    });
   }
-  action('ana_reports.items.create', ({ key }) => run('analytics report', runReport(key)));
+  // Serialize writes per report in this hook process. A newer edit supersedes pending work, not other reports.
+  // A separate Directus instance does not share this queue.
+  const reportQueue = new Map();
+  function queueReport(id) {
+    const key = String(id);
+    const previous = reportQueue.get(key) ?? Promise.resolve();
+    const isCurrent = () => reportQueue.get(key) === next;
+    const next = previous
+      .then(() => {
+        if (isCurrent()) return run('analytics report', runReport(id, isCurrent));
+      })
+      .finally(() => {
+        if (isCurrent()) reportQueue.delete(key);
+      });
+    reportQueue.set(key, next);
+    return next;
+  }
+  action('ana_reports.items.create', ({ key }) => queueReport(key));
   action('ana_reports.items.update', async ({ keys }) => {
-    for (const id of keys) await run('analytics report', runReport(id));
+    for (const id of keys) await queueReport(id);
   });
 
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)

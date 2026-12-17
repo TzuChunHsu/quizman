@@ -25,7 +25,7 @@ group; it was assembled by reading test names and a text search on 2026-12-11 an
 | emotes                      | `room-core.test.ts`                                                                                                         | PARTIAL              |
 | user                        | nickname rules in API DB tests                                                                                              | NOT VERIFIED per key |
 | leaderboard                 | none found                                                                                                                  | NOT VERIFIED         |
-| flags                       | `flags.customRedeem` intentionally unread (no custom redemption route)                                                      | NOT VERIFIED         |
+| flags                       | `flags.customRedeem`: `redemption.db.test.ts` (kill switch, gates)                                                          | NOT VERIFIED         |
 | resources, ui, presentation | `apps/mobile/src/lib/remote-config.test.ts`, `campus.test.ts`                                                               | PARTIAL              |
 | ops                         | `ops.db.test.ts`                                                                                                            | PARTIAL              |
 

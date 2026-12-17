@@ -23,3 +23,9 @@ description = "Made-up canary values the boot supervisor's leak tests look for i
 condition = "AND"
 paths = ['''services/cms/container/boot\.test\.cjs''']
 regexes = ['''-canary-''', '''eyJhbGciOiJSUzI1NiJ9\.eyJlbWFpbCI6Inp6QGV4YW1wbGUuY29tIn0\.c2lnbmF0dXJlLWNhbmFyeQ''']
+
+[[allowlists]]
+description = "Generated config editor field list: the generic-api-key rule matches config key names such as \"key\": \"flags.retentionV3\"; these are setting names, not credentials (reviewed 2026-12-17)"
+condition = "AND"
+paths = ['''infra/directus/schema/config-fields\.json''']
+regexes = ['''^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$''']

@@ -3,6 +3,7 @@
  * or a release returns the credits once. Idempotent, guest-safe, and never usable as a solo run quote.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pruneLifecycle } from '../src/jobs/lifecycle';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
@@ -86,6 +87,38 @@ describe('friend-room shared entry', () => {
     });
     // a released reservation cannot be reused
     expect((await reserve(body)).body.error?.code).toBe('CONFLICT');
+  });
+
+  it('prunes an expired unused quote while preserving a paid quote for retry and a single refund', async () => {
+    const userId = uid();
+    const roomId = await room(userId);
+    const auth = { token: await token(h, userId) };
+    const create = () => call(h, 'POST', `/v1/rooms/${roomId}/entry-quotes`, auth);
+    const [held, unused] = await Promise.all([create(), create()]);
+    expect([held.status, unused.status]).toEqual([201, 201]);
+    const quoteId = held.body.data.quoteId as string;
+    const unusedId = unused.body.data.quoteId as string;
+    expect(quoteId).not.toBe(unusedId);
+    const reservationId = uid();
+    const request = { roomId, userId, quoteId, reservationId };
+    const before = await credits(userId);
+    expect((await reserve(request)).status).toBe(200);
+    // SQL policy uses the DB clock while the job uses its injected clock; age both beyond the audited cutoff.
+    const clock = Math.min(h.clock.now(), Date.now());
+    const expired = new Date(clock - 7 * 86_400_000);
+    await h.admin`UPDATE economy.entry_quotes SET expires_at=${expired}
+      WHERE quote_id IN (${quoteId},${unusedId})`;
+    await pruneLifecycle(h.api, clock);
+    expect(await h.admin`SELECT quote_id FROM economy.entry_quotes WHERE quote_id IN (${quoteId},${unusedId})`).toEqual(
+      [{ quote_id: quoteId }],
+    );
+    expect((await reserve(request)).body.data).toMatchObject({ replayed: true, cost: 1 });
+    expect((await reserve({ ...request, quoteId: unusedId, reservationId: uid() })).body.error?.code).toBe('NOT_FOUND');
+    const refund = { userId, reservationId, reason: 'PAYER_LEFT' };
+    expect((await release(refund)).body.data).toEqual({ released: true, reason: 'REFUNDED' });
+    expect((await release(refund)).body.data).toEqual({ released: false, reason: 'ALREADY_RELEASED' });
+    const after = await credits(userId);
+    expect(after.free + after.reserve).toBe(before.free + before.reserve);
   });
 
   it('serializes competing payers, duplicate deliveries and refunds at the database boundary', async () => {

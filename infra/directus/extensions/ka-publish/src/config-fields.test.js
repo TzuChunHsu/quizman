@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  fieldRows,
+  fillRow,
+  planFieldSave,
+  rangeText,
+  setOverride,
+  storedPayload,
+  valueFromPayload,
+} from './config-fields.js';
+
+const file = JSON.parse(readFileSync(new URL('../../../schema/config-fields.json', import.meta.url), 'utf8'));
+const byKey = new Map(file.fields.map((f) => [f.key, f]));
+const pick = (pred) => file.fields.find(pred);
+const int = pick((f) => f.kind === 'integer' && f.min !== undefined && f.max !== undefined && !f.fixed);
+const bool = pick((f) => f.kind === 'boolean');
+const json = pick((f) => f.kind === 'json' && !f.fixed);
+const fixed = byKey.get('credits.entryCost.RANKED');
+
+test('the generated file has one row per key with readable ranges', () => {
+  const rows = fieldRows(file);
+  assert.equal(rows.length, file.fields.length);
+  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+  assert.match(rangeText(int), /^整數 \d+～\d+$/);
+  assert.equal(rows.find((r) => r.key === fixed.key).kind, 'fixed');
+  for (const r of rows) assert.ok(!('value_integer' in r), 'metadata rows never carry a value');
+});
+
+test('reads fill only the typed input of the row kind, from the override or the default', () => {
+  const row = { key: int.key, current_text: null, use_default: null, value_integer: 1, value_text: 'x' };
+  const unset = fillRow(row, int, new Map());
+  assert.deepEqual([unset.value_integer, unset.value_text, unset.use_default], [int.default, null, true]);
+  assert.equal(unset.current_text, '（使用預設）');
+  const groups = new Map([[int.group, setOverride({}, int.key, int.max)]]);
+  const set = fillRow(row, int, groups);
+  assert.deepEqual([set.value_integer, set.current_text, set.use_default], [int.max, String(int.max), false]);
+  // fields the reader did not select stay absent
+  assert.ok(!('value_json' in fillRow({ key: int.key }, int, groups)));
+});
+
+test('a save checks type, bounds and choices before the server does', () => {
+  assert.equal(valueFromPayload(int, { value_integer: int.max }).value, int.max);
+  assert.match(valueFromPayload(int, { value_integer: int.max + 1 }).problem, /不能大於/);
+  assert.match(valueFromPayload(int, { value_integer: 1.5 }).problem, /整數/);
+  assert.match(valueFromPayload(int, { value_text: '3' }).problem, /只能用/);
+  assert.match(valueFromPayload(int, { value_integer: null }).problem, /不能空白/);
+  assert.equal(valueFromPayload(bool, { value_boolean: false }).value, false);
+  assert.deepEqual(valueFromPayload(json, { value_json: '[1,2]' }).value, [1, 2]);
+  assert.match(valueFromPayload(json, { value_json: '[1,' }).problem, /JSON/);
+  assert.match(valueFromPayload(fixed, { value_json: 5 }).problem, /固定值/);
+  assert.equal(valueFromPayload(int, { use_default: true }).value, undefined);
+  assert.equal(valueFromPayload(int, { change_reason: 'x' }), null);
+});
+
+test('a save plans one override per group, needs a reason and never stores values on the row', () => {
+  const existing = new Map([[int.group, { keep: 1 }]]);
+  assert.match(planFieldSave([int.key], { value_integer: int.min }, byKey, existing).problem, /修改原因/);
+  const plan = planFieldSave([int.key], { value_integer: int.min, change_reason: ' 測試 ' }, byKey, existing);
+  assert.equal(plan.reason, '測試');
+  const path = int.key.split('.').slice(1);
+  let o = plan.groups.get(int.group);
+  assert.equal(o.keep, 1);
+  for (const p of path) o = o[p];
+  assert.equal(o, int.min);
+  const back = planFieldSave(
+    [int.key],
+    { use_default: true, change_reason: 'r' },
+    byKey,
+    new Map([[int.group, plan.groups.get(int.group)]]),
+  );
+  assert.deepEqual(back.groups.get(int.group), { keep: 1 });
+  // a reason alone changes no value
+  assert.equal(planFieldSave([int.key], { change_reason: 'r' }, byKey, existing).groups.size, 0);
+  assert.deepEqual(storedPayload({ value_integer: 3, use_default: false, change_reason: 'r' }), { change_reason: 'r' });
+});

@@ -7,10 +7,19 @@
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
 import type { CategoryBank } from '@ka/game-engine';
-import { assertCategoryListed } from './category-banks';
+import { assertCategoryListed, type CategoryBankSource } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
-import { ApiError, isQueueOpen, issueWsTicket, randomHex, sha256, type GameConfig } from '@ka/shared';
+import {
+  ApiError,
+  dayKey,
+  isQueueOpen,
+  issueWsTicket,
+  randomHex,
+  sha256,
+  rankedScoringRules,
+  type GameConfig,
+} from '@ka/shared';
 import type { z } from 'zod';
 import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
 import type { RealtimeClient } from '../deps';
@@ -31,6 +40,8 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
+import { rankedLiveReady } from './ranked-live-health';
+import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
 
 interface TicketUser {
@@ -118,6 +129,7 @@ export async function createRoom(
   sql: Sql,
   deps: {
     rng: Rng;
+    categoryBanks?: CategoryBankSource;
     now: number;
     ticketSecret: string;
     realtime: {
@@ -140,7 +152,16 @@ export async function createRoom(
   const cfg = active.config;
   // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
   if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
-  const settings = validateRoomSettings(cfg, input);
+  const settings =
+    input.mode === 'CATEGORY_SURVIVAL'
+      ? validateSurvivalSettings(
+          cfg,
+          input,
+          cfg.flags.categorySurvival && input.validationMode !== 'CUSTOM_CATEGORY'
+            ? await deps.categoryBanks?.current(input.categoryId)
+            : undefined,
+        )
+      : validateQuizSettings(cfg, input);
   // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
   const topics = await sql<{ topic_id: string; answer_modes: string[] }[]>`
     SELECT topic_id, answer_modes FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
@@ -341,6 +362,8 @@ export async function rankedState(sql: Sql | TxSql, active: ActiveConfig, answer
   >`SELECT summary FROM content.releases WHERE release_id = ${active.releaseId}`;
   if (!rel?.summary.rankedReady?.[answerMode]?.ok)
     throw new ApiError('QUEUE_CLOSED', 'ranked pool for this answer mode is not ready');
+  if (!(await rankedLiveReady(sql, cfg, active.releaseId, answerMode, now)))
+    throw new ApiError('QUEUE_CLOSED', 'current ranked pool for this answer mode is not ready');
   const season = await activeSeason(sql, now);
   if (!season || season.ends_at.getTime() <= now)
     throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active season', { reason: 'NO_ACTIVE_SEASON' });
@@ -482,7 +505,26 @@ export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => nu
       row.answer_mode === p.answerMode &&
       row.release_id === p.releaseId &&
       row.season_id === p.seasonId;
-    if (members.every((m) => pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH')) return;
+    const converted = (m: (typeof members)[number]) =>
+      pinned(m) && m.row!.match_id === p.matchId && m.row!.kind === 'MATCH';
+    // An identical handoff is replayable only while both reserved participants can still enter.
+    if (members.some(converted)) {
+      const at = now();
+      const staleUserIds = members
+        .filter(
+          (m) =>
+            !converted(m) ||
+            !isBlocking(m.row!, at) ||
+            (m.row!.state !== 'IN_MATCH' && m.row!.state !== 'DISCONNECTED'),
+        )
+        .map((m) => m.player.userId);
+      if (staleUserIds.length)
+        throw new ApiError('CONFLICT', 'committed ranked handoff is no longer current', {
+          staleUserIds,
+          committedHandoff: true,
+        });
+      return;
+    }
     const [used] =
       await tx`SELECT 1 FROM game.activity_reservations WHERE match_id = ${p.matchId} UNION ALL SELECT 1 FROM game.matches WHERE match_id = ${p.matchId}
                UNION ALL SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${p.matchId} LIMIT 1`;
@@ -603,7 +645,12 @@ async function expandMatchPlan(
   if (s?.v !== 2) return stored;
   const plan = s as StoredMatchPlan;
   const config = plan.releaseId === active.releaseId ? active.config : await releaseConfig(sql, plan.releaseId);
-  const rules = plan.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
+  const rules =
+    plan.kind === 'RANKED'
+      ? rankedScoringRules(config, plan.answerMode)
+      : plan.answerMode === 'MULTIPLE_CHOICE'
+        ? config.pvp.mc
+        : config.pvp.text;
   await prefetchVariants(
     sql,
     plan.questions.map((q) => q.variantId),
@@ -649,7 +696,7 @@ async function expandMatchPlan(
 
 /**
  * Internal (signed, DO → API): freeze a match plan. Returns per-question public payloads + server-only keys.
- * Exposure is recorded for every player at plan time (conservative: a question shown in an aborted match still counts).
+ * Plans do not count as exposure; the room reports opened questions in its signed settlement.
  * Only the choices are stored (StoredMatchPlan); a retry rebuilds the same plan from them.
  */
 export async function createMatchPlan(
@@ -672,9 +719,16 @@ export async function createMatchPlan(
   if (existing) return expandMatchPlan(sql, deps, active, existing.plan);
   const releaseId = p.releaseId ?? active.releaseId;
   const config = releaseId === active.releaseId ? active.config : await releaseConfig(sql, releaseId);
-  const rules = p.answerMode === 'MULTIPLE_CHOICE' ? config.pvp.mc : config.pvp.text;
+  const rules =
+    p.kind === 'RANKED'
+      ? rankedScoringRules(config, p.answerMode)
+      : p.answerMode === 'MULTIPLE_CHOICE'
+        ? config.pvp.mc
+        : config.pvp.text;
   const count = p.kind === 'RANKED' ? rules.questionCount : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
+  const selectionStarted = performance.now();
+  let telemetry: SelectionTelemetryDelta | undefined;
   const planned = await planMatch(sql, config, deps.rng, {
     at: deps.now,
     releaseId,
@@ -684,6 +738,20 @@ export async function createMatchPlan(
     questionCount: count,
     topicIds: p.topicIds,
     difficulty: p.difficulty,
+    onSelection: config.flags.longTermExposure
+      ? (result) => {
+          telemetry = buildSelectionTelemetryDelta(
+            {
+              dayKey: dayKey(deps.now, config.global.rewardTimezone),
+              mode: p.kind,
+              topicId: p.topicIds?.length === 1 ? p.topicIds[0] : undefined,
+              difficulty: p.difficulty,
+              latencyMs: performance.now() - selectionStarted,
+            },
+            result,
+          );
+        }
+      : undefined,
   });
   // every question's content in one round trip (it was up to nine statements per question)
   await prefetchVariants(
@@ -752,36 +820,23 @@ export async function createMatchPlan(
       ON CONFLICT (match_id) DO NOTHING
       RETURNING match_id`;
     if (!inserted) {
-      // The competing transaction has committed. Use its persisted choices and do not record this attempt's exposures.
+      // The competing transaction has committed. Use its persisted choices.
       const [winner] = await tx<{ plan: unknown }[]>`
         SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
       if (!winner) throw new ApiError('CONFLICT', 'match plan expired during creation');
       return winner;
     }
-    // one multi-row INSERT for every player × question (it was one statement each: 12 players × 15 questions = 180)
-    const exposures = p.userIds.flatMap((u) =>
-      planned.map((q, idx) => ({
-        user_id: u,
-        context_id: p.matchId,
-        question_index: idx,
-        question_id: q.candidate.questionId,
-        fact_family_id: q.candidate.factFamilyId,
-        answer_mode: p.answerMode,
-        difficulty: q.candidate.difficulty,
-      })),
-    );
-    if (exposures.length)
-      await tx`INSERT INTO game.question_exposures ${tx(
-        exposures,
-        'user_id',
-        'context_id',
-        'question_index',
-        'question_id',
-        'fact_family_id',
-        'answer_mode',
-        'difficulty',
-      )} ON CONFLICT DO NOTHING`;
     return null;
   });
-  return concurrentPlan ? expandMatchPlan(sql, deps, active, concurrentPlan.plan) : plan;
+  if (concurrentPlan) return expandMatchPlan(sql, deps, active, concurrentPlan.plan);
+  if (telemetry) {
+    // Only the committed insert winner records telemetry; retries must never double count.
+    // Telemetry is best-effort and cannot invalidate an already committed game.
+    try {
+      await recordSelectionTelemetryPg(sql, telemetry);
+    } catch {
+      console.warn(JSON.stringify({ level: 'warn', msg: 'match selection telemetry unavailable', mode: p.kind }));
+    }
+  }
+  return plan;
 }

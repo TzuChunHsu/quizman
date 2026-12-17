@@ -12,6 +12,7 @@ import { Icon, type IconName } from '../src/components/icons';
 import { LowSparksSheet } from '../src/components/liveops';
 import { Banner, Body, Button, Display, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
+import { profileQueryOptions } from '../src/lib/profile-query';
 import { useLiveOps } from '../src/lib/liveops';
 import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
@@ -37,7 +38,7 @@ export default function Classic() {
   const [resumeId, setResumeId] = useState<string | null>(null);
   const [createKey, setCreateKey] = useState(newKey);
   const stats = useQuery({ queryKey: ['me', 'stats'], queryFn: () => api<StatsView>('/v1/me/stats') });
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/v1/me') });
+  const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const best = stats.data?.scopes.find((s) => s.scope === `CLASSIC:${mode}`);
   const c = me.data?.credits;
   const liveops = useLiveOps();

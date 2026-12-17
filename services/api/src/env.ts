@@ -1,13 +1,15 @@
+import { createCategoryBankSource } from './services/category-banks';
+import type { PrivateBankBucket } from './services/cs-candidates';
 /**
  * Build Deps from environment bindings (Worker env or process.env). Production refuses unsafe settings:
  * HS256 test auth, pool gate "warn", missing secrets, sandbox store environment.
  */
 import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
-import type { Deps, MediaStore, RealtimeClient } from './deps';
+import type { Deps, MediaStore, RealtimeClient, RedemptionKeys } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
-import { signRequest } from '@ka/shared';
+import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
 
 export interface EnvBindings {
@@ -34,6 +36,11 @@ export interface EnvBindings {
   STORE_ENVIRONMENT?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
+  CATEGORY_BANK_APPROVALS?: string;
+  /** "1:<64 hex>,2:<64 hex>"; the highest version issues new codes (docs/REDEMPTION.md) */
+  REDEMPTION_HMAC_KEYS?: string;
+  CATEGORY_BANK_MANIFEST_SHA256?: string;
+  CATEGORY_BANK_BUCKET?: PrivateBankBucket;
 }
 
 interface R2Like {
@@ -64,12 +71,13 @@ export function signedRealtimeClient(
   secret: string,
   now: () => number,
 ): RealtimeClient {
-  const post = async (path: string, payload: unknown) => {
+  const post = async (path: string, payload: unknown, signal?: AbortSignal) => {
     const body = JSON.stringify(payload);
     const ts = now();
     return send(path, {
       method: 'POST',
       body,
+      signal,
       headers: {
         'Content-Type': 'application/json',
         'X-KA-Timestamp': String(ts),
@@ -91,6 +99,12 @@ export function signedRealtimeClient(
       const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
       if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);
       return (await res.json()) as Awaited<ReturnType<RealtimeClient['leaveRoom']>>;
+    },
+    async revokeAccount(notice) {
+      const payload = RealtimeDeletionNoticeZ.parse(notice);
+      const res = await post(REALTIME_DELETION_PATH, payload, AbortSignal.timeout(8_000));
+      if (!res.ok) throw new Error(`realtime revocation not acknowledged: ${res.status}`);
+      return res.json();
     },
   };
 }
@@ -179,6 +193,18 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
         ? { baseUrl: env.PUBLIC_API_URL, secret: env.MEDIA_SIGNING_SECRET, ttlMs: 10 * 60_000 }
         : null,
     mediaStore,
+    categoryBanks: createCategoryBankSource(
+      env.CATEGORY_BANK_APPROVALS,
+      env.CATEGORY_BANK_BUCKET,
+      env.CATEGORY_BANK_MANIFEST_SHA256,
+    ),
+    redemptionKeys: (() => {
+      try {
+        return parseRedemptionKeys(env.REDEMPTION_HMAC_KEYS);
+      } catch (e) {
+        throw new ConfigError((e as Error).message);
+      }
+    })(),
     log: (level, msg, fields) =>
       console[level === 'info' ? 'log' : level](JSON.stringify({ level, msg, ...mask(fields) })),
     ...overrides,
@@ -208,4 +234,20 @@ export function parseAdUnits(raw?: string): Record<string, string[]> {
   } catch {
     throw new ConfigError('invalid ADMOB_REWARDED_UNITS');
   }
+}
+
+/** REDEMPTION_HMAC_KEYS="1:<64 lowercase hex>[,2:<64 hex>…]"; unset means custom redemption is unavailable. */
+export function parseRedemptionKeys(raw: string | undefined): RedemptionKeys | null {
+  if (!raw?.trim()) return null;
+  const keys: Record<number, string> = {};
+  for (const part of raw.split(',')) {
+    const m = /^\s*(\d{1,4}):([0-9a-f]{64})\s*$/.exec(part);
+    if (!m) throw new Error('REDEMPTION_HMAC_KEYS must be "version:64 lowercase hex" pairs');
+    const v = Number(m[1]);
+    if (v < 1 || keys[v]) throw new Error('REDEMPTION_HMAC_KEYS versions must be unique and at least 1');
+    keys[v] = m[2]!;
+  }
+  if (new Set(Object.values(keys)).size !== Object.keys(keys).length)
+    throw new Error('REDEMPTION_HMAC_KEYS must not reuse a key across versions');
+  return { active: Math.max(...Object.keys(keys).map(Number)), keys };
 }

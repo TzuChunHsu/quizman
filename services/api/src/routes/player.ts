@@ -26,12 +26,15 @@ import {
   ShopQuoteReqZ,
   STUDIO_CONTACT,
   uuid,
+  sha256,
+  RedeemReqZ,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
+import { isEtagMatch } from '../lib/cache-headers';
 import { withIdempotency } from '../lib/idempotency';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 
@@ -59,10 +62,12 @@ import {
 } from '../services/profiles';
 import { equip, equippedArt, listCatalogPage, listShop, purchase, quote } from '../services/shop';
 import * as mail from '../services/mail';
+import * as redemption from '../services/redemption';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
-import { liveOpsAvailable } from '../services/schema-caps';
+import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvailable } from '../services/schema-caps';
+import * as notices from '../services/announcements';
 import * as club from '../services/club';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
@@ -77,6 +82,9 @@ export const GUEST_RUNS_PER_ADDRESS_PER_HOUR = 120;
  * network address. Eligibility itself (account and a finished run before the cutoff) is checked in services/mail.ts.
  */
 export const GUEST_MAIL_CLAIMS_PER_ADDRESS_PER_HOUR = 30;
+/** Custom redemption attempts (accepted or not) per player and per network address per hour. */
+export const REDEEM_ATTEMPTS_PER_USER_PER_HOUR = 20;
+export const REDEEM_ATTEMPTS_PER_ADDRESS_PER_HOUR = 60;
 
 type C = Context<AppEnv>;
 
@@ -113,6 +121,14 @@ const runIdParam = (c: C) => {
 };
 
 const activityUser = (c: C) => ({ userId: c.get('user').userId, sessionId: requireSession(c.get('user')) });
+
+/** Who is asking, for announcement targeting (platform and version come from the app's own headers). */
+const viewerOf = (c: C) =>
+  notices.announcementViewer(
+    c.get('profile').is_guest,
+    c.req.header('X-Client-Platform'),
+    c.req.header('X-Client-Version'),
+  );
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
 const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId') => {
@@ -228,6 +244,14 @@ export function playerRoutes() {
     }));
   });
 
+  // reward history (mailbox V2): before /me/mail/:mailId so the word is not read as a mail id
+  r.get('/me/mail/history', async (c) => {
+    const d = c.get('deps');
+    if (!(await mailConfig(c)).flags.officialMail) return ok(c, { items: [], nextCursor: null });
+    const cursor = c.req.query('cursor');
+    return ok(c, await mail.mailHistory(d.sql, c.get('profile'), cursor ? cursor.slice(0, 64) : null));
+  });
+
   r.get('/me/mail/:mailId', async (c) => {
     const d = c.get('deps');
     assertFlag(await mailConfig(c), 'officialMail');
@@ -249,6 +273,49 @@ export function playerRoutes() {
     return idem(c, 'mail.claim', { mailId: id }, async (tx) => ({
       body: await mail.claimMail(tx, config, c.get('profile'), id, c.get('deps').now()),
     }));
+  });
+
+  // ---------------------------------------------------------------- custom redemption codes (ADR 0027)
+  // Off unless flags.customRedeem is on AND REDEMPTION_HMAC_KEYS is configured AND the client platform is allowed.
+  // The code is digested before anything else: the idempotency payload, logs and errors never hold it.
+  const redeemGate = async (c: C) => {
+    const d = c.get('deps');
+    const config = (await loadActiveConfig(d.sql, d.now())).config;
+    assertFlag(config, 'customRedeem');
+    if (!d.redemptionKeys) throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not configured');
+    const platform = (c.req.header('X-Client-Platform') ?? '').toLowerCase();
+    if (!redemption.REDEEM_PLATFORMS.includes(platform))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not available on this platform');
+    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in to redeem codes');
+    return { config, keys: d.redemptionKeys };
+  };
+
+  r.post('/me/redeem', async (c) => {
+    const d = c.get('deps');
+    const { config, keys } = await redeemGate(c);
+    const userId = c.get('user').userId;
+    const now = d.now();
+    await redemption.assertNotLocked(d.sql, userId, now);
+    await rateLimit(d.sql, userId, 'redeem.attempt', REDEEM_ATTEMPTS_PER_USER_PER_HOUR, 3_600_000, now);
+    const net = await networkKey(c.req.header('CF-Connecting-IP'));
+    if (net) await rateLimit(d.sql, net, 'redeem.net', REDEEM_ATTEMPTS_PER_ADDRESS_PER_HOUR, 3_600_000, now);
+    const input = await body(c, RedeemReqZ);
+    const digests = await redemption.digestsFor(keys, input.code);
+    try {
+      if (!digests) throw new ApiError('NOT_FOUND', 'this code is not valid', { reason: 'INVALID' });
+      return await idem(c, 'redeem', { digest: digests[0]!.digest }, async (tx) => ({
+        body: await redemption.redeem(tx, config, c.get('profile'), digests, now),
+      }));
+    } catch (e) {
+      if (redemption.isRejection(e)) await redemption.recordFailure(d.sql, userId, now);
+      throw e;
+    }
+  });
+
+  r.get('/me/redeem/history', async (c) => {
+    const d = c.get('deps');
+    await redeemGate(c);
+    return ok(c, await redemption.history(d.sql, c.get('profile')));
   });
 
   r.post('/me/mail/:mailId/archive', async (c) => {
@@ -282,7 +349,7 @@ export function playerRoutes() {
       c,
       z.object({
         type: z.enum(['SOLO', 'MATCH']).optional(),
-        mode: z.enum(['CLASSIC', 'TOPIC', 'RANKED', 'ROOM']).optional(),
+        mode: z.enum(['CLASSIC', 'TOPIC', 'RANKED', 'ROOM', 'CATEGORY_SURVIVAL']).optional(),
         answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']).optional(),
         seasonId: z.uuid().optional(),
         limit: z.coerce.number().int().min(1).max(50).default(30),
@@ -345,7 +412,7 @@ export function playerRoutes() {
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: req.slot === 'home_theme' });
     if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
   });
@@ -363,7 +430,13 @@ export function playerRoutes() {
   r.get('/survival/categories', async (c) => {
     const d = c.get('deps');
     const active = await loadActiveConfig(d.sql, d.now());
-    return ok(c, survivalCatalog(active.config));
+    return ok(
+      c,
+      survivalCatalog(
+        active.config,
+        active.config.flags.categorySurvival ? await d.categoryBanks?.current() : undefined,
+      ),
+    );
   });
 
   // ---------------------------------------------------------------- solo
@@ -659,6 +732,7 @@ export function playerRoutes() {
         req.itemId,
         now,
         c.get('profile').is_guest,
+        req.themeAssetId,
       ),
       201,
     );
@@ -687,11 +761,165 @@ export function playerRoutes() {
   r.get('/home', async (c) => {
     const d = c.get('deps');
     const now = d.now();
+    const limit = c.req.query('preview') === '1' ? 1 : 20;
     const active = await loadActiveConfig(d.sql, now);
-    const announcements = await d.sql`
-      SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
-      WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`;
-    return ok(c, { cards: active.config.ui.homeCards, announcements, maintenance: active.config.global.maintenance });
+    const { items: announcements, unreadCount } = await notices.homeAnnouncements(d.sql, {
+      releaseId: active.releaseId,
+      viewer: viewerOf(c),
+      userId: c.get('user').userId,
+      limit,
+      now,
+      media: d.media,
+    });
+    const data = {
+      cards: active.config.ui.homeCards,
+      // the release the notices belong to, so the lobby can mark an urgent notice read
+      releaseId: active.releaseId,
+      announcements,
+      maintenance: active.config.global.maintenance,
+      ...(unreadCount === null ? {} : { unreadCount }),
+    };
+    // Hash the current eligible window, not just the active release: notices may start or expire without a release.
+    const etag = await sha256(JSON.stringify(data));
+    const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
+  });
+
+  r.get('/announcements', async (c) => {
+    const input = query(
+      c,
+      z.object({
+        limit: z.coerce.number().int().min(1).max(20).default(12),
+        releaseId: z
+          .string()
+          .regex(/^[A-Za-z0-9._-]{3,64}$/)
+          .optional(),
+        after: uuid.optional(),
+      }),
+    );
+    if ((input.releaseId === undefined) !== (input.after === undefined))
+      throw new ApiError('VALIDATION_FAILED', 'incomplete announcement cursor');
+    const d = c.get('deps');
+    const now = d.now();
+    const { releaseId } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (input.releaseId !== undefined && input.releaseId !== releaseId)
+      throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
+    // Resolve the anchor and page with one SQL round trip, retaining PostgreSQL's timestamp precision. A left
+    // join distinguishes a valid exhausted cursor (one null row) from an unknown or not-yet-visible cursor.
+    const readAvailable = await announcementReadsAvailable(d.sql);
+    const v2 = await announcementTargetingAvailable(d.sql);
+    const viewer = viewerOf(c);
+    const userId = c.get('user').userId;
+    const rows = await d.sql<
+      ({ announcement_id: string; title: string; body: string; read: boolean | null } | { announcement_id: null })[]
+    >`
+      WITH anchor AS (
+        ${
+          input.after
+            ? d.sql`SELECT starts_at FROM content.release_announcements
+                WHERE release_id = ${releaseId} AND announcement_id = ${input.after}
+                  AND (starts_at IS NULL OR starts_at <= ${new Date(now)})`
+            : d.sql`SELECT NULL::timestamptz AS starts_at`
+        }
+      )
+      SELECT notice.announcement_id, notice.title, notice.body,
+             ${
+               v2
+                 ? d.sql`notice.link_url, notice.starts_at, notice.ends_at, notice.category, notice.priority,
+                         notice.pinned, notice.urgent, notice.action_screen,
+                         notice.object_key, notice.media_alt, notice.media_width, notice.media_height,`
+                 : d.sql``
+             }
+             ${
+               readAvailable
+                 ? d.sql`EXISTS (
+                   SELECT 1 FROM game.announcement_reads
+                   WHERE user_id = ${userId} AND release_id = ${releaseId} AND announcement_id = notice.announcement_id
+                 )`
+                 : d.sql`NULL::boolean`
+             } AS read
+      FROM anchor
+      LEFT JOIN LATERAL (
+        SELECT announcement_id, title, body, starts_at
+          ${
+            v2
+              ? d.sql`, n.link_url, n.ends_at, n.category, n.priority, n.pinned, n.urgent, n.action_screen,
+                      m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height`
+              : d.sql``
+          }
+        FROM content.release_announcements n
+        ${v2 ? d.sql`LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id` : d.sql``}
+        WHERE release_id = ${releaseId}
+          AND (starts_at IS NULL OR starts_at <= ${new Date(now)})
+          AND (ends_at IS NULL OR ends_at > ${new Date(now)})
+          ${v2 ? d.sql`AND NOT n.pinned ${notices.visibleToViewer(d.sql, viewer)}` : d.sql``}
+          ${
+            input.after
+              ? d.sql`AND (
+                     (anchor.starts_at IS NULL AND starts_at IS NULL AND announcement_id > ${input.after})
+                     OR (anchor.starts_at IS NOT NULL AND (starts_at IS NULL OR starts_at < anchor.starts_at
+                         OR (starts_at = anchor.starts_at AND announcement_id > ${input.after})))
+                   )`
+              : d.sql``
+          }
+        ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
+        LIMIT ${input.limit + 1}
+      ) notice ON true
+      ORDER BY notice.starts_at DESC NULLS LAST, notice.announcement_id ASC`;
+    if (!rows.length) throw new ApiError('VALIDATION_FAILED', 'invalid announcement cursor');
+    const window = rows.filter((row) => row.announcement_id !== null);
+    const page = window.slice(0, input.limit);
+    const last = page.at(-1);
+    const nextCursor = last && window.length > input.limit ? { releaseId, after: last.announcement_id } : null;
+    const items = v2 ? await notices.announcementImages(page as never[], d.media, now) : page;
+    // pinned notices sit on a shelf above the stream (first page only) and are left out of the stream itself
+    const pinned =
+      v2 && input.after === undefined
+        ? await notices.pinnedAnnouncements(d.sql, { releaseId, viewer, userId, now, media: d.media })
+        : undefined;
+    const data = { releaseId, items, nextCursor, ...(pinned ? { pinned } : {}) };
+    const etag = await sha256(JSON.stringify(data));
+    const headers = { 'Cache-Control': 'private, no-cache', ETag: `W/"${etag}"`, Vary: 'Authorization' };
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+    return ok(c, data, 200, headers);
+  });
+
+  r.put('/announcements/:releaseId/:announcementId/read', async (c) => {
+    const releaseId = c.req.param('releaseId');
+    const notice = uuid.safeParse(c.req.param('announcementId'));
+    if (!/^[A-Za-z0-9._-]{3,64}$/.test(releaseId) || !notice.success)
+      throw new ApiError('VALIDATION_FAILED', 'invalid announcement identity');
+    const d = c.get('deps');
+    const userId = c.get('user').userId;
+    if (!(await announcementReadsAvailable(d.sql)))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'announcement read state is unavailable');
+    const v2 = await announcementTargetingAvailable(d.sql);
+    const viewer = viewerOf(c);
+    await d.sql.begin(async (tx) => {
+      const [profile] = await tx<{ deleted_at: Date | null }[]>`
+        SELECT deleted_at FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
+      if (!profile || profile.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+      const now = new Date(d.now());
+      const [result] = await tx<{ active: boolean; visible: boolean }[]>`
+        WITH active AS (
+          SELECT release_id FROM content.active_release WHERE id = 1 AND release_id = ${releaseId}
+        ), visible AS (
+          SELECT n.release_id, n.announcement_id FROM content.release_announcements n
+          JOIN active USING (release_id)
+          WHERE n.announcement_id = ${notice.data} AND (n.starts_at IS NULL OR n.starts_at <= ${now})
+            AND (n.ends_at IS NULL OR n.ends_at > ${now})
+            ${v2 ? notices.visibleToViewer(tx, viewer) : tx``}
+        ), recorded AS (
+          INSERT INTO game.announcement_reads (user_id, release_id, announcement_id)
+          SELECT ${userId}, release_id, announcement_id FROM visible
+          ON CONFLICT DO NOTHING
+        )
+        SELECT EXISTS (SELECT 1 FROM active) AS active, EXISTS (SELECT 1 FROM visible) AS visible`;
+      if (!result?.active) throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
+      if (!result.visible) throw new ApiError('NOT_FOUND', 'announcement unavailable');
+    });
+    return ok(c, { read: true }, 200, { 'Cache-Control': 'private, no-store' });
   });
 
   // ---------------------------------------------------------------- rooms & ranked queue
@@ -713,6 +941,7 @@ export function playerRoutes() {
           realtime: d.realtime,
           inviteBaseUrl: d.inviteBaseUrl,
           realtimePublicUrl: d.realtimePublicUrl,
+          categoryBanks: d.categoryBanks,
         },
         active,
         { ...activityUser(c), nickname: p.nickname },

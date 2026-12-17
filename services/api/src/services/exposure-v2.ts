@@ -11,7 +11,9 @@
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import {
+  decodeLocalBits,
   encodeExposureIds,
+  EXPOSURE_SEGMENT_BITS,
   hasExposureId,
   mergeEncodedSegments,
   type EncodedSegment,
@@ -123,12 +125,13 @@ export async function loadLongTermSelectionInputs(
   if (!cfg.flags.longTermExposure || !userIds.length || !factFamilyIds.length) return {};
   const users = [...new Set(userIds)];
   const families = [...new Set(factFamilyIds)];
+  if (families.length > 2_048) return loadHistoryFirst(sql, users, families);
   const ids = await sql<{ fact_family_id: string; exposure_id: number | string }[]>`
     SELECT fact_family_id, exposure_id FROM game.fact_family_exposure_ids
     WHERE fact_family_id = ANY(${families}::text[])
   `;
   if (!ids.length) return {};
-  const segmentIds = [...new Set(ids.map((r) => Math.floor(Number(r.exposure_id) / 8192)))];
+  const segmentIds = [...new Set(ids.map((r) => Math.floor(Number(r.exposure_id) / EXPOSURE_SEGMENT_BITS)))];
   const rows = await sql<
     { user_id: string; segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]
   >`
@@ -156,6 +159,36 @@ export async function loadLongTermSelectionInputs(
       if (hasExposureId(segments, Number(r.exposure_id))) count++;
     }
     if (count) playerSeenCounts.set(r.fact_family_id, count);
+  }
+  return { longTermSeenFamilies: new Set(playerSeenCounts.keys()), playerSeenCounts, playerCount: users.length };
+}
+
+/** For wide candidate pools, intersect with actual player history instead of transferring the whole catalog. */
+async function loadHistoryFirst(sql: AnySql, users: string[], families: string[]) {
+  const rows = await sql<{ segment_id: number; encoding: SegmentEncoding; payload: Buffer }[]>`
+    SELECT segment_id, encoding, payload FROM game.player_long_term_exposures
+    WHERE user_id = ANY(${users}::uuid[])
+  `;
+  if (!rows.length) return {};
+  const seen = new Map<number, number>();
+  for (const row of rows) {
+    const offset = row.segment_id * EXPOSURE_SEGMENT_BITS;
+    for (const bit of decodeLocalBits(row)) {
+      const id = offset + bit;
+      seen.set(id, (seen.get(id) ?? 0) + 1);
+    }
+  }
+  if (!seen.size) return {};
+  const useHistory = seen.size < families.length;
+  const candidates = new Set(families);
+  const ids = await sql<{ fact_family_id: string; exposure_id: number | string }[]>`
+    SELECT fact_family_id, exposure_id FROM game.fact_family_exposure_ids
+    WHERE ${useHistory ? sql`exposure_id = ANY(${[...seen.keys()]}::bigint[])` : sql`fact_family_id = ANY(${families}::text[])`}
+  `;
+  const playerSeenCounts = new Map<string, number>();
+  for (const { fact_family_id, exposure_id } of ids) {
+    const count = seen.get(Number(exposure_id));
+    if (count && candidates.has(fact_family_id)) playerSeenCounts.set(fact_family_id, count);
   }
   return { longTermSeenFamilies: new Set(playerSeenCounts.keys()), playerSeenCounts, playerCount: users.length };
 }
@@ -240,15 +273,29 @@ export interface FactExposureRow {
   fact_family_id: string;
 }
 
+/** Serialize exposure writes with the profile tombstone and account cleanup. */
+export async function lockActiveExposureUsers(tx: TxSql, userIds: readonly string[]): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const rows = await tx<{ user_id: string }[]>`
+    SELECT user_id FROM game.profiles
+    WHERE user_id = ANY(${userIds}::uuid[]) AND deleted_at IS NULL
+    ORDER BY user_id FOR NO KEY UPDATE
+  `;
+  return new Set(rows.map((row) => row.user_id));
+}
+
 /** Store stable IDs and merge each player's bitmaps in a consistent lock order. */
 export async function recordFactExposuresTx(tx: TxSql, cfg: GameConfig, rows: readonly FactExposureRow[]) {
   if (!cfg.flags.longTermExposure || !rows.length) return;
+  const active = await lockActiveExposureUsers(tx, [...new Set(rows.map((row) => row.user_id))]);
+  const eligible = rows.filter((row) => active.has(row.user_id));
+  if (!eligible.length) return;
   const ids = await resolveOrCreateExposureIdsPg(
     tx,
-    rows.map((row) => row.fact_family_id),
+    eligible.map((row) => row.fact_family_id),
   );
   const players = new Map<string, number[]>();
-  for (const row of rows) {
+  for (const row of eligible) {
     const id = ids.get(row.fact_family_id);
     if (id === undefined) throw new Error('exposure identity missing');
     const current = players.get(row.user_id) ?? [];
@@ -330,7 +377,7 @@ export function buildSelectionTelemetryDelta(
 }
 
 /** Atomically accumulate daily selection telemetry into PostgreSQL (zero per-selection rows). */
-export async function recordSelectionTelemetryPg(sql: Sql, d: SelectionTelemetryDelta): Promise<void> {
+export async function recordSelectionTelemetryPg(sql: AnySql, d: SelectionTelemetryDelta): Promise<void> {
   await sql`
     INSERT INTO game.selection_telemetry_daily (
       day_key, mode, topic_id, difficulty,

@@ -15,6 +15,8 @@ import { clearConfigCache, loadActiveConfig } from './config-provider';
 import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './credits';
 import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
 import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
+import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
+import { restoreAnnouncement, withdrawAnnouncement } from './announcements';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
@@ -49,6 +51,11 @@ interface Policy {
 
 const mailTarget = (t: string) => {
   if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a mail campaign id');
+  return t;
+};
+
+const redeemTarget = (t: string) => {
+  if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a redeem campaign id');
   return t;
 };
 
@@ -91,6 +98,20 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
     reauthOnRequest: true,
     cooldownMinutes: SOLO_LIMITS.clawbackCooldownMinutes,
   },
+  // custom redemption: what runs is what the server read from the draft (revision, rewards, limits, budget, codes);
+  // stopping is always safe, starting again needs a second person
+  redeem_activate: {
+    roles: ['OPS', 'OWNER'],
+    approvals: redeemApprovals,
+    facts: (sql, t) => activateFacts(sql, redeemTarget(t)),
+  },
+  redeem_pause: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
+  redeem_resume: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
+  redeem_cancel: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
+  // announcements: hiding a published notice everywhere (even after a rollback) is a safe kill switch; showing it
+  // again needs a second person
+  announcement_withdraw: { roles: ['SUPPORT', 'CONTENT', 'OPS', 'OWNER'], approvals: () => 0 },
+  announcement_restore: { roles: ['CONTENT', 'OPS', 'OWNER'], approvals: () => 1 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -244,13 +265,16 @@ async function buildPreview(
   if (req.action === 'mail_publish') {
     const [m] = await tx<{ kind: string; title: string }[]>`
       SELECT kind, title FROM game.mail_campaigns WHERE campaign_id::text = ${req.targetId}`;
-    const reach = ['ALL_REGISTERED', 'ALL_PLAYERS'].includes(String(params.audience))
-      ? ((
-          await tx<{ n: number }[]>`
+    const reach =
+      params.audience === 'COHORT'
+        ? (await eligibleAt(tx, req.targetId, new Date('9999-12-31T00:00:00Z'))).players // everyone in the cohort today
+        : ['ALL_REGISTERED', 'ALL_PLAYERS'].includes(String(params.audience))
+          ? ((
+              await tx<{ n: number }[]>`
             SELECT count(*)::int AS n FROM game.profiles
             WHERE deleted_at IS NULL AND (${params.audience === 'ALL_PLAYERS'} OR NOT is_guest)`
-        )[0]?.n ?? 0)
-      : Number(params.recipients ?? 0);
+            )[0]?.n ?? 0)
+          : Number(params.recipients ?? 0);
     return { ...base, mail: { kind: m?.kind, title: m?.title, audience: params.audience, playersNow: reach } };
   }
   return base;
@@ -576,9 +600,11 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       result = { unbanned: true };
       break;
     case 'nickname_reset': {
-      await needUser();
       const nick = '玩家' + randomCode(ctx.rng, 5);
-      await tx`UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true WHERE user_id = ${t}::uuid`;
+      const [profile] = await tx`
+        UPDATE game.profiles SET nickname = ${nick}, nickname_free_change = true
+        WHERE user_id = ${t}::uuid AND deleted_at IS NULL RETURNING user_id`;
+      if (!profile) throw new ApiError('NOT_FOUND', 'player not found');
       result = { nickname: nick };
       break;
     }
@@ -649,6 +675,24 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'grant_clawback':
       result = await executeClawback(tx, t, requestId, r.requested_by, now);
+      break;
+    case 'redeem_activate':
+      result = await executeActivate(tx, redeemTarget(t), p, requestId, now);
+      break;
+    case 'redeem_pause':
+      result = await executeStatus(tx, redeemTarget(t), 'PAUSED', now);
+      break;
+    case 'redeem_resume':
+      result = await executeStatus(tx, redeemTarget(t), 'ACTIVE', now);
+      break;
+    case 'redeem_cancel':
+      result = await executeStatus(tx, redeemTarget(t), 'CANCELLED', now);
+      break;
+    case 'announcement_withdraw':
+      result = await withdrawAnnouncement(tx, t, r.reason, r.requested_by, now);
+      break;
+    case 'announcement_restore':
+      result = await restoreAnnouncement(tx, t, r.requested_by, now);
       break;
     case 'analytics_exclude':
     case 'analytics_include': {

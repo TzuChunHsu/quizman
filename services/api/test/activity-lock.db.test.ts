@@ -158,6 +158,22 @@ it('records expiration once and refuses tickets that still name the abandoned lo
   ]);
 });
 
+it('denies a pre-deletion queue ticket even if a restored reservation still looks active', async () => {
+  const { bearer, lock } = await queue(uid());
+  const input = { ...lock, refId: `ranked:${answerMode}`, answerMode };
+  const validate = () => signedCall(h, 'POST', '/internal/activity-locks/validate', input, SECRETS.serviceSigning);
+  expect((await validate()).status).toBe(200);
+  const deleted = await call(h, 'POST', '/v1/me/delete', { token: bearer, body: { confirm: 'DELETE' } });
+  expect(deleted.status).toBe(200);
+  expect((await validate()).status).toBe(403);
+  // A partial legacy restore can retain reservation state. A deleted profile must still deny admission.
+  await h.admin`UPDATE game.activity_reservations SET state = 'MATCHMAKING' WHERE user_id = ${lock.userId}`;
+  expect((await validate()).status).toBe(403);
+  expect(await h.admin`SELECT state FROM game.activity_reservations WHERE user_id = ${lock.userId}`).toEqual([
+    { state: 'MATCHMAKING' },
+  ]);
+});
+
 // B09: concurrent entry from several devices and activities never leaves two activities or a stuck lock.
 it('lets exactly one of many concurrent room / queue / solo entries win, from any device', async () => {
   const userId = uid();

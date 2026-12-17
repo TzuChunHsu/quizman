@@ -15,6 +15,7 @@ import { ManifestZ, manifestHash, publish } from '../src/services/releases';
 import { clearConfigCache } from '../src/services/config-provider';
 import { credit } from '../src/services/wallet';
 import { newId } from '../src/lib/ids';
+import { pruneLifecycle } from '../src/jobs/lifecycle';
 import { pruneEphemeral, rolloverSeason } from '../src/jobs/tasks';
 
 function sampleBank(): CategoryBank {
@@ -56,8 +57,91 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     await publishSynthetic(h, { releaseId: 'rel-v5-1', seq: 1 });
   }, 60_000);
 
-  afterAll(async () => {
-    await h?.close();
+  afterAll(async () => h?.close());
+
+  it('does not acknowledge community candidate delivery while collection is disabled', async () => {
+    const result = await signedCall(
+      h,
+      'POST',
+      '/internal/survival/candidates',
+      { releaseId: 'rel-v5-1', matchId: uid(), groupHash: 'group', participantCount: 2, items: [] },
+      SECRETS.serviceSigning,
+    );
+    expect(result.status).toBe(503);
+    expect(result.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE' });
+  });
+
+  it('indexes a pinned official bank once per candidate batch and still rejects all accepted aliases', async () => {
+    const flags = { ...DEFAULT_CONFIG.flags, csCommunityCollection: true };
+    const bank = sampleBank();
+    const answers = bank.answers;
+    let builds = 0;
+    Object.defineProperty(bank, 'answers', { get: () => (++builds, answers) });
+    const result = await ingestCandidateBatchPg(
+      h.api,
+      { ...DEFAULT_CONFIG, flags },
+      {
+        matchId: 'known-answers',
+        groupHash: 'group',
+        participantCount: 2,
+        items: ['番茄', '西紅柿', 'tomato'].map((displayAnswer, i) => ({
+          receiptKey: `known-${i}`,
+          categoryId: 'fruits',
+          normalizedAnswer: displayAnswer,
+          displayAnswer,
+          bankVersion: 1,
+          normalizationVersion: 'default-v1',
+          acceptedAtMs: 1,
+        })),
+      },
+      () => bank,
+    );
+    expect(result).toEqual({ accepted: 0, skippedDuplicates: 0, skippedIneligible: 3 });
+    expect(builds).toBe(1);
+  });
+
+  it('keeps expired candidate replay and repeat-group evidence across lifecycle cleanup', async () => {
+    const cfg = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, csCommunityCollection: true } };
+    const bank: CategoryBank = { ...sampleBank(), id: 'privacy-retention-fixture' };
+    const match = uid(),
+      laterMatch = uid();
+    const key = 'receipt-' + uid();
+    const dbNow = Date.now();
+    const batch = {
+      matchId: match,
+      groupHash: 'same-group-' + uid(),
+      participantCount: 2,
+      accountHashes: ['fixture-a', 'fixture-b'],
+      items: [
+        {
+          receiptKey: key,
+          categoryId: bank.id,
+          normalizedAnswer: '蓮霧',
+          displayAnswer: '蓮霧',
+          bankVersion: bank.version,
+          normalizationVersion: bank.profile,
+          acceptedAtMs: dbNow,
+        },
+      ],
+    };
+    const ingest = (input: typeof batch) => ingestCandidateBatchPg(h.api, cfg, input, () => bank);
+    expect(await ingest(batch)).toMatchObject({ accepted: 1 });
+    await h.admin`UPDATE game.cs_candidate_receipts SET expires_at=${new Date(dbNow - 86_400_000)} WHERE receipt_key=${key}`;
+    const cleanup = await pruneLifecycle(h.api, dbNow);
+    expect(cleanup).toMatchObject({ candidateReceipts: { expiredSampleCount: 1 } });
+    const duplicate = await ingest(batch);
+    expect(duplicate).toEqual({ accepted: 0, skippedDuplicates: 1, skippedIneligible: 0 });
+    const repeated = { ...batch, matchId: laterMatch, items: [{ ...batch.items[0]!, receiptKey: 'receipt-' + uid() }] };
+    expect(await ingest(repeated)).toMatchObject({ accepted: 1 });
+    const [row] = await listCandidatesForReviewPg(h.api, { categoryId: bank.id });
+    expect(row).toMatchObject({
+      acceptedCount: 2,
+      distinctMatchCount: 2,
+      distinctAccountCount: 2,
+      distinctGroupHashCount: 1,
+      status: 'PENDING',
+    });
+    expect(await h.admin`SELECT 1 FROM game.cs_candidate_receipts WHERE receipt_key=${key}`).toHaveLength(1);
   });
 
   it('enforces atomic idempotent receipts, unique account counting, high-priority elevation, and Directus review', async () => {
@@ -236,6 +320,14 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     expect(tel?.unseen_picks).toBe(10);
   });
 
+  it('keeps the bitmap lookup key without indexing the field every merge changes', async () => {
+    const [indexes] = await h.admin<{ lookup: boolean; mutable: boolean }[]>`
+      SELECT to_regclass('game.player_long_term_exposures_pkey') IS NOT NULL AS lookup,
+             to_regclass('game.idx_player_long_term_exposures_updated') IS NOT NULL AS mutable
+    `;
+    expect(indexes).toEqual({ lookup: true, mutable: false });
+  });
+
   it('opens actual Classic and Topic questions, compacts legacy history, and preserves bitmap reads', async () => {
     const config = { ...TEST_CONFIG_LAYER, flags: { longTermExposure: true } };
     const published = await publishSynthetic(h, { releaseId: 'rel-v5-2', seq: 2, config }, 'rel-v5-1');
@@ -252,12 +344,29 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         },
       });
       expect(q.status, JSON.stringify(q.body.error)).toBe(201);
+      const selections = async () =>
+        Number(
+          (
+            await h.api<{ total: string }[]>`
+            SELECT coalesce(sum(selection_count), 0) AS total FROM game.selection_telemetry_daily WHERE mode = ${mode}
+          `
+          )[0]?.total,
+        );
+      const before = await selections();
+      const startKey = idemKey();
       const start = await call(h, 'POST', '/v1/solo/runs', {
         token: tok,
         body: { quoteId: q.body.data.quoteId },
-        idem: idemKey(),
+        idem: startKey,
       });
       expect(start.status, JSON.stringify(start.body.error)).toBe(201);
+      const retry = await call(h, 'POST', '/v1/solo/runs', {
+        token: tok,
+        body: { quoteId: q.body.data.quoteId },
+        idem: startKey,
+      });
+      expect(retry.status).toBe(201);
+      expect(await selections()).toBe(before + 1);
       const run = start.body.data.run;
       const next = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
         token: tok,
@@ -291,23 +400,29 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const users = [uid(), uid()];
       for (const u of users) await call(h, 'GET', '/v1/me', { token: await token(h, u) });
       const matchId = uid();
-      const plan = await signedCall(
-        h,
-        'POST',
-        '/internal/match-plans',
-        {
-          matchId,
-          kind,
-          answerMode: 'MULTIPLE_CHOICE',
-          userIds: users,
-          ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
-        },
-        SECRETS.serviceSigning,
-      );
-      expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
-      const rows = await h.admin<{ user_id: string; fact_family_id: string; question_index: number }[]>`
-        SELECT user_id, fact_family_id, question_index FROM game.question_exposures WHERE context_id = ${matchId} ORDER BY question_index`;
-      expect(rows.length).toBeGreaterThan(2);
+      const request = {
+        matchId,
+        kind,
+        answerMode: 'MULTIPLE_CHOICE',
+        userIds: users,
+        ...(kind === 'ROOM' ? { difficulty: 'EASY', questionCount: 5 } : {}),
+      };
+      const planRequest = () => signedCall(h, 'POST', '/internal/match-plans', request, SECRETS.serviceSigning);
+      const plans = await Promise.all([planRequest(), planRequest()]);
+      const plan = plans[0]!;
+      for (const result of plans) expect(result.status, JSON.stringify(result.body.error)).toBe(201);
+      expect((await planRequest()).status).toBe(201);
+      const [telemetry] = await h.api<{ selection_count: number; question_picks: number }[]>`
+        SELECT selection_count, question_picks FROM game.selection_telemetry_daily WHERE mode = ${kind}
+      `;
+      expect(telemetry).toEqual({ selection_count: 1, question_picks: plan.body.data.questions.length });
+      expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE context_id = ${matchId}`).toHaveLength(0);
+      const candidates = await h.admin<{ fact_family_id: string; question_index: number }[]>`
+        SELECT v.fact_family_id, (p.ordinal - 1)::int AS question_index
+        FROM game.match_plans m CROSS JOIN LATERAL jsonb_array_elements(m.plan->'questions') WITH ORDINALITY p(q, ordinal)
+        JOIN content.release_variants v ON v.variant_id = (p.q->>'variantId')::uuid AND v.release_id = m.release_id
+        WHERE m.match_id = ${matchId} ORDER BY p.ordinal`;
+      expect(candidates).toHaveLength(plan.body.data.questions.length);
       const req = {
         matchId,
         kind,
@@ -331,8 +446,8 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       const settled = await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning);
       expect(settled.status, JSON.stringify(settled.body.error)).toBe(200);
       for (const [i, user] of users.entries()) {
-        const seen = rows.filter((r) => r.user_id === user && r.question_index < i + 1).map((r) => r.fact_family_id);
-        const all = rows.filter((r) => r.user_id === user).map((r) => r.fact_family_id);
+        const seen = candidates.filter((r) => r.question_index < i + 1).map((r) => r.fact_family_id);
+        const all = candidates.map((r) => r.fact_family_id);
         expect((await loadLongTermSelectionInputs(h.api, cfg, [user], all)).longTermSeenFamilies).toEqual(
           new Set(seen),
         );
@@ -352,7 +467,11 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         config: { ...TEST_CONFIG_LAYER, flags: { dynamicHomeThemes: true } },
       }),
     );
-    const theme = { ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest), theme_id: 'test-home' };
+    const theme = {
+      ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest),
+      theme_id: 'test-home',
+      min_app_version: '1.0.0',
+    };
     manifest.shopItems.push({
       itemId: 'home-theme-test',
       type: 'home_theme',
@@ -385,7 +504,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     await h.api.begin((tx) =>
       credit(tx, user, 'coins', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
     );
-    const themes = await call(h, 'GET', '/v1/catalog/themes');
+    const themes = await call(h, 'GET', '/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
     expect(themes.body.data.themes.map((t: { themeId: string }) => t.themeId).sort()).toEqual([
       'classic-light',
       'minimal-dark',
@@ -412,6 +531,44 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(40);
   });
 
+  it('revalidates effective config immediately when a runtime override changes or expires', async () => {
+    const read = (etag?: string) => h.app.request('/v1/config', { headers: etag ? { 'If-None-Match': etag } : {} });
+    const base = await read();
+    const baseTag = base.headers.get('ETag')!;
+    type ConfigResponse = { data: { configHash: string; config: { maintenance: boolean } } };
+    const releaseHash = ((await base.json()) as ConfigResponse).data.configHash;
+    try {
+      const override = async (enabled: boolean) => {
+        await h.admin`INSERT INTO ops.runtime_flags (flag, enabled, reason, set_by, expires_at)
+          VALUES ('maintenance', ${enabled}, 'cache regression', 'test', ${new Date(h.clock.now() + 500)})
+          ON CONFLICT (flag) DO UPDATE SET enabled = EXCLUDED.enabled, expires_at = EXCLUDED.expires_at`;
+      };
+      await override(true);
+      const on = await read(baseTag);
+      expect(on.status).toBe(200);
+      expect(on.headers.get('Cache-Control')).toBe('private, no-cache');
+      const onTag = on.headers.get('ETag')!;
+      expect(onTag).not.toBe(baseTag);
+      expect(((await on.json()) as ConfigResponse).data).toMatchObject({
+        configHash: releaseHash,
+        config: { maintenance: true },
+      });
+      expect((await read(onTag)).status).toBe(304);
+      await override(false);
+      expect((await read(onTag)).status).toBe(200);
+      await override(true);
+      expect((await read(onTag)).status).toBe(304);
+      h.clock.advance(501);
+      const expired = await read(onTag);
+      expect(expired.status).toBe(200);
+      expect(expired.headers.get('ETag')).toBe(baseTag);
+      expect(((await expired.json()) as ConfigResponse).data.config.maintenance).toBe(false);
+    } finally {
+      await h.admin`DELETE FROM ops.runtime_flags WHERE flag = 'maintenance'`;
+      clearConfigCache();
+    }
+  });
+
   it('serves real HTTP 304 Not Modified on /v1/config and /v1/catalog/themes and hides DRAFT themes', async () => {
     const r1 = await h.app.request('/v1/config');
     expect(r1.status).toBe(200);
@@ -423,6 +580,8 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
 
     const t1 = await h.app.request('/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
     expect(t1.status).toBe(200);
+    expect(t1.headers.get('Cache-Control')).toBe('private, no-cache');
+    expect(t1.headers.get('Vary')).toBe('X-Client-Version');
     const body = (await t1.json()) as { data: { themes: { publishStatus: string; themeId: string }[] } };
     expect(body.data.themes.every((t) => t.publishStatus === 'PUBLISHED')).toBe(true);
     expect(body.data.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark', 'test-home']);
@@ -432,5 +591,23 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
       headers: { 'X-Client-Version': '1.0.0', 'If-None-Match': tEtag! },
     });
     expect(t2.status).toBe(304);
+    expect(t2.headers.get('Cache-Control')).toBe('private, no-cache');
+    expect(t2.headers.get('Vary')).toBe('X-Client-Version');
+
+    const older = await h.app.request('/v1/catalog/themes', {
+      headers: { 'X-Client-Version': '0.5.0', 'If-None-Match': tEtag! },
+    });
+    expect(older.status).toBe(200);
+    expect(older.headers.get('ETag')).not.toBe(tEtag);
+    const oldBody = (await older.json()) as typeof body;
+    expect(oldBody.data.themes.map((theme) => theme.themeId)).not.toContain('test-home');
+
+    for (const version of [undefined, 'garbled', '1.0.0-rc.1']) {
+      const requestHeaders: Record<string, string> = { 'If-None-Match': tEtag! };
+      if (version !== undefined) requestHeaders['X-Client-Version'] = version;
+      const unknown = await h.app.request('/v1/catalog/themes', { headers: requestHeaders });
+      expect(unknown.status).toBe(200);
+      expect(((await unknown.json()) as typeof body).data.themes).toEqual([]);
+    }
   });
 });

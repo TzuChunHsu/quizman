@@ -1412,6 +1412,212 @@
         "schema": {}
       },
       {
+        "field": "category",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "公告類型；App 會顯示對應標籤",
+          "options": {
+            "choices": [
+              {
+                "text": "一般公告",
+                "value": "NOTICE"
+              },
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "維護",
+                "value": "MAINTENANCE"
+              },
+              {
+                "text": "版本更新",
+                "value": "UPDATE"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "NOTICE"
+        }
+      },
+      {
+        "field": "priority",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "大廳排序 0–100，數字越大越前面（緊急與置頂仍排在最前）"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "pinned",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "置頂：固定顯示在公告中心最上方（最多 5 則）"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "urgent",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "緊急：玩家開啟 App 時跳出提示，直到讀過為止。必須設定結束時間。"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "誰看得到",
+          "options": {
+            "choices": [
+              {
+                "text": "所有玩家（含訪客）",
+                "value": "ALL"
+              },
+              {
+                "text": "已綁定帳號的玩家",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "尚未綁定的訪客",
+                "value": "GUESTS"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "ALL"
+        }
+      },
+      {
+        "field": "platforms",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "select-multiple-checkbox",
+          "note": "只給某個平台看；都不勾＝所有平台",
+          "options": {
+            "choices": [
+              {
+                "text": "Android",
+                "value": "android"
+              },
+              {
+                "text": "iOS",
+                "value": "ios"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "min_app_version",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "最低 App 版本（例如 1.4.0）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "max_app_version",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "最高 App 版本（例如 1.3.9，提醒舊版更新用）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "action_screen",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "note": "按鈕帶玩家到 App 內的頁面；和外部連結只能選一個",
+          "options": {
+            "choices": [
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "主題挑戰",
+                "value": "TOPICS"
+              },
+              {
+                "text": "對戰",
+                "value": "BATTLE"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "經典模式",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "信箱",
+                "value": "MAIL"
+              },
+              {
+                "text": "排行榜",
+                "value": "LEADERBOARD"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENTS"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "image",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "公告圖片（320–2048px 寬）。選一筆已核准的 ka_media；未核准不會發布。",
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
+        },
+        "schema": {
+          "foreign_key_table": "ka_media",
+          "foreign_key_column": "id"
+        }
+      },
+      {
+        "field": "audience_summary",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預覽：誰會看到這則公告（儲存時自動更新）"
+        },
+        "schema": {}
+      },
+      {
         "field": "status",
         "type": "string",
         "meta": {
@@ -1612,6 +1818,10 @@
               {
                 "text": "所有人含訪客（僅通知）",
                 "value": "NOTICE_ALL"
+              },
+              {
+                "text": "指定族群（已綁定玩家，依註冊期間／等級）",
+                "value": "COHORT"
               }
             ]
           },
@@ -1654,6 +1864,51 @@
         "schema": {}
       },
       {
+        "field": "cohort_joined_from",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "指定族群：註冊時間從這天起（含）；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "cohort_joined_to",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "指定族群：註冊時間在這天之前；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "cohort_min_level",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "指定族群：最低等級 1–1000；留空＝不限"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的金幣；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的靈感；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
         "field": "api_status",
         "type": "string",
         "meta": {
@@ -1678,8 +1933,271 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "已讀／已領／封存人數（API 回寫，不可手改）",
+          "note": "已讀／已領／封存人數、已發金額、可收到人數、預算（API 回寫，不可手改）",
           "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預覽與報表：可收到人數、已領、已發、預算剩餘（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫，不可手改）"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_redeem_campaigns",
+    "meta": {
+      "note": "兌換碼活動（草稿存這裡；啟用、暫停、恢復、取消要在 ops_admin_requests 申請 redeem_activate / redeem_pause / redeem_resume / redeem_cancel 並經審核）。兌換碼本身不會存在 CMS。",
+      "singleton": false,
+      "icon": "redeem",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_redeem_campaigns"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "code_type",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "建立後不能改",
+          "options": {
+            "choices": [
+              {
+                "text": "公開兌換碼（一組碼多人用，可限總數）",
+                "value": "PUBLIC"
+              },
+              {
+                "text": "一次性兌換碼（批次產生，每組只能用一次）",
+                "value": "GENERATED"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "purpose",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "options": {
+            "choices": [
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "新玩家",
+                "value": "NEW_PLAYER"
+              },
+              {
+                "text": "社群",
+                "value": "COMMUNITY"
+              },
+              {
+                "text": "合作夥伴",
+                "value": "PARTNER"
+              },
+              {
+                "text": "補償",
+                "value": "COMPENSATION"
+              }
+            ]
+          },
+          "interface": "select-dropdown"
+        },
+        "schema": {}
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "1–40 字，玩家兌換成功時會看到"
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "note": "內部說明，最多 500 字，玩家看不到"
+        },
+        "schema": {}
+      },
+      {
+        "field": "public_code",
+        "type": "alias",
+        "meta": {
+          "required": false,
+          "special": ["no-data"],
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "公開兌換碼才填：8–32 個英文和數字。只在存檔時送到伺服器，CMS 不保存；留空＝沿用已存的碼"
+        },
+        "schema": null
+      },
+      {
+        "field": "coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "柯基幣，每次兌換 0–5000"
+        },
+        "schema": {}
+      },
+      {
+        "field": "credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "靈感，每次兌換 0–20；超過上限會進待領取"
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝啟用後立刻開始"
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝不會自動結束"
+        },
+        "schema": {}
+      },
+      {
+        "field": "total_limit",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "總兌換次數上限（公開碼）；留空＝只受預算限制"
+        },
+        "schema": {}
+      },
+      {
+        "field": "per_player_limit",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每位玩家最多兌換次數 1–10；一次性兌換碼固定 1"
+        },
+        "schema": {}
+      },
+      {
+        "field": "new_player_max_age_days",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "新玩家活動必填：帳號建立幾天內可以兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "min_account_age_hours",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "帳號至少要建立幾小時才能兌換（防小號）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "這個活動最多發出的柯基幣；用完就停止兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "budget_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "這個活動最多發出的靈感；用完就停止兌換"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "DRAFT／ACTIVE／PAUSED／CANCELLED（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_revision",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "送審時 API 讀這個版本；送審後再改草稿會讓啟用失敗（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_stats",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "已兌換次數、玩家數、剩餘預算、各批次（API 回寫，不可手改）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "用量與異常監控：已兌換、最近一小時、預算剩餘、停用代碼、被鎖定的玩家（API 回寫，不可手改）"
         },
         "schema": {}
       },
@@ -2180,6 +2698,317 @@
     ]
   },
   {
+    "collection": "ka_config_fields",
+    "meta": {
+      "note": "逐項設定編輯器：每個設定鍵一列，型別、範圍與預設值都由伺服器的設定 schema 產生。這裡不存值：儲存時寫進「遊戲設定覆寫」(ka_config) 對應群組，伺服器會再驗證整份設定；發布仍需核准。",
+      "icon": "tune",
+      "singleton": false,
+      "group": null,
+      "sort_field": null,
+      "display_template": "{{key}}（{{range_text}}）"
+    },
+    "schema": {
+      "name": "ka_config_fields"
+    },
+    "fields": [
+      {
+        "field": "key",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "設定鍵",
+          "width": "half"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "length": 160,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "group",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "設定群組",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "group_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "群組名稱",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "high_risk",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "高風險群組：只有 Owner 能改，發布需雙人核准",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "輸入型別（由 schema 產生）",
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "range_text",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "允許的範圍或選項",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "default_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "預設值",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "current_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "目前覆寫值；沒有覆寫時顯示「（使用預設）」",
+          "width": "full"
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_integer",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（整數）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 integer 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "integer"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_number",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（數字）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 number 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "number"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_boolean",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "新的值（開／關）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 boolean 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "boolean"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_choice",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值：從「允許的範圍或選項」中擇一，照原樣輸入",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 enum 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "enum"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_text",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "input",
+          "note": "新的值（文字）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 string 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "string"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "value_json",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "interface": "input-code",
+          "note": "新的值：整段 JSON（陣列或物件整個取代）",
+          "width": "full",
+          "conditions": [
+            {
+              "name": "只在 json 顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_neq": "json"
+                    }
+                  }
+                ]
+              },
+              "hidden": true
+            }
+          ],
+          "options": {
+            "language": "json"
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "use_default",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "勾選後移除覆寫，回到預設值",
+          "width": "half"
+        },
+        "schema": {}
+      },
+      {
+        "field": "change_reason",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "interface": "input-multiline",
+          "note": "修改原因（必填），會一起寫進設定覆寫的紀錄",
+          "width": "full"
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_by",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["user-updated"],
+          "readonly": true,
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "special": ["date-updated"],
+          "readonly": true,
+          "width": "half"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ops_players",
     "meta": {
       "note": "玩家（最小化 PII，唯讀投影）",
@@ -2465,6 +3294,30 @@
               {
                 "text": "grant_clawback（錯誤獎勵回收）",
                 "value": "grant_clawback"
+              },
+              {
+                "text": "redeem_activate（兌換碼活動啟用，需他人核准）",
+                "value": "redeem_activate"
+              },
+              {
+                "text": "redeem_pause（兌換碼緊急暫停）",
+                "value": "redeem_pause"
+              },
+              {
+                "text": "redeem_resume（兌換碼恢復）",
+                "value": "redeem_resume"
+              },
+              {
+                "text": "redeem_cancel（兌換碼取消，不能復原）",
+                "value": "redeem_cancel"
+              },
+              {
+                "text": "announcement_withdraw（立即撤回公告，所有版本都隱藏）",
+                "value": "announcement_withdraw"
+              },
+              {
+                "text": "announcement_restore（恢復已撤回的公告，需他人核准）",
+                "value": "announcement_restore"
               }
             ]
           },
@@ -4249,6 +5102,163 @@
           "required": false,
           "readonly": true,
           "note": "同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_activity",
+    "meta": {
+      "note": "每日／每週／每月活躍玩家（台北時間，唯讀）。活躍＝當天開始任一單人挑戰或參加任一場對戰；只開 App 不算。「估計（下限）」表示統計期間有一部分早於開始追蹤的日子。",
+      "icon": "groups",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_activity"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "日期，或 LATEST（最新一天的副本，給指標面板用）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "台北日期"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "當天活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_guests",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "其中訪客"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_registered",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "其中已綁定帳號"
+        },
+        "schema": {}
+      },
+      {
+        "field": "wau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "含當天往前 7 天的不重複活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "含當天往前 30 天的不重複活躍玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_guests",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "30 天內每次都是以訪客身分遊玩的玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_registered",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "30 天內曾以已綁定帳號遊玩的玩家"
+        },
+        "schema": {}
+      },
+      {
+        "field": "dau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "wau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "mau_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確，或估計（下限）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "tracked_from",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "從這一天起資料完整"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
         },
         "schema": {}
       }

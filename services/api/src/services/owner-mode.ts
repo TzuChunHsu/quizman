@@ -75,7 +75,8 @@ export type SoloPlan =
   | { tier: SoloTier; cooldownMinutes: number; cost: SoloCost; undo: string }
   | { blocked: string; largeGrant?: boolean };
 
-const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS'];
+// COHORT (migration 0050) is counted like a broadcast: its size is only known when it is counted
+const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS', 'COHORT'];
 const n = (p: AdminActionReq['params'], k: string) => Number(p[k] ?? 0);
 const none: SoloCost = { coins: 0, credits: 0, broadcasts: 0 };
 
@@ -146,6 +147,13 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
         cost: none,
         undo: '回收後無法自動復原；收錯時以補償發還',
       };
+    case 'redeem_activate':
+      // independent approval is part of the redemption policy (ADR 0027): never one person alone
+      return { blocked: '兌換碼活動啟用需要另一位人員核准，不能單人確認' };
+    case 'redeem_resume':
+      return confirm('以 redeem_pause 立即暫停，不需核准');
+    case 'announcement_restore':
+      return confirm('以 announcement_withdraw 立即撤回公告，不需核准');
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }

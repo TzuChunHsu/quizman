@@ -175,7 +175,8 @@ step and not done yet.
 
 ## In Directus
 
-The hook (`ka-publish`) keeps four read-only collections in step:
+The hook (`ka-publish`) keeps these read-only collections in step (`ana_activity` and `ana_liveops` are described in
+their own sections):
 
 - `ana_topic_stats`: every metric for the windows D7, D30, D90 and all time, per topic, answer mode and difficulty,
   plus pool readiness (tiers with enough approved questions). Topics nobody played still get a row (cold topics).
@@ -191,6 +192,33 @@ The Insights dashboard 「主題營運分析」 (`infra/directus/schema/dashboar
 pass-rate and player rankings, high-abandon and cold topics, readiness and the flagged questions. From a topic row
 the editor opens the topic (`ka_topics`, which lists its analytics and question analytics) and from there each
 question. Links point only at topics and questions this CMS holds; the name and id columns always keep the value.
+
+## Active players (DAU, WAU, MAU; migration 0051)
+
+A player is **active** on a Taipei calendar day when they started a solo run of any mode, or took part in a match
+(ranked, friend room or Category Survival) that day. Opening the app without playing is not recorded and does not
+count, so these figures measure play.
+
+- **Source.** Every 5 minutes the scheduled job (`services/api/src/services/activity.ts`) folds the players of the day
+  before its last finished day and every later day up to today into `analytics.player_activity_days` (one row per
+  player and day: day, user id, guest flag; nothing else). It reads `game.solo_runs` by start time (new index
+  `solo_runs_started`), `game.matches` by end time and `game.cs_match_history` by end time. Refolds are idempotent.
+- **Aggregate.** It then recomputes `analytics.activity_daily` for those days: DAU and its guest share, WAU (distinct
+  players over the day and the 6 before it) and MAU (distinct players over 30 days). A player counts as a guest in
+  MAU only when every active day in the window was as a guest.
+- **Exact or estimated.** Runs and matches are never deleted before 7 days after settlement, so on its first run the
+  job backfills 6 earlier days and records that first complete day as `tracked_from`. A figure is **exact** only when
+  its whole window starts on or after `tracked_from`; otherwise it is a lower bound and every surface labels it
+  「估計（下限）」. WAU is exact from the first run; MAU becomes exact 30 days after `tracked_from`. If the job stops for
+  longer than the sources are kept, tracking restarts and no window across the gap is ever called exact.
+- **Retention.** Player rows: 35 days, then deleted in bounded batches; account deletion removes a player's rows at
+  once. Aggregates (no player id): 730 days.
+- **Delivery.** `GET /internal/analytics/activity?days=N` (signed, aggregates only) → Directus `ana_activity`, synced at
+  minutes 5 and 35, with a `LATEST` copy of the newest day for metric panels. Dashboard 「活躍玩家」: DAU, WAU, MAU, a
+  status panel that states which figures are exact, daily DAU and rolling MAU charts, a 14-day table and a help label.
+- **Tests.** `services/api/test/activity.db.test.ts` (every mode counted once per Taipei day, Taipei midnight boundary,
+  guest share, idempotent refold, exactness over 30 days, gap restart, retention, account deletion, signed route with
+  aggregates only); `infra/directus/extensions/ka-publish/src/activity.test.js` (labels never show an estimate as exact).
 
 ## Public numbers
 

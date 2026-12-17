@@ -8,9 +8,12 @@
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, dayKey } from '@ka/shared';
+import { z } from 'zod';
 import { activeRetention } from '../jobs/lifecycle';
 
 const TZ = 'Asia/Taipei';
+// A calendar date, not a timestamp or a PostgreSQL year-zero value.
+export const AnalyticsDayZ = z.iso.date().refine((day) => !day.startsWith('0000-'), 'year must be at least 0001');
 /** Runs can be finished with a time slightly in the past (deadline, sweep); look this far back for missing ones. */
 export const LOOKBACK_MS = 15 * 60_000;
 export const BATCH_RUNS = 2000;
@@ -352,7 +355,8 @@ export async function runAnalyticsJob(sql: Sql, now: number, maxSteps = 5) {
 
 /** Historical backfill: move the cursor back; the job then rebuilds everything after it (idempotent). */
 export async function startBackfill(sql: AnySql, fromDay: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDay)) throw new ApiError('VALIDATION_FAILED', 'fromDay must be YYYY-MM-DD');
+  if (!AnalyticsDayZ.safeParse(fromDay).success)
+    throw new ApiError('VALIDATION_FAILED', 'fromDay must be a calendar date in YYYY-MM-DD');
   const at = new Date(`${fromDay}T00:00:00+08:00`);
   await sql`
     INSERT INTO analytics.job_state (name, cursor_at) VALUES ('topic_runs', ${at})
@@ -709,9 +713,8 @@ function questionDaily(sql: AnySql, f: AnalyticsFilter, topicIds: string[]) {
 export const MAX_REPORT_DAYS = 400;
 
 export function checkFilter(f: AnalyticsFilter, maxDays = Infinity) {
-  const re = /^\d{4}-\d{2}-\d{2}$/;
-  if (!re.test(f.from) || !re.test(f.to) || f.from > f.to)
-    throw new ApiError('VALIDATION_FAILED', 'from/to must be YYYY-MM-DD with from ≤ to');
+  if (!AnalyticsDayZ.safeParse(f.from).success || !AnalyticsDayZ.safeParse(f.to).success || f.from > f.to)
+    throw new ApiError('VALIDATION_FAILED', 'from/to must be calendar dates in YYYY-MM-DD with from ≤ to');
   const days = (Date.parse(f.to) - Date.parse(f.from)) / 86_400_000;
   if (days > maxDays) throw new ApiError('VALIDATION_FAILED', `range too long (max ${maxDays} days)`);
 }
@@ -1132,6 +1135,9 @@ export function windowsFor(now: number) {
 /** Flattens metric rows for CSV: rates become a percentage (or empty below the sample minimum) plus n. */
 export function toCsv(rows: Record<string, unknown>[]): string {
   if (!rows.length) return '';
+  // Treat source text separately from numeric metrics. CSV quoting alone does not stop formula interpretation.
+  // https://owasp.org/www-community/attacks/CSV_Injection
+  const safeText = (s: string) => (/^[\t\r\n]/.test(s) || /^[=+\-@＝＋－＠]/.test(s.trimStart()) ? `'${s}` : s);
   const flat = rows.map((row) => {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(row)) {
@@ -1140,15 +1146,16 @@ export function toCsv(rows: Record<string, unknown>[]): string {
         out[k] = r.rate === null ? '' : (r.rate * 100).toFixed(1);
         out[`${k}_n`] = String(r.den);
       } else if (v && typeof v === 'object') out[k] = JSON.stringify(v);
-      else out[k] = v === null || v === undefined ? '' : String(v);
+      else if (v === null || v === undefined) out[k] = '';
+      else out[k] = typeof v === 'number' || typeof v === 'boolean' ? String(v) : safeText(String(v));
     }
     return out;
   });
   const cols = Object.keys(flat[0]!);
-  const esc = (s: string) => {
-    // a leading = + - @ would be run as a formula by spreadsheet apps
-    const safe = /^[=+\-@]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  return [cols.join(','), ...flat.map((r) => cols.map((c) => esc(r[c] ?? '')).join(','))].join('\n') + '\n';
+  const esc = (s: string) => (/[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  return (
+    [cols.map((c) => esc(safeText(c))).join(','), ...flat.map((r) => cols.map((c) => esc(r[c] ?? '')).join(','))].join(
+      '\n',
+    ) + '\n'
+  );
 }

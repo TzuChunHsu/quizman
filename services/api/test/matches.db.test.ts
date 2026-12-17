@@ -3,6 +3,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
+import { requestDeletion } from '../src/services/profiles';
+import { purgeHistory, purgeMatchPlans } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { ROOM_JOIN_PER_ADDRESS_PER_MIN } from '../src/routes/player';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
@@ -234,6 +236,7 @@ describe('ranked', () => {
       status: 'COMPLETED',
       questionCount: 10,
       endedAt: new Date(h.clock.now()).toISOString(),
+      exposedQuestions: { [a]: 10, [b]: 10 },
       players: [
         { userId: a, total: 9000, correct: 8, answered: 10, validSubmissions: 10, abandoned: false },
         { userId: b, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
@@ -311,6 +314,110 @@ describe('ranked', () => {
       losses: 1,
       winRatePct: 0,
     });
+
+    // Production retention drops the plan and visible history, not the consumed-match proof.
+    const now = Date.now();
+    const old = new Date(now - 400 * 86_400_000);
+    await h.admin`UPDATE game.matches SET ended_at = ${old}, settled_at = ${old} WHERE match_id = ${matchId}`;
+    await h.admin`UPDATE game.match_plans SET created_at = ${old} WHERE match_id = ${matchId}`;
+    await purgeMatchPlans(h.api, now);
+    await purgeHistory(h.api, now, { maxPages: 4, clock: () => now });
+    expect(await h.admin`SELECT 1 FROM game.match_plans WHERE match_id = ${matchId}`).toHaveLength(0);
+    expect(await h.admin`SELECT 1 FROM game.matches WHERE match_id = ${matchId}`).toHaveLength(0);
+    expect(await h.admin`SELECT payload_hash FROM ops.settlement_inbox WHERE match_id = ${matchId}`).toEqual([
+      { payload_hash: summaryHash },
+    ]);
+
+    const replay = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...req, summaryHash },
+      SECRETS.serviceSigning,
+    );
+    expect(replay.status).toBe(200);
+    expect(replay.body.data).toEqual({ ...s1.body.data, replayed: true });
+    const divergent = await signedCall(
+      h,
+      'POST',
+      '/internal/settlements',
+      { ...tampered, summaryHash: await sha256(canonicalJson(tampered)) },
+      SECRETS.serviceSigning,
+    );
+    expect(divergent.status).toBe(409);
+    expect(divergent.body.error?.code).toBe('CONFLICT');
+    expect(await h.admin`SELECT state FROM game.activity_reservations WHERE user_id = ${a}`).toEqual([
+      { state: 'MATCHMAKING' },
+    ]);
+    expect(
+      await h.admin`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`,
+    ).toEqual(ratings);
+    expect(await h.admin`SELECT 1 FROM game.matches WHERE match_id = ${matchId}`).toHaveLength(0);
+  });
+
+  it('rejects a replay of a committed ranked handoff after one account is deleted', async () => {
+    const players: { userId: string; lockId: string; sessionId: string }[] = [];
+    for (const userId of [uid(), uid()]) {
+      const res = await call(h, 'POST', '/v1/matchmaking/tickets', {
+        token: await token(h, userId),
+        body: { answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(res.status).toBe(201);
+      const t = await verifyToken<WsTicketClaims>(SECRETS.ticket, res.body.data.ws.ticket, h.clock.now());
+      players.push({ userId, lockId: t!.lid, sessionId: t!.sid });
+    }
+    const { body } = await signedCall(
+      h,
+      'POST',
+      '/internal/activity-locks/ranked-state',
+      {
+        answerMode: 'MULTIPLE_CHOICE',
+      },
+      SECRETS.serviceSigning,
+    );
+    const matchId = uid();
+    const payload = {
+      matchId,
+      players,
+      answerMode: 'MULTIPLE_CHOICE',
+      seasonId: body.data.seasonId,
+      releaseId: body.data.releaseId,
+    };
+    const handoff = () => signedCall(h, 'POST', '/internal/activity-locks/match', payload, SECRETS.serviceSigning);
+    expect((await handoff()).status).toBe(200);
+    expect((await handoff()).status).toBe(200);
+    await h.api.begin((tx) => requestDeletion(tx, players[0]!.userId, h.clock.now()));
+    const rejected = await handoff();
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.error).toMatchObject({
+      code: 'CONFLICT',
+      details: { staleUserIds: [players[0]!.userId], committedHandoff: true },
+    });
+    expect(
+      await h.admin`SELECT state,match_id FROM game.activity_reservations WHERE lock_id=${players[1]!.lockId}`,
+    ).toEqual([{ state: 'IN_MATCH', match_id: matchId }]);
+    expect(await h.admin`SELECT 1 FROM ops.settlement_inbox WHERE match_id=${matchId}`).toEqual([]);
+  });
+
+  it('closes ranked admission when a published ready pool loses a weighted category', async () => {
+    await h.admin`
+      INSERT INTO content.revoked_questions (question_id, reason, revoked_by)
+      SELECT DISTINCT rv.question_id, 'ranked live health fixture', 'test'
+      FROM content.release_variants rv
+      WHERE rv.release_id = 'r-mp-1' AND rv.category = 'sports'
+      ON CONFLICT DO NOTHING`;
+    try {
+      const ticket = await call(h, 'POST', '/v1/matchmaking/tickets', {
+        token: await token(h, uid()),
+        body: { answerMode: 'MULTIPLE_CHOICE' },
+      });
+      expect(ticket.body.error).toMatchObject({
+        code: 'QUEUE_CLOSED',
+        message: 'current ranked pool for this answer mode is not ready',
+      });
+    } finally {
+      await h.admin`DELETE FROM content.revoked_questions WHERE reason = 'ranked live health fixture'`;
+    }
   });
 
   it('queue closes outside the schedule window', async () => {
@@ -414,7 +521,7 @@ describe('room code guessing from one network (B11)', () => {
   });
 });
 
-it('saves exposures only for the committed plan when two room requests race', async () => {
+it('concurrent plan requests agree without recording exposure before opening', async () => {
   const matchId = uid();
   const players = [uid(), uid()];
   const planRequest = (userId: string) =>
@@ -458,13 +565,7 @@ it('saves exposures only for the committed plan when two room requests race', as
     const [a, b] = await Promise.all(requests);
     expect([a!.status, b!.status]).toEqual([201, 201]);
     expect(a!.body.data).toEqual(b!.body.data);
-    const rows = await h.admin<{ user_id: string; question_id: string }[]>`
-      SELECT user_id, question_id FROM game.question_exposures
-      WHERE context_id = ${matchId} ORDER BY question_index`;
-    expect(rows).toHaveLength(5);
-    expect(new Set(rows.map((row) => row.user_id)).size).toBe(1);
-    const plan = a!.body.data as { questions: { public: { questionId: string } }[] };
-    expect(rows.map((row) => row.question_id)).toEqual(plan.questions.map((q) => q.public.questionId));
+    expect(await h.admin`SELECT 1 FROM game.question_exposures WHERE context_id = ${matchId}`).toHaveLength(0);
   } finally {
     await Promise.allSettled(requests);
     await h.admin.unsafe(`

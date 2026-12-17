@@ -243,3 +243,16 @@ describe('committed category bank', () => {
     }
   });
 });
+
+describe('V5 category type fields', () => {
+  it('accepts an explicit type that agrees with closedSet and rules text, and rejects a mismatch or CUSTOM', () => {
+    const open = validateCategory(
+      cat({ categoryType: 'OPEN', acceptanceRulesZhTW: '常見蔬菜皆可', exclusionRulesZhTW: '水果不算' }),
+      small,
+    );
+    expect(open.issues.filter((i) => i.level === 'error')).toEqual([]);
+    const mismatch = validateCategory(cat({ categoryType: 'CLOSED' }), small);
+    expect(mismatch.issues.some((i) => i.message.includes('must have a closedSet'))).toBe(true);
+    expect(validateCategory(cat({ categoryType: 'CUSTOM' }), small).category).toBeNull();
+  });
+});

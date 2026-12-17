@@ -126,6 +126,40 @@ describe('realtime edge: WebSocket upgrades', () => {
   });
 });
 
+describe('realtime deletion delivery edge', () => {
+  const path = '/internal/account-deletions';
+  const fakeNotice = { userId: identity.sub, lockId: identity.lid, kind: 'ROOM', ref: ROOM };
+  const invoke = async (notice: unknown, secret = SERVICE) => {
+    const ctx = harness();
+    const body = JSON.stringify(notice);
+    const ts = Date.now();
+    const sig = await signRequest(secret, 'POST', path, body, ts);
+    const res = await worker.fetch(
+      new Request('https://rt.example' + path, {
+        method: 'POST',
+        body,
+        headers: { 'X-KA-Timestamp': String(ts), 'X-KA-Signature': sig },
+      }),
+      ctx.env,
+    );
+    return { status: res.status, seen: ctx.seen };
+  };
+  it.each([
+    [fakeNotice, 'ROOMS', ROOM],
+    [{ ...fakeNotice, kind: 'QUEUE', ref: 'TEXT_ENTRY' }, 'MATCHMAKER', 'TEXT_ENTRY'],
+  ])('allows only the exact signed target to reach its namespace', async (notice, ns, name) => {
+    const result = await invoke(notice);
+    expect(result.status).toBe(200);
+    expect(result.seen).toHaveLength(1);
+    expect(result.seen[0]).toMatchObject({ ns, name, body: JSON.stringify(notice) });
+  });
+  it('refuses a wrong signer, malformed target and credential-bearing additions without routing', async () => {
+    expect(await invoke(fakeNotice, 'different-secret')).toEqual({ status: 401, seen: [] });
+    expect(await invoke({ ...fakeNotice, kind: 'QUEUE' })).toEqual({ status: 400, seen: [] });
+    expect(await invoke({ ...fakeNotice, sessionId: 'unexpected' })).toEqual({ status: 400, seen: [] });
+  });
+});
+
 describe('realtime edge: internal room calls', () => {
   const path = `/internal/rooms/${ROOM}/leave`;
   const body = JSON.stringify({ userId: identity.sub, lockId: identity.lid, extra: 'dropped' });

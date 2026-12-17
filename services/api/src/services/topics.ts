@@ -244,8 +244,13 @@ export async function topicCatalog(
   now: number,
 ) {
   const pub = await publicTopics(sql, cfg, releaseId, media, now);
+  // Lifetime stars survive ruleset changes. Keep correct/plays from that same earned row; do not combine scores
+  // or play counts across different question counts. Prefer the most recently updated row on a star tie.
   const progress = await sql<TopicProgressRow[]>`
-    SELECT topic_id, answer_mode, difficulty, best_stars, best_correct, plays FROM game.topic_progress WHERE user_id = ${userId}`;
+    SELECT DISTINCT ON (topic_id, answer_mode, difficulty)
+      topic_id, answer_mode, difficulty, best_stars, best_correct, plays
+    FROM game.topic_progress WHERE user_id = ${userId}
+    ORDER BY topic_id, answer_mode, difficulty, best_stars DESC, updated_at DESC, ruleset COLLATE "C"`;
   const rewards = await sql<{ topic_id: string; answer_mode: string; difficulty: string; reward_kind: string }[]>`
     SELECT topic_id, answer_mode, difficulty, reward_kind FROM game.topic_rewards WHERE user_id = ${userId} AND campaign_id = 'base'`;
   const topics = pub.map((t) => {
@@ -305,3 +310,6 @@ export async function topicCatalog(
   });
   return { questionCount: cfg.topic.questionCount, entryCost: cfg.credits.entryCost.TOPIC, topics };
 }
+
+/** The same bucketed, signed picture link, for other public pictures (announcement images). */
+export const publicImage = image;

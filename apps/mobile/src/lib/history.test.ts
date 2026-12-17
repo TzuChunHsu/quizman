@@ -99,3 +99,19 @@ describe('history formatting', () => {
     expect(ordered.map((x) => x.seasonId)).toEqual(['cur-mc', 'cur-text', 'old']);
   });
 });
+
+it('shows survival results without quiz denominators or ranked changes', () => {
+  const row = {
+    kind: 'CATEGORY_SURVIVAL',
+    match_id: 'recent-survival',
+    ended_at: '2026-12-15T00:00:00Z',
+    rank: 1,
+    correct: 5,
+    players: 4,
+    abandoned: false,
+    outcome: 'WIN',
+  } as const;
+  expect(matchTitle(row, labels)).toBe('逛三園・4 人');
+  expect(matchResult(row)).toBe('獲勝・答對 5 題');
+  expect(matchResult({ ...row, abandoned: true })).toBe('中途離開・答對 5 題');
+});

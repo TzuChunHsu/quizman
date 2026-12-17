@@ -9,16 +9,27 @@
  * - Credits over the caps wait in economy.pending_entitlements (the same rule as every other credit grant).
  * - Guests can read NOTICE_ALL mail but never receive attachments (guest policy C keeps admin-sent value for
  *   registered players until the Owner decides otherwise, docs/GUEST_POLICY.md).
+ * - V2 (migration 0050): a campaign may carry a total budget. Claims of a budgeted campaign are serialised on its
+ *   game.mail_campaign_spend row, so the budget holds however many players claim at once.
  */
 import type { Sql, TxSql } from '@ka/db';
-import { ApiError, MAIL_LIMITS, type GameConfig, type MailDraft, type MailItemDto } from '@ka/shared';
+import {
+  ApiError,
+  MAIL_LIMITS,
+  type GameConfig,
+  type MailDraft,
+  type MailHistoryItemDto,
+  type MailItemDto,
+} from '@ka/shared';
 import { newId } from '../lib/ids';
 import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
+import { mailTargetingAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const MAIL_SOURCE = 'MAIL_REWARD';
 export const MAIL_PAGE = 100;
+export const MAIL_HISTORY_PAGE = 30;
 
 type Kind = MailItemDto['kind'];
 interface Row {
@@ -44,23 +55,55 @@ const sourceId = (campaignId: string, userId: string) => `${campaignId}:${userId
 export async function upsertDraft(sql: Sql, d: MailDraft) {
   const [staff] = await sql`SELECT 1 FROM ops.staff WHERE user_id = ${d.editedBy}::uuid AND active`;
   if (!staff) throw new ApiError('FORBIDDEN', 'not an active staff member');
+  const v2 = await mailTargetingAvailable(sql);
+  const cohort = d.audience === 'COHORT' ? d.cohort : null;
+  if (!v2 && (cohort || d.budgetCoins !== null || d.budgetCredits !== null))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'targeted mail and budgets need migration 0050');
   return sql.begin(async (tx) => {
     const [cur] = await tx<{ status: string; revision: number }[]>`
       SELECT status, revision FROM game.mail_campaigns WHERE campaign_id = ${d.campaignId} FOR UPDATE`;
     if (cur && cur.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${cur.status}; make a new one`);
     const ts = (v: string | null) => (v ? new Date(v) : null);
+    // V2 columns are written in the same statement as the audience, so the COHORT check sees them together
+    const extra = v2
+      ? {
+          cohort_joined_from: ts(cohort?.joinedFrom ?? null),
+          cohort_joined_to: ts(cohort?.joinedTo ?? null),
+          cohort_min_level: cohort?.minLevel ?? null,
+          budget_coins: d.budgetCoins,
+          budget_credits: d.budgetCredits,
+        }
+      : null;
     if (cur) {
       await tx`
         UPDATE game.mail_campaigns SET kind = ${d.kind}, title = ${d.title}, body = ${d.body}, coins = ${d.coins},
           credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
           starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
+          ${
+            extra
+              ? tx`, cohort_joined_from = ${extra.cohort_joined_from}, cohort_joined_to = ${extra.cohort_joined_to},
+                  cohort_min_level = ${extra.cohort_min_level}, budget_coins = ${extra.budget_coins},
+                  budget_credits = ${extra.budget_credits}`
+              : tx``
+          }
         WHERE campaign_id = ${d.campaignId}`;
       await tx`DELETE FROM game.mail_recipients WHERE campaign_id = ${d.campaignId}`;
     } else {
       await tx`
-        INSERT INTO game.mail_campaigns (campaign_id, kind, title, body, coins, credits, audience, audience_cutoff, starts_at, expires_at, created_by)
-        VALUES (${d.campaignId}, ${d.kind}, ${d.title}, ${d.body}, ${d.coins}, ${d.credits}, ${d.audience},
-                ${ts(d.audienceCutoff)}, ${ts(d.startsAt)}, ${ts(d.expiresAt)}, ${d.editedBy})`;
+        INSERT INTO game.mail_campaigns ${tx({
+          campaign_id: d.campaignId,
+          kind: d.kind,
+          title: d.title,
+          body: d.body,
+          coins: d.coins,
+          credits: d.credits,
+          audience: d.audience,
+          audience_cutoff: ts(d.audienceCutoff),
+          starts_at: ts(d.startsAt),
+          expires_at: ts(d.expiresAt),
+          created_by: d.editedBy,
+          ...extra,
+        })}`;
     }
     const ids = [...new Set(d.recipients)];
     if (ids.length) {
@@ -85,15 +128,51 @@ export interface MailPublishParams extends Record<string, string | number | bool
   recipients: number;
 }
 
-/** The facts approvers sign off on, read from the draft by the server — never taken from the request form. */
+/** The V2 facts of a campaign (migration 0050), read through to_jsonb so they read as null before it. */
+interface V2Facts {
+  cohort_joined_from: string | null;
+  cohort_joined_to: string | null;
+  cohort_min_level: number | null;
+  budget_coins: number | null;
+  budget_credits: number | null;
+}
+const v2Facts = (sql: Sql | TxSql) => sql`
+  (to_jsonb(c)->>'cohort_joined_from') AS cohort_joined_from, (to_jsonb(c)->>'cohort_joined_to') AS cohort_joined_to,
+  (to_jsonb(c)->>'cohort_min_level')::int AS cohort_min_level, (to_jsonb(c)->>'budget_coins')::bigint AS budget_coins,
+  (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits`;
+const isoOrNull = (v: string | null) => (v ? new Date(v).toISOString() : null);
+
+/**
+ * The facts approvers sign off on, read from the draft by the server — never taken from the request form. The
+ * targeting and budget are only added when used, so a V1 request looks exactly as before.
+ */
 export async function publishFacts(sql: Sql | TxSql, campaignId: string): Promise<MailPublishParams> {
-  const [c] = await sql<{ status: string; revision: number; coins: number; credits: number; audience: string }[]>`
-    SELECT status, revision, coins, credits, audience FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+  const [c] = await sql<
+    ({ status: string; revision: number; coins: number; credits: number; audience: string } & V2Facts)[]
+  >`
+    SELECT c.status, c.revision, c.coins, c.credits, c.audience, ${v2Facts(sql)}
+    FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
   const [{ n } = { n: 0 }] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM game.mail_recipients WHERE campaign_id = ${campaignId}::uuid`;
-  return { revision: c.revision, coins: c.coins, credits: c.credits, audience: c.audience, recipients: n };
+  const facts: MailPublishParams = {
+    revision: c.revision,
+    coins: c.coins,
+    credits: c.credits,
+    audience: c.audience,
+    recipients: n,
+  };
+  if (c.budget_coins !== null) facts.budgetCoins = Number(c.budget_coins);
+  if (c.budget_credits !== null) facts.budgetCredits = Number(c.budget_credits);
+  if (c.audience === 'COHORT') {
+    const from = isoOrNull(c.cohort_joined_from);
+    const to = isoOrNull(c.cohort_joined_to);
+    if (from) facts.joinedFrom = from;
+    if (to) facts.joinedTo = to;
+    if (c.cohort_min_level !== null) facts.minLevel = c.cohort_min_level;
+  }
+  return facts;
 }
 
 /**
@@ -135,6 +214,16 @@ export async function executePublish(
 }
 
 /**
+ * COHORT membership of profile `p` for campaign `c` (migration 0050): registered, joined inside the window, level at
+ * least the minimum. Read through to_jsonb so the query still parses before the migration (no COHORT rows exist then).
+ */
+const cohortMatch = (sql: Sql | TxSql) => sql`
+  NOT p.is_guest
+  AND p.created_at >= coalesce((to_jsonb(c)->>'cohort_joined_from')::timestamptz, '-infinity'::timestamptz)
+  AND p.created_at < coalesce((to_jsonb(c)->>'cohort_joined_to')::timestamptz, 'infinity'::timestamptz)
+  AND p.level >= coalesce((to_jsonb(c)->>'cohort_min_level')::int, 1)`;
+
+/**
  * The players a draft would reach if published with this cutoff: the same rule as visible() below, counted. Used by
  * the large-payout preview, whose count becomes the payout's hard cap (params.maxClaims).
  */
@@ -157,7 +246,9 @@ export async function eligibleAt(
                  SELECT 1 FROM game.solo_runs sr
                  WHERE sr.user_id = p.user_id AND sr.state = 'FINISHED' AND sr.started_at <= ${cutoff})))
            OR (c.audience = 'USER_LIST' AND EXISTS (
-                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id)))
+                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id))
+           OR c.audience = 'NOTICE_ALL'
+           OR (c.audience = 'COHORT' AND p.created_at <= ${cutoff} AND ${cohortMatch(sql)}))
     ORDER BY p.created_at, p.user_id
     LIMIT 5`;
   return { players: rows[0]?.n ?? 0, sample: rows.map((r) => r.nickname) };
@@ -183,20 +274,58 @@ async function claimedCount(tx: TxSql, campaignId: string) {
   return n;
 }
 
-/** CMS status view of one campaign (counts only, no player ids). */
-export async function campaignStats(sql: Sql, campaignId: string) {
-  const [c] = await sql<{ status: string; revision: number; published_at: Date | null }[]>`
-    SELECT status, revision, published_at FROM game.mail_campaigns WHERE campaign_id = ${campaignId}::uuid`;
+/**
+ * CMS status view and report of one campaign (counts and totals only, no player ids). For a draft, `eligible` is the
+ * preview: how many players it would reach if published now and the most it could pay out.
+ */
+export async function campaignStats(sql: Sql, campaignId: string, now = Date.now()) {
+  const [c] = await sql<
+    ({
+      status: string;
+      revision: number;
+      published_at: Date | null;
+      audience_cutoff: Date | null;
+      coins: number;
+      credits: number;
+    } & V2Facts)[]
+  >`
+    SELECT c.status, c.revision, c.published_at, c.audience_cutoff, c.coins, c.credits, ${v2Facts(sql)}
+    FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'mail campaign not found');
-  const [s] = await sql<{ read: number; claimed: number; archived: number }[]>`
-    SELECT count(read_at)::int AS read, count(claimed_at)::int AS claimed, count(archived_at)::int AS archived
+  const [s] = await sql<{ read: number; claimed: number; archived: number; coins: number; credits: number }[]>`
+    SELECT count(read_at)::int AS read, count(claimed_at)::int AS claimed, count(archived_at)::int AS archived,
+           coalesce(sum((claim_result ->> 'coins')::int), 0)::int AS coins,
+           coalesce(sum((claim_result #>> '{credits,toFree}')::int + (claim_result #>> '{credits,toReserve}')::int
+                        + (claim_result #>> '{credits,pending}')::int), 0)::int AS credits
     FROM game.mail_state WHERE campaign_id = ${campaignId}::uuid`;
+  const stats = s ?? { read: 0, claimed: 0, archived: 0, coins: 0, credits: 0 };
+  const cutoff = c.audience_cutoff ?? new Date(now);
+  const { players } = await eligibleAt(sql, campaignId, cutoff);
+  const budget = (cap: number | null, paid: number) =>
+    cap === null ? null : { total: Number(cap), paid, remaining: Math.max(0, Number(cap) - paid) };
   return {
     campaignId,
     status: c.status,
     revision: c.revision,
     publishedAt: c.published_at?.toISOString() ?? null,
-    ...s!,
+    read: stats.read,
+    claimed: stats.claimed,
+    archived: stats.archived,
+    /** what players actually received, from their own claim records */
+    paid: { coins: stats.coins, credits: stats.credits },
+    /** players the audience reaches at the cutoff (publish time, or now for a draft) */
+    eligible: players,
+    /** the most the campaign could pay: every eligible player, capped by the budget */
+    projected: {
+      coins: Math.min(players * c.coins, c.budget_coins === null ? Infinity : Number(c.budget_coins)),
+      credits: Math.min(players * c.credits, c.budget_credits === null ? Infinity : Number(c.budget_credits)),
+    },
+    claimRate:
+      players > 0 && (c.coins > 0 || c.credits > 0) ? Math.round((stats.claimed / players) * 1000) / 1000 : null,
+    budget: {
+      coins: budget(c.budget_coins, stats.coins),
+      credits: budget(c.budget_credits, stats.credits),
+    },
   };
 }
 
@@ -206,11 +335,9 @@ export async function campaignStats(sql: Sql, campaignId: string) {
  * The mail one player can see now. Audience rules live here only, so list, detail, read and claim agree:
  * a mail the player cannot see does not exist for them (NOT_FOUND, never FORBIDDEN, so ids cannot be probed).
  */
-async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
+function visibleMailPage(sql: Sql | TxSql, userId: string, now: number, campaignId?: string) {
   const at = new Date(now);
-  return sql<Row[]>`
-    SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
-           s.read_at, s.claimed_at, s.claim_result
+  return sql`
     FROM game.mail_campaigns c
     JOIN game.profiles p ON p.user_id = ${userId}::uuid AND p.deleted_at IS NULL
     LEFT JOIN game.mail_state s ON s.campaign_id = c.campaign_id AND s.user_id = p.user_id
@@ -230,10 +357,19 @@ async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId
                  SELECT 1 FROM game.solo_runs sr
                  WHERE sr.user_id = p.user_id AND sr.state = 'FINISHED' AND sr.started_at <= c.audience_cutoff)))
            OR (c.audience = 'USER_LIST' AND EXISTS (
-                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id)))
+                 SELECT 1 FROM game.mail_recipients r WHERE r.campaign_id = c.campaign_id AND r.user_id = p.user_id))
+           -- targeted (0050): the cutoff keeps accounts made after publishing out, as for every broadcast
+           OR (c.audience = 'COHORT' AND p.created_at <= c.audience_cutoff AND ${cohortMatch(sql)}))
       ${campaignId ? sql`AND c.campaign_id = ${campaignId}::uuid` : sql``}
     ORDER BY coalesce(c.starts_at, c.published_at) DESC, c.campaign_id
     LIMIT ${MAIL_PAGE}`;
+}
+
+async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId?: string): Promise<Row[]> {
+  return sql<Row[]>`
+    SELECT c.campaign_id, c.kind, c.title, c.body, c.coins, c.credits, c.starts_at, c.published_at, c.expires_at,
+           s.read_at, s.claimed_at, s.claim_result
+    ${visibleMailPage(sql, userId, now, campaignId)}`;
 }
 
 const hasReward = (r: Pick<Row, 'coins' | 'credits'>) => r.coins > 0 || r.credits > 0;
@@ -260,8 +396,15 @@ export async function listMail(sql: Sql, p: ProfileRow, now: number) {
 }
 
 export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
-  const { unread, claimable } = await listMail(sql, p, now);
-  return { unread, claimable };
+  // Match the visible inbox page, but transfer only two aggregate integers for the frequently polled badge.
+  const [count] = await sql<{ unread: number; claimable: number }[]>`
+    SELECT count(*) FILTER (WHERE read_at IS NULL)::int AS unread,
+           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0))::int AS claimable
+    FROM (
+      SELECT s.read_at, s.claimed_at, c.coins, c.credits
+      ${visibleMailPage(sql, p.user_id, now)}
+    ) page`;
+  return count ?? { unread: 0, claimable: 0 };
 }
 
 export async function getMail(sql: Sql, p: ProfileRow, campaignId: string, now: number) {
@@ -314,6 +457,7 @@ export async function claimMail(
   if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
   if (r.expires_at && r.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'this mail has expired');
   await claimCap(tx, campaignId);
+  await spendBudget(tx, campaignId, r.coins, r.credits);
   const src = sourceId(campaignId, p.user_id);
   let coins = 0;
   if (r.coins > 0) {
@@ -366,6 +510,29 @@ async function claimCap(tx: TxSql, campaignId: string) {
   if (n >= cap.max) throw new ApiError('INVALID_STATE', 'every reward of this mail has been claimed');
 }
 
+/**
+ * A budgeted campaign (migration 0050) pays at most its budget in total. The spend row is locked for the claim, so
+ * concurrent claims queue on it; the claim that would pass the budget is refused before anything is paid, and its
+ * transaction (the whole claim) rolls back with the counter. Campaigns without a budget skip this entirely.
+ */
+async function spendBudget(tx: TxSql, campaignId: string, coins: number, credits: number) {
+  const [b] = await tx<{ budget_coins: number | null; budget_credits: number | null }[]>`
+    SELECT (to_jsonb(c)->>'budget_coins')::bigint AS budget_coins, (to_jsonb(c)->>'budget_credits')::bigint AS budget_credits
+    FROM game.mail_campaigns c WHERE c.campaign_id = ${campaignId}::uuid`;
+  if (!b || (b.budget_coins === null && b.budget_credits === null)) return;
+  await tx`INSERT INTO game.mail_campaign_spend (campaign_id) VALUES (${campaignId}::uuid) ON CONFLICT DO NOTHING`;
+  const [s] = await tx<{ coins_paid: string; credits_paid: string }[]>`
+    SELECT coins_paid, credits_paid FROM game.mail_campaign_spend WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
+  const over =
+    (b.budget_coins !== null && Number(s!.coins_paid) + coins > Number(b.budget_coins)) ||
+    (b.budget_credits !== null && Number(s!.credits_paid) + credits > Number(b.budget_credits));
+  if (over) throw new ApiError('INVALID_STATE', 'the budget of this mail has been used up');
+  await tx`UPDATE game.mail_campaign_spend
+           SET coins_paid = coins_paid + ${coins}, credits_paid = credits_paid + ${credits}, claims = claims + 1,
+               updated_at = now()
+           WHERE campaign_id = ${campaignId}::uuid`;
+}
+
 /** Claim every claimable mail. One failing mail (e.g. it just expired) does not stop the rest. */
 export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: number) {
   const rows = (await visible(tx, p.user_id, now)).filter((r) => hasReward(r) && !r.claimed_at);
@@ -398,4 +565,43 @@ export async function archiveMail(tx: TxSql, p: ProfileRow, campaignId: string, 
   await tx`UPDATE game.mail_state SET archived_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)})
            WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
   return { mailId: campaignId, archived: true };
+}
+
+/**
+ * The player's reward history: every mail they claimed, newest first, including archived mail and mail cancelled
+ * after the claim (the reward stayed with them). Keyset paging on (claimed_at, campaign_id).
+ */
+export async function mailHistory(sql: Sql, p: ProfileRow, cursor: string | null) {
+  let after: { at: Date; id: string } | null = null;
+  if (cursor) {
+    const m = /^(\d{13})_([0-9a-f-]{36})$/.exec(cursor);
+    if (!m) throw new ApiError('VALIDATION_FAILED', 'invalid cursor');
+    after = { at: new Date(Number(m[1])), id: m[2]! };
+  }
+  const rows = await sql<
+    { campaign_id: string; kind: MailHistoryItemDto['kind']; title: string; claimed_at: Date; claim_result: unknown }[]
+  >`
+    SELECT s.campaign_id, c.kind, c.title, s.claimed_at, s.claim_result
+    FROM game.mail_state s JOIN game.mail_campaigns c ON c.campaign_id = s.campaign_id
+    WHERE s.user_id = ${p.user_id}::uuid AND s.claimed_at IS NOT NULL
+      ${after ? sql`AND (s.claimed_at, s.campaign_id) < (${after.at}, ${after.id}::uuid)` : sql``}
+    ORDER BY s.claimed_at DESC, s.campaign_id DESC
+    LIMIT ${MAIL_HISTORY_PAGE + 1}`;
+  const page = rows.slice(0, MAIL_HISTORY_PAGE);
+  const items: MailHistoryItemDto[] = page.map((r) => {
+    const res = (r.claim_result ?? {}) as Partial<ClaimResult>;
+    const cr = res.credits ?? { toFree: 0, toReserve: 0, pending: 0 };
+    return {
+      mailId: r.campaign_id,
+      kind: r.kind,
+      title: r.title,
+      claimedAt: r.claimed_at.toISOString(),
+      coins: res.coins ?? 0,
+      credits: cr.toFree + cr.toReserve + cr.pending,
+    };
+  });
+  const last = page[page.length - 1];
+  const nextCursor =
+    rows.length > MAIL_HISTORY_PAGE && last ? `${last.claimed_at.getTime()}_${last.campaign_id}` : null;
+  return { items, nextCursor };
 }

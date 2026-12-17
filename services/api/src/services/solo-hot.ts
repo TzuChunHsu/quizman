@@ -281,9 +281,15 @@ export async function openNextHot(ctx: SoloCtx, userId: string, runId: string, e
   const deadline = new Date(now + plan.limit_ms);
   // the same rows and values as openNext: plan opened, exposure recorded, run saved (state, revision, last activity)
   const [w] = await sql<{ n: number }[]>`
-    WITH upd AS (
+    WITH locked_run AS MATERIALIZED (
+      SELECT run_id FROM game.solo_runs WHERE run_id = ${run.run_id} AND revision = ${run.revision} FOR UPDATE
+    ), active AS MATERIALIZED (
+      SELECT l.run_id FROM locked_run l
+      JOIN game.profiles p ON p.user_id = ${run.user_id} AND p.deleted_at IS NULL
+      FOR NO KEY UPDATE OF p
+    ), upd AS (
       UPDATE game.solo_runs SET state = 'QUESTION_OPEN', revision = ${run.revision + 1}, last_activity_at = ${opened}
-      WHERE run_id = ${run.run_id} AND revision = ${run.revision} AND state = ${run.state} AND question_index = ${run.question_index}
+      WHERE run_id = (SELECT run_id FROM active) AND revision = ${run.revision} AND state = ${run.state} AND question_index = ${run.question_index}
       RETURNING run_id),
     opened AS (
       UPDATE game.solo_question_plan SET opened_at = ${opened}, deadline_at = ${deadline}
@@ -375,10 +381,16 @@ async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unk
   let first: PlanRow | undefined;
   try {
     const out = await sql`
-      WITH upd AS (
+      WITH locked_run AS MATERIALIZED (
+      SELECT run_id FROM game.solo_runs WHERE run_id = ${run.run_id} AND revision = ${run.revision} FOR UPDATE
+    ), active AS MATERIALIZED (
+      SELECT l.run_id FROM locked_run l
+      JOIN game.profiles p ON p.user_id = ${run.user_id} AND p.deleted_at IS NULL
+      FOR NO KEY UPDATE OF p
+    ), upd AS (
         UPDATE game.solo_runs SET state = 'QUESTION_OPEN', revision = ${run.revision + 1}, last_activity_at = ${opened},
           planned_count = ${idx + rows.length}
-        WHERE run_id = ${run.run_id} AND revision = ${run.revision} AND state = ${run.state} AND question_index = ${idx}
+        WHERE run_id = (SELECT run_id FROM active) AND revision = ${run.revision} AND state = ${run.state} AND question_index = ${idx}
           AND planned_count = ${run.planned_count}
         RETURNING run_id),
       ins AS (

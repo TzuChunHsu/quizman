@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { pickSupabaseKey } from './supabase-key.logic';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
@@ -19,4 +20,6 @@ export const APP_CONFIG = {
   localLogin: __DEV__ && process.env.EXPO_PUBLIC_LOCAL_LOGIN === '1',
   protocol: Number(extra.protocol ?? 1),
   appVersion: Constants.expoConfig?.version ?? '0.0.0',
+  /** sent as X-Client-Platform so the server can target notices and store rules; web sends nothing */
+  platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : undefined,
 };

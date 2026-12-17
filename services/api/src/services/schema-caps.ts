@@ -78,3 +78,47 @@ export function resetSchemaCapsCache(): void {
   minimizationV2Seen = false;
   supportRequestsGone = false;
 }
+
+/** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
+export async function announcementReadsAvailable(sql: AnySql): Promise<boolean> {
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.announcement_reads') IS NOT NULL AS ok`;
+  return !!row?.ok;
+}
+
+/**
+ * Migration 0049 applied (announcements V2): notices carry category, priority, pinning, urgency, audience, platform
+ * and app-version targeting, a picture and a safe in-app action, and content.announcement_withdrawals exists.
+ * Without it the API serves V1 notices and refuses to publish a release that uses any V2 field.
+ */
+let announcementTargetingSeen = false;
+export async function announcementTargetingAvailable(sql: AnySql): Promise<boolean> {
+  if (announcementTargetingSeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('content.announcement_withdrawals') IS NOT NULL AS ok`;
+  announcementTargetingSeen = !!row?.ok;
+  return announcementTargetingSeen;
+}
+
+/**
+ * Migration 0050 applied (reward mailbox V2): COHORT audience, campaign budgets and the claim-history index. Without it
+ * a draft that uses either is refused with FEATURE_UNAVAILABLE and every V1 mail keeps working.
+ */
+let mailTargetingSeen = false;
+export async function mailTargetingAvailable(sql: AnySql): Promise<boolean> {
+  // forward-only migrations: once applied it stays applied for the life of this isolate
+  if (mailTargetingSeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.mail_campaign_spend') IS NOT NULL AS ok`;
+  mailTargetingSeen = !!row?.ok;
+  return mailTargetingSeen;
+}
+
+/**
+ * Migration 0051 (analytics.player_activity_days, analytics.activity_daily): daily and monthly active players. Until
+ * it is applied the activity job does nothing and the internal route answers FEATURE_UNAVAILABLE.
+ */
+let activitySeen = false;
+export async function activityAvailable(sql: AnySql): Promise<boolean> {
+  if (activitySeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('analytics.activity_daily') IS NOT NULL AS ok`;
+  activitySeen = !!row?.ok;
+  return activitySeen;
+}

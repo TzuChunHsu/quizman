@@ -64,7 +64,9 @@ The Owner revoked the earlier no-merge rule. `main` is the single authoritative,
    credential; it talks to the API through HMAC-signed `/internal/*` routes only.
 6. Mutating player endpoints require `Idempotency-Key`. Same key with a different payload → `IDEMPOTENCY_CONFLICT`.
 7. Admin actions follow request → approval (approver ≠ requester, role checked from `ops.staff`) → execute → audit.
-8. Custom redemption codes (P1) have no route, screen or entry point until the Owner approves the policy gate.
+8. Custom redemption codes are server-authoritative and stay off (`flags.customRedeem=false`) until the Owner
+   separately authorizes activation ([REDEMPTION.md](docs/REDEMPTION.md)). Raw codes are never stored or logged (keyed
+   HMAC digests only), codes never grant 汪鑽 or paid items, and iOS is denied on the server.
 9. Guests cannot buy, enter leaderboards or receive tradable rewards. Owner policy C (2026-12-11, `docs/GUEST_POLICY.md`): guests
    may play formal Classic and keep account-bound, non-tradable free rewards (XP, 柯基幣, records). Owner
    decisions 2026-12-11 widen this to the full free game: Topic Challenge, coin exchanges, coin-priced shop items,

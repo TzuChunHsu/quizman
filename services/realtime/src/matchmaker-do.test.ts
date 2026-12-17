@@ -4,12 +4,15 @@ import { MatchmakerDO } from './matchmaker-do';
 import { emptyQueue, enqueue, type QueueTicket } from './matchmaker-core';
 import type { RealtimeEnv } from './api-client';
 
-function fixture(releaseId: string, options: { config?: typeof DEFAULT_CONFIG; rtt?: Record<string, number[]> } = {}) {
+function fixture(
+  releaseId: string,
+  options: { config?: typeof DEFAULT_CONFIG; rtt?: Record<string, number[]>; users?: string[] } = {},
+) {
   const config = options.config ?? DEFAULT_CONFIG;
   vi.stubGlobal('WebSocket', { OPEN: 1 });
   const now = 1_000_000;
   vi.spyOn(Date, 'now').mockReturnValue(now);
-  const tickets = ['a', 'b'].map(
+  const tickets = (options.users ?? ['a', 'b']).map(
     (userId) =>
       ({
         userId,
@@ -71,12 +74,86 @@ function fixture(releaseId: string, options: { config?: typeof DEFAULT_CONFIG; r
     },
     ROOMS: { idFromName: (id: string) => id, get: () => ({ fetch: room }) },
   } as unknown as RealtimeEnv;
-  return { create: () => new MatchmakerDO(ctx, env), sockets, api, room, tx, ranked, storage };
+  return { create: () => new MatchmakerDO(ctx, env), sockets, api, room, tx, ranked, storage, tickets };
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('deletion of a ranked queue socket', () => {
+  it('fences the exact queued lock for a deleted user without cancelling another player', async () => {
+    const a = '00000000-0000-4000-8000-000000000001';
+    const b = '00000000-0000-4000-8000-000000000002';
+    const c = fixture('deletion-exact-lock', { users: [a, b] });
+    const target = c.tickets[0]!;
+    const other = c.tickets[1]!;
+    const endpoint = (mode: string, lockId: string) =>
+      new Request('https://queue/account-revoked', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'QUEUE', ref: mode, userId: a, lockId }),
+      });
+    expect((await c.create().fetch(endpoint('TEXT_ENTRY', target.lockId))).status).toBe(409);
+    expect(c.sockets[0]!.close).not.toHaveBeenCalled();
+    expect((await c.create().fetch(endpoint('MULTIPLE_CHOICE', other.lockId))).status).toBe(200);
+    expect(c.sockets[0]!.close).not.toHaveBeenCalled();
+    const result = await c.create().fetch(endpoint('MULTIPLE_CHOICE', target.lockId));
+    expect(await result.json()).toEqual({
+      kind: 'QUEUE',
+      ref: 'MULTIPLE_CHOICE',
+      userId: a,
+      lockId: target.lockId,
+      status: 'REVOKED',
+    });
+    expect(c.sockets[0]!.close).toHaveBeenCalledWith(4003, 'account access revoked');
+    expect(c.sockets[1]!.close).not.toHaveBeenCalled();
+    expect(c.storage.get('queue-v2')).toMatchObject({ queue: { tickets: [expect.objectContaining({ userId: b })] } });
+    await c.create().webSocketMessage(
+      c.sockets[0] as unknown as WebSocket,
+      JSON.stringify({
+        v: 1,
+        type: 'PING',
+        requestId: 'deleted-account',
+        payload: { clientTime: 1 },
+      }),
+    );
+    expect(c.sockets[0]!.send).not.toHaveBeenCalled();
+    expect(c.api).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed close without allowing stale messages or losing the other ticket', async () => {
+    const a = '00000000-0000-4000-8000-000000000001';
+    const b = '00000000-0000-4000-8000-000000000002';
+    const c = fixture('deletion-close-retry', { users: [a, b] });
+    const subject = c.tickets[0]!;
+    const notice = { userId: a, lockId: subject.lockId, kind: 'QUEUE', ref: 'MULTIPLE_CHOICE' };
+    const deliver = () =>
+      c.create().fetch(
+        new Request('https://queue/account-revoked', {
+          method: 'POST',
+          body: JSON.stringify(notice),
+        }),
+      );
+    c.sockets[0]!.close.mockImplementationOnce(() => {
+      throw new Error('interrupted close');
+    });
+    expect((await deliver()).status).toBe(503);
+    expect(c.storage.get('queue-v2')).toMatchObject({ deletionBlocks: { [subject.lockId]: a } });
+    await c.create().webSocketMessage(
+      c.sockets[0] as unknown as WebSocket,
+      JSON.stringify({
+        v: 1,
+        type: 'PING',
+        requestId: 'pending-close-retry',
+        payload: { clientTime: 1 },
+      }),
+    );
+    expect(c.sockets[0]!.send).not.toHaveBeenCalled();
+    expect(await (await deliver()).json()).toEqual({ ...notice, status: 'REVOKED' });
+    expect(c.sockets[1]!.close).not.toHaveBeenCalled();
+    expect(c.api).not.toHaveBeenCalled();
+  });
 });
 
 describe('ranked handoff', () => {
@@ -124,6 +201,49 @@ describe('ranked handoff', () => {
     await create().alarm();
     expect(api).toHaveBeenCalledOnce();
   });
+
+  it.each(['WAITING', 'QUESTION', 'ABORTED'] as const)(
+    'defers a committed conflict, preserving the peer while room is %s',
+    async (phase) => {
+      const c = fixture('committed-handoff-' + phase);
+      c.api.mockImplementationOnce(async () =>
+        Response.json(
+          {
+            error: {
+              code: 'CONFLICT',
+              message: 'old reservation',
+              details: { staleUserIds: ['a'], committedHandoff: true },
+            },
+          },
+          { status: 409 },
+        ),
+      );
+      await c.create().alarm();
+      expect(c.room).not.toHaveBeenCalled();
+      expect(c.storage.get('queue-v2')).toMatchObject({ queue: { tickets: [] }, pending: [expect.anything()] });
+      expect(c.sockets[1]!.close).not.toHaveBeenCalled();
+      c.room.mockImplementationOnce(async () => Response.json({ phase }));
+      const saved = c.storage.get('queue-v2') as { pending: { retryUntil: number }[] };
+      vi.mocked(Date.now).mockReturnValue(saved.pending[0]!.retryUntil + 1);
+      await c.create().alarm();
+      expect(c.room).toHaveBeenCalledOnce();
+      expect(c.room).toHaveBeenCalledWith('https://room/abort', { method: 'POST' });
+      if (phase === 'ABORTED') {
+        expect(c.api).toHaveBeenCalledTimes(2);
+        const [request] = c.api.mock.calls[1]!;
+        expect(new URL(request.url).pathname).toBe('/internal/activity-locks/transitions');
+        const { changes } = await request.json<{ changes: { userId: string; lockId: string; to: string }[] }>();
+        expect(changes).toEqual(
+          c.tickets.map(({ userId, lockId }) => expect.objectContaining({ userId, lockId, to: 'CANCELLED' })),
+        );
+        expect(c.sockets[1]!.close).toHaveBeenCalledWith(4003, 'queue closed');
+      } else {
+        expect(c.api).toHaveBeenCalledOnce();
+        expect(c.sockets[1]!.close).not.toHaveBeenCalled();
+      }
+      expect(c.storage.get('queue-v2')).toMatchObject({ queue: { tickets: [] }, pending: [] });
+    },
+  );
 
   it('closes the queue on season end even when the API uses HTTP 503', async () => {
     const { create, sockets, api, room, ranked } = fixture('release-season-end');
@@ -249,18 +369,76 @@ describe('ranked network-quality limit (ADR 0025, KI-FAIR-01)', () => {
     expect(last(sockets[0]!).payload.probe).toBeDefined();
   });
 
+  it('excludes server-side queue wait from a probe received during a slow alarm', async () => {
+    const f = fixture('release-rtt-queued-echo', { config: limited(400) });
+    const mm = f.create();
+    const ws = f.sockets[0] as unknown as WebSocket;
+    await mm.webSocketMessage(ws, ping());
+    const probe = last(f.sockets[0]!).payload.probe!;
+    let release!: (response: Response) => void;
+    let entered!: () => void;
+    const didEnter = new Promise<void>((resolve) => (entered = resolve));
+    f.ranked.mockImplementationOnce(() => {
+      entered();
+      return new Promise<Response>((resolve) => (release = resolve));
+    });
+    const alarm = mm.alarm();
+    await didEnter;
+    vi.mocked(Date.now).mockReturnValue(1_000_120);
+    const echo = mm.webSocketMessage(ws, ping(probe));
+    vi.mocked(Date.now).mockReturnValue(1_001_000);
+    release(
+      Response.json({ data: { seasonId: 'season-1', releaseId: 'release-rtt-queued-echo', configHash: 'hash' } }),
+    );
+    await Promise.all([alarm, echo]);
+    expect(saved(f.storage)[0]!.rttMs).toEqual([120]);
+  });
+
+  it('discards a negative probe sample after the wall clock moves backward', async () => {
+    const f = fixture('release-rtt-clock-rollback', { config: limited(400) });
+    const mm = f.create();
+    const ws = f.sockets[0] as unknown as WebSocket;
+    await mm.webSocketMessage(ws, ping());
+    const probe = last(f.sockets[0]!).payload.probe!;
+    vi.mocked(Date.now).mockReturnValue(999_990);
+    await mm.webSocketMessage(ws, ping(probe));
+    expect(saved(f.storage)[0]!.rttMs).toBeUndefined();
+  });
+
+  it('does not pair on a lucky first probe before measuring the 600 ms median', async () => {
+    const f = fixture('release-rtt-jitter', {
+      config: limited(400),
+      rtt: { a: [100, 110, 120], b: [80] },
+    });
+    const mm = f.create();
+    const ws = f.sockets[1] as unknown as WebSocket;
+    await mm.alarm();
+    expect(f.room).not.toHaveBeenCalled();
+    await mm.webSocketMessage(ws, ping());
+    const clock = vi.mocked(Date.now);
+    for (const delay of [600, 620]) {
+      const probe = last(f.sockets[1]!).payload.probe!;
+      clock.mockReturnValue(clock() + delay);
+      await mm.webSocketMessage(ws, ping(probe));
+      await mm.alarm();
+      expect(f.room).not.toHaveBeenCalled();
+    }
+    expect(saved(f.storage).find((t) => t.userId === 'b')?.rttMs).toEqual([80, 600, 620]);
+    expect(last(f.sockets[1]!).payload).toMatchObject({ status: 'NETWORK_SLOW', rttMs: 600 });
+  });
+
   it('pairs only measured players within the limit and tells a slow player once', async () => {
     const waiting = fixture('release-rtt-unmeasured', { config: limited(300), rtt: { a: [100, 110, 120] } });
     await waiting.create().alarm();
     expect(waiting.room).not.toHaveBeenCalled();
 
-    const slow = fixture('release-rtt-slow', { config: limited(300), rtt: { a: [100, 110, 120], b: [650, 700, 640] } });
+    const slow = fixture('release-rtt-slow', { config: limited(300), rtt: { a: [100, 110, 120], b: [590, 600, 610] } });
     await slow.create().alarm();
     expect(slow.room).not.toHaveBeenCalled();
     expect(slow.sockets[0]!.send).not.toHaveBeenCalled();
     expect(last(slow.sockets[1]!)).toMatchObject({
       type: 'QUEUE_STATUS',
-      payload: { status: 'NETWORK_SLOW', rttMs: 650, limitMs: 300, suggest: ['FRIEND_ROOM'] },
+      payload: { status: 'NETWORK_SLOW', rttMs: 600, limitMs: 300, suggest: ['FRIEND_ROOM'] },
     });
     await slow.create().alarm();
     expect(slow.sockets[1]!.send).toHaveBeenCalledOnce();

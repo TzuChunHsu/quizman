@@ -44,6 +44,7 @@ reward must be granted through the ledger with `source_type = 'ACHIEVEMENT'` and
 | classic_level_20 | CLASSIC   | epic   | bestLevels ≥ 20 (CLASSIC)        | yes    |
 | three_star_1     | TOPIC     | common | threeStarTiers ≥ 1               |        |
 | three_star_10    | TOPIC     | rare   | threeStarTiers ≥ 10              |        |
+| topic_mastery_1  | TOPIC     | rare   | nineStarMasteries ≥ 1 (TOPIC)    |        |
 | ranked_first_win | RANKED    | common | wins ≥ 1 (RANKED)                |        |
 | ranked_wins_10   | RANKED    | rare   | wins ≥ 10 (RANKED)               |        |
 | room_first       | SOCIAL    | common | games ≥ 1 (ROOM)                 |        |
@@ -63,3 +64,7 @@ Titles and thresholds are proposals for Owner review. Badge art is not drawn yet
   rarity and badge, never progress, unlock times or locked achievements, and it should follow the anonymous
   leaderboard setting. Whether other players may see a showcase at all is a privacy decision for the Owner.
 - Existing players' achievements are evaluated on their next counted game, not by the migration.
+
+Nine-star mastery requires three stars at Easy, Normal and Hard on the same topic and answer mode. Earlier ruleset stars
+count, but multiple versions of the same difficulty count once. Existing progress is evaluated at the next new settled
+game; this addition does not rewrite historical settlements or issue any reward.

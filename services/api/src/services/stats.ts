@@ -23,6 +23,32 @@ import {
   type StatScope,
 } from '@ka/shared';
 
+import { DIFFICULTIES, MODES } from './topics';
+
+interface TopicAwardProgress {
+  scope: string;
+  tiers: number;
+  masteries: number;
+}
+
+/** Count each earned tier once, regardless of how many ruleset versions recorded it. */
+function topicAwardProgress(sql: AnySql, userId: string) {
+  return sql`
+    SELECT 'TOPIC:' || answer_mode AS scope, sum(tiers)::int AS tiers,
+           count(*) FILTER (WHERE mastery)::int AS masteries
+    FROM (
+      SELECT answer_mode, topic_id, count(DISTINCT difficulty)::int AS tiers,
+             answer_mode = ANY(${MODES}::text[])
+               AND count(DISTINCT difficulty) FILTER (WHERE difficulty = ANY(${DIFFICULTIES}::text[]))
+                   = ${DIFFICULTIES.length} AS mastery
+      FROM game.topic_progress
+      WHERE user_id = ${userId} AND best_stars = 3
+      GROUP BY answer_mode, topic_id
+    ) AS by_topic
+    GROUP BY answer_mode
+  `;
+}
+
 export interface StatDelta {
   userId: string;
   /** dedup key: 'run:<runId>' or 'match:<matchId>:<userId>' */
@@ -69,7 +95,7 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
   const playMs = Math.max(0, Math.round(d.playMs ?? 0));
   const scopes = ['ALL', d.mode, `${d.mode}:${d.answerMode}`];
   const at = new Date(now);
-  const [r] = await tx<{ fresh: number; stats: StatRow[]; stars: [string, number][]; have: string[] }[]>`
+  const [r] = await tx<{ fresh: number; stats: StatRow[]; stars: TopicAwardProgress[]; have: string[] }[]>`
     WITH ev AS (
       INSERT INTO game.stat_events (event_key, user_id, applied_at) VALUES (${d.eventKey}, ${d.userId}, ${at})
       ON CONFLICT DO NOTHING RETURNING event_key
@@ -99,16 +125,13 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
          UNION ALL
          SELECT * FROM game.player_stats p WHERE p.user_id = ${d.userId} AND NOT (p.scope = ANY(${scopes}::text[]))
        ) t) AS stats,
-      (SELECT coalesce(json_agg(json_build_array(st.scope, st.n)), '[]'::json) FROM (
-         SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
-         FROM game.topic_progress WHERE user_id = ${d.userId} AND best_stars = 3 GROUP BY answer_mode
-       ) st) AS stars,
+      (SELECT coalesce(json_agg(st), '[]'::json) FROM (${topicAwardProgress(tx, d.userId)}) st) AS stars,
       (SELECT coalesce(json_agg(award_id), '[]'::json) FROM game.player_awards WHERE user_id = ${d.userId}) AS have`;
   if (!r || r.fresh === 0) return [];
   return grantMetAwards(tx, d.userId, now, d.eventKey, readerOf(r.stats, r.stars), new Set(r.have));
 }
 
-const COLUMN: Record<Exclude<Metric, 'threeStarTiers'>, keyof StatRow> = {
+const COLUMN: Record<Exclude<Metric, 'threeStarTiers' | 'nineStarMasteries'>, keyof StatRow> = {
   games: 'games',
   questions: 'questions',
   correct: 'correct',
@@ -119,13 +142,15 @@ const COLUMN: Record<Exclude<Metric, 'threeStarTiers'>, keyof StatRow> = {
 
 type Reader = (metric: Metric, scope: StatScope) => number;
 
-function readerOf(rows: StatRow[], stars: { scope: string; n: number }[] | [string, number][]): Reader {
+function readerOf(rows: StatRow[], stars: TopicAwardProgress[]): Reader {
   const byScope = new Map(rows.map((r) => [r.scope, r]));
-  const pairs = stars.map((s) => (Array.isArray(s) ? { scope: s[0], n: s[1] } : s));
-  const starBy = new Map(pairs.map((s) => [s.scope, s.n]));
-  const starTotal = pairs.reduce((n, s) => n + s.n, 0);
+  const starBy = new Map(stars.map((s) => [s.scope, s]));
   return (metric: Metric, scope: StatScope): number => {
-    if (metric === 'threeStarTiers') return scope === 'ALL' || scope === 'TOPIC' ? starTotal : (starBy.get(scope) ?? 0);
+    if (metric === 'threeStarTiers' || metric === 'nineStarMasteries') {
+      const field = metric === 'threeStarTiers' ? 'tiers' : 'masteries';
+      if (scope === 'ALL' || scope === 'TOPIC') return stars.reduce((n, s) => n + s[field], 0);
+      return starBy.get(scope)?.[field] ?? 0;
+    }
     const v = byScope.get(scope)?.[COLUMN[metric]];
     return v === null || v === undefined ? 0 : Number(v);
   };
@@ -134,9 +159,7 @@ function readerOf(rows: StatRow[], stars: { scope: string; n: number }[] | [stri
 /** Read every metric the definitions use, in two bounded queries. */
 export async function metricReader(sql: AnySql, userId: string) {
   const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId}`;
-  const stars = await sql<{ scope: string; n: number }[]>`
-    SELECT 'TOPIC:' || answer_mode AS scope, count(DISTINCT (topic_id, difficulty))::int AS n
-    FROM game.topic_progress WHERE user_id = ${userId} AND best_stars = 3 GROUP BY answer_mode`;
+  const stars = await sql<TopicAwardProgress[]>`${topicAwardProgress(sql, userId)}`;
   return readerOf(rows, stars);
 }
 
@@ -303,6 +326,9 @@ export async function setShowcase(tx: TxSql, userId: string, awardIds: string[])
   const have = new Set(owned.map((r) => r.award_id));
   const invalid = awardIds.filter((id) => !isAchievement(id) || !have.has(id));
   if (invalid.length) throw new ApiError('VALIDATION_FAILED', 'only unlocked achievements can be shown', { invalid });
-  await tx`UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId}`;
+  const [profile] = await tx`
+    UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId} AND deleted_at IS NULL
+    RETURNING user_id`;
+  if (!profile) throw new ApiError('UNAUTHORIZED', 'account unavailable');
   return awardIds;
 }

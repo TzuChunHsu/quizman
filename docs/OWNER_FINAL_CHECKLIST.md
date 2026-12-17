@@ -1,5 +1,8 @@
 # QuizMan 整合驗收清單
 
+> Historical handoff for PRs #13 and #14. Do not use its migration floor or merge instructions for PR #52.
+> The current approved-work boundary and owner gates are in [Owner Action Required](OWNER_ACTION_REQUIRED.md).
+
 2026-12-12 · 已合併 [PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（到 `a151a97`）· 草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14) · [本機測試與證據](INTEGRATION_PROGRESS.md)
 
 **PR #13 已在 2026-12-12 18:17 UTC 由 Owner 合併到 main（內容到 `a151a97`）。** 之後的工作在草稿 PR #14，合併 main 會觸發正式部署。請勿分別合併 #10、#11、#12。以下每一項都要有實際結果才能勾選。尚未連線到正式環境，也未變更方案或進行付款。

@@ -6,8 +6,9 @@ import * as Crypto from 'expo-crypto';
 import { APP_CONFIG } from './config';
 import { ServerClock } from './clock.logic';
 import { activeRunIdFrom, apiErrorText } from './errors.logic';
-import { accessToken } from './supabase';
+import { accessToken, supabase } from './supabase';
 import type { ApiEnvelope } from './types';
+import type { Notice } from './announcements.logic';
 import { resourceErrorText } from './remote-config.logic';
 import { useDisplay } from '../state/display';
 import { useUpdateGate } from '../state/update-gate';
@@ -15,7 +16,9 @@ import { useService } from '../state/service';
 import { gateFromError } from './service-gate.logic';
 import {
   computeBackoffMs,
-  fetchWithTimeout,
+  waitForRetry,
+  withRequestDeadline,
+  type RequestDeadline,
   parseRetryAfterMs,
   resolveConditionalValue,
   type ConditionalValue,
@@ -49,20 +52,51 @@ interface Opts {
    * returns the original result on a repeat and a network retry is safe without an Idempotency-Key header.
    */
   replaySafe?: boolean;
+  /** Extra request headers, e.g. `X-Client-Platform` for routes the server limits by store platform. */
+  headers?: Record<string, string>;
 }
 
+// Invalidate all authenticated work for the previous identity. Same-user refresh/link is not a switch.
+let requestAccountId: string | null | undefined;
+let accountRequests = new AbortController();
+supabase.auth.onAuthStateChange((_event, session) => {
+  const id = session?.user.id ?? null;
+  if (requestAccountId !== undefined && requestAccountId !== id) {
+    accountRequests.abort();
+    accountRequests = new AbortController();
+  }
+  requestAccountId = id;
+});
+
 export async function api<T>(path: string, o: Opts = {}): Promise<T> {
+  try {
+    return await withRequestDeadline(
+      (deadline) => request<T>(path, o, deadline),
+      [o.signal, o.auth === false ? undefined : accountRequests.signal],
+    );
+  } catch (e) {
+    if (!(e instanceof Error) || e.name !== 'TimeoutError') throw e;
+    useService.getState().note({ kind: 'network-failed' });
+    throw new ApiError('NETWORK', '網路連線不穩，請稍後再試', 0, e.message);
+  }
+}
+
+async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
     'X-Request-Id': Crypto.randomUUID(),
+    ...(APP_CONFIG.platform ? { 'X-Client-Platform': APP_CONFIG.platform } : {}),
+    ...o.headers,
   };
   if (o.auth !== false) {
     const t = await accessToken();
+    deadline.assertActive();
     if (t) headers.Authorization = `Bearer ${t}`;
   }
   if (o.idempotencyKey) headers['Idempotency-Key'] = o.idempotencyKey;
+  const body = o.body === undefined ? undefined : JSON.stringify(o.body);
   const isGet = !o.method || o.method === 'GET';
   // React Query owns GET retry policy. Explicit imperative retries and replay-safe mutations remain supported.
   const attempts = o.idempotencyKey || o.replaySafe || isGet ? (o.retries ?? (isGet ? 0 : 2)) + 1 : 1;
@@ -70,19 +104,22 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
   for (let i = 0; i < attempts; i++) {
     const sent = Date.now();
     try {
-      const res = await fetchWithTimeout(`${APP_CONFIG.apiUrl}${path}`, {
+      deadline.assertActive();
+      const res = await fetch(`${APP_CONFIG.apiUrl}${path}`, {
         method: o.method ?? 'GET',
         headers,
-        body: o.body === undefined ? undefined : JSON.stringify(o.body),
-        signal: o.signal,
+        body,
+        signal: deadline.signal,
       });
+      deadline.assertActive();
       const json = (await res.json()) as ApiEnvelope<T>;
+      deadline.assertActive();
       if (json.server_time) serverClock.sample(Date.parse(json.server_time), sent, Date.now());
       useService.getState().note({ kind: 'answer', code: json.error?.code ?? null });
       if (json.error) {
         // a CONFLICT for an in-flight idempotent request is retried with the SAME key
         if (json.error.code === 'CONFLICT' && o.idempotencyKey && i < attempts - 1) {
-          await new Promise((r) => setTimeout(r, parseRetryAfterMs(res.headers.get('Retry-After')) ?? 400 * (i + 1)));
+          await waitForRetry(parseRetryAfterMs(res.headers.get('Retry-After')) ?? 400 * (i + 1), deadline);
           continue;
         }
         if (json.error.code === 'CLIENT_TOO_OLD')
@@ -102,9 +139,10 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
       }
       return json.data as T;
     } catch (e) {
-      if (e instanceof ApiError || o.signal?.aborted) throw e;
+      deadline.assertActive();
+      if (e instanceof ApiError) throw e;
       lastErr = e; // network failure → retry (same idempotency key)
-      if (i < attempts - 1) await new Promise((r) => setTimeout(r, computeBackoffMs(i, 500, 5000, Math.random)));
+      if (i < attempts - 1) await waitForRetry(computeBackoffMs(i, 500, 5000, Math.random), deadline);
     }
   }
   useService.getState().note({ kind: 'network-failed' });
@@ -128,21 +166,94 @@ export async function fetchPublicConfig(
   previous?: ConditionalValue<{ config: unknown }>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<{ config: unknown }>> {
+  return fetchConditionalRepresentation('/v1/config', previous, signal);
+}
+
+/** The published catalog is public and varies by app version; do not fetch a session token for it. */
+export function fetchPublicCatalog<T>(
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
+  return fetchConditionalRepresentation('/v1/catalog/themes', previous, signal);
+}
+
+/** The authenticated lobby feed revalidates against the current release and notice schedule. */
+export function fetchHomeRepresentation<T>(
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
+  return fetchConditionalRepresentation('/v1/home?preview=1', previous, signal);
+}
+
+export interface AnnouncementCursor {
+  releaseId: string;
+  after: string;
+}
+
+export interface AnnouncementPage {
+  releaseId: string;
+  items: Notice[];
+  nextCursor: AnnouncementCursor | null;
+  /** first page only, on a server with announcements V2: pinned notices, highest priority first */
+  pinned?: Notice[];
+}
+
+/** Read only from the current release; the server validates the cursor when content changes. */
+export function fetchAnnouncementsPage(
+  cursor: AnnouncementCursor | null,
+  previous?: ConditionalValue<AnnouncementPage>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<AnnouncementPage>> {
+  const suffix = cursor ? new URLSearchParams({ releaseId: cursor.releaseId, after: cursor.after }).toString() : '';
+  return fetchConditionalRepresentation(suffix ? `/v1/announcements?${suffix}` : '/v1/announcements', previous, signal);
+}
+
+export function markAnnouncementRead(releaseId: string, announcementId: string) {
+  return api<{ read: true }>(
+    `/v1/announcements/${encodeURIComponent(releaseId)}/${encodeURIComponent(announcementId)}/read`,
+    { method: 'PUT', replaySafe: true },
+  );
+}
+
+function fetchConditionalRepresentation<T>(
+  path:
+    | '/v1/config'
+    | '/v1/catalog/themes'
+    | '/v1/home?preview=1'
+    | '/v1/announcements'
+    | `/v1/announcements?${string}`,
+  previous?: ConditionalValue<T>,
+  signal?: AbortSignal,
+): Promise<ConditionalValue<T>> {
   const headers: Record<string, string> = {
     'X-Client-Version': APP_CONFIG.appVersion,
     'X-Protocol': String(APP_CONFIG.protocol),
     'X-Request-Id': Crypto.randomUUID(),
+    ...(APP_CONFIG.platform ? { 'X-Client-Platform': APP_CONFIG.platform } : {}),
   };
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
-  const response = await fetchWithTimeout(`${APP_CONFIG.apiUrl}/v1/config`, { headers, signal });
-  const etag = response.headers.get('ETag') ?? undefined;
-  if (response.status === 304) return resolveConditionalValue(response.status, etag, previous);
-  const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
-  if (response.status === 429 || response.status === 503)
-    throw new ApiError('NETWORK', 'Service temporarily unavailable', response.status, null, retryAfterMs);
-  const json = (await response.json()) as ApiEnvelope<{ config: unknown }>;
-  if (json.error)
-    throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
-  if (json.data === null) throw new Error('Missing public configuration');
-  return resolveConditionalValue(response.status, etag, previous, json.data);
+  const authenticated = path !== '/v1/config' && path !== '/v1/catalog/themes';
+  return withRequestDeadline(
+    async (deadline) => {
+      if (authenticated) {
+        const token = await accessToken();
+        deadline.assertActive();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
+      const response = await fetch(`${APP_CONFIG.apiUrl}${path}`, { headers, signal: deadline.signal });
+      deadline.assertActive();
+      const etag = response.headers.get('ETag') ?? undefined;
+      if (response.status === 304) return resolveConditionalValue(response.status, etag, previous);
+      const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+      if (response.status === 429 || response.status === 503)
+        throw new ApiError('NETWORK', 'Service temporarily unavailable', response.status, null, retryAfterMs);
+      const json = (await response.json()) as ApiEnvelope<T>;
+      deadline.assertActive();
+      if (json.error)
+        throw new ApiError(json.error.code, json.error.message, response.status, json.error.details, retryAfterMs);
+      if (json.data == null) throw new Error('Missing API representation');
+      return resolveConditionalValue(response.status, etag, previous, json.data);
+    },
+    [signal, authenticated ? accountRequests.signal : undefined],
+  );
 }

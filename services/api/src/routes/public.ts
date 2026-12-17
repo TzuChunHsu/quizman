@@ -8,7 +8,7 @@ import { ApiError, canonicalJson, hmacHex, publicConfig, sha256, timingSafeEqual
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
-import { cacheHeadersFor, isEtagMatch } from '../lib/cache-headers';
+import { isEtagMatch } from '../lib/cache-headers';
 import { loadPublishedHomeThemes } from '../services/cosmetic-collections';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
@@ -23,6 +23,17 @@ const BoardQ = z.object({
   page: z.coerce.number().int().min(0).max(100).default(0),
 });
 
+// A private cache may retain the entity for conditional reads, but must revalidate with the Worker. Cloudflare
+// rules can override origin caching directives; do not opt these endpoints into an edge Cache Everything rule.
+function revalidatedHeaders(etag: string, vary?: string): Record<string, string> {
+  return {
+    'Cache-Control': 'private, no-cache',
+    // Request ID and server time differ between equivalent data responses.
+    ETag: `W/"${etag}"`,
+    ...(vary ? { Vary: vary } : {}),
+  };
+}
+
 export function publicRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -30,27 +41,25 @@ export function publicRoutes() {
 
   r.get('/v1/config', async (c) => {
     const d = c.get('deps');
-    const a = await loadActiveConfig(d.sql, d.now());
-    const headers = cacheHeadersFor('PUBLIC_CATALOG', a.configHash);
-    if (isEtagMatch(c.req.header('If-None-Match'), a.configHash)) {
+    // Bypass the isolate's snapshot TTL so activation, removal, and expiry are visible on the next read.
+    const a = await loadActiveConfig(d.sql, d.now(), { fresh: true });
+    const data = { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) };
+    const etag = await sha256(canonicalJson(data));
+    const headers = revalidatedHeaders(etag);
+    if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
       return new Response(null, { status: 304, headers });
     }
-    return ok(
-      c,
-      { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) },
-      200,
-      headers,
-    );
+    return ok(c, data, 200, headers);
   });
 
   // Public published Home Theme catalog (B1/B2/H3): never leaks unapproved DRAFT themes
   r.get('/v1/catalog/themes', async (c) => {
     const d = c.get('deps');
     const a = await loadActiveConfig(d.sql, d.now());
-    const appVersion = c.req.header('X-Client-Version') ?? '1.0.0';
+    const appVersion = c.req.header('X-Client-Version');
     const catalog = await loadPublishedHomeThemes(d.sql, a.releaseId, a.config, appVersion);
     const etag = await sha256(canonicalJson(catalog));
-    const headers = cacheHeadersFor('PUBLIC_CATALOG', etag);
+    const headers = revalidatedHeaders(etag, 'X-Client-Version');
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
       return new Response(null, { status: 304, headers });
     }

@@ -216,6 +216,8 @@ const TimeWindow = z.strictObject({ start: hhmm, end: hhmm });
 export const RankedSchema = z
   .strictObject({
     timezone: z.literal('Asia/Taipei'),
+    // Absence preserves the exact policy and hash of older published releases.
+    scoringVersion: z.literal('fairness-v1').optional(),
     schedule: z.strictObject({
       MULTIPLE_CHOICE: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
       TEXT_ENTRY: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
@@ -497,8 +499,12 @@ export const FlagsSchema = z.strictObject({
   dynamicLoadingThemes: z.boolean(),
   /** V5 retention cleanup for new V5 tables (default off until backup/restore gates pass). */
   retentionV5: z.boolean(),
-  /** P1 self-built redemption codes — no route ships in launch builds (plan §19.6). */
-  customRedeem: z.literal(false),
+  /**
+   * Self-issued redemption codes (ADR 0027, docs/REDEMPTION.md; default off). Turning it on in a production release
+   * needs separate Owner authorization; the API also needs REDEMPTION_HMAC_KEYS and serves Android clients only
+   * until the App Store policy question is resolved.
+   */
+  customRedeem: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({

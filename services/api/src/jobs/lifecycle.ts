@@ -399,6 +399,28 @@ async function drain(stmt: (n: number) => Promise<number>) {
   return total;
 }
 
+const RECEIPT_OBSERVATION_LIMIT = 1000;
+
+/** Some receipts still provide exact match/group deduplication. Observe expiry without treating it as permission to delete. */
+async function candidateReceiptBacklog(sql: Sql, now: number) {
+  const [cap] = await sql<{ available: boolean }[]>`
+    SELECT to_regclass('game.cs_candidate_receipts') IS NOT NULL AS available
+  `;
+  if (!cap?.available) return null;
+  const [sample] = await sql<{ count: number; oldest: Date | null }[]>`
+    SELECT count(*)::int AS count, min(expires_at) AS oldest FROM (
+      SELECT expires_at FROM game.cs_candidate_receipts WHERE expires_at < ${new Date(now)}
+      ORDER BY expires_at LIMIT ${RECEIPT_OBSERVATION_LIMIT + 1}
+    ) AS expired
+  `;
+  const count = sample?.count ?? 0;
+  return {
+    expiredSampleCount: Math.min(count, RECEIPT_OBSERVATION_LIMIT),
+    backlogIsLowerBound: count > RECEIPT_OBSERVATION_LIMIT,
+    oldestExpiredAgeMs: sample?.oldest ? now - sample.oldest.getTime() : null,
+  };
+}
+
 /**
  * Fixed-end data (DBL-05..DBL-07). Each statement repeats its condition in the outer WHERE, so a row that changed
  * since the inner select is left alone; the RESTRICTIVE policies of migration 0030 enforce the same ends.
@@ -471,6 +493,7 @@ export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: Ret
     : 0;
   const outbox = await pruneOutbox(sql, now);
   const deletedSupply = await pruneDeletedSupply(sql);
+  const candidateReceipts = await candidateReceiptBacklog(sql, now);
   return {
     applied: true,
     entryQuotes,
@@ -483,6 +506,7 @@ export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: Ret
     adSessions,
     deletedSupply,
     outbox,
+    candidateReceipts,
   };
 }
 

@@ -30,9 +30,20 @@ export interface MatchRow {
   rating_after: number | null;
   players: number;
 }
+export interface SurvivalHistoryRow {
+  kind: 'CATEGORY_SURVIVAL';
+  match_id: string;
+  ended_at: string;
+  rank: number;
+  correct: number;
+  players: number;
+  abandoned: boolean;
+  outcome: 'WIN' | null;
+}
+
 export interface HistoryPage {
   runs: RunRow[];
-  matches: MatchRow[];
+  matches: (MatchRow | SurvivalHistoryRow)[];
   nextRunsCursor: string | null;
   nextMatchesCursor: string | null;
 }
@@ -75,11 +86,16 @@ export function runResult(r: RunRow): string {
   return r.score === null ? '已完成' : `${r.score.toLocaleString('zh-TW')} 分`;
 }
 
-export function matchTitle(m: MatchRow, labels: Record<AnswerMode, string>): string {
+export function matchTitle(m: MatchRow | SurvivalHistoryRow, labels: Record<AnswerMode, string>): string {
+  if (m.kind === 'CATEGORY_SURVIVAL') return `逛三園・${m.players} 人`;
   return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${labels[m.answer_mode]}・${m.players} 人`;
 }
 
-export function matchResult(m: MatchRow): string {
+export function matchResult(m: MatchRow | SurvivalHistoryRow): string {
+  if (m.kind === 'CATEGORY_SURVIVAL') {
+    const result = m.abandoned ? '中途離開' : m.outcome === 'WIN' ? '獲勝' : `第 ${m.rank} 名`;
+    return `${result}・答對 ${m.correct} 題`;
+  }
   const parts: string[] = [];
   if (m.abandoned) parts.push('中途離開');
   else if (m.outcome) parts.push(OUTCOME[m.outcome]);

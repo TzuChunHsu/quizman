@@ -50,6 +50,7 @@ import {
   type ClientMessage,
   type GameConfig,
   type ServerMessageType,
+  rankedScoringRules,
 } from '@ka/shared';
 
 /** SURVIVAL: a Category Survival game is running (the game's own phases live in RoomState.cs). */
@@ -364,7 +365,7 @@ export function createRoomState(p: {
 /** Effective scoring rules for this match (ranked = config.pvp as-is; rooms scale to the chosen time/count). */
 export function effectiveRules(cfg: GameConfig, s: RoomState): PvpScoringRules {
   const ref = s.settings.answerMode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text;
-  if (s.kind === 'RANKED') return { ...ref };
+  if (s.kind === 'RANKED') return rankedScoringRules(cfg, s.settings.answerMode);
   // v1.5 §19.2: TEXT friend rooms put the speed buckets at the same share of the chosen time as ranked TEXT does of
   // the 25 s reference (8 s / 16 s of 25 s = 32 % / 64 %), not of the 20 s ranked limit (which gave 40 % / 80 %)
   const scaled =
@@ -680,7 +681,8 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   const s = structuredClone(s0);
   if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
   s.plan = plan;
-  if (cfg.flags.longTermExposure) s.exposedQuestions = {};
+  // Short-term exposure uses the same opening evidence even when bitmap selection is disabled.
+  s.exposedQuestions = {};
   s.rules = effectiveRules(cfg, s);
   if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';
