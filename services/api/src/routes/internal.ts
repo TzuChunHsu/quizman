@@ -59,6 +59,7 @@ import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
 import { createMatchPlan, matchRankedLocks, rankedState } from '../services/matches';
 import { effectiveMode, modeState, setMode } from '../services/operating-mode';
+import { dashboardFigures } from '../services/dashboards';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
@@ -317,6 +318,12 @@ export function internalRoutes() {
     if (!(await activityAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'activity unavailable');
     const days = Math.min(Math.max(Number(c.req.query('days') ?? 90) || 90, 1), 400);
     return ok(c, { generatedAt: new Date(d.now()).toISOString(), rows: await activitySeries(d.sql, days) });
+  });
+  // the four operator dashboards (docs/DASHBOARDS.md): every figure is read from game tables, never estimated
+  r.get('/analytics/dashboards', async (c) => {
+    const d = c.get('deps');
+    const mode = await effectiveMode(d.sql, d.operatingMode);
+    return ok(c, await dashboardFigures(d.sql, d.now(), mode));
   });
   // fixed windows for the Directus projection: every topic, overall and by answer mode / difficulty
   r.get('/analytics/snapshot', async (c) => {

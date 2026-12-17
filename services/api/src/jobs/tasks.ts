@@ -10,6 +10,7 @@ import { reapExpiredLocks } from '../services/activity-lock';
 import { loadActiveConfig } from '../services/config-provider';
 import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
 import { eraseActivity, runActivityJob } from '../services/activity';
+import { runEconomyFoldJob } from '../services/dashboards';
 import { rebuildRankSnapshots } from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
 import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
@@ -472,6 +473,8 @@ export async function runScheduled(
           ['analytics', () => runAnalyticsJob(sql, now)],
           // daily and monthly active players (migration 0051)
           ['activity', () => runActivityJob(sql, now)],
+          // per-day currency totals by source for the economy dashboard (migration 0054)
+          ['economyFold', () => runEconomyFoldJob(sql, now)],
           // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
           ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
         ] as [string, () => Promise<unknown>][])

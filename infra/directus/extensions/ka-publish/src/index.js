@@ -29,6 +29,7 @@ import {
 import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from './announcements.js';
 import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
 import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
+import { ECONOMY_COLLECTION, economyRows, KPI_COLLECTION, kpiRows } from './dashboards.js';
 import { FIELDS_COLLECTION, fieldRows, fillRow, planFieldSave, storedPayload } from './config-fields.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -1149,6 +1150,28 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   schedule('5,35 * * * *', () => run('activity sync', syncActivity()));
   init('app.after', () => {
     setTimeout(() => run('activity sync', syncActivity()), 30000).unref?.();
+  });
+
+  // the four operator dashboards (V8 §4, docs/DASHBOARDS.md): figures read from the game database, aggregates only.
+  // Both projections are replaced whole on each sync, so a figure the API stops sending does not linger.
+  async function syncDashboards() {
+    const r = await signedFetch(env, 'GET', '/internal/analytics/dashboards');
+    if (!r.ok) throw new Error(`dashboards: ${r.error?.code ?? r.status}`);
+    const at = r.data.generatedAt;
+    const kpis = kpiRows(r.data, at);
+    const economy = economyRows(r.data, at);
+    for (const [collection, rows] of [
+      [KPI_COLLECTION, kpis],
+      [ECONOMY_COLLECTION, economy],
+    ]) {
+      const s = await svc(collection);
+      for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+      await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
+    }
+  }
+  schedule('9,39 * * * *', () => run('dashboards sync', syncDashboards()));
+  init('app.after', () => {
+    setTimeout(() => run('dashboards sync', syncDashboards()), 35000).unref?.();
   });
 
   let lastSnapshot = null;

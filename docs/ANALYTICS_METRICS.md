@@ -243,3 +243,9 @@ that already exist or come with migration 0033, without any user-level export:
 - weekly-supply and daily-plays claims (`economy.ledger` by `source_type`)
 
 Building a Directus view for them is listed in [TASKS.md](TASKS.md) (LIVEOPS-04).
+
+## Operator dashboards (V8)
+
+The four operator dashboards (玩家與留存, 玩法與內容, 經濟與營運活動, 系統健康), the per-day economy fold
+(`analytics.economy_daily`, migration 0054) and the retention definition are described in
+[DASHBOARDS.md](DASHBOARDS.md).

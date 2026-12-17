@@ -292,6 +292,16 @@ describe('migration upgrade paths', () => {
       idem: idemKey('redeem-before'),
     });
     expect(redeem.status, JSON.stringify(redeem.body.error)).toBeLessThan(500);
+    // the operator dashboards answer on the floor, with the sources that are missing marked NO_DATA (never a 500)
+    const dash = await signedCall(g, 'GET', '/internal/analytics/dashboards', undefined, SECRETS.publishSigning);
+    expect(dash.status, JSON.stringify(dash.body.error)).toBe(200);
+    const kpis = Object.fromEntries(
+      (dash.body.data.kpis as { id: string; status: string }[]).map((k) => [k.id, k.status]),
+    );
+    expect(kpis['economy.unavailable']).toBe('NO_DATA');
+    expect(kpis['gameplay.survival_7d']).toBe('NO_DATA');
+    expect(kpis['players.registered']).toBe('EXACT');
+    expect(dash.body.data.economy).toEqual([]);
 
     // one scheduler tick on a minute where every step is due, including analytics and the activity job
     const errors: string[] = [];

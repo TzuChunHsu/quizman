@@ -520,6 +520,575 @@
           }
         }
       ]
+    },
+    {
+      "name": "玩家與留存",
+      "icon": "person_add",
+      "color": "#2E86C1",
+      "note": "註冊、訪客、新玩家與 D1／D7／D30 留存。每 30 分鐘從遊戲資料庫同步一次，台北時間。每個數字都標示「精確」、「估計（下限）」或「無資料」；無資料時說明欄會寫原因，不會用 0 代替。",
+      "panels": [
+        {
+          "name": "已綁定帳號的玩家",
+          "icon": "verified_user",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "players.registered" } }] }
+          }
+        },
+        {
+          "name": "訪客玩家",
+          "icon": "person_outline",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "players.guests" } }] }
+          }
+        },
+        {
+          "name": "近 7 天新玩家",
+          "icon": "person_add",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "players.new_7d" } }] }
+          }
+        },
+        {
+          "name": "D7 留存",
+          "icon": "replay",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "players.retention_d7" } }] },
+            "suffix": "%"
+          },
+          "note": "無資料時看下方說明"
+        },
+        {
+          "name": "每日活躍玩家",
+          "icon": "show_chart",
+          "type": "time-series",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_activity",
+            "dateField": "day",
+            "valueField": "dau",
+            "function": "max",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "id": { "_neq": "LATEST" } }] }
+          }
+        },
+        {
+          "name": "全部玩家指標",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 25,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "limit": 40,
+            "sortField": "sort",
+            "sortDirection": "asc",
+            "displayTemplate": "{{label}}：{{display}}（{{status}}）{{note}}",
+            "filter": { "_and": [{ "board": { "_eq": "players" } }] }
+          }
+        },
+        {
+          "name": "怎麼看這頁",
+          "icon": "help",
+          "type": "label",
+          "position_x": 1,
+          "position_y": 17,
+          "width": 48,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "text": "留存＝某一天註冊的玩家，在第 1、7、30 天（台北時間）有開始任一單人挑戰或參加任一場對戰的比例。取最近 7 個已經過完第 N 天的註冊日一起算，避免單日人數太少。活躍統計開始以前的註冊日不計入，所以剛啟用時會顯示「無資料」。已刪除的帳號不計入。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "玩法與內容",
+      "icon": "sports_esports",
+      "color": "#AF601A",
+      "note": "各玩法近 7 天的場次與完成率、逛三園、候選答案與檢舉待辦、目前上線的內容版本。每 30 分鐘從遊戲資料庫同步一次，台北時間。每個數字都標示「精確」、「估計（下限）」或「無資料」；無資料時說明欄會寫原因，不會用 0 代替。",
+      "panels": [
+        {
+          "name": "經典模式開局（7 天）",
+          "icon": "play_arrow",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.classic_runs_7d" } }] }
+          }
+        },
+        {
+          "name": "主題挑戰開局（7 天）",
+          "icon": "category",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.topic_runs_7d" } }] }
+          }
+        },
+        {
+          "name": "排位賽（7 天）",
+          "icon": "emoji_events",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.ranked_7d" } }] }
+          }
+        },
+        {
+          "name": "好友房（7 天）",
+          "icon": "groups",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.rooms_7d" } }] }
+          }
+        },
+        {
+          "name": "逛三園（7 天）",
+          "icon": "park",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.survival_7d" } }] }
+          }
+        },
+        {
+          "name": "逛三園候選答案待審",
+          "icon": "rule",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 7,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.candidates_pending" } }] }
+          },
+          "note": "候選答案只會由人工審核後發布"
+        },
+        {
+          "name": "未處理的檢舉",
+          "icon": "flag",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 7,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.reports_open" } }] }
+          }
+        },
+        {
+          "name": "經典模式完成率",
+          "icon": "task_alt",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 7,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "gameplay.classic_completion_7d" } }] },
+            "suffix": "%"
+          }
+        },
+        {
+          "name": "全部玩法與內容指標",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 13,
+          "width": 48,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "limit": 40,
+            "sortField": "sort",
+            "sortDirection": "asc",
+            "displayTemplate": "{{label}}：{{display}}（{{status}}）{{note}}",
+            "filter": { "_and": [{ "board": { "_eq": "gameplay" } }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "經濟與營運活動",
+      "icon": "account_balance",
+      "color": "#7D3C98",
+      "note": "金幣、汪鑽、靈感每天依來源的發出與消耗（從帳本逐筆累加），以及商城、信件、兌換碼、補償與內購。每 30 分鐘從遊戲資料庫同步一次，台北時間。每個數字都標示「精確」、「估計（下限）」或「無資料」；無資料時說明欄會寫原因，不會用 0 代替。",
+      "panels": [
+        {
+          "name": "近 30 天汪鑽發出",
+          "icon": "diamond",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "economy.gems.credited_30d" } }] }
+          }
+        },
+        {
+          "name": "近 30 天汪鑽消耗",
+          "icon": "shopping_cart",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "economy.gems.debited_30d" } }] }
+          }
+        },
+        {
+          "name": "近 30 天金幣發出",
+          "icon": "paid",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "economy.coins.credited_30d" } }] }
+          }
+        },
+        {
+          "name": "近 30 天金幣消耗",
+          "icon": "sell",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "economy.coins.debited_30d" } }] }
+          }
+        },
+        {
+          "name": "每日汪鑽發出",
+          "icon": "diamond",
+          "type": "time-series",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_economy_daily",
+            "dateField": "day",
+            "valueField": "credited",
+            "function": "sum",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "currency": { "_eq": "gems" } }] }
+          }
+        },
+        {
+          "name": "每日汪鑽消耗",
+          "icon": "shopping_cart",
+          "type": "time-series",
+          "position_x": 25,
+          "position_y": 7,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_economy_daily",
+            "dateField": "day",
+            "valueField": "debited",
+            "function": "sum",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "currency": { "_eq": "gems" } }] }
+          }
+        },
+        {
+          "name": "每日金幣發出",
+          "icon": "paid",
+          "type": "time-series",
+          "position_x": 1,
+          "position_y": 17,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_economy_daily",
+            "dateField": "day",
+            "valueField": "credited",
+            "function": "sum",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "currency": { "_eq": "coins" } }] }
+          }
+        },
+        {
+          "name": "每日靈感使用",
+          "icon": "lightbulb",
+          "type": "time-series",
+          "position_x": 25,
+          "position_y": 17,
+          "width": 24,
+          "height": 10,
+          "show_header": true,
+          "options": {
+            "collection": "ana_economy_daily",
+            "dateField": "day",
+            "valueField": "debited",
+            "function": "sum",
+            "precision": "day",
+            "range": "3 months",
+            "filter": { "_and": [{ "currency": { "_eq": "credits" } }] }
+          },
+          "note": "入場費、復活等"
+        },
+        {
+          "name": "近 14 天依來源",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 27,
+          "width": 24,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_economy_daily",
+            "limit": 60,
+            "sortField": "day",
+            "sortDirection": "desc",
+            "displayTemplate": "{{day}} {{currency_label}}｜{{source_label}}：發出 {{credited}}，消耗 {{debited}}（{{entries}} 筆）",
+            "filter": { "_and": [{ "entries": { "_gt": 0 } }] }
+          }
+        },
+        {
+          "name": "營運活動與 30 天合計",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 25,
+          "position_y": 27,
+          "width": 24,
+          "height": 12,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "limit": 60,
+            "sortField": "sort",
+            "sortDirection": "asc",
+            "displayTemplate": "{{label}}：{{display}}（{{status}}）{{note}}",
+            "filter": { "_and": [{ "board": { "_eq": "economy" } }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "系統健康",
+      "icon": "monitor_heart",
+      "color": "#B03A2E",
+      "note": "排程工作、帳號刪除、即時伺服器通知、待處理的後台操作與客服單、目前的營運模式。每 30 分鐘從遊戲資料庫同步一次，台北時間。每個數字都標示「精確」、「估計（下限）」或「無資料」；無資料時說明欄會寫原因，不會用 0 代替。",
+      "panels": [
+        {
+          "name": "連續失敗的排程工作",
+          "icon": "error",
+          "type": "metric",
+          "position_x": 1,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "health.jobs_failing" } }] }
+          },
+          "note": "0 表示全部正常"
+        },
+        {
+          "name": "等待中的帳號刪除",
+          "icon": "person_remove",
+          "type": "metric",
+          "position_x": 13,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "health.deletions_pending" } }] }
+          }
+        },
+        {
+          "name": "等待處理的後台操作",
+          "icon": "pending_actions",
+          "type": "metric",
+          "position_x": 25,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "health.admin_requests_open" } }] }
+          }
+        },
+        {
+          "name": "未結案的客服單",
+          "icon": "support_agent",
+          "type": "metric",
+          "position_x": 37,
+          "position_y": 1,
+          "width": 12,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "field": "value",
+            "function": "max",
+            "filter": { "_and": [{ "id": { "_eq": "health.support_open" } }] }
+          }
+        },
+        {
+          "name": "全部健康指標與每個排程",
+          "icon": "table_rows",
+          "type": "list",
+          "position_x": 1,
+          "position_y": 7,
+          "width": 48,
+          "height": 16,
+          "show_header": true,
+          "options": {
+            "collection": "ana_kpi",
+            "limit": 80,
+            "sortField": "sort",
+            "sortDirection": "asc",
+            "displayTemplate": "{{label}}：{{display}}（{{status}}）{{note}}",
+            "filter": { "_and": [{ "board": { "_eq": "health" } }] }
+          }
+        },
+        {
+          "name": "怎麼看這頁",
+          "icon": "help",
+          "type": "label",
+          "position_x": 1,
+          "position_y": 23,
+          "width": 48,
+          "height": 6,
+          "show_header": true,
+          "options": {
+            "text": "排程工作每分鐘由遊戲 API 執行；連續失敗的次數會在下一次成功時歸零。帳號刪除等待太久、或即時伺服器通知一直累積，代表需要查看 API 的錯誤紀錄。營運模式預設為單人營運；切換需要在「營運模式變更」新增一筆並輸入驗證碼。"
+          }
+        }
+      ]
     }
   ]
 }

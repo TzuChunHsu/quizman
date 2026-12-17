@@ -5458,5 +5458,259 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ana_kpi",
+    "meta": {
+      "note": "營運儀表板的各項指標（唯讀，每 30 分鐘從遊戲資料庫同步）。狀態「精確」是直接計算的數字；「估計（下限）」表示期間有一部分早於開始追蹤；「無資料」表示資料來源尚未建立，說明欄會寫原因。",
+      "icon": "monitoring",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_kpi"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "指標代碼"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "board",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "儀表板代碼：players、gameplay、economy、health"
+        },
+        "schema": {}
+      },
+      {
+        "field": "board_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "儀表板"
+        },
+        "schema": {}
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "排序"
+        },
+        "schema": {}
+      },
+      {
+        "field": "label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "指標"
+        },
+        "schema": {}
+      },
+      {
+        "field": "value",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "數值（無資料時為空）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "unit",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單位"
+        },
+        "schema": {}
+      },
+      {
+        "field": "display",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "顯示用的數值與單位"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確、估計（下限）或無資料"
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "說明、統計範圍或無資料的原因"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_economy_daily",
+    "meta": {
+      "note": "每天各貨幣依來源的發出與消耗（台北時間，唯讀，從帳本逐筆累加）。金幣、汪鑽來自錢包帳本，靈感來自靈感帳本。最新 10 分鐘內的交易會在下一次同步時計入。",
+      "icon": "account_balance",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_economy_daily"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "日期｜貨幣｜來源"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "台北日期"
+        },
+        "schema": {}
+      },
+      {
+        "field": "currency",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "coins、gems 或 credits"
+        },
+        "schema": {}
+      },
+      {
+        "field": "currency_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "貨幣"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "帳本來源代碼"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "來源"
+        },
+        "schema": {}
+      },
+      {
+        "field": "credited",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發出（玩家獲得）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "debited",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "消耗（玩家花掉或被收回）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "net",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發出減消耗"
+        },
+        "schema": {}
+      },
+      {
+        "field": "entries",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "交易筆數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
   }
 ]
