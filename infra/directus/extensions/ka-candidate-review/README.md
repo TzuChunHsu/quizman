@@ -11,7 +11,10 @@ Save a decision; **Merged** requires a canonical answer ID. Refresh after a conf
 uncertain result. The form never submits a review twice automatically.
 
 Unlinked and non-Owner accounts cannot list or change the queue. Decisions can be audited in the
-Game API audit log. This module does not modify production extension sync or any Cloudflare setup.
+Game API audit log. The CMS Worker ships this module with the ka-publish hook: `pnpm --filter @ka/cms extension:embed` embeds its
+`package.json` and `src/*.js`, and the Worker syncs them to `extensions/ka-candidate-review/` in the CMS bucket at
+container start. The module stays hidden until an administrator adds it to the Module Bar, and only an active
+Owner can use the routes behind it. It changes no Cloudflare setting.
 
 Run the standalone client regression tests from the repository root:
 
@@ -32,3 +35,6 @@ The script starts Directus on local port 8057 and uses a synthetic, signed upstr
 exercise the actual browser form, set `DIRECTUS_FIXTURE_BROWSER_DRIVER` to the absolute
 Playwright ESM entry and optionally set `DIRECTUS_FIXTURE_CHROMIUM` to a Chromium binary path.
 This runtime test validates the CMS, not the deployed Game API, a published bank, or production.
+
+To rehearse exactly the files the hosted CMS receives, add `DIRECTUS_FIXTURE_FROM_EMBED=1` (and
+`DIRECTUS_FIXTURE_PG_PASSWORD` if the server needs one). CI runs this mode on every push.

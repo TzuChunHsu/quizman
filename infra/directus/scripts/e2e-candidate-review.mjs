@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -50,6 +50,24 @@ const upstream = createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json');
     if (path === '/internal/admin/survival/candidates/list') {
       res.end(JSON.stringify({ data: { candidates: [candidate] } }));
+    } else if (path === '/internal/admin/survival/candidates/export') {
+      assert.deepEqual(Object.keys(input).sort(), ['categoryId', 'staffId']);
+      assert.equal(input.categoryId, 'fruit');
+      res.end(
+        JSON.stringify({
+          data: {
+            candidates: [
+              {
+                ...candidate,
+                status: 'APPROVED',
+                state: 'PENDING_NEXT_VERSION',
+                reviewedBy: 'must-not-reach-the-browser',
+              },
+            ],
+            currentVersions: { fruit: 3 },
+          },
+        }),
+      );
     } else {
       assert.equal(path, `/internal/admin/survival/candidates/${cid}/review`);
       assert.equal(input.status, 'APPROVED');
@@ -73,10 +91,27 @@ try {
     join(temporary, 'package.json'),
     JSON.stringify({ name: 'quizman-cms-review-fixture', private: true }),
   );
-  for (const ext of ['ka-publish', 'ka-candidate-review']) {
-    await cp(resolve(import.meta.dirname, '../extensions', ext), join(temporary, 'extensions', ext), {
-      recursive: true,
-    });
+  if (process.env.DIRECTUS_FIXTURE_FROM_EMBED === '1') {
+    // Exactly the files the hosted CMS Worker syncs into R2 (services/cms/src/extension-files.generated.ts).
+    const generated = await readFile(
+      resolve(import.meta.dirname, '../../../services/cms/src/extension-files.generated.ts'),
+      'utf8',
+    );
+    const marker = 'EXTENSION_FILES: Record<string, string> = ';
+    const json = generated.slice(generated.indexOf(marker) + marker.length, generated.lastIndexOf(';'));
+    const files = JSON.parse(json);
+    for (const [key, text] of Object.entries(files)) {
+      assert.ok(/^extensions\/ka-(publish|candidate-review)\/[\w./-]+$/.test(key) && !key.includes('..'));
+      const out = join(temporary, key);
+      await mkdir(dirname(out), { recursive: true });
+      await writeFile(out, text);
+    }
+  } else {
+    for (const ext of ['ka-publish', 'ka-candidate-review']) {
+      await cp(resolve(import.meta.dirname, '../extensions', ext), join(temporary, 'extensions', ext), {
+        recursive: true,
+      });
+    }
   }
   await new Promise((ok, fail) => {
     upstream.once('error', fail);
@@ -94,6 +129,7 @@ try {
     DB_PORT: String(pgPort),
     DB_DATABASE: 'quizman_cms_review_fixture',
     DB_USER: 'postgres',
+    ...(process.env.DIRECTUS_FIXTURE_PG_PASSWORD ? { DB_PASSWORD: process.env.DIRECTUS_FIXTURE_PG_PASSWORD } : {}),
     ADMIN_EMAIL: adminEmail,
     ADMIN_PASSWORD: password,
     PROJECT_OWNER: adminEmail,
@@ -166,6 +202,16 @@ try {
   assert.equal((await post(address, decision, bearer, cms)).status, 409);
   assert.equal(calls.length, 3);
 
+  const exported = await post(base + '/export', { categoryId: 'fruit' }, bearer, cms);
+  assert.equal(exported.status, 200);
+  const handoff = (await exported.json()).data;
+  assert.deepEqual(handoff.currentVersions, { fruit: 3 });
+  assert.equal(handoff.candidates.length, 1);
+  assert.equal(handoff.candidates[0].state, 'PENDING_NEXT_VERSION');
+  assert.equal('reviewedBy' in handoff.candidates[0], false);
+  assert.equal((await post(base + '/export', { categoryId: 'fruit', staffId }, bearer, cms)).status, 400);
+  assert.equal(calls.length, 4);
+
   const bundle = await call('/extensions/sources/index.js', { bearer });
   assert.equal(bundle.status, 200);
   const entry = await bundle.text();
@@ -176,7 +222,9 @@ try {
   const moduleCode = await call('/extensions/sources/' + chunk, { bearer });
   assert.equal(moduleCode.status, 200);
   assert.match(await moduleCode.text(), /Category Survival Moderation/);
-  console.log('PASS: real Directus authentication, signed review bridge, conflict handling, and App module bundling');
+  console.log(
+    `PASS: real Directus authentication, signed review bridge and export, conflict handling, and App module bundling (${process.env.DIRECTUS_FIXTURE_FROM_EMBED === '1' ? 'embedded deploy files' : 'repository folders'})`,
+  );
   const browserDriver = process.env.DIRECTUS_FIXTURE_BROWSER_DRIVER;
   if (browserDriver) {
     const moduleBar = [{ type: 'module', id: 'ka-candidate-review', enabled: true }];

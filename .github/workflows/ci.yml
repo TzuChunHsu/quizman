@@ -81,13 +81,16 @@ jobs:
           pnpm cs:bundle --check
       - name: Directus publish hook tests
         run: node --test infra/directus/extensions/ka-publish/src/*.test.js
-      - name: Real Directus 12.7 runtime (Core licence path, guard-enforced rules) against the API on an isolated database
+      - name: Real Directus 12.7 runtime (Core licence path, guard-enforced rules, packaged extensions) on isolated databases
         run: |
           d="$RUNNER_TEMP/directus-12"
           mkdir -p "$d"
           (cd "$d" && npm init -y >/dev/null && npm install --no-audit --no-fund --save-exact directus@12.7.0)
-          cd services/api
-          DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" npx vitest run test/directus-liveops.cms.test.ts
+          (cd services/api && DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" npx vitest run test/directus-liveops.cms.test.ts)
+          # Packaging rehearsal: the exact extension files the CMS Worker syncs to R2, including the review module
+          psql postgres://postgres:postgres@127.0.0.1:54329/postgres -c 'create database quizman_cms_review_fixture'
+          DIRECTUS_FIXTURE_FROM_EMBED=1 DIRECTUS_FIXTURE_PG_PASSWORD=postgres DIRECTUS_FIXTURE_PG_PORT=54329 \
+            DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" node infra/directus/scripts/e2e-candidate-review.mjs
       - name: Capacity model tables are current
         run: |
           python3 tools/capacity/model_q4.py --check

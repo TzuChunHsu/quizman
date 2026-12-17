@@ -1,10 +1,13 @@
 /**
- * Puts the ka-publish hook and the CMS schema files (embedded at build time, scripts/embed-extension.mjs) into the
- * CMS bucket before Directus starts, so Directus loads the hook that matches this deploy (EXTENSIONS_LOCATION = r2).
- * Writes only files whose content changed (sha256 kept in the object's metadata) and removes files under the hook's
- * folder that the deploy no longer has. Nothing outside extensions/ka-publish/ is touched.
+ * Puts the ka-publish hook, the CMS schema files and the Owner-only candidate review module (embedded at build time,
+ * scripts/embed-extension.mjs) into the CMS bucket before Directus starts, so Directus loads the extensions that
+ * match this deploy (EXTENSIONS_LOCATION = r2). Writes only files whose content changed (sha256 kept in the object's
+ * metadata) and removes files under the managed folders that the deploy no longer has. Nothing outside those folders
+ * is touched.
  */
 export const EXTENSION_PREFIX = 'extensions/ka-publish/';
+export const REVIEW_MODULE_PREFIX = 'extensions/ka-candidate-review/';
+export const MANAGED_PREFIXES = [EXTENSION_PREFIX, REVIEW_MODULE_PREFIX] as const;
 
 type Bucket = Pick<R2Bucket, 'list' | 'head' | 'put' | 'delete'>;
 
@@ -21,17 +24,20 @@ export async function syncExtension(
   files: Record<string, string>,
 ): Promise<{ written: string[]; removed: string[]; unchanged: number }> {
   const have = new Set<string>();
-  let cursor: string | undefined;
-  do {
-    const page = await bucket.list({ prefix: EXTENSION_PREFIX, cursor });
-    for (const o of page.objects) have.add(o.key);
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+  for (const prefix of MANAGED_PREFIXES) {
+    let cursor: string | undefined;
+    do {
+      const page = await bucket.list({ prefix, cursor });
+      for (const o of page.objects) have.add(o.key);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
 
   const written: string[] = [];
   let unchanged = 0;
   for (const [key, text] of Object.entries(files)) {
-    if (!key.startsWith(EXTENSION_PREFIX)) throw new Error(`extension file outside ${EXTENSION_PREFIX}: ${key}`);
+    if (!MANAGED_PREFIXES.some((p) => key.startsWith(p)))
+      throw new Error(`extension file outside ${MANAGED_PREFIXES.join(', ')}: ${key}`);
     const hash = await sha256(text);
     if (have.has(key) && (await bucket.head(key))?.customMetadata?.sha256 === hash) {
       unchanged += 1;
