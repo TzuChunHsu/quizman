@@ -30,7 +30,14 @@ import { ANNOUNCEMENT_COLLECTION, announcementProblems, audienceSummary } from '
 import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from './mail.js';
 import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
 import { ECONOMY_COLLECTION, economyRows, KPI_COLLECTION, kpiRows } from './dashboards.js';
-import { FIELDS_COLLECTION, fieldRows, fillRow, planFieldSave, storedPayload } from './config-fields.js';
+import {
+  FIELDS_COLLECTION,
+  fieldRows,
+  fillRow,
+  inactiveChanges,
+  planFieldSave,
+  storedPayload,
+} from './config-fields.js';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
@@ -220,6 +227,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       limit: -1,
       fields: ['group', 'overrides'],
     });
+    // a key the game does not read yet cannot be changed through the raw override either (no control that does nothing)
+    const fields = await configFields();
+    const targets = keys.length ? keys : payload.group ? [payload.group] : [];
+    const inactive = targets.flatMap((g) =>
+      inactiveChanges(fields, g, rows.find((r) => r.group === g)?.overrides, payload.overrides),
+    );
+    if (inactive.length)
+      throw refuse(`這些設定遊戲目前沒有使用，修改不會有效果，所以不開放修改：\n${inactive.join('\n')}`);
     const r = await signedFetch(env, 'POST', '/internal/config-check', {
       config: configAfterSave(rows, keys, payload),
     }).catch((e) => ({ ok: false, error: { message: e?.message ?? String(e) } }));

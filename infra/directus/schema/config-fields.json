@@ -1043,7 +1043,8 @@
         "private",
         "public"
       ],
-      "default": "private"
+      "default": "private",
+      "inactive": "KI-CFG-03"
     },
     {
       "key": "room.lobbyTtlMs",
@@ -2040,7 +2041,8 @@
       "kind": "integer",
       "min": 30,
       "max": 10000,
-      "default": 100
+      "default": 100,
+      "inactive": "KI-CFG-07"
     },
     {
       "key": "pool.mediaWeights.MULTIPLE_CHOICE.TEXT",
@@ -2050,7 +2052,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 60
+      "default": 60,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "pool.mediaWeights.MULTIPLE_CHOICE.IMAGE",
@@ -2060,7 +2063,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 20
+      "default": 20,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "pool.mediaWeights.MULTIPLE_CHOICE.IMAGE_TEXT",
@@ -2070,7 +2074,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 20
+      "default": 20,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "pool.mediaWeights.TEXT_ENTRY.TEXT",
@@ -2080,7 +2085,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 30
+      "default": 30,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "pool.mediaWeights.TEXT_ENTRY.IMAGE",
@@ -2090,7 +2096,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 40
+      "default": 40,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "pool.mediaWeights.TEXT_ENTRY.IMAGE_TEXT",
@@ -2100,7 +2107,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 30
+      "default": 30,
+      "inactive": "KI-CFG-08"
     },
     {
       "key": "text.maxScalars",
@@ -2164,7 +2172,8 @@
       "groupLabel": "打字判定與提示",
       "highRisk": false,
       "kind": "boolean",
-      "default": true
+      "default": true,
+      "inactive": "KI-CFG-10"
     },
     {
       "key": "text.hints.firstCharInRanked",

@@ -25,7 +25,10 @@ const DEFAULT_LABEL = '（使用預設）';
 
 const show = (v) => (v === undefined ? '' : JSON.stringify(v));
 
+const locked = (f) => !!(f?.fixed || f?.inactive);
+
 export function rangeText(f) {
+  if (f.inactive) return `遊戲目前沒有使用這個設定（${f.inactive}），修改不會有任何效果，所以不開放修改`;
   if (f.fixed) return `固定為 ${show(f.choices?.[0])}，不能修改`;
   if (f.kind === 'enum') return `選項：${(f.choices ?? []).join('、')}`;
   if (f.kind === 'integer' || f.kind === 'number') {
@@ -46,7 +49,7 @@ export function fieldRows(file) {
     key: f.key,
     group: f.group,
     group_label: f.groupLabel,
-    kind: f.fixed ? 'fixed' : f.kind,
+    kind: locked(f) ? 'fixed' : f.kind,
     range_text: rangeText(f),
     default_text: show(f.default ?? undefined) || '（無，選填）',
     high_risk: !!f.highRisk,
@@ -88,7 +91,7 @@ export function fillRow(row, field, overridesByGroup) {
   if ('current_text' in out) out.current_text = cur === undefined ? DEFAULT_LABEL : show(cur);
   if ('use_default' in out) out.use_default = cur === undefined;
   const target = VALUE_FOR_KIND[field.kind];
-  for (const v of VALUE_FIELDS) if (v in out) out[v] = v === target && !field.fixed ? (value ?? null) : null;
+  for (const v of VALUE_FIELDS) if (v in out) out[v] = v === target && !locked(field) ? (value ?? null) : null;
   return out;
 }
 
@@ -100,6 +103,8 @@ export function fillRow(row, field, overridesByGroup) {
 export function valueFromPayload(field, payload) {
   if (!field) return { problem: '找不到這個設定鍵，請重新整理頁面。' };
   if (field.fixed) return { problem: `${field.key} 是固定值，不能修改。` };
+  if (field.inactive)
+    return { problem: `${field.key} 目前沒有接上遊戲（${field.inactive}），修改不會有效果，所以不開放修改。` };
   if (payload.use_default === true) return { value: undefined };
   const input = VALUE_FOR_KIND[field.kind];
   const others = VALUE_FIELDS.filter((v) => v !== input && payload[v] !== undefined && payload[v] !== null);
@@ -156,5 +161,27 @@ export function planFieldSave(keys, payload, fieldsByKey, overridesByGroup) {
 export function storedPayload(payload) {
   const out = { ...payload };
   for (const v of [...VALUE_FIELDS, 'use_default', 'current_text']) delete out[v];
+  return out;
+}
+
+const leaves = (obj, prefix, out = new Map()) => {
+  if (obj && typeof obj === 'object' && !Array.isArray(obj))
+    for (const [k, v] of Object.entries(obj)) leaves(v, `${prefix}.${k}`, out);
+  else out.set(prefix, obj);
+  return out;
+};
+
+/**
+ * Keys a raw ka_config override save would change that the game does not read (fields marked inactive). The typed
+ * editor never offers them; this closes the same door on the group's JSON override. A key already stored and left as
+ * it was is not reported, so an unrelated save still goes through.
+ */
+export function inactiveChanges(fieldsByKey, group, before, after) {
+  const prev = leaves(before ?? {}, group);
+  const out = [];
+  for (const [key, value] of leaves(after ?? {}, group)) {
+    const f = fieldsByKey.get(key);
+    if (f?.inactive && JSON.stringify(prev.get(key)) !== JSON.stringify(value)) out.push(`${key}（${f.inactive}）`);
+  }
   return out;
 }

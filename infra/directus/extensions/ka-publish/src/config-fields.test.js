@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   fieldRows,
   fillRow,
+  inactiveChanges,
   planFieldSave,
   rangeText,
   setOverride,
@@ -14,9 +15,9 @@ import {
 const file = JSON.parse(readFileSync(new URL('../../../schema/config-fields.json', import.meta.url), 'utf8'));
 const byKey = new Map(file.fields.map((f) => [f.key, f]));
 const pick = (pred) => file.fields.find(pred);
-const int = pick((f) => f.kind === 'integer' && f.min !== undefined && f.max !== undefined && !f.fixed);
-const bool = pick((f) => f.kind === 'boolean');
-const json = pick((f) => f.kind === 'json' && !f.fixed);
+const int = pick((f) => f.kind === 'integer' && f.min !== undefined && f.max !== undefined && !f.fixed && !f.inactive);
+const bool = pick((f) => f.kind === 'boolean' && !f.inactive);
+const json = pick((f) => f.kind === 'json' && !f.fixed && !f.inactive);
 const fixed = byKey.get('credits.entryCost.RANKED');
 
 test('the generated file has one row per key with readable ranges', () => {
@@ -74,4 +75,30 @@ test('a save plans one override per group, needs a reason and never stores value
   // a reason alone changes no value
   assert.equal(planFieldSave([int.key], { change_reason: 'r' }, byKey, existing).groups.size, 0);
   assert.deepEqual(storedPayload({ value_integer: 3, use_default: false, change_reason: 'r' }), { change_reason: 'r' });
+});
+
+test('a key the game does not read yet is shown locked with its issue, never offered as a control', () => {
+  const inactive = file.fields.filter((f) => f.inactive);
+  assert.ok(inactive.length > 0);
+  for (const f of inactive) {
+    const row = fieldRows({ fields: [f] })[0];
+    assert.equal(row.kind, 'fixed');
+    assert.match(row.range_text, new RegExp(f.inactive));
+    const v = valueFromPayload(f, { [`value_${f.kind === 'enum' ? 'choice' : f.kind}`]: f.default });
+    assert.match(v.problem, /沒有接上遊戲/);
+  }
+  // every editable key is one the game reads
+  const editable = file.fields.filter((f) => !f.fixed && !f.inactive);
+  assert.ok(editable.every((f) => !inactive.some((x) => x.key === f.key)));
+});
+
+test('a raw override save may not change a key the game does not read, but may keep one already stored', () => {
+  const key = file.fields.find((f) => f.inactive).key;
+  const [group, ...rest] = key.split('.');
+  const set = (v) => setOverride({}, key, v);
+  const other = file.fields.find((f) => f.group === group && !f.inactive && !f.fixed);
+  assert.match(inactiveChanges(byKey, group, {}, set(1))[0], new RegExp(key));
+  assert.deepEqual(inactiveChanges(byKey, group, set(1), set(1)), []);
+  assert.deepEqual(inactiveChanges(byKey, group, {}, setOverride({}, other.key, other.default)), []);
+  assert.ok(rest.length > 0);
 });

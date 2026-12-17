@@ -8,6 +8,7 @@
  * The output is committed as infra/directus/schema/config-fields.json and checked by `pnpm config:coverage`.
  */
 import { z } from 'zod';
+import { knownGapFor } from './known-gaps';
 import { CONFIG_REGISTRY } from './registry';
 import { DEFAULT_CONFIG, GameConfigSchema } from './schema';
 
@@ -26,6 +27,11 @@ export interface EditorField {
   pattern?: string;
   /** a key the schema pins to one value (z.literal): shown, never editable */
   fixed?: boolean;
+  /**
+   * a key no runtime code reads yet (known-gaps.ts): shown with its issue id, never editable, so the back office
+   * offers no control that changes nothing in the game
+   */
+  inactive?: string;
   default: unknown;
 }
 
@@ -74,14 +80,18 @@ function walk(node: Node, path: string[], out: EditorField[]) {
     for (const [k, child] of Object.entries(merged.properties)) walk(child, [...path, k], out);
     return;
   }
-  out.push({
-    key: path.join('.'),
+  const key = path.join('.');
+  const field: EditorField = {
+    key,
     group,
     groupLabel: reg?.label ?? group,
     highRisk: reg?.highRisk ?? true,
     ...leaf(merged),
     default: at(DEFAULT_CONFIG, path) ?? null,
-  });
+  };
+  const gap = knownGapFor(key);
+  if (gap && !field.fixed) field.inactive = gap.issue;
+  out.push(field);
 }
 
 export function configEditorFields(): EditorField[] {
