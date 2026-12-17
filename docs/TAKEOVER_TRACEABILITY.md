@@ -1,0 +1,129 @@
+# Takeover traceability matrix (Owner spec of 2026-12-17, Option A)
+
+Single matrix for the 2026-12-17 takeover spec. It reconciles [V5_V6_HANDOFF](V5_V6_HANDOFF.md),
+[FINAL_COMPLETION_TRACKER](FINAL_COMPLETION_TRACKER.md), [V5_IMPLEMENTATION_TRACKER](V5_IMPLEMENTATION_TRACKER.md),
+[DATABASE_ARCHITECTURE_V6](DATABASE_ARCHITECTURE_V6.md), [KNOWN_ISSUES](KNOWN_ISSUES.md),
+[OWNER_ACTION_REQUIRED](OWNER_ACTION_REQUIRED.md) and the area documents linked per row. Older per-requirement rows
+stay in [REQUIREMENT_TRACEABILITY](REQUIREMENT_TRACEABILITY.md). Update the row in the same commit that changes it.
+
+Rules: documentation alone is not implementation, and a green CI run for an older commit is not evidence for a newer
+one. Evidence below names the test or file; "isolated" means local PostgreSQL 16 or CI, never a hosted database.
+
+| Class                        | Meaning                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| IMPLEMENTED AND VERIFIED     | Code exists and an automated test on this branch exercises the criterion      |
+| IMPLEMENTED BUT NOT VERIFIED | Code exists; nothing exercises it yet                                         |
+| PARTIALLY IMPLEMENTED        | Some of the requirement exists; the gap is listed                             |
+| NOT IMPLEMENTED              | No code                                                                       |
+| FAILED                       | A test or measurement contradicts the requirement                             |
+| OWNER ACTION REQUIRED        | Engineering is done; the rest needs Owner accounts, devices, money, decisions |
+| EXPLICITLY OUT OF SCOPE      | Excluded by the spec (§17)                                                    |
+
+Branch: `feat/database-architecture-v6` (PR #52). Baseline at takeover: `8f9dd5a` (29 commits ahead of main
+`40156d6`; PR #51 `19e2c9a` is an ancestor).
+
+## §4 Custom redemption codes
+
+| Requirement                                                                           | Class                               | Evidence / gap                                                                                                                          |
+| ------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Public reusable, limited, single-use generated, bulk generation                       | IMPLEMENTED AND VERIFIED            | `redemption.db.test.ts` (drafts, batches ≤10,000, uniqueness)                                                                           |
+| Purposes event / new-player / community / partner (+compensation)                     | IMPLEMENTED AND VERIFIED            | `RedeemDraftZ`; NEW_PLAYER age window tested                                                                                            |
+| Request → independent approval → activate; pause; cancel                              | IMPLEMENTED AND VERIFIED            | admin `redeem_*` actions; self-approval and edited-draft refusals tested; solo mode blocked                                             |
+| Dates, total and per-player limits, eligibility, budgets                              | IMPLEMENTED AND VERIFIED            | every rejection reason tested with fresh players; DB CHECKs refuse over-issuance                                                        |
+| Reward preview, usage stats, abuse monitoring                                         | PARTIALLY IMPLEMENTED               | stats route (counts, pace, budgets left, batches, locked players); admin request preview uses server facts. No dashboard panel yet (§7) |
+| Emergency pause wins races                                                            | IMPLEMENTED AND VERIFIED            | pause-first race test                                                                                                                   |
+| Versioned HMAC, raw code never stored or logged                                       | IMPLEMENTED AND VERIFIED            | key rotation test; raw-code scan of audit, idempotency, admin requests, codes, redemptions                                              |
+| Never trust client rewards, balances, actor ids or roles                              | IMPLEMENTED AND VERIFIED            | body is `{code}` only; strict schema                                                                                                    |
+| Mobile entry, normalisation, confirm, success/failure, history, retry, account switch | IMPLEMENTED AND VERIFIED (logic)    | `redeem.logic.test.ts`; `app/redeem.tsx`. Native device run: OWNER ACTION REQUIRED                                                      |
+| 100 and 1,000 concurrent real-flow redemptions, zero over-issuance or duplicates      | IMPLEMENTED AND VERIFIED            | authenticated `/v1/me/redeem` through RLS, 100 on a 40-use code, 1,000 across 200 single-use codes and a 600-limit public code          |
+| Response loss, retries                                                                | IMPLEMENTED AND VERIFIED            | idempotent replay test; mobile keeps the key on network failure                                                                         |
+| Recovery after restore                                                                | PARTIALLY IMPLEMENTED               | economy schema is in the backup; a restore drill with redemption rows is not yet run (§11)                                              |
+| Directus campaign workflow                                                            | IMPLEMENTED BUT NOT VERIFIED (live) | `ka_redeem_campaigns`, `/quizman/redeem/*` routes, access 0005; `node --test` only. Real Directus run open                              |
+| Store policy separated, iOS denied, no gems                                           | IMPLEMENTED AND VERIFIED            | iOS/missing-platform refusals tested; Apple 3.1.1 and Google Play Payments cited in REDEMPTION.md                                       |
+| Platform authority beyond a client header                                             | OWNER ACTION REQUIRED               | ADR 0027 says an asserted platform is not sufficient; Owner decides or approves a verifiable signal                                     |
+| Production activation                                                                 | OWNER ACTION REQUIRED               | flag off, 0048 not hosted, no HMAC secret                                                                                               |
+
+## §5 Announcements
+
+| Requirement                                                                               | Class                    | Evidence / gap                                       |
+| ----------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------- |
+| Lobby preview, keyset paging, release-aware ETag, read receipts (0047)                    | IMPLEMENTED AND VERIFIED | handoff; announcement DB tests                       |
+| Typed categories, priority/pinning, schedule/expiry, audience, platform/version targeting | PARTIALLY IMPLEMENTED    | in progress                                          |
+| Banner, center, detail, urgent dialog, media and safe actions                             | PARTIALLY IMPLEMENTED    | center exists; urgent dialog, media and actions open |
+| Directus preview, approval, publish, withdraw, versions, rollback                         | NOT IMPLEMENTED          | reuses signed release; workflow open                 |
+
+## §6 Reward mailbox
+
+| Requirement                                                  | Class                    | Evidence / gap                                                         |
+| ------------------------------------------------------------ | ------------------------ | ---------------------------------------------------------------------- |
+| Shared campaigns, claim, Claim All, history, badge counts    | IMPLEMENTED AND VERIFIED | mail DB tests, `mail.test.ts`                                          |
+| Official/event/compensation/individual/global/targeted types | PARTIALLY IMPLEMENTED    | NOTICE, EVENT_REWARD, MAINTENANCE_COMPENSATION; individual = USER_LIST |
+| Campaign budget, preview, scheduling, reports                | PARTIALLY IMPLEMENTED    | schedule and stats exist; budget and report open                       |
+| Concurrency, response loss, deletion, rollback, restore      | PARTIALLY IMPLEMENTED    | replay tests exist; deletion/restore drill open                        |
+
+## §7 Directus admin and LiveOps
+
+| Requirement                                                     | Class                    | Evidence / gap                                                            |
+| --------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------- |
+| Dashboard with exact DAU/MAU, estimates marked                  | PARTIALLY IMPLEMENTED    | `ana_liveops` projection; dashboard draft blocked by Core permission rule |
+| Typed schema-driven config editors with validation and rollback | NOT IMPLEMENTED          | config check route exists; editors open                                   |
+| Real Directus auth, least privilege for Owner and GameOps       | PARTIALLY IMPLEMENTED    | access migrations 0001–0005 tested offline; live check open (KI-CMS-02)   |
+| Directus has no Game DB credentials                             | IMPLEMENTED AND VERIFIED | signed `/internal/*` only (invariant 5)                                   |
+| Extension packaging rehearsal                                   | NOT IMPLEMENTED          | open                                                                      |
+
+## §8–§9 Category Survival V2 and anti-repetition
+
+| Requirement                                                                | Class                    | Evidence / gap                                                        |
+| -------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| Consensus → candidate → Directus review                                    | IMPLEMENTED AND VERIFIED | moderation bridge tests, real Directus check (handoff)                |
+| Approved bank → versioned private R2 artifact → new rooms; pinned versions | PARTIALLY IMPLEMENTED    | export documented (PRIVATE_CATEGORY_BANKS.md); automated publish open |
+| Anti-repetition audit; themes via catalog through cold start               | PARTIALLY IMPLEMENTED    | QUESTION_ANTI_REPETITION_V2.md; device cold start open                |
+
+## §10 Database DB-01..DB-12
+
+See [DATABASE_ARCHITECTURE_V6](DATABASE_ARCHITECTURE_V6.md) for per-item status. Synthetic and hosted figures are
+kept separate; no hosted benchmark has been run. Row-level classes are added there as each item is closed.
+
+## §11 Account deletion and disaster recovery
+
+| Requirement                                      | Class                    | Evidence / gap               |
+| ------------------------------------------------ | ------------------------ | ---------------------------- |
+| Atomic tombstone and scrub                       | IMPLEMENTED AND VERIFIED | deletion DB tests            |
+| Durable deletion intent, Auth deletion, sessions | PARTIALLY IMPLEMENTED    | ACCOUNT_DELETION_BOUNDARY.md |
+| Restore cannot revive private data               | PARTIALLY IMPLEMENTED    | loopback fixture only        |
+
+## §12 Ranked fairness
+
+| Requirement                            | Class                                 | Evidence / gap                  |
+| -------------------------------------- | ------------------------------------- | ------------------------------- |
+| Legacy ranked at 600 ms within 5.00 pp | FAILED                                | MC 5.39, text 5.20 (KI-FAIR-01) |
+| `fairness-v1` candidate within 5.00 pp | IMPLEMENTED AND VERIFIED (simulation) | MC 4.66, text 4.03; opt-in, off |
+| Real network and device acceptance     | OWNER ACTION REQUIRED                 | Taiwan 600 ms run on devices    |
+
+## §13 AdMob and RevenueCat
+
+| Requirement                                        | Class                 | Evidence / gap                                      |
+| -------------------------------------------------- | --------------------- | --------------------------------------------------- |
+| SSV, provider callbacks, restore, refund (sandbox) | OWNER ACTION REQUIRED | sandbox accounts; ADS_AND_IAP_INTEGRATION_STATUS.md |
+
+## §14 CI
+
+| Requirement                                             | Class                 | Evidence / gap                                                         |
+| ------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| checks, security, mobile, android, ios on the final SHA | PARTIALLY IMPLEMENTED | 8f9dd5a: four passed, ios in progress at takeover; re-run on each push |
+| Docker Hub PostgreSQL pull authentication               | NOT IMPLEMENTED       | investigation open                                                     |
+| iOS architecture, timing, caching                       | NOT IMPLEMENTED       | investigation open                                                     |
+
+## §15–§16 Migrations, deployment and store
+
+| Requirement                                         | Class                    | Evidence / gap                          |
+| --------------------------------------------------- | ------------------------ | --------------------------------------- |
+| Game migrations 0041–0044, 0046–0048 on isolated PG | IMPLEMENTED AND VERIFIED | `pnpm test:db` (73 files); bundle check |
+| 0045 kept out of the bundle                         | IMPLEMENTED AND VERIFIED | synthetic-only script                   |
+| Hosted migration, CMS 0004/0005, deployment         | OWNER ACTION REQUIRED    | OWNER_ACTION_REQUIRED.md §2, §6, §7     |
+| Store readiness                                     | OWNER ACTION REQUIRED    | STORE_LAUNCH_PREP.md; not claimed       |
+
+## §17 Exclusions
+
+Spectator, Topic Voting, co-op, word chain, paid loading themes, offline, V7, market pools, unapproved economy or
+scoring changes and paid infrastructure: **EXPLICITLY OUT OF SCOPE.** Category Survival consensus voting stays in scope.
