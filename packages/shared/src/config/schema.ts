@@ -410,9 +410,31 @@ export const AdsSchema = z.strictObject({
   }),
 });
 
+/**
+ * Real-money store top-ups (儲值與禮包, ADR 0030). Three independent controls decide whether new top-ups are offered:
+ *
+ * - flags.purchases: the global shop switch. Off closes every new purchase, the 造型館 included.
+ * - shop.iap.enabled: the top-up switch. Off closes new store top-ups only; 造型館 purchases with 柯基幣 or 汪鑽 keep
+ *   following flags.purchases alone.
+ * - shop.iap.provider: which purchase path sells store products. 'revenuecat' is the current SDK + webhook path.
+ *   'native' is the self-hosted App Store / Google Play path; it is not available yet, so a release that selects it
+ *   is refused at validation and store top-ups stay closed if one ever arrives.
+ *
+ * None of them stops settlement: store webhooks, pending-delivery checks, refunds and refund reversals, Club Pass
+ * days and inventory keep working whatever these say, and a store transaction is granted at most once across both
+ * paths (economy.store_transactions primary key).
+ */
+export const IAP_PROVIDERS = ['revenuecat', 'native'] as const;
+export type IapProvider = (typeof IAP_PROVIDERS)[number];
+export const IapSchema = z.strictObject({
+  enabled: z.boolean(),
+  provider: z.enum(IAP_PROVIDERS),
+});
+
 export const ShopSchema = z.strictObject({
   quoteTtlMs: ms(15, 120),
   ads: AdsSchema,
+  iap: IapSchema,
   /** QuizMan 俱樂部月卡: a non-renewing 30-day pass sold as a store product (grants on the SKU row) */
   clubPass: z.strictObject({
     dailyGems: int(0, 100),
@@ -931,6 +953,7 @@ export const DEFAULT_CONFIG: GameConfig = {
         shopFreeCoins: { coins: 40, cooldownMs: 10_800_000, perDay: 2 },
       },
     },
+    iap: { enabled: true, provider: 'revenuecat' },
     clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
     products: [
       {

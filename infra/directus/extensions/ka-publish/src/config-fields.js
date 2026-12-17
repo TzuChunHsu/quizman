@@ -52,6 +52,7 @@ export function fieldRows(file) {
     kind: locked(f) ? 'fixed' : f.kind,
     range_text: rangeText(f),
     default_text: show(f.default ?? undefined) || '（無，選填）',
+    help_text: f.help ?? null,
     high_risk: !!f.highRisk,
   }));
 }

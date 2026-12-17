@@ -303,3 +303,20 @@ numbers were taken, so the migration is `0056_cosmetic_asset_versions.sql` and t
 | ASSET-15g | I     | Enable `bundle` per the checklist (follow-up, not started)                            | per type            |
 | ASSET-16  | J     | `cosmetics` backup target and `restore-cosmetics` (R2 drill not run: no bucket yet)   | Drill evidence      |
 | ASSET-17  | J     | Audio masters removed; `art/output/` removal waits for import and drill (§17)         | Approved 2026-12-17 |
+
+## IAP — Self-hosted in-app purchases (Owner approval 2026-12-17)
+
+Replace RevenueCat step by step, behind flags that default to off. Plan and decisions:
+[ADR 0030](adr/0030-self-hosted-iap-apple-verification.md).
+
+| ID     | Task                                                                               | Status                                                                 |
+| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| IAP-01 | Apple verifier in the Worker, CI vectors in workerd, ADR, top-up and provider keys | Built · PR open. Deployed OCSP and CPU check pending (self-test route) |
+| IAP-02 | Provider-neutral transaction service over the existing grant, dedup and refunds    | Not started                                                            |
+| IAP-03 | Sandbox allow-list, test identities, App Review access, AppTransaction POC         | Not started · needs Owner sign-off (money and sign-in)                 |
+| IAP-04 | App Store Server API, signed transactions, Server Notifications V2                 | Not started                                                            |
+| IAP-05 | expo-iap in the app, finish after grant, interrupted-purchase recovery             | Not started · needs a native build                                     |
+| IAP-06 | Outbox retries, refunds and scheduled reconciliation                               | Not started                                                            |
+| IAP-07 | Directus IAP views and controls                                                    | Not started                                                            |
+| IAP-08 | Sandbox and TestFlight acceptance, deployed checks                                 | Owner/External                                                         |
+| IAP-09 | Remove RevenueCat                                                                  | Not started · after IAP-08                                             |

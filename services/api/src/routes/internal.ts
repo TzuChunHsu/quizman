@@ -25,8 +25,14 @@ import {
 } from '@ka/shared';
 import { checkDraftCsv } from '@ka/question-bank';
 import { z } from 'zod';
+import { appleSelfTest } from '../services/apple/verifier';
+
+/** Online Apple self-tests (they call Apple's OCSP responders) allowed per window, across all CMS callers. */
+export const APPLE_SELFTEST_ONLINE_LIMIT = 6;
+export const APPLE_SELFTEST_ONLINE_WINDOW_MS = 10 * 60_000;
 import type { AppEnv } from '../app';
 import { body, ok, query } from '../lib/http';
+import { rateLimit } from '../lib/ratelimit';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
 import { currentCategoryBank, pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
@@ -81,6 +87,7 @@ const CMS_PREFIXES = [
   '/internal/analytics',
   '/internal/question-drafts',
   '/internal/config-check',
+  '/internal/iap',
 ];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
 const SessionIdZ = z.string().min(1).max(128);
@@ -278,6 +285,43 @@ export function internalRoutes() {
       { now: d.now(), rng: d.rng, mode },
     );
     return ok(c, await afterRevocation(d, out, req.owner));
+  });
+
+  // ------------------------------------------------------------ IAP (ADR 0030)
+  /**
+   * Apple verification self-test inside the deployed Worker: library load, pinned root, Apple's real chain, a foreign
+   * root refused, and with ?online=true Apple's OCSP checks. Reads and writes nothing but its rate-limit counter;
+   * signed like every CMS route (the signature covers the query and expires after five minutes). It accepts no input
+   * but `online`, so a caller can never supply a certificate, root, URL or date. The online mode reaches Apple's OCSP
+   * responders, so it is limited to APPLE_SELFTEST_ONLINE_LIMIT calls per window.
+   */
+  r.get('/iap/apple-selftest', async (c) => {
+    const d = c.get('deps');
+    const query = c.req.queries();
+    const extra = Object.keys(query).filter((k) => k !== 'online');
+    const values = query.online ?? [];
+    if (extra.length || values.length > 1 || (values.length === 1 && values[0] !== 'true' && values[0] !== 'false'))
+      throw new ApiError('VALIDATION_FAILED', 'only online=true or online=false is accepted');
+    const online = values[0] === 'true';
+    if (online)
+      await rateLimit(
+        d.sql,
+        'cms',
+        'iap.selftest.online',
+        APPLE_SELFTEST_ONLINE_LIMIT,
+        APPLE_SELFTEST_ONLINE_WINDOW_MS,
+        d.now(),
+      );
+    let report;
+    try {
+      report = await appleSelfTest({ online });
+    } catch (e) {
+      // the error's class only: library and certificate messages stay out of logs and responses
+      d.log('error', 'apple selftest failed', { error: (e as Error)?.name ?? 'unknown' });
+      throw new ApiError('TEMPORARY_UNAVAILABLE', 'Apple verification library unavailable');
+    }
+    d.log('info', 'apple selftest', { ...report, online });
+    return ok(c, report);
   });
 
   // which operating mode applies, and the CMS user's staff role (releases are checked in the CMS hook)

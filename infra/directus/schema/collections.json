@@ -3265,6 +3265,18 @@
         "schema": {}
       },
       {
+        "field": "help_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "這個設定的作用說明（由伺服器設定產生）",
+          "width": "full",
+          "interface": "input-multiline"
+        },
+        "schema": {}
+      },
+      {
         "field": "current_text",
         "type": "text",
         "meta": {

@@ -122,6 +122,23 @@ describe('config contract (T01-12)', () => {
     expect(old.shop.ads).toBeUndefined();
   });
 
+  it('ADR 0030: shop.iap.provider defaults to revenuecat, old releases read revenuecat, unknown values are refused', () => {
+    expect(DEFAULT_CONFIG.shop.iap.provider).toBe('revenuecat');
+    const old = structuredClone(DEFAULT_CONFIG) as any;
+    delete old.shop.iap;
+    expect(validateStoredConfig(old).shop.iap.provider).toBe('revenuecat');
+    expect(old.shop.iap).toBeUndefined();
+    for (const provider of ['disabled', 'stripe', '', 'NATIVE']) {
+      const bad = structuredClone(DEFAULT_CONFIG) as any;
+      bad.shop.iap.provider = provider;
+      expect(() => validateConfig(bad)).toThrow(ConfigValidationError);
+    }
+    const native = structuredClone(DEFAULT_CONFIG) as any;
+    native.shop.iap.provider = 'native';
+    // the schema accepts it; the API refuses to publish it while the native path is not built (iap-provider.ts)
+    expect(validateConfig(native).shop.iap.provider).toBe('native');
+  });
+
   it('2026Q4 defaults: 靈感 v2, revive 30/+2 then 60/full, rewarded ads only with no provider wired', () => {
     const c = resolveConfig(undefined);
     expect(c.credits).toMatchObject({

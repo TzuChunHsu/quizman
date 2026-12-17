@@ -74,6 +74,7 @@ import * as ads from '../services/ads';
 import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvailable } from '../services/schema-caps';
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
+import { cosmeticPurchasesOpen, topUpsOpen } from '../services/iap-provider';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
 export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
@@ -759,7 +760,7 @@ export function playerRoutes() {
       ...catalog,
       items: withArt(catalog.items, art),
       ...cdnFields(scope, art),
-      purchasesEnabled: active.config.flags.purchases,
+      purchasesEnabled: cosmeticPurchasesOpen(active.config),
     };
     const etag = await sha256(JSON.stringify(data));
     const headers = {
@@ -880,13 +881,14 @@ export function playerRoutes() {
                     WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`
       : [];
     return ok(c, {
-      purchasesEnabled: active.config.flags.purchases,
+      // store top-ups (儲值與禮包): also closed while the selected store provider is unavailable (ADR 0030)
+      purchasesEnabled: topUpsOpen(active.config),
       items:
         c.req.query('includeItems') === 'false'
           ? []
           : await listShop(d.sql, active.releaseId, c.get('user').userId, now, active.config.flags.dynamicHomeThemes),
       // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
-      gemPacks: active.config.flags.purchases && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
+      gemPacks: topUpsOpen(active.config) && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
     });
   });

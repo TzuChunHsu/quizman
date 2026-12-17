@@ -7,6 +7,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"test/**/*.db.test.ts\"",
     "test:db": "vitest run",
+    "test:workerd": "node test/workerd/apple-vectors.mjs",
     "dev": "wrangler dev",
     "deploy:check": "node ../../tools/deploy/deploy.mjs main --dry-run && node ../../tools/deploy/deploy.mjs test --dry-run",
     "dev:node": "tsx src/node-server.ts",
@@ -23,6 +24,7 @@
     "bench:minimize": "tsx bench/data-minimization.ts"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "3.1.0",
     "@ka/db": "workspace:*",
     "@ka/game-engine": "workspace:*",
     "@ka/question-bank": "workspace:*",

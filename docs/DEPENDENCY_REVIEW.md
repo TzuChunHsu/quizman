@@ -164,3 +164,30 @@ Local pnpm audit reported zero findings. Mobile npm audit reported six moderate 
 The five underlying advisory IDs for minimatch and css-what are already tracked in osv-scanner.toml.
 No new exceptions added. Review at the next compatible patch and before the exceptions expire.
 Native transitive binaries, Gitleaks and OSV CI results remain separate checks.
+
+## 2026-12-17 · ADR 0030 (self-hosted IAP, step 1)
+
+| API dependency                  | Pinned version | Licence | Purpose                                               | Approved |
+| ------------------------------- | -------------- | ------- | ----------------------------------------------------- | -------- |
+| @apple/app-store-server-library | 3.1.0          | MIT     | Verify Apple-signed transactions, notifications, OCSP | Pending  |
+
+Alternatives considered: keep RevenueCat (the Owner chose to replace it), a separate Node.js runtime for Apple's library
+(not needed: it runs in workerd with a lazy import), and hand-written verification with `jose` plus Web Crypto (kept
+as the fallback below). Maintained by Apple (github.com/apple/app-store-server-library-node).
+
+Transitive runtime packages it adds: jsonwebtoken 9.0.3, jsrsasign 11.1.5, node-fetch 2.7.0, base64url 3.0.1 (all MIT).
+`pnpm audit --prod` on 2026-12-17: no known vulnerabilities. OSV-Scanner and Gitleaks run in CI on the PR.
+
+Risk: npm marks jsrsasign 11.1.5 (the newest release, 2026-08-14) "no longer maintained". Apple's library uses it to
+read Apple's certificate extensions and to build and parse OCSP requests; signatures and chains use Node's
+`crypto.X509Certificate`. Mitigation: exact pins, OSV-Scanner on every PR, and the wrapper in
+`services/api/src/services/apple/verifier.ts` isolates the library. Full assessment and the decision path if an
+advisory appears: ADR 0030, "Risks". No replacement in IAP-01.
+
+Root certificate: Apple Root CA - G3 is pinned by SHA-256 in `roots.ts`; the CI security job downloads Apple's
+published file and fails unless it matches byte for byte (`tools/apple/verify-root-online.mjs`).
+
+Load-time constraint: jsrsasign generates random values while loading, which workerd forbids at module scope, so the
+library must be imported lazily. The runtime smoke (real deploy bundle in workerd) fails if that regresses.
+
+Bundle (2026-12-17, after merging main): API 404.8 KiB to 572.3 KiB gzip (+41 %), other Workers unchanged. The runtime smoke now enforces a 2 MiB gzip budget per Worker.

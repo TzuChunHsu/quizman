@@ -25,6 +25,7 @@ import {
   type GameConfig,
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
+import { iapProviderErrors } from './iap-provider';
 import { announcementTargetingAvailable, cosmeticAssetsAvailable } from './schema-caps';
 import {
   assertCosmeticSchema,
@@ -413,6 +414,7 @@ export async function validateManifest(
   let config: GameConfig | null = null;
   try {
     config = resolveConfig(m.config as never);
+    errors.push(...iapProviderErrors(config));
   } catch (e) {
     errors.push(`config: ${(e as Error).message}`);
   }
