@@ -9,15 +9,29 @@
  * RELEASE_STAGE is "public" it only uploads a version (`wrangler versions upload`), which serves no traffic until the
  * Owner deploys it in the dashboard, unless QUIZMAN_PRODUCTION_DEPLOY_APPROVED=yes is set by a person for that one
  * run. Workers Builds must not have that variable, so a push can never put a version live for real players.
+ *
+ * Migration gate: a Worker whose package.json declares quizman.requiresGameMigration is never deployed or uploaded
+ * while supabase/hosted-ledger.json records an earlier migration for that environment.
+ * Post-deploy smoke: after a real deploy, the declared paths (quizman.smoke) must answer on the Worker's public URL
+ * with the new commit; otherwise the Worker is rolled back to the previous version and the build fails.
+ * docs/DEPLOYMENT_GATES.md
  */
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { decide } from './guard.mjs';
+import { decide, envSection, ledgerApplied, smokeBase } from './guard.mjs';
+import { runSmoke } from './smoke.mjs';
 
 const [envName, ...rest] = process.argv.slice(2);
 const dryRun = rest.includes('--dry-run');
 const approved = process.env.QUIZMAN_PRODUCTION_DEPLOY_APPROVED === 'yes';
-const d = decide(readFileSync('wrangler.toml', 'utf8'), envName ?? '', { dryRun, approved });
+const toml = readFileSync('wrangler.toml', 'utf8');
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const ledger = JSON.parse(readFileSync(new URL('../../supabase/hosted-ledger.json', import.meta.url), 'utf8'));
+const migration = {
+  required: pkg.quizman?.requiresGameMigration ?? null,
+  applied: ledgerApplied(ledger, envName),
+};
+const d = decide(toml, envName ?? '', { dryRun, approved, migration });
 
 if (d.action === 'refuse') {
   console.error(`Not deploying ${envName ?? '(no environment)'} (docs/OWNER_SETUP_REQUIRED.md):`);
@@ -41,5 +55,37 @@ else if (d.action === 'upload') {
 const commit = process.env.WORKERS_CI_COMMIT_SHA;
 if (d.action !== 'dry-run' && commit && /^[0-9a-f]{40}$/.test(commit)) args.push('--var', `BUILD_COMMIT:${commit}`);
 
-const r = spawnSync('npx', args, { stdio: 'inherit', env: { WRANGLER_SEND_METRICS: 'false', ...process.env } });
-process.exit(r.status ?? 1);
+const env = { WRANGLER_SEND_METRICS: 'false', ...process.env };
+const r = spawnSync('npx', args, { stdio: 'inherit', env });
+if (r.status !== 0 || d.action !== 'deploy') process.exit(r.status ?? 1);
+
+const smoke = pkg.quizman?.smoke;
+const base = smoke ? smokeBase(envSection(toml, envName), smoke.baseUrlVar) : null;
+if (!smoke || !base) process.exit(0);
+const expected = commit && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
+const verdict = await runSmoke(fetch, base, smoke.paths, expected);
+if (verdict.good) {
+  console.log(`Post-deploy smoke passed on ${base} (${smoke.paths.join(', ')}).`);
+  for (const note of verdict.notes ?? []) console.log(`Note: ${note}`);
+  process.exit(0);
+}
+console.error(`Post-deploy smoke failed on ${base}: ${verdict.why}. Rolling back to the previous version.`);
+const rb = spawnSync(
+  'npx',
+  [
+    'wrangler',
+    'rollback',
+    '--env',
+    envName,
+    '--yes',
+    '--message',
+    `post-deploy smoke failed: ${verdict.why}`.slice(0, 100),
+  ],
+  { stdio: 'inherit', env },
+);
+console.error(
+  rb.status === 0
+    ? 'Rolled back. The database is untouched (migrations are forward-only and the previous code supports it).'
+    : 'Rollback failed: roll back in the dashboard (Workers & Pages → this Worker → Deployments). docs/DEPLOYMENT_GATES.md',
+);
+process.exit(1);

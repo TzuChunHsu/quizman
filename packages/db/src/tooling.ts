@@ -4,3 +4,4 @@
 export { migrate, listMigrations, MIGRATIONS_DIR } from './migrate';
 export { buildBundle, readSecurityChecks, BUNDLE_PATH } from './bundle';
 export { verifyDatabase, type CheckRow } from './verify';
+export { applyPlanned, planHosted, readApplied, verifyThrough, CLUSTER_ROLE_CHECKS } from './hosted';

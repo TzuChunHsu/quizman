@@ -14,6 +14,8 @@ import { parseOperatingMode } from './services/owner-mode';
 
 export interface EnvBindings {
   ENVIRONMENT?: string;
+  /** Full hex commit id set by tools/deploy/deploy.mjs; /health reports it for the post-deploy smoke */
+  BUILD_COMMIT?: string;
   /** SINGLE_OWNER or MULTI_APPROVER (services/owner-mode.ts); unset means MULTI_APPROVER */
   OPERATING_MODE?: string;
   DATABASE_URL?: string;

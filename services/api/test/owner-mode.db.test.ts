@@ -253,9 +253,21 @@ describe('single owner: confirmation instead of a second approver', () => {
 
   it('tells the CMS the mode and the staff role', async () => {
     const m = await signedCall(h, 'GET', `/internal/admin/mode?staffId=${owner}`, undefined, SECRETS.publishSigning);
-    expect(m.body.data).toEqual({ mode: 'SINGLE_OWNER', role: 'OWNER' });
+    expect(m.body.data).toEqual({
+      mode: 'SINGLE_OWNER',
+      role: 'OWNER',
+      source: 'DEPLOY',
+      changedAt: null,
+      changedBy: null,
+    });
     const x = await signedCall(h, 'GET', `/internal/admin/mode?staffId=${uid()}`, undefined, SECRETS.publishSigning);
-    expect(x.body.data).toEqual({ mode: 'SINGLE_OWNER', role: null });
+    expect(x.body.data).toEqual({
+      mode: 'SINGLE_OWNER',
+      role: null,
+      source: 'DEPLOY',
+      changedAt: null,
+      changedBy: null,
+    });
   });
 });
 

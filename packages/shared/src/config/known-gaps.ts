@@ -3,7 +3,8 @@
  *
  * `pnpm config:coverage` fails when a key has no static read and is not listed here (a new key without a consumer),
  * and when a listed key gains a reader (the list is stale). Each entry points at docs/KNOWN_ISSUES.md. Editing one of
- * these keys in Directus today changes NOTHING in the game; the CMS field help should say so until it is wired.
+ * these keys would change NOTHING in the game, so the typed editor shows them locked with their issue id
+ * (editor.ts `inactive`) and the CMS refuses a raw ka_config override that changes one (docs/ADMIN_COVERAGE.md).
  */
 export interface KnownGap {
   /** exact key, or a prefix ending in '.' that covers every leaf below it */

@@ -67,3 +67,18 @@ test('the report line reads the API stats', () => {
   assert.match(line, /領取率 40%/);
   assert.equal(mailReportSummary(null), '');
 });
+
+test('V8 gems are sent only when used, checked like coins, and reported', () => {
+  assert.equal('gems' in mailDraftBody(row, 's'), false);
+  assert.equal('budgetGems' in mailDraftBody(row, 's'), false);
+  const b = mailDraftBody({ ...row, gems: 20, budget_gems: 200 }, 's');
+  assert.equal(b.gems, 20);
+  assert.equal(b.budgetGems, 200);
+  assert.deepEqual(mailProblems({ ...row, gems: 20, budget_gems: 200 }), []);
+  assert.ok(mailProblems({ ...row, gems: 501 }).some((p) => p.includes('汪鑽')));
+  assert.ok(mailProblems({ ...row, gems: 5, kind: 'NOTICE' }).some((p) => p.includes('公告不能附汪鑽')));
+  assert.ok(mailProblems({ ...row, gems: 10, budget_gems: 5 }).some((p) => p.includes('汪鑽總預算')));
+  const s = mailReportSummary({ paid: { coins: 0, credits: 0, gems: 40 }, budget: { gems: { remaining: 160 } } });
+  assert.match(s, /40 汪鑽/);
+  assert.match(s, /汪鑽預算剩 160/);
+});

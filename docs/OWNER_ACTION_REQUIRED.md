@@ -1,4 +1,26 @@
-# Owner Action Required (QuizMan V5)
+# Owner Action Required
+
+## V8: the fewest steps that need the Owner (2026-12-17)
+
+Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). Migrations
+0041–0055 (0045 is not part of the bundle) are applied to the hosted game database `quizman-staging` and verified
+(`docs/DEPLOYMENT_GATES.md`, hosted apply record), so the V8 features are available to the deployed API. What is left:
+
+1. **Decide the paid switches** when you are ready: the rename price and `flags.paidRename`, then `flags.customRedeem`
+   (section 6 below). Both stay off until you publish a release that turns them on.
+2. **Check the CMS once after the next CMS deploy.** Log in and open `/license` (expect `"status":"active"`, not
+   Core: the CMS now has 36 collections and Core stops at 25) and the boot report; the dashboards and the operating-mode
+   history then appear in the CMS. The licence key itself was set on 2026-12-11.
+3. **Turn on Supabase backups before real players arrive.** The project is on the free plan, which keeps no
+   downloadable backups. Either set up the db-migrate environment below (its encrypted backup runs before every
+   migration) together with the daily backup Worker, or move the project to a plan with daily backups.
+4. **For future migrations only:** create the GitHub environment `game-database` with the secret
+   `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Nothing is pending today.
+
+Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
+
+## Earlier releases (V5)
 
 The project remains in development; the current commit and CI determine implementation and verification status. The items below require project owner credentials, cloud dashboards, or physical devices.
 

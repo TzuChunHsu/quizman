@@ -52,16 +52,22 @@ export interface RedeemResult {
   coins: number;
   credits: { toFree: number; toReserve: number; pending: number };
   redeemedAt: string;
+  /** V8 汪鑽; absent when the code gives none */
+  gems?: number;
   /** V7 cosmetics granted with the code; owned ones are reported, never granted twice */
   items?: { granted: string[]; duplicates: string[]; skipped: string[] };
 }
 
 /** "兌換成功：新年禮，得到 100 柯基幣、2 靈感（1 靈感已存進待領取）". */
-export function redeemSuccessText(r: RedeemResult, names: { coins: string; play_credit: string }): string {
+export function redeemSuccessText(
+  r: RedeemResult,
+  names: { coins: string; play_credit: string; gems?: string },
+): string {
   const credits = r.credits.toFree + r.credits.toReserve + r.credits.pending;
   const parts = [
     r.coins > 0 ? `${r.coins} ${names.coins}` : null,
     credits > 0 ? `${credits} ${names.play_credit}` : null,
+    (r.gems ?? 0) > 0 ? `${r.gems} ${names.gems ?? '汪鑽'}` : null,
   ]
     .filter(Boolean)
     .join('、');

@@ -43,6 +43,8 @@ export function redeemReportSummary(stats) {
     parts.push(`金幣預算剩 ${stats.coinsLeft}`);
   if (n(stats.creditsLeft) !== null && (stats.creditsIssued > 0 || stats.creditsLeft > 0))
     parts.push(`靈感預算剩 ${stats.creditsLeft}`);
+  if (n(stats.gemsIssued) !== null && (stats.gemsIssued > 0 || stats.gemsLeft > 0))
+    parts.push(`已發 ${stats.gemsIssued} 汪鑽・汪鑽預算剩 ${stats.gemsLeft}`);
   if (n(stats.codes) !== null && stats.codeType === 'GENERATED')
     parts.push(`代碼 ${stats.codes} 組（停用 ${stats.disabledCodes ?? 0}）`);
   if (n(stats.lockedPlayers24h) !== null && stats.lockedPlayers24h > 0)
@@ -73,6 +75,9 @@ export function draftFromRow(row, staffId, publicCode) {
   if (typeof publicCode === 'string' && publicCode.trim() !== '') d.publicCode = publicCode;
   const items = rewardItems(row.reward_items);
   if (items.length) d.items = items;
+  // V8 汪鑽 (API migration 0053): only sent when used, so a campaign without gems reads exactly as before
+  if (num(row.gems) > 0) d.gems = num(row.gems);
+  if (num(row.budget_gems) > 0) d.budgetGems = num(row.budget_gems);
   return d;
 }
 

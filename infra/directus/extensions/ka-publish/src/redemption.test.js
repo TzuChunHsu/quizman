@@ -229,3 +229,15 @@ test('splitPayload drops the API-written report line too', () => {
   const { clean } = splitPayload({ title: 't', api_report: 'forged', api_status: 'ACTIVE' });
   assert.deepEqual(clean, { title: 't' });
 });
+
+test('V8 gems: sent only when used, and reported with what is left of their budget', () => {
+  const base = { id: CAMPAIGN, code_type: 'PUBLIC', purpose: 'EVENT', title: 't', coins: 10, budget_coins: 100 };
+  const plain = draftFromRow(base, STAFF, undefined);
+  assert.equal('gems' in plain, false);
+  assert.equal('budgetGems' in plain, false);
+  const d = draftFromRow({ ...base, gems: '5', budget_gems: '500' }, STAFF, undefined);
+  assert.equal(d.gems, 5);
+  assert.equal(d.budgetGems, 500);
+  assert.match(redeemReportSummary({ gemsIssued: 25, gemsLeft: 475 }), /已發 25 汪鑽・汪鑽預算剩 475/);
+  assert.doesNotMatch(redeemReportSummary({ gemsIssued: 0, gemsLeft: 0 }), /汪鑽/);
+});

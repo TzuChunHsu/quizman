@@ -9,7 +9,13 @@ export interface MailItem {
   kind: MailKind;
   title: string;
   body: string;
-  attachments: { coins: number; credits: number; items?: { itemId: string; name: string; type: string }[] };
+  attachments: {
+    coins: number;
+    credits: number;
+    /** V8 汪鑽; absent when the mail has none */
+    gems?: number;
+    items?: { itemId: string; name: string; type: string }[];
+  };
   sentAt: string;
   expiresAt: string | null;
   read: boolean;
@@ -26,7 +32,7 @@ export interface MailList {
 export interface ClaimAllResult {
   claimed: unknown[];
   failed: { mailId: string; code: string }[];
-  totals: { coins: number; credits: number };
+  totals: { coins: number; credits: number; gems?: number };
 }
 
 export const KIND_LABEL: Record<MailKind, string> = {
@@ -58,14 +64,19 @@ export function expiryText(m: Pick<MailItem, 'expiresAt' | 'claimable'>, nowMs: 
   return null;
 }
 
+/** Resource names from config; gems fall back to the product name when an older config has none. */
+export type ResourceNames = { coins: string; play_credit: string; gems?: string };
+export const gemName = (n: ResourceNames) => n.gems ?? '汪鑽';
+
 /** Attachment chips, in resource names from config. */
 export function attachmentParts(
   a: MailItem['attachments'],
-  names: { coins: string; play_credit: string },
-): { kind: 'coins' | 'play_credit' | 'item'; text: string }[] {
-  const out: { kind: 'coins' | 'play_credit' | 'item'; text: string }[] = [];
+  names: ResourceNames,
+): { kind: 'coins' | 'play_credit' | 'gems' | 'item'; text: string }[] {
+  const out: { kind: 'coins' | 'play_credit' | 'gems' | 'item'; text: string }[] = [];
   if (a.coins > 0) out.push({ kind: 'coins', text: `${names.coins} ×${a.coins.toLocaleString('zh-TW')}` });
   if (a.credits > 0) out.push({ kind: 'play_credit', text: `${names.play_credit} ×${a.credits}` });
+  if ((a.gems ?? 0) > 0) out.push({ kind: 'gems', text: `${gemName(names)} ×${a.gems}` });
   // V7 cosmetics: named by the catalog; one the player already owns is not given twice
   for (const i of a.items ?? []) out.push({ kind: 'item', text: `造型「${i.name}」` });
   return out;
@@ -81,10 +92,11 @@ export function sortMail(items: MailItem[]): MailItem[] {
 }
 
 /** The result line after "全部領取". */
-export function claimAllText(r: ClaimAllResult, names: { coins: string; play_credit: string }): string {
+export function claimAllText(r: ClaimAllResult, names: ResourceNames): string {
   const got = [
     r.totals.coins > 0 ? `${names.coins} ${r.totals.coins.toLocaleString('zh-TW')}` : null,
     r.totals.credits > 0 ? `${names.play_credit} ${r.totals.credits}` : null,
+    (r.totals.gems ?? 0) > 0 ? `${gemName(names)} ${r.totals.gems}` : null,
   ].filter(Boolean);
   const head = got.length ? `領到 ${got.join('、')}。` : '沒有可以領的附件。';
   return r.failed.length ? `${head}有 ${r.failed.length} 封沒領成功，稍後再試。` : head;
@@ -106,6 +118,8 @@ export interface MailHistoryItem {
   claimedAt: string;
   coins: number;
   credits: number;
+  /** V8 汪鑽; absent when none */
+  gems?: number;
 }
 
 export interface MailHistoryPage {
@@ -119,11 +133,8 @@ export function mailHistoryPath(cursor: string | null): string {
 }
 
 /** "好寶寶貼紙 ×100、愛的小手 ×2", or "（沒有附件）" for a history row that paid nothing (e.g. all credits capped). */
-export function historyReward(
-  h: Pick<MailHistoryItem, 'coins' | 'credits'>,
-  names: { coins: string; play_credit: string },
-) {
-  const parts = attachmentParts({ coins: h.coins, credits: h.credits }, names).map((p) => p.text);
+export function historyReward(h: Pick<MailHistoryItem, 'coins' | 'credits' | 'gems'>, names: ResourceNames) {
+  const parts = attachmentParts({ coins: h.coins, credits: h.credits, gems: h.gems }, names).map((p) => p.text);
   return parts.length ? parts.join('、') : '（沒有附件）';
 }
 

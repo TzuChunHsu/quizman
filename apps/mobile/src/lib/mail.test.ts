@@ -97,3 +97,23 @@ describe('reward history', () => {
     expect(claimErrorText(undefined, 'x')).toBe('x');
   });
 });
+
+describe('V8 汪鑽 attachments', () => {
+  it('shows gems as their own chip, in the configured name or the product name', () => {
+    expect(attachmentParts({ coins: 0, credits: 0, gems: 20 }, { ...names, gems: '紅筆100分' })).toEqual([
+      { kind: 'gems', text: '紅筆100分 ×20' },
+    ]);
+    expect(attachmentParts({ coins: 10, credits: 0, gems: 5 }, names).map((p) => p.text)).toEqual([
+      '柯基幣 ×10',
+      '汪鑽 ×5',
+    ]);
+    expect(attachmentParts({ coins: 10, credits: 0 }, names)).toHaveLength(1);
+  });
+
+  it('counts gems in the claim-all line and in the history', () => {
+    expect(claimAllText({ claimed: [], failed: [], totals: { coins: 0, credits: 0, gems: 7 } } as never, names)).toBe(
+      '領到 汪鑽 7。',
+    );
+    expect(historyReward({ coins: 0, credits: 0, gems: 3 }, names)).toBe('汪鑽 ×3');
+  });
+});

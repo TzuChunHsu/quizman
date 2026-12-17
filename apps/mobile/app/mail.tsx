@@ -243,7 +243,7 @@ function Letter({
 }: {
   m: MailItem;
   now: number;
-  names: { coins: string; play_credit: string };
+  names: { coins: string; play_credit: string; gems?: string };
   open: boolean;
   busy: boolean;
   locked: boolean;

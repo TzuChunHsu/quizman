@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   changedGroups,
   contentHash,
+  MODE_UNKNOWN_TEXT,
   otpReplayGuard,
   publishProblem,
   releaseConfirmProblem,
@@ -123,4 +124,24 @@ test('an authenticator code is accepted once per user within the replay window',
   assert.equal(once('u2', '123456'), true);
   now += 91_000;
   assert.equal(once('u1', '123456'), true);
+});
+
+test('V8: an unknown operating mode refuses confirmation and publishing (fail closed)', () => {
+  for (const mode of ['UNKNOWN', undefined, null, 'ANYONE']) {
+    assert.equal(
+      releaseConfirmProblem({ release: {}, mode, role: 'OWNER', phrase: 'X', otpVerified: true, currentHash: 'h' }),
+      MODE_UNKNOWN_TEXT,
+    );
+    assert.equal(
+      publishProblem({
+        release: { user_created: 'u', approvals: [] },
+        approvals: [{ kind: 'OWNER_CONFIRM', user_created: 'u', confirmed_hash: 'h' }],
+        cfgGroups: [],
+        minApprovals: 1,
+        mode,
+        currentHash: 'h',
+      }),
+      MODE_UNKNOWN_TEXT,
+    );
+  }
 });

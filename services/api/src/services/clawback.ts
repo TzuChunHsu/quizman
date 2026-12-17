@@ -1,7 +1,7 @@
 /**
  * Clawback of one mistaken grant (Owner decision 2026-12-11, migration 0026, docs/SINGLE_OPERATOR_APPROVALS.md
  * §錯誤獎勵回收). The admin action grant_clawback names the grant by its own admin request: a published reward mail
- * (mail_publish), or coin_compensation / credit_compensation to one player.
+ * (mail_publish), or coin_compensation / credit_compensation / gem_compensation (V8) to one player.
  *
  * What it does, and nothing else:
  * - a reward mail that is still live is cancelled, so its unclaimed attachments can no longer be claimed;
@@ -22,7 +22,7 @@ import { clawbackCredits, policyFrom } from './credits';
 import { executeCancel, MAIL_SOURCE } from './mail';
 import { clawbackCoins } from './wallet';
 
-const GRANTS = ['mail_publish', 'coin_compensation', 'credit_compensation'] as const;
+const GRANTS = ['mail_publish', 'coin_compensation', 'credit_compensation', 'gem_compensation'] as const;
 type GrantAction = (typeof GRANTS)[number];
 
 /** Postgres errors that mean migration 0026 has not been applied yet. */
@@ -42,7 +42,7 @@ interface Grant {
   action: GrantAction;
   target: string;
   title: string;
-  perPlayer: { coins: number; credits: number };
+  perPlayer: { coins: number; credits: number; gems: number };
 }
 
 async function readGrant(sql: Sql | TxSql, grantRequestId: string): Promise<Grant> {
@@ -56,19 +56,33 @@ async function readGrant(sql: Sql | TxSql, grantRequestId: string): Promise<Gran
   if (r.status !== 'EXECUTED') throw new ApiError('INVALID_STATE', `that grant is ${r.status}, nothing was handed out`);
   const action = r.action as GrantAction;
   if (action === 'mail_publish') {
-    const [m] = await sql<{ title: string; coins: number; credits: number }[]>`
-      SELECT title, coins, credits FROM game.mail_campaigns WHERE campaign_id = ${r.target_id}::uuid`;
+    // gems exist from migration 0053 on; read through to_jsonb so the query works before it
+    const [m] = await sql<{ title: string; coins: number; credits: number; gems: number }[]>`
+      SELECT c.title, c.coins, c.credits, coalesce((to_jsonb(c)->>'gems')::int, 0) AS gems
+      FROM game.mail_campaigns c WHERE c.campaign_id = ${r.target_id}::uuid`;
     if (!m) throw new ApiError('NOT_FOUND', 'mail campaign not found');
-    if (m.coins === 0 && m.credits === 0) throw new ApiError('INVALID_STATE', 'that mail had no attachments');
-    return { requestId: grantRequestId, action, target: r.target_id, title: m.title, perPlayer: m };
+    if (m.coins === 0 && m.credits === 0 && m.gems === 0)
+      throw new ApiError('INVALID_STATE', 'that mail had no attachments');
+    return {
+      requestId: grantRequestId,
+      action,
+      target: r.target_id,
+      title: m.title,
+      perPlayer: { coins: m.coins, credits: m.credits, gems: m.gems },
+    };
   }
   const amount = Number(r.params.amount ?? 0);
+  const titles = { coin_compensation: '金幣補償', credit_compensation: '遊玩次數補償', gem_compensation: '汪鑽補償' };
   return {
     requestId: grantRequestId,
     action,
     target: r.target_id,
-    title: action === 'coin_compensation' ? '金幣補償' : '遊玩次數補償',
-    perPlayer: action === 'coin_compensation' ? { coins: amount, credits: 0 } : { coins: 0, credits: amount },
+    title: titles[action],
+    perPlayer: {
+      coins: action === 'coin_compensation' ? amount : 0,
+      credits: action === 'credit_compensation' ? amount : 0,
+      gems: action === 'gem_compensation' ? amount : 0,
+    },
   };
 }
 
@@ -96,6 +110,8 @@ interface PlayerResult {
   creditsGranted: number;
   creditsWithdrawn: number;
   creditsRecovered: number;
+  gemsGranted: number;
+  gemsRecovered: number;
 }
 
 /** Takes back what can be taken for every affected player. Shared by the preview (rolled back) and the execution. */
@@ -122,6 +138,8 @@ async function apply(tx: TxSql, g: Grant, now: number): Promise<{ players: Playe
     const credits = policy
       ? await clawbackCredits(tx, t.userId, policy, t, now)
       : { granted: 0, withdrawn: 0, recovered: 0 };
+    const gems =
+      g.perPlayer.gems > 0 ? await clawbackCoins(tx, t.userId, t, newId(), 'gems') : { granted: 0, recovered: 0 };
     players.push({
       userId: t.userId,
       coinsGranted: coins.granted,
@@ -129,6 +147,8 @@ async function apply(tx: TxSql, g: Grant, now: number): Promise<{ players: Playe
       creditsGranted: credits.granted,
       creditsWithdrawn: credits.withdrawn,
       creditsRecovered: credits.recovered,
+      gemsGranted: gems.granted,
+      gemsRecovered: gems.recovered,
     });
   }
   return { players, unclaimedClosed };
@@ -149,6 +169,9 @@ const totals = (players: PlayerResult[]) => {
     creditsWithdrawn: sum('creditsWithdrawn'),
     creditsRecovered: sum('creditsRecovered'),
     creditsKept: creditsGranted - creditsBack,
+    gemsGranted: sum('gemsGranted'),
+    gemsRecovered: sum('gemsRecovered'),
+    gemsKept: sum('gemsGranted') - sum('gemsRecovered'),
   };
 };
 
@@ -183,6 +206,7 @@ export async function clawbackFacts(tx: TxSql, grantRequestId: string, now: numb
     grantTitle: g.title,
     perPlayerCoins: g.perPlayer.coins,
     perPlayerCredits: g.perPlayer.credits,
+    perPlayerGems: g.perPlayer.gems,
     unclaimedClosed: preview!.unclaimedClosed,
     ...t,
   };
@@ -203,10 +227,12 @@ export async function executeClawback(
     migrationMissing(e);
   }
   const { players, unclaimedClosed } = await apply(tx, g, now);
+  // the gem columns exist from migration 0053 on; a gem grant can only exist after it
+  const withGems = g.perPlayer.gems > 0;
   for (const p of players)
     await tx`
-      INSERT INTO economy.clawback_items (clawback_request_id, user_id, coins_granted, coins_recovered, credits_granted, credits_withdrawn, credits_recovered)
-      VALUES (${clawbackRequestId}::uuid, ${p.userId}::uuid, ${p.coinsGranted}, ${p.coinsRecovered}, ${p.creditsGranted}, ${p.creditsWithdrawn}, ${p.creditsRecovered})`;
+      INSERT INTO economy.clawback_items (clawback_request_id, user_id, coins_granted, coins_recovered, credits_granted, credits_withdrawn, credits_recovered ${withGems ? tx`, gems_granted, gems_recovered` : tx``})
+      VALUES (${clawbackRequestId}::uuid, ${p.userId}::uuid, ${p.coinsGranted}, ${p.coinsRecovered}, ${p.creditsGranted}, ${p.creditsWithdrawn}, ${p.creditsRecovered} ${withGems ? tx`, ${p.gemsGranted}, ${p.gemsRecovered}` : tx``})`;
   const notified = await notify(tx, g, players, clawbackRequestId, requestedBy, now);
   return { grantRequest: grantRequestId, unclaimedClosed, notice: notified, ...totals(players) };
 }
@@ -225,6 +251,7 @@ async function notify(
   const parts = [
     g.perPlayer.coins ? `${g.perPlayer.coins} 個柯基幣` : '',
     g.perPlayer.credits ? `${g.perPlayer.credits} 個靈感` : '',
+    g.perPlayer.gems ? `${g.perPlayer.gems} 個汪鑽` : '',
   ].filter(Boolean);
   const body =
     `我們在${what}中誤發了獎勵（每人 ${parts.join('、')}），已依規則收回你還沒使用的部分。` +

@@ -39,5 +39,15 @@
     "typescript": "5.9.3",
     "vitest": "4.1.12",
     "wrangler": "4.172.1"
+  },
+  "quizman": {
+    "requiresGameMigration": "0040",
+    "smoke": {
+      "baseUrlVar": "PUBLIC_API_URL",
+      "paths": [
+        "/health",
+        "/v1/config"
+      ]
+    }
   }
 }

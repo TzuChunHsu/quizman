@@ -33,7 +33,10 @@ const INTERNAL = /^\/internal\/rooms\/([0-9a-f-]{36})\/(init|member|leave)$/;
 export default {
   async fetch(req: Request, env: RealtimeEnv): Promise<Response> {
     const url = new URL(req.url);
-    if (url.pathname === '/health') return Response.json({ status: 'ok' });
+    if (url.pathname === '/health') {
+      const commit = env.BUILD_COMMIT && /^[0-9a-f]{40}$/.test(env.BUILD_COMMIT) ? env.BUILD_COMMIT : undefined;
+      return Response.json({ status: 'ok', ...(commit ? { commit } : {}) });
+    }
 
     const roomWs = /^\/rooms\/([0-9a-f-]{36})\/ws$/.exec(url.pathname);
     const queueWs = /^\/matchmaking\/(MULTIPLE_CHOICE|TEXT_ENTRY)\/ws$/.exec(url.pathname);

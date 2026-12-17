@@ -33,10 +33,13 @@ export const SOLO_LIMITS = {
   coinsPerDay: 10_000,
   /** play credits handed out alone in any 24 hours */
   creditsPerDay: 60,
+  /** 汪鑽 handed out alone in any 24 hours (V8): compensation plus targeted reward mail (gems × recipients) */
+  gemsPerDay: 1_000,
   /** reward mail to every player: at most this many campaigns in any 24 hours, and these per-player amounts */
   broadcastRewardsPerDay: 1,
   broadcastCoinsPerPlayer: 1_000,
   broadcastCreditsPerPlayer: 5,
+  broadcastGemsPerPlayer: 50,
   /** minutes between the request and the earliest confirmation of a PROTECTED action (V7: none, TOTP instead) */
   protectedCooldownMinutes: 0,
   /** a confirmation must arrive within this many hours, or the request expires */
@@ -56,6 +59,7 @@ export const SOLO_LIMITS = {
 export const OVER_BUDGET = {
   coinsPerDay: 50_000,
   creditsPerDay: 300,
+  gemsPerDay: 5_000,
   lockMinutes: 60,
   confirmWindowHours: 24,
 } as const;
@@ -66,10 +70,13 @@ export function overBudgetProblem(usedAll: SoloCost, cost: SoloCost): string | n
     return `24 小時內單人發出的金幣（含超額）會超過 ${SOLO_LIMITS.coinsPerDay + OVER_BUDGET.coinsPerDay}`;
   if (usedAll.credits + cost.credits > SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay)
     return `24 小時內單人發出的遊玩次數（含超額）會超過 ${SOLO_LIMITS.creditsPerDay + OVER_BUDGET.creditsPerDay}`;
+  if (usedAll.gems + cost.gems > SOLO_LIMITS.gemsPerDay + OVER_BUDGET.gemsPerDay)
+    return `24 小時內單人發出的汪鑽（含超額）會超過 ${SOLO_LIMITS.gemsPerDay + OVER_BUDGET.gemsPerDay}`;
   return null;
 }
 
-export const isCompensation = (action: string) => action === 'coin_compensation' || action === 'credit_compensation';
+export const isCompensation = (action: string) =>
+  action === 'coin_compensation' || action === 'credit_compensation' || action === 'gem_compensation';
 
 /**
  * Large official rewards (Owner decision 2026-12-11): a reward mail over the daily single-owner limits, alone, under a
@@ -79,10 +86,13 @@ export const isCompensation = (action: string) => action === 'coin_compensation'
 export const LARGE_GRANT = {
   perPlayerCoins: 5_000,
   perPlayerCredits: 20,
+  perPlayerGems: 500,
   /** coins across every player of one large payout */
   totalCoins: 1_000_000,
   /** play credits across every player of one large payout */
   totalCredits: 4_000,
+  /** 汪鑽 across every player of one large payout */
+  totalGems: 100_000,
   cooldownHours: 24,
   /** after the cooldown ends, the Owner has this long to confirm, or the request expires */
   confirmWindowHours: 24,
@@ -95,6 +105,8 @@ export type SoloTier = 'CONFIRM' | 'PROTECTED' | 'TIMELOCK';
 export interface SoloCost {
   coins: number;
   credits: number;
+  /** 汪鑽 (V8) */
+  gems: number;
   broadcasts: number;
 }
 
@@ -105,7 +117,7 @@ export type SoloPlan =
 // COHORT (migration 0050) is counted like a broadcast: its size is only known when it is counted
 const BROADCAST = ['ALL_REGISTERED', 'ALL_PLAYERS', 'COHORT'];
 const n = (p: AdminActionReq['params'], k: string) => Number(p[k] ?? 0);
-const none: SoloCost = { coins: 0, credits: 0, broadcasts: 0 };
+const none: SoloCost = { coins: 0, credits: 0, gems: 0, broadcasts: 0 };
 
 /**
  * How the Owner may carry out an action alone. Only called for actions that need at least one approval; actions
@@ -128,7 +140,7 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return {
         tier: 'CONFIRM',
         cooldownMinutes: 0,
-        cost: { coins: 0, credits: n(p, 'amount'), broadcasts: 0 },
+        cost: { coins: 0, credits: n(p, 'amount'), gems: 0, broadcasts: 0 },
         undo: '已發出的遊玩次數無法收回；請在確認前核對預覽',
       };
     case 'coin_compensation': {
@@ -136,25 +148,38 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return {
         tier: coins > 500 ? 'PROTECTED' : 'CONFIRM',
         cooldownMinutes: coins > 500 ? SOLO_LIMITS.protectedCooldownMinutes : 0,
-        cost: { coins, credits: 0, broadcasts: 0 },
+        cost: { coins, credits: 0, gems: 0, broadcasts: 0 },
         undo: '已發出的金幣無法收回；請在確認前核對預覽',
       };
     }
+    case 'gem_compensation':
+      // 汪鑽 are the paid currency: always level 3 (fresh TOTP, preview, confirmation) inside the daily gem budget
+      return {
+        tier: 'PROTECTED',
+        cooldownMinutes: SOLO_LIMITS.protectedCooldownMinutes,
+        cost: { coins: 0, credits: 0, gems: n(p, 'amount'), broadcasts: 0 },
+        undo: '以 grant_clawback 回收尚未花掉的汪鑽；請在確認前核對預覽',
+      };
     case 'mail_publish': {
       const coins = n(p, 'coins');
       const credits = n(p, 'credits');
-      if (coins === 0 && credits === 0) return confirm('以 mail_cancel 撤回信件，不需核准');
+      const gems = n(p, 'gems');
+      if (coins === 0 && credits === 0 && gems === 0) return confirm('以 mail_cancel 撤回信件，不需核准');
       const undo = '以 mail_cancel 撤回信件，尚未領取的附件不再能領；已領取的無法收回';
       if (BROADCAST.includes(String(p.audience))) {
-        if (coins > SOLO_LIMITS.broadcastCoinsPerPlayer || credits > SOLO_LIMITS.broadcastCreditsPerPlayer)
+        if (
+          coins > SOLO_LIMITS.broadcastCoinsPerPlayer ||
+          credits > SOLO_LIMITS.broadcastCreditsPerPlayer ||
+          gems > SOLO_LIMITS.broadcastGemsPerPlayer
+        )
           return {
-            blocked: `全體獎勵信每人上限為 ${SOLO_LIMITS.broadcastCoinsPerPlayer} 金幣、${SOLO_LIMITS.broadcastCreditsPerPlayer} 次遊玩次數；超過時走大額發放（24 小時冷卻）`,
+            blocked: `全體獎勵信每人上限為 ${SOLO_LIMITS.broadcastCoinsPerPlayer} 金幣、${SOLO_LIMITS.broadcastCreditsPerPlayer} 次遊玩次數、${SOLO_LIMITS.broadcastGemsPerPlayer} 汪鑽；超過時走大額發放（24 小時冷卻）`,
             largeGrant: true,
           };
         return {
           tier: 'PROTECTED',
           cooldownMinutes: SOLO_LIMITS.protectedCooldownMinutes,
-          cost: { coins: 0, credits: 0, broadcasts: 1 },
+          cost: { coins: 0, credits: 0, gems: 0, broadcasts: 1 },
           undo,
         };
       }
@@ -162,7 +187,7 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return {
         tier: 'PROTECTED',
         cooldownMinutes: SOLO_LIMITS.protectedCooldownMinutes,
-        cost: { coins: coins * r, credits: credits * r, broadcasts: 0 },
+        cost: { coins: coins * r, credits: credits * r, gems: gems * r, broadcasts: 0 },
         undo,
       };
     }
@@ -198,6 +223,8 @@ export function budgetProblem(used: SoloCost, cost: SoloCost): string | null {
     return `24 小時內單人發出的金幣會超過 ${SOLO_LIMITS.coinsPerDay}（已用或待確認 ${used.coins}，這次 ${cost.coins}）`;
   if (used.credits + cost.credits > SOLO_LIMITS.creditsPerDay)
     return `24 小時內單人發出的遊玩次數會超過 ${SOLO_LIMITS.creditsPerDay}（已用或待確認 ${used.credits}，這次 ${cost.credits}）`;
+  if (used.gems + cost.gems > SOLO_LIMITS.gemsPerDay)
+    return `24 小時內單人發出的汪鑽會超過 ${SOLO_LIMITS.gemsPerDay}（已用或待確認 ${used.gems}，這次 ${cost.gems}）`;
   if (used.broadcasts + cost.broadcasts > SOLO_LIMITS.broadcastRewardsPerDay)
     return `24 小時內最多 ${SOLO_LIMITS.broadcastRewardsPerDay} 封全體獎勵信`;
   return null;
@@ -209,10 +236,11 @@ export function largeGrantPlan(
 ): { tier: 'TIMELOCK'; cooldownMinutes: number; cost: SoloCost; undo: string } | { blocked: string } {
   const coins = n(p, 'coins');
   const credits = n(p, 'credits');
-  if (coins === 0 && credits === 0) return { blocked: '沒有附件的信不是大額發放' };
-  if (coins > LARGE_GRANT.perPlayerCoins || credits > LARGE_GRANT.perPlayerCredits)
+  const gems = n(p, 'gems');
+  if (coins === 0 && credits === 0 && gems === 0) return { blocked: '沒有附件的信不是大額發放' };
+  if (coins > LARGE_GRANT.perPlayerCoins || credits > LARGE_GRANT.perPlayerCredits || gems > LARGE_GRANT.perPlayerGems)
     return {
-      blocked: `大額發放每人上限為 ${LARGE_GRANT.perPlayerCoins} 金幣、${LARGE_GRANT.perPlayerCredits} 次遊玩次數`,
+      blocked: `大額發放每人上限為 ${LARGE_GRANT.perPlayerCoins} 金幣、${LARGE_GRANT.perPlayerCredits} 次遊玩次數、${LARGE_GRANT.perPlayerGems} 汪鑽`,
     };
   return {
     tier: 'TIMELOCK',
@@ -223,12 +251,14 @@ export function largeGrantPlan(
 }
 
 /** The whole-payout caps of a large grant, for a given number of players. */
-export function totalProblem(players: number, coins: number, credits: number): string | null {
+export function totalProblem(players: number, coins: number, credits: number, gems = 0): string | null {
   if (players < 1) return '名單裡沒有符合資格的玩家';
   if (players * coins > LARGE_GRANT.totalCoins)
     return `這次總共會發出 ${players * coins} 金幣，超過大額發放的總量上限 ${LARGE_GRANT.totalCoins}`;
   if (players * credits > LARGE_GRANT.totalCredits)
     return `這次總共會發出 ${players * credits} 次遊玩次數，超過大額發放的總量上限 ${LARGE_GRANT.totalCredits}`;
+  if (players * gems > LARGE_GRANT.totalGems)
+    return `這次總共會發出 ${players * gems} 汪鑽，超過大額發放的總量上限 ${LARGE_GRANT.totalGems}`;
   return null;
 }
 

@@ -1909,6 +1909,26 @@
         "schema": {}
       },
       {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每位玩家附贈的汪鑽 0–500；公告不能附。需要資料庫更新 0053 才能發送"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "budget_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的汪鑽；用完後其他人無法再領。留空＝不設總預算"
+        },
+        "schema": {}
+      },
+      {
         "field": "reward_items",
         "type": "json",
         "meta": {
@@ -2170,6 +2190,28 @@
           "note": "這個活動最多發出的靈感；用完就停止兌換"
         },
         "schema": {}
+      },
+      {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每次兌換發的汪鑽 0–500。需要資料庫更新 0053"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "budget_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "整個活動最多發出的汪鑽（0–10,000,000）；有汪鑽時至少要夠一次兌換"
+        },
+        "schema": {
+          "default_value": 0
+        }
       },
       {
         "field": "reward_items",
@@ -3292,6 +3334,10 @@
                 "value": "coin_compensation"
               },
               {
+                "text": "gem_compensation（汪鑽補償）",
+                "value": "gem_compensation"
+              },
+              {
                 "text": "entry_refund",
                 "value": "entry_refund"
               },
@@ -3710,6 +3756,127 @@
         "type": "text",
         "meta": {
           "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_result",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "（API 回寫）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "note": "建立者（Directus 自動填入）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_operating_mode_changes",
+    "meta": {
+      "note": "營運模式：單人營運（預設，Owner 一人用驗證碼自行確認）或多人審批（需要另一位管理員核准）。只有 Owner 可以切換，需要驗證碼並寫下原因；每次切換都會記錄。",
+      "icon": "tune",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_operating_mode_changes"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "hidden": true,
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "mode",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "單人營運（預設）",
+                "value": "SINGLE_OWNER"
+              },
+              {
+                "text": "多人審批",
+                "value": "MULTI_APPROVER"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "reason",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "note": "為什麼切換（5–500 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "otp",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "interface": "input",
+          "options": {
+            "masked": true
+          },
+          "note": "驗證器 App 上的 6 位數字（只用來驗證，不會儲存）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reauth_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "重新驗證時間"
         },
         "schema": {}
       },
@@ -5277,6 +5444,260 @@
           "required": false,
           "readonly": true,
           "note": "從這一天起資料完整"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_kpi",
+    "meta": {
+      "note": "營運儀表板的各項指標（唯讀，每 30 分鐘從遊戲資料庫同步）。狀態「精確」是直接計算的數字；「估計（下限）」表示期間有一部分早於開始追蹤；「無資料」表示資料來源尚未建立，說明欄會寫原因。",
+      "icon": "monitoring",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_kpi"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "指標代碼"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "board",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "儀表板代碼：players、gameplay、economy、health"
+        },
+        "schema": {}
+      },
+      {
+        "field": "board_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "儀表板"
+        },
+        "schema": {}
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "排序"
+        },
+        "schema": {}
+      },
+      {
+        "field": "label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "指標"
+        },
+        "schema": {}
+      },
+      {
+        "field": "value",
+        "type": "float",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "數值（無資料時為空）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "unit",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "單位"
+        },
+        "schema": {}
+      },
+      {
+        "field": "display",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "顯示用的數值與單位"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "精確、估計（下限）或無資料"
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "說明、統計範圍或無資料的原因"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ana_economy_daily",
+    "meta": {
+      "note": "每天各貨幣依來源的發出與消耗（台北時間，唯讀，從帳本逐筆累加）。金幣、汪鑽來自錢包帳本，靈感來自靈感帳本。最新 10 分鐘內的交易會在下一次同步時計入。",
+      "icon": "account_balance",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ana_economy_daily"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "日期｜貨幣｜來源"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "day",
+        "type": "date",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "台北日期"
+        },
+        "schema": {}
+      },
+      {
+        "field": "currency",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "coins、gems 或 credits"
+        },
+        "schema": {}
+      },
+      {
+        "field": "currency_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "貨幣"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "帳本來源代碼"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "來源"
+        },
+        "schema": {}
+      },
+      {
+        "field": "credited",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發出（玩家獲得）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "debited",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "消耗（玩家花掉或被收回）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "net",
+        "type": "bigInteger",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發出減消耗"
+        },
+        "schema": {}
+      },
+      {
+        "field": "entries",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "交易筆數"
         },
         "schema": {}
       },

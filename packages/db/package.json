@@ -15,7 +15,8 @@
     "migrate": "node --import tsx src/migrate-cli.ts",
     "bundle": "node --import tsx src/bundle-cli.ts",
     "bundle:check": "node --import tsx src/bundle-cli.ts --check",
-    "verify": "node --import tsx src/verify-cli.ts"
+    "verify": "node --import tsx src/verify-cli.ts",
+    "hosted": "node --import tsx src/hosted-cli.ts"
   },
   "dependencies": {
     "postgres": "3.4.11"

@@ -78,6 +78,11 @@ export function resetSchemaCapsCache(): void {
   minimizationV2Seen = false;
   supportRequestsGone = false;
   v7Seen = false;
+  v8Seen = false;
+  economyDailySeen = false;
+  announcementTargetingSeen = false;
+  mailTargetingSeen = false;
+  activitySeen = false;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
@@ -138,3 +143,27 @@ export async function v7LiveOpsAvailable(sql: AnySql): Promise<boolean> {
 }
 /** Candidate evidence columns are part of migration 0052. */
 export const csEvidenceAvailable = v7LiveOpsAvailable;
+
+/**
+ * Migration 0053 applied (V8 operations): gems on reward mail and redemption campaigns, and the stored operating mode.
+ * Before it, gems cannot be attached and the operating mode comes from the deploy variable only.
+ */
+let v8Seen = false;
+export async function v8OperationsAvailable(sql: AnySql): Promise<boolean> {
+  if (v8Seen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.operating_mode') IS NOT NULL AS ok`;
+  v8Seen = !!row?.ok;
+  return v8Seen;
+}
+
+/**
+ * Migration 0054 applied (V8 dashboards): the per-day economy fold. Before it, the dashboard route answers without the
+ * economy part and the fold job does nothing.
+ */
+let economyDailySeen = false;
+export async function economyDailyAvailable(sql: AnySql): Promise<boolean> {
+  if (economyDailySeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('analytics.economy_daily') IS NOT NULL AS ok`;
+  economyDailySeen = !!row?.ok;
+  return economyDailySeen;
+}
