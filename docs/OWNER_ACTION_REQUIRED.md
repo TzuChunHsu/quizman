@@ -18,6 +18,13 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
    described in `docs/DEPLOYMENT_GATES.md` section 2. Migration 0056 (below) is the only one pending.
 
+5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
+   `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
+   Cloudflare dashboard → Workers → `quizman-api` → Logs or Metrics and read the CPU time of the
+   `/internal/iap/apple-selftest` requests: the first one after a deploy is the cold run, a second run within a few
+   minutes is the warm one. The route allows 6 runs per 10 minutes. This cannot be run from the repository's
+   automation, because it needs the CMS signing secret.
+
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
 
 ## Cosmetic asset management (ASSET, 2026-12-17)

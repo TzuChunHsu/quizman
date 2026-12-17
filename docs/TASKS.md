@@ -309,14 +309,14 @@ numbers were taken, so the migration is `0056_cosmetic_asset_versions.sql` and t
 Replace RevenueCat step by step, behind flags that default to off. Plan and decisions:
 [ADR 0030](adr/0030-self-hosted-iap-apple-verification.md).
 
-| ID     | Task                                                                               | Status                                                                 |
-| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| IAP-01 | Apple verifier in the Worker, CI vectors in workerd, ADR, top-up and provider keys | Built · PR open. Deployed OCSP and CPU check pending (self-test route) |
-| IAP-02 | Provider-neutral transaction service over the existing grant, dedup and refunds    | Not started                                                            |
-| IAP-03 | Sandbox allow-list, test identities, App Review access, AppTransaction POC         | Not started · needs Owner sign-off (money and sign-in)                 |
-| IAP-04 | App Store Server API, signed transactions, Server Notifications V2                 | Not started                                                            |
-| IAP-05 | expo-iap in the app, finish after grant, interrupted-purchase recovery             | Not started · needs a native build                                     |
-| IAP-06 | Outbox retries, refunds and scheduled reconciliation                               | Not started                                                            |
-| IAP-07 | Directus IAP views and controls                                                    | Not started                                                            |
-| IAP-08 | Sandbox and TestFlight acceptance, deployed checks                                 | Owner/External                                                         |
-| IAP-09 | Remove RevenueCat                                                                  | Not started · after IAP-08                                             |
+| ID     | Task                                                                               | Status                                                                             |
+| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| IAP-01 | Apple verifier in the Worker, CI vectors in workerd, ADR, top-up and provider keys | Merged (PR #58). Deployed OCSP and CPU check pending: Owner runs the CMS self-test |
+| IAP-02 | Provider-neutral transaction service over the existing grant, dedup and refunds    | Plan ready (`docs/IAP_02_PLAN.md`), waiting for Owner sign-off                     |
+| IAP-03 | Sandbox allow-list, test identities, App Review access, AppTransaction POC         | Not started · needs Owner sign-off (money and sign-in)                             |
+| IAP-04 | App Store Server API, signed transactions, Server Notifications V2                 | Not started                                                                        |
+| IAP-05 | expo-iap in the app, finish after grant, interrupted-purchase recovery             | Not started · needs a native build                                                 |
+| IAP-06 | Outbox retries, refunds and scheduled reconciliation                               | Not started                                                                        |
+| IAP-07 | Directus IAP views and controls                                                    | Not started                                                                        |
+| IAP-08 | Sandbox and TestFlight acceptance, deployed checks                                 | Owner/External                                                                     |
+| IAP-09 | Remove RevenueCat                                                                  | Not started · after IAP-08                                                         |
