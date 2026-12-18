@@ -68,6 +68,23 @@ Recovery for this apply: the migrations only add tables, columns, indexes, const
 database holds no player data, so a defect is fixed forward with a new migration. The JSON export (kept with the project files, outside the repository) restores the 61
 bookkeeping rows if ever needed.
 
+### Hosted apply record (2026-12-18, 0056–0058)
+
+Owner request in chat on 2026-12-18 to apply the pending cosmetic-asset and native-purchase migrations. Applied through
+the Supabase connector with the same rules as above:
+
+| Step         | Result                                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment  | `quizman-staging`, PostgreSQL 17, free plan; ledger at 0055 (53 rows); no players (`auth.users` 0), no content release                                                                                        |
+| Review       | 0056–0058 only create tables, a view, indexes, triggers, policies and grants, add columns to `content.release_shop_items` (empty) and `economy.iap_transactions`, and replace a check constraint 0057 creates |
+| Backup       | none taken: nothing in the affected tables, and every statement is additive; a defect is fixed forward with a new migration                                                                                   |
+| Apply        | the 0056–0058 part of `supabase/bundle/apply_migrations.sql` (bundle `--check` up to date), in one transaction with `LOCK TABLE public.schema_migrations`; ledger rows carry the repo checksums               |
+| Schema after | the eight new objects exist with forced RLS; `ka_api` grants match the migration files exactly (no `DELETE`, `UPDATE` only on `iap_transactions` and `iap_sandbox_testers`); `anon` has no access             |
+| Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                    |
+
+Native purchases stay off (`APPLE_*` vars unset) and `flags.cosmeticAssets` stays off; the API detects the new objects
+through `schema-caps.ts` and keeps the earlier behaviour until those switches are set.
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no
