@@ -121,11 +121,21 @@ code that uses it was merged:
 `flags.missions` and `flags.achievementRewards` stay off until the Owner switches them on in the CMS; until then the API
 keeps the built-in achievements without rewards and answers missions with `FEATURE_UNAVAILABLE`.
 
-### Pending: 0061 (Sign in with Apple tokens)
+### Hosted apply record: 0061 (2026-12-18)
 
-Not applied. Migration 0061 adds `ops.apple_signin_tokens` (forced RLS, `ka_api` only, no row changes). It waits for
-the Owner's authorization. Code deployed before it answers `FEATURE_UNAVAILABLE` on
-`POST /v1/auth/apple/authorization-code` and skips the revocation step, so merging does not depend on it.
+Owner authorization on 2026-12-18 (the request to update the hosted database so the current-contracts change can
+deploy). Applied through the Supabase connector before that code was merged:
+
+| Step         | Result                                                                                                                                                                                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment  | `quizman-staging`, PostgreSQL 17, free plan; ledger at 0060 (58 rows); no players (`auth.users` 0, `game.profiles` 0); `ops.apple_signin_tokens` absent                                                                                                              |
+| Review       | 0061 creates `ops.apple_signin_tokens` (forced RLS, `ka_api` only: SELECT, INSERT, UPDATE), one partial index and one trigger on the existing `ops.touch_updated_at()`. No row changes                                                                               |
+| Pre-check    | fingerprints of columns, constraints, indexes, policies, grants, triggers and RLS of the five game schemas identical to a local database at 0060 built from the bundle (7 of 7); function bodies differ only by CRLF line endings in three functions created by 0001 |
+| Dry run      | the same script against that local copy: ledger 58 → 59 rows with the repo checksum; a second run is a no-op                                                                                                                                                         |
+| Backup       | none taken: the only object is a new empty table and every statement is additive; a defect is fixed forward with a new migration                                                                                                                                     |
+| Apply        | the 0061 block of `supabase/bundle/apply_migrations.sql` (repo sha256 `147ff5ee…188c0972`; bundle `--check` up to date), in one transaction with `LOCK TABLE public.schema_migrations`                                                                               |
+| Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
+| Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
 ### Recovery
 

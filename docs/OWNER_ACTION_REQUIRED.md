@@ -28,7 +28,7 @@ The code is merged and dark. To use it, in this order:
    "Allow manual linking" (needed to bind a guest with `linkIdentity`).
 5. **API Worker:** vars `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID` and `APPLE_SIGNIN_KEY_ID`; secrets
    `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents) and `APPLE_SIGNIN_TOKEN_KEY` (base64 of 32 random bytes).
-6. **Authorize migration 0061** (one new table, additive) for the hosted game database.
+6. ~~**Authorize migration 0061**~~ Done: applied to the hosted game database on 2026-12-18 (docs/DEPLOYMENT_GATES.md).
 7. **Build and test** on an iPhone (`docs/AUTH_VERIFICATION.md`, Owner device checklist), then turn on
    `flags.accountCenter` in a release. The `auth` settings group in the CMS can hide sign-in buttons or space out the
    bind reminder; it only changes the screen.
