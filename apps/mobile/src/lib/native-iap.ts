@@ -6,6 +6,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import { api, newKey } from './api';
+import { purchaseForIntent } from './native-iap.logic';
 import type { NativeApi, NativeSettleStatus, NativeStore, StorePurchase } from './native-iap.logic';
 
 /** Whether this build carries the native StoreKit module (only the native-iap profile on iOS). */
@@ -44,7 +45,7 @@ export const nativeStore: NativeStore = {
         type: 'in-app',
       });
       const purchases = (Array.isArray(result) ? result : result ? [result] : []) as Purchase[];
-      const match = purchases.find((p) => p.productId === productId);
+      const match = purchaseForIntent(purchases, productId, appAccountToken);
       if (match) return toStorePurchase(match);
     } catch (e) {
       if ((e as { code?: unknown }).code === iap.ErrorCode.UserCancelled) return null;
@@ -52,7 +53,7 @@ export const nativeStore: NativeStore = {
     }
     // Some StoreKit paths report the purchase only to the transaction queue; pick it up from there.
     const pending = await iap.getPendingTransactionsIOS();
-    const queued = pending.find((p) => p.productId === productId && p.appAccountToken === appAccountToken);
+    const queued = purchaseForIntent(pending, productId, appAccountToken);
     return queued ? toStorePurchase(queued) : null;
   },
   async unfinished() {

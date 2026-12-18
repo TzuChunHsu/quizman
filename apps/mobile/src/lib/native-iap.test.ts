@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  purchaseForIntent,
   buyNativeProduct,
   nativeResultText,
   recoverNativePurchases,
@@ -113,4 +114,17 @@ describe('native App Store purchases (IAP-05)', () => {
     expect(nativeResultText('REJECTED')?.kind).toBe('error');
     expect(nativeResultText('CANCELLED')).toBeNull();
   });
+});
+
+it('matches the current StoreKit intent despite UUID casing and skips unrelated or unsigned replays', () => {
+  const token = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  const current = { productId: 'gems', appAccountToken: token.toUpperCase(), purchaseToken: 'signed' };
+  const other = [
+    { ...current, appAccountToken: 'other' },
+    { ...current, productId: 'pack' },
+    { ...current, purchaseToken: null },
+    { ...current, appAccountToken: null },
+  ];
+  expect(purchaseForIntent(other, 'gems', token)).toBeUndefined();
+  expect(purchaseForIntent([...other, current], 'gems', token)).toBe(current);
 });
