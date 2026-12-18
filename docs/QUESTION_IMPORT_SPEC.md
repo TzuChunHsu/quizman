@@ -121,4 +121,40 @@ question that is already past its limit.
 refuses to save a non-HUMAN question as `approved`, and the publish hook sends `origin` only when it is not `HUMAN`
 (so manifests of HUMAN questions hash as before). The API refuses an `AI_DRAFT` or `PLACEHOLDER` question under
 `enforce` and never accepts one as ranked-eligible, even in development. Tests: `manifest.test.js`, `unit.test.ts`.
-There is still no loader that creates CMS drafts from the import JSON; rows are entered in the CMS.
+The browser CSV import (Flow, step 4) is the loader that creates CMS drafts.
+
+## Research AI draft identity (CMS access 0015)
+
+A research tool (for example an AI agent that looks up facts) may submit question drafts through its own Directus
+identity. It never writes questions that players can see.
+
+**What the identity can do.** The role `ResearchAI` has one policy, `QuizMan 研究 AI 草稿`, and no basic policy:
+
+- create a `ka_question_imports` row (`title`, `csv`) and read its own import rows and reports;
+- through that import, create `ka_questions`, `ka_prompts`, `ka_variants` and `ka_options` rows, each as
+  `status = draft`, `origin = AI_DRAFT`, `TEXT` prompt, `ranked_eligible = false` (validation plus presets, enforced by
+  Directus or, on the Core licence, by the hook guard `src/guard.js`);
+- nothing else: no Data Studio sign-in (`app_access` false), no read of existing questions, options or answers, no
+  update or delete anywhere, no `reviewer` or `verified_at`, no config, releases, approvals, admin requests, players
+  or analytics.
+
+A CSV row that says `origin = HUMAN` fails the whole import. The API never accepts an `AI_DRAFT` question as
+ranked-eligible, and the CMS refuses to approve a non-HUMAN question, so an AI draft reaches players only after an
+editor rewrites it, checks the source, changes the origin to `HUMAN`, and a reviewer approves it (Origin rules).
+
+**Setup (Owner, by hand in Directus; nothing is created by the hook or stored in the repository):**
+
+1. Users → create a user, role `ResearchAI`, a description naming the tool. No password is needed.
+2. Generate a static token for that user and give it only to the tool's secret store.
+3. Seats: Directus Core counts users toward its seat limit. Check the seat count before adding the user; a licence key
+   is already a production requirement (`DIRECTUS_LICENSE_KEY`).
+4. To stop the tool, suspend the user or clear its token. Drafts it created stay drafts.
+
+**How the tool submits:** `POST /items/ka_question_imports` with `{"title": "...", "csv": "<header + rows>"}` and the
+static token as `Authorization: Bearer`. It then reads `GET /items/ka_question_imports/<id>` for `status`, `report` and
+`created_questions`. Use `origin` `AI_DRAFT` in every row and fill `source_text` and `source_url` with where the fact
+was found, so the reviewer can check it.
+
+Tests: `access.test.js` (the identity is API-only and has exactly six create/read permissions) and `guard.test.js`
+(HUMAN origin, a non-draft status, `reviewer`, `verified_at`, ranked eligibility and image prompts are refused; no
+update, delete or read of questions, options or config).

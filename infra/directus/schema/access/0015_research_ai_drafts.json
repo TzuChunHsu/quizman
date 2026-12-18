@@ -1,0 +1,115 @@
+{
+  "version": "0015",
+  "title": "研究 AI 草稿身分（只能用 CSV 匯入建立 AI 草稿；不能進後台、不能讀答案、不能核准或發布）",
+  "policies": [
+    {
+      "name": "QuizMan 研究 AI 草稿",
+      "icon": "smart_toy",
+      "description": "給研究用 AI 的 API 身分（Owner 自行建立使用者與 token）：只能貼 CSV 到題目匯入，產生的題目一律是 AI 草稿（origin = AI_DRAFT、狀態 = 草稿、不可排位）。不能登入後台、不能讀現有題目或答案、不能修改或刪除任何東西、不能碰設定、發布、玩家或數據。草稿必須由人工改寫、查證並核准後才可能發布。",
+      "app_access": false,
+      "enforce_tfa": false,
+      "permissions": [
+        {
+          "collection": "ka_question_imports",
+          "action": "create",
+          "fields": ["title", "csv"]
+        },
+        {
+          "collection": "ka_question_imports",
+          "action": "read",
+          "permissions": {
+            "user_created": {
+              "_eq": "$CURRENT_USER"
+            }
+          },
+          "fields": ["id", "title", "status", "report", "created_questions", "date_created"]
+        },
+        {
+          "collection": "ka_questions",
+          "action": "create",
+          "fields": [
+            "version",
+            "fact_family_id",
+            "category",
+            "locale",
+            "region",
+            "explanation",
+            "source_text",
+            "source_url",
+            "license",
+            "volatile",
+            "origin",
+            "valid_from",
+            "valid_to",
+            "topics",
+            "status"
+          ],
+          "validation": {
+            "_and": [
+              {
+                "status": {
+                  "_eq": "draft"
+                }
+              },
+              {
+                "origin": {
+                  "_eq": "AI_DRAFT"
+                }
+              }
+            ]
+          },
+          "presets": {
+            "status": "draft",
+            "origin": "AI_DRAFT"
+          }
+        },
+        {
+          "collection": "ka_prompts",
+          "action": "create",
+          "fields": ["question", "type", "text"],
+          "validation": {
+            "type": {
+              "_eq": "TEXT"
+            }
+          }
+        },
+        {
+          "collection": "ka_variants",
+          "action": "create",
+          "fields": [
+            "question",
+            "prompt",
+            "answer_mode",
+            "difficulty",
+            "ranked_eligible",
+            "canonical",
+            "aliases",
+            "negatives",
+            "profile"
+          ],
+          "validation": {
+            "ranked_eligible": {
+              "_eq": false
+            }
+          },
+          "presets": {
+            "ranked_eligible": false
+          }
+        },
+        {
+          "collection": "ka_options",
+          "action": "create",
+          "fields": ["variant", "option_key", "text", "correct"]
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "name": "ResearchAI",
+      "icon": "smart_toy",
+      "description": "研究 AI 的 API 身分：只產生 AI 草稿題目，等待人工審核。",
+      "policies": ["QuizMan 研究 AI 草稿"]
+    }
+  ]
+}

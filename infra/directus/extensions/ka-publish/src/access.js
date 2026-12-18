@@ -5,7 +5,7 @@
 // Rules this file keeps:
 //   - Migrations are forward-only, like the database's. Each applied version is recorded in ka_cms_migrations with a
 //     checksum; a recorded file that changed stops every later version and is reported, never re-applied.
-//   - Only what this file manages is changed: policies whose name starts with "QuizMan " and the six roles of
+//   - Only what this file manages is changed: policies whose name starts with "QuizMan " and the roles of
 //     roles.json. The Administrator role and policy, users, role assignments, settings and anything created by hand
 //     are never written. No user is ever created; the first administrator comes from Directus's own first start.
 //   - A pending version applies exactly its own change (what it adds, alters or removes compared with the versions
