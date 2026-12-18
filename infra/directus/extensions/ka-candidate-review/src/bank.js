@@ -26,7 +26,7 @@ function field(label, obj, key, choices) {
       {
         style,
         value: list ? obj[key].join('|') : (obj[key] ?? ''),
-        onInput: (e) => (obj[key] = list ? split(e.target.value) : e.target.value),
+        [list ? 'onChange' : 'onInput']: (e) => (obj[key] = list ? split(e.target.value) : e.target.value),
       },
       choices?.map((x) => h('option', { value: x }, x)),
     ),
@@ -258,7 +258,7 @@ export const Bank = {
       const q = edit.value,
         locked = ['approved', 'retired'].includes(q.status);
       async function save() {
-        const { category, explanation, source_text, source_url, license, classic_eligible } = q;
+        const { category, explanation, source_text, source_url, license, classic_eligible, topics: memberships } = q;
         await api.patch('/items/ka_questions/' + q.id, {
           category,
           explanation,
@@ -266,6 +266,7 @@ export const Bank = {
           source_url,
           license,
           classic_eligible,
+          topics: memberships,
           prompts: { update: q.prompts.map(({ id, text }) => ({ id, text })) },
           variants: {
             update: q.variants.map(
@@ -317,6 +318,20 @@ export const Bank = {
           : null,
         h('fieldset', { disabled: locked }, [
           box(
+            '所屬主題',
+            ...topics.value.map((t) =>
+              h('label', [
+                h('input', {
+                  type: 'checkbox',
+                  checked: q.topics?.includes(t.id),
+                  onChange: (e) =>
+                    (q.topics = e.target.checked ? [...(q.topics || []), t.id] : q.topics.filter((x) => x !== t.id)),
+                }),
+                t.name,
+              ]),
+            ),
+          ),
+          box(
             field('大類', q, 'category', cats),
             check('經典候選', q, 'classic_eligible'),
             ...q.prompts.map((p) => field('題幹', p, 'text')),
@@ -362,9 +377,30 @@ export const Bank = {
       const b = bank.value;
       return [
         box(
+          btn('新增分類草稿', () => {
+            const id = window.prompt('分類代碼（小寫英文、數字與連字號）');
+            if (!id) return;
+            if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 48) throw Error('分類代碼錯誤');
+            bank.value = {
+              schemaVersion: 1,
+              id,
+              nameZhTW: '',
+              nameEn: '',
+              categoryType: 'OPEN',
+              boundaryZhTW: '',
+              ageRating: 'ALL',
+              difficulty: 'EASY',
+              sources: [{ text: '' }],
+              license: '',
+              origin: 'HUMAN',
+              version: 0,
+              answers: [],
+            };
+          }),
           '逛三園分類 JSON 編輯・下載後需另行驗證及載入',
           file('.json', (s) => {
             const data = JSON.parse(s);
+            if (!data.sources?.[0]) throw Error('缺少來源');
             validateAnswers(data);
             bank.value = data;
           }),
@@ -373,13 +409,23 @@ export const Bank = {
           ? [
               box(
                 field('分類', b, 'nameZhTW'),
+                field('英文', b, 'nameEn'),
                 field('範圍', b, 'boundaryZhTW'),
+                field('難度', b, 'difficulty', levels),
+                field('來源', b.sources[0], 'text'),
+                field('授權', b, 'license'),
+                field('作者', b, 'origin', ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER']),
                 btn('新增答案', () => {
                   const next = Math.max(0, ...b.answers.map((a) => Number(a.id.split('.')[1]))) + 1;
                   b.answers.push({ id: b.id + '.' + String(next).padStart(4, '0'), canonical: '' });
                 }),
                 btn('下載未審草稿', () => {
                   validateAnswers(b);
+                  if (
+                    !b.answers.length ||
+                    ![b.nameZhTW, b.nameEn, b.boundaryZhTW, b.sources[0].text, b.license].every((x) => x?.trim())
+                  )
+                    throw Error('請補齊分類資訊和答案');
                   download(
                     b.id + '.json',
                     JSON.stringify(
