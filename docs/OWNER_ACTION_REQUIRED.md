@@ -16,8 +16,8 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    migration) together with the daily backup Worker, or move the project to a plan with daily backups.
 4. **For future migrations only:** create the GitHub environment `game-database` with the secret
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
-   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056 (below), 0057 (IAP-02) and 0058 (IAP-03 to
-   IAP-07, item 6) are pending.
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056–0058 were applied to the hosted game database on 2026-12-18
+   (`docs/DEPLOYMENT_GATES.md`, hosted apply record); none is pending.
 
 5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
    `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
@@ -29,7 +29,7 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
 6. **Native App Store purchases (IAP-02 to IAP-07, ADR 0031 and 0032).** Merged; native payments stay off and
    RevenueCat keeps selling. Nothing needs you until you want to test native purchases. Then, in this order
    ([IAP_03_07.md](IAP_03_07.md)):
-   - apply migrations 0057 and 0058 to the hosted game database (nothing reads them before that);
+   - migrations 0057 and 0058 are applied (2026-12-18);
    - create an App Store Connect In-App Purchase key and set the API Worker vars `APPLE_BUNDLE_ID`,
      `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID` (and `APPLE_APP_APPLE_ID` before production) and the secret
      `APPLE_IAP_PRIVATE_KEY`;
@@ -53,7 +53,7 @@ are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
    `quizman-cdn.codegi.org`, purge token secret, `CF_ZONE_ID`, `COSMETIC_BUCKET` binding). Still open: confirm the Cache
    Rule on `quizman-cdn.codegi.org`, and create `quizman-cosmetics-test` before the restore drill and the `env.test`
    binding.
-3. Apply migration 0056 to the hosted game database (it is the one pending migration after this change).
+3. Done 2026-12-18: migration 0056 is applied to the hosted game database.
 4. Render the 22 raster masters the import tool lists (titles, answer effects, victory animations), run the import,
    approve the rights records, then turn on `flags.cosmeticAssets`.
 5. Create `quizman-cosmetics-test` and run the cosmetic restore drill. Removing `art/output/` (the rest of ASSET-17)
