@@ -24,6 +24,27 @@ describe('Expo store build', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+  it('accepts registered live units and rejects a sample app, foreign publisher or duplicate placement', () => {
+    vi.stubEnv('QUIZMAN_ADMOB_MODE', 'live');
+    const { ios, android } = require('../../admob-public.json');
+    vi.stubEnv('ADMOB_IOS_APP_ID', ios.appId);
+    vi.stubEnv('ADMOB_ANDROID_APP_ID', android.appId);
+    vi.stubEnv('EXPO_PUBLIC_ADMOB_IOS_UNITS', undefined);
+    vi.stubEnv('EXPO_PUBLIC_ADMOB_ANDROID_UNITS', undefined);
+    expect(run().extra.adPublisher.ios).toBe(ios.appId.split('~')[0]);
+    for (const raw of [
+      '{',
+      '{}',
+      JSON.stringify({ shopFreeCoins: 'ca-app-pub-0000000000000000/1234567890' }),
+      JSON.stringify({ ...ios.units, shopFreeCoins: ios.units.reviveClassic }),
+    ]) {
+      vi.stubEnv('EXPO_PUBLIC_ADMOB_IOS_UNITS', raw);
+      expect(run).toThrow('Invalid live AdMob settings for ios');
+    }
+    vi.stubEnv('EXPO_PUBLIC_ADMOB_IOS_UNITS', undefined);
+    vi.stubEnv('ADMOB_ANDROID_APP_ID', 'ca-app-pub-3940256099942544~3347511713');
+    expect(run).toThrow('Invalid live AdMob settings for android');
+  });
   it('binds both platforms to the same invitation domain and keeps the path filter', () => {
     const config = run();
     expect(config.ios.bundleIdentifier).toBe(settings.IOS_BUNDLE_ID);

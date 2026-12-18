@@ -66,7 +66,7 @@ export default function Battle() {
         </View>
         <Text style={styles.fieldNote}>同時出題、伺服器計時；同分就是和局，不比毫秒。</Text>
       </View>
-      {guest && (
+      {guest && d.roomsEnabled && (
         <Banner
           kind="info"
           text="訪客可以開好友房和朋友玩；排位賽要先綁定帳號。"
@@ -111,16 +111,25 @@ export default function Battle() {
         );
       })}
 
-      <SectionTitle>好友房</SectionTitle>
-      <View style={styles.lane}>
-        <View style={[styles.laneBand, { backgroundColor: palette.corgiDeep }]} />
-        <View style={{ flex: 1, gap: space.xs }}>
-          <Text style={styles.laneTitle}>和朋友一起考</Text>
-          <Text style={styles.laneBody}>2–{d.room.maxPlayers} 人，同一局固定一種作答方式，不計排位積分。</Text>
-          <Button label="開房或輸入房號" kind="secondary" icon="users" compact onPress={() => router.push('/room')} />
-        </View>
-      </View>
-
+      {d.roomsEnabled && (
+        <>
+          <SectionTitle>好友房</SectionTitle>
+          <View style={styles.lane}>
+            <View style={[styles.laneBand, { backgroundColor: palette.corgiDeep }]} />
+            <View style={{ flex: 1, gap: space.xs }}>
+              <Text style={styles.laneTitle}>和朋友一起考</Text>
+              <Text style={styles.laneBody}>2–{d.room.maxPlayers} 人，同一局固定一種作答方式，不計排位積分。</Text>
+              <Button
+                label="開房或輸入房號"
+                kind="secondary"
+                icon="users"
+                compact
+                onPress={() => router.push('/room')}
+              />
+            </View>
+          </View>
+        </>
+      )}
       <SectionTitle>榜單</SectionTitle>
       <MenuGroup>
         <MenuRow

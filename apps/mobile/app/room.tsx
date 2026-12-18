@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
@@ -34,16 +34,19 @@ export default function Room() {
   const palette = usePalette();
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const enabled = useDisplay((x) => x.display.roomsEnabled);
   const opts = useDisplay((x) => x.display.room);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
   const topics = useQuery({
+    enabled,
     queryKey: ['topics'],
     queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
   });
   // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
   // disabled catalog leaves the quiz room form exactly as it was.
   const catalog = useQuery({
+    enabled,
     queryKey: ['survival-categories'],
     queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
     retry: false,
@@ -80,6 +83,7 @@ export default function Room() {
   const [maxPlayers, setMaxPlayers] = useState<number>(seats.includes(8) ? 8 : (seats[seats.length - 1] ?? 2));
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const pending = useRef(false);
   const [busy, setBusy] = useState<'join' | 'create' | null>(null);
 
   const pickMode = (m: AnswerMode) => {
@@ -88,6 +92,8 @@ export default function Room() {
   };
 
   const create = async () => {
+    if (pending.current || !enabled) return;
+    pending.current = true;
     setErr(null);
     setBusy('create');
     try {
@@ -120,10 +126,13 @@ export default function Room() {
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      pending.current = false;
       setBusy(null);
     }
   };
   const join = async () => {
+    if (pending.current || !enabled) return;
+    pending.current = true;
     setErr(null);
     setBusy('join');
     try {
@@ -136,10 +145,17 @@ export default function Room() {
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      pending.current = false;
       setBusy(null);
     }
   };
 
+  if (!enabled)
+    return (
+      <Screen>
+        <Banner kind="info" text="好友房暫停開放，請稍後再試。" />
+      </Screen>
+    );
   return (
     <Screen
       footer={
@@ -147,7 +163,10 @@ export default function Room() {
           label={survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : '開房'}
           icon="door"
           busy={busy === 'create'}
-          disabled={survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0}
+          disabled={
+            busy !== null ||
+            (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
+          }
           onPress={() => void create()}
         />
       }
@@ -177,7 +196,7 @@ export default function Room() {
             compact
             busy={busy === 'join'}
             onPress={() => void join()}
-            disabled={!isRoomCode(code)}
+            disabled={busy !== null || !isRoomCode(code)}
           />
         </View>
       </View>

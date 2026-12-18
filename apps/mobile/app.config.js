@@ -82,6 +82,38 @@ module.exports = ({ config }) => {
   const ios = process.env.ADMOB_IOS_APP_ID ?? registeredAdMob.ios.appId;
   const adEnabled = adMode === 'live' || (adMode === 'registered-test' && testDeviceIds.length > 0);
   const valid = (id) => /^ca-app-pub-\d{16}~\d{10}$/.test(id ?? '') && !id.includes('3940256099942544');
+  // A live build must not silently ship the SDK sample app or unusable placement IDs.
+  if (adMode === 'live') {
+    for (const [platform, appId, raw] of [
+      ['ios', ios, process.env.EXPO_PUBLIC_ADMOB_IOS_UNITS],
+      ['android', android, process.env.EXPO_PUBLIC_ADMOB_ANDROID_UNITS],
+    ]) {
+      const invalid = () => new Error('Invalid live AdMob settings for ' + platform);
+      if (!valid(appId)) throw invalid();
+      let units;
+      try {
+        units = raw == null ? registeredAdMob[platform].units : JSON.parse(raw);
+      } catch {
+        throw invalid();
+      }
+      const publisher = appId.split('~')[0];
+      if (
+        !units ||
+        typeof units !== 'object' ||
+        Array.isArray(units) ||
+        !Object.keys(units).length ||
+        new Set(Object.values(units)).size !== Object.keys(units).length ||
+        Object.entries(units).some(
+          ([key, value]) =>
+            !Object.hasOwn(registeredAdMob[platform].units, key) ||
+            typeof value !== 'string' ||
+            !value.startsWith(publisher + '/') ||
+            !/^ca-app-pub-\d{16}\/\d{10}$/.test(value),
+        )
+      )
+        throw invalid();
+    }
+  }
   return {
     ...config,
     ios: {

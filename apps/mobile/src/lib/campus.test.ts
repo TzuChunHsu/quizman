@@ -157,3 +157,9 @@ describe('ranked opening hours (ranked.schedule)', () => {
     expect(mergeDisplayConfig({ ui: { stickerGridPerRow: 12 } }).ui.stickerGridPerRow).toBe(12);
   });
 });
+
+it('honours both switches for friend rooms while retaining legacy support', () => {
+  expect(mergeDisplayConfig({}).roomsEnabled).toBe(true);
+  expect(mergeDisplayConfig({ flags: { rooms: false } }).roomsEnabled).toBe(false);
+  expect(mergeDisplayConfig({ modeEnabled: { ROOM: false } }).roomsEnabled).toBe(false);
+});
