@@ -5,7 +5,6 @@
 import { ApiError } from '@ka/shared';
 import type { Sql, TxSql } from '@ka/db';
 import { AppleSignInError, type AppleSignInClient } from './apple/sign-in';
-import { appleSignInTokensAvailable } from './schema-caps';
 
 /** A token that failed this many revocations stays FAILED for an operator to look at (docs/ACCOUNT_DELETION_BOUNDARY.md). */
 export const APPLE_REVOKE_MAX_ATTEMPTS = 5;
@@ -23,8 +22,6 @@ export async function storeAppleAuthorizationCode(
   userId: string,
   code: string,
 ): Promise<{ stored: true }> {
-  if (!(await appleSignInTokensAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'Apple token storage is not installed (migration 0061)');
   let got: { refreshToken: string; appleSub: string };
   try {
     got = await client.exchange(code);
@@ -54,7 +51,6 @@ export async function revokeAppleTokensForDeletedAccounts(
   now: number,
   limit = 20,
 ): Promise<{ revoked: number; failed: number; skipped?: 'NO_SCHEMA' }> {
-  if (!(await appleSignInTokensAvailable(sql))) return { revoked: 0, failed: 0, skipped: 'NO_SCHEMA' };
   const rows = await sql<{ user_id: string; token_sealed: string; client_id: string }[]>`
     SELECT t.user_id, t.token_sealed, t.client_id
     FROM ops.apple_signin_tokens t

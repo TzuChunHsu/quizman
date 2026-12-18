@@ -30,7 +30,7 @@ import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { digestRedemptionCode, generateRedemptionCode, normalizeRedemptionCode } from './redemption-code';
 import { activeReleaseId, assertGrantableItems, grantItems } from './reward-grant';
-import { v7LiveOpsAvailable, v8OperationsAvailable } from './schema-caps';
+
 import { credit, ensureWallets } from './wallet';
 
 export const REDEEM_SOURCE = 'REDEEM';
@@ -106,12 +106,8 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
     code = await digestsFor(keys, d.publicCode);
     if (!code) throw new ApiError('VALIDATION_FAILED', 'publicCode must be 8–32 letters or digits');
   }
-  const v7 = await v7LiveOpsAvailable(sql);
-  const v8 = await v8OperationsAvailable(sql);
-  if (!v8 && (d.gems > 0 || d.budgetGems > 0))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'gem rewards need migration 0053');
+
   if (d.items.length) {
-    if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
     const releaseId = await activeReleaseId(sql);
     if (!releaseId) throw new ApiError('FEATURE_UNAVAILABLE', 'no published release');
     await assertGrantableItems(sql, releaseId, d.items);
@@ -129,19 +125,19 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
           total_limit = ${d.totalLimit}, per_player_limit = ${d.perPlayerLimit},
           new_player_max_age_days = ${d.newPlayerMaxAgeDays}, min_account_age_hours = ${d.minAccountAgeHours},
           budget_coins = ${d.budgetCoins}, budget_credits = ${d.budgetCredits}, revision = revision + 1
-          ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
-          ${v8 ? tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}` : tx``}
+          ${tx`, items = ${tx.json(d.items)}`}
+          ${tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}`}
         WHERE campaign_id = ${d.campaignId}`;
     } else {
       await tx`
         INSERT INTO economy.redeem_campaigns (campaign_id, code_type, purpose, title, description, coins, credits,
           starts_at, ends_at, total_limit, per_player_limit, new_player_max_age_days, min_account_age_hours,
-          budget_coins, budget_credits, created_by ${v8 ? tx`, gems, budget_gems` : tx``})
+          budget_coins, budget_credits, created_by ${tx`, gems, budget_gems`})
         VALUES (${d.campaignId}, ${d.codeType}, ${d.purpose}, ${d.title}, ${d.description}, ${d.coins}, ${d.credits},
           ${ts(d.startsAt)}, ${ts(d.endsAt)}, ${d.totalLimit}, ${d.perPlayerLimit}, ${d.newPlayerMaxAgeDays},
           ${d.minAccountAgeHours}, ${d.budgetCoins}, ${d.budgetCredits}, ${d.editedBy}
-          ${v8 ? tx`, ${d.gems}, ${d.budgetGems}` : tx``})`;
-      if (v7 && d.items.length)
+          ${tx`, ${d.gems}, ${d.budgetGems}`})`;
+      if (d.items.length)
         await tx`UPDATE economy.redeem_campaigns SET items = ${tx.json(d.items)} WHERE campaign_id = ${d.campaignId}`;
     }
     if (code) {

@@ -5,7 +5,7 @@
  * It carries no signed payload, evidence digest, key or certificate, only what an operator needs to follow up.
  */
 import type { Sql } from '@ka/db';
-import { iapLedgerAvailable, iapOperationsAvailable } from './schema-caps';
+
 import { RECONCILE_MAX_ATTEMPTS, STALE_HELD_MS } from '../jobs/iap-reconcile';
 
 export const OVERVIEW_LIMITS = { held: 500, recent: 300, notifications: 300, testers: 500 } as const;
@@ -52,20 +52,16 @@ export interface IapOverview {
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 export async function iapOverview(sql: Sql, now: number): Promise<IapOverview> {
-  const ledger = await iapLedgerAvailable(sql);
-  const operations = ledger && (await iapOperationsAvailable(sql));
   const out: IapOverview = {
     generatedAt: new Date(now).toISOString(),
-    ledger,
-    operations,
+    ledger: true,
+    operations: true,
     transactions: [],
     notifications: [],
     testers: [],
   };
-  if (!ledger) return out;
-  const reconcile = operations
-    ? sql`t.reconcile_attempts, t.next_reconcile_at`
-    : sql`0 AS reconcile_attempts, NULL::timestamptz AS next_reconcile_at`;
+
+  const reconcile = sql`t.reconcile_attempts, t.next_reconcile_at`;
   const rows = await sql<
     {
       platform: string;
@@ -108,7 +104,7 @@ export async function iapOverview(sql: Sql, now: number): Promise<IapOverview> {
       r.status === 'VERIFIED' &&
       (now - r.created_at.getTime() > STALE_HELD_MS || r.reconcile_attempts >= RECONCILE_MAX_ATTEMPTS),
   }));
-  if (!operations) return out;
+
   const notes = await sql<
     {
       notification_uuid: string;

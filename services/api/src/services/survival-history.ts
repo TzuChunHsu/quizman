@@ -3,7 +3,7 @@ import { dayKey, type GameConfig } from '@ka/shared';
 import { z } from 'zod';
 import { recordMissionEvent } from './missions';
 import { bumpCounter, touchActiveDay } from './player-counters';
-import { operationsReadyAvailable } from './schema-caps';
+
 import { evaluateAwards } from './stats';
 
 export const SURVIVAL_HISTORY_MS = 7 * 86_400_000;
@@ -28,16 +28,10 @@ export const SurvivalHistoryResultZ = z
   .refine((r) => new Set(r.players.map((p) => p.userId)).size === r.players.length)
   .refine((r) => r.players.every((p) => p.rank <= r.players.length));
 
-export async function survivalHistoryAvailable(sql: AnySql) {
-  const [row] = await sql<{ available: boolean }[]>`
-    SELECT to_regclass('game.cs_match_history') IS NOT NULL AS available`;
-  return !!row?.available;
-}
-
 export async function storeSurvivalHistory(sql: AnySql, result: z.infer<typeof SurvivalHistoryResultZ>, now: number) {
   if (result.endedAtMs < now - SURVIVAL_HISTORY_MS || result.endedAtMs > now + 60_000)
     return { status: 'OUTSIDE_WINDOW' as const };
-  if (!(await survivalHistoryAvailable(sql))) return { status: 'SCHEMA_PENDING' as const };
+
   // Use one atomic insert, including duplicate replays. Deleted accounts are not given a new history row.
   const rows = await sql<{ user_id: string; abandoned: boolean }[]>`
     WITH eligible AS (
@@ -62,7 +56,7 @@ export async function storeSurvivalHistory(sql: AnySql, result: z.infer<typeof S
  * counts once; leavers do not count.
  */
 export async function countSurvivalGames(sql: Sql, cfg: GameConfig, matchId: string, userIds: string[], now: number) {
-  if (!userIds.length || !(await operationsReadyAvailable(sql))) return;
+  if (!userIds.length) return;
   for (const userId of userIds)
     await sql.begin(async (tx) => {
       await bumpCounter(tx, userId, 'survivalGames');
@@ -86,7 +80,6 @@ export async function survivalHistoryPage(
   limit: number,
   before: { at: Date; id: string } | null,
 ) {
-  if (!(await survivalHistoryAvailable(sql))) return [];
   return sql<
     {
       ended_at: Date;

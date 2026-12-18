@@ -32,7 +32,7 @@ import {
 import { newId } from '../lib/ids';
 import { rateLimit } from '../lib/ratelimit';
 import type { ProfileRow } from './profiles';
-import { socialAvailable } from './schema-caps';
+
 import { ensureFriendCode } from './social';
 
 const DAY = 86_400_000;
@@ -115,10 +115,6 @@ async function checkInviter(tx: AnySql, cfg: GameConfig, p: ProfileRow, code: st
 
 export async function assertReferrals(sql: AnySql, cfg: GameConfig) {
   if (!cfg.flags.referrals) throw new ApiError('MODE_DISABLED', 'referrals are disabled');
-  if (!(await socialAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'referrals need database migration 0059', {
-      reason: 'MIGRATION_PENDING',
-    });
 }
 
 /** The inviter preview shown before the player confirms (nickname and level only). */
@@ -361,8 +357,6 @@ async function activeStaff(sql: AnySql, userId: string) {
 }
 
 export async function upsertDraft(sql: Sql, d: ReferralDraft) {
-  if (!(await socialAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'referrals need database migration 0059');
   const role = await activeStaff(sql, d.editedBy);
   return sql.begin(async (tx) => {
     const [cur] = await tx<{ status: string }[]>`
@@ -458,8 +452,6 @@ async function rewardMailFacts(sql: AnySql, mailId: string, now: number): Promis
 
 /** The facts an approver sees for referral_activate, read from the stored draft (never from the CMS form). */
 export async function activationFacts(sql: AnySql, campaignId: string, now: number) {
-  if (!(await socialAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'referrals need database migration 0059');
   const [c] = await sql<Campaign[]>`SELECT * FROM game.referral_campaigns WHERE campaign_id = ${campaignId}::uuid`;
   if (!c) throw new ApiError('NOT_FOUND', 'referral campaign not found');
   if (c.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${c.status}`);
@@ -588,7 +580,6 @@ export async function campaignStats(sql: AnySql, campaignId: string, now: number
 }
 
 export async function openReviews(sql: AnySql, limit = 100) {
-  if (!(await socialAvailable(sql))) return { cases: [] };
   const rows = await sql<
     { case_id: string; reason: string; detail: unknown; created_at: Date; inviter: string; invitee: string }[]
   >`
@@ -610,7 +601,6 @@ export async function openReviews(sql: AnySql, limit = 100) {
 
 /** Scheduler: end campaigns past their end and evaluate a bounded batch of open bindings. */
 export async function referralTick(sql: Sql, cfg: GameConfig, now: number, limit = 200) {
-  if (!(await socialAvailable(sql))) return { skipped: 'migration' as const };
   const ended = await sql`
     UPDATE game.referral_campaigns SET status = 'ENDED', ended_at = ${new Date(now)}
     WHERE status IN ('ACTIVE', 'SUSPENDED') AND ends_at <= ${new Date(now)}`;

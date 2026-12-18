@@ -36,7 +36,6 @@ import {
   submitAnswer,
   isClassic,
   runDto,
-  slimPlanRows,
   type Judged,
   type PlanRow,
   type RunRow,
@@ -359,7 +358,6 @@ async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unk
   if (!planned || !planned.length) return null; // exhausted: the locked path finishes the run
   const ids = planned.map((q) => q.candidate.variantId);
   await prefetchVariants(sql, ids); // no read when withOptions() already loaded them (multiple choice)
-  const slim = await slimPlanRows(sql as never, now);
   const limitMs = stageForLevel(cfg.classic, run.engine_state.level).timeMs[run.answer_mode];
   const opened = new Date(now);
   const deadline = new Date(now + limitMs);
@@ -369,9 +367,9 @@ async function planAndOpenHot(ctx: SoloCtx, cfg: GameConfig, run: RunRow, a: unk
     question_index: idx + k,
     variant_id: q.candidate.variantId,
     fact_family_id: q.candidate.factFamilyId,
-    question_id: slim ? null : q.candidate.questionId,
-    difficulty: slim ? null : q.candidate.difficulty,
-    category: slim ? null : q.candidate.category,
+    question_id: null,
+    difficulty: null,
+    category: null,
     option_order: q.optionOrder,
     limit_ms: limitMs,
     fallback_reason: q.fallbackReason,

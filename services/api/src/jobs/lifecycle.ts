@@ -34,14 +34,7 @@
  */
 import type { AnySql, Sql } from '@ka/db';
 import { loadActiveConfig } from '../services/config-provider';
-import {
-  cleanupRoleAvailable,
-  deletedSupplyCleanupAvailable,
-  minimizationV2Available,
-  retentionV3Available,
-  supportRequestsKnownPresent,
-  supportRequestsPresent,
-} from '../services/schema-caps';
+import { supportRequestsKnownPresent, supportRequestsPresent } from '../services/schema-caps';
 
 const DAY = 86_400_000;
 /** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
@@ -114,7 +107,7 @@ export async function activeRetention(sql: AnySql, now: number): Promise<Retenti
   try {
     const { config } = await loadActiveConfig(sql, now);
     if (!config.flags.retentionV3) return LEGACY_RETENTION;
-    return (await retentionV3Available(sql)) ? RETENTION_V3 : LEGACY_RETENTION;
+    return RETENTION_V3;
   } catch {
     return LEGACY_RETENTION;
   }
@@ -141,15 +134,6 @@ const FIRST_UUID = '00000000-0000-0000-0000-000000000000';
 /** Lock key shared with the dispute triggers of migration 0030. */
 const purgeLock = (sql: AnySql) => sql`hashtextextended('ka.lifecycle.purge', 0)`;
 type Frag = ReturnType<AnySql>;
-
-export async function lifecycleAvailable(sql: AnySql): Promise<boolean> {
-  // every purge starts here: refresh whether the old ticket table still exists before building dispute checks
-  await supportRequestsPresent(sql);
-  const [row] = await sql<{ ok: boolean }[]>`
-    SELECT to_regclass('ops.projection_consumers') IS NOT NULL AND to_regclass('ops.data_holds') IS NOT NULL
-      AND to_regclass('ops.job_cursors') IS NOT NULL AS ok`;
-  return !!row?.ok;
-}
 
 /** SQL: something open disputes `subject` (a run or match id), or a hold names it or one of `users`. */
 function disputed(sql: AnySql, kind: 'SOLO_RUN' | 'MATCH', subject: Frag, users: Frag) {
@@ -254,7 +238,7 @@ export async function purgeSoloRuns(
     busy: 0,
     pages: 0,
   };
-  if (!(await lifecycleAvailable(sql))) return out;
+  await supportRequestsPresent(sql);
   out.applied = true;
   const pageRuns = opts.pageRuns ?? RUN_PAGE;
   const clock = opts.clock ?? Date.now;
@@ -360,7 +344,7 @@ function matchPlanPurgeable(sql: AnySql, now: number) {
 
 /** Match plans (question payloads and answer keys) of matches settled more than 7 days ago. */
 export async function purgeMatchPlans(sql: Sql, now: number, opts: { limit?: number } = {}) {
-  if (!(await lifecycleAvailable(sql))) return { applied: false, removed: 0 };
+  await supportRequestsPresent(sql);
   const limit = opts.limit ?? 500;
   let removed = 0;
   for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
@@ -426,12 +410,10 @@ async function candidateReceiptBacklog(sql: Sql, now: number) {
  * since the inner select is left alone; the RESTRICTIVE policies of migration 0030 enforce the same ends.
  */
 export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: RetentionPolicy } = {}) {
-  if (!(await lifecycleAvailable(sql))) return { applied: false };
+  await supportRequestsPresent(sql);
   const policy = opts.policy ?? (await activeRetention(sql, now));
   // the database policy allows 24 hours from migration 0031 on and 7 days before it
-  const quoteCut = new Date(
-    now - ((await minimizationV2Available(sql)) ? QUOTE_RETENTION_HOURS * 3_600_000 : QUOTE_RETENTION_DAYS * DAY),
-  );
+  const quoteCut = new Date(now - QUOTE_RETENTION_HOURS * 3_600_000);
   const quotes = async (table: 'entry_quotes' | 'price_quotes' | 'credit_exchange_quotes') =>
     drain(
       async (n) =>
@@ -515,7 +497,6 @@ export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: Ret
  * itself cannot delete it. Null when 0035 is not applied yet. Old ad sessions are purged above (migration 0034).
  */
 export async function pruneDeletedSupply(sql: Sql): Promise<number | null> {
-  if (!(await deletedSupplyCleanupAvailable(sql))) return null;
   let deletedSupply = 0;
   for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
     const ids = (
@@ -642,11 +623,11 @@ export async function purgeHistory(
     busy: 0,
     pages: 0,
   };
-  if (!(await lifecycleAvailable(sql)) || !(await minimizationV2Available(sql))) return out;
+  await supportRequestsPresent(sql);
   out.applied = true;
   // From migration 0032 the API role cannot delete result rows: the cleanup functions delete them, re-checking every
   // rule below themselves (DBL-10).
-  const viaCleanup = await cleanupRoleAvailable(sql);
+
   // V3 (0038) deletes through its own functions; activeRetention() returns V3 only when they exist
   const policy = opts.policy ?? (await activeRetention(sql, now));
   const v3 = policy.version === 'V3';
@@ -698,11 +679,10 @@ export async function purgeHistory(
             const [r] = await tx<{ n: number }[]>`SELECT cleanup.purge_solo_runs_v3(${ok}::uuid[]) AS n`;
             return r?.n ?? 0;
           }
-          if (viaCleanup) {
+          {
             const [r] = await tx<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${ok}::uuid[]) AS n`;
             return r?.n ?? 0;
           }
-          return (await tx`DELETE FROM game.solo_runs WHERE run_id = ANY(${ok}::uuid[])`).count;
         });
       } catch (e) {
         if (!isLockTimeout(e)) throw e;
@@ -733,7 +713,7 @@ export async function purgeHistory(
               FOR UPDATE OF m SKIP LOCKED`
           ).map((m) => m.match_id);
           if (!ok.length) return { matches: 0, players: 0, history: 0 };
-          if (viaCleanup || v3) {
+          {
             const [res] = await tx<{ r: { ids: string[]; matches: number; players: number; history: number } }[]>`
               SELECT ${v3 ? tx`cleanup.purge_matches_v3` : tx`cleanup.purge_matches`}(${ok}::uuid[]) AS r`;
             const r = res!.r;
@@ -742,12 +722,6 @@ export async function purgeHistory(
                        SELECT 'match', id, 'TOMBSTONE' FROM unnest(${r.ids}::text[]) AS id`;
             return { matches: r.matches, players: r.players, history: r.history };
           }
-          const history = await tx`DELETE FROM game.rating_history WHERE match_id = ANY(${ok}::uuid[])`;
-          const players = await tx`DELETE FROM game.match_players WHERE match_id = ANY(${ok}::uuid[])`;
-          const gone = await tx`DELETE FROM game.matches WHERE match_id = ANY(${ok}::uuid[])`;
-          await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op)
-                   SELECT 'match', id, 'TOMBSTONE' FROM unnest(${ok}::text[]) AS id`;
-          return { matches: gone.count, players: players.count, history: history.count };
         });
         out.matchesDeleted += r.matches;
         out.matchPlayerRowsDeleted += r.players;

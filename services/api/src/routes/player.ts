@@ -91,7 +91,7 @@ import * as referral from '../services/referral';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
-import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvailable } from '../services/schema-caps';
+
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
 import {
@@ -976,7 +976,7 @@ export function playerRoutes() {
     const withProductExtras = async (rows: readonly Record<string, unknown>[]) => {
       const cfg = active.config;
       const bought = new Map<string, number>();
-      const migrated = await liveOpsAvailable(d.sql);
+
       // a product whose extras are not in this release's catalogue is not offered: the store would take the money
       // and the player would get an item the app cannot show (TASKS LIVEOPS-13, frame-geo-neon-corgi)
       const extraIds = [...new Set(cfg.shop.products.flatMap((p) => p.itemIds))];
@@ -989,16 +989,15 @@ export function playerRoutes() {
             ).map((r) => r.item_id)
           : [],
       );
-      if (migrated)
-        for (const g of await d.sql<{ product_id: string; n: number }[]>`
+      for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
           WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
-          bought.set(g.product_id, g.n);
+        bought.set(g.product_id, g.n);
       return rows.flatMap((k) => {
         const productId = String(k.product_id);
         const product = cfg.shop.products.find((p) => p.productId === productId);
         const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
-        if (product && (!live || !migrated || !product.itemIds.every((i) => catalogued.has(i)))) return [];
+        if (product && (!live || !product.itemIds.every((i) => catalogued.has(i)))) return [];
         if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
           return [];
         return [
@@ -1242,8 +1241,7 @@ export function playerRoutes() {
       throw new ApiError('CONFLICT', 'announcement release changed; restart from the first page');
     // Resolve the anchor and page with one SQL round trip, retaining PostgreSQL's timestamp precision. A left
     // join distinguishes a valid exhausted cursor (one null row) from an unknown or not-yet-visible cursor.
-    const readAvailable = await announcementReadsAvailable(d.sql);
-    const v2 = await announcementTargetingAvailable(d.sql);
+
     const viewer = viewerOf(c);
     const userId = c.get('user').userId;
     const rows = await d.sql<
@@ -1259,36 +1257,24 @@ export function playerRoutes() {
         }
       )
       SELECT notice.announcement_id, notice.title, notice.body,
-             ${
-               v2
-                 ? d.sql`notice.link_url, notice.starts_at, notice.ends_at, notice.category, notice.priority,
+             ${d.sql`notice.link_url, notice.starts_at, notice.ends_at, notice.category, notice.priority,
                          notice.pinned, notice.urgent, notice.action_screen,
-                         notice.object_key, notice.media_alt, notice.media_width, notice.media_height,`
-                 : d.sql``
-             }
-             ${
-               readAvailable
-                 ? d.sql`EXISTS (
+                         notice.object_key, notice.media_alt, notice.media_width, notice.media_height,`}
+             ${d.sql`EXISTS (
                    SELECT 1 FROM game.announcement_reads
                    WHERE user_id = ${userId} AND release_id = ${releaseId} AND announcement_id = notice.announcement_id
-                 )`
-                 : d.sql`NULL::boolean`
-             } AS read
+                 )`} AS read
       FROM anchor
       LEFT JOIN LATERAL (
         SELECT announcement_id, title, body, starts_at
-          ${
-            v2
-              ? d.sql`, n.link_url, n.ends_at, n.category, n.priority, n.pinned, n.urgent, n.action_screen,
-                      m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height`
-              : d.sql``
-          }
+          ${d.sql`, n.link_url, n.ends_at, n.category, n.priority, n.pinned, n.urgent, n.action_screen,
+                      m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height`}
         FROM content.release_announcements n
-        ${v2 ? d.sql`LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id` : d.sql``}
+        ${d.sql`LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id`}
         WHERE release_id = ${releaseId}
           AND (starts_at IS NULL OR starts_at <= ${new Date(now)})
           AND (ends_at IS NULL OR ends_at > ${new Date(now)})
-          ${v2 ? d.sql`AND NOT n.pinned ${notices.visibleToViewer(d.sql, viewer)}` : d.sql``}
+          ${d.sql`AND NOT n.pinned ${notices.visibleToViewer(d.sql, viewer)}`}
           ${
             input.after
               ? d.sql`AND (
@@ -1307,10 +1293,10 @@ export function playerRoutes() {
     const page = window.slice(0, input.limit);
     const last = page.at(-1);
     const nextCursor = last && window.length > input.limit ? { releaseId, after: last.announcement_id } : null;
-    const items = v2 ? await notices.announcementImages(page as never[], d.media, now) : page;
+    const items = await notices.announcementImages(page as never[], d.media, now);
     // pinned notices sit on a shelf above the stream (first page only) and are left out of the stream itself
     const pinned =
-      v2 && input.after === undefined
+      input.after === undefined
         ? await notices.pinnedAnnouncements(d.sql, { releaseId, viewer, userId, now, media: d.media })
         : undefined;
     const data = { releaseId, items, nextCursor, ...(pinned ? { pinned } : {}) };
@@ -1327,9 +1313,7 @@ export function playerRoutes() {
       throw new ApiError('VALIDATION_FAILED', 'invalid announcement identity');
     const d = c.get('deps');
     const userId = c.get('user').userId;
-    if (!(await announcementReadsAvailable(d.sql)))
-      throw new ApiError('FEATURE_UNAVAILABLE', 'announcement read state is unavailable');
-    const v2 = await announcementTargetingAvailable(d.sql);
+
     const viewer = viewerOf(c);
     await d.sql.begin(async (tx) => {
       const [profile] = await tx<{ deleted_at: Date | null }[]>`
@@ -1344,7 +1328,7 @@ export function playerRoutes() {
           JOIN active USING (release_id)
           WHERE n.announcement_id = ${notice.data} AND (n.starts_at IS NULL OR n.starts_at <= ${now})
             AND (n.ends_at IS NULL OR n.ends_at > ${now})
-            ${v2 ? notices.visibleToViewer(tx, viewer) : tx``}
+            ${notices.visibleToViewer(tx, viewer)}
         ), recorded AS (
           INSERT INTO game.announcement_reads (user_id, release_id, announcement_id)
           SELECT ${userId}, release_id, announcement_id FROM visible
@@ -1705,7 +1689,7 @@ export function playerRoutes() {
   r.get('/ads/sessions/:sessionId', async (c) => {
     const d = c.get('deps');
     const id = sessionIdParam(c);
-    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'ads unavailable');
+
     const [row] =
       await d.sql`SELECT CASE WHEN status<>'CLAIMED' AND expires_at<=${new Date(d.now())} THEN 'EXPIRED' ELSE status END AS status FROM economy.ad_sessions WHERE session_id=${id} AND user_id=${c.get('user').userId}`;
     if (!row) throw new ApiError('NOT_FOUND', 'session not found');

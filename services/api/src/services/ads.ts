@@ -19,7 +19,7 @@ import { newId } from '../lib/ids';
 import { readCounter, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import { activePass } from './club';
-import { liveOpsAvailable } from './schema-caps';
+
 import { credit, ensureWallets } from './wallet';
 import { recordMissionEvent } from './missions';
 
@@ -84,7 +84,7 @@ export interface PlacementStatus {
   available: boolean;
   /** a club-pass ad-free ticket can be used instead of the ad */
   ticketAvailable: boolean;
-  reason: 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOLDOWN' | 'GUEST' | 'NOT_MIGRATED';
+  reason: 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOLDOWN' | 'GUEST';
   usedToday: number;
   perDay: number;
   nextAvailableAt: string | null;
@@ -94,18 +94,17 @@ export interface PlacementStatus {
 /** Status of every placement for the player, for the app's buttons. Reads only. */
 export async function adStatus(sql: AnySql, cfg: GameConfig, userId: string, isGuest: boolean, now: number) {
   const day = dayKey(now, cfg.global.rewardTimezone);
-  const migrated = await liveOpsAvailable(sql);
-  const pass = migrated && cfg.flags.clubPass ? await activePass(sql, userId, now) : null;
+
+  const pass = cfg.flags.clubPass ? await activePass(sql, userId, now) : null;
   const ticketsPerDay = pass ? cfg.shop.clubPass.adFreeTicketsPerDay : 0;
-  const ticketsUsed = migrated && pass ? await usedToday(sql, userId, day, TICKET_COUNTER) : 0;
+  const ticketsUsed = pass ? await usedToday(sql, userId, day, TICKET_COUNTER) : 0;
   const placements: PlacementStatus[] = [];
   for (const p of Object.keys(cfg.shop.ads.placements) as AdPlacement[]) {
-    const used = migrated ? await usedToday(sql, userId, day, counterFor(p)) : 0;
+    const used = await usedToday(sql, userId, day, counterFor(p));
     const limit = perDay(cfg, p);
     let reason: PlacementStatus['reason'] = 'OK';
     let nextAt: number | null = null;
-    if (!migrated) reason = 'NOT_MIGRATED';
-    else if (!cfg.flags.rewardedAds) reason = 'FLAG_OFF';
+    if (!cfg.flags.rewardedAds) reason = 'FLAG_OFF';
     else if (isGuest && REGISTERED_ONLY.includes(p)) reason = 'GUEST';
     else if (used >= limit) reason = 'DAILY_LIMIT';
     else if (p === 'shopFreeCoins') {
@@ -144,7 +143,7 @@ const ContextShape: Record<AdPlacement, (c: Record<string, unknown>) => Record<s
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Start a session. Checks flag, migration, provider, guest rule, daily limit and cooldown; a ticket is checked too. */
+/** Start a session. Checks flag, provider, guest rule, daily limit and cooldown; a ticket is checked too. */
 export async function startAdSession(
   tx: TxSql,
   cfg: GameConfig,
@@ -152,7 +151,6 @@ export async function startAdSession(
   req: { placement: AdPlacement; useTicket?: boolean; context?: Record<string, unknown> },
   now: number,
 ) {
-  if (!(await liveOpsAvailable(tx))) throw new ApiError('FEATURE_UNAVAILABLE', 'rewarded ads are not set up yet');
   if (!cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'rewarded ads are off');
   const p = req.placement;
   if (user.isGuest && REGISTERED_ONLY.includes(p))

@@ -40,7 +40,7 @@ import {
   recordSelectionTelemetryPg,
 } from './exposure-v2';
 import { awardCheckpoint, awardThreeStarRefill, awardTopicFirst, grantXp } from './rewards';
-import { minimizationV2Available } from './schema-caps';
+
 import { snapshotOf } from './run-snapshots';
 import { recordStats } from './stats';
 import { prefetchVariants, rememberRunVariants } from './variant-cache';
@@ -172,25 +172,6 @@ async function planRow(tx: TxSql, runId: string, idx: number): Promise<PlanRow |
   return p;
 }
 
-const SLIM_RECHECK_MS = 60_000;
-let slimPlan: { ok: boolean; checkedAt: number } | null = null;
-
-/** Migration 0029 applied: question_id, difficulty and category may be left out of new plan rows. */
-export async function slimPlanRows(tx: TxSql, now: number): Promise<boolean> {
-  // migrations are forward-only: once applied it stays applied, so only a negative answer is re-checked
-  if (slimPlan?.ok) return true;
-  if (slimPlan && now - slimPlan.checkedAt >= 0 && now - slimPlan.checkedAt < SLIM_RECHECK_MS) return slimPlan.ok;
-  // to_regclass never raises, so this is safe inside the caller's transaction
-  const [row] = await tx<{ ok: boolean }[]>`SELECT to_regclass('ops.data_holds') IS NOT NULL AS ok`;
-  slimPlan = { ok: !!row?.ok, checkedAt: now };
-  return slimPlan.ok;
-}
-
-/** Tests only: forget the cached migration check. */
-export function resetPlanSchemaCache(): void {
-  slimPlan = null;
-}
-
 /**
  * One multi-row INSERT per planned level (it was one statement per question). The same statement sets the run's
  * planned_count and returns the first new plan row read through the immutable content version (PLAN_COLUMNS), so the
@@ -202,21 +183,19 @@ async function insertPlan(
   startIndex: number,
   planned: PlannedQuestion[],
   limitMs: number,
-  now: number,
+  _now: number,
 ): Promise<PlanRow | undefined> {
   let first: PlanRow | undefined;
   if (planned.length) {
-    const slim = await slimPlanRows(tx, now);
     const rows = planned.map((q, k) => ({
       run_id: runId,
       question_index: startIndex + k,
       variant_id: q.candidate.variantId,
       // kept: UNIQUE (run_id, fact_family_id) stops a run from repeating a fact family at insert time
       fact_family_id: q.candidate.factFamilyId,
-      // before 0029 these three are NOT NULL copies of the content version; after it they are left out
-      question_id: slim ? null : q.candidate.questionId,
-      difficulty: slim ? null : q.candidate.difficulty,
-      category: slim ? null : q.candidate.category,
+      question_id: null,
+      difficulty: null,
+      category: null,
       option_order: q.optionOrder,
       limit_ms: limitMs,
       fallback_reason: q.fallbackReason,
@@ -516,18 +495,14 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
   // deleted after their retention (P0-05), so the fact is kept on the profile (migration 0031).
   // 每日場次獎勵: every finished run counts (a cancelled run is never settled); same counter as club.countPlay().
   // Both are written in the statement that marks the run settled.
-  const markGuest = await minimizationV2Available(tx);
+
   const countsPlay = run.state === 'FINISHED' && !!cfg.flags.dailyPlays;
   await tx`
-    WITH ${
-      markGuest
-        ? tx`guest AS (
+    WITH ${tx`guest AS (
             UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
             WHERE user_id = ${run.user_id} AND is_guest
               AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})
-            RETURNING 1),`
-        : tx``
-    } play AS (
+            RETURNING 1),`} play AS (
       INSERT INTO economy.daily_counters AS t (user_id, day_key, counter, value)
       SELECT ${run.user_id}::uuid, ${dayKey(now, cfg.global.rewardTimezone)}::text, ${PLAYS_COUNTER}::text, 1
       WHERE ${countsPlay}::boolean

@@ -27,7 +27,6 @@ import {
 } from '../services/iap-apple';
 import { handleAppleNotification } from '../services/iap-notifications';
 import type { StoreEnvironment } from '../services/store-settlement';
-import { iapOperationsAvailable } from '../services/schema-caps';
 
 export const RECONCILE_BATCH = 20;
 export const RECONCILE_MAX_ATTEMPTS = 12;
@@ -59,7 +58,6 @@ export const historyDue = (now: number) => new Date(now).getUTCMinutes() === 7;
 export const reconcileHeldDue = (now: number) => new Date(now).getUTCMinutes() % 5 === 2;
 
 export async function reconcileHeld(sql: Sql, deps: IapJobDeps, now: number, log: Log) {
-  if (!(await iapOperationsAvailable(sql))) return { skipped: 'migration' };
   await reportNeedsPerson(sql, now, log);
   if (!deps.verifiers.primary) return { skipped: 'not_configured' };
   const due = await sql<{ store_transaction_id: string; environment: StoreEnvironment; reconcile_attempts: number }[]>`
@@ -115,7 +113,6 @@ export async function reconcileHeld(sql: Sql, deps: IapJobDeps, now: number, log
 }
 
 export async function sweepNotificationHistory(sql: Sql, deps: IapJobDeps, now: number, log: Log) {
-  if (!(await iapOperationsAvailable(sql))) return { skipped: 'migration' };
   if (!deps.verifiers.primary) return { skipped: 'not_configured' };
   const config = await deps.config?.();
   const counts = { pages: 0, seen: 0, handled: 0, failed: 0 };

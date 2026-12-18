@@ -21,15 +21,12 @@ import { newId } from '../lib/ids';
 import { rateLimit } from '../lib/ratelimit';
 import type { ProfileRow } from './profiles';
 import { assertRegistered } from './profiles';
-import { socialAvailable } from './schema-caps';
 
 const DAY = 86_400_000;
 
-/** Feature gate: the flag (kill switch included) and the migration. */
+/** Feature gate: the flag (kill switch included). */
 export async function assertSocial(sql: AnySql, cfg: GameConfig, flag: 'friends' | 'referrals' = 'friends') {
   if (!cfg.flags[flag]) throw new ApiError('MODE_DISABLED', `${flag} is disabled`);
-  if (!(await socialAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'friends need database migration 0059', { reason: 'MIGRATION_PENDING' });
 }
 
 const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
@@ -52,7 +49,6 @@ export async function ensureFriendCode(sql: AnySql, userId: string): Promise<str
 
 /** Backfill codes for registered players without one, a bounded batch per scheduler tick. */
 export async function backfillFriendCodes(sql: AnySql, limit = 200): Promise<{ created: number }> {
-  if (!(await socialAvailable(sql))) return { created: 0 };
   const rows = await sql<{ user_id: string }[]>`
     SELECT p.user_id FROM game.profiles p
     WHERE p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM game.friend_codes f WHERE f.user_id = p.user_id)
@@ -282,7 +278,6 @@ export async function removeFriend(tx: TxSql, p: ProfileRow, friendId: string) {
 
 /** Blocking ends a friendship and any open request between the two (game.blocks itself is unchanged). */
 export async function onBlocked(tx: TxSql, userId: string, blockedId: string, now: number) {
-  if (!(await socialAvailable(tx))) return;
   const [lo, hi] = pair(userId, blockedId);
   await tx`DELETE FROM game.friendships WHERE user_lo = ${lo} AND user_hi = ${hi}`;
   await tx`UPDATE game.friend_requests SET status = 'CANCELLED', decided_at = ${new Date(now)}
@@ -473,7 +468,6 @@ export async function answerInvitation(tx: TxSql, p: ProfileRow, invitationId: s
 
 /** Retention: decided requests after 30 days, expired requests marked, invitations a day after they expire. */
 export async function pruneSocial(sql: AnySql, cfg: GameConfig, now: number) {
-  if (!(await socialAvailable(sql))) return { skipped: 'migration' as const };
   const expired = await sql`
     UPDATE game.friend_requests SET status = 'EXPIRED', decided_at = ${new Date(now)}
     WHERE status = 'PENDING' AND created_at <= ${openSince(cfg, now)}`;
@@ -491,7 +485,6 @@ export async function pruneSocial(sql: AnySql, cfg: GameConfig, now: number) {
 
 /** Account deletion: personal social rows go; the friend code row stays (codes are never reused). */
 export async function eraseSocial(tx: TxSql, userId: string) {
-  if (!(await socialAvailable(tx))) return;
   await tx`DELETE FROM game.friendships WHERE user_lo = ${userId} OR user_hi = ${userId}`;
   await tx`UPDATE game.friend_requests SET status = 'CANCELLED', decided_at = now()
            WHERE status = 'PENDING' AND (from_user = ${userId} OR to_user = ${userId})`;

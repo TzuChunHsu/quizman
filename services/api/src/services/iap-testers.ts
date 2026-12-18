@@ -6,8 +6,6 @@
  * deleted (removal stamps revoked_at), and adding a removed tester again opens a new period.
  */
 import type { TxSql } from '@ka/db';
-import { ApiError } from '@ka/shared';
-import { iapOperationsAvailable } from './schema-caps';
 
 export type TesterChange = {
   userId: string;
@@ -19,8 +17,6 @@ export async function setSandboxTester(
   tx: TxSql,
   input: { userId: string; tester: boolean; note: string; requestId: string },
 ): Promise<TesterChange> {
-  if (!(await iapOperationsAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'Sandbox testers need migration 0058');
   const [row] = await tx<{ revoked_at: Date | null }[]>`
     SELECT revoked_at FROM economy.iap_sandbox_testers WHERE user_id = ${input.userId}::uuid FOR UPDATE`;
   const active = !!row && row.revoked_at === null;

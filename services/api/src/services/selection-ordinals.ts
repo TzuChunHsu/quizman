@@ -36,12 +36,8 @@ export function drawOrdinalSlots(cells: OrdinalCell[], perCell: number, rng: Rng
   });
 }
 
-/** Null is the pre-migration/unbuilt case; an empty draw skips directly to the exact fallback. */
+/** Null is the unbuilt case; an empty draw skips directly to the exact fallback. */
 export async function indexedOrdinalSlots(sql: AnySql, f: PoolFilter, perCell: number, rng: Rng) {
-  const [schema] = await sql<{ available: boolean }[]>`
-    SELECT to_regclass('content.selection_ordinal_cells') IS NOT NULL AS available
-  `;
-  if (!schema?.available) return null;
   const cells = await sql<OrdinalCell[]>`
     SELECT difficulty, category, population FROM content.selection_ordinal_cells
     WHERE release_id = ${membershipRelease(sql, f.releaseId)} AND answer_mode = ${f.answerMode}

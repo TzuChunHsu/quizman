@@ -6,13 +6,11 @@
  */
 import type { AnySql } from '@ka/db';
 import { ACHIEVEMENTS, MissionCatalogZ, type AchievementDef, type MissionDef } from '@ka/shared';
-import { operationsReadyAvailable } from './schema-caps';
 
 const achievementCache = new Map<string, readonly AchievementDef[]>();
 const missionCache = new Map<string, readonly MissionDef[]>();
 
 async function readCatalog(sql: AnySql, releaseId: string, kind: 'ACHIEVEMENTS' | 'MISSIONS') {
-  if (!(await operationsReadyAvailable(sql))) return null;
   const [row] = await sql<{ payload: unknown }[]>`
     SELECT payload FROM content.release_catalogs WHERE release_id = ${releaseId} AND kind = ${kind}`;
   return row ? row.payload : null;

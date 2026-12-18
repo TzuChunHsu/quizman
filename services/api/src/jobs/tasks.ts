@@ -26,8 +26,8 @@ import { sweepRuns } from '../services/solo';
 import { backfillFriendCodes, eraseSocial, pruneSocial } from '../services/social';
 import { referralTick } from '../services/referral';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
-import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
-import { supportRequestsPresent, v7LiveOpsAvailable } from '../services/schema-caps';
+import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
+import { supportRequestsPresent } from '../services/schema-caps';
 import { revokeAppleTokensForDeletedAccounts } from '../services/apple-signin-tokens';
 import type { AppleSignInClient } from '../services/apple/sign-in';
 import {
@@ -296,16 +296,14 @@ export async function pruneEphemeral(sql: Sql, now: number) {
         }
       LIMIT ${PURGE_BATCH})`;
   const survivalCutoff = new Date(now - SURVIVAL_HISTORY_MS);
-  const survivalHistory = (await survivalHistoryAvailable(sql))
-    ? await inBatches(
-        async (n) =>
-          (
-            await sql`
+  const survivalHistory = await inBatches(
+    async (n) =>
+      (
+        await sql`
       DELETE FROM game.cs_match_history WHERE ended_at < ${survivalCutoff}
       AND ctid = ANY(ARRAY(SELECT ctid FROM game.cs_match_history WHERE ended_at < ${survivalCutoff} LIMIT ${n}))`
-          ).count,
-      )
-    : 0;
+      ).count,
+  );
   return { idempotency, rateLimits, ephemeralLimits, exposures, typedAnswers: typed.count, survivalHistory };
 }
 
@@ -360,8 +358,8 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await eraseActivity(tx, j.user_id);
       await eraseSocial(tx, j.user_id); // friends, requests, invitations, presence; open referral bindings voided
-      if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
-      if (await v7LiveOpsAvailable(tx)) {
+      await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
+      {
         // V7 §21: saved outfits and the rename history are personal and have no legal retention need
         await tx`DELETE FROM game.appearance_presets WHERE user_id = ${j.user_id}`;
         await tx`DELETE FROM game.nickname_changes WHERE user_id = ${j.user_id}`;

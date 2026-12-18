@@ -13,7 +13,7 @@
  * - guests may use their free change; paying needs a linked account (guest policy: buying requires SSO);
  * - game.nickname_changes records the kind and price, never the nickname text.
  *
- * With flags.paidRename off, or before migration 0052, the V6 rule stays: one free change, then a free change after
+ * With flags.paidRename off, the free policy applies: one free change, then a free change after
  * the cooldown.
  */
 import type { AnySql, TxSql } from '@ka/db';
@@ -21,7 +21,7 @@ import { ApiError, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import type { ProfileRow } from './profiles';
 import { changeNickname, validateNickname } from './profiles';
-import { v7LiveOpsAvailable } from './schema-caps';
+
 import { balances, debit } from './wallet';
 
 export const RENAME_QUOTE_MS = 5 * 60_000;
@@ -82,7 +82,7 @@ export interface RenameQuoteDto {
 /** What the rename sheet shows. Read-only; the confirmation checks everything again. */
 export async function renameQuote(sql: AnySql, cfg: GameConfig, p: ProfileRow, now: number): Promise<RenameQuoteDto> {
   const base = { nicknameMin: cfg.user.nicknameMin, nicknameMax: cfg.user.nicknameMax };
-  const enabled = cfg.flags.paidRename && (await v7LiveOpsAvailable(sql));
+  const enabled = cfg.flags.paidRename;
   if (!enabled) {
     // V6 rule: free once, then free after the cooldown
     const cooling =
@@ -150,7 +150,7 @@ export async function renameNickname(
   now: number,
   opts: { idempotencyKey?: string | null; expect?: RenameExpect | undefined },
 ): Promise<{ nickname: string; kind: 'FREE' | 'PAID' | 'LEGACY'; charged: number; currency?: string }> {
-  if (!cfg.flags.paidRename || !(await v7LiveOpsAvailable(tx))) {
+  if (!cfg.flags.paidRename) {
     const r = await changeNickname(tx, cfg, userId, raw, now);
     return { ...r, kind: 'LEGACY', charged: 0 };
   }
@@ -197,6 +197,5 @@ export async function renameNickname(
 
 /** An admin forced reset gives the player one free change back and charges nothing (V7 §9). */
 export async function recordAdminReset(tx: TxSql, userId: string): Promise<void> {
-  if (!(await v7LiveOpsAvailable(tx))) return;
   await tx`INSERT INTO game.nickname_changes (change_id, user_id, kind) VALUES (${newId()}, ${userId}, 'ADMIN_RESET')`;
 }

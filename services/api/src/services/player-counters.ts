@@ -9,7 +9,6 @@
  */
 import type { AnySql, TxSql } from '@ka/db';
 import { type COUNTER_METRICS, previousDayKey } from '@ka/shared';
-import { operationsReadyAvailable } from './schema-caps';
 
 export type CounterName = (typeof COUNTER_METRICS)[number] | 'loginStreak' | 'lastActiveDay' | 'dailyChests';
 
@@ -50,7 +49,6 @@ export async function touchActiveDay(tx: TxSql, userId: string, day: string): Pr
 
 /** Every counter of a player plus the cosmetics they own (defaults left out), for the achievement reader. */
 export async function counterValues(sql: AnySql, userId: string): Promise<Record<string, number>> {
-  if (!(await operationsReadyAvailable(sql))) return {};
   const rows = await sql<{ counter: string; value: string }[]>`
     SELECT counter, value::text FROM game.player_counters WHERE user_id = ${userId}
     UNION ALL

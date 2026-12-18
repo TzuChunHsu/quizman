@@ -20,7 +20,6 @@ import type { AnySql, TxSql } from '@ka/db';
 import { ApiError, COSMETIC_CDN_HOSTS, uuid, type AdminActionReq } from '@ka/shared';
 import type { MediaStore } from '../deps';
 import { COSMETIC_CACHE_CONTROL } from './media';
-import { cosmeticAssetsAvailable } from './schema-caps';
 
 export const ARCHIVE_PREFIX = 'cosmetic-archive/';
 /** Cloudflare accepts at most 30 URLs in one purge-by-URL call on every plan. */
@@ -80,8 +79,7 @@ export async function revocationFacts(
   targetId: string,
 ): Promise<AdminActionReq['params']> {
   const id = versionTarget(targetId);
-  if (!(await cosmeticAssetsAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'cosmetic asset versions are not in this database yet (migration 0056)');
+
   const v = await versionFiles(tx, id);
   const revoked = await isRevoked(tx, id);
   if (action === 'cosmetic_revoke' && revoked)

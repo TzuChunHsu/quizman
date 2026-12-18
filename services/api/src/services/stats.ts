@@ -40,7 +40,7 @@ import { bumpCounter, counterValues, touchActiveDay } from './player-counters';
 import type { ProfileRow } from './profiles';
 import { payReward } from './reward-payout';
 import { activeReleaseId } from './reward-grant';
-import { operationsReadyAvailable } from './schema-caps';
+
 import { DIFFICULTIES, MODES } from './topics';
 
 export const ACHIEVEMENT_SOURCE = 'ACHIEVEMENT';
@@ -155,7 +155,7 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number, cfg?: Ga
       (SELECT coalesce(json_agg(award_id), '[]'::json) FROM game.player_awards WHERE user_id = ${d.userId}) AS have`;
   if (!r || r.fresh === 0) return [];
   let counters: Record<string, number> = {};
-  if (await operationsReadyAvailable(tx)) {
+  {
     await touchActiveDay(tx, d.userId, dayKey(now, cfg?.global.rewardTimezone ?? 'Asia/Taipei'));
     if (d.streakBreaker) await bumpCounter(tx, d.userId, 'streakBreaks');
     if (cfg) {
@@ -338,7 +338,6 @@ function achievementDto(a: AchievementDef, value: number, unlockedAt: Date | und
 }
 
 async function claimedAt(sql: AnySql, userId: string): Promise<Map<string, Date>> {
-  if (!(await operationsReadyAvailable(sql))) return new Map();
   const rows = await sql<{ award_id: string; claimed_at: Date }[]>`
     SELECT award_id, claimed_at FROM game.achievement_claims WHERE user_id = ${userId}`;
   return new Map(rows.map((r) => [r.award_id, r.claimed_at]));
@@ -354,7 +353,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
   const rid = releaseId === undefined ? await activeReleaseId(sql) : releaseId;
   const defs = await achievementCatalog(sql, rid);
   const claims = await claimedAt(sql, userId);
-  const open = !!cfg?.flags.achievementRewards && (await operationsReadyAvailable(sql));
+  const open = !!cfg?.flags.achievementRewards;
   const achievements = [...defs]
     .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0))
     .map((a) =>
@@ -421,8 +420,7 @@ export async function claimAchievement(
   now: number,
 ): Promise<AchievementClaim> {
   if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
-  if (!(await operationsReadyAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards need database migration 0060');
+
   const releaseId = await activeReleaseId(tx);
   const def = (await achievementCatalog(tx, releaseId)).find((a) => a.id === awardId);
   if (!def || !releaseId) throw new ApiError('NOT_FOUND', 'no such achievement');

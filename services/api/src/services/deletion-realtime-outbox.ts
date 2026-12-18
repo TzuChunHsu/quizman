@@ -21,10 +21,6 @@ export async function recordRealtimeDeletion(tx: TxSql, lock: LockRow | undefine
   if (!lock) return;
   const targets = targetsFor(lock);
   if (!targets.length) return;
-  // Rollout compatibility; a code-first rollout must never turn account deletion into an SQL error.
-  const [schema] = await tx<{ available: boolean }[]>`
-    SELECT to_regclass('ops.account_deletion_realtime_outbox') IS NOT NULL AS available`;
-  if (!schema?.available) return;
   const at = new Date(now);
   for (const target of targets) {
     await tx`
@@ -48,9 +44,6 @@ export async function deliverRealtimeDeletions(
   send: (notice: RealtimeAccountRevocation) => Promise<unknown>,
   opts: { userId?: string; limit?: number } = {},
 ) {
-  const [schema] = await sql<{ available: boolean }[]>`
-    SELECT to_regclass('ops.account_deletion_realtime_outbox') IS NOT NULL AS available`;
-  if (!schema?.available) return { claimed: 0, acknowledged: 0 };
   const at = new Date(now);
   const limit = opts.limit ?? MAX_BATCH;
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BATCH) throw new RangeError('invalid deletion batch size');

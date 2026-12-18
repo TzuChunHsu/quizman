@@ -85,8 +85,6 @@ function emitPage(tx: AnySql, entity: ResyncEntity, after: string, limit: number
 
 /** Scheduler step: advances every open resync by a few pages. */
 export async function runResyncs(sql: Sql, now: number, opts: { page?: number; maxPages?: number } = {}) {
-  const [ok] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.projection_resyncs') IS NOT NULL AS ok`;
-  if (!ok?.ok) return { applied: false, emitted: 0 };
   const page = opts.page ?? RESYNC_PAGE;
   let emitted = 0;
   const open = await sql<{ resync_id: string; entity: ResyncEntity }[]>`

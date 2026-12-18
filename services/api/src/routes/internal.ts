@@ -44,7 +44,7 @@ import {
   listCandidatesForReviewPg,
   reviewCandidatePg,
 } from '../services/cs-candidates';
-import { activityAvailable, liveOpsAvailable } from '../services/schema-caps';
+
 import { activitySeries } from '../services/activity';
 import { loadActiveConfig } from '../services/config-provider';
 import {
@@ -401,7 +401,7 @@ export function internalRoutes() {
   r.get('/analytics/liveops', async (c) => {
     const d = c.get('deps');
     const now = new Date(d.now());
-    if (!(await liveOpsAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'live ops unavailable');
+
     const from = new Date(now.getTime() - 30 * 86400000);
     const rows = await d.sql`
       SELECT 'ad:'||placement||':'||provider AS id, count(*)::int AS started,
@@ -421,7 +421,7 @@ export function internalRoutes() {
   // Active players per Taipei day (migration 0051). Aggregates only: no player id crosses the HMAC boundary.
   r.get('/analytics/activity', async (c) => {
     const d = c.get('deps');
-    if (!(await activityAvailable(d.sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'activity unavailable');
+
     const days = Math.min(Math.max(Number(c.req.query('days') ?? 90) || 90, 1), 400);
     return ok(c, { generatedAt: new Date(d.now()).toISOString(), rows: await activitySeries(d.sql, days) });
   });
