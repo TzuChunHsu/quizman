@@ -88,3 +88,59 @@ export function validateAnswers(bank) {
   }
   if (bank.closedSet && bank.closedSet.expectedTotal !== ids.size) throw Error('封閉集合數量不符');
 }
+
+export function nextAnswerId(b) {
+  const n = Math.max(b.sequence ?? 0, ...b.answers.map((a) => Number(a.id.slice(b.id.length + 1)))) + 1;
+  return b.id + '.' + String(n).padStart(4, '0');
+}
+export const answerHeader = ['canonical', 'synonyms', 'aliases', 'variants'];
+export function appendAnswers(b, input) {
+  const [head, ...rows] = parseCsv(input);
+  if (
+    !rows.length ||
+    !head.includes('canonical') ||
+    head.some((k) => !answerHeader.includes(k)) ||
+    new Set(head).size !== head.length ||
+    rows.length + b.answers.length > 2000
+  )
+    throw Error('請使用答案 CSV 範本，每類最多 2000 筆');
+  const copy = { ...b, answers: [...b.answers] };
+  for (const [index, row] of rows.entries()) {
+    if (row.length !== head.length) throw Error('第 ' + (index + 2) + ' 列欄數不符');
+    const item = { id: nextAnswerId(copy) };
+    head.forEach((k, i) => {
+      item[k] =
+        k === 'canonical'
+          ? row[i].trim()
+          : row[i]
+              .split('|')
+              .map((s) => s.trim())
+              .filter(Boolean);
+    });
+    copy.answers.push(item);
+  }
+  validateAnswers({ ...copy, closedSet: null });
+  return copy;
+}
+export function draftRow(b, revision) {
+  validateAnswers(b);
+  const bank = {
+    ...b,
+    categoryType: b.closedSet ? 'CLOSED' : 'OPEN',
+    version: b.version + 1,
+    enabled: false,
+    publishStatus: 'DRAFT',
+    review: { status: 'UNREVIEWED', reviewer: null, reviewedAt: null },
+  };
+  const sequence = Number(nextAnswerId(b).split('.')[1]) - 1;
+  delete bank.sequence;
+  return {
+    sequence,
+    stamp: b.id + ':' + revision,
+    slug: b.id,
+    name: b.nameZhTW,
+    total: b.answers.length,
+    revision,
+    bank,
+  };
+}
