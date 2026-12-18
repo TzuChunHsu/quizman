@@ -44,7 +44,9 @@ import { minimizationV2Available } from './schema-caps';
 import { snapshotOf } from './run-snapshots';
 import { recordStats } from './stats';
 import { prefetchVariants, rememberRunVariants } from './variant-cache';
-import { debit } from './wallet';
+import { stageIncome } from '@ka/shared';
+import { claimOnce } from './counters';
+import { credit, debit } from './wallet';
 import type { ActiveConfig } from './config-provider';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
 import { hasBlockingLock, lockPlayerActivity } from './activity-lock';
@@ -373,6 +375,15 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
           WHERE game.personal_bests.score < EXCLUDED.score`;
       if (kind === 'ANY' && write.count && s.score > 0) out.personalBest = true;
     }
+    if (cfg.rewards.classicV2) {
+      const [sum] = await tx<{ coins: number; duplicates: number }[]>`
+      SELECT coalesce(sum(delta) FILTER(WHERE source_type<>'CHEST_DUPLICATE'),0)::int coins,
+      coalesce(sum(delta) FILTER(WHERE source_type='CHEST_DUPLICATE'),0)::int duplicates
+      FROM economy.ledger WHERE source_type IN ('CHECKPOINT','CLASSIC_LEVEL','CHEST_DUPLICATE')
+      AND source_id=${run.run_id} AND user_id=${run.user_id} AND currency='coins'`;
+      out.classicCoins = sum!.coins;
+      out.duplicateCoins = sum!.duplicates;
+    }
     out.score = s.score;
     out.pure = pure;
   } else {
@@ -417,6 +428,34 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     };
     out.stars = r.stars;
     if (completed && t.correct > (prev?.best_correct ?? 0)) out.personalBest = true;
+    const policy = cfg.rewards.classicV2;
+    const second = policy ? cfg.topic.firstClearCoins[base.difficulty] : 0;
+    if (policy && completed) {
+      const repeat = policy.repeats[base.difficulty][r.stars]!;
+      out.repeatCoins = r.stars || t.correct * 10 >= 3 * t.questionCount ? repeat : 0;
+      if (Number(out.repeatCoins) > 0)
+        await credit(tx, run.user_id, 'coins', Number(out.repeatCoins), {
+          sourceType: 'TOPIC_REPEAT',
+          sourceId: run.run_id,
+          transactionGroup: newId(),
+          dayKey: dayKey(now, cfg.global.rewardTimezone),
+        });
+      const key = [run.user_id, base.topicId, base.answerMode, base.difficulty].join(':');
+      if (
+        second &&
+        r.stars >= 2 &&
+        !awarded.includes('FIRST_THREE_STAR') &&
+        (await claimOnce(tx, run.user_id, 'once', 'second:' + key))
+      ) {
+        await credit(tx, run.user_id, 'coins', second, {
+          sourceType: 'TOPIC_SECOND',
+          sourceId: key,
+          transactionGroup: newId(),
+          dayKey: dayKey(now, cfg.global.rewardTimezone),
+        });
+        out.secondCoins = second;
+      }
+    }
     out.firstClearCoins = await awardTopicFirst(
       tx,
       cfg,
@@ -426,7 +465,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     out.firstThreeStarCoins = await awardTopicFirst(
       tx,
       cfg,
-      { ...base, kind: 'FIRST_THREE_STAR', amount: r.firstThreeStarCoins },
+      { ...base, kind: 'FIRST_THREE_STAR', amount: Math.max(0, r.firstThreeStarCoins - second) },
       now,
     );
     if (r.firstThreeStarEvent) out.threeStarRefill = await awardThreeStarRefill(tx, cfg, base, now);
@@ -506,20 +545,46 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
   const rewards: Record<string, unknown>[] = [];
   for (const e of events) {
     if (e.type === 'LEVEL_CLEARED') {
-      const xp = await grantXp(tx, cfg, run.user_id, cfg.xp.classicLevel, now, `classic:${run.run_id}:L${e.level}`);
+      const income = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
+      if (income)
+        await credit(tx, run.user_id, 'coins', income.coins, {
+          sourceType: 'CLASSIC_LEVEL',
+          sourceId: run.run_id,
+          componentId: String(e.level),
+          transactionGroup: newId(),
+          dayKey: dayKey(now, cfg.global.rewardTimezone),
+        });
+      const xp = await grantXp(
+        tx,
+        cfg,
+        run.user_id,
+        income?.xp ?? cfg.xp.classicLevel,
+        now,
+        `classic:${run.run_id}:L${e.level}`,
+      );
       rewards.push({
         type: 'LEVEL_CLEARED',
         level: e.level,
         levelScore: e.levelScore,
+        ...(income ? { awarded: income.coins } : {}),
         xp: xp.granted,
         ...(xp.leveledUp ? { levelUp: xp.level } : {}),
       });
     } else if (e.type === 'CHECKPOINT') {
-      const a = await awardCheckpoint(tx, cfg, run.user_id, run.run_id, e.checkpointIndex, e.breakdown, now);
+      const a = await awardCheckpoint(
+        tx,
+        cfg,
+        run.user_id,
+        run.run_id,
+        e.checkpointIndex,
+        e.breakdown,
+        now,
+        e.segment ? { release: run.release_id, level: e.throughLevel, segment: e.segment } : undefined,
+      );
       rewards.push({
         type: 'CHECKPOINT',
         checkpointIndex: e.checkpointIndex,
-        breakdown: e.breakdown,
+        ...('chest' in a ? { chest: a.chest } : { breakdown: e.breakdown }),
         awarded: a.awarded,
       });
     } else rewards.push(e);
@@ -681,7 +746,8 @@ export async function entryQuote(
   if (await sql.begin((tx) => hasBlockingLock(tx, userId, now)))
     throw new ApiError('CONFLICT', 'leave the room/queue before starting a solo run', { reason: 'ACTIVITY_LOCKED' });
   if (req.mode === 'TOPIC') {
-    if (!req.topicId || !req.difficulty) throw new ApiError('VALIDATION_FAILED', 'topicId and difficulty are required');
+    if (!req.topicId || req.topicId === cfg.rewards.classicV2?.topicId || !req.difficulty)
+      throw new ApiError('VALIDATION_FAILED', 'topicId and difficulty are required');
     const [t] = await sql<{ answer_modes: string[]; visible_to: Date | null; visible_from: Date | null }[]>`
       SELECT answer_modes, visible_from, visible_to FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ${req.topicId}`;
     if (!t) throw new ApiError('NOT_FOUND', 'topic not found');
@@ -723,17 +789,23 @@ export async function entryQuote(
     rules: {
       checkpoint:
         req.mode === 'CLASSIC'
-          ? {
-              everyLevels: cfg.classic.checkpoint.everyLevels,
-              base: cfg.classic.checkpoint.base,
-              bonuses: [
-                cfg.classic.checkpoint.noDamageBonus,
-                cfg.classic.checkpoint.comboBonus,
-                cfg.classic.checkpoint.fastBonus,
-              ],
-              dailyChests: cfg.rewards.dailyChests,
-              dailyCoins: cfg.rewards.dailyChestCoins,
-            }
+          ? cfg.rewards.classicV2
+            ? {
+                everyLevels: cfg.classic.checkpoint.everyLevels,
+                tiers: cfg.rewards.classicV2.tiers,
+                dailyPercent: cfg.rewards.classicV2.dailyPercent,
+              }
+            : {
+                everyLevels: cfg.classic.checkpoint.everyLevels,
+                base: cfg.classic.checkpoint.base,
+                bonuses: [
+                  cfg.classic.checkpoint.noDamageBonus,
+                  cfg.classic.checkpoint.comboBonus,
+                  cfg.classic.checkpoint.fastBonus,
+                ],
+                dailyChests: cfg.rewards.dailyChests,
+                dailyCoins: cfg.rewards.dailyChestCoins,
+              }
           : null,
       sameRewardsForAllEntrySources: true,
     },

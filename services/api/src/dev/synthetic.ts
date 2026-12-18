@@ -120,7 +120,7 @@ export function syntheticManifest(o: SyntheticOptions) {
     }
     topics.push({
       topicId: seededUuid(rng),
-      slug: `synthetic-${t + 1}`,
+      slug: t === 0 && o.config?.rewards?.classicV2 ? 'classic-general' : `synthetic-${t + 1}`,
       name: `測試主題 ${t + 1}`,
       description: 'synthetic',
       category: CATS[t % CATS.length]!,

@@ -283,9 +283,9 @@ async function finishClaim(tx: TxSql, sessionId: string, reward: Record<string, 
 
 /** Coins this player earned from one finished run or match (the base for 結算柯基幣 ×2). */
 async function resultCoins(tx: TxSql, userId: string, kind: 'run' | 'match', id: string): Promise<number> {
-  const types = kind === 'run' ? ['CHECKPOINT'] : ['MATCH_REWARD'];
+  const types = kind === 'run' ? ['CHECKPOINT', 'TOPIC_REPEAT', 'CLASSIC_LEVEL'] : ['MATCH_REWARD'];
   const [r] = await tx<{ total: string | null }[]>`
-    SELECT sum(delta)::text AS total FROM economy.ledger
+    SELECT sum(CASE WHEN source_type='CHECKPOINT' THEN least(delta,coalesce((SELECT raw FROM economy.chest_awards WHERE run_id::text=source_id AND checkpoint_index::text=component_id),delta)) ELSE delta END)::text AS total FROM economy.ledger
     WHERE user_id = ${userId} AND currency = 'coins' AND delta > 0 AND source_type = ANY(${types}) AND source_id = ${id}`;
   return Number(r?.total ?? 0);
 }

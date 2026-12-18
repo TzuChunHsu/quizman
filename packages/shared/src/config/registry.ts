@@ -144,7 +144,11 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     effect: 'NEW_RULESET',
     approvers: ['Finance'],
     highRisk: true,
-    consumers: ['services/api/src/services/rewards.ts'],
+    consumers: [
+      'services/api/src/services/rewards.ts',
+      'services/api/src/services/plans.ts',
+      'services/api/src/services/solo.ts',
+    ],
     tests: ['services/api/test/solo.db.test.ts', 'services/api/test/matches.db.test.ts'],
   },
   {

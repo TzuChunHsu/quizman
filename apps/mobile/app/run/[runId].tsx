@@ -51,6 +51,10 @@ interface AnswerResult {
 }
 
 interface Settlement {
+  classicCoins?: number;
+  duplicateCoins?: number;
+  repeatCoins?: number;
+  secondCoins?: number;
   firstClearCoins?: number;
   firstThreeStarCoins?: number;
   xp?: number;
@@ -295,7 +299,7 @@ function RunScreen({ runId }: { runId: string }) {
         setSettlement(r.settlement);
       }
       const cp = r.events
-        .filter((e) => e.type === 'CHECKPOINT')
+        .filter((e) => e.type === 'CHECKPOINT' || e.type === 'LEVEL_CLEARED')
         .reduce((n, e) => n + (typeof e.awarded === 'number' ? e.awarded : 0), 0);
       if (cp) {
         cue('coin');
@@ -413,10 +417,13 @@ function RunScreen({ runId }: { runId: string }) {
       </Screen>
     );
 
+  const totalClassic = settlement?.classicCoins ?? checkpointCoins;
   const earnedCoins =
+    (settlement?.secondCoins ?? 0) +
+    (settlement?.repeatCoins ?? 0) +
     (settlement?.firstClearCoins ?? 0) +
     (settlement?.firstThreeStarCoins ?? 0) +
-    (run.mode === 'CLASSIC' ? checkpointCoins : 0);
+    (run.mode === 'CLASSIC' ? totalClassic + (settlement?.duplicateCoins ?? 0) : 0);
   const total = run.classic ? run.classic.questionsPerLevel : (run.topic?.questionCount ?? 10);
   const current = run.classic ? run.classic.indexInLevel : (run.topic?.answered ?? 0);
   const checkpoint = run.classic?.checkpointEveryLevels ?? 0;
@@ -432,8 +439,14 @@ function RunScreen({ runId }: { runId: string }) {
   const canAdvance = run.state === 'NEXT_READY' || run.state === 'REVEAL';
 
   const rewards: ResultReward[] = [];
-  if (checkpointCoins > 0 && run.mode === 'CLASSIC')
-    rewards.push({ label: '關卡里程碑', value: `+${checkpointCoins} ${names.coins}`, resource: 'coins' });
+  if (settlement?.duplicateCoins)
+    rewards.push({ label: '重複外觀補償', value: `+${settlement.duplicateCoins} ${names.coins}`, resource: 'coins' });
+  if (totalClassic > 0 && run.mode === 'CLASSIC')
+    rewards.push({ label: '關卡里程碑', value: `+${totalClassic} ${names.coins}`, resource: 'coins' });
+  if (settlement?.repeatCoins)
+    rewards.push({ label: '挑戰獎勵', value: `+${settlement.repeatCoins} ${names.coins}`, resource: 'coins' });
+  if (settlement?.secondCoins)
+    rewards.push({ label: '首次二星', value: `+${settlement.secondCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.firstClearCoins)
     rewards.push({ label: '首次通關', value: `+${settlement.firstClearCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.firstThreeStarCoins)
@@ -684,7 +697,7 @@ function RunScreen({ runId }: { runId: string }) {
               </Text>
             ) : null}
             {msg && <Banner kind={msg.kind} text={msg.text} />}
-            {run.mode === 'CLASSIC' && checkpointCoins > 0 && liveops.data?.ads ? (
+            {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
               <AdRewardButton
                 liveops={liveops.data}
                 which="resultCoinsDouble"

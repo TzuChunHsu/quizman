@@ -1,3 +1,4 @@
+import { ClassicV2 } from './classic-v2';
 /**
  * Game configuration contract (plan §07.2, §07.3, §07.4, §19.7).
  * - Every operational value has a typed field, a default seed and HARD bounds enforced server-side.
@@ -280,6 +281,7 @@ const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), cr
 
 export const RewardsSchema = z
   .strictObject({
+    classicV2: ClassicV2.optional(),
     dailyChests: int(1, 20),
     dailyChestCoins: int(0, 10_000),
     rankedWin: int(0, 1000),

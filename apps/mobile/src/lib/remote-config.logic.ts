@@ -243,6 +243,12 @@ export function eventText(c: DisplayConfig, e: { type: string; [k: string]: unkn
     case 'CHECKPOINT': {
       const b = (e.breakdown ?? {}) as Partial<Record<'base' | 'noDamage' | 'combo' | 'fast' | 'raw', number>>;
       const awarded = typeof e.awarded === 'number' ? e.awarded : 0;
+      const chest = e.chest as { tier: { name: string }; drop?: { name?: string; coins: number } } | undefined;
+      if (chest)
+        return (
+          `${chest.tier.name}寶箱 ＋${awarded} ${coins}` +
+          (chest.drop?.name ? '・獲得 ' + chest.drop.name : chest.drop?.coins ? '・重複補償 ＋' + chest.drop.coins : '')
+        );
       const parts = [
         `基本 ${b.base ?? 0}`,
         b.noDamage ? `無失誤 +${b.noDamage}` : null,
@@ -253,7 +259,7 @@ export function eventText(c: DisplayConfig, e: { type: string; [k: string]: unkn
       return `里程碑達成！${parts.join('、')} → ${amount(c, 'coins', awarded)} ${coins}${capped}`;
     }
     case 'LEVEL_CLEARED':
-      return '過關！';
+      return e.awarded ? `過關！＋${e.awarded} ${coins}` : '過關！';
     case 'LIFE_LOST':
     case 'REVIVE_OFFER':
     case 'FINISHED':

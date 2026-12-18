@@ -74,3 +74,16 @@ describe('browser CSV import check (KI-QB-01)', () => {
     expect(r.problems.some((p) => p.message.includes(`at most ${MAX_IMPORT_ROWS}`))).toBe(true);
   });
 });
+it('round trips the audience metadata without granting publication rights', () => {
+  const fields = {
+    audience: 'general' as const,
+    familiarity_score: 87,
+    editorial_quality_score: 90,
+    knowledge_depth: 2,
+    niche_tags: ['fan'],
+  };
+  const result = checkDraftCsv(authoringToCsv([q('c', fields)]).csv, now);
+  expect(result.questions?.[0]).toMatchObject(fields);
+  expect(result.questions?.[0]).not.toHaveProperty('classic_eligible');
+  expect(checkDraftCsv(authoringToCsv([q('bad', { ...fields, knowledge_depth: 6 })]).csv, now).ok).toBe(false);
+});

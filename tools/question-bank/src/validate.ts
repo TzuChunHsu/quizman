@@ -39,6 +39,11 @@ export const AuthoringQuestionZ = z.strictObject({
       profile: z.string().default('default-v1'),
     })
     .optional(),
+  audience: z.enum(['general', 'fan', 'expert']).optional(),
+  familiarity_score: z.int().min(0).max(100).optional(),
+  knowledge_depth: z.int().min(1).max(5).optional(),
+  editorial_quality_score: z.int().min(0).max(100).optional(),
+  niche_tags: z.array(z.string().min(1).max(64)).max(20).optional(),
   rankedEligible: z.boolean().default(false),
   /** v1.5 §02: TEXT | IMAGE | IMAGE_TEXT prompt formats. IMAGE formats need an approved, licensed image. */
   promptType: z.enum(['TEXT', 'IMAGE', 'IMAGE_TEXT']).default('TEXT'),

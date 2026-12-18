@@ -42,6 +42,11 @@ export const CSV_COLUMNS = [
   'text_negatives',
   'text_profile',
   'ranked_eligible',
+  'audience',
+  'familiarity_score',
+  'knowledge_depth',
+  'editorial_quality_score',
+  'niche_tags',
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 const REQUIRED: CsvColumn[] = [
@@ -147,6 +152,13 @@ export function csvToAuthoring(input: string): CsvConversion {
       reviewer: opt(c.reviewer) ?? null,
       origin: opt(c.origin) ?? 'HUMAN',
       locale: opt(c.locale) ?? 'zh-TW',
+      ...(opt(c.audience) ? { audience: opt(c.audience) } : {}),
+      ...(opt(c.niche_tags) ? { niche_tags: list(c.niche_tags) } : {}),
+      ...Object.fromEntries(
+        ['familiarity_score', 'knowledge_depth', 'editorial_quality_score'].flatMap((k) =>
+          opt(c[k as CsvColumn]) ? [[k, Number(c[k as CsvColumn])]] : [],
+        ),
+      ),
       rankedEligible: bool(c.ranked_eligible),
     };
     if (opt(c.media_file))
@@ -215,6 +227,11 @@ export interface ExportableQuestion {
   origin?: string;
   locale?: string;
   rankedEligible?: boolean;
+  audience?: string;
+  familiarity_score?: number;
+  knowledge_depth?: number;
+  editorial_quality_score?: number;
+  niche_tags?: string[];
   media?: { file: string; alt: string; license: string; holder: string; sourceUrl?: string };
   mc?: { options: string[]; correctIndex: number };
   text?: { canonical: string; aliases?: string[]; negatives?: string[]; profile?: string };
@@ -270,6 +287,11 @@ export function authoringToCsv(questions: ExportableQuestion[], opts: { bom?: bo
       text_aliases: joined('text.aliases', q.text?.aliases),
       text_negatives: joined('text.negatives', q.text?.negatives),
       text_profile: q.text ? (q.text.profile ?? 'default-v1') : '',
+      audience: q.audience ?? '',
+      familiarity_score: String(q.familiarity_score ?? ''),
+      knowledge_depth: String(q.knowledge_depth ?? ''),
+      editorial_quality_score: String(q.editorial_quality_score ?? ''),
+      niche_tags: joined('niche_tags', q.niche_tags),
       ranked_eligible: q.rankedEligible ? 'true' : 'false',
     };
     lines.push(CSV_COLUMNS.map((c) => quoteCell(cell[c])).join(','));

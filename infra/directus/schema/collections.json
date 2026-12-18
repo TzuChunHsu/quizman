@@ -425,6 +425,48 @@
         "schema": {}
       },
       {
+        "field": "classic_eligible",
+        "type": "boolean",
+        "meta": { "required": false, "note": "允許進入經典模式" },
+        "schema": {}
+      },
+      {
+        "field": "classic_review_status",
+        "type": "string",
+        "meta": { "required": false, "note": "通過大眾題審核才填 approved" },
+        "schema": {}
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": { "required": false, "note": "一般大眾填 general" },
+        "schema": {}
+      },
+      {
+        "field": "familiarity_score",
+        "type": "integer",
+        "meta": { "required": false, "note": "大眾熟悉度 0–100，最低 70" },
+        "schema": {}
+      },
+      {
+        "field": "knowledge_depth",
+        "type": "integer",
+        "meta": { "required": false, "note": "知識深度 1–5，最高 3" },
+        "schema": {}
+      },
+      {
+        "field": "editorial_quality_score",
+        "type": "integer",
+        "meta": { "required": false, "note": "編輯品質 0–100，最低 85" },
+        "schema": {}
+      },
+      {
+        "field": "niche_tags",
+        "type": "json",
+        "meta": { "required": false, "note": "冷門、角色個性、粉絲考據等標記，非空即排除" },
+        "schema": {}
+      },
+      {
         "field": "topics",
         "type": "json",
         "meta": {

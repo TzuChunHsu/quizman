@@ -92,6 +92,7 @@ export function bundleGems(parts: readonly SeedPrice[]): number {
 }
 
 export type TitleChannel =
+  | 'LEVEL'
   | 'SHOP'
   | 'ACHIEVEMENT'
   | 'MISSION'
@@ -114,6 +115,13 @@ export interface SeedTitle {
  * events, codes, mail, the starter pack and referrals. Each has a rarity and a badge icon (asset id = its id).
  */
 export const TITLE_CATALOG: readonly SeedTitle[] = [
+  {
+    id: 'title-chest-hunter',
+    name: '寶藏獵人',
+    rarity: 'epic',
+    acquisition: ['LEVEL'],
+    description: '經典闖關寶箱限定稱號',
+  },
   // the shop (13, the free default included)
   {
     id: 'title-quiz-you',
