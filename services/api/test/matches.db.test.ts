@@ -428,6 +428,9 @@ describe('ranked', () => {
         releaseId: 'r-mp-2',
         seq: 2,
         config: { pool: { minPerTierFloor: 10, minPerTierFactor: 3 }, ranked: { minUniquePerMode: 100 } },
+        // typed ranked is 極限攻防, which draws image questions only (config.quizDuel.imageOnly)
+        imagePrompts: true,
+        duelTopics: true,
       },
       'r-mp-1',
     );

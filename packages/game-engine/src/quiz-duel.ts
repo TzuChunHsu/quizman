@@ -13,6 +13,8 @@
  *   delay of the hand-over never cost anyone time. A disconnect does not pause the clock.
  * - Each player has an own question stream. Streams are built from the plan in pairs of questions with the same
  *   difficulty and a similar answer length, so neither player keeps getting the long answers.
+ * - Ranked topic pick (ADR 0037): every leg has its own pair of streams from that leg's topic (`legStreams`). A leg
+ *   whose streams run out ends on the clocks and the next leg starts on its own topic.
  */
 import { shuffled, type Rng } from './rng';
 
@@ -55,8 +57,12 @@ export interface DuelState {
   coin?: 'HEADS' | 'TAILS';
   rules: DuelRules;
   players: [string, string];
-  /** plan question indices per player, in the order they are shown */
+  /** plan question indices per player, in the order they are shown (the running leg's in a topic-pick match) */
   streams: Record<string, number[]>;
+  /** topic-pick match: the streams of every leg; leg n starts on legStreams[n] */
+  legStreams?: Record<string, number[]>[];
+  /** highest plan index shown to either player so far (-1 before the first) */
+  maxShown: number;
   /** next unused position in each stream */
   cursor: Record<string, number>;
   /** plan index currently shown to each player (null before their first turn) */
@@ -162,12 +168,26 @@ export function buildDuelStreams(pool: DuelPoolQuestion[], players: [string, str
 
 /** Plan positions shown so far, as one count for settlement: everything up to the furthest question shown. */
 export function duelExposure(s: DuelState): number {
-  let max = -1;
-  for (const u of s.players) {
-    const shown = s.streams[u]!.slice(0, s.cursor[u]);
-    for (const q of shown) if (q > max) max = q;
-  }
-  return max + 1;
+  return s.maxShown + 1;
+}
+
+/**
+ * Topic-pick match: one pair of streams per leg, each built from the plan questions of that leg only.
+ * `legOf(q)` is the leg a plan question belongs to.
+ */
+export function buildDuelLegStreams(
+  pool: (DuelPoolQuestion & { leg: number })[],
+  players: [string, string],
+  legs: number,
+  rng: Rng,
+): Record<string, number[]>[] {
+  return Array.from({ length: legs }, (_, leg) =>
+    buildDuelStreams(
+      pool.filter((q) => q.leg === leg),
+      players,
+      rng,
+    ),
+  );
 }
 
 /** Questions shown to either player. */
@@ -183,20 +203,34 @@ export function createDuelState(p: {
   rules: DuelRules;
   coin?: 'HEADS' | 'TAILS';
   players: [string, string];
-  streams: Record<string, number[]>;
+  streams?: Record<string, number[]>;
+  /** topic-pick match: one pair of streams per leg (replaces `streams`) */
+  legStreams?: Record<string, number[]>[];
   now: number;
 }): DuelStep {
   const err = validateDuelRules(p.rules);
   if (err) throw new DuelError('INVALID_STATE', err);
   if (p.players[0] === p.players[1]) throw new DuelError('INVALID_STATE', 'two different players are needed');
+  if (p.legStreams && p.legStreams.length !== p.rules.legs)
+    throw new DuelError('INVALID_STATE', 'one pair of streams is needed for every leg');
+  const first = p.legStreams?.[0] ?? p.streams ?? {};
   const s: DuelState = {
     rules: { ...p.rules },
     ...(p.coin ? { coin: p.coin } : {}),
     players: [...p.players],
     streams: {
-      [p.players[0]]: [...(p.streams[p.players[0]] ?? [])],
-      [p.players[1]]: [...(p.streams[p.players[1]] ?? [])],
+      [p.players[0]]: [...(first[p.players[0]] ?? [])],
+      [p.players[1]]: [...(first[p.players[1]] ?? [])],
     },
+    ...(p.legStreams
+      ? {
+          legStreams: p.legStreams.map((l) => ({
+            [p.players[0]]: [...(l[p.players[0]] ?? [])],
+            [p.players[1]]: [...(l[p.players[1]] ?? [])],
+          })),
+        }
+      : {}),
+    maxShown: -1,
     cursor: { [p.players[0]]: 0, [p.players[1]]: 0 },
     current: { [p.players[0]]: null, [p.players[1]]: null },
     wrongOnCurrent: 0,
@@ -235,6 +269,7 @@ function assignNext(s: DuelState, userId: string): boolean {
   s.current[userId] = q;
   s.wrongOnCurrent = 0;
   s.stats[userId]!.shown++;
+  if (q > s.maxShown) s.maxShown = q;
   return true;
 }
 
@@ -284,7 +319,8 @@ function endLeg(
   s.legWinners.push(winner);
   if (winner) s.stats[winner]!.legsWon++;
   events.push({ type: 'LEG_END', leg: s.leg, winner, loser: winner ? other(s, winner) : null, reason });
-  if (reason === 'POOL') return finish(s, matchWinner(s), 'OUT_OF_QUESTIONS', events);
+  // one plan for the whole match: a used-up plan ends it. A topic-pick leg has its own streams, so the next leg goes on.
+  if (reason === 'POOL' && !s.legStreams) return finish(s, matchWinner(s), 'OUT_OF_QUESTIONS', events);
   if (s.leg + 1 >= s.rules.legs || (s.rules.legs === 3 && winner && s.stats[winner]!.legsWon === 2))
     return finish(s, matchWinner(s), 'LEGS', events);
   s.leg++;
@@ -295,6 +331,11 @@ function endLeg(
     s.clocks[u] = deciding ? (s.rules.deciderMs ?? s.rules.initialMs) : s.rules.initialMs;
     // an unanswered question stays unanswered; every leg starts on a fresh question
     s.current[u] = null;
+    const legStream = s.legStreams?.[s.leg]?.[u];
+    if (legStream) {
+      s.streams[u] = [...legStream];
+      s.cursor[u] = 0;
+    }
   }
   s.wrongOnCurrent = 0;
   s.phaseEndsAt = now + Math.max(s.rules.legBreakMs, deciding ? (s.rules.coinFlipMs ?? 0) : 0);

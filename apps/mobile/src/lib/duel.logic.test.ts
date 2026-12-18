@@ -2,10 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   canSendDuelAnswer,
   clockText,
+  DUEL_MIN_IMAGE,
   duelEventLine,
+  duelImageHeight,
   duelResultText,
+  keyboardOverlap,
+  legTopicText,
+  parseDuelLegs,
+  parseDuelTopics,
   parseDuelUpdate,
   runningDeadline,
+  spokenAnswer,
 } from './duel.logic';
 
 const A = 'user-a';
@@ -101,5 +108,57 @@ it('restores the server coin and animation window after reconnect', () => {
     coin: 'TAILS',
     coinFlipMs: 2500,
     rules: { legBreakMs: 2500 },
+  });
+});
+
+describe('ranked topic pick and image-first layout (ADR 0037)', () => {
+  it('parses the topic pick and counts down from the time the server sent', () => {
+    const p = parseDuelTopics(
+      {
+        options: [{ topicId: 't1', slug: 'fruit', name: '水果' }, { bad: 1 }],
+        msLeft: 15_000,
+        myPick: 't1',
+        picked: { a: true, b: false },
+        done: false,
+      },
+      1_000,
+    )!;
+    expect(p.options).toEqual([{ topicId: 't1', name: '水果' }]);
+    expect(p.closesAt).toBe(16_000);
+    expect(p.myPick).toBe('t1');
+    expect(p.picked).toEqual({ a: true, b: false });
+    expect(parseDuelTopics({ options: [] }, 0)).toBeNull();
+  });
+
+  it('names whose topic a leg plays', () => {
+    const legs = parseDuelLegs([
+      { topicId: 't1', name: '水果', ownerUserId: 'me' },
+      { topicId: 't2', name: '國旗', ownerUserId: 'op' },
+      { topicId: 't3', name: '地標', ownerUserId: null },
+    ]);
+    const name = () => '小明';
+    expect(legTopicText(legs, 0, 'me', name)).toBe('水果（你選的）');
+    expect(legTopicText(legs, 1, 'me', name)).toBe('國旗（小明選的）');
+    expect(legTopicText(legs, 2, 'me', name)).toBe('地標（隨機抽出）');
+    expect(legTopicText([], 0, 'me', name)).toBeNull();
+  });
+
+  it('gives the picture what is left above the keyboard, never less than the minimum', () => {
+    const base = { stageHeight: 760, boardHeight: 120, promptHeight: 24, answerHeight: 110, gaps: 36 };
+    expect(duelImageHeight({ ...base, keyboardOverlap: 0 })).toBe(470);
+    expect(duelImageHeight({ ...base, keyboardOverlap: 300 })).toBe(170);
+    expect(duelImageHeight({ ...base, keyboardOverlap: 600 })).toBe(DUEL_MIN_IMAGE);
+  });
+
+  it('measures how much of the stage the keyboard covers', () => {
+    expect(keyboardOverlap(100, 700, null)).toBe(0);
+    expect(keyboardOverlap(100, 700, 500)).toBe(300);
+    expect(keyboardOverlap(100, 700, 900)).toBe(0); // the window already shrank above the keyboard
+  });
+
+  it('turns a spoken transcript into a typed answer', () => {
+    expect(spokenAnswer('蘋果。')).toBe('蘋果');
+    expect(spokenAnswer('台 北 101')).toBe('台北 101');
+    expect(spokenAnswer(' Eiffel Tower! ')).toBe('Eiffel Tower');
   });
 });

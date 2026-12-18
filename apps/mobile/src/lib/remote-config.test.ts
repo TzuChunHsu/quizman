@@ -228,4 +228,15 @@ describe('極限攻防 display (flags.quizDuel)', () => {
     expect(rankedModeLabels({ MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' }, q).TEXT_ENTRY).toBe('極限攻防');
     expect(quizDuelRuleLines(q)[0]).toContain('90 秒');
   });
+  it('explains image questions and the ranked topic pick', () => {
+    const q = mergeQuizDuel({
+      flags: { quizDuel: true },
+      quizDuel: { imageOnly: true, rankedTopicPick: true, topicPickSeconds: 20, legs: 3 },
+    });
+    const ranked = quizDuelRuleLines(q, true);
+    expect(ranked[0]).toContain('看圖作答');
+    expect(ranked[1]).toContain('第三局隨機抽主題');
+    // friend rooms keep the host's topics: no pick line there
+    expect(quizDuelRuleLines(q).some((l) => l.includes('選一個主題'))).toBe(false);
+  });
 });

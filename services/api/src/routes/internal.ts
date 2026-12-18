@@ -1,3 +1,4 @@
+import { duelTopicOptions } from '../services/duel-topics';
 import { countSurvivalGames, storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
 /**
  * Service-to-service routes (plan §06, §09 internal). Every call carries an HMAC signature over
@@ -531,8 +532,17 @@ export function internalRoutes() {
   // and writes nothing: the CMS hook creates the draft rows, and a reviewer approves them there.
   r.post('/question-drafts/check', async (c) => {
     const d = c.get('deps');
-    const input = await body(c, z.strictObject({ csv: z.string().max(2_000_000) }));
-    return ok(c, checkDraftCsv(input.csv, d.now()));
+    const input = await body(
+      c,
+      z.strictObject({
+        csv: z.string().max(2_000_000),
+        // image questions: the uploaded pictures by file name, with the sha256 of their bytes
+        images: z
+          .record(z.string().regex(/^[\w./-]+\.(webp|png|jpe?g)$/i), z.string().regex(/^[a-f0-9]{64}$/))
+          .optional(),
+      }),
+    );
+    return ok(c, checkDraftCsv(input.csv, d.now(), input.images));
   });
 
   // ------------------------------------------------------------ official mailbox drafts (CMS)
@@ -676,11 +686,20 @@ export function internalRoutes() {
         releaseId: z.string().max(64).optional(),
         timeLimitMs: z.number().int().min(5_000).max(60_000).optional(),
         mode: z.literal('QUIZ_DUEL').optional(),
+        // ranked 極限攻防 topic pick: the two players' picks (null = none; the server draws one)
+        topicPicks: z.record(uuid, uuid.nullable()).optional(),
       }),
     );
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     return ok(c, await createMatchPlan(d.sql, { rng: d.rng, now, media: d.media }, active, req), 201);
+  });
+
+  // ranked 極限攻防: the topics a player may pick (release topics tagged `duel` with typed answers)
+  r.post('/duel-topics', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ releaseId: z.string().min(1).max(64) }));
+    return ok(c, { topics: await duelTopicOptions(d.sql, req.releaseId, d.now()) });
   });
 
   // Category Survival: the bank a starting room plays with (server only; see services/category-banks.ts)

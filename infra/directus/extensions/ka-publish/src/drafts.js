@@ -9,18 +9,52 @@ export const OPTION_KEYS = ['a', 'b', 'c', 'd'];
 /** Same fact family → same uuid on every import, so families group across sheets. */
 export const factFamilyUuid = (name) => derivedUuid('fact-family', name);
 
+export const isImagePrompt = (q) => q.promptType === 'IMAGE' || q.promptType === 'IMAGE_TEXT';
+
+/** The answer a question is about: the typed canonical answer, else the correct option. */
+const answerOf = (q) => q.text?.canonical ?? q.mc?.options?.[q.mc.correctIndex] ?? '';
+const normAnswer = (s) =>
+  String(s ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/g, '');
+
+/**
+ * Image questions are told apart by their picture (most of them say only 「這是什麼？」): the same picture with the
+ * same answer in the same topics is the same question.
+ */
+export const imageQuestionKey = (sha256, answer, topicSlugs) =>
+  `${sha256}|${normAnswer(answer)}|${[...topicSlugs].sort().join(',')}`;
+
+/** A ka_media rights_ref from the sheet's licence columns. */
+export const rightsRef = (m) => [m.license, m.holder, m.sourceUrl].filter(Boolean).join(' · ').slice(0, 255);
+
 /**
  * questions: the API's checked drafts. topicIdBySlug: Map of ka_topics slug → id. existingPrompts: Set of prompt
- * texts already in ka_prompts. Returns { problems, plan }; plan is empty when there is any problem, so an import is
- * created whole or not at all.
+ * texts already in ka_prompts. existingImages: Set of imageQuestionKey values of the image questions already in the
+ * CMS. fileIdByName: Map of uploaded picture file name → directus_files id. Returns { problems, plan }; plan is empty
+ * when there is any problem, so an import is created whole or not at all.
  */
-export function planDraftImport(questions, topicIdBySlug, existingPrompts) {
+export function planDraftImport(
+  questions,
+  topicIdBySlug,
+  existingPrompts,
+  existingImages = new Set(),
+  fileIdByName = new Map(),
+) {
   const problems = [];
   const seen = new Set();
   for (const q of questions) {
     for (const slug of q.topics ?? [])
       if (!topicIdBySlug.has(slug))
         problems.push(`${q.key}：找不到主題 ${slug}（請先建立 ka_topics 或改用現有的 slug）`);
+    if (isImagePrompt(q)) {
+      if (!fileIdByName.has(q.media?.file)) problems.push(`${q.key}：資料夾裡找不到圖片 ${q.media?.file}`);
+      const key = imageQuestionKey(q.media?.sha256, answerOf(q), q.topics ?? []);
+      if (existingImages.has(key))
+        problems.push(`${q.key}：CMS 已有同一張圖、同一個答案、同一主題的看圖題，未重複匯入`);
+      continue;
+    }
     const text = q.prompt.trim();
     if (existingPrompts.has(text)) problems.push(`${q.key}：CMS 已有一模一樣的題幹，未重複匯入`);
     if (seen.has(text)) problems.push(`${q.key}：同一張表裡有一模一樣的題幹`);
@@ -48,7 +82,19 @@ export function planDraftImport(questions, topicIdBySlug, existingPrompts) {
       topics: (q.topics ?? []).map((s) => topicIdBySlug.get(s)),
       status: 'draft',
     },
-    prompt: { type: 'TEXT', text: q.prompt.trim() },
+    prompt: isImagePrompt(q) ? { type: q.promptType, text: q.prompt.trim() } : { type: 'TEXT', text: q.prompt.trim() },
+    ...(isImagePrompt(q)
+      ? {
+          media: {
+            source: fileIdByName.get(q.media.file),
+            kind: 'image',
+            alt: q.media.alt,
+            rights_ref: rightsRef(q.media),
+            source_sha256: q.media.sha256,
+            status: 'pending',
+          },
+        }
+      : {}),
     variants: [
       ...(q.mc
         ? [

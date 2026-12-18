@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createRoomState,
   duelAnswer,
+  duelTopicsLoaded,
+  pickDuelTopic,
   duelSkip,
   join,
   leave,
@@ -268,5 +270,93 @@ describe('極限攻防 in the room', () => {
     const loaded = planLoaded(cfg, st.state, plan(), 0, seededRng('fr')).state;
     expect(loaded.duel).toBeDefined();
     expect(loaded.phase).toBe('COUNTDOWN');
+  });
+});
+
+describe('ranked 極限攻防 topic pick (ADR 0037)', () => {
+  const T1 = '00000000-0000-4000-8000-0000000000d1';
+  const T2 = '00000000-0000-4000-8000-0000000000d2';
+  const T3 = '00000000-0000-4000-8000-0000000000d3';
+  const options = [T1, T2, T3].map((topicId, i) => ({ topicId, slug: `t${i}`, name: `主題 ${i}` }));
+
+  function waiting(): RoomState {
+    const s = createRoomState({
+      roomId: 'pick',
+      code: null,
+      kind: 'RANKED',
+      hostId: null,
+      settings: textSettings,
+      releaseId: 'r1',
+      configHash: 'h',
+      seasonId: 's1',
+      expected: [A, B],
+      matchId: MATCH,
+      now: 0,
+      cfg,
+    });
+    const r1 = join(cfg, s, { userId: A, nickname: 'A' }, 0);
+    expect(r1.effects.some((e) => e.kind === 'REQUEST_PLAN')).toBe(false);
+    const r2 = join(cfg, r1.state, { userId: B, nickname: 'B' }, 0);
+    // both are here: the room first loads the topics players may pick
+    expect(r2.effects).toContainEqual({ kind: 'REQUEST_PLAN', matchId: MATCH, userIds: [A, B], stage: 'TOPICS' });
+    return r2.state;
+  }
+
+  it('asks for the plan with both picks once both players picked, and hides the opponent’s pick', () => {
+    let r = duelTopicsLoaded(cfg, waiting(), options, 1_000);
+    expect(r.out.map((o) => o.to).sort()).toEqual([A, B]);
+    r = pickDuelTopic(cfg, r.state, A, T2, 2_000);
+    const toB = r.out.find((o) => o.to === B)!.payload as { myPick: string | null; picked: Record<string, boolean> };
+    expect(toB.myPick).toBeNull();
+    expect(toB.picked).toEqual({ [A]: true, [B]: false });
+    expect(r.effects).toEqual([]);
+    expect(() => pickDuelTopic(cfg, r.state, A, T1, 2_100)).toThrow(/already/);
+    expect(() => pickDuelTopic(cfg, r.state, B, 'nope', 2_100)).toThrow(/unknown/);
+    r = pickDuelTopic(cfg, r.state, B, T3, 2_500);
+    expect(r.effects).toContainEqual({
+      kind: 'REQUEST_PLAN',
+      matchId: MATCH,
+      userIds: [A, B],
+      topicPicks: { [A]: T2, [B]: T3 },
+    });
+  });
+
+  it('closes the pick at the deadline and leaves a missing pick to the server', () => {
+    let s = duelTopicsLoaded(cfg, waiting(), options, 1_000).state;
+    s = pickDuelTopic(cfg, s, A, T1, 2_000).state;
+    const deadline = 1_000 + cfg.quizDuel.topicPickSeconds * 1000;
+    expect(nextAlarm(cfg, s)).toBe(deadline);
+    const r = tick(cfg, s, deadline);
+    expect(r.effects).toContainEqual({
+      kind: 'REQUEST_PLAN',
+      matchId: MATCH,
+      userIds: [A, B],
+      topicPicks: { [A]: T1, [B]: null },
+    });
+    expect(() => pickDuelTopic(cfg, r.state, B, T2, deadline + 1)).toThrow(/no topic pick/);
+  });
+
+  it('fails the match as no contest when no topics are published', () => {
+    const r = duelTopicsLoaded(cfg, waiting(), [], 1_000);
+    expect(r.state.phase).toBe('ABORTED');
+    expect(r.state.endStatus).toBe('NO_CONTEST');
+  });
+
+  it('starts leg 1 with the player whose topic opens, on that topic’s questions', () => {
+    const s = duelTopicsLoaded(cfg, waiting(), options, 1_000).state;
+    const legPlan: MatchPlan = {
+      ...plan(30),
+      legs: [
+        { topicId: T2, name: '主題 1', ownerUserId: B },
+        { topicId: T1, name: '主題 0', ownerUserId: A },
+        { topicId: T3, name: '主題 2', ownerUserId: null },
+      ],
+    };
+    legPlan.questions = legPlan.questions.map((q) => ({ ...q, leg: Math.floor(q.index / 10) }));
+    const loaded = planLoaded(cfg, s, legPlan, 3_000, seededRng('legs')).state;
+    expect(loaded.duel!.players).toEqual([B, A]);
+    expect(loaded.duel!.legStreams).toHaveLength(cfg.quizDuel.legs);
+    expect([...loaded.duel!.streams[A]!, ...loaded.duel!.streams[B]!].every((i) => i < 10)).toBe(true);
+    expect(snapshotFor(loaded, A, 3_000)).toMatchObject({ duelLegs: legPlan.legs });
   });
 });

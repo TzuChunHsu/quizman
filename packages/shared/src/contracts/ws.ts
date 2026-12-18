@@ -59,6 +59,8 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
   // 極限攻防 (Quiz Duel): the player whose turn it is answers or skips; `rev` is the duel revision they saw
   env('DUEL_ANSWER', z.strictObject({ rev: z.number().int().min(0), answerText: z.string().max(256) })),
   env('DUEL_SKIP', z.strictObject({ rev: z.number().int().min(0) })),
+  // ranked 極限攻防: the topic of the player's own leg (ADR 0037)
+  env('DUEL_PICK_TOPIC', z.strictObject({ topicId: z.string().uuid() })),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
@@ -101,6 +103,8 @@ export type ServerMessageType =
   | 'CS_VOTE_COMPLETED'
   /** 極限攻防: public duel view (clocks, turn, legs), the events since the last update and the questions on screen */
   | 'DUEL_UPDATE'
+  /** ranked 極限攻防 topic pick: the options, the time left, the player's own pick and who has picked */
+  | 'DUEL_TOPICS'
   | 'RESYNC_REQUIRED';
 
 export interface ServerEnvelope<T = unknown> {

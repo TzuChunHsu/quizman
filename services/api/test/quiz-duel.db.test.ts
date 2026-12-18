@@ -9,10 +9,19 @@ import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Ha
 
 let h: Harness;
 let topicId: string;
+let topicIds: string[];
 beforeAll(async () => {
   h = await setup('quiz_duel');
-  const r = await publishSynthetic(h, { releaseId: 'r-duel-1', seq: 1 });
+  // 極限攻防 draws image prompts only (config.quizDuel.imageOnly): the typed prompts are image prompts here
+  const r = await publishSynthetic(h, {
+    releaseId: 'r-duel-1',
+    seq: 1,
+    topics: 3,
+    imagePrompts: true,
+    duelTopics: true,
+  });
   topicId = r.manifest.topics[0]!.topicId;
+  topicIds = r.manifest.topics.map((t) => t.topicId);
   await rolloverSeason(h.api, h.clock.now());
 });
 afterAll(async () => h?.close());
@@ -92,5 +101,81 @@ describe('極限攻防', () => {
     const ranks = await h.admin<{ rank: number }[]>`
       SELECT rank FROM game.match_players WHERE match_id = ${matchId}`;
     expect(ranks.map((r) => r.rank)).toEqual([1, 1]);
+  });
+
+  it('plans only image prompts', async () => {
+    const matchId = uid();
+    const plan = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      {
+        matchId,
+        kind: 'ROOM',
+        answerMode: 'TEXT_ENTRY',
+        userIds: [uid(), uid()],
+        topicIds: [topicId],
+        mode: 'QUIZ_DUEL',
+      },
+      SECRETS.serviceSigning,
+    );
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    for (const q of plan.body.data.questions) expect(q.public.promptType).toBe('IMAGE_TEXT');
+    // the multiple-choice prompts of the same release stay text, and none of them was drawn
+    const [row] = await h.admin<{ text: number }[]>`
+      SELECT count(*)::int AS text FROM content.release_variants
+      WHERE release_id = 'r-duel-1' AND answer_mode = 'MULTIPLE_CHOICE' AND prompt_type = 'TEXT'`;
+    expect(row!.text).toBeGreaterThan(0);
+  });
+
+  it('ranked topic pick: one leg per picked topic, a drawn deciding topic and no repeated question', async () => {
+    const [a, b] = [uid(), uid()];
+    const listed = await signedCall(
+      h,
+      'POST',
+      '/internal/duel-topics',
+      { releaseId: 'r-duel-1' },
+      SECRETS.serviceSigning,
+    );
+    expect(listed.status, JSON.stringify(listed.body.error)).toBe(200);
+    expect(listed.body.data.topics.map((t: { topicId: string }) => t.topicId).sort()).toEqual([...topicIds].sort());
+    const matchId = uid();
+    const plan = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      {
+        matchId,
+        kind: 'RANKED',
+        answerMode: 'TEXT_ENTRY',
+        userIds: [a, b],
+        mode: 'QUIZ_DUEL',
+        topicPicks: { [a]: topicIds[1], [b]: null },
+      },
+      SECRETS.serviceSigning,
+    );
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    const { legs, questions } = plan.body.data as {
+      legs: { topicId: string; ownerUserId: string | null }[];
+      questions: { leg: number; public: { questionId: string } }[];
+    };
+    expect(legs).toHaveLength(3);
+    expect(legs.find((l) => l.ownerUserId === a)!.topicId).toBe(topicIds[1]);
+    // b picked nothing: the server drew a different topic; the deciding leg is the third one
+    expect(new Set(legs.map((l) => l.topicId)).size).toBe(3);
+    expect(legs[2]!.ownerUserId).toBeNull();
+    expect(new Set(questions.map((q) => q.leg))).toEqual(new Set([0, 1, 2]));
+    const ids = questions.map((q) => q.public.questionId);
+    expect(new Set(ids).size).toBe(ids.length);
+    // the stored plan rebuilds the same legs
+    const again = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      { matchId, kind: 'RANKED', answerMode: 'TEXT_ENTRY', userIds: [a, b], mode: 'QUIZ_DUEL' },
+      SECRETS.serviceSigning,
+    );
+    expect(again.body.data.legs).toEqual(legs);
+    expect(again.body.data.questions.map((q: { leg: number }) => q.leg)).toEqual(questions.map((q) => q.leg));
   });
 });

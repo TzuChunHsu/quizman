@@ -265,3 +265,48 @@ it('ends a sweep without a third leg', () => {
   s = tickDuel(s, s.turnStartedAt + 40000).state;
   expect(s).toMatchObject({ phase: 'SETTLED', winner: B, legWinners: [B, B] });
 });
+
+describe('quiz duel topic legs (ADR 0037)', () => {
+  const legStreams = (legs: number, n = 4) =>
+    Array.from({ length: legs }, (_, leg) => ({
+      [A]: Array.from({ length: n }, (_, i) => leg * 100 + i * 2),
+      [B]: Array.from({ length: n }, (_, i) => leg * 100 + i * 2 + 1),
+    }));
+
+  it('plays every leg on its own streams and keeps the exposure across legs', () => {
+    const r: DuelRules = { ...rules, initialMs: 10_000, legs: 3, deciderMs: 10_000 };
+    let s = createDuelState({ rules: r, players: [A, B], legStreams: legStreams(3), now: 0, coin: 'HEADS' }).state;
+    s = tickDuel(s, r.handoffMs).state;
+    expect(s.current[A]).toBe(0);
+    // A's clock runs out: B wins leg 1
+    s = tickDuel(s, s.turnStartedAt + 10_000).state;
+    expect(s.phase).toBe('LEG_BREAK');
+    expect(s.streams[A]).toEqual(legStreams(3)[1]![A]);
+    s = tickDuel(s, s.phaseEndsAt).state;
+    expect(s.active).toBe(B);
+    expect(s.current[B]).toBe(101);
+    expect(duelExposure(s)).toBe(102);
+    // B runs out: one leg each, the deciding leg starts on the third topic
+    s = tickDuel(s, s.turnStartedAt + 10_000).state;
+    s = tickDuel(s, s.phaseEndsAt).state;
+    expect(s.leg).toBe(2);
+    expect(s.current[s.active]! >= 200).toBe(true);
+  });
+
+  it('ends a leg whose streams run out on the clocks and goes on to the next leg', () => {
+    const r: DuelRules = { ...rules, legs: 2 };
+    let s = createDuelState({ rules: r, players: [A, B], legStreams: legStreams(2, 1), now: 0 }).state;
+    s = tickDuel(s, r.handoffMs).state;
+    s = answerDuel(s, A, s.rev, true, s.turnStartedAt + 1_000).state;
+    s = tickDuel(s, s.phaseEndsAt).state;
+    // B answers; A has no question left in leg 1: the larger clock (B's) wins the leg
+    const step = answerDuel(s, B, s.rev, true, s.turnStartedAt + 500);
+    expect(step.events.find((e) => e.type === 'LEG_END')).toMatchObject({ reason: 'POOL', winner: B });
+    expect(step.state.phase).toBe('LEG_BREAK');
+    expect(step.state.streams[A]).toEqual([100]);
+  });
+
+  it('needs one pair of streams per leg', () => {
+    expect(() => createDuelState({ rules, players: [A, B], legStreams: legStreams(1), now: 0 })).toThrow(DuelError);
+  });
+});

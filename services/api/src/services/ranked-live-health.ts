@@ -17,26 +17,31 @@ interface PoolCount {
 export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: string, mode: AnswerMode, now: number) {
   const at = new Date(now);
   const days = cfg.pool.verificationDays;
+  // 極限攻防 replaces typed ranked: its plan shrinks to DUEL_MIN_PLAN questions at worst, with its own difficulty mix
+  const duel = mode === 'TEXT_ENTRY' && cfg.flags.quizDuel;
+  const imageOnly = duel && cfg.quizDuel.imageOnly;
+  // a topic-pick duel plays picked topics, not the ranked category mix
+  const topicPick = duel && cfg.quizDuel.rankedTopicPick;
   const rows = await sql<PoolCount[]>`
     SELECT rv.category, rv.difficulty, count(DISTINCT rv.fact_family_id)::int AS families,
       CASE WHEN GROUPING(rv.category, rv.difficulty) = 3 THEN count(DISTINCT rv.question_id)::int ELSE 0 END AS questions
     FROM content.release_variants rv
     WHERE rv.release_id = ${membershipRelease(sql, releaseId)} AND rv.answer_mode = ${mode}
       AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
-      AND rv.ranked_eligible AND rv.category = ANY(${Object.keys(cfg.ranked.categoryWeights)}::text[])
+      AND rv.ranked_eligible
+      ${topicPick ? sql`` : sql`AND rv.category = ANY(${Object.keys(cfg.ranked.categoryWeights)}::text[])`}
+      ${imageOnly ? sql`AND rv.prompt_type IN ('IMAGE', 'IMAGE_TEXT')` : sql``}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)
     GROUP BY GROUPING SETS ((), (rv.category), (rv.difficulty))`;
-  // 極限攻防 replaces typed ranked: its plan shrinks to DUEL_MIN_PLAN questions at worst, with its own difficulty mix
-  const duel = mode === 'TEXT_ENTRY' && cfg.flags.quizDuel;
   const count = duel
     ? Math.min(DUEL_MIN_PLAN, cfg.quizDuel.planQuestions)
     : (mode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text).questionCount;
   const total = rows.find((row) => row.category === null && row.difficulty === null);
   if (!total || total.questions < cfg.ranked.minUniquePerMode || total.families < count) return false;
-  for (const key of ['category', 'difficulty'] as const) {
+  for (const key of topicPick ? (['difficulty'] as const) : (['category', 'difficulty'] as const)) {
     const weights =
       key === 'category'
         ? cfg.ranked.categoryWeights

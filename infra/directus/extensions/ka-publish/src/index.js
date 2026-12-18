@@ -4,7 +4,7 @@ import { checkSurvivalDraft } from './survival-draft.js';
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { SELFTEST_COLLECTION, selftestPath, selftestResult } from './iap-selftest.js';
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
-import { importReport, planDraftImport } from './drafts.js';
+import { imageQuestionKey, importReport, isImagePrompt, planDraftImport } from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
 import {
   draftFromRow,
@@ -55,7 +55,7 @@ import {
   planFieldSave,
   storedPayload,
 } from './config-fields.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import {
   assetIdProblem,
@@ -398,30 +398,46 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
     try {
-      const r = await signedFetch(env, 'POST', '/internal/question-drafts/check', { csv: String(payload?.csv ?? '') });
+      const schema = await getSchema();
+      // image questions: the pictures of the chosen folder, by file name, with the sha256 of their bytes
+      const pictures = await folderPictures(payload?.image_folder, schema, accountability);
+      if (pictures.problems.length) return await finish('failed', importReport(null, null, pictures.problems));
+      const r = await signedFetch(env, 'POST', '/internal/question-drafts/check', {
+        csv: String(payload?.csv ?? ''),
+        images: Object.fromEntries([...pictures.files].map(([name, f]) => [name, f.sha256])),
+      });
       if (!r.ok) return await finish('failed', `檢查服務沒有回應：${r.error?.message ?? r.status}`);
       if (!r.data.ok) return await finish('failed', importReport(r.data, null));
-      const schema = await getSchema();
       const topics = await new ItemsService('ka_topics', { schema }).readByQuery({ limit: -1, fields: ['id', 'slug'] });
-      const prompts = r.data.questions.map((q) => q.prompt.trim());
-      const existing = await new ItemsService('ka_prompts', { schema }).readByQuery({
-        limit: -1,
-        fields: ['text'],
-        filter: { text: { _in: prompts } },
-      });
+      const prompts = r.data.questions.filter((q) => !isImagePrompt(q)).map((q) => q.prompt.trim());
+      const existing = prompts.length
+        ? await new ItemsService('ka_prompts', { schema }).readByQuery({
+            limit: -1,
+            fields: ['text'],
+            filter: { text: { _in: prompts } },
+          })
+        : [];
+      const shas = r.data.questions.filter(isImagePrompt).map((q) => q.media.sha256);
       const { problems, plan } = planDraftImport(
         r.data.questions,
         new Map(topics.map((t) => [t.slug, t.id])),
         new Set(existing.map((p) => p.text)),
+        await existingImageKeys(shas, schema, topics),
+        new Map([...pictures.files].map(([name, f]) => [name, f.id])),
       );
       if (problems.length) return await finish('failed', importReport(r.data, null, problems));
+      const createdMedia = [];
       const ids = await database.transaction(async (trx) => {
         const as = (c) => new ItemsService(c, { schema, accountability, knex: trx });
         const [qs, ps, vs, os] = ['ka_questions', 'ka_prompts', 'ka_variants', 'ka_options'].map(as);
+        const ms = as('ka_media');
         const out = [];
         for (const item of plan) {
           const question = await qs.createOne(item.question);
-          const prompt = await ps.createOne({ ...item.prompt, question });
+          // the picture is processed and stored after the commit (processRow below), as for a hand-made row
+          const media = item.media ? await ms.createOne(item.media, { emitEvents: false }) : null;
+          if (media) createdMedia.push(media);
+          const prompt = await ps.createOne({ ...item.prompt, ...(media ? { media } : {}), question });
           for (const v of item.variants) {
             const variant = await vs.createOne({ ...v.row, question, prompt });
             for (const o of v.options) await os.createOne({ ...o, variant });
@@ -430,6 +446,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         }
         return out;
       });
+      for (const id of createdMedia) await run('media', processRow(id, accountability));
       // previews are written by the system after the commit (the importing role may not write those fields)
       await questionEditor
         .refresh(ids)
@@ -439,6 +456,65 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
     }
   });
+
+  /** Pictures of an import's folder: file name → { id, sha256 of the original bytes }. */
+  async function folderPictures(folder, schema, accountability) {
+    const files = new Map();
+    if (!folder) return { files, problems: [] };
+    const problems = [];
+    const rows = await new ItemsService('directus_files', { schema, accountability }).readByQuery({
+      limit: -1,
+      fields: ['id', 'filename_download', 'type', 'filesize'],
+      filter: { folder: { _eq: folder } },
+    });
+    const assets = new services.AssetsService({ schema });
+    for (const f of rows) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type ?? '')) continue;
+      if (files.has(f.filename_download)) {
+        problems.push(`資料夾裡有兩張圖片都叫 ${f.filename_download}，請改名後再匯入`);
+        continue;
+      }
+      if (Number(f.filesize) > 20 * 1024 * 1024) {
+        problems.push(`${f.filename_download} 超過 20 MB，請縮小後再上傳`);
+        continue;
+      }
+      const { stream } = await assets.getAsset(f.id);
+      const hash = createHash('sha256');
+      for await (const c of stream) hash.update(c);
+      files.set(f.filename_download, { id: f.id, sha256: hash.digest('hex') });
+    }
+    if (!files.size) problems.push('選的資料夾裡沒有 JPG、PNG 或 WebP 圖片');
+    return { files, problems };
+  }
+
+  /** imageQuestionKey values of the image questions already in the CMS that use one of these pictures. */
+  async function existingImageKeys(shas, schema, topics) {
+    const keys = new Set();
+    if (!shas.length) return keys;
+    const read = (c, query) => new ItemsService(c, { schema }).readByQuery({ limit: -1, ...query });
+    const media = await read('ka_media', { fields: ['id', 'source_sha256'], filter: { source_sha256: { _in: shas } } });
+    if (!media.length) return keys;
+    const shaOf = new Map(media.map((m) => [String(m.id), m.source_sha256]));
+    const prompts = await read('ka_prompts', {
+      fields: ['id', 'question', 'media'],
+      filter: { media: { _in: [...shaOf.keys()] } },
+    });
+    if (!prompts.length) return keys;
+    const questionIds = [...new Set(prompts.map((p) => p.question))];
+    const questions = await read('ka_questions', { fields: ['id', 'topics'], filter: { id: { _in: questionIds } } });
+    const variants = await read('ka_variants', {
+      fields: ['prompt', 'answer_mode', 'canonical'],
+      filter: { prompt: { _in: prompts.map((p) => p.id) } },
+    });
+    const slugOf = new Map(topics.map((t) => [String(t.id), t.slug]));
+    const topicsOf = new Map(questions.map((q) => [String(q.id), (q.topics ?? []).map((t) => slugOf.get(String(t)))]));
+    for (const v of variants) {
+      const p = prompts.find((x) => String(x.id) === String(v.prompt));
+      if (!p || !v.canonical) continue;
+      keys.add(imageQuestionKey(shaOf.get(String(p.media)), v.canonical, topicsOf.get(String(p.question)) ?? []));
+    }
+    return keys;
+  }
 
   async function setupTables() {
     const load = async (name) => {
@@ -1282,7 +1358,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // ---------------------------------------------------------------- media pipeline (NEW-TOPIC-02, src/media.js)
   async function renderWebp(fileId, transformationParams) {
     const assets = new services.AssetsService({ schema: await getSchema() });
-    const { stream } = await assets.getAsset(fileId, { transformationParams });
+    const { stream } = await assets.getAsset(fileId, transformationParams ? { transformationParams } : undefined);
     const chunks = [];
     for await (const c of stream) chunks.push(c);
     return Buffer.concat(chunks);
@@ -1309,9 +1385,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }).catch((e) => ({ error: `處理失敗：${e?.message ?? e}` }));
     if (r.error) return fail(r.error);
     const main = r.results.cover ?? r.results.image;
-    await media.updateOne(id, rowFields(main, sizeNote(main, r.results.cover ? 'cover' : 'image')), {
-      emitEvents: false,
-    });
+    // the original's own hash tells two image questions apart (CSV import duplicate check)
+    const original = await renderWebp(row.source, undefined).catch(() => null);
+    const sourceSha = original ? createHash('sha256').update(original).digest('hex') : null;
+    await media.updateOne(
+      id,
+      {
+        ...rowFields(main, sizeNote(main, r.results.cover ? 'cover' : 'image')),
+        ...(sourceSha ? { source_sha256: sourceSha } : {}),
+      },
+      { emitEvents: false },
+    );
     const t = r.results.thumb;
     if (!t) return;
     const thumb = {

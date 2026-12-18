@@ -10,11 +10,15 @@
 //      question drafted, filled and approved; then one relation dropped and an orphan prompt and option added;
 //   B. this version: orphans removed, every relation CASCADE, previews filled, approved content locked, a revision
 //      takes the question back to draft, nested question-page saves refresh the previews, the submit check and the
-//      mixed-save guard refuse, a variant without a prompt is attached, a draft question deletes with its rows.
+//      mixed-save guard refuse, a variant without a prompt is attached, a draft question deletes with its rows;
+//   C. image questions from a CSV plus a folder of pictures (ADR 0037): the import hashes the folder's pictures, sends
+//      them to the API check, creates a pending ka_media row and an image prompt, and refuses the same picture with
+//      the same answer and topic a second time. A synthetic upstream stands in for the signed API check.
 import assert from 'node:assert/strict';
 import { appendAnswers, draftRow } from '../extensions/ka-candidate-review/src/bank-core.js';
 import { spawn, execFile, execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -40,7 +44,65 @@ const KEEP = [
   'ka_media',
   'ka_question_revisions',
   'ka_survival_drafts',
+  'ka_topics',
+  'ka_question_imports',
 ];
+
+// C. synthetic API check: records what the CMS sent and answers with one image question for the picture it named
+const checks = [];
+const imageQuestion = (sha256) => ({
+  key: 'img-1',
+  factFamily: 'fruit-apple-photo',
+  category: 'life',
+  topics: ['fruit'],
+  difficulty: 'EASY',
+  promptType: 'IMAGE_TEXT',
+  prompt: '這是什麼？',
+  explanation: '這是一顆蘋果。',
+  source: { text: 'e2e' },
+  license: 'internal-test',
+  volatile: false,
+  verifiedAt: null,
+  reviewer: null,
+  text: { canonical: '蘋果', aliases: ['Apple'], negatives: [], profile: 'default-v1' },
+  rankedEligible: false,
+  locale: 'zh-TW',
+  origin: 'HUMAN',
+  media: {
+    file: 'apple.png',
+    alt: '一顆紅色水果',
+    license: 'OWN',
+    holder: 'e2e',
+    sha256,
+  },
+});
+const upstream = createServer(async (req, res) => {
+  const parts = [];
+  for await (const part of req) parts.push(part);
+  res.setHeader('content-type', 'application/json');
+  if (req.url !== '/internal/question-drafts/check') {
+    res.statusCode = 503;
+    return res.end(JSON.stringify({ data: null, error: { code: 'UNAVAILABLE', message: 'not in this rehearsal' } }));
+  }
+  const input = JSON.parse(Buffer.concat(parts).toString());
+  checks.push(input);
+  const sha = input.images?.['apple.png'];
+  res.end(
+    JSON.stringify({
+      data: sha
+        ? { ok: true, rows: 1, errors: 0, warnings: 0, problems: [], questions: [imageQuestion(sha)] }
+        : {
+            ok: false,
+            rows: 1,
+            errors: 1,
+            warnings: 0,
+            problems: [{ line: 2, key: 'img-1', level: 'error', message: 'picture missing' }],
+          },
+      error: null,
+    }),
+  );
+});
+await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
 const QUESTION_RELATIONS = [
   ['ka_prompts', 'question'],
   ['ka_variants', 'question'],
@@ -133,7 +195,7 @@ const env = {
   PM2_NO_INTERACTION: 'true',
   PM2_INTERACTOR_RPC_PORT: 'tcp://127.0.0.1:1',
   KA_ACCESS_SETUP: 'false',
-  KA_API_URL: 'http://127.0.0.1:1',
+  KA_API_URL: 'http://127.0.0.1:' + upstream.address().port,
   KA_PUBLISH_SIGNING_SECRET: randomBytes(32).toString('hex'),
 };
 async function start(label) {
@@ -379,6 +441,49 @@ try {
   const more = appendAnswers(reopened.bank, 'canonical\n香蕉');
   const second = await ok('POST', garden, draftRow(more, 2));
   assert.equal(second.total, 2);
+  // ---------------------------------------------------------------- C. image questions from CSV + picture folder
+  await ok('POST', '/items/ka_topics', { slug: 'fruit', name: '水果', category: 'life', status: 'draft' });
+  const folder = await ok('POST', '/folders', { name: '看圖題 e2e' });
+  // a 1×1 PNG: the import hashes the original bytes
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const form = new FormData();
+  form.append('folder', folder.id);
+  form.append('file', new Blob([png], { type: 'image/png' }), 'apple.png');
+  const up = await fetch(`${cms}/files`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form });
+  assert.ok(up.ok, `upload → ${up.status}`);
+  const importRow = async () => {
+    const row = await ok('POST', '/items/ka_question_imports', {
+      title: 'e2e',
+      csv: 'key\nimg-1',
+      image_folder: folder.id,
+    });
+    for (let i = 0; i < 30; i++) {
+      const r = await ok('GET', `/items/ka_question_imports/${row.id}`);
+      if (r.status) return r;
+      await sleep(500);
+    }
+    throw new Error('import did not finish');
+  };
+  const imported = await importRow();
+  assert.equal(imported.status, 'imported', imported.report);
+  const sha = createHash('sha256').update(png).digest('hex');
+  assert.deepEqual(checks.at(-1).images, { 'apple.png': sha });
+  const [qid] = imported.created_questions;
+  const prompt = (await ok('GET', `/items/ka_prompts?filter[question][_eq]=${qid}`))[0];
+  assert.equal(prompt.type, 'IMAGE_TEXT');
+  assert.equal(prompt.text, '這是什麼？');
+  const media = await ok('GET', `/items/ka_media/${prompt.media}`);
+  assert.equal(media.source_sha256, sha);
+  assert.equal(media.status, 'pending');
+  assert.equal(media.rights_ref, 'OWN · e2e');
+  // the same picture, answer and topic again: refused, nothing created
+  const again = await importRow();
+  assert.equal(again.status, 'failed');
+  assert.match(again.report, /同一張圖/);
+  assert.equal(sql(`select count(*) from ka_prompts where media is not null`), '1');
   console.log('question editor e2e: ok');
 } catch (e) {
   console.error(
@@ -391,5 +496,6 @@ try {
   throw e;
 } finally {
   await stop();
+  upstream.close();
   await rm(temporary, { recursive: true, force: true });
 }

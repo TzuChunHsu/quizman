@@ -18,8 +18,11 @@ question becomes publishable only after a named reviewer approves it in Directus
    API (`POST /internal/question-drafts/check`), which runs steps 2–3 there, so no computer setup is needed. If any
    row has an error, nothing is created and `report` lists each problem with its CSV row. Otherwise every row becomes
    a `ka_questions` draft with its prompt, variants and options, created in one transaction with the editor's own
-   permissions; `created_questions` lists them. The import refuses image prompts (create those by hand and upload
-   the image in `ka_media`), unknown topic slugs and a prompt that already exists in the CMS, and it drops
+   permissions; `created_questions` lists them. Image questions (ADR 0037): upload the pictures to one folder in the
+   file library first, name each file exactly as its `media_file` cell, and choose that folder in `image_folder`. The
+   import hashes every picture and creates a pending `ka_media` row per image question, processed like a hand-made
+   upload. It refuses a picture missing from the folder, two image questions with the same picture, answer and
+   topics (in the sheet or already in the CMS), unknown topic slugs and a text prompt that already exists, and it drops
    `verified_at` and `reviewer`. A fact family name maps to the same id on every import. A reviewer fact-checks each
    row, fills in `verified_at` and `reviewer` (the CMS refuses approval without both), and approves it. High-risk
    changes need a second person.
@@ -41,27 +44,27 @@ contains `|` cannot be written and stops the export. Tests: `tools/question-bank
 Required columns: `key`, `fact_family`, `category`, `difficulty`, `prompt`, `explanation`, `source_text`, `license`.
 Unknown columns are rejected. Cells that hold several values separate them with `|`.
 
-| Column                                                             | Rule                                                                                                                        |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `key`                                                              | Author-side stable id, 1–64 chars, unique in the file                                                                       |
-| `fact_family`                                                      | Groups questions about the same fact; a match never shows two questions of one family                                       |
-| `category`                                                         | `life`, `geography`, `science`, `history_culture`, `entertainment`, `sports`, `technology`                                  |
-| `topics`                                                           | Topic slugs, `\|`-separated                                                                                                 |
-| `difficulty`                                                       | `EASY`, `NORMAL`, `HARD`                                                                                                    |
-| `prompt_type`                                                      | `TEXT` (default), `IMAGE`, `IMAGE_TEXT`. Image types need all `media_*` cells; `TEXT` must have none                        |
-| `prompt`                                                           | 4–300 chars. Must not contain the text answer                                                                               |
-| `media_file`, `media_alt`                                          | `.webp/.png/.jpg` path; alt text 1–200 chars and must not contain the answer                                                |
-| `media_license`, `media_holder`, `media_source_url`                | Image rights; source URL must be `https://`                                                                                 |
-| `explanation`                                                      | 1–600 chars, shown only after the answer is judged                                                                          |
-| `source_text`, `source_url`                                        | Where the fact was checked; URL must be `https://`                                                                          |
-| `license`                                                          | Text licence of the question                                                                                                |
-| `volatile`                                                         | `true` for facts that change (records, office holders): verification expires after 30 days instead of 365                   |
-| `verified_at`, `reviewer`                                          | Leave empty in drafts. Filled by the reviewer in Directus                                                                   |
-| `origin`                                                           | `HUMAN` (default), `AI_DRAFT`, `PLACEHOLDER` (see below)                                                                    |
-| `locale`                                                           | Default `zh-TW`                                                                                                             |
-| `mc_option_1` … `mc_option_4`, `mc_correct`                        | Multiple choice: exactly 4 distinct options, `mc_correct` is 1–4                                                            |
-| `text_canonical`, `text_aliases`, `text_negatives`, `text_profile` | Typed answer: canonical answer, accepted aliases, near misses that must be rejected, matcher profile (default `default-v1`) |
-| `ranked_eligible`                                                  | `true` only for verified `HUMAN` questions                                                                                  |
+| Column                                                             | Rule                                                                                                                                                 |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                                                              | Author-side stable id, 1–64 chars, unique in the file                                                                                                |
+| `fact_family`                                                      | Groups questions about the same fact; a match never shows two questions of one family                                                                |
+| `category`                                                         | `life`, `geography`, `science`, `history_culture`, `entertainment`, `sports`, `technology`                                                           |
+| `topics`                                                           | Topic slugs, `\|`-separated                                                                                                                          |
+| `difficulty`                                                       | `EASY`, `NORMAL`, `HARD`                                                                                                                             |
+| `prompt_type`                                                      | `TEXT` (default), `IMAGE`, `IMAGE_TEXT`. Image types need all `media_*` cells; `TEXT` must have none                                                 |
+| `prompt`                                                           | 4–300 chars. Must not contain the text answer                                                                                                        |
+| `media_file`, `media_alt`                                          | `.webp/.png/.jpg` path; alt text 1–200 chars and must not contain the answer                                                                         |
+| `media_license`, `media_holder`, `media_source_url`                | `PD`, `CC0-1.0`, `CC-BY-*`, `CC-BY-SA-*` (holder and `https://` source page required) or `OWN` (your own photo). Nothing else, no generated pictures |
+| `explanation`                                                      | 1–600 chars, shown only after the answer is judged                                                                                                   |
+| `source_text`, `source_url`                                        | Where the fact was checked; URL must be `https://`                                                                                                   |
+| `license`                                                          | Text licence of the question                                                                                                                         |
+| `volatile`                                                         | `true` for facts that change (records, office holders): verification expires after 30 days instead of 365                                            |
+| `verified_at`, `reviewer`                                          | Leave empty in drafts. Filled by the reviewer in Directus                                                                                            |
+| `origin`                                                           | `HUMAN` (default), `AI_DRAFT`, `PLACEHOLDER` (see below)                                                                                             |
+| `locale`                                                           | Default `zh-TW`                                                                                                                                      |
+| `mc_option_1` … `mc_option_4`, `mc_correct`                        | Multiple choice: exactly 4 distinct options, `mc_correct` is 1–4                                                                                     |
+| `text_canonical`, `text_aliases`, `text_negatives`, `text_profile` | Typed answer: canonical answer, accepted aliases, near misses that must be rejected, matcher profile (default `default-v1`)                          |
+| `ranked_eligible`                                                  | `true` only for verified `HUMAN` questions                                                                                                           |
 
 A row needs a multiple-choice part, a typed-answer part, or both. When it has both, the correct option should match
 the canonical answer or one of its aliases (warning otherwise).
@@ -77,7 +80,8 @@ the canonical answer or one of its aliases (warning otherwise).
 - MC distractors: a wrong option that the typed-answer key accepts (canonical or alias) is an error, because the same
   fact would be right when typed and wrong when picked; a wrong option that contains the correct option (台北 / 台北縣)
   is a warning, because players can guess from the wording.
-- Duplicate keys, exact and near-duplicate prompts (character-bigram Jaccard), shared fact families.
+- Duplicate keys, exact and near-duplicate prompts (character-bigram Jaccard), shared fact families. Image prompts
+  may share their words (「這是什麼？」): they are duplicates only with the same picture, answer and topics.
 - Verification age: unverified rows are a warning ("UNVERIFIED") until a reviewer signs them; stale verification
   is a warning.
 - Balance report per category × difficulty × answer mode, and the prompt-type mix (TEXT / IMAGE / IMAGE_TEXT).

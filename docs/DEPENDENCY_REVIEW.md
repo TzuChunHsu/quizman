@@ -227,3 +227,15 @@ Alternatives: the existing web OAuth sheet (App Review expects the native sheet)
 
 API: no new dependency. The Sign in with Apple client secret is signed with Web Crypto (ES256) and stored refresh
 tokens are sealed with Web Crypto AES-GCM.
+
+## 2026-12-18 · ADR 0037 (極限攻防 voice input)
+
+| Mobile dependency       | Pinned version | Licence | Purpose                                                   | Approved                                |
+| ----------------------- | -------------- | ------- | --------------------------------------------------------- | --------------------------------------- |
+| expo-speech-recognition | ~58.2.0        | MIT     | Native speech-to-text button for typed answers (ADR 0037) | Owner 2026-12-18 (語音輸入：加原生按鈕) |
+
+Expo module by jamsch (github.com/jamsch/expo-speech-recognition), no runtime npm dependencies, peer dependencies
+expo, react and react-native only. It wraps Apple Speech (`SFSpeechRecognizer`) and Android `SpeechRecognizer`; the
+config plugin adds `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` and `RECORD_AUDIO` with
+zh-TW texts in `app.json`. QuizMan never records or stores audio; recognition is the platform's. Alternatives: the
+keyboard's own microphone (no button, no permission; the Owner chose the button), a hand-written Expo module.

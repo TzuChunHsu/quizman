@@ -42,16 +42,69 @@ describe('browser CSV import check (KI-QB-01)', () => {
     expect(r.problems).toContainEqual(expect.objectContaining({ level: 'warning', key: 'a', line: 2 }));
   });
 
-  it('refuses image prompts, and then returns no questions at all', () => {
-    const img = q('img', {
+  const image = (key: string, file: string, answer: string, over: Partial<AuthoringQuestion> = {}) =>
+    q(key, {
+      factFamily: `ff-${key}`,
       promptType: 'IMAGE_TEXT',
-      prompt: '圖中這座山是哪一座？',
-      media: { file: 'peak.webp', alt: '一座高山的照片', license: 'CC-BY-4.0', holder: 'Someone' },
+      prompt: '這是什麼？',
+      topics: ['fruit'],
+      mc: undefined,
+      text: { canonical: answer, aliases: [], negatives: [], profile: 'default-v1' },
+      media: {
+        file,
+        alt: '桌上的一顆水果',
+        license: 'CC-BY-4.0',
+        holder: 'Someone',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
+      },
+      ...over,
     });
-    const r = checkDraftCsv(sheet([q('a'), img]), now);
-    expect(r.ok).toBe(false);
-    expect(r.questions).toBeUndefined();
-    expect(r.problems).toContainEqual(expect.objectContaining({ level: 'error', key: 'img', line: 3 }));
+  const shaA = 'a'.repeat(64);
+  const shaB = 'b'.repeat(64);
+
+  it('imports image questions whose pictures were uploaded, and lets them share the words 「這是什麼？」', () => {
+    const r = checkDraftCsv(sheet([image('i1', 'apple.jpg', '蘋果'), image('i2', 'pear.jpg', '梨子')]), now, {
+      'apple.jpg': shaA,
+      'pear.jpg': shaB,
+    });
+    expect(r.ok, JSON.stringify(r.problems)).toBe(true);
+    expect(r.questions!.map((x) => x.media?.sha256)).toEqual([shaA, shaB]);
+  });
+
+  it('calls two image questions the same only with the same picture, answer and topics', () => {
+    const files = { 'apple.jpg': shaA, 'apple-copy.jpg': shaA };
+    const same = checkDraftCsv(
+      sheet([image('i1', 'apple.jpg', '蘋果'), image('i2', 'apple-copy.jpg', '蘋果')]),
+      now,
+      files,
+    );
+    expect(same.ok).toBe(false);
+    expect(same.problems).toContainEqual(
+      expect.objectContaining({ key: 'i2', message: expect.stringContaining('same picture') }),
+    );
+    const otherAnswer = checkDraftCsv(
+      sheet([image('i1', 'apple.jpg', '蘋果'), image('i2', 'apple-copy.jpg', '紅色', { topics: ['colors'] })]),
+      now,
+      files,
+    );
+    expect(otherAnswer.ok, JSON.stringify(otherAnswer.problems)).toBe(true);
+  });
+
+  it('refuses an image question whose picture is missing or whose licence is not accepted', () => {
+    const missing = checkDraftCsv(sheet([q('a'), image('img', 'peak.webp', '玉山')]), now);
+    expect(missing.ok).toBe(false);
+    expect(missing.questions).toBeUndefined();
+    expect(missing.problems).toContainEqual(expect.objectContaining({ level: 'error', key: 'img', line: 3 }));
+    const ai = image('ai', 'peak.webp', '玉山');
+    ai.media!.license = 'AI-generated';
+    const errorOf = (r: ReturnType<typeof checkDraftCsv>) => r.problems.find((p) => p.level === 'error')?.message;
+    expect(errorOf(checkDraftCsv(sheet([ai]), now, { 'peak.webp': shaA }))).toMatch(/not accepted/);
+    const noSource = image('ns', 'peak.webp', '玉山');
+    delete noSource.media!.sourceUrl;
+    expect(errorOf(checkDraftCsv(sheet([noSource]), now, { 'peak.webp': shaA }))).toMatch(/attribution/);
+    const own = image('own', 'peak.webp', '玉山');
+    own.media = { file: 'peak.webp', alt: '山的照片', license: 'OWN', holder: 'ZJ' };
+    expect(checkDraftCsv(sheet([own]), now, { 'peak.webp': shaA }).ok).toBe(true);
   });
 
   it('names the CSV line of a broken row and writes nothing', () => {

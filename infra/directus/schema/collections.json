@@ -1036,9 +1036,24 @@
         "meta": {
           "required": true,
           "interface": "input-multiline",
-          "note": "整張 CSV（含標題列），欄位見 QUESTION_IMPORT_SPEC.md；最多 500 列；看圖題請在 ka_questions 手動建立"
+          "note": "整張 CSV（含標題列），欄位見 QUESTION_IMPORT_SPEC.md；最多 500 列。看圖題在 media_file 填圖片檔名，圖片放在下面選的資料夾"
         },
         "schema": {}
+      },
+      {
+        "field": "image_folder",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "interface": "system-folder",
+          "note": "看圖題的圖片資料夾：先在檔案庫建立資料夾並上傳圖片，檔名要和 CSV 的 media_file 一字不差；圖片限公有領域、CC 授權或你自己的照片"
+        },
+        "schema": {
+          "foreign_key_table": "directus_folders"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
       },
       {
         "field": "status",
@@ -1324,6 +1339,16 @@
           "required": false,
           "readonly": true,
           "note": "由系統填入"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source_sha256",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "原圖的 sha256，由系統填入；看圖題用它判斷是不是同一張圖"
         },
         "schema": {}
       },

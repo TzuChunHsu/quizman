@@ -358,6 +358,8 @@ export class RoomDO implements DurableObject {
           return await this.apply((_cfg, s) => core.duelAnswer(s, userId, msg, now));
         case 'DUEL_SKIP':
           return await this.apply((_cfg, s) => core.duelSkip(s, userId, msg, now));
+        case 'DUEL_PICK_TOPIC':
+          return await this.apply((cfg, s) => core.pickDuelTopic(cfg, s, userId, msg.payload.topicId, now));
         case 'CS_REMATCH':
           return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
         case 'LEAVE':
@@ -639,9 +641,29 @@ export class RoomDO implements DurableObject {
     await this.apply((cfg, st) => core.survivalLoaded(cfg, st, request.matchId, index, Date.now(), cryptoRng()));
   }
 
+  /** Ranked 極限攻防: the topics players may pick; the plan is requested once both picked or the pick closed. */
+  private async requestDuelTopics(request: NonNullable<Persisted['pendingPlan']>) {
+    const s = this.data!.state;
+    if (s.topicPick || s.matchId !== request.matchId) return;
+    let topics: core.DuelTopicOption[];
+    try {
+      ({ topics } = await apiCall<{ topics: core.DuelTopicOption[] }>(this.env, 'POST', '/internal/duel-topics', {
+        releaseId: s.releaseId,
+      }));
+    } catch (err) {
+      if (err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429)
+        await this.apply((_cfg, st) => core.planFailed(st, err.message, Date.now()));
+      else
+        console.error(JSON.stringify({ level: 'error', msg: 'duel topics request failed', matchId: request.matchId }));
+      return;
+    }
+    await this.apply((cfg, st) => core.duelTopicsLoaded(cfg, st, topics, Date.now()));
+  }
+
   private async requestPlan(request: NonNullable<Persisted['pendingPlan']>) {
     const s = this.data!.state;
     if (core.isSurvival(s)) return this.requestSurvivalBank(request);
+    if (request.stage === 'TOPICS') return this.requestDuelTopics(request);
     let plan: core.MatchPlan;
     try {
       plan = await apiCall<core.MatchPlan>(this.env, 'POST', '/internal/match-plans', {
@@ -652,6 +674,7 @@ export class RoomDO implements DurableObject {
         releaseId: s.releaseId,
         // 極限攻防 plans use config.quizDuel for their size and difficulty mix (the API decides the count)
         ...(core.isDuel(s) ? { mode: 'QUIZ_DUEL' } : {}),
+        ...(request.topicPicks ? { topicPicks: request.topicPicks } : {}),
         ...(s.kind === 'ROOM' && !core.isDuel(s)
           ? {
               questionCount: s.settings.questionCount,

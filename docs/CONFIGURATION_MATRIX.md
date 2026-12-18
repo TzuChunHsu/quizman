@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -55,7 +55,7 @@ Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). S
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, releases.ts, solo.ts | READ |
-| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, classic-v2.ts, ranked-scoring.ts, classic.ts +13 | READ |
+| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, classic-v2.ts, ranked-scoring.ts, classic.ts +14 | READ |
 | `classic.checkpoint.noDamageBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboTarget` | `5` | integer 2…50 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
@@ -220,7 +220,7 @@ Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). S
 | `text.maxBytes` | `256` | integer 4…256 | ka_config#text | Content | new ruleset/board version | server+app: registry-data.ts, registry.ts, matcher.ts, cosmetic-release.ts +4 | READ |
 | `text.defaultProfile` | `"default-v1"` | string | ka_config#text | Content | new ruleset/board version | server: releases.ts | READ |
 | `text.allowedProfiles` | `["default-v1","strict-v1","nfc-loose-v1"]` | array len 1…∞ of string | ka_config#text | Content | new ruleset/board version | server: judge.ts, matches.ts, releases.ts | READ |
-| `text.hints.categoryLabel` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx, duel.tsx | READ |
+| `text.hints.categoryLabel` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx | READ |
 | `text.hints.lengthHint` | `true` | boolean | ka_config#text | Content | new ruleset/board version | server+app: content.ts, releases.ts, QuestionView.tsx, duel.tsx | READ |
 | `text.hints.firstCharInPractice` | `true` | boolean | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `text.hints.firstCharInRanked` | `false` | false | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
@@ -463,7 +463,7 @@ Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). S
 | `quizDuel.wrongPenaltySeconds` | `2` | integer 0…30 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.skipPenaltySeconds` | `4` | integer 0…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.maxWrongPerQuestion` | `3` | integer 1…10 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts +1 | READ |
-| `quizDuel.legs` | `3` | integer 1…3 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts +1 | READ |
+| `quizDuel.legs` | `3` | integer 1…3 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, matches.ts, room-core.ts, [roomId].tsx +3 | READ |
 | `quizDuel.deciderSeconds` | `30` | integer 10…600 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.coinFlipMs` | `2000` | integer 0…10000 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts | READ |
 | `quizDuel.handoffMs` | `1500` | integer 0…5000 | ka_config#quizDuel | GameOps | rooms created after activation | server: quiz-duel.ts, room-core.ts | READ |
@@ -473,3 +473,7 @@ Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). S
 | `quizDuel.difficultyWeights.NORMAL` | `40` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.difficultyWeights.HARD` | `10` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.friendRooms` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, room-core.ts, room.tsx, remote-config.logic.ts | READ |
+| `quizDuel.imageOnly` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, ranked-live-health.ts, remote-config.logic.ts | READ |
+| `quizDuel.rankedTopicPick` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, ranked-live-health.ts, room-core.ts, remote-config.logic.ts | READ |
+| `quizDuel.topicPickSeconds` | `20` | integer 5…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
+| `quizDuel.topicLegQuestions` | `40` | integer 20…40 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts | READ |

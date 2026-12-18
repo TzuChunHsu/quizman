@@ -40,6 +40,7 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
+import { duelLegs, duelTopicOptions, type DuelLeg } from './duel-topics';
 import { DUEL_MIN_PLAN, rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
@@ -661,7 +662,11 @@ interface StoredMatchPlan {
     optionOrder: string[] | null;
     difficulty: string;
     category: string;
+    /** ranked 極限攻防 topic pick: the leg this question belongs to */
+    leg?: number;
   }[];
+  /** ranked 極限攻防 topic pick: the topic of every leg */
+  legs?: DuelLeg[];
 }
 
 /**
@@ -713,9 +718,11 @@ async function expandMatchPlan(
       key: await loadVariantKey(sql, q.variantId),
       difficulty: q.difficulty,
       category: q.category,
+      ...(q.leg !== undefined ? { leg: q.leg } : {}),
     });
   }
   return {
+    ...(plan.legs ? { legs: plan.legs } : {}),
     matchId: plan.matchId,
     kind: plan.kind,
     answerMode: plan.answerMode,
@@ -749,6 +756,8 @@ export async function createMatchPlan(
     timeLimitMs?: number;
     /** 極限攻防: the room asks for a duel plan (config.quizDuel sets its size and difficulty mix) */
     mode?: 'QUIZ_DUEL';
+    /** ranked 極限攻防 topic pick: each player's picked topic (null = none picked; the server draws one) */
+    topicPicks?: Record<string, string | null>;
   },
 ) {
   const [existing] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
@@ -771,38 +780,81 @@ export async function createMatchPlan(
       ? rules.questionCount
       : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
+  // 極限攻防 is "name what you see": only image prompts while config.quizDuel.imageOnly is on (Owner, 2026-12-18)
+  const promptTypes = duel && config.quizDuel.imageOnly ? (['IMAGE', 'IMAGE_TEXT'] as const) : undefined;
   const selectionStarted = performance.now();
   let telemetry: SelectionTelemetryDelta | undefined;
-  const planned = await planMatch(sql, config, deps.rng, {
-    at: deps.now,
-    releaseId,
-    kind: p.kind,
-    answerMode: p.answerMode,
-    userIds: p.userIds,
-    questionCount: count,
-    topicIds: p.topicIds,
-    difficulty: duel ? 'MIXED' : p.difficulty,
-    ...(duel
-      ? {
-          difficultyWeights: config.quizDuel.difficultyWeights,
-          minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.planQuestions),
-        }
-      : {}),
-    onSelection: config.flags.longTermExposure
-      ? (result) => {
-          telemetry = buildSelectionTelemetryDelta(
-            {
-              dayKey: dayKey(deps.now, config.global.rewardTimezone),
-              mode: p.kind,
-              topicId: p.topicIds?.length === 1 ? p.topicIds[0] : undefined,
-              difficulty: p.difficulty,
-              latencyMs: performance.now() - selectionStarted,
-            },
-            result,
-          );
-        }
-      : undefined,
-  });
+  let legs: DuelLeg[] | undefined;
+  type Planned = Awaited<ReturnType<typeof planMatch>>[number] & { leg?: number };
+  let planned: Planned[];
+  if (duel && p.topicPicks) {
+    if (p.kind !== 'RANKED' || !config.quizDuel.rankedTopicPick)
+      throw new ApiError('MODE_DISABLED', 'the 極限攻防 topic pick is for ranked matches with the pick on');
+    legs = duelLegs(
+      await duelTopicOptions(sql, releaseId, deps.now),
+      p.userIds,
+      p.topicPicks,
+      config.quizDuel.legs,
+      deps.rng,
+    );
+    // one plan part per leg from that leg's topic; a later leg never repeats a question or fact of an earlier one
+    planned = [];
+    const usedQuestions = new Set<string>();
+    const usedFamilies = new Set<string>();
+    for (const [leg, l] of legs.entries()) {
+      const part = await planMatch(sql, config, deps.rng, {
+        at: deps.now,
+        releaseId,
+        kind: p.kind,
+        answerMode: p.answerMode,
+        userIds: p.userIds,
+        questionCount: config.quizDuel.topicLegQuestions,
+        topicIds: [l.topicId],
+        difficulty: 'MIXED',
+        difficultyWeights: config.quizDuel.difficultyWeights,
+        minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.topicLegQuestions),
+        ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
+        excludeQuestionIds: usedQuestions,
+        excludeFamilies: usedFamilies,
+      });
+      for (const q of part) {
+        usedQuestions.add(q.candidate.questionId);
+        usedFamilies.add(q.candidate.factFamilyId);
+        planned.push({ ...q, leg });
+      }
+    }
+  } else
+    planned = await planMatch(sql, config, deps.rng, {
+      at: deps.now,
+      releaseId,
+      kind: p.kind,
+      answerMode: p.answerMode,
+      userIds: p.userIds,
+      questionCount: count,
+      topicIds: p.topicIds,
+      difficulty: duel ? 'MIXED' : p.difficulty,
+      ...(duel
+        ? {
+            difficultyWeights: config.quizDuel.difficultyWeights,
+            minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.planQuestions),
+            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
+          }
+        : {}),
+      onSelection: config.flags.longTermExposure
+        ? (result) => {
+            telemetry = buildSelectionTelemetryDelta(
+              {
+                dayKey: dayKey(deps.now, config.global.rewardTimezone),
+                mode: p.kind,
+                topicId: p.topicIds?.length === 1 ? p.topicIds[0] : undefined,
+                difficulty: p.difficulty,
+                latencyMs: performance.now() - selectionStarted,
+              },
+              result,
+            );
+          }
+        : undefined,
+    });
   // every question's content in one round trip (it was up to nine statements per question)
   await prefetchVariants(
     sql,
@@ -834,6 +886,7 @@ export async function createMatchPlan(
       key,
       difficulty: q.candidate.difficulty,
       category: q.candidate.category,
+      ...(q.leg !== undefined ? { leg: q.leg } : {}),
     });
     i++;
   }
@@ -850,9 +903,12 @@ export async function createMatchPlan(
       optionOrder: q.optionOrder,
       difficulty: q.candidate.difficulty,
       category: q.candidate.category,
+      ...(q.leg !== undefined ? { leg: q.leg } : {}),
     })),
+    ...(legs ? { legs } : {}),
   };
   const plan = {
+    ...(legs ? { legs } : {}),
     matchId: p.matchId,
     kind: p.kind,
     answerMode: p.answerMode,
