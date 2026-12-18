@@ -5,7 +5,8 @@
  * verifier creation is reported as retryable, never as a verdict.
  */
 import { describe, expect, it } from 'vitest';
-import { APPLE_API_HOSTS, AppStoreServerApiError, createAppStoreServerApi } from '../src/services/apple/server-api';
+import type { AppStoreServerApiError } from '../src/services/apple/server-api';
+import { APPLE_API_HOSTS, createAppStoreServerApi } from '../src/services/apple/server-api';
 import { appleRuntime, lazyAppleVerifier } from '../src/services/apple/runtime';
 import type { AppleVerifier } from '../src/services/apple/verifier';
 

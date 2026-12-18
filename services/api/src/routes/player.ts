@@ -892,6 +892,10 @@ export function playerRoutes() {
     return ok(c, {
       // store top-ups (儲值與禮包): also closed while the selected store provider is unavailable (ADR 0030)
       purchasesEnabled: topUpsOpen(active.config),
+      // Which store path the app uses for top-ups (IAP-05). 'native' only when nativePurchasesOpen, which release
+      // validation keeps closed while NATIVE_IAP_AVAILABLE is false; the app falls back to closed when it lacks the
+      // native module. Never a price, balance or grant decision.
+      storeProvider: !topUpsOpen(active.config) ? null : nativePurchasesOpen(active.config) ? 'native' : 'revenuecat',
       items:
         c.req.query('includeItems') === 'false'
           ? []
