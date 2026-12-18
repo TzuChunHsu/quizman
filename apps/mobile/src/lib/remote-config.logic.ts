@@ -63,6 +63,7 @@ export interface QuizDuelDisplay {
   skipPenaltySeconds: number;
   maxWrongPerQuestion: number;
   legs: number;
+  deciderSeconds: number;
 }
 
 export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
@@ -73,6 +74,7 @@ export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
   skipPenaltySeconds: 4,
   maxWrongPerQuestion: 3,
   legs: 2,
+  deciderSeconds: 30,
 };
 
 export interface RoomOptions {
@@ -233,6 +235,7 @@ export function mergeQuizDuel(raw: unknown): QuizDuelDisplay {
   out.wrongPenaltySeconds = int(q.wrongPenaltySeconds, 0, 30, out.wrongPenaltySeconds);
   out.skipPenaltySeconds = int(q.skipPenaltySeconds, 0, 60, out.skipPenaltySeconds);
   out.maxWrongPerQuestion = int(q.maxWrongPerQuestion, 1, 10, out.maxWrongPerQuestion);
+  out.deciderSeconds = int(q.deciderSeconds, 10, 600, 30);
   out.legs = int(q.legs, 1, 3, out.legs);
   return out;
 }
@@ -251,7 +254,11 @@ export function quizDuelRuleLines(q: QuizDuelDisplay): string[] {
     `一對一輪流作答，每人各有 ${q.initialSeconds} 秒，只在自己的回合倒數`,
     `答錯扣 ${q.wrongPenaltySeconds} 秒繼續答；跳過扣 ${q.skipPenaltySeconds} 秒換新題`,
     `同一題答錯 ${q.maxWrongPerQuestion} 次會自動換題，不再扣秒`,
-    q.legs > 1 ? `共 ${q.legs} 局，第二局換對方先答；局數相同為和局` : '一局定勝負，時間先用完的一方落敗',
+    q.legs === 3
+      ? `三戰兩勝，第二局交換先手。1 比 1 擲柯基幣決定先手，每人 ${q.deciderSeconds} 秒`
+      : q.legs > 1
+        ? `共 ${q.legs} 局，第二局換對方先答；局數相同為和局`
+        : '一局定勝負，時間先用完的一方落敗',
     '伺服器計時，載入與連線延遲不扣你的秒數',
   ];
 }

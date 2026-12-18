@@ -4202,7 +4202,27 @@
       "kind": "integer",
       "min": 1,
       "max": 3,
-      "default": 2
+      "default": 3
+    },
+    {
+      "key": "quizDuel.deciderSeconds",
+      "group": "quizDuel",
+      "groupLabel": "極限攻防（打字排位與兩人好友房）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 10,
+      "max": 600,
+      "default": 30
+    },
+    {
+      "key": "quizDuel.coinFlipMs",
+      "group": "quizDuel",
+      "groupLabel": "極限攻防（打字排位與兩人好友房）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 10000,
+      "default": 2000
     },
     {
       "key": "quizDuel.handoffMs",

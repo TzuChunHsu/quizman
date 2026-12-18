@@ -8,8 +8,7 @@
  * - A correct answer hands the turn to the opponent. A wrong answer costs `wrongPenaltyMs` and the player keeps
  *   answering the same question. A skip costs `skipPenaltyMs` and shows a new question without handing over.
  *   After `maxWrongPerQuestion` wrong answers the question is replaced at no extra cost.
- * - A player whose clock reaches zero loses the leg. A match has `legs` legs (default 2) and the first move swaps
- *   each leg; more legs won wins the match, an equal count is a draw (never decided by milliseconds).
+ * - A player whose clock reaches zero loses the leg. Best of three swaps starters once, then uses a server coin at 1–1.
  * - Between turns and legs the clocks are paused (`handoffMs`, `legBreakMs`), so loading, animation and network
  *   delay of the hand-over never cost anyone time. A disconnect does not pause the clock.
  * - Each player has an own question stream. Streams are built from the plan in pairs of questions with the same
@@ -23,6 +22,8 @@ export interface DuelRules {
   skipPenaltyMs: number;
   maxWrongPerQuestion: number;
   legs: number;
+  deciderMs?: number;
+  coinFlipMs?: number;
   handoffMs: number;
   legBreakMs: number;
 }
@@ -50,6 +51,8 @@ export interface DuelPoolQuestion {
 }
 
 export interface DuelState {
+  /** Private until the deciding break. Heads belongs to the opening starter. */
+  coin?: 'HEADS' | 'TAILS';
   rules: DuelRules;
   players: [string, string];
   /** plan question indices per player, in the order they are shown */
@@ -178,6 +181,7 @@ const emptyStats = (): DuelPlayerStats => ({ correct: 0, wrong: 0, skips: 0, sub
 
 export function createDuelState(p: {
   rules: DuelRules;
+  coin?: 'HEADS' | 'TAILS';
   players: [string, string];
   streams: Record<string, number[]>;
   now: number;
@@ -187,6 +191,7 @@ export function createDuelState(p: {
   if (p.players[0] === p.players[1]) throw new DuelError('INVALID_STATE', 'two different players are needed');
   const s: DuelState = {
     rules: { ...p.rules },
+    ...(p.coin ? { coin: p.coin } : {}),
     players: [...p.players],
     streams: {
       [p.players[0]]: [...(p.streams[p.players[0]] ?? [])],
@@ -280,17 +285,19 @@ function endLeg(
   if (winner) s.stats[winner]!.legsWon++;
   events.push({ type: 'LEG_END', leg: s.leg, winner, loser: winner ? other(s, winner) : null, reason });
   if (reason === 'POOL') return finish(s, matchWinner(s), 'OUT_OF_QUESTIONS', events);
-  if (s.leg + 1 >= s.rules.legs) return finish(s, matchWinner(s), 'LEGS', events);
+  if (s.leg + 1 >= s.rules.legs || (s.rules.legs === 3 && winner && s.stats[winner]!.legsWon === 2))
+    return finish(s, matchWinner(s), 'LEGS', events);
   s.leg++;
   s.phase = 'LEG_BREAK';
-  s.active = firstOfLeg(s, s.leg);
+  const deciding = s.leg === 2;
+  s.active = deciding && s.coin === 'TAILS' ? s.players[1] : firstOfLeg(s, s.leg);
   for (const u of s.players) {
-    s.clocks[u] = s.rules.initialMs;
+    s.clocks[u] = deciding ? (s.rules.deciderMs ?? s.rules.initialMs) : s.rules.initialMs;
     // an unanswered question stays unanswered; every leg starts on a fresh question
     s.current[u] = null;
   }
   s.wrongOnCurrent = 0;
-  s.phaseEndsAt = now + s.rules.legBreakMs;
+  s.phaseEndsAt = now + Math.max(s.rules.legBreakMs, deciding ? (s.rules.coinFlipMs ?? 0) : 0);
   s.rev++;
   events.push({ type: 'LEG_BREAK', nextLeg: s.leg, first: s.active, resumesAt: s.phaseEndsAt });
   return { state: s, events };
@@ -452,7 +459,7 @@ export function forfeitDuel(s0: DuelState, userId: string, now: number): DuelSte
   const events: DuelEvent[] = [];
   const winner = other(s, userId);
   if (s.phase === 'TURN') charge(s, now);
-  while (s.legWinners.length < s.rules.legs) {
+  while (s.legWinners.length < s.rules.legs && s.stats[winner]!.legsWon < 2) {
     s.legWinners.push(winner);
     s.stats[winner]!.legsWon++;
     events.push({ type: 'LEG_END', leg: s.legWinners.length - 1, winner, loser: userId, reason: 'FORFEIT' });
@@ -467,6 +474,7 @@ export function publicDuelView(s: DuelState, now: number) {
     phase: s.phase,
     leg: s.leg,
     legs: s.rules.legs,
+    ...(s.leg === 2 && s.coin ? { coin: s.coin } : {}),
     active: s.active,
     phaseEndsAt: s.phase === 'TURN' ? null : s.phaseEndsAt,
     turnStartedAt: s.phase === 'TURN' ? s.turnStartedAt : null,
