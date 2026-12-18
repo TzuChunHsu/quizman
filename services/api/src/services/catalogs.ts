@@ -1,7 +1,7 @@
 /**
  * Release catalogs (migration 0060): the achievement definitions and the mission pool a release was published with.
  * Release content is immutable, so a catalog read once is kept for the life of the isolate. A release without a
- * catalog row (every release published before the operations-ready CMS collections, or a database before 0060) uses
+ * catalog row (every release published before the operations-ready CMS collections) uses
  * the built-in achievements and has no missions.
  */
 import type { AnySql } from '@ka/db';

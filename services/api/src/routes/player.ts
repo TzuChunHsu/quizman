@@ -1497,7 +1497,7 @@ export function playerRoutes() {
     const { userId } = await body(c, z.strictObject({ userId: uuid }));
     const d = c.get('deps');
     if (userId === c.get('user').userId) throw new ApiError('VALIDATION_FAILED', 'cannot block yourself');
-    // blocking also ends a friendship, open friend requests and room invitations between the two (no-op before 0059)
+    // blocking also ends a friendship, open friend requests and room invitations between the two
     await d.sql.begin(async (tx) => {
       await tx`INSERT INTO game.blocks (user_id, blocked_user_id) VALUES (${c.get('user').userId}, ${userId}) ON CONFLICT DO NOTHING`;
       await social.onBlocked(tx, c.get('user').userId, userId, d.now());

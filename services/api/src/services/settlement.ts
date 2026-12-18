@@ -158,7 +158,6 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
                 best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),`}
               updated_at = now()
             WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ${p.userId}`;
-          // before 0031 history and the profile read rating_history; after it, match_players carries the change
 
           const other = p === a ? b : a;
           // abandoner gets nothing; the opponent's win reward requires a real exchange (had valid submissions)

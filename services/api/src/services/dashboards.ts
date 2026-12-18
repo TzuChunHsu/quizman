@@ -11,11 +11,6 @@ import type { AnySql, Sql } from '@ka/db';
 import { dayKey } from '@ka/shared';
 import { supportRequestsPresent } from './schema-caps';
 
-async function tableExists(sql: AnySql, name: string): Promise<boolean> {
-  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
-  return !!row?.ok;
-}
-
 const DAY = 86_400_000;
 const TAIPEI = 'Asia/Taipei';
 /** Rows per ledger per fold step, and steps per scheduler tick. */
@@ -308,11 +303,9 @@ async function gameplayFigures(sql: AnySql, now: number): Promise<Kpi[]> {
            count(*) FILTER (WHERE status <> 'COMPLETED')::int AS aborted
     FROM game.matches WHERE ended_at >= ${from}`;
   // 逛三園 history arrived in migration 0041; a database before it reports NO_DATA instead of failing
-  const [cs] = (await tableExists(sql, 'game.cs_match_history'))
-    ? await sql<{ matches: number; players: number }[]>`
+  const [cs] = await sql<{ matches: number; players: number }[]>`
         SELECT count(DISTINCT match_id)::int AS matches, count(DISTINCT user_id)::int AS players
-        FROM game.cs_match_history WHERE ended_at >= ${from}`
-    : [{ matches: -1, players: 0 }];
+        FROM game.cs_match_history WHERE ended_at >= ${from}`;
   const [c] = await sql<{ pending: number; review: number }[]>`
     SELECT count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
            count(*) FILTER (WHERE status = 'NEEDS_REVIEW')::int AS review
@@ -587,10 +580,8 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
       del!.oldest ? `最早一件於 ${del!.oldest.toISOString().slice(0, 16)} UTC 提出` : '沒有等待中的刪除',
     ),
   );
-  const [rt] = (await tableExists(sql, 'ops.account_deletion_realtime_outbox'))
-    ? await sql<{ queued: number; oldest: Date | null }[]>`
-        SELECT count(*)::int AS queued, min(queued_at) AS oldest FROM ops.account_deletion_realtime_outbox`
-    : [{ queued: -1, oldest: null }];
+  const [rt] = await sql<{ queued: number; oldest: Date | null }[]>`
+        SELECT count(*)::int AS queued, min(queued_at) AS oldest FROM ops.account_deletion_realtime_outbox`;
   out.push(
     rt!.queued < 0
       ? kpi(

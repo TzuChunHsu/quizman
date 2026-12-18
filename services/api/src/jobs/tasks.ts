@@ -65,11 +65,8 @@ export const PRUNE_MAX_BATCHES = 10;
  * newest cfg.pool.recentGlobal rows and newest cfg.pool.recentPerTopic rows per topic, answer mode and difficulty
  * (services/plans.ts recentExposure). V2 (P0-08) replaces the 30-day rule of 2026-12-11 with a fixed count, below: rows
  * selection can never read are removed whatever their age, and every row older than 90 days is removed, as before. A
- * player who stops playing keeps no history past 90 days. Until migration 0028 (ops.job_cursors) is applied only the
- * 90-day rule runs.
+ * player who stops playing keeps no history past 90 days.
  */
-/** @deprecated the 2026-12-11 age floor; the walk no longer uses it (P0-08). */
-export const EXPOSURE_RETENTION_DAYS = 30;
 /**
  * P0-08: fixed-count bound. Each player keeps their newest EXPOSURE_KEEP_GLOBAL rows, and in each topic, answer mode and
  * difficulty their newest EXPOSURE_KEEP_TOPIC rows; every other row is removed whatever its age (and every row is
@@ -135,11 +132,6 @@ async function pruneExposureBatch(
       );
     return rows.length;
   });
-}
-
-async function tableExists(sql: Sql | TxSql, name: string) {
-  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
-  return !!row?.ok;
 }
 
 /**
@@ -238,10 +230,8 @@ export async function pruneEphemeral(sql: Sql, now: number) {
           SELECT ctid FROM ops.rate_limits WHERE window_start < ${dayAgo} LIMIT ${n}))`
       ).count,
   );
-  // migration 0028 adds ops.rate_limits_ephemeral and ops.job_cursors together
-  const migrated = await tableExists(sql, 'ops.job_cursors');
   let ephemeralLimits = 0;
-  if (migrated && (await tableExists(sql, 'ops.rate_limits_ephemeral'))) {
+  {
     const hourAgo = new Date(now - EPHEMERAL_LIMIT_KEEP_MS);
     ephemeralLimits = await inBatches(
       async (n) =>
@@ -269,11 +259,10 @@ export async function pruneEphemeral(sql: Sql, now: number) {
       `,
     ),
   );
-  if (migrated) exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
+  exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
   // Typed text that a hold or an open report names is evidence and stays until the case closes (issue #15). The
-  // holds table exists from migration 0030; before it only reports can protect a run.
-  const [caps] = await sql<{ holds: boolean; support: boolean }[]>`
-    SELECT to_regclass('ops.data_holds') IS NOT NULL AS holds, to_regclass('ops.support_requests') IS NOT NULL AS support`;
+  const [caps] = await sql<{ support: boolean }[]>`
+    SELECT to_regclass('ops.support_requests') IS NOT NULL AS support`;
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
@@ -281,13 +270,9 @@ export async function pruneEphemeral(sql: Sql, now: number) {
       WHERE a.private_text IS NOT NULL AND a.received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
         AND NOT EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = a.run_id
                           AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
-        ${
-          caps?.holds
-            ? sql`AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
+        ${sql`AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
                     AND ((h.subject_type = 'SOLO_RUN' AND h.subject_id = a.run_id)
-                      OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))`
-            : sql``
-        }
+                      OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))`}
         ${
           caps?.support
             ? sql`AND NOT EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[a.run_id::text]
@@ -353,8 +338,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
     await sql.begin(async (tx) => {
       await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.question_exposures WHERE user_id = ${j.user_id}`;
-      if (await tableExists(tx, 'game.player_long_term_exposures'))
-        await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
+      await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await eraseActivity(tx, j.user_id);
       await eraseSocial(tx, j.user_id); // friends, requests, invitations, presence; open referral bindings voided
@@ -389,29 +373,19 @@ export const SCHEDULER_LEASE_MS = 5 * 60_000;
 export const SCHEDULER_BUDGET_MS = 40_000;
 
 type StepRecord = { status: 'OK' | 'ERROR' | 'SKIPPED'; ms: number; result?: unknown; error?: string };
-type LeaseState = 'acquired' | 'busy' | 'unavailable';
+type LeaseState = 'acquired' | 'busy';
 
 const jsonSafe = (_k: string, v: unknown) => (typeof v === 'bigint' ? Number(v) : v);
 
-function isMissingTable(e: unknown) {
-  return (e as { code?: string })?.code === '42P01';
-}
-
-/** Take the scheduler lease. 'unavailable' means migration 0027 is not applied yet: run without a lease, as before. */
 async function acquireLease(sql: Sql, holder: string, now: number): Promise<LeaseState> {
-  try {
-    const rows = await sql`
+  const rows = await sql`
       INSERT INTO ops.job_runs (name, lease_until, lease_holder, last_started_at)
       VALUES ('scheduler', ${new Date(now + SCHEDULER_LEASE_MS)}, ${holder}, ${new Date(now)})
       ON CONFLICT (name) DO UPDATE SET lease_until = EXCLUDED.lease_until, lease_holder = EXCLUDED.lease_holder,
         last_started_at = EXCLUDED.last_started_at
       WHERE ops.job_runs.lease_until IS NULL OR ops.job_runs.lease_until <= EXCLUDED.last_started_at
       RETURNING name`;
-    return rows.length ? 'acquired' : 'busy';
-  } catch (e) {
-    if (isMissingTable(e)) return 'unavailable';
-    throw e;
-  }
+  return rows.length ? 'acquired' : 'busy';
 }
 
 async function socialTick(sql: Sql, now: number) {
@@ -468,7 +442,6 @@ export async function runScheduled(
     log('warn', 'scheduled tick skipped: previous tick still holds the lease');
     return { skipped: 'lease_busy' as const };
   }
-  if (lease === 'unavailable') log('warn', 'scheduled tick without lease: apply migration 0027 (ops.job_runs)');
 
   const results: Record<string, unknown> = {};
   const records: Record<string, StepRecord> = {};
@@ -499,7 +472,7 @@ export async function runScheduled(
     ['lifecycle', () => pruneLifecycle(sql, now)],
     ['historyPurge', () => purgeHistory(sql, now)],
     ['projectionResync', () => runResyncs(sql, now)],
-    // friends and referrals (migration 0059; each part is a no-op without it): retention, code backfill while either
+    // friends and referrals (migration 0059): retention, code backfill while either
     // feature is on, and the bounded referral qualification pass
     ['social', () => socialTick(sql, now)],
     // IAP-06: held native purchases every 5 minutes, Apple's notification history hourly (iap-reconcile.ts)
@@ -552,7 +525,7 @@ export async function runScheduled(
   }
   const skipped = Object.keys(records).filter((k) => records[k]!.status === 'SKIPPED');
   if (skipped.length) log('warn', 'scheduled tick over budget', { skipped, budgetMs: budget });
-  if (lease === 'acquired') {
+  {
     try {
       const failing = await recordTick(sql, holder, now, records, clock() - t0);
       for (const f of failing)

@@ -27,7 +27,6 @@ import type { AnySql } from '@ka/db';
 import { applyClassicAnswer, levelForXp, stageForLevel, type Difficulty } from '@ka/game-engine';
 import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { assertNotMaintenance } from '../lib/guards';
-import { ephemeralLimiterAvailable } from '../lib/ratelimit';
 import { ACTIVE_POINTER_COLUMNS, applyActivePointer, loadActiveConfig } from './config-provider';
 import { cachedReleaseIds, primeReleaseConfig, publicQuestion, releaseConfig, revealFor } from './content';
 import { judgeSubmission, loadVariantKey } from './judge';
@@ -506,8 +505,7 @@ export const ANSWER_LIMIT = { bucket: 'answer', limit: 120, windowMs: 60_000 } a
 export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: string, sub: AnswerSubmission) {
   const { sql, now } = ctx;
   const windowStart = new Date(Math.floor(now / ANSWER_LIMIT.windowMs) * ANSWER_LIMIT.windowMs);
-  const ephemeral = await ephemeralLimiterAvailable(sql, now);
-  const limiter = ephemeral ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`;
+  const limiter = sql`ops.rate_limits_ephemeral`;
   // Keep the exact object we sent the revision for, even if another request advances the cache while awaiting SQL.
   const snapshot = snapshotOf(runId);
   const snapRev = snapshot?.revision ?? -1;
@@ -529,7 +527,7 @@ export async function submitAnswerHot(ctx: SoloCtx, userId: string, runId: strin
     known.deadline_at.getTime() >= now
   ) {
     const pinned = await releaseConfig(sql, snapshot.release_id);
-    const direct = await writeAnswer(ctx, userId, sub, snapshot, known, pinned, null, '', { ephemeral, windowStart });
+    const direct = await writeAnswer(ctx, userId, sub, snapshot, known, pinned, null, '', { windowStart });
     if (direct !== null) return direct;
   }
   // the reward day of this answer; the release config's timezone is checked against it once the config is known
@@ -601,7 +599,7 @@ async function writeAnswer(
   cfg: GameConfig,
   hotXp: HotXp | null,
   xpDay: string,
-  direct?: { ephemeral: boolean; windowStart: Date },
+  direct?: { windowStart: Date },
 ) {
   const { sql, now } = ctx;
   const key = await loadVariantKey(sql, plan.variant_id);
@@ -676,7 +674,7 @@ async function writeAnswer(
         AND q.opened_at=${plan.opened_at} AND q.deadline_at=${plan.deadline_at} AND q.deadline_at>=${new Date(now)}
         AND p.deleted_at IS NULL AND (p.banned_until IS NULL OR p.banned_until<=${new Date(now)})
     ), rl AS (
-      INSERT INTO ${direct.ephemeral ? sql`ops.rate_limits_ephemeral` : sql`ops.rate_limits`} AS t (actor,bucket,window_start,hits)
+      INSERT INTO ops.rate_limits_ephemeral AS t (actor,bucket,window_start,hits)
       SELECT user_id::text,${ANSWER_LIMIT.bucket},${direct.windowStart},1 FROM eligible
       ON CONFLICT (actor,bucket,window_start) DO UPDATE SET hits=t.hits+1 RETURNING hits
     ),`

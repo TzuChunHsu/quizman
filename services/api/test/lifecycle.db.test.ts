@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { purgeSoloRuns, pruneLifecycle, RUN_DETAIL_RETENTION_DAYS as PLAN_RETENTION_DAYS } from '../src/jobs/lifecycle';
+import { purgeSoloRuns, pruneLifecycle, RUN_DETAIL_RETENTION_DAYS } from '../src/jobs/lifecycle';
 import { runScheduled, TYPED_ANSWER_RETENTION_DAYS, pruneEphemeral } from '../src/jobs/tasks';
 import { buildFacts, reconcile, runAnalyticsJob } from '../src/services/analytics';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
@@ -130,15 +130,15 @@ async function purgeAll(now = h.clock.now()) {
 
 describe('which runs lose their detail', () => {
   it('deletes plan and answers of settled or refunded runs older than 7 days and keeps everything else', async () => {
-    const old = await endedRun(PLAN_RETENTION_DAYS + 1);
-    const cancelled = await endedRun(PLAN_RETENTION_DAYS + 1, { state: 'CANCELLED' });
-    const recent = await endedRun(PLAN_RETENTION_DAYS - 1);
+    const old = await endedRun(RUN_DETAIL_RETENTION_DAYS + 1);
+    const cancelled = await endedRun(RUN_DETAIL_RETENTION_DAYS + 1, { state: 'CANCELLED' });
+    const recent = await endedRun(RUN_DETAIL_RETENTION_DAYS - 1);
     const unsettled = await endedRun(30, { settled: false });
-    const topicNoFacts = await endedRun(PLAN_RETENTION_DAYS + 2, { mode: 'TOPIC' });
-    const topicWithFacts = await endedRun(PLAN_RETENTION_DAYS + 2, { mode: 'TOPIC' });
+    const topicNoFacts = await endedRun(RUN_DETAIL_RETENTION_DAYS + 2, { mode: 'TOPIC' });
+    const topicWithFacts = await endedRun(RUN_DETAIL_RETENTION_DAYS + 2, { mode: 'TOPIC' });
     await buildFacts(h.admin, [topicWithFacts.run]);
     // an active run that started long ago (reconnect must keep working)
-    const active = await endedRun(PLAN_RETENTION_DAYS + 5);
+    const active = await endedRun(RUN_DETAIL_RETENTION_DAYS + 5);
     await h.admin`UPDATE game.solo_runs SET state = 'NEXT_READY', finished_at = NULL, settled_at = NULL WHERE run_id = ${active.run}`;
 
     await purgeAll();
@@ -165,7 +165,7 @@ describe('which runs lose their detail', () => {
   });
 
   it('keeps a cancelled run whose entry is not refunded yet', async () => {
-    const c = await endedRun(PLAN_RETENTION_DAYS + 3, { state: 'CANCELLED' });
+    const c = await endedRun(RUN_DETAIL_RETENTION_DAYS + 3, { state: 'CANCELLED' });
     const quote = randomUUID();
     await h.admin`INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, release_id, config_hash, cost,
                                                     expires_at, used_at)
@@ -293,7 +293,7 @@ describe('real runs keep their results after the purge', () => {
     expect(before.perQuestion).toHaveLength(10);
     expect((before.facts[0] as { synthetic: boolean }).synthetic).toBe(true);
 
-    h.clock.advance((PLAN_RETENTION_DAYS + 1) * DAY);
+    h.clock.advance((RUN_DETAIL_RETENTION_DAYS + 1) * DAY);
     const res = await runScheduled(h.api, h.clock.now(), () => undefined, { budgetMs: 60_000 });
     expect((res as Record<string, unknown>).runPurge).toMatchObject({ applied: true });
     await purgeAll();
@@ -368,7 +368,7 @@ describe('real runs keep their results after the purge', () => {
       );
     const before = await snapshot();
     expect(await keys()).toEqual(expect.arrayContaining(['segment', 'levelMultTenths']));
-    h.clock.advance((PLAN_RETENTION_DAYS + 1) * DAY);
+    h.clock.advance((RUN_DETAIL_RETENTION_DAYS + 1) * DAY);
     await purgeAll();
     expect(await answerRows(runId)).toBe(0);
     const left = await keys();

@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync, chownSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { connect, type Sql } from '@ka/db';
 import { buildBundle, verifyDatabase } from '@ka/db/tooling';
-import { rateLimit, resetRateLimitTableCache } from '../src/lib/ratelimit';
+import { rateLimit } from '../src/lib/ratelimit';
 import { credit, ensureWallets } from '../src/services/wallet';
 
 const PG_BIN = process.env.PG_BIN ?? '/usr/lib/postgresql/16/bin';
@@ -125,7 +125,6 @@ async function main() {
 
   admin = connect({ url: url(), max: 1 });
   api = connect({ url: url('quizman_api', 'crash_test_only'), max: 2 });
-  resetRateLimitTableCache();
   const [after] = await admin<{ n: number }[]>`SELECT count(*)::int AS n FROM ops.rate_limits_ephemeral`;
   check('UNLOGGED flood limits are empty after the crash', after!.n === 0, `${after!.n} rows`);
   const restored = await snapshot(admin, user);

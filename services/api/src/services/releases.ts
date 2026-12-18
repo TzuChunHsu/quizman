@@ -979,13 +979,10 @@ async function insertManifest(
   let hash: string | undefined;
   let owner: string | undefined;
   if (reuseContentBanks) {
-    const [schema] = await tx<{ ready: boolean }[]>`SELECT to_regclass('content.question_banks') IS NOT NULL AS ready`;
-    if (schema?.ready) {
-      hash = await bankHash(m, topics);
-      const [bank] = await tx<{ owner_release_id: string }[]>`
+    hash = await bankHash(m, topics);
+    const [bank] = await tx<{ owner_release_id: string }[]>`
         SELECT owner_release_id FROM content.question_banks WHERE bank_hash = ${hash}`;
-      owner = bank?.owner_release_id;
-    }
+    owner = bank?.owner_release_id;
   }
 
   const summary = {

@@ -4,7 +4,7 @@
  * - SINGLE_OWNER is the default: the Owner runs the back office alone, with TOTP, previews, budgets and time locks
  *   in place of a second approver (owner-mode.ts).
  * - From migration 0053 the Owner can switch the mode in the CMS. The choice is one row in ops.operating_mode; the
- *   deploy's OPERATING_MODE (default SINGLE_OWNER) applies until a row exists, and before 0053.
+ *   deploy's OPERATING_MODE (default SINGLE_OWNER) applies until a row exists.
  * - Fail closed: a stored or deployed value that is not a known mode refuses every admin action; it never falls back
  *   to a more permissive mode. Only an active OWNER, with a fresh TOTP re-authentication and a reason, can switch,
  *   and every switch is audited.

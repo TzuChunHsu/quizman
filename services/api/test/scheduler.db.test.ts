@@ -3,10 +3,8 @@ import { softReset } from '@ka/game-engine';
 import { DEFAULT_CONFIG, GameConfigSchema } from '@ka/shared';
 import { loadActiveConfig } from '../src/services/config-provider';
 import { recentExposure } from '../src/services/plans';
-import { resetRateLimitTableCache, rateLimit } from '../src/lib/ratelimit';
+import { rateLimit } from '../src/lib/ratelimit';
 import {
-  EXPOSURE_FALLBACK_RETENTION_DAYS,
-  EXPOSURE_RETENTION_DAYS,
   EXPOSURE_KEEP_GLOBAL,
   EXPOSURE_KEEP_TOPIC,
   PRUNE_BATCH,
@@ -131,14 +129,6 @@ it('drains saved deletion notices through the injected transport and retains non
   ).toEqual([{ target_kind: 'ROOM', attempts: 1 }]);
 });
 
-it('still runs every step before migration 0027 is applied', async () => {
-  await h.admin`DROP TABLE ops.job_runs`;
-  const res = await runScheduled(h.api, h.clock.now() + 600_000, log);
-  expect(res).toHaveProperty('prune');
-  expect(res).not.toHaveProperty('skipped');
-  expect(logs.some((l) => l.msg.includes('apply migration 0027'))).toBe(true);
-});
-
 const exposureRows = (user: string, rows: { at: number; topic?: string }[]) =>
   rows.map((r, i) => ({
     user_id: user,
@@ -260,7 +250,6 @@ it('walks players a page at a time and remembers where it stopped', async () => 
 
 it('counts answer, room ticket and queue limits in the crash-safe-optional table, everything else in the logged one', async () => {
   const now = h.clock.now();
-  resetRateLimitTableCache();
   await rateLimit(h.api, 'user:x', 'answer', 120, 60_000, now);
   await rateLimit(h.api, 'user:x', 'room.ticket', 30, 60_000, now);
   await rateLimit(h.api, 'user:x', 'queue', 30, 600_000, now);
@@ -282,32 +271,4 @@ it('counts answer, room ticket and queue limits in the crash-safe-optional table
   // dead ephemeral windows go after an hour
   await h.admin`INSERT INTO ops.rate_limits_ephemeral VALUES ('user:z', 'answer', ${new Date(now - 2 * 3_600_000)}, 3)`;
   expect((await pruneEphemeral(h.api, now)).ephemeralLimits).toBe(1);
-});
-
-it('keeps the old rules until migration 0028 is applied', async () => {
-  const h2 = await setup('scheduler_premig');
-  try {
-    await publishSynthetic(h2, { releaseId: 'sched-pre', seq: 1 });
-    await h2.admin`DROP TABLE ops.rate_limits_ephemeral`;
-    await h2.admin`DROP TABLE ops.job_cursors`;
-    resetRateLimitTableCache();
-    const now = h2.clock.now();
-    const user = crypto.randomUUID();
-    await h2.admin`INSERT INTO game.question_exposures ${h2.admin(
-      exposureRows(user, [
-        { at: now - (EXPOSURE_FALLBACK_RETENTION_DAYS + 1) * DAY },
-        { at: now - (EXPOSURE_RETENTION_DAYS + 1) * DAY },
-      ]),
-    )}`;
-    const res = await pruneEphemeral(h2.api, now);
-    expect(res).toMatchObject({ exposures: 1, ephemeralLimits: 0 });
-    await rateLimit(h2.api, 'user:x', 'answer', 120, 60_000, now);
-    const [row] = await h2.admin<
-      { n: number }[]
-    >`SELECT count(*)::int AS n FROM ops.rate_limits WHERE bucket = 'answer'`;
-    expect(row!.n).toBe(1);
-  } finally {
-    resetRateLimitTableCache();
-    await h2.close();
-  }
 });
