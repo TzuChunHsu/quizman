@@ -7,7 +7,21 @@ const VERSION = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/;
 const CATEGORIES = ['NOTICE', 'EVENT', 'MAINTENANCE', 'UPDATE'];
 const AUDIENCES = ['ALL', 'REGISTERED', 'GUESTS'];
 const PLATFORMS = ['android', 'ios'];
-const ACTIONS = ['SHOP', 'TOPICS', 'BATTLE', 'RANKED', 'CLASSIC', 'MAIL', 'LEADERBOARD', 'ACHIEVEMENTS'];
+const ACTIONS = [
+  'SHOP',
+  'TOPICS',
+  'BATTLE',
+  'RANKED',
+  'CLASSIC',
+  'MAIL',
+  'LEADERBOARD',
+  'ACHIEVEMENTS',
+  // migration 0060 (operations-ready)
+  'MISSIONS',
+  'WARDROBE',
+  'REDEEM',
+  'FRIENDS',
+];
 
 const cmp = (a, b) => {
   const pa = a.split('.').map(Number);
@@ -47,6 +61,7 @@ export function announcementProblems(row) {
   if (row.link_url && !/^https:\/\//.test(row.link_url)) out.push('外部連結必須是 https://');
   if (row.link_url && row.action_screen) out.push('外部連結和 App 內頁面只能選一個');
   if (row.urgent && !row.ends_at) out.push('緊急公告必須設定結束時間');
+  if (row.popup && !row.ends_at) out.push('登入彈窗必須設定結束時間');
   if (row.starts_at && row.ends_at && !(new Date(row.starts_at) < new Date(row.ends_at)))
     out.push('結束時間要晚於開始時間');
   return out;

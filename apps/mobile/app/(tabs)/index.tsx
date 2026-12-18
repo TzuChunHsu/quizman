@@ -18,7 +18,8 @@ import {
   categoryLabel,
   noticeDestination,
   noticeLabel,
-  urgentNotice,
+  boardNotice,
+  launchNotice,
   type Notice,
 } from '../../src/lib/announcements.logic';
 import type { ConditionalValue } from '../../src/lib/request-optimizer';
@@ -153,8 +154,9 @@ function HomeContent() {
       ]
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;
-  const notice = home.data?.announcements[0];
-  const urgent = urgentNotice(notice, dismissed);
+  const notice = boardNotice(home.data?.announcements);
+  // an unread urgent notice, else the once-per-player login popup (operations-ready §7)
+  const urgent = launchNotice(home.data?.announcements, dismissed);
   const urgentDestination = urgent ? noticeDestination(urgent) : null;
   const closeUrgent = () => {
     if (!urgent) return;
@@ -217,7 +219,11 @@ function HomeContent() {
             accessibilityRole={notice ? 'button' : undefined}
             accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? noticeLabel(notice) : boardGreeting(now)}`}
             disabled={!notice}
-            onPress={() => router.push('/announcements')}
+            onPress={() => {
+              const to = notice?.home_banner ? noticeDestination(notice) : null;
+              if (to?.kind === 'screen') router.push(to.route as never);
+              else router.push('/announcements');
+            }}
           >
             <View style={styles.signLight} />
             <View style={{ flex: 1, gap: 6 }}>

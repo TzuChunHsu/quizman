@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { categoryLabel, noticeDestination, noticeLabel, urgentNotice, type Notice } from './announcements.logic';
+import {
+  boardNotice,
+  categoryLabel,
+  launchNotice,
+  noticeDestination,
+  noticeLabel,
+  urgentNotice,
+  type Notice,
+} from './announcements.logic';
 
 const base: Notice = { announcement_id: 'a', title: '維護通知', body: '今晚維護' };
 
@@ -33,5 +41,34 @@ describe('announcements logic', () => {
     expect(urgentNotice(urgent, new Set(['a']))).toBeNull();
     expect(urgentNotice({ ...base, read: false }, new Set())).toBeNull();
     expect(urgentNotice(undefined, new Set())).toBeNull();
+  });
+});
+
+describe('operations-ready notices', () => {
+  const base: Notice = { announcement_id: 'a', title: 'A', body: '', read: false };
+  it('opens an unread urgent notice before a popup', () => {
+    const urgent = { ...base, announcement_id: 'u', urgent: true };
+    const popup = { ...base, announcement_id: 'p', popup: true };
+    expect(launchNotice([urgent, popup], new Set())).toBe(urgent);
+    expect(launchNotice([urgent, popup], new Set(['u']))).toBe(popup);
+  });
+  it('shows a popup once: never when read or dismissed this session', () => {
+    const popup = { ...base, announcement_id: 'p', popup: true };
+    expect(launchNotice([base, popup], new Set())).toBe(popup);
+    expect(launchNotice([{ ...popup, read: true }], new Set())).toBeNull();
+    expect(launchNotice([popup], new Set(['p']))).toBeNull();
+    // an old server sends no read state: no popup rather than one on every launch
+    expect(launchNotice([{ ...popup, read: null }], new Set())).toBeNull();
+    expect(launchNotice(undefined, new Set())).toBeNull();
+  });
+  it('puts a home banner on the board ahead of newer notices', () => {
+    const banner = { ...base, announcement_id: 'b', home_banner: true };
+    expect(boardNotice([base, banner])).toBe(banner);
+    expect(boardNotice([base])).toBe(base);
+    expect(boardNotice([])).toBeUndefined();
+  });
+  it('opens the new in-app screens', () => {
+    expect(noticeDestination({ action_screen: 'MISSIONS' })).toEqual({ kind: 'screen', route: '/missions', label: '查看任務' });
+    expect(noticeDestination({ action_screen: 'REDEEM' })?.kind).toBe('screen');
   });
 });

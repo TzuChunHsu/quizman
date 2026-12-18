@@ -1141,7 +1141,9 @@ export function playerRoutes() {
   r.get('/home', async (c) => {
     const d = c.get('deps');
     const now = d.now();
-    const limit = c.req.query('preview') === '1' ? 1 : 20;
+    // The lobby preview carries the board notice plus room for an unread login popup and a home banner (§7):
+    // those sort right after urgent notices, and an older app still reads only the first item.
+    const limit = c.req.query('preview') === '1' ? 3 : 20;
     const active = await loadActiveConfig(d.sql, now);
     const { items: announcements, unreadCount } = await notices.homeAnnouncements(d.sql, {
       releaseId: active.releaseId,

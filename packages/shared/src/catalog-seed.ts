@@ -580,8 +580,69 @@ const reward = (r: { coins?: number; credits?: number; gems?: number; items?: st
  * so a value the Owner already entered is never overwritten), new title and home theme rows, and the achievement and
  * mission drafts. Deterministic: running it twice gives the same file.
  */
+/**
+ * Launch notices (operations-ready §7 and §10). Seeded as CMS drafts: nothing reaches players until the Owner
+ * approves the rows and publishes a release. Fixed ids keep setup from creating a second copy. The login popup
+ * needs an end time; the Owner moves it to about two weeks after the launch date.
+ */
+export const SUPPORT_EMAIL = 'hello@codegi.org';
+export const LAUNCH_ANNOUNCEMENTS: readonly Record<string, unknown>[] = [
+  {
+    id: '6f1d0c5e-0060-4a00-8000-000000000001',
+    title: '考考你正式上線！',
+    body: `歡迎來到考考你！每天挑戰經典題、主題挑戰和好友對戰，累積柯基幣換造型。遇到問題請寫信到 ${SUPPORT_EMAIL}，我們會盡快回覆。`,
+    category: 'NOTICE',
+    priority: 100,
+    pinned: true,
+    home_banner: true,
+    popup: true,
+    ends_at: '2027-03-31T15:59:59Z',
+    status: 'draft',
+  },
+  {
+    id: '6f1d0c5e-0060-4a00-8000-000000000002',
+    title: '新手指南：三分鐘上手',
+    body: '先玩一局經典模式熟悉規則：答得越快分數越高，連續答對還有連擊加分。主題挑戰可以選喜歡的題材，好友房能和朋友即時對戰。看完教學就出發吧！',
+    category: 'NOTICE',
+    priority: 80,
+    pinned: true,
+    action_screen: 'CLASSIC',
+    status: 'draft',
+  },
+  {
+    id: '6f1d0c5e-0060-4a00-8000-000000000003',
+    title: '每日與每週任務登場',
+    body: '每天 3 個每日任務、每週 3 個每週任務，完成後到任務頁領取柯基幣和靈感；全部完成還能打開寶箱。每日任務在台北時間凌晨 0 點更新，每週任務在週一更新。',
+    category: 'EVENT',
+    priority: 70,
+    action_screen: 'MISSIONS',
+    status: 'draft',
+  },
+  {
+    id: '6f1d0c5e-0060-4a00-8000-000000000004',
+    title: '商店新品上架',
+    body: '頭像框、名牌、稱號、背景、表情包和勝利動畫都來了。每日精選每天更換，有折扣時會標出原價；已擁有的造型不會重複販售。先到造型館試穿再決定！',
+    category: 'UPDATE',
+    priority: 60,
+    home_banner: true,
+    action_screen: 'SHOP',
+    status: 'draft',
+  },
+  {
+    id: '6f1d0c5e-0060-4a00-8000-000000000005',
+    title: '兌換碼怎麼用？',
+    body: `在設定裡的「兌換碼」輸入官方公布的代碼，就能領取獎勵。每個代碼都有使用期限和次數限制，請只使用考考你官方公布的代碼。有問題請寫信到 ${SUPPORT_EMAIL}。`,
+    category: 'NOTICE',
+    priority: 50,
+    action_screen: 'REDEEM',
+    status: 'draft',
+  },
+];
+
 export function buildCatalogSeed(current: SeedFile, achievements: readonly AchievementDef[]): SeedFile {
-  const kept = current.items.filter((r) => r.collection !== 'ka_achievements' && r.collection !== 'ka_missions');
+  const kept = current.items.filter(
+    (r) => r.collection !== 'ka_achievements' && r.collection !== 'ka_missions' && r.collection !== 'ka_announcements',
+  );
   const shopIds = new Set(kept.filter((r) => r.collection === 'ka_shop_items').map((r) => String(r.item.id)));
   const titleRows = TITLE_CATALOG.filter((t) => !shopIds.has(t.id)).map((t, i) => ({
     collection: 'ka_shop_items',
@@ -663,5 +724,6 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
         status: 'draft',
       },
     });
+  for (const a of LAUNCH_ANNOUNCEMENTS) items.push({ collection: 'ka_announcements', source: 'catalog-seed', item: { ...a } });
   return { note: current.note, items };
 }
