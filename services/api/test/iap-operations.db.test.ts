@@ -397,3 +397,20 @@ describe('IAP-06 reconciliation', () => {
     expect(row?.source).toBe('history');
   });
 });
+
+describe('IAP-07 CMS overview', () => {
+  it('is signed, lists held and settled transactions, notifications and testers, and carries no evidence', async () => {
+    const unsigned = await call(h, 'GET', '/internal/iap/overview');
+    expect(unsigned.status).toBe(401);
+    const r = await signedCall(h, 'GET', '/internal/iap/overview', undefined, SECRETS.publishSigning);
+    expect(r.status).toBe(200);
+    const o = r.body.data;
+    expect(o).toMatchObject({ ledger: true, operations: true });
+    expect(o.transactions.some((t: { status: string }) => t.status === 'VERIFIED')).toBe(true);
+    expect(o.transactions.some((t: { status: string }) => t.status === 'GRANTED')).toBe(true);
+    expect(o.notifications.length).toBeGreaterThan(0);
+    expect(o.testers.length).toBeGreaterThan(0);
+    const text = JSON.stringify(o);
+    expect(text).not.toMatch(/evidence|sha256|signedTransaction|signedPayload|"h\./i);
+  });
+});

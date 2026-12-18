@@ -6,6 +6,7 @@ import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/surviv
  *  - Realtime DOs and jobs sign with SERVICE_SIGNING_SECRET: match plans, settlements, reservations, room status.
  * The CMS never receives game DB credentials; this is its only write path.
  */
+import { iapOverview } from '../services/iap-overview';
 import { Hono, type Context } from 'hono';
 import type { AnySql } from '@ka/db';
 import {
@@ -438,6 +439,11 @@ export function internalRoutes() {
     return ok(c, await revocationStorage(d, req.assetVersionId, req.staffId));
   });
 
+  // native purchase overview for the CMS (IAP-07): ledger with held transactions, notification inbox, Sandbox testers
+  r.get('/iap/overview', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await iapOverview(d.sql, d.now()));
+  });
   // cosmetic usage for the CMS (ASSET-10): counts per item and per asset version, no user ids, deleted accounts excluded
   r.get('/analytics/cosmetics', async (c) => {
     const d = c.get('deps');

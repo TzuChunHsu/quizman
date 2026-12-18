@@ -32,6 +32,14 @@ import { MAIL_COLLECTION, mailDraftBody, mailProblems, mailReportSummary } from 
 import { ACTIVITY_COLLECTION, activityRows } from './activity.js';
 import { ECONOMY_COLLECTION, economyRows, KPI_COLLECTION, kpiRows } from './dashboards.js';
 import {
+  NOTIFICATIONS_COLLECTION,
+  notificationRows,
+  TESTERS_COLLECTION,
+  testerRows,
+  TRANSACTIONS_COLLECTION,
+  transactionRows,
+} from './iap-overview.js';
+import {
   FIELDS_COLLECTION,
   fieldRows,
   fillRow,
@@ -1495,6 +1503,27 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   schedule('9,39 * * * *', () => run('dashboards sync', syncDashboards()));
   init('app.after', () => {
     setTimeout(() => run('dashboards sync', syncDashboards()), 35000).unref?.();
+  });
+
+  // native purchases (IAP-07, docs/IAP_03_07.md): the purchase ledger with held transactions, the store notification
+  // inbox and the Sandbox testers, read-only. Each collection is replaced whole from one API answer.
+  async function syncIapOverview() {
+    const r = await signedFetch(env, 'GET', '/internal/iap/overview');
+    if (!r.ok) throw new Error(`iap overview: ${r.error?.code ?? r.status}`);
+    const at = r.data.generatedAt;
+    for (const [collection, rows] of [
+      [TRANSACTIONS_COLLECTION, transactionRows(r.data, at)],
+      [NOTIFICATIONS_COLLECTION, notificationRows(r.data, at)],
+      [TESTERS_COLLECTION, testerRows(r.data, at)],
+    ]) {
+      const s = await svc(collection);
+      for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
+      await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
+    }
+  }
+  schedule('4,19,34,49 * * * *', () => run('iap overview sync', syncIapOverview()));
+  init('app.after', () => {
+    setTimeout(() => run('iap overview sync', syncIapOverview()), 45000).unref?.();
   });
 
   // cosmetic usage (ASSET-10): owners, equippers, on-sale state and releases per item and per asset version, counts

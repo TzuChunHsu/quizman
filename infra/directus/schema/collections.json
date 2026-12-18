@@ -6329,5 +6329,396 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ops_iap_transactions",
+    "meta": {
+      "note": "原生購買紀錄（唯讀，每 15 分鐘從遊戲資料庫同步）：App Store 交易的驗證、發放、退款與拒絕。「保留待查」是已確認真實但還沒發放的交易，系統會自動向 Apple 重新查詢；超過一小時或重試用完會標示需要人工確認。目前正式環境仍由 RevenueCat 處理購買，這裡只會有測試或未來原生購買的資料。",
+      "icon": "receipt_long",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_iap_transactions"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "交易代碼（平台|環境|Apple 交易編號）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "environment",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "環境：正式或測試（Sandbox）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "store_transaction_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "Apple 交易編號"
+        },
+        "schema": {}
+      },
+      {
+        "field": "product_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "商品代碼"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "玩家 ID（保留待查且無法對應帳號時為空）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "狀態代碼：VERIFIED、GRANTED、REFUNDED、REJECTED"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "狀態"
+        },
+        "schema": {}
+      },
+      {
+        "field": "detail",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "說明（例如保留的原因）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "purchased_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "購買時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "created_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "首次收到時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "updated_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後更新時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reconcile_attempts",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "自動向 Apple 重新查詢的次數"
+        },
+        "schema": {}
+      },
+      {
+        "field": "next_reconcile_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "下次自動查詢時間（空白＝不再自動查詢）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "needs_review",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "需要人工確認"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_iap_notifications",
+    "meta": {
+      "note": "App Store 伺服器通知（唯讀，每 15 分鐘同步）：Apple 傳來的購買、退款、撤銷與測試通知，以及系統怎麼處理。「需要人工確認」包含退款被撤回、退款被拒與 Apple 的消費資訊請求，系統不會自動改帳。",
+      "icon": "notifications",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_iap_notifications"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "通知編號"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "environment",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "環境"
+        },
+        "schema": {}
+      },
+      {
+        "field": "notification_type",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "通知類型"
+        },
+        "schema": {}
+      },
+      {
+        "field": "subtype",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "子類型"
+        },
+        "schema": {}
+      },
+      {
+        "field": "store_transaction_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "相關的 Apple 交易編號"
+        },
+        "schema": {}
+      },
+      {
+        "field": "received_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "收到時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "source",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "來源：即時通知或補收"
+        },
+        "schema": {}
+      },
+      {
+        "field": "outcome",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "結果代碼：SETTLED、HELD、IGNORED、REVIEW"
+        },
+        "schema": {}
+      },
+      {
+        "field": "outcome_label",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "結果"
+        },
+        "schema": {}
+      },
+      {
+        "field": "detail",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "說明"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_iap_testers",
+    "meta": {
+      "note": "Sandbox 測試帳號（唯讀，每 15 分鐘同步）：正式環境下只有這些玩家的 Sandbox（TestFlight）購買會發放，其他人的會保留待查。要新增或移除，請在管理請求選 iap_tester_add 或 iap_tester_remove（Owner 專用）。",
+      "icon": "science",
+      "singleton": false,
+      "group": null
+    },
+    "schema": {
+      "name": "ops_iap_testers"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "玩家 ID"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "user_id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "玩家 ID"
+        },
+        "schema": {}
+      },
+      {
+        "field": "nickname",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "暱稱"
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "加入原因"
+        },
+        "schema": {}
+      },
+      {
+        "field": "active",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "目前是測試帳號"
+        },
+        "schema": {}
+      },
+      {
+        "field": "added_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "加入時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "revoked_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "移除時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "synced_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "最後同步時間"
+        },
+        "schema": {}
+      }
+    ]
   }
 ]
