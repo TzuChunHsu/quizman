@@ -4,7 +4,7 @@
  * player's money and profile, pass every security check and serve the current API end to end.
  *
  * Start points: 0026 (last migration confirmed in production), 0030, 0031 (minimization v2), 0033 (liveops, PR #11/#12)
- * 0034 and 0040 (the observed hosted game ledger on 2026-12-15). The empty path is every other DB test file.
+ * 0034, 0040 and 0055 (hosted ledger on 2026-12-17). The empty path is every other DB test file.
  */
 import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -127,7 +127,7 @@ describe('migration upgrade paths', () => {
     expect(failed(await verifyDatabase(fresh))).toEqual([]);
   });
 
-  for (const start of ['0026', '0030', '0031', '0033', '0034', '0040']) {
+  for (const start of ['0026', '0030', '0031', '0033', '0034', '0040', '0055']) {
     it(`from ${start}: data kept, schema equal to fresh, checks pass, API works`, async () => {
       const name = `upgrade_${start}`;
       const db = `ka_test_${name}`;

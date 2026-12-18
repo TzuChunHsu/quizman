@@ -39,6 +39,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 function retry(failureCount: number, error: unknown): boolean {
   if (failureCount >= 1) return false;
   if (!(error instanceof ApiError)) return true;
+  if (error.code === 'NO_ACTIVE_RELEASE') return false;
   return error.status === 0 || error.status === 429 || error.status >= 500;
 }
 
@@ -64,7 +65,7 @@ function PublicConfig() {
   const setDisplay = useDisplay((d) => d.setFromServer);
   const lowData = useSession((x) => !!x.settings.lowDataMode);
   const [active, setActive] = useState(() => AppState.currentState === 'active');
-  const { data, dataUpdatedAt } = useQuery(
+  const { data, dataUpdatedAt, error } = useQuery(
     publicConfigOptions(queryClient, APP_CONFIG.appVersion, APP_CONFIG.protocol, fetchPublicConfig, active, lowData),
   );
 
@@ -81,6 +82,11 @@ function PublicConfig() {
   }, []);
 
   useEffect(() => {
+    if (error) {
+      if (error instanceof ApiError && error.code === 'NO_ACTIVE_RELEASE')
+        useService.getState().note({ kind: 'config', maintenance: true });
+      return;
+    }
     if (!data) return; // On a failed refresh keep the last verified settings, or bundled defaults.
     const raw = data.data.config;
     setDisplay(raw);
@@ -88,7 +94,7 @@ function PublicConfig() {
       .getState()
       .set(gateFromConfig(raw, { version: APP_CONFIG.appVersion, protocol: APP_CONFIG.protocol }));
     useService.getState().note({ kind: 'config', maintenance: (raw as { maintenance?: unknown }).maintenance });
-  }, [data, dataUpdatedAt, setDisplay]);
+  }, [data, dataUpdatedAt, error, setDisplay]);
   return null;
 }
 
@@ -206,7 +212,7 @@ function MaintenanceScreen() {
           <Mascot size={80} mood="sad" />
           <Title>系統維護中</Title>
           <Body style={{ textAlign: 'center' }}>
-            我們正在更新伺服器，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。
+            遊戲內容或伺服器正在準備中，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。
           </Body>
         </View>
         <Button

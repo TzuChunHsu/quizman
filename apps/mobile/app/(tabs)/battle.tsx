@@ -1,3 +1,4 @@
+import { useRankedAvailability } from '../../src/lib/use-ranked-availability';
 /**
  * 對戰 tab (運動會): the player's ranked standing, one entry per ranked queue with its opening hours, friend rooms
  * and leaderboards. Queueing itself happens on /ranked; rooms are created or joined on /room.
@@ -40,6 +41,7 @@ export default function Battle() {
   const me = useSession((s) => s.me);
   const guest = !!me?.isGuest;
   const now = useMinute();
+  const availability = useRankedAvailability();
 
   return (
     <Screen edges={[]}>
@@ -74,7 +76,7 @@ export default function Battle() {
 
       <SectionTitle>排位賽</SectionTitle>
       {MODES.map((m) => {
-        const open = queueOpenNow(d.rankedSchedule[m], now);
+        const open = availability?.[m] === true && queueOpenNow(d.rankedSchedule[m], now);
         return (
           <View key={m} style={styles.lane}>
             <View
@@ -86,7 +88,10 @@ export default function Battle() {
             <View style={{ flex: 1, gap: space.xs }}>
               <View style={styles.laneHead}>
                 <Text style={styles.laneTitle}>{d.ui.answerModeLabels[m]}排位</Text>
-                <Tag text={open ? '開放中' : '休息中'} tone={open ? 'green' : 'navy'} />
+                <Tag
+                  text={guest ? '需綁定' : !availability ? '待確認' : open ? '開放中' : '暫停開放'}
+                  tone={open ? 'green' : 'navy'}
+                />
               </View>
               <Text style={styles.laneBody}>{BLURB[m]}兩種排位各自計分、各自排行。</Text>
               <View style={styles.laneTime}>
@@ -94,11 +99,11 @@ export default function Battle() {
                 <Text style={styles.laneTimeText}>{scheduleText(d.rankedSchedule[m])}</Text>
               </View>
               <Button
-                label={guest ? '綁定帳號後開放' : open ? '進入排位' : '查看開放時間'}
+                label={guest ? '綁定帳號後開放' : open ? '進入排位' : '目前未開放'}
                 kind="secondary"
                 icon={open && !guest ? 'chevron' : undefined}
                 compact
-                disabled={guest}
+                disabled={!open}
                 onPress={() => router.push({ pathname: '/ranked', params: { mode: m } })}
               />
             </View>

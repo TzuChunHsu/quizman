@@ -44,6 +44,10 @@ export function createApp(deps: Deps) {
     const requestId = c.get('requestId') ?? 'unknown';
     if (err instanceof ApiError) {
       const status = ERROR_STATUS[err.code];
+      if (c.req.path === '/v1/config' && err.details?.reason === 'NO_ACTIVE_RELEASE') {
+        c.header('X-QuizMan-Status', 'NO_ACTIVE_RELEASE');
+        c.header('Cache-Control', 'no-store');
+      }
       if (status >= 500) deps.log('error', err.message, mask({ code: err.code, requestId }));
       return c.json(
         {
