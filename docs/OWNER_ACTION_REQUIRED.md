@@ -1,5 +1,19 @@
 # Owner Action Required
 
+## 極限攻防 and CMS V2 (ADR 0036, 2026-12-18)
+
+Merged with `flags.quizDuel` on by default; the hosted game changes only when you publish a new release.
+
+1. **Check the draft numbers** in the CMS bookmark 「極限攻防設定」 (group `quizDuel`): 60 s per player, −2 s wrong,
+   −4 s skip, 3 wrong answers replace the question, 2 legs, difficulty 50/40/10, 60 planned questions.
+2. **Question bank:** the duel needs enough approved, ranked-eligible TEXT_ENTRY questions (at least 20 per match
+   after fallback). The ranked readiness check reports a shortage.
+3. **Build the app** with this change before publishing a release that keeps the flag on; older builds cannot show the
+   duel.
+4. **Restart the CMS** once so the setup adds the question relations and access migration 0017 adds the bookmarks.
+5. **Cosmetic assets:** upload the art (`tools/cosmetics/import.mjs` with your CMS token); the bookmark
+   「還沒接上素材的商品」 lists the shop items still without an asset version.
+
 ## Login system (ADR 0035, 2026-12-18)
 
 The code is merged and dark. To use it, in this order:

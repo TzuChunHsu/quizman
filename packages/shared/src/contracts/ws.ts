@@ -56,6 +56,9 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
   ),
   env('CS_TOPIC_VOTE', z.strictObject({ categoryId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/) })),
   env('CS_REMATCH', z.strictObject({})),
+  // 極限攻防 (Quiz Duel): the player whose turn it is answers or skips; `rev` is the duel revision they saw
+  env('DUEL_ANSWER', z.strictObject({ rev: z.number().int().min(0), answerText: z.string().max(256) })),
+  env('DUEL_SKIP', z.strictObject({ rev: z.number().int().min(0) })),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
@@ -96,6 +99,8 @@ export type ServerMessageType =
   | 'CS_DELTA'
   | 'CS_VOTE_STARTED'
   | 'CS_VOTE_COMPLETED'
+  /** 極限攻防: public duel view (clocks, turn, legs), the events since the last update and the questions on screen */
+  | 'DUEL_UPDATE'
   | 'RESYNC_REQUIRED';
 
 export interface ServerEnvelope<T = unknown> {

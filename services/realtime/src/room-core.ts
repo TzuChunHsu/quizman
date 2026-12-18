@@ -10,6 +10,21 @@
  * until REVEAL, ties are DRAW (never decided by milliseconds), and every player gets the same questions & option order.
  */
 import {
+  answerDuel,
+  buildDuelStreams,
+  createDuelState,
+  duelExposure,
+  duelShownCount,
+  DuelError,
+  forfeitDuel,
+  nextDuelAlarm,
+  publicDuelView,
+  shuffled,
+  skipDuel,
+  tickDuel,
+  type DuelEvent,
+  type DuelState,
+  type DuelStep,
   cancelCs,
   castCsTopicVote,
   castCsVote,
@@ -56,8 +71,20 @@ import {
   rankedScoringRules,
 } from '@ka/shared';
 
-/** SURVIVAL: a Category Survival game is running (the game's own phases live in RoomState.cs). */
-export type Phase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'QUESTION' | 'REVEAL' | 'SURVIVAL' | 'FINISHED' | 'ABORTED';
+/**
+ * SURVIVAL: a Category Survival game is running (the game's own phases live in RoomState.cs).
+ * DUEL: a 極限攻防 duel is running (turns, clocks and legs live in RoomState.duel).
+ */
+export type Phase =
+  | 'LOBBY'
+  | 'WAITING'
+  | 'COUNTDOWN'
+  | 'QUESTION'
+  | 'REVEAL'
+  | 'SURVIVAL'
+  | 'DUEL'
+  | 'FINISHED'
+  | 'ABORTED';
 
 export interface PlanQuestion {
   index: number;
@@ -71,6 +98,8 @@ export interface PlanQuestion {
     negatives: string[];
     profile: string | null;
   };
+  /** from the API plan; used to pair fair duel questions */
+  difficulty?: string | null;
 }
 
 export interface MatchPlan {
@@ -93,7 +122,7 @@ export interface RoomSettings {
   speedEnabled: boolean;
   pressureTrial: boolean;
   /** absent on rooms created before Category Survival = QUIZ */
-  mode?: 'QUIZ' | 'CATEGORY_SURVIVAL';
+  mode?: 'QUIZ' | 'CATEGORY_SURVIVAL' | 'QUIZ_DUEL';
   /** Category Survival settings, fixed when the room is created (spec §23.3: locked once the game starts) */
   survival?: SurvivalRoomSettings;
 }
@@ -188,6 +217,8 @@ export interface RoomState {
   entry?: RoomEntry;
   /** Category Survival game state once the bank is pinned (the bank itself is kept by the DO, never in here) */
   cs?: CsState;
+  /** 極限攻防 duel once the plan is loaded (built at plan time, running from the end of the countdown) */
+  duel?: DuelState;
 }
 
 /** Why a held shared entry is given back (sent to the API, which refunds the payer once). */
@@ -301,12 +332,22 @@ export function ticketRevoked(s: RoomState, userId: string, issuedAt: number, lo
 }
 
 /** Phases in which a disconnect can lead to a match forfeit. */
-const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL', 'SURVIVAL'];
+const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL', 'SURVIVAL', 'DUEL'];
 
 const hasMatchLock = (s: RoomState) =>
   MATCH_PHASES.includes(s.phase) && (s.kind === 'RANKED' || s.plan !== null || s.cs !== undefined);
 
 export const isSurvival = (s: { settings: RoomSettings }) => s.settings.mode === 'CATEGORY_SURVIVAL';
+export const isDuel = (s: { settings: RoomSettings }) => s.settings.mode === 'QUIZ_DUEL';
+
+/**
+ * Ranked typed matches are 極限攻防 while flags.quizDuel is on in the room's pinned release: the typing ranked mode
+ * is replaced, not run beside it (Owner, 2026-12-18). Multiple choice ranked is unchanged.
+ */
+export function rankedSettings(cfg: GameConfig, kind: 'ROOM' | 'RANKED', settings: RoomSettings): RoomSettings {
+  if (kind !== 'RANKED' || settings.answerMode !== 'TEXT_ENTRY' || !cfg.flags.quizDuel) return settings;
+  return { ...settings, mode: 'QUIZ_DUEL', maxPlayers: 2, comboClimax: false, speedEnabled: false };
+}
 
 // ------------------------------------------------------------------ creation
 
@@ -332,7 +373,7 @@ export function createRoomState(p: {
     seasonId: p.seasonId ?? null,
     releaseId: p.releaseId,
     configHash: p.configHash,
-    settings: p.settings,
+    settings: rankedSettings(p.cfg, p.kind, p.settings),
     phase: p.kind === 'RANKED' ? 'WAITING' : 'LOBBY',
     hostId: p.hostId,
     players: {},
@@ -468,6 +509,7 @@ export function snapshotFor(s: RoomState, userId: string) {
     reveal: s.phase === 'REVEAL' && q ? revealPayload(s, q) : null,
     phaseEndsAt: s.phaseEndsAt,
     ...(s.cs ? { survival: publicCsView(s.cs) } : {}),
+    ...(s.duel && s.phase !== 'COUNTDOWN' ? { duel: duelPayload(s, [], s.endedAt ?? 0) } : {}),
     ...(s.endStatus ? { result: resultPayload(s) } : {}),
   };
 }
@@ -678,6 +720,9 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
     throw new RoomError('MODE_DISABLED', 'category survival is disabled');
   if (isSurvival(s) && present.length > Math.min(s.settings.maxPlayers, cfg.survival.maxPlayers))
     throw new RoomError('INVALID_STATE', 'too many players for this mode');
+  if (isDuel(s) && !(cfg.flags.quizDuel && cfg.quizDuel.friendRooms))
+    throw new RoomError('MODE_DISABLED', 'quiz duel is disabled');
+  if (isDuel(s) && present.length !== 2) throw new RoomError('INVALID_STATE', 'quiz duel needs exactly 2 players');
   // players who are not present when the match starts are removed from it (their lobby lock ends)
   const removed: LockChange[] = [];
   for (const p of Object.values(s.players))
@@ -700,10 +745,33 @@ export function start(cfg: GameConfig, s0: RoomState, userId: string, matchId: s
   );
 }
 
-export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now: number): Step {
+export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now: number, rng?: Rng): Step {
   const s = structuredClone(s0);
   if (s.phase !== 'WAITING' || plan.matchId !== s.matchId) return step(s0);
   s.plan = plan;
+  if (isDuel(s)) {
+    const ids = Object.values(s.players)
+      .filter((p) => !p.left)
+      .map((p) => p.userId);
+    if (ids.length !== 2 || !rng) return planFailed(s0, 'quiz duel needs exactly 2 players', now);
+    const players = shuffled(rng, ids) as [string, string];
+    const pool = plan.questions.map((q) => ({
+      index: q.index,
+      difficulty: q.difficulty ?? null,
+      answerLength: [...(q.key.canonical ?? '')].length,
+    }));
+    try {
+      s.duel = createDuelState({
+        rules: duelRules(cfg),
+        players,
+        streams: buildDuelStreams(pool, players, rng),
+        now: now + cfg.room.countdownMs,
+      }).state;
+    } catch (e) {
+      if (e instanceof DuelError) return planFailed(s0, e.message, now);
+      throw e;
+    }
+  }
   // Short-term exposure uses the same opening evidence even when bitmap selection is disabled.
   s.exposedQuestions = {};
   s.rules = effectiveRules(cfg, s);
@@ -729,6 +797,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
           matchId: s.matchId,
           questionCount: plan.questions.length,
           answerMode: s.settings.answerMode,
+          ...(s.duel ? { mode: 'QUIZ_DUEL', duel: { rules: s.duel.rules, order: s.duel.players } } : {}),
           startsAt: s.phaseEndsAt,
           // fixed for the whole match and shown to players before the first question (v1.5 §03)
           rules: presentationRules(s.rules),
@@ -1027,6 +1096,22 @@ function checkForfeit(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
       }
     return r;
   }
+  if (s.duel && (s.phase === 'DUEL' || s.phase === 'COUNTDOWN')) {
+    // a duel player who leaves (or whose reconnect grace ran out) loses the running leg and every leg left
+    let d = s.duel;
+    const events: DuelEvent[] = [];
+    for (const p of Object.values(s.players))
+      if ((p.abandoned || p.left) && d.players.includes(p.userId) && d.phase !== 'SETTLED') {
+        const r = forfeitDuel(d, p.userId, now);
+        d = r.state;
+        events.push(...r.events);
+      }
+    if (d === s.duel) return step(s, out);
+    s.duel = d;
+    syncDuelPlayers(s);
+    out.push(duelUpdate(s, events, now));
+    return endMatch(s, s.kind === 'RANKED' ? 'COMPLETED' : 'ABORTED', now, out);
+  }
   if (active.length < 2) return endMatch(s, s.kind === 'RANKED' ? 'COMPLETED' : 'ABORTED', now, out);
   if (s.phase === 'QUESTION') {
     const locked = active.filter((x) => x.answers[s.qIndex]).length;
@@ -1082,6 +1167,7 @@ function endMatch(
 
 function resultPayload(s: RoomState) {
   const summary = { matchId: s.matchId, status: s.endStatus };
+  if (s.duel) return { ...summary, mode: 'QUIZ_DUEL', standings: standings(s), duel: duelResult(s.duel) };
   return s.cs
     ? { ...summary, mode: 'CATEGORY_SURVIVAL', standings: survivalStandings(s) }
     : { ...summary, standings: standings(s) };
@@ -1163,6 +1249,18 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
     }
     return { ...r, effects: [...effects, ...r.effects] };
   }
+  if (s.phase === 'COUNTDOWN' && now >= s.phaseEndsAt && s.duel) {
+    // the duel was created to start at the end of the countdown: its opening hand-over is already running
+    s.phase = 'DUEL';
+    syncDuelPlayers(s);
+    out.push(duelUpdate(s, [], now));
+    const r = duelApply(s, tickDuel(s.duel, now), now, out);
+    return { ...r, effects: [...effects, ...r.effects] };
+  }
+  if (s.phase === 'DUEL' && s.duel) {
+    const r = duelApply(s, tickDuel(s.duel, now), now, out);
+    return { ...r, effects: [...effects, ...r.effects] };
+  }
   if (s.phase === 'COUNTDOWN' && now >= s.phaseEndsAt) {
     s.qIndex = 0;
     openQuestion(cfg, s, now, out);
@@ -1210,6 +1308,10 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
     times.push(s.cs.matchDeadline);
   }
   if (s.phase === 'QUESTION' && s.lockFlushAt !== undefined) times.push(s.lockFlushAt);
+  if (s.phase === 'DUEL' && s.duel) {
+    const t = nextDuelAlarm(s.duel);
+    if (t !== null) times.push(t);
+  }
   return times.length ? Math.min(...times) : null;
 }
 
@@ -1221,7 +1323,8 @@ export function settlementPayload(s: RoomState) {
     answerMode: s.settings.answerMode,
     seasonId: s.kind === 'RANKED' ? s.seasonId : null,
     status: s.endStatus!,
-    questionCount: s.plan?.questions.length ?? 0,
+    // a duel shows only part of its plan: count the questions shown to either player instead
+    questionCount: s.duel ? Math.max(1, duelShownCount(s.duel)) : (s.plan?.questions.length ?? 0),
     ...(s.exposedQuestions ? { exposedQuestions: s.exposedQuestions } : {}),
     endedAt: new Date(s.endedAt ?? 0).toISOString(),
     players: Object.values(s.players)
@@ -1519,4 +1622,171 @@ export function survivalStandings(s: RoomState) {
 export function survivalCancel(cfg: GameConfig, s0: RoomState, now: number): Step {
   if (s0.phase !== 'SURVIVAL' || !s0.cs) return step(s0);
   return csApply(cfg, s0, cancelCs(s0.cs), now);
+}
+
+// ------------------------------------------------------------------ 極限攻防 (Quiz Duel, ADR 0036)
+
+/** Engine rules from the room's pinned release (config.quizDuel is in seconds; the engine counts ms). */
+export function duelRules(cfg: GameConfig) {
+  const d = cfg.quizDuel;
+  return {
+    initialMs: d.initialSeconds * 1000,
+    wrongPenaltyMs: d.wrongPenaltySeconds * 1000,
+    skipPenaltyMs: d.skipPenaltySeconds * 1000,
+    maxWrongPerQuestion: d.maxWrongPerQuestion,
+    legs: d.legs,
+    handoffMs: d.handoffMs,
+    legBreakMs: d.legBreakMs,
+  };
+}
+
+/**
+ * Mirrors the duel into the player records the settlement already understands: total = legs won (so one leg each
+ * is a DRAW through the usual equal-total rule), answered/validSubmissions = typed submissions, and the exposure
+ * evidence covers every plan question up to the furthest one shown (both players see both screens).
+ */
+function syncDuelPlayers(s: RoomState) {
+  const d = s.duel!;
+  const exposed = duelExposure(d);
+  for (const u of d.players) {
+    const p = s.players[u];
+    if (!p) continue;
+    const st = d.stats[u]!;
+    p.total = st.legsWon;
+    p.correct = st.correct;
+    p.answered = st.submissions;
+    p.validSubmissions = st.submissions;
+    if (s.exposedQuestions && !p.left) s.exposedQuestions[u] = exposed;
+  }
+}
+
+/** The questions on screen (both players see both), without keys. */
+function duelQuestions(s: RoomState) {
+  const d = s.duel!;
+  const out: Record<string, unknown> = {};
+  for (const u of d.players) {
+    const i = d.current[u];
+    if (i === null || i === undefined) continue;
+    const q = s.plan!.questions[i];
+    if (q) out[String(i)] = { ...q.public, questionIndex: q.index };
+  }
+  return out;
+}
+
+/** Answers made public by the events: a question is revealed once it is answered correctly or replaced. */
+function duelReveals(s: RoomState, events: DuelEvent[]) {
+  const out: Record<string, { canonical: string | null }> = {};
+  for (const e of events) {
+    if (e.type !== 'CORRECT' && e.type !== 'SKIPPED') continue;
+    const q = s.plan!.questions[e.questionIndex];
+    if (q) out[String(e.questionIndex)] = { canonical: q.key.canonical };
+  }
+  return out;
+}
+
+/**
+ * Clocks are reported as of `clocksAt`: the active clock keeps running from `turnStartedAt` (= `clocksAt` during a
+ * turn), so a client shows `clock − (serverNow − turnStartedAt)` and never needs a stream of clock frames.
+ */
+function duelPayload(s: RoomState, events: DuelEvent[], now: number) {
+  const d = s.duel!;
+  const clocksAt = d.phase === 'TURN' ? d.turnStartedAt : now;
+  return {
+    duel: { ...publicDuelView(d, clocksAt), clocksAt },
+    events,
+    questions: duelQuestions(s),
+    reveals: duelReveals(s, events),
+  };
+}
+
+function duelUpdate(s: RoomState, events: DuelEvent[], now: number): Outbound {
+  return { to: 'all', type: 'DUEL_UPDATE', payload: duelPayload(s, events, now) };
+}
+
+function duelResult(d: DuelState) {
+  return {
+    winner: d.winner,
+    reason: d.endReason,
+    legWinners: d.legWinners,
+    players: d.players.map((u) => ({ userId: u, ...d.stats[u]! })),
+  };
+}
+
+/** Takes one duel step into the room and ends the match once the duel is settled. */
+function duelApply(s0: RoomState, r: DuelStep, now: number, out: Outbound[] = []): Step {
+  if (r.state === s0.duel && r.events.length === 0) return step(s0, out);
+  const s = s0.duel === r.state ? s0 : structuredClone(s0);
+  s.duel = r.state;
+  syncDuelPlayers(s);
+  out.push(duelUpdate(s, r.events, now));
+  if (s.duel.phase === 'SETTLED') return endMatch(s, 'COMPLETED', now, out);
+  return step(s, out);
+}
+
+function duelTurn(s0: RoomState, userId: string): DuelState {
+  const p = s0.players[userId];
+  if (!p || p.left || p.abandoned) throw new RoomError('FORBIDDEN', 'not in match');
+  if (s0.phase !== 'DUEL' || !s0.duel) throw new RoomError('INVALID_STATE', 'no duel is running');
+  return s0.duel;
+}
+
+function duelCall(fn: () => DuelStep): DuelStep {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof DuelError) throw new RoomError(e.code === 'NOT_IN_MATCH' ? 'FORBIDDEN' : e.code, e.message);
+    throw e;
+  }
+}
+
+/**
+ * The active player types an answer. Invalid input (empty, too long, control characters) is refused without a
+ * penalty and never reaches the clock. The server judges with the release's text rules; the answer stays secret
+ * until it is answered correctly or the question is replaced.
+ */
+export function duelAnswer(
+  s0: RoomState,
+  userId: string,
+  msg: Extract<ClientMessage, { type: 'DUEL_ANSWER' }>,
+  now: number,
+): Step {
+  const d = duelTurn(s0, userId);
+  if (d.phase === 'TURN' && d.active === userId && d.rev === msg.payload.rev) {
+    const rej = validateInput(msg.payload.answerText, s0.plan!.textLimits);
+    if (rej)
+      throw new RoomError(
+        'INVALID_ANSWER_PAYLOAD',
+        rej === 'EMPTY' ? 'answer is empty (not submitted)' : `answer rejected: ${rej}`,
+      );
+  }
+  const q =
+    d.current[userId] !== null && d.current[userId] !== undefined ? s0.plan!.questions[d.current[userId]!] : null;
+  const correct =
+    !!q &&
+    judgeText(msg.payload.answerText, {
+      canonical: q.key.canonical!,
+      aliases: q.key.aliases,
+      negatives: q.key.negatives,
+      profileId: q.key.profile!,
+    }).correct;
+  const r = duelCall(() => answerDuel(d, userId, msg.payload.rev, correct, now));
+  const out: Outbound[] = [
+    { to: userId, type: 'ANSWER_ACK', requestId: msg.requestId, payload: { duel: true, rev: r.state.rev } },
+  ];
+  return duelApply(s0, r, now, out);
+}
+
+/** The active player skips: a new question, the turn stays, the skip penalty is charged. */
+export function duelSkip(
+  s0: RoomState,
+  userId: string,
+  msg: Extract<ClientMessage, { type: 'DUEL_SKIP' }>,
+  now: number,
+): Step {
+  const d = duelTurn(s0, userId);
+  const r = duelCall(() => skipDuel(d, userId, msg.payload.rev, now));
+  const out: Outbound[] = [
+    { to: userId, type: 'ANSWER_ACK', requestId: msg.requestId, payload: { duel: true, rev: r.state.rev } },
+  ];
+  return duelApply(s0, r, now, out);
 }

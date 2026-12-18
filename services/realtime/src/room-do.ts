@@ -358,6 +358,10 @@ export class RoomDO implements DurableObject {
           );
         case 'CS_TOPIC_VOTE':
           return await this.apply((cfg, s) => core.survivalTopicVote(cfg, s, userId, msg.payload.categoryId, now));
+        case 'DUEL_ANSWER':
+          return await this.apply((_cfg, s) => core.duelAnswer(s, userId, msg, now));
+        case 'DUEL_SKIP':
+          return await this.apply((_cfg, s) => core.duelSkip(s, userId, msg, now));
         case 'CS_REMATCH':
           return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
         case 'LEAVE':
@@ -661,14 +665,18 @@ export class RoomDO implements DurableObject {
         answerMode: s.settings.answerMode,
         userIds: request.userIds,
         releaseId: s.releaseId,
-        ...(s.kind === 'ROOM'
+        // 極限攻防 plans use config.quizDuel for their size and difficulty mix (the API decides the count)
+        ...(core.isDuel(s) ? { mode: 'QUIZ_DUEL' } : {}),
+        ...(s.kind === 'ROOM' && !core.isDuel(s)
           ? {
               questionCount: s.settings.questionCount,
               topicIds: s.settings.topicIds,
               difficulty: s.settings.difficulty,
               timeLimitMs: s.settings.timeLimitMs,
             }
-          : {}),
+          : s.kind === 'ROOM'
+            ? { topicIds: s.settings.topicIds }
+            : {}),
       });
     } catch (err) {
       if (err instanceof ApiCallError && err.status >= 400 && err.status < 500 && err.status !== 429)
@@ -676,7 +684,7 @@ export class RoomDO implements DurableObject {
       else console.error(JSON.stringify({ level: 'error', msg: 'plan request failed', matchId: request.matchId }));
       return;
     }
-    await this.apply((cfg, st) => core.planLoaded(cfg, st, plan, Date.now()));
+    await this.apply((cfg, st) => core.planLoaded(cfg, st, plan, Date.now(), cryptoRng()));
   }
 
   /** Send pending lock changes in order; keep them for the alarm retry if the API is unreachable. */

@@ -355,6 +355,20 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     ],
     tests: ['packages/shared/src/config/config.test.ts', 'apps/mobile/src/lib/link-reminder.test.ts'],
   },
+  {
+    group: 'quizDuel',
+    directusCollection: 'ka_config#quizDuel',
+    label: '極限攻防（打字排位與兩人好友房）',
+    effect: 'NEW_ROOM',
+    approvers: ['GameOps'],
+    highRisk: false,
+    consumers: ['services/realtime/src/room-core.ts', 'services/api/src/services/matches.ts'],
+    tests: [
+      'services/api/test/quiz-duel.db.test.ts',
+      'services/realtime/src/quiz-duel-room.test.ts',
+      'packages/game-engine/src/quiz-duel.test.ts',
+    ],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

@@ -524,10 +524,28 @@ export async function planMatch(
     questionCount: number;
     topicIds?: string[];
     difficulty?: Difficulty | 'MIXED';
+    /** 極限攻防: difficulty mix for the plan (otherwise ranked or the friend-room default) */
+    difficultyWeights?: Record<Difficulty, number>;
+    /**
+     * 極限攻防: when the pool cannot fill `questionCount`, try smaller plans down to this size (a duel needs a budget,
+     * not an exact count; a used-up stream ends the match on the clocks)
+     */
+    minQuestions?: number;
     at?: number;
     onSelection?: (selection: SelectionResult) => void;
   },
-) {
+): Promise<Awaited<ReturnType<typeof withOptions>>> {
+  try {
+    return await planMatchOnce(sql, cfg, rng, p);
+  } catch (e) {
+    const smaller = p.minQuestions ? Math.max(p.minQuestions, Math.floor(p.questionCount / 2)) : p.questionCount;
+    if (e instanceof ApiError && e.code === 'POOL_UNAVAILABLE' && smaller < p.questionCount)
+      return planMatch(sql, cfg, rng, { ...p, questionCount: smaller });
+    throw e;
+  }
+}
+
+async function planMatchOnce(sql: AnySql, cfg: GameConfig, rng: Rng, p: Parameters<typeof planMatch>[3]) {
   const locale = cfg.global.locales[0]!;
   const region = cfg.global.regions[0]!;
   const { recent, revoked } = await recentExposureAndRevoked(sql, cfg, p.userIds);
@@ -544,11 +562,13 @@ export async function planMatch(
         ? { rankedOnly: true, categories: Object.keys(cfg.ranked.categoryWeights) }
         : { topicIds: p.topicIds, difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined }),
     };
-    const difficultyQuota = ranked
-      ? largestRemainder(p.questionCount, cfg.ranked.difficultyWeights, rng)
-      : p.difficulty && p.difficulty !== 'MIXED'
-        ? { [p.difficulty]: p.questionCount }
-        : largestRemainder(p.questionCount, { EASY: 40, NORMAL: 45, HARD: 15 }, rng);
+    const difficultyQuota = p.difficultyWeights
+      ? largestRemainder(p.questionCount, p.difficultyWeights, rng)
+      : ranked
+        ? largestRemainder(p.questionCount, cfg.ranked.difficultyWeights, rng)
+        : p.difficulty && p.difficulty !== 'MIXED'
+          ? { [p.difficulty]: p.questionCount }
+          : largestRemainder(p.questionCount, { EASY: 40, NORMAL: 45, HARD: 15 }, rng);
     const r = await selectOrLoad(
       sql,
       cfg,

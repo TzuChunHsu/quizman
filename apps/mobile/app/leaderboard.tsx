@@ -22,6 +22,7 @@ import {
   type MyRankEntry,
 } from '../src/lib/leaderboard.logic';
 import type { AnswerMode } from '../src/lib/types';
+import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
@@ -38,7 +39,8 @@ interface Entry {
 export default function Leaderboard() {
   const palette = usePalette();
   const styles = useStyles();
-  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
   const [kind, setKind] = useState<BoardKind>('ranked');
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const path = `/v1/leaderboards/${kind}?answerMode=${mode}`;
@@ -57,6 +59,7 @@ export default function Leaderboard() {
   const top = entries.filter((e) => e.rank <= 3).slice(0, 3);
   const rest = entries.filter((e) => !top.includes(e));
 
+  const labels = kind === 'ranked' ? rankedModeLabels(baseLabels, quizDuel) : baseLabels;
   return (
     <Screen>
       <Segmented
@@ -68,6 +71,7 @@ export default function Leaderboard() {
         value={kind}
         onChange={setKind}
       />
+      {/* the ranked typing board is the 極限攻防 board when the duel is on; classic keeps the plain labels */}
       <Segmented
         label="作答方式"
         options={[

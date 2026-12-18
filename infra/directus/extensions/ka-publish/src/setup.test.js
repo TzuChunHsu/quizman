@@ -13,15 +13,16 @@ function fullyApplied() {
   const relations = [];
   for (const c of collections)
     for (const f of c.fields ?? [])
-      if (f.schema?.foreign_key_table)
+      if (f.schema?.foreign_key_table || f.relation?.related)
         relations.push({
           collection: c.collection,
           field: f.field,
           meta: f.relation?.one_field ? { one_field: f.relation.one_field } : {},
-          schema: f.relation?.on_delete ? { on_delete: f.relation.on_delete } : {},
+          schema: f.relation?.on_delete ? { on_delete: f.relation.on_delete } : f.schema?.foreign_key_table ? {} : null,
         });
   return {
     collections: collections.map((c) => c.collection),
+    collectionMeta: Object.fromEntries(collections.map((c) => [c.collection, { ...(c.meta ?? {}) }])),
     fields: Object.fromEntries(collections.map((c) => [c.collection, (c.fields ?? []).map((f) => ({ ...f }))])),
     relations,
     dashboards: dashboards.dashboards.map((d) => d.name),
@@ -68,7 +69,7 @@ test('appends ka_config groups added later to the group dropdown, keeping what t
   const groupField = cur.fields.ka_config.find((f) => f.field === 'group');
   const wanted = groupField.meta.options.choices;
   const custom = { text: 'hand-added', value: 'hand-added' };
-  // a CMS set up before the missions and auth groups existed, with one choice someone added by hand
+  // a CMS set up before the two newest groups existed, with one choice someone added by hand
   groupField.meta = {
     ...groupField.meta,
     options: { ...groupField.meta.options, allowOther: false, choices: [...wanted.slice(0, -2), custom] },
@@ -78,7 +79,7 @@ test('appends ka_config groups added later to the group dropdown, keeping what t
   assert.equal(ops[0].op, 'patchFieldMeta');
   assert.equal(ops[0].field, 'group');
   const choices = ops[0].meta.options.choices.map((c) => c.value);
-  assert.deepEqual(choices.slice(-3), ['hand-added', 'missions', 'auth']);
+  assert.deepEqual(choices.slice(-3), ['hand-added', ...wanted.slice(-2).map((c) => c.value)]);
   assert.equal(ops[0].meta.options.allowOther, false);
   assert.equal(missingChoices({ choices: wanted }, { choices: wanted }), null);
   assert.equal(missingChoices(undefined, undefined), null);
@@ -262,4 +263,40 @@ test('repairs hosted Live Ops and shop-manifest drift without touching existing 
   assert.equal(ops[0].body.field, 'theme_manifest');
   assert.equal(ops[0].body.type, 'json');
   assert.equal(ops[1].body.collection, 'ana_liveops');
+});
+
+test('CMS V2: question relations are editor-only (no foreign key), with reverse lists and row templates', () => {
+  const cur = fullyApplied();
+  cur.relations = cur.relations.filter((r) => !['ka_prompts', 'ka_variants', 'ka_options'].includes(r.collection));
+  for (const c of ['ka_prompts', 'ka_variants', 'ka_options']) cur.collectionMeta[c] = { display_template: null };
+  cur.collectionMeta.ka_questions = { display_template: '{{id}}' }; // the Owner's own template is kept
+  const ops = planSetup({ collections, dashboards }, cur);
+  const rel = ops.filter((o) => o.op === 'createRelation').map((o) => o.body);
+  assert.deepEqual(
+    rel.map((r) => [r.collection, r.field, r.related_collection, r.meta?.one_field, r.schema]),
+    [
+      ['ka_prompts', 'question', 'ka_questions', 'prompts', null],
+      ['ka_variants', 'question', 'ka_questions', 'variants', null],
+      ['ka_variants', 'prompt', 'ka_prompts', 'variants', null],
+      ['ka_options', 'variant', 'ka_variants', 'options', null],
+    ],
+  );
+  assert.deepEqual(
+    ops.filter((o) => o.op === 'patchCollectionMeta').map((o) => o.collection),
+    ['ka_prompts', 'ka_variants', 'ka_options'],
+  );
+  // the existing uuid column becomes a picker; nothing is created or dropped for it
+  const cur2 = fullyApplied();
+  cur2.fields.ka_options = cur2.fields.ka_options.map((f) =>
+    f.field === 'variant' ? { ...f, meta: { required: true } } : f,
+  );
+  const fix = planSetup({ collections, dashboards }, cur2);
+  assert.deepEqual(fix, [
+    {
+      op: 'patchFieldMeta',
+      collection: 'ka_options',
+      field: 'variant',
+      meta: { interface: 'select-dropdown-m2o', special: ['m2o'], note: '所屬作答變體' },
+    },
+  ]);
 });

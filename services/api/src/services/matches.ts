@@ -21,7 +21,7 @@ import {
   type GameConfig,
 } from '@ka/shared';
 import type { z } from 'zod';
-import type { CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
+import type { CreateDuelRoomReqZ, CreateQuizRoomReqZ, CreateRoomReqZ, CreateSurvivalRoomReqZ } from '@ka/shared';
 import type { RealtimeClient } from '../deps';
 import { assertFlag, assertModeEnabled } from '../lib/guards';
 import { newId } from '../lib/ids';
@@ -40,7 +40,7 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
-import { rankedLiveReady } from './ranked-live-health';
+import { DUEL_MIN_PLAN, rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
 import { ticketLooks } from './ticket-looks';
@@ -52,7 +52,30 @@ interface TicketUser {
 }
 
 export function validateRoomSettings(cfg: GameConfig, s: z.infer<typeof CreateRoomReqZ>) {
-  return s.mode === 'CATEGORY_SURVIVAL' ? validateSurvivalSettings(cfg, s) : validateQuizSettings(cfg, s);
+  if (s.mode === 'CATEGORY_SURVIVAL') return validateSurvivalSettings(cfg, s);
+  if (s.mode === 'QUIZ_DUEL') return validateDuelSettings(cfg, s);
+  return validateQuizSettings(cfg, s);
+}
+
+/**
+ * 極限攻防 friend rooms (ADR 0036): exactly two players, typed answers. The clock, penalties, legs and question budget
+ * all come from config.quizDuel when the match starts; the host only picks the topics.
+ */
+export function validateDuelSettings(cfg: GameConfig, s: z.infer<typeof CreateDuelRoomReqZ>) {
+  assertFlag(cfg, 'quizDuel');
+  if (!cfg.quizDuel.friendRooms) throw new ApiError('MODE_DISABLED', 'quiz duel friend rooms are disabled');
+  return {
+    mode: 'QUIZ_DUEL' as const,
+    answerMode: 'TEXT_ENTRY' as const,
+    topicIds: [...new Set(s.topicIds)],
+    difficulty: 'MIXED' as const,
+    questionCount: cfg.quizDuel.planQuestions,
+    timeLimitMs: cfg.quizDuel.initialSeconds * 1000,
+    maxPlayers: 2,
+    comboClimax: false,
+    speedEnabled: false,
+    pressureTrial: false,
+  };
 }
 
 /**
@@ -153,7 +176,8 @@ export async function createRoom(
 ) {
   const cfg = active.config;
   // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
-  if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
+  if (input.mode === 'QUIZ_DUEL') assertModeEnabled(cfg, 'ROOM', 'TEXT_ENTRY');
+  else if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
   const settings =
     input.mode === 'CATEGORY_SURVIVAL'
       ? validateSurvivalSettings(
@@ -163,7 +187,9 @@ export async function createRoom(
             ? await deps.categoryBanks?.current(input.categoryId)
             : undefined,
         )
-      : validateQuizSettings(cfg, input);
+      : input.mode === 'QUIZ_DUEL'
+        ? validateDuelSettings(cfg, input)
+        : validateQuizSettings(cfg, input);
   // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
   const topics = await sql<{ topic_id: string; answer_modes: string[] }[]>`
     SELECT topic_id, answer_modes FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
@@ -721,6 +747,8 @@ export async function createMatchPlan(
     difficulty?: Difficulty | 'MIXED';
     releaseId?: string;
     timeLimitMs?: number;
+    /** 極限攻防: the room asks for a duel plan (config.quizDuel sets its size and difficulty mix) */
+    mode?: 'QUIZ_DUEL';
   },
 ) {
   const [existing] = await sql<{ plan: unknown }[]>`SELECT plan FROM game.match_plans WHERE match_id = ${p.matchId}`;
@@ -733,7 +761,15 @@ export async function createMatchPlan(
       : p.answerMode === 'MULTIPLE_CHOICE'
         ? config.pvp.mc
         : config.pvp.text;
-  const count = p.kind === 'RANKED' ? rules.questionCount : (p.questionCount ?? rules.questionCount);
+  // a duel plan is only valid for typed answers with the duel enabled in the match's own release
+  const duel = p.mode === 'QUIZ_DUEL';
+  if (duel && (p.answerMode !== 'TEXT_ENTRY' || !config.flags.quizDuel))
+    throw new ApiError('MODE_DISABLED', 'quiz duel is disabled for this match');
+  const count = duel
+    ? config.quizDuel.planQuestions
+    : p.kind === 'RANKED'
+      ? rules.questionCount
+      : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
   const selectionStarted = performance.now();
   let telemetry: SelectionTelemetryDelta | undefined;
@@ -745,7 +781,13 @@ export async function createMatchPlan(
     userIds: p.userIds,
     questionCount: count,
     topicIds: p.topicIds,
-    difficulty: p.difficulty,
+    difficulty: duel ? 'MIXED' : p.difficulty,
+    ...(duel
+      ? {
+          difficultyWeights: config.quizDuel.difficultyWeights,
+          minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.planQuestions),
+        }
+      : {}),
     onSelection: config.flags.longTermExposure
       ? (result) => {
           telemetry = buildSelectionTelemetryDelta(

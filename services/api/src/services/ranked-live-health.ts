@@ -3,6 +3,9 @@ import type { AnswerMode } from '@ka/game-engine';
 import type { GameConfig } from '@ka/shared';
 import { membershipRelease } from './bank-membership';
 
+/** Smallest plan a 極限攻防 match falls back to when the pool cannot fill config.quizDuel.planQuestions. */
+export const DUEL_MIN_PLAN = 20;
+
 interface PoolCount {
   category: string | null;
   difficulty: string | null;
@@ -26,11 +29,20 @@ export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: s
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}
       AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)
     GROUP BY GROUPING SETS ((), (rv.category), (rv.difficulty))`;
-  const count = (mode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text).questionCount;
+  // 極限攻防 replaces typed ranked: its plan shrinks to DUEL_MIN_PLAN questions at worst, with its own difficulty mix
+  const duel = mode === 'TEXT_ENTRY' && cfg.flags.quizDuel;
+  const count = duel
+    ? Math.min(DUEL_MIN_PLAN, cfg.quizDuel.planQuestions)
+    : (mode === 'MULTIPLE_CHOICE' ? cfg.pvp.mc : cfg.pvp.text).questionCount;
   const total = rows.find((row) => row.category === null && row.difficulty === null);
   if (!total || total.questions < cfg.ranked.minUniquePerMode || total.families < count) return false;
   for (const key of ['category', 'difficulty'] as const) {
-    const weights = key === 'category' ? cfg.ranked.categoryWeights : cfg.ranked.difficultyWeights;
+    const weights =
+      key === 'category'
+        ? cfg.ranked.categoryWeights
+        : duel
+          ? cfg.quizDuel.difficultyWeights
+          : cfg.ranked.difficultyWeights;
     const weightTotal = Object.values(weights).reduce((sum, w) => sum + w, 0);
     const byKey = new Map(rows.map((row) => [row[key], row.families]));
     for (const [value, weight] of Object.entries(weights)) {

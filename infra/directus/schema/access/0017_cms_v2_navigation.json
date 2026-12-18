@@ -1,0 +1,81 @@
+{
+  "version": "0017",
+  "title": "0017 後台 V2：外觀圖庫、缺素材商品與各模式設定書籤",
+  "note": "Bookmarks only (Directus presets for the Owner role). No policy, permission or role changes. Added when missing; a bookmark the Owner edits or deletes is never recreated over their own.",
+  "presets": [
+    {
+      "role": "Owner",
+      "collection": "ka_cosmetic_assets",
+      "bookmark": "外觀圖庫",
+      "icon": "photo_library",
+      "layout": "cards",
+      "layout_query": { "cards": { "sort": ["type", "name"], "limit": 50 } },
+      "layout_options": {
+        "cards": {
+          "icon": "image",
+          "title": "{{name}}",
+          "subtitle": "{{type}}・v{{version}}・{{status}}",
+          "size": 4,
+          "imageSource": "source",
+          "imageFit": "contain"
+        }
+      }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_cosmetic_assets",
+      "bookmark": "素材處理失敗或待處理",
+      "icon": "report",
+      "layout": "tabular",
+      "filter": { "job_status": { "_in": ["failed", "queued", "processing"] } }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_shop_items",
+      "bookmark": "還沒接上素材的商品",
+      "icon": "link_off",
+      "layout": "tabular",
+      "filter": { "_and": [{ "asset_version": { "_null": true } }, { "type": { "_neq": "bundle" } }] }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_config",
+      "bookmark": "極限攻防設定",
+      "icon": "timer",
+      "layout": "tabular",
+      "filter": { "group": { "_in": ["quizDuel", "ranked", "text"] } }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_config",
+      "bookmark": "逛三園設定",
+      "icon": "forest",
+      "layout": "tabular",
+      "filter": { "group": { "_eq": "survival" } }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_config",
+      "bookmark": "經典與主題挑戰設定",
+      "icon": "school",
+      "layout": "tabular",
+      "filter": { "group": { "_in": ["classic", "topic"] } }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_config",
+      "bookmark": "好友房與搶答設定",
+      "icon": "groups",
+      "layout": "tabular",
+      "filter": { "group": { "_in": ["room", "pvp", "matchmaking"] } }
+    },
+    {
+      "role": "Owner",
+      "collection": "ka_config",
+      "bookmark": "商店、外觀與經濟設定",
+      "icon": "storefront",
+      "layout": "tabular",
+      "filter": { "group": { "_in": ["shop", "cosmetics", "credits", "rewards", "resources"] } }
+    }
+  ]
+}

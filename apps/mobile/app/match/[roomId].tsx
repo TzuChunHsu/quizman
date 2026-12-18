@@ -28,6 +28,8 @@ import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
 import { SurvivalStage } from '../../src/components/survival';
+import { DuelStage } from '../../src/components/duel';
+import { duelCue, duelEventLine, duelResultText, parseDuelUpdate, type DuelView } from '../../src/lib/duel.logic';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
@@ -176,6 +178,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [csNotice, setCsNotice] = useState<string | null>(null);
   const [csTicker, setCsTicker] = useState<string[]>([]);
   const [csEnd, setCsEnd] = useState<{ status: string; standings: CsStanding[] } | null>(null);
+  // 極限攻防 (Quiz Duel): the server's public duel view, both players' questions, a short ticker, the final view
+  const [duel, setDuel] = useState<DuelView | null>(null);
+  const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
+  const [duelTicker, setDuelTicker] = useState<string[]>([]);
+  const [duelEnd, setDuelEnd] = useState<DuelView | null>(null);
   const csCatalog = useQuery({
     queryKey: ['survival-categories'],
     queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
@@ -264,8 +271,34 @@ function MatchScreen({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (!ticket || ticket.roomId !== roomId) return;
     let currentCs: CsView | null = null;
+    let duelRev = -1;
+    const applyDuel = (raw: unknown, fresh: boolean) => {
+      const u = parseDuelUpdate(raw);
+      if (!u) return;
+      if (!fresh && u.view.rev < duelRev) return; // an older update after a newer one: keep the newer view
+      duelRev = u.view.rev;
+      setDuel(u.view);
+      setDuelQuestions((q) => (fresh ? u.questions : { ...q, ...u.questions }));
+      const l = live.current;
+      const meId = l.me?.userId;
+      for (const e of u.events) {
+        const c = duelCue(e, meId);
+        if (c && !(c === 'buzz_in' && l.settings.hideOthersEffects)) cue(c);
+      }
+      const name = (id: string) => l.lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';
+      const lines = u.events.map((e) => duelEventLine(e, meId, name, u.reveals)).filter((x): x is string => !!x);
+      if (lines.length) setDuelTicker((t) => [...lines.reverse(), ...t].slice(0, 4));
+      setErr(null);
+    };
     const showResult = (result: Record<string, unknown>) => {
       const status = String(result.status ?? '');
+      if (result.mode === 'QUIZ_DUEL') {
+        const final = parseDuelUpdate(result);
+        if (final) {
+          setDuel(final.view);
+          setDuelEnd(final.view);
+        }
+      }
       if (result.mode === 'CATEGORY_SURVIVAL') {
         resultMusic(true);
         setCsEnd({ status, standings: parseStandings(result.standings) });
@@ -287,6 +320,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
               survival?: unknown;
+              duel?: unknown;
               result?: Record<string, unknown>;
               questionCount?: number;
               rules?: MatchRulesView;
@@ -294,6 +328,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setLobby(snap);
             currentCs = parseCsView(snap.survival);
             setCs(currentCs);
+            if (snap.duel) applyDuel(snap.duel, true);
             if (snap.result) showResult(snap.result);
             if (snap.rules) {
               rulesRef.current = matchRules(snap.questionCount ?? 10, snap.rules);
@@ -325,6 +360,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setLobby((current) => (current ? { ...current, phase: 'COUNTDOWN' } : current));
             setErr(null);
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
+            if (p.mode === 'QUIZ_DUEL') {
+              setDuelTicker([]);
+              break; // the DUEL_UPDATE that follows carries the clocks and questions
+            }
             const r = (p.rules ?? {}) as Partial<MatchRulesView>;
             rulesRef.current = matchRules(Number(p.questionCount ?? 10), r);
             setRules(rulesRef.current);
@@ -471,6 +510,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             if (lines.length) setCsTicker((t) => [...lines.reverse(), ...t].slice(0, 4));
             break;
           }
+          case 'DUEL_UPDATE':
+            applyDuel(p, false);
+            break;
           case 'ROOM_CLOSED':
             setErr('房間已關閉');
             break;
@@ -617,17 +659,19 @@ function MatchScreen({ roomId }: { roomId: string }) {
       const body =
         config.mode === 'CATEGORY_SURVIVAL' && config.survival
           ? { mode: config.mode, maxPlayers: config.maxPlayers, ...config.survival }
-          : {
-              answerMode: config.answerMode,
-              topicIds: config.topicIds,
-              difficulty: config.difficulty,
-              questionCount: config.questionCount,
-              timeLimitMs: config.timeLimitMs,
-              maxPlayers: config.maxPlayers,
-              comboClimax: config.comboClimax,
-              speedEnabled: config.speedEnabled,
-              pressureTrial: config.pressureTrial,
-            };
+          : config.mode === 'QUIZ_DUEL'
+            ? { mode: config.mode, topicIds: config.topicIds }
+            : {
+                answerMode: config.answerMode,
+                topicIds: config.topicIds,
+                difficulty: config.difficulty,
+                questionCount: config.questionCount,
+                timeLimitMs: config.timeLimitMs,
+                maxPlayers: config.maxPlayers,
+                comboClimax: config.comboClimax,
+                speedEnabled: config.speedEnabled,
+                pressureTrial: config.pressureTrial,
+              };
       const room = await api<{ roomId: string; code: string; inviteUrl: string; ws: { url: string; ticket: string } }>(
         '/v1/rooms',
         { method: 'POST', body },
@@ -759,17 +803,46 @@ function MatchScreen({ roomId }: { roomId: string }) {
       </Screen>
     );
 
+  if (duel && !end && !duelEnd)
+    return (
+      <Screen footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
+        <Stack.Screen options={{ title: '極限攻防' }} />
+        {connection}
+        {err && <Banner kind="error" text={err} />}
+        <DuelStage
+          view={duel}
+          questions={duelQuestions}
+          meId={me?.userId}
+          nameOf={nickname}
+          ticker={duelTicker}
+          notice={null}
+          onAnswer={(rev, answerText) => sock.current?.send('DUEL_ANSWER', { rev, answerText })}
+          onSkip={(rev) => sock.current?.send('DUEL_SKIP', { rev })}
+        />
+      </Screen>
+    );
+
+  const duelText = duelEnd ? duelResultText(duelEnd, me?.userId) : null;
+
   if (end)
     return (
       <Screen>
-        <Stack.Screen options={{ title: ranked ? '排位結果' : '成績公布' }} />
+        <Stack.Screen options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '成績公布' }} />
         <Certificate
-          heading={end.status === 'COMPLETED' ? '成績公布' : end.status === 'NO_CONTEST' ? '本場不計' : '比賽中止'}
+          heading={
+            end.status === 'COMPLETED'
+              ? duelText
+                ? `極限攻防　${duelText.score}`
+                : '成績公布'
+              : end.status === 'NO_CONTEST'
+                ? '本場不計'
+                : '比賽中止'
+          }
           stamp={
             end.status !== 'COMPLETED' ? '不計' : allTied ? '和局' : myRank !== undefined ? `第 ${myRank} 名` : '完賽'
           }
           big={String(myTotal)}
-          unit="分"
+          unit={duelText ? '局' : '分'}
           outcome={
             end.status !== 'COMPLETED'
               ? 'neutral'
@@ -787,7 +860,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           ]}
           rewards={[]}
           emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
-          note={allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
+          note={duelText ? (duelText.reason ?? undefined) : allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
         >
           {end.status === 'COMPLETED' && myRank !== undefined ? (
             <ReactionLine
@@ -795,7 +868,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               tone={allTied ? 'neutral' : myRank === 1 ? 'good' : 'neutral'}
             />
           ) : null}
-          <Standings rows={end.standings} meId={me?.userId} />
+          <Standings rows={end.standings} meId={me?.userId} {...(duelText ? { unit: '局' } : {})} />
           {end.status === 'COMPLETED' && myRank !== undefined && (
             <ShareScore
               result={{

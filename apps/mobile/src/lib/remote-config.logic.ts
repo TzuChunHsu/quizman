@@ -49,9 +49,31 @@ export interface DisplayConfig {
   referralsEnabled: boolean;
   /** flags.accountCenter: the 帳號與登入 screen for signed-in players; Supabase Auth enforces every link and unlink */
   accountCenterEnabled: boolean;
+  /** flags.quizDuel + quizDuel.*: 極限攻防 replaces typing ranked and adds a 1-on-1 friend room; display only */
+  quizDuel: QuizDuelDisplay;
   /** config `auth`: sign-in buttons and the guest bind reminder (display only) */
   auth: { providers: ProviderButtons; linkReminder: LinkReminderSettings };
 }
+
+export interface QuizDuelDisplay {
+  ranked: boolean;
+  friendRooms: boolean;
+  initialSeconds: number;
+  wrongPenaltySeconds: number;
+  skipPenaltySeconds: number;
+  maxWrongPerQuestion: number;
+  legs: number;
+}
+
+export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
+  ranked: false,
+  friendRooms: false,
+  initialSeconds: 60,
+  wrongPenaltySeconds: 2,
+  skipPenaltySeconds: 4,
+  maxWrongPerQuestion: 3,
+  legs: 2,
+};
 
 export interface RoomOptions {
   maxPlayers: number;
@@ -96,6 +118,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   friendsEnabled: false,
   referralsEnabled: false,
   accountCenterEnabled: false,
+  quizDuel: FALLBACK_QUIZ_DUEL,
   auth: { providers: DEFAULT_PROVIDER_BUTTONS, linkReminder: DEFAULT_LINK_REMINDER },
 };
 
@@ -185,6 +208,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   out.friendsEnabled = social?.friends === true;
   out.referralsEnabled = social?.referrals === true;
   out.accountCenterEnabled = (raw as { flags?: { accountCenter?: unknown } }).flags?.accountCenter === true;
+  out.quizDuel = mergeQuizDuel(raw);
   out.auth = mergeAuth((raw as { auth?: unknown }).auth);
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
@@ -192,6 +216,44 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
     if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 5) out.entryCost[m] = v;
   }
   return out;
+}
+
+/** 極限攻防 display values: shown only when the release turns the flag on; each number is range-checked. */
+export function mergeQuizDuel(raw: unknown): QuizDuelDisplay {
+  const out = { ...FALLBACK_QUIZ_DUEL };
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as { flags?: { quizDuel?: unknown }; quizDuel?: Record<string, unknown> };
+  if (r.flags?.quizDuel !== true) return out;
+  out.ranked = true;
+  const q = r.quizDuel ?? {};
+  out.friendRooms = q.friendRooms === true;
+  const int = (v: unknown, lo: number, hi: number, d: number) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+  out.initialSeconds = int(q.initialSeconds, 10, 600, out.initialSeconds);
+  out.wrongPenaltySeconds = int(q.wrongPenaltySeconds, 0, 30, out.wrongPenaltySeconds);
+  out.skipPenaltySeconds = int(q.skipPenaltySeconds, 0, 60, out.skipPenaltySeconds);
+  out.maxWrongPerQuestion = int(q.maxWrongPerQuestion, 1, 10, out.maxWrongPerQuestion);
+  out.legs = int(q.legs, 1, 3, out.legs);
+  return out;
+}
+
+/** Ranked labels per answer mode: with 極限攻防 on, typing ranked is the duel. */
+export function rankedModeLabels(
+  labels: Record<AnswerModeId, string>,
+  q: QuizDuelDisplay,
+): Record<AnswerModeId, string> {
+  return q.ranked ? { ...labels, TEXT_ENTRY: '極限攻防' } : labels;
+}
+
+/** 極限攻防 rule lines for the ranked page and the friend-room picker. */
+export function quizDuelRuleLines(q: QuizDuelDisplay): string[] {
+  return [
+    `一對一輪流作答，每人各有 ${q.initialSeconds} 秒，只在自己的回合倒數`,
+    `答錯扣 ${q.wrongPenaltySeconds} 秒繼續答；跳過扣 ${q.skipPenaltySeconds} 秒換新題`,
+    `同一題答錯 ${q.maxWrongPerQuestion} 次會自動換題，不再扣秒`,
+    q.legs > 1 ? `共 ${q.legs} 局，第二局換對方先答；局數相同為和局` : '一局定勝負，時間先用完的一方落敗',
+    '伺服器計時，載入與連線延遲不扣你的秒數',
+  ];
 }
 
 /** Room options: each field is taken only when it is well formed, so a bad publish cannot empty a picker. */
