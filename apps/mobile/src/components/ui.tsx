@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
+import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { Icon, type IconName } from './icons';
 
 /** The plain background every screen stands on (no texture: patterns are kept for the few places that mean something). */
@@ -37,6 +37,7 @@ export function Screen({
   footer,
   padded = true,
   compactStage = false,
+  backdrop,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -44,20 +45,23 @@ export function Screen({
   footer?: ReactNode;
   padded?: boolean;
   compactStage?: boolean;
+  /** a decorative layer behind the content (an equipped background, operations-ready §5) */
+  backdrop?: ReactNode;
 }) {
   const styles = useStyles();
   const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
   return (
     <Floor>
+      {backdrop}
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
         {scroll ? (
-          <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={[pad, contentColumn]} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         ) : (
-          <View style={[pad, { flex: 1 }]}>{children}</View>
+          <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
         )}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
       </SafeAreaView>
     </Floor>
   );

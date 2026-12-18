@@ -332,7 +332,7 @@ export const COSMETIC_TYPE_DATA = {
         use: ['detail'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   profile_background: {
@@ -368,7 +368,7 @@ export const COSMETIC_TYPE_DATA = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   battle_background: {
@@ -404,7 +404,7 @@ export const COSMETIC_TYPE_DATA = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   vs_banner: {
@@ -440,7 +440,7 @@ export const COSMETIC_TYPE_DATA = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   answer_effect: {
@@ -478,7 +478,7 @@ export const COSMETIC_TYPE_DATA = {
       },
     ],
     extraSources: 'sprite',
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   victory_animation: {
@@ -516,7 +516,7 @@ export const COSMETIC_TYPE_DATA = {
       },
     ],
     extraSources: 'sprite',
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   bundle: {
@@ -552,7 +552,7 @@ export const COSMETIC_TYPE_DATA = {
         use: ['detail'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
 };

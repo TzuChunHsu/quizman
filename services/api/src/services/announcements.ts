@@ -12,7 +12,7 @@ import {
   uuid,
 } from '@ka/shared';
 import type { MediaSigner } from './content';
-import { announcementReadsAvailable, announcementTargetingAvailable } from './schema-caps';
+import { announcementReadsAvailable, announcementTargetingAvailable, operationsReadyAvailable } from './schema-caps';
 import { publicImage } from './topics';
 
 /** What the client says it is. Unknown or malformed values count as "not said": only untargeted notices match. */
@@ -61,6 +61,9 @@ export interface HomeAnnouncementRow {
   action_screen?: string | null;
   image?: { url: string; alt: string; width: number; height: number } | null;
   read?: boolean | null;
+  /** operations-ready §7 (migration 0060): lobby banner and the once-per-player launch dialog */
+  home_banner?: boolean;
+  popup?: boolean;
 }
 
 interface MediaColumns {
@@ -118,6 +121,7 @@ export async function homeAnnouncements(
     return { items, unreadCount: null };
   }
   const reads = await announcementReadsAvailable(sql);
+  const ops = await operationsReadyAvailable(sql);
   const readExpr = reads
     ? sql`EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
                    AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id)`
@@ -130,11 +134,12 @@ export async function homeAnnouncements(
         ${visibleToViewer(sql, o.viewer)}
     )
     SELECT v.announcement_id, v.title, v.body, v.link_url, v.starts_at, v.ends_at, v.category, v.priority, v.pinned,
-           v.urgent, v.action_screen, v.read,
+           v.urgent, v.action_screen, v.read, ${ops ? sql`v.home_banner, v.popup,` : sql``}
            m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height,
            (SELECT count(*) FROM visible WHERE read IS FALSE)::int AS unread_total
     FROM visible v LEFT JOIN content.media_versions m ON m.media_version_id = v.media_version_id
-    ORDER BY v.urgent DESC, v.pinned DESC, v.priority DESC, v.starts_at DESC NULLS LAST, v.announcement_id ASC
+    ORDER BY v.urgent DESC, ${ops ? sql`(v.popup AND v.read IS FALSE) DESC, v.home_banner DESC,` : sql``}
+             v.pinned DESC, v.priority DESC, v.starts_at DESC NULLS LAST, v.announcement_id ASC
     LIMIT ${o.limit}`;
   const unreadCount = reads ? (rows[0]?.unread_total ?? 0) : null;
   const items = await withImages(

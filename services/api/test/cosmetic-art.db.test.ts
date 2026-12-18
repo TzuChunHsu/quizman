@@ -40,7 +40,7 @@ async function release(flag: boolean) {
       shopItem('np-gold', 'nameplate', 'nameplate-gold', { assetVersionId: nameplate.assetVersionId, sort: 2 }),
       shopItem('av-future', 'avatar', 'avatar-future', { assetVersionId: newer.assetVersionId, sort: 3 }),
       shopItem('av-plain', 'avatar', 'avatar-plain', { sort: 4 }),
-      // the app does not draw backgrounds yet: listed off sale, shown to its owners without art
+      // an off-sale background is still shown to its owners, now with its art (the app draws backgrounds)
       shopItem('bg-sea', 'profile_background', 'profile_background-sea', {
         assetVersionId: background.assetVersionId,
         availableTo: past,
@@ -101,7 +101,7 @@ describe('catalog (list variants, cdn once, ETag)', () => {
     expect(by['av-plain'].art).toBeUndefined();
     expect(by['av-future'].art).toBeUndefined(); // needs app 9.0.0
     expect(by['bg-sea'].owned).toBe(true);
-    expect(by['bg-sea'].art).toBeUndefined(); // type not drawn by the app yet
+    expect(by['bg-sea'].art?.av).toBe(background.assetVersionId); // drawn by the app, so owners get the art
     // no item carries the CDN itself
     expect(JSON.stringify(r.body.data.items)).not.toContain('https://');
 

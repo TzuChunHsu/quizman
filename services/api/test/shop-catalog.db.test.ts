@@ -14,6 +14,7 @@ import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from
 interface SeedRow {
   collection: string;
   source?: string;
+  fill?: string[];
   item: {
     id: string;
     type: string;
@@ -81,12 +82,17 @@ async function buy(tok: string, itemId: string) {
 }
 
 describe('launch cosmetic catalog', () => {
-  it('seeds drafts only, with no commercial settings', () => {
+  it('seeds drafts only, with launch prices from the price table filled on empty drafts', () => {
     expect(art.length).toBe(75);
-    for (const i of art) {
+    const rows = seeds.items.filter((s) => s.source === 'art-manifest');
+    for (const r of rows) {
+      const i = r.item;
       expect(i.status).toBe('draft');
-      expect(i.price).toBeUndefined();
-      expect(i.currency).toBeUndefined();
+      // operations-ready §4: the Owner-approved PRICE_TABLE price, written only where the CMS draft is still empty
+      if (i.price === undefined || i.price === null) continue;
+      expect(Number.isInteger(i.price) && i.price > 0).toBe(true);
+      expect(['coins', 'gems']).toContain(i.currency);
+      expect(r.fill).toContain('price');
     }
   });
 

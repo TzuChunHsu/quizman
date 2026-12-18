@@ -82,6 +82,14 @@
       "icon": "settings_suggest",
       "collapse": "closed",
       "sort": 9
+    },
+    {
+      "collection": "folder_progress",
+      "zh": "成就與任務",
+      "en": "Achievements and missions",
+      "icon": "emoji_events",
+      "collapse": "open",
+      "sort": 10
     }
   ],
   "collections": {
@@ -385,6 +393,20 @@
       "hidden": false,
       "zh": "好友集結大作戰",
       "en": "Referral campaigns"
+    },
+    "ka_achievements": {
+      "group": "folder_progress",
+      "sort": 1,
+      "hidden": false,
+      "zh": "成就",
+      "en": "Achievements"
+    },
+    "ka_missions": {
+      "group": "folder_progress",
+      "sort": 2,
+      "hidden": false,
+      "zh": "每日／每週任務",
+      "en": "Missions"
     }
   }
 }

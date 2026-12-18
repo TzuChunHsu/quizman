@@ -10,8 +10,14 @@ import { z } from 'zod';
 import type { Sql, TxSql } from '@ka/db';
 import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
 import {
+  AchievementDefZ,
   ANNOUNCEMENT_ACTIONS,
+  ANNOUNCEMENT_ACTIONS_0060,
   ANNOUNCEMENT_AUDIENCES,
+  announcementLinkAllowed,
+  catalogProblems,
+  MissionCatalogZ,
+  MAX_ACHIEVEMENTS,
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PLATFORMS,
   APP_VERSION_RE,
@@ -26,7 +32,8 @@ import {
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
 import { iapProviderErrors } from './iap-provider';
-import { announcementTargetingAvailable, cosmeticAssetsAvailable } from './schema-caps';
+import { announcementTargetingAvailable, cosmeticAssetsAvailable, operationsReadyAvailable } from './schema-caps';
+import { resetCatalogCache } from './catalogs';
 import {
   assertCosmeticSchema,
   CosmeticAssetVersionZ,
@@ -139,6 +146,17 @@ const TopicZ = z.strictObject({
   showPlayCount: z.boolean().optional(),
   showPassRate: z.boolean().optional(),
 });
+export const ACQUISITION_CHANNELS = [
+  'SHOP',
+  'ACHIEVEMENT',
+  'MISSION',
+  'EVENT',
+  'REDEEM',
+  'MAIL',
+  'STARTER_PACK',
+  'LEVEL',
+  'REFERRAL',
+] as const;
 const ShopItemZ = z.strictObject({
   itemId: z.string().regex(/^[a-z0-9_-]{1,64}$/),
   type: z.enum([
@@ -170,6 +188,15 @@ const ShopItemZ = z.strictObject({
   themeManifest: ThemeManifestZ.optional(),
   // ASSET-05: optional without a default, so manifests without cosmetic art keep their hash
   assetVersionId: uuid.optional(),
+  // operations-ready (migration 0060): optional without defaults, so older manifests keep their hash
+  /** obtainable only from achievements, missions, events, codes or mail; never sold, carries no price */
+  unlockOnly: z.boolean().optional(),
+  /** where players can get it, shown on the item page */
+  acquisition: z.array(z.enum(ACQUISITION_CHANNELS)).min(1).max(9).optional(),
+  /** shop section; ROTATION items enter the daily featured pool */
+  shopSection: z.enum(['PERMANENT', 'ROTATION', 'EVENT', 'BUNDLE']).optional(),
+  /** weight in the daily featured pool (1–100) */
+  rotationWeight: z.number().int().min(1).max(100).optional(),
 });
 const SkuZ = z.strictObject({
   platform: z.enum(['app_store', 'play_store']),
@@ -212,6 +239,9 @@ export const ManifestZ = z.strictObject({
         maxAppVersion: z.string().regex(APP_VERSION_RE).optional(),
         actionScreen: z.enum(ANNOUNCEMENT_ACTIONS).optional(),
         mediaVersionId: uuid.optional(),
+        // operations-ready (migration 0060): home banner and the once-per-player login popup
+        homeBanner: z.boolean().optional(),
+        popup: z.boolean().optional(),
       }),
     )
     .default([]),
@@ -228,6 +258,10 @@ export const ManifestZ = z.strictObject({
     )
     .default([]),
   tutorialVariantIds: z.array(uuid).max(10).default([]),
+  // operations-ready (migration 0060): CMS-managed achievement and mission catalogs. Optional without defaults: a
+  // release without them keeps the built-in achievements and has no missions.
+  achievements: z.array(AchievementDefZ).max(MAX_ACHIEVEMENTS).optional(),
+  missions: MissionCatalogZ.optional(),
 });
 export type Manifest = z.infer<typeof ManifestZ>;
 
@@ -359,6 +393,7 @@ export function coverProblems(
 }
 
 type ManifestAnnouncement = Manifest['announcements'][number];
+const OPS_ANNOUNCEMENT_FIELDS = ['homeBanner', 'popup'] as const;
 const V2_ANNOUNCEMENT_FIELDS = [
   'category',
   'priority',
@@ -395,10 +430,40 @@ export function announcementProblems(m: Pick<Manifest, 'announcements' | 'media'
     if (a.minAppVersion && a.maxAppVersion && compareAppVersions(a.minAppVersion, a.maxAppVersion) > 0)
       out.push(`${at}: minAppVersion is above maxAppVersion`);
     if (a.platforms && new Set(a.platforms).size !== a.platforms.length) out.push(`${at}: platform listed twice`);
+    if (a.linkUrl && !announcementLinkAllowed(a.linkUrl))
+      out.push(`${at}: external links may only point to the studio site, the app stores or their help pages`);
+    if (a.popup && ends === null) out.push(`${at}: a login popup needs an end time`);
     if (a.mediaVersionId) {
       const md = m.media.find((x) => x.mediaVersionId === a.mediaVersionId);
       if (!md) out.push(`${at}: picture ${a.mediaVersionId} is not in this release's media`);
       else if (md.width < 320 || md.width > 2048) out.push(`${at}: picture must be 320–2048 px wide (got ${md.width})`);
+    }
+  }
+  return out;
+}
+
+/** How a home theme is obtained, for economy.home_theme_manifests (an unlock-only theme names its first channel). */
+function themeChannel(s: { isDefault: boolean; currency?: string; unlockOnly?: boolean; acquisition?: string[] }) {
+  if (s.isDefault) return 'FREE_DEFAULT';
+  if (s.unlockOnly) return s.acquisition?.[0] ?? 'ACHIEVEMENT';
+  return s.currency!.toUpperCase();
+}
+
+/** The CMS achievement and mission catalogs (operations-ready §1, §3), checked against this release's items. */
+export function catalogManifestProblems(
+  m: Pick<Manifest, 'achievements' | 'missions' | 'shopItems'>,
+  itemIds?: Set<string>,
+) {
+  const ids = itemIds ?? new Set(m.shopItems.map((s) => s.itemId));
+  const out: string[] = [];
+  if (m.achievements) for (const p of catalogProblems(m.achievements, { itemIds: ids })) out.push(`achievements: ${p}`);
+  if (m.missions) {
+    const seen = new Set<string>();
+    for (const x of m.missions) {
+      if (seen.has(x.missionId)) out.push(`missions: ${x.missionId} listed twice`);
+      seen.add(x.missionId);
+      for (const item of x.reward.items ?? [])
+        if (!ids.has(item)) out.push(`missions: ${x.missionId} rewards ${item}, which is not in this release`);
     }
   }
   return out;
@@ -568,8 +633,19 @@ export async function validateManifest(
     for (const x of short) warnings.push(`ranked ${mode}: ${x} — queue stays closed for this mode`);
     if (config) for (const x of rankedMixWarnings(eligible, config, needR)) warnings.push(`ranked ${mode}: ${x}`);
   }
+  const releaseItemIds = new Set(m.shopItems.map((s) => s.itemId));
   for (const s of m.shopItems) {
-    if (!s.isDefault && (!s.price || !s.currency)) errors.push(`shop ${s.itemId}: price/currency required`);
+    if (s.unlockOnly) {
+      if (s.isDefault) errors.push(`shop ${s.itemId}: an unlock-only item cannot also be a default item`);
+      if (s.price || s.currency)
+        errors.push(`shop ${s.itemId}: unlock-only items are never sold, so they carry no price`);
+      if (s.acquisition?.includes('SHOP')) errors.push(`shop ${s.itemId}: unlock-only items are not sold in the shop`);
+      if (s.shopSection) errors.push(`shop ${s.itemId}: unlock-only items have no shop section`);
+    } else if (!s.isDefault && (!s.price || !s.currency)) errors.push(`shop ${s.itemId}: price/currency required`);
+    if (s.acquisition && new Set(s.acquisition).size !== s.acquisition.length)
+      errors.push(`shop ${s.itemId}: acquisition channel listed twice`);
+    if (s.rotationWeight !== undefined && s.shopSection !== 'ROTATION')
+      warnings.push(`shop ${s.itemId}: rotation weight is ignored outside the ROTATION section`);
     if (s.isDefault && s.price) errors.push(`shop ${s.itemId}: default items are free`);
     const theme = s.themeManifest;
     if (s.type === 'home_theme') {
@@ -598,6 +674,7 @@ export async function validateManifest(
   warnings.push(...cosmetic.warnings);
   for (const id of m.tutorialVariantIds) if (!variantInfo.has(id)) errors.push(`tutorial variant ${id} unknown`);
   for (const problem of announcementProblems(m)) errors.push(problem);
+  for (const problem of catalogManifestProblems(m, releaseItemIds)) errors.push(problem);
   const { configHash } = { configHash: config ? await sha256(canonicalJson(config)) : '' };
   return {
     ok: errors.length === 0,
@@ -984,6 +1061,7 @@ async function insertManifest(
   const carriesArt = await assertCosmeticSchema(tx, m);
   if (carriesArt) await insertCosmeticVersions(tx, m);
   const cosmeticColumn = carriesArt || (await cosmeticAssetsAvailable(tx));
+  const opsReady = await operationsReadyAvailable(tx);
   for (const s of [...m.shopItems, ...builtInThemes]) {
     if (s.themeManifest) {
       const t = s.themeManifest;
@@ -991,7 +1069,7 @@ async function insertManifest(
       await tx`INSERT INTO economy.home_theme_manifests
         (theme_id, version, schema_version, min_app_version, rarity, acquisition_channel, publish_status, manifest_json, manifest_sha256, published_at)
         VALUES (${t.theme_id}, ${t.version}, ${t.schema_version}, ${t.min_app_version},
-          ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${s.isDefault ? 'FREE_DEFAULT' : s.currency!.toUpperCase()},
+          ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${themeChannel(s)},
           'PUBLISHED', ${tx.json(t)}, ${hash}, now()) ON CONFLICT (theme_id, version) DO NOTHING`;
       const [stored] = await tx<
         { manifest_sha256: string }[]
@@ -999,11 +1077,21 @@ async function insertManifest(
       if (stored?.manifest_sha256 !== hash)
         throw new ApiError('CONFLICT', 'theme version already exists with different content');
     }
+    const ops = 'unlockOnly' in s && (s.unlockOnly || s.acquisition || s.shopSection || s.rotationWeight);
+    if (ops && !opsReady)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'unlock-only items and shop sections need database migration 0060');
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items
-               ${cosmeticColumn ? tx`, asset_version_id` : tx``})
+               ${cosmeticColumn ? tx`, asset_version_id` : tx``}
+               ${opsReady ? tx`, unlock_only, acquisition, shop_section, rotation_weight` : tx``})
              VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},
                      ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems}
-                     ${cosmeticColumn ? tx`, ${s.assetVersionId ?? null}` : tx``})`;
+                     ${cosmeticColumn ? tx`, ${s.assetVersionId ?? null}` : tx``}
+                     ${
+                       opsReady
+                         ? tx`, ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
+                              ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null}`
+                         : tx``
+                     })`;
   }
   for (const k of m.storeSkus) {
     await tx`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible) VALUES (${m.releaseId}, ${k.platform}, ${k.productId}, ${k.gems}, ${k.visible})`;
@@ -1019,16 +1107,38 @@ async function insertManifest(
   const v2 = m.announcements.length > 0 && (await announcementTargetingAvailable(tx));
   if (!v2 && m.announcements.some(usesAnnouncementV2))
     throw new ApiError('FEATURE_UNAVAILABLE', 'announcement targeting needs database migration 0049');
+  const opsAnnouncements = m.announcements.some(
+    (a) =>
+      OPS_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined) ||
+      ANNOUNCEMENT_ACTIONS_0060.includes(a.actionScreen as never),
+  );
+  if (opsAnnouncements && !opsReady)
+    throw new ApiError(
+      'FEATURE_UNAVAILABLE',
+      'home banners, login popups and the new notice screens need database migration 0060',
+    );
   for (const a of m.announcements) {
     if (v2)
       await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,
-                 category, priority, pinned, urgent, audience, platforms, min_app_version, max_app_version, action_screen, media_version_id)
+                 category, priority, pinned, urgent, audience, platforms, min_app_version, max_app_version, action_screen, media_version_id
+                 ${opsReady ? tx`, home_banner, popup` : tx``})
                VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null},
                  ${a.category ?? 'NOTICE'}, ${a.priority ?? 0}, ${a.pinned ?? false}, ${a.urgent ?? false}, ${a.audience ?? 'ALL'},
-                 ${a.platforms ?? null}::text[], ${a.minAppVersion ?? null}, ${a.maxAppVersion ?? null}, ${a.actionScreen ?? null}, ${a.mediaVersionId ?? null})`;
+                 ${a.platforms ?? null}::text[], ${a.minAppVersion ?? null}, ${a.maxAppVersion ?? null}, ${a.actionScreen ?? null}, ${a.mediaVersionId ?? null}
+                 ${opsReady ? tx`, ${a.homeBanner ?? false}, ${a.popup ?? false}` : tx``})`;
     else
       await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url) VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null})`;
   }
+  if ((m.achievements || m.missions) && !opsReady)
+    throw new ApiError('FEATURE_UNAVAILABLE', 'achievement and mission catalogs need database migration 0060');
+  for (const [kind, payload] of [
+    ['ACHIEVEMENTS', m.achievements],
+    ['MISSIONS', m.missions],
+  ] as const)
+    if (payload)
+      await tx`INSERT INTO content.release_catalogs (release_id, kind, payload)
+               VALUES (${m.releaseId}, ${kind}, ${tx.json(payload as never)})`;
+  resetCatalogCache();
   for (const o of m.officialOffers) {
     await tx`INSERT INTO content.release_official_offers (release_id, offer_id, platform, product_id, display_name, starts_at, ends_at) VALUES (${m.releaseId}, ${o.offerId}, ${o.platform}, ${o.productId}, ${o.displayName}, ${o.startsAt ?? null}, ${o.endsAt ?? null})`;
   }

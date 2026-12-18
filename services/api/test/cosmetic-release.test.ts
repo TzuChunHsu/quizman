@@ -2,6 +2,7 @@
  * Release manifest checks for cosmetic art (ASSET-05 §8.3): every error case, the warnings, and the golden hash of a
  * manifest without cosmetics.
  */
+import { COSMETIC_TYPE_DATA } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ManifestZ, manifestHash, validateManifest } from '../src/services/releases';
@@ -99,24 +100,55 @@ describe('cosmetic validation errors (ASSET-05 §8.3)', () => {
     expect(errors[0]).toMatch(/^cosmetic frame-render v1: render\.holeRadiusRatio: /);
   });
 
+  /**
+   * Every registered type is drawn by the app since operations-ready §5, so the "cannot be sold yet" rule protects
+   * future types only. These tests mark one type as not drawn for their duration to keep the rule covered.
+   */
+  async function withUndrawn<T>(type: 'profile_background' | 'bundle', run: () => Promise<T>): Promise<T> {
+    const data = COSMETIC_TYPE_DATA[type] as { renderedByClient: boolean };
+    const was = data.renderedByClient;
+    data.renderedByClient = false;
+    try {
+      return await run();
+    } finally {
+      data.renderedByClient = was;
+    }
+  }
+
+  it('lets every registered type be sold now that the app draws them all', async () => {
+    expect(Object.values(COSMETIC_TYPE_DATA).every((t) => t.renderedByClient)).toBe(true);
+    const v = cosmeticVersion('profile_background', 'profile_background-sky');
+    const onSale = manifest({
+      cosmeticAssets: [v],
+      shopItems: [
+        shopItem('bg-sky', 'profile_background', 'profile_background-sky', { assetVersionId: v.assetVersionId }),
+      ],
+    });
+    expect((await cosmeticErrors(onSale)).errors).toEqual([]);
+  });
+
   it('rejects an on-sale item of a type the app does not draw, but allows it as not for sale', async () => {
     const v = cosmeticVersion('profile_background', 'profile_background-sky');
     const item = (o: Record<string, unknown>) =>
       shopItem('bg-sky', 'profile_background', 'profile_background-sky', { assetVersionId: v.assetVersionId, ...o });
-    const onSale = manifest({ cosmeticAssets: [v], shopItems: [item({})] });
-    expect((await cosmeticErrors(onSale)).errors).toEqual([
-      'shop bg-sky: profile_background items cannot be sold yet (the app does not draw this type); list it as not for sale',
-    ]);
-    const retired = manifest({ cosmeticAssets: [v], shopItems: [item({ availableTo: '2026-12-01T00:00:00Z' })] });
-    expect((await cosmeticErrors(retired)).errors).toEqual([]);
+    await withUndrawn('profile_background', async () => {
+      const onSale = manifest({ cosmeticAssets: [v], shopItems: [item({})] });
+      expect((await cosmeticErrors(onSale)).errors).toEqual([
+        'shop bg-sky: profile_background items cannot be sold yet (the app does not draw this type); list it as not for sale',
+      ]);
+      const retired = manifest({ cosmeticAssets: [v], shopItems: [item({ availableTo: '2026-12-01T00:00:00Z' })] });
+      expect((await cosmeticErrors(retired)).errors).toEqual([]);
+    });
   });
 
   it('applies the unsupported-type rule to every item once the flag is on, and not before', async () => {
     const items = [shopItem('bg-plain', 'profile_background', 'profile_background-plain')];
-    expect((await cosmeticErrors(manifest({ shopItems: items }))).errors).toEqual([]);
-    expect((await cosmeticErrors(manifest({ shopItems: items, flag: true }))).errors).toEqual([
-      'shop bg-plain: profile_background items cannot be sold yet (the app does not draw this type); list it as not for sale',
-    ]);
+    await withUndrawn('profile_background', async () => {
+      expect((await cosmeticErrors(manifest({ shopItems: items }))).errors).toEqual([]);
+      expect((await cosmeticErrors(manifest({ shopItems: items, flag: true }))).errors).toEqual([
+        'shop bg-plain: profile_background items cannot be sold yet (the app does not draw this type); list it as not for sale',
+      ]);
+    });
   });
 
   it('rejects a bundle on sale that contains an off-sale or retired item', async () => {
@@ -127,7 +159,6 @@ describe('cosmetic validation errors (ASSET-05 §8.3)', () => {
     ];
     const { errors } = await cosmeticErrors(manifest({ shopItems: items, flag: true }));
     expect(errors).toEqual([
-      'shop set-1: bundle items cannot be sold yet (the app does not draw this type); list it as not for sale',
       'shop set-1: bundle item av-old is off sale or retired',
       'shop set-1: bundle item av-missing is not in this release',
     ]);

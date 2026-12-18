@@ -11,7 +11,11 @@ export type NoticeAction =
   | 'CLASSIC'
   | 'MAIL'
   | 'LEADERBOARD'
-  | 'ACHIEVEMENTS';
+  | 'ACHIEVEMENTS'
+  | 'MISSIONS'
+  | 'WARDROBE'
+  | 'REDEEM'
+  | 'FRIENDS';
 
 export interface NoticeImage {
   url: string;
@@ -32,6 +36,10 @@ export interface Notice {
   action_screen?: NoticeAction | string | null;
   image?: NoticeImage | null;
   read?: boolean | null;
+  /** operations-ready §7 (server migration 0060): shown on the lobby board ahead of other notices */
+  home_banner?: boolean;
+  /** operations-ready §7: opens once per player after launch, until read */
+  popup?: boolean;
 }
 
 const LABELS: Record<NoticeCategory, string> = {
@@ -56,6 +64,10 @@ const ROUTES: Record<NoticeAction, { route: string; label: string }> = {
   MAIL: { route: '/mail', label: '打開信箱' },
   LEADERBOARD: { route: '/leaderboard', label: '查看排行榜' },
   ACHIEVEMENTS: { route: '/achievements', label: '查看成就' },
+  MISSIONS: { route: '/missions', label: '查看任務' },
+  WARDROBE: { route: '/wardrobe', label: '前往造型館' },
+  REDEEM: { route: '/redeem', label: '輸入兌換碼' },
+  FRIENDS: { route: '/friends', label: '查看好友' },
 };
 
 export type NoticeDestination =
@@ -74,6 +86,24 @@ export function noticeDestination(n: Pick<Notice, 'action_screen' | 'link_url'>)
 export function urgentNotice(n: Notice | undefined, dismissed: ReadonlySet<string>): Notice | null {
   if (!n?.urgent || n.read !== false || dismissed.has(n.announcement_id)) return null;
   return n;
+}
+
+/**
+ * The launch dialog (operations-ready §7): an unread urgent notice first, otherwise the first unread login popup.
+ * "Once per player" is the server's read mark, set when the dialog closes; `dismissed` covers this session only, so
+ * a failed mark asks again on the next launch rather than never.
+ */
+export function launchNotice(list: readonly Notice[] | undefined, dismissed: ReadonlySet<string>): Notice | null {
+  const items = list ?? [];
+  const urgent = urgentNotice(items[0], dismissed);
+  if (urgent) return urgent;
+  return items.find((n) => n.popup === true && n.read === false && !dismissed.has(n.announcement_id)) ?? null;
+}
+
+/** The notice on the lobby board: a home banner when one is live, otherwise the newest notice. */
+export function boardNotice(list: readonly Notice[] | undefined): Notice | undefined {
+  const items = list ?? [];
+  return items.find((n) => n.home_banner === true) ?? items[0];
 }
 
 /** The list label: category tag, unread mark and title. */

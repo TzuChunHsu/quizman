@@ -167,7 +167,7 @@ describe('announcements V2', () => {
     // plain, pinned, urgent, high, android, registered, expired-soon
     expect(d.unreadCount).toBe(7);
     const preview = await call(h, 'GET', '/v1/home?preview=1', { token: tok, headers: client('android', '1.4.0') });
-    expect(ids(preview.body.data.announcements)).toEqual([N.urgent]);
+    expect(ids(preview.body.data.announcements)).toEqual([N.urgent, N.pinned, N.high]);
   });
 
   it('targets audience, platform and app version, and an unknown client sees only untargeted notices', async () => {

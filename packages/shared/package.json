@@ -11,7 +11,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "coverage": "node --import tsx src/config/coverage-cli.ts"
+    "coverage": "node --import tsx src/config/coverage-cli.ts",
+    "catalog:seed": "node --import tsx src/catalog-seed-cli.ts",
+    "simulate:ops": "node --import tsx src/sim/operations-cli.ts --out ../../reports/operations-economy.md"
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",

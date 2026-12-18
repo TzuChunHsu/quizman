@@ -25,8 +25,39 @@ export const ANNOUNCEMENT_ACTIONS = [
   'MAIL',
   'LEADERBOARD',
   'ACHIEVEMENTS',
+  // migration 0060 (operations-ready)
+  'MISSIONS',
+  'WARDROBE',
+  'REDEEM',
+  'FRIENDS',
 ] as const;
 export type AnnouncementAction = (typeof ANNOUNCEMENT_ACTIONS)[number];
+/** Screens the database accepts only from migration 0060. */
+export const ANNOUNCEMENT_ACTIONS_0060: readonly AnnouncementAction[] = ['MISSIONS', 'WARDROBE', 'REDEEM', 'FRIENDS'];
+
+/**
+ * External hosts a notice may link to (operations-ready §7). Fixed in code, not a CMS setting: a notice can point
+ * players only at the studio's own site, the stores and the support mail page. Subdomains of a listed host match.
+ */
+export const ANNOUNCEMENT_LINK_HOSTS = [
+  'codegi.org',
+  'apps.apple.com',
+  'play.google.com',
+  'support.apple.com',
+  'support.google.com',
+] as const;
+
+export function announcementLinkAllowed(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  return ANNOUNCEMENT_LINK_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
 
 /** Plain x.y.z app versions, as the app sends them in X-Client-Version. */
 export const APP_VERSION_RE = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/;

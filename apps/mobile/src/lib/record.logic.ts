@@ -36,6 +36,18 @@ export interface AchievementView {
   state: 'UNLOCKED' | 'IN_PROGRESS' | 'LOCKED';
   progress: { value: number; target: number } | null;
   unlockedAt: string | null;
+  /** operations-ready §1; absent from older servers */
+  reward?: RewardView | null;
+  claimedAt?: string | null;
+  claimable?: boolean;
+  iconAssetId?: string;
+}
+/** What a reward definition carries (achievements, missions, chests). Item ids are catalog cosmetics. */
+export interface RewardView {
+  coins?: number;
+  credits?: number;
+  gems?: number;
+  items?: string[];
 }
 export interface MilestoneView {
   id: string;
@@ -51,6 +63,9 @@ export interface AwardsView {
   showcase?: string[];
   showcaseSlots?: number;
   unlockedCount: number;
+  /** operations-ready §1; absent from older servers */
+  claimableCount?: number;
+  rewardItems?: Record<string, { name: string; type: string }>;
   total: number;
   milestones: MilestoneView[];
 }

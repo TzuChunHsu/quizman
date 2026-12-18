@@ -1,4 +1,4 @@
-import { storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
+import { countSurvivalGames, storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
 /**
  * Service-to-service routes (plan §06, §09 internal). Every call carries an HMAC signature over
  * timestamp + method + path(+query) + sha256(body) with a 5-minute replay window.
@@ -815,7 +815,13 @@ export function internalRoutes() {
   r.post('/survival/history', async (c) => {
     const d = c.get('deps');
     const result = await body(c, SurvivalHistoryResultZ);
-    return ok(c, await storeSurvivalHistory(d.sql, result, d.now()));
+    const now = d.now();
+    const stored = await storeSurvivalHistory(d.sql, result, now);
+    if (stored.status === 'RECORDED' && stored.recorded.length) {
+      const { config } = await loadActiveConfig(d.sql, now);
+      await countSurvivalGames(d.sql, config, result.matchId, stored.recorded, now);
+    }
+    return ok(c, { status: stored.status });
   });
 
   // Category Survival V2 durable candidate outbox ingestion (A7/A8, signed by realtime DO)

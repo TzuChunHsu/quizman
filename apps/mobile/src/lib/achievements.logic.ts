@@ -9,6 +9,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   RANKED: '排位',
   SOCIAL: '好友房',
   GROWTH: '長期成長',
+  COLLECTION: '收藏',
 };
 
 export const STATE_LABEL: Record<AchievementView['state'], string> = {

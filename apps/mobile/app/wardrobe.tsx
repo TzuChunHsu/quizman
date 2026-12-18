@@ -41,6 +41,12 @@ const SLOT_LABEL: Record<string, string> = {
   nameplate: '個人名牌',
   title: '稱號',
   home_theme: '首頁主題',
+  emote_pack: '表情包',
+  profile_background: '個人頁背景',
+  battle_background: '對戰背景',
+  vs_banner: 'VS 橫幅',
+  answer_effect: '答題特效',
+  victory_animation: '勝利動畫',
 };
 
 export default function WardrobeScreen() {

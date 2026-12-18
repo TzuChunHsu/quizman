@@ -4,6 +4,7 @@
  * - Unknown keys are rejected (strictObject). Retired keys (§19.7) are rejected explicitly.
  * - Cross-field invariants are validated together; illegal combinations never become active.
  */
+import { RewardSpecZ } from '../rewards';
 import { z } from 'zod';
 import {
   cosmeticBudgetProblems,
@@ -475,9 +476,33 @@ export const ShopSchema = z.strictObject({
     weeklySlots: int(0, 12),
     featuredSlots: int(0, 6),
     sections: z.strictObject({ daily: z.boolean(), weekly: z.boolean(), featured: z.boolean(), all: z.boolean() }),
-    eligibleTypes: z.array(z.enum(['avatar', 'frame', 'nameplate', 'title', 'home_theme', 'bundle'])).min(1),
+    eligibleTypes: z
+      .array(
+        z.enum([
+          'avatar',
+          'frame',
+          'nameplate',
+          'title',
+          'home_theme',
+          'bundle',
+          'emote_pack',
+          'profile_background',
+          'battle_background',
+          'vs_banner',
+          'answer_effect',
+          'victory_animation',
+        ]),
+      )
+      .min(1),
     /** rotation seed version: changing it reshuffles future days without touching past selections */
     seed: int(1, 1_000_000),
+    /**
+     * Operations-ready §6: a real discount on some of today's picks. The shelf shows the catalog price and the lower
+     * price, and the purchase charges the lower price for that Taipei day only; nothing is ever shown as a made-up
+     * original price. 0 slots = no discounts.
+     */
+    dailyDiscountSlots: int(0, 6),
+    dailyDiscountPct: int(0, 50),
   }),
 });
 
@@ -510,7 +535,20 @@ export const UserSchema = z
  * V7 player experience: wardrobe, presets, resource feedback, achievement hints, ranked progress and share cards.
  * Presentation only; nothing here changes ownership, prices, ratings or rewards.
  */
-export const COSMETIC_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'home_theme'] as const;
+export const COSMETIC_SLOTS = [
+  'avatar',
+  'frame',
+  'nameplate',
+  'title',
+  'home_theme',
+  // operations-ready §5: drawn on the player's own screens (profile, match, answers, wins, emote picker)
+  'emote_pack',
+  'profile_background',
+  'battle_background',
+  'vs_banner',
+  'answer_effect',
+  'victory_animation',
+] as const;
 export const SHARE_CARD_FIELDS = [
   'nickname',
   'avatar',
@@ -650,6 +688,16 @@ export const FlagsSchema = z.strictObject({
    * referral campaign is ACTIVE, through the published reward mail it names.
    */
   referrals: z.boolean(),
+  /**
+   * Daily and weekly missions (operations-ready §3, docs/MISSIONS.md; default off). Needs migration 0060 and a release
+   * that carries a mission pool; without either the missions routes answer FEATURE_UNAVAILABLE.
+   */
+  missions: z.boolean(),
+  /**
+   * Achievement rewards can be claimed (operations-ready §1; default off). Off: achievements unlock and show their
+   * reward, but claiming answers FEATURE_UNAVAILABLE. Players who unlocked earlier claim once it is on.
+   */
+  achievementRewards: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -840,6 +888,27 @@ export const SocialSchema = z
       });
   });
 
+/**
+ * Daily and weekly missions (operations-ready §3, docs/MISSIONS.md). The mission pool itself is release content (CMS
+ * ka_missions); these are the board sizes, the chests and the weekly designated cosmetics.
+ */
+export const MissionsSchema = z.strictObject({
+  dailyCount: int(1, 5),
+  weeklyCount: int(1, 5),
+  /** paid once when every daily mission of the day is complete */
+  dailyChest: RewardSpecZ,
+  /** paid once when every weekly mission of the week is complete, together with the designated cosmetic */
+  weeklyChest: RewardSpecZ,
+  /**
+   * Fixed rotation, not a lottery: week n of the year gives weeklyDesignatedItems[n % length]. A player who already
+   * owns that week's item gets weeklyDuplicateCoins instead.
+   */
+  weeklyDesignatedItems: z.array(z.string().regex(/^[a-z0-9_-]{1,64}$/)).max(52),
+  weeklyDuplicateCoins: int(0, 5_000),
+  /** board seed version: changing it changes boards dealt from the next period on */
+  seed: int(1, 1_000_000),
+});
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -870,6 +939,7 @@ export const GameConfigSchema = z.strictObject({
   experience: ExperienceSchema,
   cosmetics: CosmeticsSchema,
   social: SocialSchema,
+  missions: MissionsSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -1037,8 +1107,22 @@ export const DEFAULT_CONFIG: GameConfig = {
       weeklySlots: 3,
       featuredSlots: 2,
       sections: { daily: true, weekly: true, featured: true, all: true },
-      eligibleTypes: ['avatar', 'frame', 'nameplate', 'title', 'bundle'],
+      eligibleTypes: [
+        'avatar',
+        'frame',
+        'nameplate',
+        'title',
+        'bundle',
+        'emote_pack',
+        'profile_background',
+        'battle_background',
+        'vs_banner',
+        'answer_effect',
+        'victory_animation',
+      ],
       seed: 1,
+      dailyDiscountSlots: 0,
+      dailyDiscountPct: 0,
     },
   },
   emotes: { cooldownMs: 3_000, perMatchCap: 12, allowedPhases: ['LOBBY', 'REVEAL'], defaultIds: [...EMOTE_IDS] },
@@ -1096,6 +1180,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     cosmeticAssets: false,
     friends: false,
     referrals: false,
+    missions: false,
+    achievementRewards: false,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
@@ -1153,7 +1239,22 @@ export const DEFAULT_CONFIG: GameConfig = {
     candidateReviewGroups: 3,
   },
   experience: {
-    wardrobe: { slots: ['avatar', 'frame', 'nameplate', 'title', 'home_theme'], presetLimit: 3 },
+    wardrobe: {
+      slots: [
+        'avatar',
+        'frame',
+        'nameplate',
+        'title',
+        'home_theme',
+        'emote_pack',
+        'profile_background',
+        'battle_background',
+        'vs_banner',
+        'answer_effect',
+        'victory_animation',
+      ],
+      presetLimit: 3,
+    },
     feedback: { intensity: 'STANDARD', durationMs: 500, sound: true },
     achievements: { nearCompletionLimit: 3, nearMinPct: 60, milestoneIds: [] },
     shareCard: {
@@ -1175,6 +1276,25 @@ export const DEFAULT_CONFIG: GameConfig = {
     pageSize: 50,
     referralLateEntryDays: 7,
     referralBindAttemptsPerDay: 10,
+  },
+  missions: {
+    dailyCount: 3,
+    weeklyCount: 3,
+    dailyChest: { coins: 100, gems: 3 },
+    weeklyChest: { gems: 20 },
+    weeklyDesignatedItems: [
+      'avatar-corgi-commuter',
+      'frame-city-night',
+      'nameplate-knowledge-light',
+      'profile-bg-taipei-dusk',
+      'answer-effect-paw-pop',
+      'vs-banner-spotlight-duel',
+      'emote-pack-buzzer-moments',
+      'victory-corgi-jump',
+      'title-weekly-champion',
+    ],
+    weeklyDuplicateCoins: 300,
+    seed: 1,
   },
 };
 

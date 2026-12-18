@@ -15,3 +15,5 @@ export * from './contracts/realtime-deletion';
 export * from './contracts/announcements';
 export * from './contracts/social';
 export * from './cosmetics/registry';
+export * from './rewards';
+export * from './missions';

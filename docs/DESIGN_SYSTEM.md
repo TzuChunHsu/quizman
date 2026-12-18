@@ -134,6 +134,9 @@ Owner 指示：受眾不只學生，也包括上班族、大學生與喜歡和�
 - `Screen` 處理安全區：分頁畫面 `edges={[]}`，無 header 畫面 `top+bottom`；主要動作放在 `footer`，固定在底部安全區上方
   （參考猜歌王的固定開始鈕）。首頁 HUD 自己加上狀態列高度。
 - 最小觸控 48 pt（`touch`）。
+- 平板（operations-ready §8）：`app.json` 開啟 `supportsTablet`，iPad 維持直式全螢幕（`UIRequiresFullScreen`）。
+  頁面內容用 `contentColumn`（最寬 680 pt、置中），`Screen`、首頁和商店都套用；手機寬度小於 680，畫面不變。
+  背景（大廳主題、裝備的背景）仍鋪滿整個畫面。
 
 ## 5. 形狀與層次
 
@@ -234,7 +237,7 @@ node scripts/screens.mjs reports/screens/after --as=player2
 截圖腳本會：走過每個分頁與子頁、玩一場新手教學、玩一場經典闖關到復活與成績單、兩個帳號開一場好友房從
 座位表打到成績公布，並且只在瀏覽器端攔截 `/v1/config`／中斷 API 來拍維護、需要更新、離線三種狀態（不改伺服器
 與設定）。測試帳號沒有靈感時會拍「沒有額度」狀態並跳過經典闖關，不會去改餘額。`--tall` 用 2400 px 高的
-視窗拍整頁，`--small` 用 iPhone SE 尺寸。
+視窗拍整頁，`--small` 用 iPhone SE 尺寸，`--tablet` 用 iPad Pro 11 直式尺寸。
 
 ### 只顯示真的有作用的設定
 

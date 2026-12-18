@@ -18,7 +18,8 @@ import {
   categoryLabel,
   noticeDestination,
   noticeLabel,
-  urgentNotice,
+  boardNotice,
+  launchNotice,
   type Notice,
 } from '../../src/lib/announcements.logic';
 import type { ConditionalValue } from '../../src/lib/request-optimizer';
@@ -30,11 +31,14 @@ import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
+import { missionsBadge } from '../../src/lib/missions.logic';
+import { missionsQuery } from '../../src/lib/missions-query';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import {
+  contentColumn,
   HomePaletteContext,
   DISPLAY_FONT,
   font,
@@ -94,6 +98,8 @@ function HomeContent() {
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
     refetchInterval: 5 * 60_000,
   });
+  // operations-ready §3: the red dot counts rewards waiting; the entry hides while missions are off
+  const missions = useQuery({ ...missionsQuery, enabled: !!me.data?.userId, refetchInterval: 5 * 60_000 });
   const topics = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<TopicCatalog>('/v1/topics'),
@@ -149,8 +155,9 @@ function HomeContent() {
       ]
     : [];
   const xpLabel = m.xp.toNext === null ? `等級 ${m.xp.level}・已滿級` : `經驗 ${m.xp.intoLevel} / ${m.xp.toNext}`;
-  const notice = home.data?.announcements[0];
-  const urgent = urgentNotice(notice, dismissed);
+  const notice = boardNotice(home.data?.announcements);
+  // an unread urgent notice, else the once-per-player login popup (operations-ready §7)
+  const urgent = launchNotice(home.data?.announcements, dismissed);
   const urgentDestination = urgent ? noticeDestination(urgent) : null;
   const closeUrgent = () => {
     if (!urgent) return;
@@ -168,7 +175,7 @@ function HomeContent() {
 
   return (
     <Floor>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
         <PlayerHud
           nickname={m.nickname}
           level={m.xp.level}
@@ -178,12 +185,22 @@ function HomeContent() {
           onPressPlayer={() => router.push('/profile')}
           onPressAvatar={() => router.push('/wardrobe')}
           trailing={
-            <HudIconButton
-              icon="mail"
-              label="官方信箱"
-              badge={badgeText(mailCount.data)}
-              onPress={() => router.push('/mail')}
-            />
+            <View style={styles.hudButtons}>
+              {missions.data?.enabled ? (
+                <HudIconButton
+                  icon="flag"
+                  label="任務"
+                  badge={missionsBadge(missions.data)}
+                  onPress={() => router.push('/missions' as never)}
+                />
+              ) : null}
+              <HudIconButton
+                icon="mail"
+                label="官方信箱"
+                badge={badgeText(mailCount.data)}
+                onPress={() => router.push('/mail')}
+              />
+            </View>
           }
           note={
             c?.nextCreditAt ? (
@@ -203,7 +220,11 @@ function HomeContent() {
             accessibilityRole={notice ? 'button' : undefined}
             accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? noticeLabel(notice) : boardGreeting(now)}`}
             disabled={!notice}
-            onPress={() => router.push('/announcements')}
+            onPress={() => {
+              const to = notice?.home_banner ? noticeDestination(notice) : null;
+              if (to?.kind === 'screen') router.push(to.route as never);
+              else router.push('/announcements');
+            }}
           >
             <View style={styles.signLight} />
             <View style={{ flex: 1, gap: 6 }}>
@@ -370,6 +391,7 @@ function HomeContent() {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
+    hudButtons: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
     board: {
       flexDirection: 'row',

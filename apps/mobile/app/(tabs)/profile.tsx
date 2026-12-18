@@ -19,11 +19,15 @@ import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
+import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 
 export default function Profile() {
   const router = useRouter();
   const outfit = useCosmeticEquipment();
+  const palette = usePalette();
+  const profileBg = sceneUri('profile_background', outfit.data?.profile_background, outfit.data?.cdn);
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [renaming, setRenaming] = useState(false);
@@ -37,7 +41,7 @@ export default function Profile() {
       ? `Lv.${me.xp.level}・已達最高等級`
       : `Lv.${me.xp.level}・${me.xp.intoLevel} / ${me.xp.toNext} XP`;
   return (
-    <Screen edges={[]}>
+    <Screen edges={[]} backdrop={<SceneBackdrop uri={profileBg} scrim={0.78} scrimColor={palette.floor} />}>
       <StudentId
         name={me.nickname}
         outfit={outfit.data}

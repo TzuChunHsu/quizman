@@ -155,29 +155,37 @@ test('seed rows: the pack-only frame is created once, as a draft, and never touc
   // items come after the collections they live in, and the staff field stays last
   assert.ok(ops.findIndex((o) => o.op === 'createItem') > ops.map((o) => o.op).lastIndexOf('createCollection'));
   assert.deepEqual(ops.at(-1), { op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
-  const allIds = seeds.items.map((x) => x.item.id);
-  const present = { ...fullyApplied(), items: { ka_shop_items: allIds } };
+  // seed rows now span several collections (shop items, achievements, missions, announcements)
+  const byCollection = (skip) => {
+    const out = {};
+    for (const x of seeds.items) if (x.item.id !== skip) (out[x.collection] ??= []).push(String(x.item.id));
+    return out;
+  };
+  const present = { ...fullyApplied(), items: byCollection() };
   assert.deepEqual(planSetup({ collections, dashboards, seeds }, present), []);
   // an editor deleting it later gets it back as a draft, nothing else changes
-  const withoutFrame = allIds.filter((id) => id !== 'frame-geo-neon-corgi');
   assert.deepEqual(
-    planSetup({ collections, dashboards, seeds }, { ...fullyApplied(), items: { ka_shop_items: withoutFrame } }).map(
-      (o) => [o.op, o.body?.id],
-    ),
+    planSetup(
+      { collections, dashboards, seeds },
+      { ...fullyApplied(), items: byCollection('frame-geo-neon-corgi') },
+    ).map((o) => [o.op, o.body?.id]),
     [['createItem', 'frame-geo-neon-corgi']],
   );
 });
 
-test('seed rows: launch cosmetics are drafts with no price, sale window or default (Owner decisions)', () => {
+test('seed rows: launch cosmetics are drafts with no sale window; prices only as fill-on-empty values', () => {
   const art = seeds.items.filter((x) => x.source === 'art-manifest');
   assert.ok(art.length >= 70);
   const ids = new Set(seeds.items.map((x) => x.item.id));
   assert.equal(ids.size, seeds.items.length);
-  for (const { collection, item } of art) {
+  for (const { collection, item, fill } of art) {
     assert.equal(collection, 'ka_shop_items');
     assert.equal(item.status, 'draft');
-    for (const k of ['price', 'currency', 'available_from', 'available_to', 'is_default'])
-      assert.equal(item[k], undefined, `${item.id}.${k}`);
+    for (const k of ['available_from', 'available_to']) assert.equal(item[k], undefined, `${item.id}.${k}`);
+    // operations-ready §4: the Owner-approved price table is written only into empty draft fields (planSetup fill)
+    for (const k of ['price', 'currency', 'is_default'])
+      if (item[k] !== undefined && item[k] !== null)
+        assert.ok(fill?.includes(k), `${item.id}.${k} must be a fill field`);
     assert.match(item.id, /^[a-z0-9_-]{1,64}$/);
     assert.equal(item.asset_id, item.id);
     for (const b of item.bundle_items ?? []) assert.ok(ids.has(b), `${item.id} bundles ${b}`);
@@ -192,9 +200,13 @@ test('readSeedIds asks only collections that exist', async () => {
     asked.push([c, want]);
     return [{ id: 'frame-geo-neon-corgi' }];
   });
-  assert.deepEqual(ids, { ka_shop_items: ['frame-geo-neon-corgi'] });
-  assert.deepEqual(asked, [['ka_shop_items', seeds.items.map((x) => String(x.item.id))]]);
-  assert.deepEqual(await readSeedIds(seeds, [], async () => assert.fail('not called')), { ka_shop_items: [] });
+  const collectionsSeeded = [...new Set(seeds.items.map((x) => x.collection))];
+  const none = Object.fromEntries(collectionsSeeded.map((c) => [c, []]));
+  assert.deepEqual(ids, { ...none, ka_shop_items: ['frame-geo-neon-corgi'] });
+  assert.deepEqual(asked, [
+    ['ka_shop_items', seeds.items.filter((x) => x.collection === 'ka_shop_items').map((x) => String(x.item.id))],
+  ]);
+  assert.deepEqual(await readSeedIds(seeds, [], async () => assert.fail('not called')), none);
 });
 
 test('serviceRunner creates a seed row through ItemsService', async () => {

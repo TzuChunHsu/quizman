@@ -26,3 +26,6 @@ __pycache__/
 
 # Rendered audio masters (python3 tools/audio/synth.py); byte-identical on every run, not committed.
 tools/audio/out/
+
+# Operations-ready art (python3 tools/art/ops_art.py); reaches the game through the CMS, never git.
+/art/ops/

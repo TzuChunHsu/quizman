@@ -8,10 +8,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.example.knowledgearena",
-      "supportsTablet": false,
+      "supportsTablet": true,
       "associatedDomains": ["applinks:invite.example.com"],
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIRequiresFullScreen": true
       },
       "icon": "./assets/brand/icon.png",
       "buildNumber": "1"

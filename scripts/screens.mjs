@@ -2,7 +2,7 @@
 // Evidence for UI review only: it renders the same React Native screens through react-native-web, so native-only
 // behaviour (IME, haptics, store sheets, safe-area notches) still needs devices (docs/DEVICE_TEST_PLAN.md).
 //
-//   node scripts/screens.mjs <outDir> [--small] [--tall] [--as=player2] [--no-room] [--no-states]
+//   node scripts/screens.mjs <outDir> [--small] [--tablet] [--tall] [--as=player2] [--no-room] [--no-states]
 //
 // --tall uses a 2400 px high viewport so a whole scrolling screen fits in one picture (review only).
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -30,7 +30,13 @@ const env = Object.fromEntries(
 mkdirSync(outDir, { recursive: true });
 
 const tall = process.argv.includes('--tall');
-const picked = small ? { ...devices['iPhone SE'] } : { ...devices['iPhone 13'] };
+// --tablet uses an iPad Pro 11 portrait viewport (operations-ready §8: the centred content column)
+const tablet = process.argv.includes('--tablet');
+const picked = small
+  ? { ...devices['iPhone SE'] }
+  : tablet
+    ? { ...devices['iPad Pro 11'] }
+    : { ...devices['iPhone 13'] };
 const device = tall ? { ...picked, viewport: { width: picked.viewport.width, height: 2400 } } : picked;
 
 async function settle(page) {

@@ -34,7 +34,7 @@ import {
 import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, makeThemedStyles, radius, space } from '../src/theme';
+import { contentColumn, font, makeThemedStyles, radius, space } from '../src/theme';
 
 const receiptStorage = {
   getItem: SecureStore.getItemAsync,
@@ -218,7 +218,7 @@ export default function StoreScreen() {
 
   return (
     <Floor>
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, contentColumn]}>
         <View style={{ gap: 4 }}>
           <Text style={styles.h1}>儲值與禮包</Text>
           <Body muted small>

@@ -326,6 +326,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     consumers: ['services/api/src/services/social.ts', 'services/api/src/services/referral.ts'],
     tests: ['services/api/test/social.db.test.ts', 'services/api/test/referral.db.test.ts'],
   },
+  {
+    group: 'missions',
+    directusCollection: 'ka_config#missions',
+    label: '每日／每週任務（任務數、寶箱、每週指定外觀）',
+    effect: 'IMMEDIATE',
+    approvers: ['GameOps', 'Finance'],
+    highRisk: false,
+    consumers: ['services/api/src/services/missions.ts'],
+    tests: ['services/api/test/operations-ready.db.test.ts', 'packages/shared/src/missions.test.ts'],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

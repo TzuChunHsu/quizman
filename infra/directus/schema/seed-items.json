@@ -27,8 +27,10 @@
         "rarity": "common",
         "asset_id": "avatar-corgi-classic",
         "sort": 101,
-        "status": "draft"
-      }
+        "status": "draft",
+        "is_default": true
+      },
+      "fill": ["is_default"]
     },
     {
       "collection": "ka_shop_items",
@@ -41,8 +43,13 @@
         "rarity": "common",
         "asset_id": "avatar-corgi-smile",
         "sort": 102,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -55,8 +62,13 @@
         "rarity": "common",
         "asset_id": "avatar-corgi-calm",
         "sort": 103,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -69,8 +81,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-commuter",
         "sort": 104,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -83,8 +101,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-coffee",
         "sort": 105,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -97,8 +121,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-suit",
         "sort": 106,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -111,8 +141,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-boba",
         "sort": 107,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -125,8 +161,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-night-market",
         "sort": 108,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP", "EVENT"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -139,8 +181,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-scooter",
         "sort": 109,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -153,8 +201,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-detective",
         "sort": 110,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -167,8 +221,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-scientist",
         "sort": 111,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -181,8 +241,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-bookstore",
         "sort": 112,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -195,8 +261,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-host",
         "sort": 113,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -209,8 +281,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-neon",
         "sort": 114,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP", "EVENT"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -223,8 +301,11 @@
         "rarity": "legendary",
         "asset_id": "avatar-corgi-champion",
         "sort": 115,
-        "status": "draft"
-      }
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -237,8 +318,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-space",
         "sort": 116,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -251,8 +338,14 @@
         "rarity": "rare",
         "asset_id": "avatar-corgi-pixel",
         "sort": 117,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -265,8 +358,14 @@
         "rarity": "epic",
         "asset_id": "avatar-corgi-mono",
         "sort": 118,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 180,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -279,8 +378,10 @@
         "rarity": "common",
         "asset_id": "frame-classic-silver",
         "sort": 201,
-        "status": "draft"
-      }
+        "status": "draft",
+        "is_default": true
+      },
+      "fill": ["is_default"]
     },
     {
       "collection": "ka_shop_items",
@@ -293,8 +394,13 @@
         "rarity": "common",
         "asset_id": "frame-matte-black",
         "sort": 202,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -307,8 +413,14 @@
         "rarity": "rare",
         "asset_id": "frame-warm-geometric",
         "sort": 203,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -321,8 +433,14 @@
         "rarity": "rare",
         "asset_id": "frame-city-night",
         "sort": 204,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -335,8 +453,14 @@
         "rarity": "rare",
         "asset_id": "frame-taipei-streetlight",
         "sort": 205,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -349,8 +473,14 @@
         "rarity": "rare",
         "asset_id": "frame-amber-glow",
         "sort": 206,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -363,8 +493,14 @@
         "rarity": "epic",
         "asset_id": "frame-spotlight-ring",
         "sort": 207,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -377,8 +513,14 @@
         "rarity": "epic",
         "asset_id": "frame-electric-pulse",
         "sort": 208,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -391,8 +533,14 @@
         "rarity": "epic",
         "asset_id": "frame-arena-blue",
         "sort": 209,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -405,8 +553,14 @@
         "rarity": "epic",
         "asset_id": "frame-midnight-black-gold",
         "sort": 210,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -419,8 +573,11 @@
         "rarity": "legendary",
         "asset_id": "frame-glory-crown",
         "sort": 212,
-        "status": "draft"
-      }
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -433,8 +590,10 @@
         "rarity": "common",
         "asset_id": "nameplate-classic-editorial",
         "sort": 301,
-        "status": "draft"
-      }
+        "status": "draft",
+        "is_default": true
+      },
+      "fill": ["is_default"]
     },
     {
       "collection": "ka_shop_items",
@@ -447,8 +606,14 @@
         "rarity": "epic",
         "asset_id": "nameplate-midnight-stage",
         "sort": 302,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -461,8 +626,14 @@
         "rarity": "rare",
         "asset_id": "nameplate-city-nightwalk",
         "sort": 303,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -475,8 +646,14 @@
         "rarity": "epic",
         "asset_id": "nameplate-electric-arena",
         "sort": 304,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -489,8 +666,14 @@
         "rarity": "rare",
         "asset_id": "nameplate-knowledge-light",
         "sort": 305,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -503,8 +686,14 @@
         "rarity": "epic",
         "asset_id": "nameplate-taipei-neon",
         "sort": 306,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -517,8 +706,14 @@
         "rarity": "rare",
         "asset_id": "nameplate-amber-moment",
         "sort": 307,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -531,8 +726,14 @@
         "rarity": "epic",
         "asset_id": "nameplate-star-signal",
         "sort": 308,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 220,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -545,8 +746,11 @@
         "rarity": "legendary",
         "asset_id": "nameplate-streak-breaker",
         "sort": 309,
-        "status": "draft"
-      }
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -559,8 +763,13 @@
         "rarity": "common",
         "asset_id": "nameplate-minimal-mono",
         "sort": 310,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -573,8 +782,10 @@
         "rarity": "common",
         "asset_id": "title-quiz-you",
         "sort": 401,
-        "status": "draft"
-      }
+        "status": "draft",
+        "is_default": true
+      },
+      "fill": ["is_default"]
     },
     {
       "collection": "ka_shop_items",
@@ -587,8 +798,13 @@
         "rarity": "common",
         "asset_id": "title-studied-today",
         "sort": 402,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -601,8 +817,13 @@
         "rarity": "common",
         "asset_id": "title-almost-there",
         "sort": 403,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -615,8 +836,13 @@
         "rarity": "rare",
         "asset_id": "title-i-know-this",
         "sort": 404,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 800,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -629,8 +855,13 @@
         "rarity": "common",
         "asset_id": "emote-pack-corgi-daily",
         "sort": 501,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP", "MAIL"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -643,8 +874,14 @@
         "rarity": "rare",
         "asset_id": "emote-pack-buzzer-moments",
         "sort": 502,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -657,8 +894,14 @@
         "rarity": "rare",
         "asset_id": "emote-pack-taiwan-players",
         "sort": 503,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -671,8 +914,14 @@
         "rarity": "epic",
         "asset_id": "emote-pack-stage-players",
         "sort": 504,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 260,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -685,8 +934,13 @@
         "rarity": "common",
         "asset_id": "profile-bg-editorial-morning",
         "sort": 701,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 500,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -699,8 +953,14 @@
         "rarity": "rare",
         "asset_id": "profile-bg-taipei-dusk",
         "sort": 702,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2000,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -713,8 +973,14 @@
         "rarity": "rare",
         "asset_id": "profile-bg-library-afternoon",
         "sort": 703,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2000,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -727,8 +993,14 @@
         "rarity": "epic",
         "asset_id": "profile-bg-neon-alley",
         "sort": 704,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -741,8 +1013,14 @@
         "rarity": "epic",
         "asset_id": "profile-bg-star-route",
         "sort": 705,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -755,8 +1033,14 @@
         "rarity": "rare",
         "asset_id": "profile-bg-corgi-meadow",
         "sort": 706,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2000,
+        "acquisition": ["SHOP", "EVENT"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -769,8 +1053,14 @@
         "rarity": "rare",
         "asset_id": "battle-bg-midnight-stage",
         "sort": 801,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -783,8 +1073,14 @@
         "rarity": "epic",
         "asset_id": "battle-bg-electric-arena",
         "sort": 802,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -797,8 +1093,14 @@
         "rarity": "epic",
         "asset_id": "battle-bg-night-market-stage",
         "sort": 803,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -811,8 +1113,14 @@
         "rarity": "epic",
         "asset_id": "battle-bg-star-studio",
         "sort": 804,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP", "EVENT"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -825,8 +1133,13 @@
         "rarity": "common",
         "asset_id": "vs-banner-classic-duel",
         "sort": 901,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -839,8 +1152,14 @@
         "rarity": "rare",
         "asset_id": "vs-banner-spotlight-duel",
         "sort": 902,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -853,8 +1172,14 @@
         "rarity": "epic",
         "asset_id": "vs-banner-neon-duel",
         "sort": 903,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -867,8 +1192,14 @@
         "rarity": "rare",
         "asset_id": "vs-banner-night-market-duel",
         "sort": 904,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -881,8 +1212,14 @@
         "rarity": "epic",
         "asset_id": "vs-banner-electric-duel",
         "sort": 905,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -895,8 +1232,14 @@
         "rarity": "epic",
         "asset_id": "vs-banner-galaxy-duel",
         "sort": 906,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -909,8 +1252,13 @@
         "rarity": "common",
         "asset_id": "answer-effect-ring-bloom",
         "sort": 1001,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
     },
     {
       "collection": "ka_shop_items",
@@ -923,8 +1271,14 @@
         "rarity": "rare",
         "asset_id": "answer-effect-paw-pop",
         "sort": 1002,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -937,8 +1291,14 @@
         "rarity": "epic",
         "asset_id": "answer-effect-electric-tick",
         "sort": 1003,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 350,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -951,8 +1311,14 @@
         "rarity": "rare",
         "asset_id": "answer-effect-paper-burst",
         "sort": 1004,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -965,8 +1331,14 @@
         "rarity": "rare",
         "asset_id": "answer-effect-boba-bounce",
         "sort": 1005,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP", "REDEEM"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -979,8 +1351,14 @@
         "rarity": "epic",
         "asset_id": "answer-effect-star-glint",
         "sort": 1006,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 350,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -993,8 +1371,14 @@
         "rarity": "epic",
         "asset_id": "victory-spotlight-champion",
         "sort": 1101,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -1007,8 +1391,14 @@
         "rarity": "rare",
         "asset_id": "victory-corgi-jump",
         "sort": 1102,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP", "MISSION"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -1021,8 +1411,14 @@
         "rarity": "epic",
         "asset_id": "victory-night-fireworks",
         "sort": 1103,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -1035,8 +1431,14 @@
         "rarity": "epic",
         "asset_id": "victory-curtain-reveal",
         "sort": 1104,
-        "status": "draft"
-      }
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -1055,8 +1457,13 @@
           "frame-midnight-black-gold",
           "nameplate-midnight-stage",
           "emote-pack-stage-players"
-        ]
-      }
+        ],
+        "currency": "gems",
+        "price": 660,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
     },
     {
       "collection": "ka_shop_items",
@@ -1070,7 +1477,3375 @@
         "asset_id": "bundle-urban-corgi-premium",
         "sort": 602,
         "status": "draft",
-        "bundle_items": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"]
+        "bundle_items": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"],
+        "currency": "gems",
+        "price": 450,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-mrt-map",
+        "type": "title",
+        "name": "捷運活地圖",
+        "description": "哪一站轉乘都難不倒",
+        "rarity": "common",
+        "asset_id": "title-mrt-map",
+        "sort": 421,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-night-market-foodie",
+        "type": "title",
+        "name": "夜市美食家",
+        "description": "逛夜市也在累積知識",
+        "rarity": "common",
+        "asset_id": "title-night-market-foodie",
+        "sort": 422,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-boba-lover",
+        "type": "title",
+        "name": "珍奶續命",
+        "description": "靠一杯珍奶撐完全場",
+        "rarity": "common",
+        "asset_id": "title-boba-lover",
+        "sort": 423,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-guess-master",
+        "type": "title",
+        "name": "猜題高手",
+        "description": "不會也能猜對的直覺",
+        "rarity": "rare",
+        "asset_id": "title-guess-master",
+        "sort": 424,
+        "status": "draft",
+        "currency": "coins",
+        "price": 800,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-last-second",
+        "type": "title",
+        "name": "最後一秒才作答",
+        "description": "心臟很大顆",
+        "rarity": "common",
+        "asset_id": "title-last-second",
+        "sort": 425,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-calm-player",
+        "type": "title",
+        "name": "淡定作答",
+        "description": "再難的題目也面不改色",
+        "rarity": "rare",
+        "asset_id": "title-calm-player",
+        "sort": 426,
+        "status": "draft",
+        "currency": "coins",
+        "price": 800,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-trivia-fan",
+        "type": "title",
+        "name": "冷知識迷",
+        "description": "最愛沒人知道的小知識",
+        "rarity": "rare",
+        "asset_id": "title-trivia-fan",
+        "sort": 427,
+        "status": "draft",
+        "currency": "coins",
+        "price": 800,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-history-buff",
+        "type": "title",
+        "name": "歷史通",
+        "description": "朝代年份倒背如流",
+        "rarity": "rare",
+        "asset_id": "title-history-buff",
+        "sort": 428,
+        "status": "draft",
+        "currency": "coins",
+        "price": 800,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-movie-buff",
+        "type": "title",
+        "name": "電影迷",
+        "description": "片名台詞一聽就知道",
+        "rarity": "common",
+        "asset_id": "title-movie-buff",
+        "sort": 429,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-geography",
+        "type": "title",
+        "name": "地理小老師",
+        "description": "縣市首都一清二楚",
+        "rarity": "common",
+        "asset_id": "title-geography",
+        "sort": 430,
+        "status": "draft",
+        "currency": "coins",
+        "price": 200,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-hundred-right",
+        "type": "title",
+        "name": "百題達人",
+        "description": "累積答對 100 題",
+        "rarity": "common",
+        "asset_id": "title-hundred-right",
+        "sort": 431,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-thousand-right",
+        "type": "title",
+        "name": "千題學霸",
+        "description": "累積答對 1,000 題",
+        "rarity": "rare",
+        "asset_id": "title-thousand-right",
+        "sort": 432,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-human-encyclopedia",
+        "type": "title",
+        "name": "人形百科",
+        "description": "累積答對 5,000 題",
+        "rarity": "epic",
+        "asset_id": "title-human-encyclopedia",
+        "sort": 433,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-knowledge-king",
+        "type": "title",
+        "name": "知識王者",
+        "description": "累積答對 10,000 題",
+        "rarity": "legendary",
+        "asset_id": "title-knowledge-king",
+        "sort": 434,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-typist",
+        "type": "title",
+        "name": "打字快手",
+        "description": "打字玩法累積答對 500 題",
+        "rarity": "rare",
+        "asset_id": "title-typist",
+        "sort": 435,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-iron-examinee",
+        "type": "title",
+        "name": "鋼鐵考生",
+        "description": "經典模式闖過第 20 關",
+        "rarity": "legendary",
+        "asset_id": "title-iron-examinee",
+        "sort": 436,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-model-student",
+        "type": "title",
+        "name": "模範生",
+        "description": "累積 10 個主題難度拿到三星",
+        "rarity": "rare",
+        "asset_id": "title-model-student",
+        "sort": 437,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-nine-star",
+        "type": "title",
+        "name": "九星考生",
+        "description": "精通 5 個主題的九顆星",
+        "rarity": "epic",
+        "asset_id": "title-nine-star",
+        "sort": 438,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-ranked-regular",
+        "type": "title",
+        "name": "排位常客",
+        "description": "排位累積 10 勝",
+        "rarity": "rare",
+        "asset_id": "title-ranked-regular",
+        "sort": 439,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-streak-ender",
+        "type": "title",
+        "name": "連勝終結者",
+        "description": "終結對手連勝 10 次",
+        "rarity": "epic",
+        "asset_id": "title-streak-ender",
+        "sort": 440,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-class-star",
+        "type": "title",
+        "name": "班上風雲人物",
+        "description": "好友房玩滿 10 場",
+        "rarity": "rare",
+        "asset_id": "title-class-star",
+        "sort": 441,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-park-walker",
+        "type": "title",
+        "name": "逛三園達人",
+        "description": "逛三園玩滿 50 場",
+        "rarity": "rare",
+        "asset_id": "title-park-walker",
+        "sort": 442,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-attendance",
+        "type": "title",
+        "name": "全勤考生",
+        "description": "連續登入 30 天",
+        "rarity": "epic",
+        "asset_id": "title-attendance",
+        "sort": 443,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-collector",
+        "type": "title",
+        "name": "收藏家",
+        "description": "擁有 50 件外觀",
+        "rarity": "epic",
+        "asset_id": "title-collector",
+        "sort": 444,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-daily-diligent",
+        "type": "title",
+        "name": "每日勤學",
+        "description": "週任務「本週答對 400 題」的獎勵",
+        "rarity": "rare",
+        "asset_id": "title-daily-diligent",
+        "sort": 445,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["MISSION"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-mission-pro",
+        "type": "title",
+        "name": "任務達人",
+        "description": "週任務「本週玩 35 場」的獎勵",
+        "rarity": "rare",
+        "asset_id": "title-mission-pro",
+        "sort": 446,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["MISSION"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-weekly-champion",
+        "type": "title",
+        "name": "週任務王",
+        "description": "完成全部週任務的輪替獎勵之一",
+        "rarity": "rare",
+        "asset_id": "title-weekly-champion",
+        "sort": 447,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["MISSION"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-early-bird",
+        "type": "title",
+        "name": "早起考生",
+        "description": "活動限定",
+        "rarity": "rare",
+        "asset_id": "title-early-bird",
+        "sort": 448,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-night-owl",
+        "type": "title",
+        "name": "夜貓考生",
+        "description": "活動限定",
+        "rarity": "rare",
+        "asset_id": "title-night-owl",
+        "sort": 449,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-festival",
+        "type": "title",
+        "name": "節慶玩家",
+        "description": "節慶活動限定",
+        "rarity": "rare",
+        "asset_id": "title-festival",
+        "sort": 450,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-founder",
+        "type": "title",
+        "name": "初代考生",
+        "description": "上線紀念活動限定",
+        "rarity": "limited",
+        "asset_id": "title-founder",
+        "sort": 451,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-lucky",
+        "type": "title",
+        "name": "今天手氣好",
+        "description": "活動限定",
+        "rarity": "common",
+        "asset_id": "title-lucky",
+        "sort": 452,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-community",
+        "type": "title",
+        "name": "社群夥伴",
+        "description": "社群兌換碼限定",
+        "rarity": "rare",
+        "asset_id": "title-community",
+        "sort": 453,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["REDEEM"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-friend-maker",
+        "type": "title",
+        "name": "揪團王",
+        "description": "好友集結大作戰的獎勵",
+        "rarity": "rare",
+        "asset_id": "title-friend-maker",
+        "sort": 454,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["REFERRAL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-welcome",
+        "type": "title",
+        "name": "新生報到",
+        "description": "歡迎信的獎勵",
+        "rarity": "common",
+        "asset_id": "title-welcome",
+        "sort": 455,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["MAIL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-quiz-buddy",
+        "type": "title",
+        "name": "考考你好夥伴",
+        "description": "新手禮包附贈",
+        "rarity": "rare",
+        "asset_id": "title-quiz-buddy",
+        "sort": 456,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-matcha-kyoto",
+        "type": "home_theme",
+        "name": "京都抹茶",
+        "description": "首頁主題「京都抹茶」。",
+        "rarity": "rare",
+        "asset_id": "matcha-kyoto-v1",
+        "theme_manifest": {
+          "theme_id": "matcha-kyoto",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#F4F6F0",
+            "surface": "#FFFFFF",
+            "surfaceAlt": "#E7EDE0",
+            "textPrimary": "#1E2A1E",
+            "textSecondary": "#516351",
+            "accent": "#4F7A46",
+            "accentFill": "#4F7A46",
+            "border": "#D2DEC9",
+            "navBackground": "#FFFFFF",
+            "navActive": "#4F7A46",
+            "navInactive": "#778A74",
+            "correct": "#2E7D4F",
+            "wrong": "#C2413B"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": false,
+            "prefersWifiDownload": false
+          }
+        },
+        "sort": 801,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-ocean-story",
+        "type": "home_theme",
+        "name": "海洋物語",
+        "description": "首頁主題「海洋物語」。",
+        "rarity": "rare",
+        "asset_id": "ocean-story-v1",
+        "theme_manifest": {
+          "theme_id": "ocean-story",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#F0F6FA",
+            "surface": "#FFFFFF",
+            "surfaceAlt": "#E1EEF6",
+            "textPrimary": "#142636",
+            "textSecondary": "#4B647A",
+            "accent": "#1F6FA8",
+            "accentFill": "#1F6FA8",
+            "border": "#C8DDEA",
+            "navBackground": "#FFFFFF",
+            "navActive": "#1F6FA8",
+            "navInactive": "#6E8BA3",
+            "correct": "#1F7A55",
+            "wrong": "#C8283A"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": false,
+            "prefersWifiDownload": false
+          }
+        },
+        "sort": 802,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-warm-corgi",
+        "type": "home_theme",
+        "name": "暖暖柯基",
+        "description": "首頁主題「暖暖柯基」。",
+        "rarity": "rare",
+        "asset_id": "warm-corgi-v1",
+        "theme_manifest": {
+          "theme_id": "warm-corgi",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#FDF7EE",
+            "surface": "#FFFFFF",
+            "surfaceAlt": "#F7EBD9",
+            "textPrimary": "#2D2016",
+            "textSecondary": "#6F5845",
+            "accent": "#C96F28",
+            "accentFill": "#C96F28",
+            "border": "#EAD8C0",
+            "navBackground": "#FFFFFF",
+            "navActive": "#C96F28",
+            "navInactive": "#947B66",
+            "correct": "#1F7A55",
+            "wrong": "#C8283A"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": false,
+            "prefersWifiDownload": false
+          }
+        },
+        "sort": 803,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-midnight-sky",
+        "type": "home_theme",
+        "name": "午夜星空",
+        "description": "首頁主題「午夜星空」。",
+        "rarity": "epic",
+        "asset_id": "midnight-sky-v1",
+        "theme_manifest": {
+          "theme_id": "midnight-sky",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#0D1326",
+            "surface": "#161F3B",
+            "surfaceAlt": "#1F2B50",
+            "textPrimary": "#F2F5FF",
+            "textSecondary": "#9CA8CC",
+            "accent": "#7B96FF",
+            "accentFill": "#4B6BE6",
+            "border": "#2B3A66",
+            "navBackground": "#121A33",
+            "navActive": "#7B96FF",
+            "navInactive": "#7582A8",
+            "correct": "#34B37E",
+            "wrong": "#F26457"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 804,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-sakura-garden",
+        "type": "home_theme",
+        "name": "櫻花庭園",
+        "description": "首頁主題「櫻花庭園」。",
+        "rarity": "epic",
+        "asset_id": "sakura-garden-v1",
+        "theme_manifest": {
+          "theme_id": "sakura-garden",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#FDF4F6",
+            "surface": "#FFFFFF",
+            "surfaceAlt": "#F8E6EB",
+            "textPrimary": "#2E1A22",
+            "textSecondary": "#6F4F5C",
+            "accent": "#C94B72",
+            "accentFill": "#C94B72",
+            "border": "#ECCCD6",
+            "navBackground": "#FFFFFF",
+            "navActive": "#C94B72",
+            "navInactive": "#967281",
+            "correct": "#1F7A55",
+            "wrong": "#C8283A"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 805,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-cyber-future",
+        "type": "home_theme",
+        "name": "賽博未來",
+        "description": "首頁主題「賽博未來」。",
+        "rarity": "epic",
+        "asset_id": "cyber-future-v1",
+        "theme_manifest": {
+          "theme_id": "cyber-future",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#0B0F1A",
+            "surface": "#141B2D",
+            "surfaceAlt": "#1D2640",
+            "textPrimary": "#ECF9FF",
+            "textSecondary": "#8EA8C3",
+            "accent": "#22C6D6",
+            "accentFill": "#0D8FA0",
+            "border": "#243554",
+            "navBackground": "#101626",
+            "navActive": "#22C6D6",
+            "navInactive": "#6B829E",
+            "correct": "#2DD49A",
+            "wrong": "#FF5E7E"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 806,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-aurora",
+        "type": "home_theme",
+        "name": "極光幻境",
+        "description": "首頁主題「極光幻境」。",
+        "rarity": "epic",
+        "asset_id": "aurora-v1",
+        "theme_manifest": {
+          "theme_id": "aurora",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#0D191E",
+            "surface": "#14262E",
+            "surfaceAlt": "#1C343F",
+            "textPrimary": "#EFFBF8",
+            "textSecondary": "#94B8B3",
+            "accent": "#3AD1A5",
+            "accentFill": "#1B8C6B",
+            "border": "#254450",
+            "navBackground": "#102026",
+            "navActive": "#3AD1A5",
+            "navInactive": "#6E948E",
+            "correct": "#3AD1A5",
+            "wrong": "#F26457"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 807,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-vintage-library",
+        "type": "home_theme",
+        "name": "復古書房",
+        "description": "首頁主題「復古書房」。",
+        "rarity": "epic",
+        "asset_id": "vintage-library-v1",
+        "theme_manifest": {
+          "theme_id": "vintage-library",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#F5EFE4",
+            "surface": "#FCF9F2",
+            "surfaceAlt": "#E9DFCE",
+            "textPrimary": "#2A2118",
+            "textSecondary": "#635343",
+            "accent": "#8C4A27",
+            "accentFill": "#8C4A27",
+            "border": "#D9CBB5",
+            "navBackground": "#FCF9F2",
+            "navActive": "#8C4A27",
+            "navInactive": "#8A7865",
+            "correct": "#2E6F4E",
+            "wrong": "#B33232"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": false,
+            "prefersWifiDownload": false
+          }
+        },
+        "sort": 808,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-golden-palace",
+        "type": "home_theme",
+        "name": "金輝殿堂",
+        "description": "首頁主題「金輝殿堂」。",
+        "rarity": "legendary",
+        "asset_id": "golden-palace-v1",
+        "theme_manifest": {
+          "theme_id": "golden-palace",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#17130C",
+            "surface": "#231C12",
+            "surfaceAlt": "#302619",
+            "textPrimary": "#FCF5E5",
+            "textSecondary": "#C2B18E",
+            "accent": "#E2B44F",
+            "accentFill": "#A87D22",
+            "border": "#473924",
+            "navBackground": "#1D170E",
+            "navActive": "#E2B44F",
+            "navInactive": "#948364",
+            "correct": "#34B37E",
+            "wrong": "#F26457"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 809,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-starry-traveler",
+        "type": "home_theme",
+        "name": "星際旅人",
+        "description": "首頁主題「星際旅人」。",
+        "rarity": "legendary",
+        "asset_id": "starry-traveler-v1",
+        "theme_manifest": {
+          "theme_id": "starry-traveler",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#0E0D1F",
+            "surface": "#191733",
+            "surfaceAlt": "#242147",
+            "textPrimary": "#F4F2FF",
+            "textSecondary": "#A8A2CC",
+            "accent": "#A98BFF",
+            "accentFill": "#6E4FD6",
+            "border": "#343061",
+            "navBackground": "#141229",
+            "navActive": "#A98BFF",
+            "navInactive": "#7E78A3",
+            "correct": "#34B37E",
+            "wrong": "#F26457"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 810,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-knowledge-champion",
+        "type": "home_theme",
+        "name": "知識王者",
+        "description": "首頁主題「知識王者」。",
+        "rarity": "limited",
+        "asset_id": "knowledge-champion-v1",
+        "theme_manifest": {
+          "theme_id": "knowledge-champion",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#F7F5F0",
+            "surface": "#FFFFFF",
+            "surfaceAlt": "#EFEAE0",
+            "textPrimary": "#1A1C24",
+            "textSecondary": "#585E6E",
+            "accent": "#B58222",
+            "accentFill": "#9A6D18",
+            "border": "#DFD5C2",
+            "navBackground": "#FFFFFF",
+            "navActive": "#9A6D18",
+            "navInactive": "#7B808E",
+            "correct": "#1F7A55",
+            "wrong": "#C8283A"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "classic-light",
+          "compatibility_flags": {
+            "supportsDarkMode": false,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 811,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "home-theme-founders-edition",
+        "type": "home_theme",
+        "name": "初代紀念版",
+        "description": "首頁主題「初代紀念版」。",
+        "rarity": "limited",
+        "asset_id": "founders-edition-v1",
+        "theme_manifest": {
+          "theme_id": "founders-edition",
+          "version": 1,
+          "schema_version": 1,
+          "min_app_version": "0.1.0",
+          "asset_hashes": {},
+          "asset_sizes": {},
+          "color_tokens": {
+            "background": "#141418",
+            "surface": "#1F2026",
+            "surfaceAlt": "#2B2C34",
+            "textPrimary": "#F7F5F0",
+            "textSecondary": "#ADA9A0",
+            "accent": "#D69F4E",
+            "accentFill": "#A6752D",
+            "border": "#3E3C38",
+            "navBackground": "#191A1F",
+            "navActive": "#D69F4E",
+            "navInactive": "#87837A",
+            "correct": "#34B37E",
+            "wrong": "#F26457"
+          },
+          "component_tokens": {
+            "cardRadius": 14,
+            "buttonRadius": 14,
+            "borderWidth": 1,
+            "typographyDisplay": "QuizManRound",
+            "typographyBody": "System",
+            "cardElevation": "lip-sm"
+          },
+          "asset_references": {
+            "background": null,
+            "iconPack": null,
+            "mascot": null,
+            "decorative": [],
+            "loadingBackground": null
+          },
+          "animation_references": {},
+          "audio_references": {},
+          "fallback_theme_id": "minimal-dark",
+          "compatibility_flags": {
+            "supportsDarkMode": true,
+            "supportsReducedMotion": true,
+            "isDynamic": true,
+            "prefersWifiDownload": true
+          }
+        },
+        "sort": 812,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["EVENT"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_exam",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "第一次考試",
+        "description": "完成第一場單人考試。",
+        "icon_asset_id": "badge-first-exam",
+        "hidden": false,
+        "metric": "games",
+        "scope": "ALL",
+        "target": 1,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 10,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_ten_right",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "漸入佳境",
+        "description": "累計答對 10 題。",
+        "icon_asset_id": "badge-first-ten-right",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "ALL",
+        "target": 10,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 20,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_ranked",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "排位初登場",
+        "description": "完成第一場排位賽。",
+        "icon_asset_id": "badge-first-ranked",
+        "hidden": false,
+        "metric": "games",
+        "scope": "RANKED",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 30,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_survival",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "逛三園新手",
+        "description": "完成第一場逛三園。",
+        "icon_asset_id": "badge-first-survival",
+        "hidden": false,
+        "metric": "survivalGames",
+        "scope": "ALL",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 40,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_mission",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "任務新手",
+        "description": "完成第一個每日或每週任務。",
+        "icon_asset_id": "badge-first-mission",
+        "hidden": false,
+        "metric": "missionsCompleted",
+        "scope": "ALL",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 50,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "first_collect",
+        "version": 2,
+        "category": "NEWCOMER",
+        "rarity": "common",
+        "title": "第一件收藏",
+        "description": "擁有第一件外觀（預設外觀不算）。",
+        "icon_asset_id": "badge-first-collect",
+        "hidden": false,
+        "metric": "ownedCosmetics",
+        "scope": "ALL",
+        "target": 1,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 60,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "right_100",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "common",
+        "title": "百題通",
+        "description": "累計答對 100 題。",
+        "icon_asset_id": "badge-right-100",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "ALL",
+        "target": 100,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-hundred-right"],
+        "sort": 70,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "right_1000",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "rare",
+        "title": "千題達人",
+        "description": "累計答對 1,000 題。",
+        "icon_asset_id": "badge-right-1000",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "ALL",
+        "target": 1000,
+        "reward_coins": 250,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-thousand-right"],
+        "sort": 80,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "right_5000",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "epic",
+        "title": "人體百科",
+        "description": "累計答對 5,000 題。",
+        "icon_asset_id": "badge-right-5000",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "ALL",
+        "target": 5000,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-human-encyclopedia"],
+        "sort": 90,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "right_10000",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "legendary",
+        "title": "知識王者",
+        "description": "累計答對 10,000 題。",
+        "icon_asset_id": "badge-right-10000",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "ALL",
+        "target": 10000,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["home-theme-knowledge-champion", "title-knowledge-king"],
+        "sort": 100,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "typist_100",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "rare",
+        "title": "一字不差",
+        "description": "打字玩法累計答對 100 題。",
+        "icon_asset_id": "badge-typist-100",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "TOPIC:TEXT_ENTRY",
+        "target": 100,
+        "reward_coins": 200,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 110,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "typist_500",
+        "version": 2,
+        "category": "KNOWLEDGE",
+        "rarity": "epic",
+        "title": "鍵盤神手",
+        "description": "打字玩法累計答對 500 題。",
+        "icon_asset_id": "badge-typist-500",
+        "hidden": false,
+        "metric": "correct",
+        "scope": "TOPIC:TEXT_ENTRY",
+        "target": 500,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-typist"],
+        "sort": 120,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_level_5",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "common",
+        "title": "五關過關",
+        "description": "經典模式單局通過 5 關。",
+        "icon_asset_id": "badge-classic-level-5",
+        "hidden": false,
+        "metric": "bestLevels",
+        "scope": "CLASSIC",
+        "target": 5,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 130,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_level_10",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "rare",
+        "title": "十關不倒",
+        "description": "經典模式單局通過 10 關。",
+        "icon_asset_id": "badge-classic-level-10",
+        "hidden": false,
+        "metric": "bestLevels",
+        "scope": "CLASSIC",
+        "target": 10,
+        "reward_coins": 250,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 140,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_level_15",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "rare",
+        "title": "十五關達陣",
+        "description": "經典模式單局通過 15 關。",
+        "icon_asset_id": "badge-classic-level-15",
+        "hidden": false,
+        "metric": "bestLevels",
+        "scope": "CLASSIC",
+        "target": 15,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 10,
+        "reward_items": null,
+        "sort": 150,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_level_20",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "legendary",
+        "title": "鐵人考生",
+        "description": "經典模式單局通過 20 關。",
+        "icon_asset_id": "badge-classic-level-20",
+        "hidden": true,
+        "metric": "bestLevels",
+        "scope": "CLASSIC",
+        "target": 20,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["avatar-corgi-champion", "title-iron-examinee"],
+        "sort": 160,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_games_50",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "common",
+        "title": "經典常客",
+        "description": "完成 50 場經典模式。",
+        "icon_asset_id": "badge-classic-games-50",
+        "hidden": false,
+        "metric": "games",
+        "scope": "CLASSIC",
+        "target": 50,
+        "reward_coins": 100,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 170,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "classic_games_200",
+        "version": 2,
+        "category": "CLASSIC",
+        "rarity": "rare",
+        "title": "經典老手",
+        "description": "完成 200 場經典模式。",
+        "icon_asset_id": "badge-classic-games-200",
+        "hidden": false,
+        "metric": "games",
+        "scope": "CLASSIC",
+        "target": 200,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 180,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "three_star_1",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "common",
+        "title": "三星全對",
+        "description": "任一主題難度拿到三星。",
+        "icon_asset_id": "badge-three-star-1",
+        "hidden": false,
+        "metric": "threeStarTiers",
+        "scope": "TOPIC",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 190,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "three_star_10",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "rare",
+        "title": "模範生",
+        "description": "累計 10 個主題難度拿到三星。",
+        "icon_asset_id": "badge-three-star-10",
+        "hidden": false,
+        "metric": "threeStarTiers",
+        "scope": "TOPIC",
+        "target": 10,
+        "reward_coins": 250,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-model-student"],
+        "sort": 200,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "three_star_30",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "epic",
+        "title": "三星收藏家",
+        "description": "累計 30 個主題難度拿到三星。",
+        "icon_asset_id": "badge-three-star-30",
+        "hidden": false,
+        "metric": "threeStarTiers",
+        "scope": "TOPIC",
+        "target": 30,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 210,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "topic_mastery_1",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "rare",
+        "title": "九星精通",
+        "description": "在同一主題的同一答題模式中，三個難度都獲得三星。",
+        "icon_asset_id": "badge-topic-mastery-1",
+        "hidden": false,
+        "metric": "nineStarMasteries",
+        "scope": "TOPIC",
+        "target": 1,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 10,
+        "reward_items": null,
+        "sort": 220,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "topic_mastery_5",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "epic",
+        "title": "五科精通",
+        "description": "累計 5 個主題九星精通。",
+        "icon_asset_id": "badge-topic-mastery-5",
+        "hidden": false,
+        "metric": "nineStarMasteries",
+        "scope": "TOPIC",
+        "target": 5,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-nine-star"],
+        "sort": 230,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "topic_games_50",
+        "version": 2,
+        "category": "TOPIC",
+        "rarity": "common",
+        "title": "主題探索者",
+        "description": "完成 50 場主題挑戰。",
+        "icon_asset_id": "badge-topic-games-50",
+        "hidden": false,
+        "metric": "games",
+        "scope": "TOPIC",
+        "target": 50,
+        "reward_coins": 100,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 240,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "ranked_first_win",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "common",
+        "title": "初嚐勝利",
+        "description": "贏得第一場排位賽。",
+        "icon_asset_id": "badge-ranked-first-win",
+        "hidden": false,
+        "metric": "wins",
+        "scope": "RANKED",
+        "target": 1,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 250,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "ranked_wins_10",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "rare",
+        "title": "排位常勝",
+        "description": "贏得 10 場排位賽。",
+        "icon_asset_id": "badge-ranked-wins-10",
+        "hidden": false,
+        "metric": "wins",
+        "scope": "RANKED",
+        "target": 10,
+        "reward_coins": 250,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-ranked-regular"],
+        "sort": 260,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "ranked_wins_50",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "epic",
+        "title": "排位強者",
+        "description": "贏得 50 場排位賽。",
+        "icon_asset_id": "badge-ranked-wins-50",
+        "hidden": false,
+        "metric": "wins",
+        "scope": "RANKED",
+        "target": 50,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 270,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "ranked_wins_100",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "legendary",
+        "title": "榮耀加冕",
+        "description": "贏得 100 場排位賽。",
+        "icon_asset_id": "badge-ranked-wins-100",
+        "hidden": false,
+        "metric": "wins",
+        "scope": "RANKED",
+        "target": 100,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["frame-glory-crown"],
+        "sort": 280,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "ranked_games_100",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "rare",
+        "title": "排位百戰",
+        "description": "完成 100 場排位賽。",
+        "icon_asset_id": "badge-ranked-games-100",
+        "hidden": false,
+        "metric": "games",
+        "scope": "RANKED",
+        "target": 100,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 290,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "streak_breaker_1",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "common",
+        "title": "終結者登場",
+        "description": "在排位賽終結對手的連勝。",
+        "icon_asset_id": "badge-streak-breaker-1",
+        "hidden": false,
+        "metric": "streakBreaks",
+        "scope": "ALL",
+        "target": 1,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 300,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "streak_breaker_10",
+        "version": 2,
+        "category": "RANKED",
+        "rarity": "legendary",
+        "title": "連勝終結",
+        "description": "在排位賽終結對手連勝 10 次。",
+        "icon_asset_id": "badge-streak-breaker-10",
+        "hidden": false,
+        "metric": "streakBreaks",
+        "scope": "ALL",
+        "target": 10,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["nameplate-streak-breaker", "title-streak-ender"],
+        "sort": 310,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "room_first",
+        "version": 2,
+        "category": "SOCIAL",
+        "rarity": "common",
+        "title": "同學會",
+        "description": "完成第一場好友房。",
+        "icon_asset_id": "badge-room-first",
+        "hidden": false,
+        "metric": "games",
+        "scope": "ROOM",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 320,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "room_10",
+        "version": 2,
+        "category": "SOCIAL",
+        "rarity": "rare",
+        "title": "班上風雲人物",
+        "description": "完成 10 場好友房。",
+        "icon_asset_id": "badge-room-10",
+        "hidden": false,
+        "metric": "games",
+        "scope": "ROOM",
+        "target": 10,
+        "reward_coins": 200,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-class-star"],
+        "sort": 330,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "room_50",
+        "version": 2,
+        "category": "SOCIAL",
+        "rarity": "epic",
+        "title": "揪團達人",
+        "description": "完成 50 場好友房。",
+        "icon_asset_id": "badge-room-50",
+        "hidden": false,
+        "metric": "games",
+        "scope": "ROOM",
+        "target": 50,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 340,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "survival_10",
+        "version": 2,
+        "category": "SOCIAL",
+        "rarity": "rare",
+        "title": "逛三園常客",
+        "description": "完成 10 場逛三園。",
+        "icon_asset_id": "badge-survival-10",
+        "hidden": false,
+        "metric": "survivalGames",
+        "scope": "ALL",
+        "target": 10,
+        "reward_coins": 200,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 350,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "survival_50",
+        "version": 2,
+        "category": "SOCIAL",
+        "rarity": "epic",
+        "title": "逛三園達人",
+        "description": "完成 50 場逛三園。",
+        "icon_asset_id": "badge-survival-50",
+        "hidden": false,
+        "metric": "survivalGames",
+        "scope": "ALL",
+        "target": 50,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-park-walker"],
+        "sort": 360,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "login_3",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "common",
+        "title": "三天打卡",
+        "description": "連續 3 天上線遊玩。",
+        "icon_asset_id": "badge-login-3",
+        "hidden": false,
+        "metric": "loginStreakBest",
+        "scope": "ALL",
+        "target": 3,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 370,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "login_7",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "rare",
+        "title": "一週全勤",
+        "description": "連續 7 天上線遊玩。",
+        "icon_asset_id": "badge-login-7",
+        "hidden": false,
+        "metric": "loginStreakBest",
+        "scope": "ALL",
+        "target": 7,
+        "reward_coins": 200,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 380,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "login_30",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "epic",
+        "title": "全勤獎",
+        "description": "連續 30 天上線遊玩。",
+        "icon_asset_id": "badge-login-30",
+        "hidden": false,
+        "metric": "loginStreakBest",
+        "scope": "ALL",
+        "target": 30,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-attendance"],
+        "sort": 390,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "active_days_30",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "rare",
+        "title": "老朋友",
+        "description": "累計 30 天上線遊玩。",
+        "icon_asset_id": "badge-active-days-30",
+        "hidden": false,
+        "metric": "activeDays",
+        "scope": "ALL",
+        "target": 30,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 400,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "active_days_100",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "epic",
+        "title": "百日同行",
+        "description": "累計 100 天上線遊玩。",
+        "icon_asset_id": "badge-active-days-100",
+        "hidden": false,
+        "metric": "activeDays",
+        "scope": "ALL",
+        "target": 100,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 410,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "missions_10",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "common",
+        "title": "使命必達",
+        "description": "累計完成 10 個任務。",
+        "icon_asset_id": "badge-missions-10",
+        "hidden": false,
+        "metric": "missionsCompleted",
+        "scope": "ALL",
+        "target": 10,
+        "reward_coins": 100,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 420,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "missions_100",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "rare",
+        "title": "任務專家",
+        "description": "累計完成 100 個任務。",
+        "icon_asset_id": "badge-missions-100",
+        "hidden": false,
+        "metric": "missionsCompleted",
+        "scope": "ALL",
+        "target": 100,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 10,
+        "reward_items": null,
+        "sort": 430,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "missions_500",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "epic",
+        "title": "任務大師",
+        "description": "累計完成 500 個任務。",
+        "icon_asset_id": "badge-missions-500",
+        "hidden": false,
+        "metric": "missionsCompleted",
+        "scope": "ALL",
+        "target": 500,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 440,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly_missions_10",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "rare",
+        "title": "週週有收穫",
+        "description": "累計完成 10 個每週任務。",
+        "icon_asset_id": "badge-weekly-missions-10",
+        "hidden": false,
+        "metric": "weeklyMissionsCompleted",
+        "scope": "ALL",
+        "target": 10,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 450,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "questions_1000",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "common",
+        "title": "題海入門",
+        "description": "累計作答 1,000 題。",
+        "icon_asset_id": "badge-questions-1000",
+        "hidden": false,
+        "metric": "questions",
+        "scope": "ALL",
+        "target": 1000,
+        "reward_coins": 100,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 460,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "questions_5000",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "epic",
+        "title": "學海無涯",
+        "description": "累計作答 5,000 題。",
+        "icon_asset_id": "badge-questions-5000",
+        "hidden": false,
+        "metric": "questions",
+        "scope": "ALL",
+        "target": 5000,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": null,
+        "sort": 470,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "games_200",
+        "version": 2,
+        "category": "GROWTH",
+        "rarity": "rare",
+        "title": "身經百戰",
+        "description": "累計完成 200 場遊戲。",
+        "icon_asset_id": "badge-games-200",
+        "hidden": false,
+        "metric": "games",
+        "scope": "ALL",
+        "target": 200,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 480,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "collect_5",
+        "version": 2,
+        "category": "COLLECTION",
+        "rarity": "common",
+        "title": "小小收藏",
+        "description": "擁有 5 件外觀。",
+        "icon_asset_id": "badge-collect-5",
+        "hidden": false,
+        "metric": "ownedCosmetics",
+        "scope": "ALL",
+        "target": 5,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 490,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "collect_20",
+        "version": 2,
+        "category": "COLLECTION",
+        "rarity": "rare",
+        "title": "衣櫃滿滿",
+        "description": "擁有 20 件外觀。",
+        "icon_asset_id": "badge-collect-20",
+        "hidden": false,
+        "metric": "ownedCosmetics",
+        "scope": "ALL",
+        "target": 20,
+        "reward_coins": 250,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "sort": 500,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_achievements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "collect_50",
+        "version": 2,
+        "category": "COLLECTION",
+        "rarity": "epic",
+        "title": "收藏家",
+        "description": "擁有 50 件外觀。",
+        "icon_asset_id": "badge-collect-50",
+        "hidden": false,
+        "metric": "ownedCosmetics",
+        "scope": "ALL",
+        "target": 50,
+        "reward_coins": null,
+        "reward_credits": null,
+        "reward_gems": 30,
+        "reward_items": ["title-collector"],
+        "sort": 510,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-games-1",
+        "period": "DAILY",
+        "title": "暖身一下",
+        "description": "完成 1 場任何模式",
+        "metric": "games",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 40,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 20,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-games-3",
+        "period": "DAILY",
+        "title": "連玩三場",
+        "description": "完成 3 場任何模式",
+        "metric": "games",
+        "scope": "ANY",
+        "target": 3,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 15,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-games-5",
+        "period": "DAILY",
+        "title": "今天手感好",
+        "description": "完成 5 場任何模式",
+        "metric": "games",
+        "scope": "ANY",
+        "target": 5,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-classic-2",
+        "period": "DAILY",
+        "title": "經典闖關",
+        "description": "完成 2 場經典模式",
+        "metric": "games",
+        "scope": "CLASSIC",
+        "target": 2,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 10,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-classic-3",
+        "period": "DAILY",
+        "title": "經典三連",
+        "description": "完成 3 場經典模式",
+        "metric": "games",
+        "scope": "CLASSIC",
+        "target": 3,
+        "reward_coins": 70,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 6,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-topic-2",
+        "period": "DAILY",
+        "title": "主題挑戰",
+        "description": "完成 2 場主題挑戰",
+        "metric": "games",
+        "scope": "TOPIC",
+        "target": 2,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 10,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-topic-3",
+        "period": "DAILY",
+        "title": "主題三連",
+        "description": "完成 3 場主題挑戰",
+        "metric": "games",
+        "scope": "TOPIC",
+        "target": 3,
+        "reward_coins": 70,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 6,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-correct-20",
+        "period": "DAILY",
+        "title": "答對 20 題",
+        "description": "任何模式累積答對 20 題",
+        "metric": "correct",
+        "scope": "ANY",
+        "target": 20,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 12,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-correct-30",
+        "period": "DAILY",
+        "title": "答對 30 題",
+        "description": "任何模式累積答對 30 題",
+        "metric": "correct",
+        "scope": "ANY",
+        "target": 30,
+        "reward_coins": null,
+        "reward_credits": 1,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-correct-40",
+        "period": "DAILY",
+        "title": "答對 40 題",
+        "description": "任何模式累積答對 40 題",
+        "metric": "correct",
+        "scope": "ANY",
+        "target": 40,
+        "reward_coins": 80,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 6,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-classic-correct-15",
+        "period": "DAILY",
+        "title": "經典答對 15 題",
+        "description": "經典模式累積答對 15 題",
+        "metric": "correct",
+        "scope": "CLASSIC",
+        "target": 15,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-topic-correct-15",
+        "period": "DAILY",
+        "title": "主題答對 15 題",
+        "description": "主題挑戰累積答對 15 題",
+        "metric": "correct",
+        "scope": "TOPIC",
+        "target": 15,
+        "reward_coins": 50,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-typed-10",
+        "period": "DAILY",
+        "title": "打字答對 10 題",
+        "description": "打字題累積答對 10 題",
+        "metric": "typedCorrect",
+        "scope": "ANY",
+        "target": 10,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-typed-20",
+        "period": "DAILY",
+        "title": "打字答對 20 題",
+        "description": "打字題累積答對 20 題",
+        "metric": "typedCorrect",
+        "scope": "ANY",
+        "target": 20,
+        "reward_coins": null,
+        "reward_credits": 1,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 4,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-stars-3",
+        "period": "DAILY",
+        "title": "摘下 3 顆星",
+        "description": "主題挑戰拿到 3 顆星（加總）",
+        "metric": "topicStars",
+        "scope": "TOPIC",
+        "target": 3,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-stars-6",
+        "period": "DAILY",
+        "title": "摘下 6 顆星",
+        "description": "主題挑戰拿到 6 顆星（加總）",
+        "metric": "topicStars",
+        "scope": "TOPIC",
+        "target": 6,
+        "reward_coins": null,
+        "reward_credits": 1,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 4,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-ranked-games-2",
+        "period": "DAILY",
+        "title": "排位兩場",
+        "description": "完成 2 場排位",
+        "metric": "games",
+        "scope": "RANKED",
+        "target": 2,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 6,
+        "guests": false,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-ranked-win-1",
+        "period": "DAILY",
+        "title": "排位贏一場",
+        "description": "在排位贏 1 場",
+        "metric": "rankedWins",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 70,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 5,
+        "guests": false,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-room-1",
+        "period": "DAILY",
+        "title": "揪朋友玩",
+        "description": "完成 1 場好友房",
+        "metric": "roomGames",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 5,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-survival-1",
+        "period": "DAILY",
+        "title": "逛三園",
+        "description": "完成 1 場逛三園",
+        "metric": "survivalGames",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 60,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 5,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-ad-1",
+        "period": "DAILY",
+        "title": "看支廣告領獎",
+        "description": "看 1 次獎勵廣告",
+        "metric": "rewardedAds",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 40,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 4,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "daily-revive-1",
+        "period": "DAILY",
+        "title": "再來一次",
+        "description": "在經典模式用 1 次免費復活",
+        "metric": "freeRevives",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 40,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 3,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-games-20",
+        "period": "WEEKLY",
+        "title": "本週玩 20 場",
+        "description": "完成 20 場任何模式",
+        "metric": "games",
+        "scope": "ANY",
+        "target": 20,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 15,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-games-35",
+        "period": "WEEKLY",
+        "title": "本週玩 35 場",
+        "description": "完成 35 場任何模式",
+        "metric": "games",
+        "scope": "ANY",
+        "target": 35,
+        "reward_coins": 400,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-mission-pro"],
+        "weight": 6,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-correct-200",
+        "period": "WEEKLY",
+        "title": "本週答對 200 題",
+        "description": "任何模式累積答對 200 題",
+        "metric": "correct",
+        "scope": "ANY",
+        "target": 200,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 12,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-correct-400",
+        "period": "WEEKLY",
+        "title": "本週答對 400 題",
+        "description": "任何模式累積答對 400 題",
+        "metric": "correct",
+        "scope": "ANY",
+        "target": 400,
+        "reward_coins": 400,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": ["title-daily-diligent"],
+        "weight": 6,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-classic-10",
+        "period": "WEEKLY",
+        "title": "經典十場",
+        "description": "完成 10 場經典模式",
+        "metric": "games",
+        "scope": "CLASSIC",
+        "target": 10,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 10,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-topic-10",
+        "period": "WEEKLY",
+        "title": "主題十場",
+        "description": "完成 10 場主題挑戰",
+        "metric": "games",
+        "scope": "TOPIC",
+        "target": 10,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 10,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-typed-80",
+        "period": "WEEKLY",
+        "title": "打字答對 80 題",
+        "description": "打字題累積答對 80 題",
+        "metric": "typedCorrect",
+        "scope": "ANY",
+        "target": 80,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-stars-20",
+        "period": "WEEKLY",
+        "title": "摘下 20 顆星",
+        "description": "主題挑戰拿到 20 顆星（加總）",
+        "metric": "topicStars",
+        "scope": "TOPIC",
+        "target": 20,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 8,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-ranked-wins-5",
+        "period": "WEEKLY",
+        "title": "排位五勝",
+        "description": "在排位贏 5 場",
+        "metric": "rankedWins",
+        "scope": "ANY",
+        "target": 5,
+        "reward_coins": 400,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 6,
+        "guests": false,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-streak-break-1",
+        "period": "WEEKLY",
+        "title": "終結連勝",
+        "description": "在排位終結對手的連勝 1 次",
+        "metric": "streakBreaks",
+        "scope": "ANY",
+        "target": 1,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 3,
+        "guests": false,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-room-5",
+        "period": "WEEKLY",
+        "title": "好友房五場",
+        "description": "完成 5 場好友房",
+        "metric": "roomGames",
+        "scope": "ANY",
+        "target": 5,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 5,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-survival-5",
+        "period": "WEEKLY",
+        "title": "逛三園五場",
+        "description": "完成 5 場逛三園",
+        "metric": "survivalGames",
+        "scope": "ANY",
+        "target": 5,
+        "reward_coins": 300,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 5,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_missions",
+      "source": "catalog-seed",
+      "item": {
+        "id": "weekly-ads-5",
+        "period": "WEEKLY",
+        "title": "看廣告五次",
+        "description": "看 5 次獎勵廣告",
+        "metric": "rewardedAds",
+        "scope": "ANY",
+        "target": 5,
+        "reward_coins": 200,
+        "reward_credits": null,
+        "reward_gems": null,
+        "reward_items": null,
+        "weight": 3,
+        "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_announcements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "6f1d0c5e-0060-4a00-8000-000000000001",
+        "title": "考考你正式上線！",
+        "body": "歡迎來到考考你！每天挑戰經典題、主題挑戰和好友對戰，累積柯基幣換造型。遇到問題請寫信到 hello@codegi.org，我們會盡快回覆。",
+        "category": "NOTICE",
+        "priority": 100,
+        "pinned": true,
+        "home_banner": true,
+        "popup": true,
+        "ends_at": "2027-03-31T15:59:59Z",
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_announcements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "6f1d0c5e-0060-4a00-8000-000000000002",
+        "title": "新手指南：三分鐘上手",
+        "body": "先玩一局經典模式熟悉規則：答得越快分數越高，連續答對還有連擊加分。主題挑戰可以選喜歡的題材，好友房能和朋友即時對戰。看完教學就出發吧！",
+        "category": "NOTICE",
+        "priority": 80,
+        "pinned": true,
+        "action_screen": "CLASSIC",
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_announcements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "6f1d0c5e-0060-4a00-8000-000000000003",
+        "title": "每日與每週任務登場",
+        "body": "每天 3 個每日任務、每週 3 個每週任務，完成後到任務頁領取柯基幣和靈感；全部完成還能打開寶箱。每日任務在台北時間凌晨 0 點更新，每週任務在週一更新。",
+        "category": "EVENT",
+        "priority": 70,
+        "action_screen": "MISSIONS",
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_announcements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "6f1d0c5e-0060-4a00-8000-000000000004",
+        "title": "商店新品上架",
+        "body": "頭像框、名牌、稱號、背景、表情包和勝利動畫都來了。每日精選每天更換，有折扣時會標出原價；已擁有的造型不會重複販售。先到造型館試穿再決定！",
+        "category": "UPDATE",
+        "priority": 60,
+        "home_banner": true,
+        "action_screen": "SHOP",
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_announcements",
+      "source": "catalog-seed",
+      "item": {
+        "id": "6f1d0c5e-0060-4a00-8000-000000000005",
+        "title": "兌換碼怎麼用？",
+        "body": "在設定裡的「兌換碼」輸入官方公布的代碼，就能領取獎勵。每個代碼都有使用期限和次數限制，請只使用考考你官方公布的代碼。有問題請寫信到 hello@codegi.org。",
+        "category": "NOTICE",
+        "priority": 50,
+        "action_screen": "REDEEM",
+        "status": "draft"
       }
     }
   ]

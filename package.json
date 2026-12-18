@@ -15,7 +15,7 @@
     "format:check": "prettier --check .",
     "test": "node --test tools/apple/verify-root-online.test.mjs tools/backup/restore-deletion-fixture.test.mjs tools/cosmetics/import.test.mjs infra/directus/extensions/ka-candidate-review/test/*.test.js && pnpm -r run test",
     "test:db": "pnpm --filter @ka/api run test:db",
-    "simulate": "pnpm --filter @ka/game-engine run simulate",
+    "simulate": "pnpm --filter @ka/game-engine run simulate && pnpm --filter @ka/shared run simulate:ops",
     "db:up": "docker compose -f infra/dev/docker-compose.yml up -d",
     "db:down": "docker compose -f infra/dev/docker-compose.yml down",
     "db:migrate": "pnpm --filter @ka/db run migrate",
@@ -29,7 +29,8 @@
     "qb:drafts": "pnpm --filter @ka/question-bank run drafts",
     "cs:bundle": "pnpm --filter @ka/question-bank run bundle-banks",
     "config:coverage": "pnpm --filter @ka/shared run coverage",
-    "runtime:smoke": "pnpm -r --workspace-concurrency=1 --if-present run runtime:smoke"
+    "runtime:smoke": "pnpm -r --workspace-concurrency=1 --if-present run runtime:smoke",
+    "catalog:seed": "pnpm --filter @ka/shared run catalog:seed"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

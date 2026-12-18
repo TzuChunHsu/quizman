@@ -8,22 +8,42 @@
  * - Only finished, settled solo runs and COMPLETED matches count. Cancelled runs, aborted / no-contest matches and room
  *   leavers do not. A ranked leaver counts as a game and a loss, as the rating does.
  * - evaluateAwards() unlocks achievements and milestone tiers whose whitelisted condition is met. The primary key
- *   (user_id, award_id) is the grant key. Rewards are not granted (definitions carry reward: null pending approval).
+ *   (user_id, award_id) is the grant key. The achievements in force are the active release's catalog (migration
+ *   0060, CMS ka_achievements) or the built-in ones.
+ * - Achievement rewards are claimed by the player (claimAchievement): once per achievement, from the definition in
+ *   force at claim time, so a player who unlocked an achievement before its reward existed claims it later.
+ * - From migration 0060 a settled game also counts the active day, the 終結連勝 counter and mission progress, in the
+ *   same transaction and under the same once-per-game guard.
  * - Accuracy and win rate are derived on read; with no questions or games they are null ("no record"), never 0.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import {
-  ACHIEVEMENTS,
   ApiError,
+  COUNTER_METRICS,
   SHOWCASE_SLOTS,
   MILESTONES,
+  dayKey,
+  isEmptyReward,
   milestoneAwardId,
   type AchievementDef,
+  type GameConfig,
   type Metric,
+  type MissionMetric,
+  type RewardPaid,
+  type RewardSpec,
   type StatScope,
 } from '@ka/shared';
 
+import { achievementCatalog } from './catalogs';
+import { progressMissions } from './missions';
+import { bumpCounter, counterValues, touchActiveDay } from './player-counters';
+import type { ProfileRow } from './profiles';
+import { payReward } from './reward-payout';
+import { activeReleaseId } from './reward-grant';
+import { operationsReadyAvailable } from './schema-caps';
 import { DIFFICULTIES, MODES } from './topics';
+
+export const ACHIEVEMENT_SOURCE = 'ACHIEVEMENT';
 
 interface TopicAwardProgress {
   scope: string;
@@ -63,6 +83,12 @@ export interface StatDelta {
   /** longest run of consecutive correct answers in this game; solo only (null for matches) */
   bestStreak?: number | null;
   playMs?: number;
+  /** operations-ready: this ranked win ended the opponent's win streak (終結連勝) */
+  streakBreaker?: boolean;
+  /** operations-ready: further mission increments of this game (topic stars, free revives) */
+  missionExtras?: Partial<Record<MissionMetric, number>>;
+  /** operations-ready §3: told which missions ("<periodKey>:<missionId>") this game completed */
+  onMissions?: (completed: string[]) => void;
 }
 
 interface StatRow {
@@ -86,7 +112,7 @@ interface StatRow {
  * stats row, three-star tier counts, awards already held); a second statement inserts any newly met awards. Same rows,
  * same guards and same results as the claim, three upserts and reads it replaces.
  */
-export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise<string[]> {
+export async function recordStats(tx: TxSql, d: StatDelta, now: number, cfg?: GameConfig): Promise<string[]> {
   const correct = Math.min(Math.max(0, d.correct), Math.max(0, d.questions));
   const questions = Math.max(0, d.questions);
   const w = d.outcome === 'WIN' ? 1 : 0;
@@ -128,10 +154,36 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number): Promise
       (SELECT coalesce(json_agg(st), '[]'::json) FROM (${topicAwardProgress(tx, d.userId)}) st) AS stars,
       (SELECT coalesce(json_agg(award_id), '[]'::json) FROM game.player_awards WHERE user_id = ${d.userId}) AS have`;
   if (!r || r.fresh === 0) return [];
-  return grantMetAwards(tx, d.userId, now, d.eventKey, readerOf(r.stats, r.stars), new Set(r.have));
+  let counters: Record<string, number> = {};
+  if (await operationsReadyAvailable(tx)) {
+    await touchActiveDay(tx, d.userId, dayKey(now, cfg?.global.rewardTimezone ?? 'Asia/Taipei'));
+    if (d.streakBreaker) await bumpCounter(tx, d.userId, 'streakBreaks');
+    if (cfg) {
+      const done = await progressMissions(tx, cfg, d.userId, d.eventKey, missionEventOf(d, correct), now);
+      if (done.length) d.onMissions?.(done);
+    }
+    counters = await counterValues(tx, d.userId);
+  }
+  return grantMetAwards(tx, d.userId, now, d.eventKey, readerOf(r.stats, r.stars, counters), new Set(r.have));
 }
 
-const COLUMN: Record<Exclude<Metric, 'threeStarTiers' | 'nineStarMasteries'>, keyof StatRow> = {
+/** The mission increments of one settled game. */
+function missionEventOf(d: StatDelta, correct: number) {
+  return {
+    mode: d.mode,
+    increments: {
+      games: 1,
+      correct,
+      typedCorrect: d.answerMode === 'TEXT_ENTRY' ? correct : 0,
+      rankedWins: d.mode === 'RANKED' && d.outcome === 'WIN' ? 1 : 0,
+      roomGames: d.mode === 'ROOM' ? 1 : 0,
+      streakBreaks: d.streakBreaker ? 1 : 0,
+      ...d.missionExtras,
+    },
+  };
+}
+
+const COLUMN: Record<'games' | 'questions' | 'correct' | 'wins' | 'bestScore' | 'bestLevels', keyof StatRow> = {
   games: 'games',
   questions: 'questions',
   correct: 'correct',
@@ -142,25 +194,28 @@ const COLUMN: Record<Exclude<Metric, 'threeStarTiers' | 'nineStarMasteries'>, ke
 
 type Reader = (metric: Metric, scope: StatScope) => number;
 
-function readerOf(rows: StatRow[], stars: TopicAwardProgress[]): Reader {
+const isCounterMetric = (m: Metric) => (COUNTER_METRICS as readonly string[]).includes(m) || m === 'ownedCosmetics';
+
+function readerOf(rows: StatRow[], stars: TopicAwardProgress[], counters: Record<string, number> = {}): Reader {
   const byScope = new Map(rows.map((r) => [r.scope, r]));
   const starBy = new Map(stars.map((s) => [s.scope, s]));
   return (metric: Metric, scope: StatScope): number => {
+    if (isCounterMetric(metric)) return scope === 'ALL' ? (counters[metric] ?? 0) : 0;
     if (metric === 'threeStarTiers' || metric === 'nineStarMasteries') {
       const field = metric === 'threeStarTiers' ? 'tiers' : 'masteries';
       if (scope === 'ALL' || scope === 'TOPIC') return stars.reduce((n, s) => n + s[field], 0);
       return starBy.get(scope)?.[field] ?? 0;
     }
-    const v = byScope.get(scope)?.[COLUMN[metric]];
+    const v = byScope.get(scope)?.[COLUMN[metric as keyof typeof COLUMN]];
     return v === null || v === undefined ? 0 : Number(v);
   };
 }
 
-/** Read every metric the definitions use, in two bounded queries. */
+/** Read every metric the definitions use, in three bounded queries. */
 export async function metricReader(sql: AnySql, userId: string) {
   const rows = await sql<StatRow[]>`SELECT * FROM game.player_stats WHERE user_id = ${userId}`;
   const stars = await sql<TopicAwardProgress[]>`${topicAwardProgress(sql, userId)}`;
-  return readerOf(rows, stars);
+  return readerOf(rows, stars, await counterValues(sql, userId));
 }
 
 export async function evaluateAwards(tx: TxSql, userId: string, now: number, source: string | null) {
@@ -183,7 +238,8 @@ async function grantMetAwards(
   have: Set<string>,
 ): Promise<string[]> {
   const due: { id: string; kind: 'ACHIEVEMENT' | 'MILESTONE'; version: number }[] = [];
-  for (const a of ACHIEVEMENTS)
+  const defs = await achievementCatalog(tx, await activeReleaseId(tx));
+  for (const a of defs)
     if (!have.has(a.id) && read(a.condition.metric, a.condition.scope) >= a.condition.target)
       due.push({ id: a.id, kind: 'ACHIEVEMENT', version: a.version });
   for (const m of MILESTONES) {
@@ -254,9 +310,16 @@ export async function statsView(sql: AnySql, userId: string, activeReleaseId: st
   };
 }
 
-function achievementDto(a: AchievementDef, value: number, unlockedAt: Date | undefined) {
+interface ClaimState {
+  claimedAt?: Date;
+  /** claiming is open: flags.achievementRewards on and migration 0060 applied */
+  open: boolean;
+}
+
+function achievementDto(a: AchievementDef, value: number, unlockedAt: Date | undefined, claim: ClaimState) {
   const unlocked = !!unlockedAt;
   const secret = a.hidden && !unlocked;
+  const reward = secret || isEmptyReward(a.reward) ? null : a.reward;
   return {
     id: a.id,
     category: a.category,
@@ -268,19 +331,47 @@ function achievementDto(a: AchievementDef, value: number, unlockedAt: Date | und
     state: unlocked ? 'UNLOCKED' : value > 0 ? 'IN_PROGRESS' : 'LOCKED',
     progress: secret ? null : { value: Math.min(value, a.condition.target), target: a.condition.target },
     unlockedAt: unlockedAt?.toISOString() ?? null,
+    reward,
+    claimedAt: claim.claimedAt?.toISOString() ?? null,
+    claimable: unlocked && !!reward && !claim.claimedAt && claim.open,
   };
 }
 
-/** Achievements and milestones for the profile: progress, unlock time, next milestone tier. */
-export async function awardsView(sql: AnySql, userId: string) {
+async function claimedAt(sql: AnySql, userId: string): Promise<Map<string, Date>> {
+  if (!(await operationsReadyAvailable(sql))) return new Map();
+  const rows = await sql<{ award_id: string; claimed_at: Date }[]>`
+    SELECT award_id, claimed_at FROM game.achievement_claims WHERE user_id = ${userId}`;
+  return new Map(rows.map((r) => [r.award_id, r.claimed_at]));
+}
+
+/** Achievements and milestones for the profile: progress, unlock time, reward and claim state, next milestone tier. */
+export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, releaseId?: string | null) {
   const read = await metricReader(sql, userId);
   const rows = await sql<{ award_id: string; unlocked_at: Date }[]>`
     SELECT award_id, unlocked_at FROM game.player_awards WHERE user_id = ${userId}`;
   const at = new Map(rows.map((r) => [r.award_id, r.unlocked_at]));
   const [profile] = await sql<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${userId}`;
-  const achievements = ACHIEVEMENTS.map((a) =>
-    achievementDto(a, read(a.condition.metric, a.condition.scope), at.get(a.id)),
-  );
+  const rid = releaseId === undefined ? await activeReleaseId(sql) : releaseId;
+  const defs = await achievementCatalog(sql, rid);
+  const claims = await claimedAt(sql, userId);
+  const open = !!cfg?.flags.achievementRewards && (await operationsReadyAvailable(sql));
+  const achievements = [...defs]
+    .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0))
+    .map((a) =>
+      achievementDto(a, read(a.condition.metric, a.condition.scope), at.get(a.id), {
+        claimedAt: claims.get(a.id),
+        open,
+      }),
+    );
+  // display names for reward cosmetics, so the app can say what a reward gives without the whole catalog
+  const rewardIds = [...new Set(achievements.flatMap((a) => a.reward?.items ?? []))];
+  const itemRows =
+    rewardIds.length && rid
+      ? await sql<{ item_id: string; name: string; item_type: string }[]>`
+          SELECT item_id, name, item_type FROM content.release_shop_items
+          WHERE release_id = ${rid} AND item_id = ANY(${rewardIds}::text[])`
+      : [];
+  const rewardItems = Object.fromEntries(itemRows.map((r) => [r.item_id, { name: r.name, type: r.item_type }]));
   const milestones = MILESTONES.map((m) => {
     const value = read(m.metric, m.scope);
     const reached = m.tiers.filter((_, i) => at.has(milestoneAwardId(m.id, i))).length;
@@ -296,20 +387,98 @@ export async function awardsView(sql: AnySql, userId: string) {
   });
   return {
     achievements,
-    showcase: showcaseIds(profile?.showcase ?? [], at),
+    showcase: showcaseIds(profile?.showcase ?? [], at, new Set(defs.map((d) => d.id))),
     showcaseSlots: SHOWCASE_SLOTS,
     unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
+    claimableCount: achievements.filter((a) => a.claimable).length,
+    rewardItems,
     total: achievements.length,
     milestones,
   };
 }
 
-const isAchievement = (id: string) => ACHIEVEMENTS.some((a) => a.id === id);
-
 /** Stored ids the player can still show: defined achievements they have unlocked, in their order, no repeats. */
-function showcaseIds(stored: string[], unlocked: Map<string, Date>): string[] {
-  return [...new Set(stored)].filter((id) => isAchievement(id) && unlocked.has(id)).slice(0, SHOWCASE_SLOTS);
+function showcaseIds(stored: string[], unlocked: Map<string, Date>, defined: Set<string>): string[] {
+  return [...new Set(stored)].filter((id) => defined.has(id) && unlocked.has(id)).slice(0, SHOWCASE_SLOTS);
 }
+
+export interface AchievementClaim extends RewardPaid {
+  awardId: string;
+  alreadyClaimed: boolean;
+}
+
+/**
+ * Claim the reward of one unlocked achievement (operations-ready §1). Once per player and achievement: the claim row
+ * is written first (primary key), and every ledger dedupes on (ACHIEVEMENT, award id:player id). The reward is the one
+ * defined in the active release when claimed. A reward with 汪鑽 waits until a guest links an account (guests never
+ * receive 汪鑽, and an achievement does not expire, so nothing is lost by waiting).
+ */
+export async function claimAchievement(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
+  awardId: string,
+  now: number,
+): Promise<AchievementClaim> {
+  if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
+  if (!(await operationsReadyAvailable(tx)))
+    throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards need database migration 0060');
+  const releaseId = await activeReleaseId(tx);
+  const def = (await achievementCatalog(tx, releaseId)).find((a) => a.id === awardId);
+  if (!def || !releaseId) throw new ApiError('NOT_FOUND', 'no such achievement');
+  const [award] = await tx`
+    SELECT 1 FROM game.player_awards WHERE user_id = ${p.user_id} AND award_id = ${awardId} AND kind = 'ACHIEVEMENT'`;
+  if (!award) throw new ApiError('INVALID_STATE', 'this achievement is not unlocked yet');
+  const [prior] = await tx<{ reward: RewardSpec }[]>`
+    SELECT reward FROM game.achievement_claims WHERE user_id = ${p.user_id} AND award_id = ${awardId}`;
+  if (prior) return { awardId, alreadyClaimed: true, ...paidOf(prior.reward) };
+  const reward = def.reward;
+  if (!reward || isEmptyReward(reward)) throw new ApiError('INVALID_STATE', 'this achievement has no reward');
+  if (p.is_guest && (reward.gems ?? 0) > 0)
+    throw new ApiError('GUEST_NOT_ALLOWED', 'link your account to claim a reward with gems');
+  const inserted = await tx`
+    INSERT INTO game.achievement_claims (user_id, award_id, release_id, reward, claimed_at)
+    VALUES (${p.user_id}, ${awardId}, ${releaseId}, ${tx.json(reward as never)}, ${new Date(now)})
+    ON CONFLICT DO NOTHING RETURNING award_id`;
+  if (!inserted.length) return { awardId, alreadyClaimed: true, ...paidOf(reward) };
+  const paid = await payReward(
+    tx,
+    cfg,
+    p,
+    reward,
+    { sourceType: ACHIEVEMENT_SOURCE, sourceId: `${awardId}:${p.user_id}` },
+    now,
+  );
+  return { awardId, alreadyClaimed: false, ...paid };
+}
+
+/** Claim every claimable achievement reward; a reward a guest cannot take yet is left for later. */
+export async function claimAllAchievements(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
+  now: number,
+): Promise<{ claimed: AchievementClaim[]; waiting: string[] }> {
+  if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
+  const view = await awardsView(tx, p.user_id, cfg);
+  const claimed: AchievementClaim[] = [];
+  const waiting: string[] = [];
+  for (const a of view.achievements.filter((x) => x.claimable)) {
+    if (p.is_guest && (a.reward?.gems ?? 0) > 0) {
+      waiting.push(a.id);
+      continue;
+    }
+    claimed.push(await claimAchievement(tx, cfg, p, a.id, now));
+  }
+  return { claimed, waiting };
+}
+
+const paidOf = (r: RewardSpec): RewardPaid => ({
+  coins: r.coins ?? 0,
+  credits: r.credits ?? 0,
+  gems: r.gems ?? 0,
+  items: { granted: r.items ?? [], duplicates: [], skipped: [] },
+});
 
 /**
  * NEW-PROF-06: replace the profile showcase. Only the player's own unlocked achievements can be picked; milestone
@@ -324,7 +493,8 @@ export async function setShowcase(tx: TxSql, userId: string, awardIds: string[])
     SELECT award_id FROM game.player_awards
     WHERE user_id = ${userId} AND kind = 'ACHIEVEMENT' AND award_id = ANY(${awardIds})`;
   const have = new Set(owned.map((r) => r.award_id));
-  const invalid = awardIds.filter((id) => !isAchievement(id) || !have.has(id));
+  const defined = new Set((await achievementCatalog(tx, await activeReleaseId(tx))).map((a) => a.id));
+  const invalid = awardIds.filter((id) => !defined.has(id) || !have.has(id));
   if (invalid.length) throw new ApiError('VALIDATION_FAILED', 'only unlocked achievements can be shown', { invalid });
   const [profile] = await tx`
     UPDATE game.profiles SET showcase = ${awardIds} WHERE user_id = ${userId} AND deleted_at IS NULL

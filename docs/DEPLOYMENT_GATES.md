@@ -85,6 +85,42 @@ the Supabase connector with the same rules as above:
 Native purchases stay off (`APPLE_*` vars unset) and `flags.cosmeticAssets` stays off; the API detects the new objects
 through `schema-caps.ts` and keeps the earlier behaviour until those switches are set.
 
+### Hosted apply record (2026-12-18, 0059)
+
+Owner request in chat on 2026-12-18 ("套用 0059"). Applied through the Supabase connector with the same rules as above:
+
+| Step         | Result                                                                                                                                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment  | `quizman-staging`, PostgreSQL 17, free plan; ledger at 0058 (56 rows); no players (`auth.users` 0), `ops.runtime_flags` empty; none of the social tables present                                                                                                                                         |
+| Review       | 0059 only creates eleven tables, indexes, triggers, policies and grants, and replaces the `ops.runtime_flags` flag check with a superset (adds `friends`, `referrals`)                                                                                                                                   |
+| Dry run      | the same script against a local copy at 0058 built from the bundle: ledger 56 → 57 rows with the repo checksum; a second run is a no-op                                                                                                                                                                  |
+| Backup       | none taken: no rows in any affected table, and every statement is additive; a defect is fixed forward with a new migration                                                                                                                                                                               |
+| Apply        | the 0059 block of `supabase/bundle/apply_migrations.sql` (block body identical to the migration file, sha256 `87764a7f…368586`; bundle `--check` up to date), in one transaction with `LOCK TABLE public.schema_migrations`                                                                              |
+| Schema after | ledger 57 rows ending at 0059 with the repo checksum; the eleven tables have forced RLS; 36 `ka_api` grants as in the file; no `anon`, `authenticated` or `PUBLIC` grants; fingerprints of columns, indexes, constraints, triggers, function bodies and policies identical to the local dry run (6 of 6) |
+| Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                                                               |
+
+`flags.friends` and `flags.referrals` stay off; until they are switched on the API keeps answering as before.
+
+### Hosted apply record (2026-12-18, 0060)
+
+Owner authorization in the operations-ready request of 2026-12-18 (additive migrations only: new tables, columns,
+indexes and functions, applied by this procedure and recorded here). Applied through the Supabase connector before the
+code that uses it was merged:
+
+| Step         | Result                                                                                                                                                                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment  | `quizman-staging`, PostgreSQL 17, free plan; ledger at 0059 (57 rows); no players (`auth.users` 0, `game.profiles` 0); `content.release_shop_items` and `content.release_announcements` empty                                                                                                       |
+| Review       | 0060 creates six tables (forced RLS, `ka_api` only), two indexes and two triggers, adds columns with defaults to two empty content tables, and replaces two check constraints with supersets (the price rule also accepts unlock-only items; four more announcement action screens). No row changes |
+| Pre-check    | fingerprints of columns, constraints, indexes, policies, grants and triggers of the five game schemas identical to a local database at 0059 built from the bundle (7 of 7)                                                                                                                          |
+| Dry run      | the same script against that local copy: ledger 57 → 58 rows with the repo checksum; a second run is a no-op                                                                                                                                                                                        |
+| Backup       | none taken: no rows in any affected table, and every statement is additive; a defect is fixed forward with a new migration                                                                                                                                                                          |
+| Apply        | the 0060 block of `supabase/bundle/apply_migrations.sql` (sha256 of the file `160c0e45…04c248`; bundle `--check` up to date), in one transaction with `LOCK TABLE public.schema_migrations`                                                                                                         |
+| Schema after | ledger 58 rows ending at 0060 with the repo checksum; every table of the five game schemas has forced RLS; fingerprints identical to the local dry run (7 of 7)                                                                                                                                     |
+| Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                                                          |
+
+`flags.missions` and `flags.achievementRewards` stay off until the Owner switches them on in the CMS; until then the API
+keeps the built-in achievements without rewards and answers missions with `FEATURE_UNAVAILABLE`.
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no

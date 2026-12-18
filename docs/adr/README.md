@@ -4,38 +4,39 @@ Status values: **proposed** (implemented as the working default, awaiting Owner 
 signed), **superseded**. Per the plan (§ closing note), every rule or architecture change needs an ADR, and nothing
 is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 
-| ADR                                                | Title                                                            | Status                                         |
-| -------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------- |
-| [0001](0001-architecture.md)                       | Separate CMS, REST + Durable Objects, single transactional path  | proposed                                       |
-| [0002](0002-release-pool-gate.md)                  | Release pool gate: per-topic/mode closing; `warn` only in dev    | proposed                                       |
-| [0003](0003-jobs-in-api-cron.md)                   | Scheduled jobs run in the API Worker's cron                      | proposed                                       |
-| [0004](0004-signing-keys.md)                       | Two internal signing keys: publish vs service                    | proposed                                       |
-| [0005](0005-ws-ticket-subprotocol.md)              | WebSocket membership ticket in `Sec-WebSocket-Protocol`          | proposed                                       |
-| [0006](0006-elo-symmetric-floor.md)                | Symmetric integer Elo delta with per-side floor clamp            | proposed                                       |
-| [0007](0007-exposure-at-plan-time.md)              | Question exposure recorded when the match plan is created        | proposed                                       |
-| [0008](0008-room-code-join.md)                     | Joining by 6-character room code is allowed, rate-limited        | proposed                                       |
-| [0009](0009-rtt-fairness-gate.md)                  | Simulated RTT gap exceeds 5 pp at 600 ms one-way — options       | proposed, **needs decision**                   |
-| [0010](0010-dependency-baseline.md)                | Dependency baseline and upgrade policy                           | proposed                                       |
-| [0011](0011-expo-development-client.md)            | Expo development client for device testing                       | proposed                                       |
-| [0012](0012-windows-development-auth.md)           | Windows development login                                        | proposed                                       |
-| [0013](0013-v15-local-verification-owner-gates.md) | v1.5 rules and permissions under Owner review                    | proposed                                       |
-| [0014](0014-idempotency-scope.md)                  | Scope of the Idempotency-Key rule (invariant 6)                  | proposed, **needs decision**                   |
-| [0015](0015-ranked-handoff-stabilization.md)       | Ranked handoff and socket ownership                              | proposed, **needs decision**                   |
-| [0016](0016-brand-icon-and-splash.md)              | Brand icon, splash screen and display name                       | proposed                                       |
-| [0017](0017-question-version-identity.md)          | Question version identity is content-addressed                   | accepted (engineering)                         |
-| [0018](0018-ui-redesign-toolkit.md)                | UI redesign toolkit: SVG icons, display font, web preview        | proposed                                       |
-| [0019](0019-directus-on-cloudflare-containers.md)  | Staging CMS: Directus in a Cloudflare Container behind Access    | proposed                                       |
-| [0020](0020-operating-modes.md)                    | Operating modes: SINGLE_OWNER and MULTI_APPROVER                 | accepted (Owner)                               |
-| [0021](0021-daily-backups-in-r2.md)                | Daily encrypted backups in private R2 from a scheduled container | proposed, **needs approval**                   |
-| [0022](0022-bounded-solo-plan-lifecycle.md)        | Solo question plans kept only while needed (bounded lifecycle)   | accepted (Owner), in review                    |
-| [0023](0023-p0-database-minimization-v2.md)        | P0 database minimization V2: bounded history, rating summary     | proposed, in review                            |
-| [0024](0024-native-rewards-and-sharing.md)         | Native rewarded ads, appearance and score sharing                | proposed                                       |
-| [0025](0025-ranked-network-quality-limit.md)       | Ranked network-quality limit, off by default                     | implemented, **Owner decides when to turn on** |
-| [0026](0026-exposure-at-opening.md)                | Record question exposure at opening, not plan creation           | proposed; supersedes 0007                      |
-| [0027](0027-isolated-promotion-redemption.md)      | Isolated promotion redemption                                    | accepted; activation amended by 0028           |
-| [0028](0028-single-owner-default.md)               | Single-owner administration is the default (V7 §3)               | accepted (Owner V7)                            |
-| [0029](0029-cosmetic-asset-delivery.md)            | Cosmetic asset delivery from the CMS (public R2, content hashes) | accepted (Owner 2026-12-17)                    |
-| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | accepted (Owner 2026-12-17, PR #58)            |
-| [0031](0031-provider-neutral-iap-transactions.md)  | Self-hosted IAP, step 2: provider-neutral purchase transactions  | accepted (Owner 2026-12-17, PR #60)            |
-| [0032](0032-native-iap-operations.md)              | Self-hosted IAP, step 3: testers, notifications, reconciliation  | accepted (Owner 2026-12-18)                    |
-| [0033](0033-friends-and-referrals.md)              | Friends, permanent friend codes and the referral campaign        | accepted (Owner 2026-12-18)                    |
+| ADR                                                | Title                                                                 | Status                                         |
+| -------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
+| [0001](0001-architecture.md)                       | Separate CMS, REST + Durable Objects, single transactional path       | proposed                                       |
+| [0002](0002-release-pool-gate.md)                  | Release pool gate: per-topic/mode closing; `warn` only in dev         | proposed                                       |
+| [0003](0003-jobs-in-api-cron.md)                   | Scheduled jobs run in the API Worker's cron                           | proposed                                       |
+| [0004](0004-signing-keys.md)                       | Two internal signing keys: publish vs service                         | proposed                                       |
+| [0005](0005-ws-ticket-subprotocol.md)              | WebSocket membership ticket in `Sec-WebSocket-Protocol`               | proposed                                       |
+| [0006](0006-elo-symmetric-floor.md)                | Symmetric integer Elo delta with per-side floor clamp                 | proposed                                       |
+| [0007](0007-exposure-at-plan-time.md)              | Question exposure recorded when the match plan is created             | proposed                                       |
+| [0008](0008-room-code-join.md)                     | Joining by 6-character room code is allowed, rate-limited             | proposed                                       |
+| [0009](0009-rtt-fairness-gate.md)                  | Simulated RTT gap exceeds 5 pp at 600 ms one-way — options            | proposed, **needs decision**                   |
+| [0010](0010-dependency-baseline.md)                | Dependency baseline and upgrade policy                                | proposed                                       |
+| [0011](0011-expo-development-client.md)            | Expo development client for device testing                            | proposed                                       |
+| [0012](0012-windows-development-auth.md)           | Windows development login                                             | proposed                                       |
+| [0013](0013-v15-local-verification-owner-gates.md) | v1.5 rules and permissions under Owner review                         | proposed                                       |
+| [0014](0014-idempotency-scope.md)                  | Scope of the Idempotency-Key rule (invariant 6)                       | proposed, **needs decision**                   |
+| [0015](0015-ranked-handoff-stabilization.md)       | Ranked handoff and socket ownership                                   | proposed, **needs decision**                   |
+| [0016](0016-brand-icon-and-splash.md)              | Brand icon, splash screen and display name                            | proposed                                       |
+| [0017](0017-question-version-identity.md)          | Question version identity is content-addressed                        | accepted (engineering)                         |
+| [0018](0018-ui-redesign-toolkit.md)                | UI redesign toolkit: SVG icons, display font, web preview             | proposed                                       |
+| [0019](0019-directus-on-cloudflare-containers.md)  | Staging CMS: Directus in a Cloudflare Container behind Access         | proposed                                       |
+| [0020](0020-operating-modes.md)                    | Operating modes: SINGLE_OWNER and MULTI_APPROVER                      | accepted (Owner)                               |
+| [0021](0021-daily-backups-in-r2.md)                | Daily encrypted backups in private R2 from a scheduled container      | proposed, **needs approval**                   |
+| [0022](0022-bounded-solo-plan-lifecycle.md)        | Solo question plans kept only while needed (bounded lifecycle)        | accepted (Owner), in review                    |
+| [0023](0023-p0-database-minimization-v2.md)        | P0 database minimization V2: bounded history, rating summary          | proposed, in review                            |
+| [0024](0024-native-rewards-and-sharing.md)         | Native rewarded ads, appearance and score sharing                     | proposed                                       |
+| [0025](0025-ranked-network-quality-limit.md)       | Ranked network-quality limit, off by default                          | implemented, **Owner decides when to turn on** |
+| [0026](0026-exposure-at-opening.md)                | Record question exposure at opening, not plan creation                | proposed; supersedes 0007                      |
+| [0027](0027-isolated-promotion-redemption.md)      | Isolated promotion redemption                                         | accepted; activation amended by 0028           |
+| [0028](0028-single-owner-default.md)               | Single-owner administration is the default (V7 §3)                    | accepted (Owner V7)                            |
+| [0029](0029-cosmetic-asset-delivery.md)            | Cosmetic asset delivery from the CMS (public R2, content hashes)      | accepted (Owner 2026-12-17)                    |
+| [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker         | accepted (Owner 2026-12-17, PR #58)            |
+| [0031](0031-provider-neutral-iap-transactions.md)  | Self-hosted IAP, step 2: provider-neutral purchase transactions       | accepted (Owner 2026-12-17, PR #60)            |
+| [0032](0032-native-iap-operations.md)              | Self-hosted IAP, step 3: testers, notifications, reconciliation       | accepted (Owner 2026-12-18)                    |
+| [0033](0033-friends-and-referrals.md)              | Friends, permanent friend codes and the referral campaign             | accepted (Owner 2026-12-18)                    |
+| [0034](0034-operations-ready-content.md)           | Operations-ready content: published catalogs, reward claims, missions | accepted (Owner 2026-12-18)                    |
