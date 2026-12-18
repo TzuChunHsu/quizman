@@ -153,6 +153,8 @@ module.exports = ({ config }) => {
       ...config.extra,
       admobMode: adMode,
       nativeIap,
+      // friend code links (https://<host>/f/CODE, ADR 0033); null in builds without an invitation domain
+      inviteHost: host ?? null,
       admobTestDeviceIds: adMode === 'registered-test' ? testDeviceIds : [],
       adPublisher: {
         ios: adEnabled && valid(ios) ? ios.split('~')[0] : null,

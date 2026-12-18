@@ -361,6 +361,17 @@ export function permissionProblems(policyName, perm) {
     add('redeem', 'ka_redeem_campaigns create may not set the api_* fields');
   if (p.collection === 'ka_redeem_campaigns' && p.action === 'delete')
     add('redeem', 'redemption campaigns are never deleted (end them with redeem_cancel)');
+  // referral campaigns follow the same rule: drafts only, api_* stamped by the hook, never deleted
+  if (p.collection === 'ka_referral_campaigns' && p.action === 'update') {
+    if (!within(allowedValues(p.permissions, ['api_status']), ['DRAFT', 'ERROR']) && !mailFilterOk(p.permissions))
+      add('referral', 'ka_referral_campaigns update must be limited to drafts (api_status empty, DRAFT or ERROR)');
+    if (fieldsTouch(p.fields, MAIL_STAMPED))
+      add('referral', 'ka_referral_campaigns update may not reach the api_* fields');
+  }
+  if (p.collection === 'ka_referral_campaigns' && p.action === 'create' && fieldsTouch(p.fields, MAIL_STAMPED))
+    add('referral', 'ka_referral_campaigns create may not set the api_* fields');
+  if (p.collection === 'ka_referral_campaigns' && p.action === 'delete')
+    add('referral', 'referral campaigns are never deleted (end them with referral_end)');
   if (p.collection === 'ka_config' && p.action === 'delete') add('config', 'ka_config rows are never deleted');
   if (p.collection === 'ka_config' && (p.action === 'update' || p.action === 'create') && policyName !== OWNER_POLICY) {
     const missing = (f) => HIGH_RISK_GROUPS.filter((g) => !excludedValues(f, ['group']).has(g));

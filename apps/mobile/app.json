@@ -27,6 +27,11 @@
               "scheme": "https",
               "host": "invite.example.com",
               "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "invite.example.com",
+              "pathPrefix": "/f/"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

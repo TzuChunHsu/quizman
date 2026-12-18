@@ -13,6 +13,13 @@ import {
   refusalText,
   splitPayload,
 } from './redemption.js';
+import {
+  cleanReferralPayload,
+  REFERRAL_COLLECTION,
+  referralDraftFromRow,
+  referralRefusalText,
+  referralReportSummary,
+} from './referral.js';
 import { configAfterSave, configProblem } from './config.js';
 import { linkKnown, questionRows, reportQuery, snapshotRows, trendRows } from './analytics.js';
 import { processMedia, rowFields, sizeNote } from './media.js';
@@ -1125,6 +1132,63 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   action(`${REDEEM_COLLECTION}.items.create`, ({ key }) => syncRedeem(key).catch(() => null));
   action(`${REDEEM_COLLECTION}.items.update`, async ({ keys }) => {
     for (const id of keys ?? []) await syncRedeem(id).catch(() => null);
+  });
+
+  // ---------------------------------------------------------------- 好友集結大作戰 referral campaigns (src/referral.js)
+  // Same flow as redemption: the API validates and stores the draft before Directus writes the row; status changes and
+  // review decisions are admin actions (referral_*), and the api_* fields are stamped below in system context.
+  async function referralSave(payload, keys, accountability) {
+    const clean = cleanReferralPayload(payload);
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) throw forbid('這個 CMS 帳號沒有連結 staff id，不能編輯邀請活動。');
+    const campaigns = await svc(REFERRAL_COLLECTION);
+    if (!keys.length && !clean.id) clean.id = randomUUID();
+    for (const id of keys.length ? keys : [clean.id]) {
+      const current = keys.length ? await campaigns.readOne(id) : {};
+      const r = await signedFetch(
+        env,
+        'POST',
+        '/internal/referral/drafts',
+        referralDraftFromRow({ ...current, ...clean, id }, staffId),
+      );
+      if (!r.ok) throw refuse(referralRefusalText(r.error));
+    }
+    return clean;
+  }
+  filter(`${REFERRAL_COLLECTION}.items.create`, (payload, meta, { accountability }) =>
+    referralSave(payload, [], accountability),
+  );
+  filter(`${REFERRAL_COLLECTION}.items.update`, (payload, meta, { accountability }) =>
+    referralSave(payload, meta?.keys ?? [], accountability),
+  );
+  async function syncReferral(id) {
+    const r = await signedFetch(env, 'GET', `/internal/referral/campaigns/${id}`);
+    if (!r.ok) return;
+    const { status, revision, ...stats } = r.data;
+    const reviews = stats.openReviews > 0 ? await signedFetch(env, 'GET', '/internal/referral/reviews') : null;
+    await (
+      await svc(REFERRAL_COLLECTION)
+    )
+      .updateOne(
+        id,
+        {
+          api_status: status,
+          api_revision: revision,
+          api_stats: stats,
+          api_report: referralReportSummary(stats),
+          api_reviews: reviews?.ok ? reviews.data.cases : [],
+        },
+        { emitEvents: false },
+      )
+      .catch(() => null);
+  }
+  action(`${REFERRAL_COLLECTION}.items.create`, ({ key }) => syncReferral(key).catch(() => null));
+  action(`${REFERRAL_COLLECTION}.items.update`, async ({ keys }) => {
+    for (const id of keys ?? []) await syncReferral(id).catch(() => null);
+  });
+  schedule('*/5 * * * *', async () => {
+    const live = await readAll(REFERRAL_COLLECTION, { api_status: { _in: ['ACTIVE', 'SUSPENDED'] } }).catch(() => []);
+    for (const m of live.slice(0, 10)) await syncReferral(m.id).catch(() => null);
   });
 
   // ---------------------------------------------------------------- announcements V2 (src/announcements.js)

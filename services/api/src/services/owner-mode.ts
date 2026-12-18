@@ -210,6 +210,19 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       };
     case 'redeem_resume':
       return confirm('以 redeem_pause 立即暫停，不需核准');
+    case 'referral_activate':
+      // like redeem_activate: level 3 with a preview of the stored draft and its reward mails; the reward mails carry
+      // their own budgets, so the campaign does not count against the daily mail and compensation budget
+      return {
+        tier: 'PROTECTED',
+        cooldownMinutes: 0,
+        cost: none,
+        undo: '以 referral_suspend 立即暫停，或 referral_end 結束活動；已寄出的獎勵信用 mail_cancel 撤回未領取的部分',
+      };
+    case 'referral_resume':
+      return confirm('以 referral_suspend 立即暫停，不需核准');
+    case 'referral_review_approve':
+      return confirm('核准後立即發出邀請獎勵信；已領取的用 grant_clawback 回收未使用的部分');
     case 'announcement_restore':
       return confirm('以 announcement_withdraw 立即撤回公告，不需核准');
     case 'cosmetic_revoke':

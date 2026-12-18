@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PendingInvite } from '../lib/invite.logic';
+import type { PendingFriendCode } from '../lib/social.logic';
 
 export interface MatchTicket {
   roomId: string;
@@ -20,3 +21,11 @@ export const usePendingInvite = create<{ p: PendingInvite | null; set(p: Pending
   p: null,
   set: (p) => set({ p }),
 }));
+
+/** A friend code from /f/CODE or the welcome 推薦邀請碼 field, opened after sign-in (lib/social.logic). Memory only. */
+export const usePendingFriendCode = create<{ p: PendingFriendCode | null; set(p: PendingFriendCode | null): void }>(
+  (set) => ({
+    p: null,
+    set: (p) => set({ p }),
+  }),
+);

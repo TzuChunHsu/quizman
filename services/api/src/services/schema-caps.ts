@@ -86,6 +86,20 @@ export function resetSchemaCapsCache(): void {
   cosmeticAssetsSeen = false;
   iapLedgerSeen = false;
   iapOperationsSeen = false;
+  socialSeen = false;
+}
+
+/**
+ * Migration 0059 applied: friend codes, friends, presence, room invitations and the referral campaign (ADR 0033).
+ * Without it every social route answers FEATURE_UNAVAILABLE and nothing else changes.
+ */
+let socialSeen = false;
+export async function socialAvailable(sql: AnySql): Promise<boolean> {
+  if (socialSeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('game.friend_codes') IS NOT NULL AND to_regclass('game.referral_rewards') IS NOT NULL AS ok`;
+  socialSeen = !!row?.ok;
+  return socialSeen;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */

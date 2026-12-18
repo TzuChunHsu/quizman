@@ -49,9 +49,11 @@ describe('Expo store build', () => {
     const config = run();
     expect(config.ios.bundleIdentifier).toBe(settings.IOS_BUNDLE_ID);
     expect(config.ios.associatedDomains).toEqual(['applinks:' + settings.INVITE_HOST]);
+    expect(config.extra.inviteHost).toBe(settings.INVITE_HOST);
     expect(config.android.package).toBe(settings.ANDROID_PACKAGE);
     expect(config.android.intentFilters[0].data).toEqual([
       { host: settings.INVITE_HOST, scheme: 'https', pathPrefix: '/r/' },
+      { host: settings.INVITE_HOST, scheme: 'https', pathPrefix: '/f/' },
     ]);
     expect(config.ios.icon).toBe(input.ios.icon);
   });

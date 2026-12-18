@@ -316,6 +316,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     consumers: ['services/api/src/services/cosmetic-art.ts'],
     tests: ['packages/shared/src/cosmetics/registry.test.ts', 'services/api/test/cosmetic-assets.db.test.ts'],
   },
+  {
+    group: 'social',
+    directusCollection: 'ka_config#social',
+    label: '好友與邀請',
+    effect: 'IMMEDIATE',
+    approvers: ['GameOps', 'Ops'],
+    highRisk: false,
+    consumers: ['services/api/src/services/social.ts', 'services/api/src/services/referral.ts'],
+    tests: ['services/api/test/social.db.test.ts', 'services/api/test/referral.db.test.ts'],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

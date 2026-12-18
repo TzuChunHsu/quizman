@@ -13,4 +13,5 @@ export * from './contact';
 export * from './theme-manifest';
 export * from './contracts/realtime-deletion';
 export * from './contracts/announcements';
+export * from './contracts/social';
 export * from './cosmetics/registry';

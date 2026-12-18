@@ -5,8 +5,8 @@
  */
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
-import { Banner, Screen } from '../../src/components/ui';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { Banner, Button, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
@@ -16,8 +16,10 @@ import { xpFraction } from '../../src/lib/campus.logic';
 import { shareText } from '../../src/lib/experience';
 import { useExperience } from '../../src/lib/experience-query';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function Profile() {
   const router = useRouter();
@@ -26,6 +28,9 @@ export default function Profile() {
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const [renaming, setRenaming] = useState(false);
   const exp = useExperience();
+  const friendsOn = useDisplay((x) => x.display.friendsEnabled);
+  const referralsOn = useDisplay((x) => x.display.referralsEnabled);
+  const social = useSocialMe(friendsOn || referralsOn);
   if (!me) return <Screen edges={[]}>{null}</Screen>;
   const xpLabel =
     me.xp.toNext === null
@@ -67,10 +72,29 @@ export default function Profile() {
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
       <PlayerRecord />
 
+      {(friendsOn || referralsOn) && social.data ? (
+        <FriendCodeCard
+          code={social.data.code}
+          display={social.data.display}
+          onOpen={() => router.push(friendsOn ? '/friends' : '/referral')}
+        />
+      ) : null}
+
       <SectionTitle>查詢</SectionTitle>
       <View>
         <MenuGroup>
           <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
+          {friendsOn ? (
+            <MenuRow
+              icon="users"
+              label="好友"
+              value={social.data?.counts.incoming ? `${social.data.counts.incoming} 則新申請` : undefined}
+              onPress={() => router.push('/friends')}
+            />
+          ) : null}
+          {referralsOn ? (
+            <MenuRow icon="gift" label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
+          ) : null}
           <MenuRow icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
           <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
           <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
@@ -97,3 +121,38 @@ export default function Profile() {
     </Screen>
   );
 }
+
+/** 我的好友碼 (SOC-03): the permanent code, shared through the system sheet, which also offers 複製. */
+function FriendCodeCard({ code, display, onOpen }: { code: string; display: string; onOpen: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardText}>
+        <Text style={styles.label}>我的好友碼</Text>
+        <Text style={styles.code} selectable onPress={onOpen}>
+          {display}
+        </Text>
+      </View>
+      <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
+    </View>
+  );
+}
+
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      backgroundColor: palette.plaster,
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: palette.line,
+      borderBottomWidth: 1 + lip.sm,
+      padding: space.md,
+    },
+    cardText: { flex: 1, gap: 2 },
+    label: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    code: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 2 },
+  }),
+);
