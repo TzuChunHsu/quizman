@@ -45,7 +45,15 @@ import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
-import { createRoom, joinRoom, leaveQueue, leaveRoom, queueTicket, renewRoomTicket } from '../services/matches';
+import {
+  createRoom,
+  joinRoom,
+  leaveQueue,
+  leaveRoom,
+  queueTicket,
+  rankedState,
+  renewRoomTicket,
+} from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
@@ -1214,6 +1222,29 @@ export function playerRoutes() {
   });
 
   // ---------------------------------------------------------------- rooms & ranked queue
+  // Use the admission checks without reserving an activity, writing a rating or minting a ticket.
+  r.get('/ranked/availability', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    const available = async (mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY') => {
+      try {
+        await rankedState(d.sql, active, mode, now);
+        return true;
+      } catch (err) {
+        if (
+          err instanceof ApiError &&
+          (['QUEUE_CLOSED', 'MODE_DISABLED', 'MAINTENANCE'].includes(err.code) ||
+            err.details?.reason === 'NO_ACTIVE_SEASON')
+        )
+          return false;
+        throw err;
+      }
+    };
+    c.header('Cache-Control', 'private, no-store');
+    return ok(c, { MULTIPLE_CHOICE: await available('MULTIPLE_CHOICE'), TEXT_ENTRY: await available('TEXT_ENTRY') });
+  });
+
   r.post('/rooms', async (c) => {
     const req = await body(c, CreateRoomReqZ);
     const d = c.get('deps');

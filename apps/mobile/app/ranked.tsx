@@ -1,3 +1,4 @@
+import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -148,7 +149,8 @@ export default function Ranked() {
     }
   };
 
-  const open = queueOpenNow(schedule[mode], Date.now());
+  const availability = useRankedAvailability();
+  const open = availability?.[mode] === true && queueOpenNow(schedule[mode], Date.now());
   useEffect(() => {
     if (params.requeue !== '1' || requeued.current || !open) return;
     requeued.current = true;

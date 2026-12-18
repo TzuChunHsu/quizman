@@ -255,19 +255,21 @@ function HomeContent() {
           </View>
 
           <View style={styles.corridor}>
-            {modeEntries(home.data?.cards).map((e) => (
-              <DoorPlate
-                key={e.key}
-                title={e.title}
-                caption={e.caption}
-                icon={ICONS[e.key]}
-                band={BANDS[e.key]}
-                badge={
-                  e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : undefined
-                }
-                onPress={() => router.push(e.href as never)}
-              />
-            ))}
+            {modeEntries(home.data?.cards)
+              .filter((e) => e.key !== 'room' || d.roomsEnabled)
+              .map((e) => (
+                <DoorPlate
+                  key={e.key}
+                  title={e.title}
+                  caption={e.caption}
+                  icon={ICONS[e.key]}
+                  band={BANDS[e.key]}
+                  badge={
+                    e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : undefined
+                  }
+                  onPress={() => router.push(e.href as never)}
+                />
+              ))}
           </View>
 
           {msg && <Banner kind={msg.kind} text={msg.text} />}

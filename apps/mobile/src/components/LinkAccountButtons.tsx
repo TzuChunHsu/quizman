@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { errorText } from '../lib/api';
 import { EXISTING_ACCOUNT, type Provider } from '../lib/account-link.logic';
@@ -19,11 +19,14 @@ type Step = { at: 'buttons' } | { at: 'exists'; provider: Provider } | { at: 'co
  */
 export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
   const qc = useQueryClient();
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ at: 'buttons' });
 
   const link = async (p: Provider) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(p);
     setErr(null);
     try {
@@ -35,11 +38,14 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
 
   const doSwitch = async (p: Provider) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy('switch');
     setErr(null);
     try {
@@ -51,6 +57,7 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
@@ -79,10 +86,16 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
         <Button
           label={EXISTING_ACCOUNT.confirm}
           kind="secondary"
+          disabled={busy !== null}
           busy={busy === 'switch'}
           onPress={() => void doSwitch(step.provider)}
         />
-        <Button label={EXISTING_ACCOUNT.cancel} kind="quiet" onPress={() => setStep({ at: 'buttons' })} />
+        <Button
+          disabled={busy !== null}
+          label={EXISTING_ACCOUNT.cancel}
+          kind="quiet"
+          onPress={() => setStep({ at: 'buttons' })}
+        />
       </View>
     );
 
@@ -94,6 +107,7 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
           key={p}
           label={LABEL[p]}
           kind={i === 0 ? 'primary' : 'secondary'}
+          disabled={busy !== null}
           busy={busy === p}
           onPress={() => void link(p)}
         />

@@ -195,6 +195,16 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
     ]);
   });
 
+  it('recognizes a pending first release without consuming the error body', async () => {
+    const json = vi.fn(never);
+    f.fetch.mockResolvedValueOnce({
+      ...body(json, 503),
+      headers: new Headers({ 'X-QuizMan-Status': 'NO_ACTIVE_RELEASE' }),
+    });
+    await expect(fetchPublicConfig()).rejects.toMatchObject({ status: 503, code: 'NO_ACTIVE_RELEASE' });
+    expect(json).not.toHaveBeenCalled();
+  });
+
   it('preserves server Retry-After and does not consume an unavailable config body', async () => {
     const json = vi.fn(never);
     f.fetch.mockResolvedValueOnce({ ...body(json, 503), headers: new Headers({ 'Retry-After': '3' }) });

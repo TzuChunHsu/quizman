@@ -17,10 +17,10 @@ Summary: 409 keys in 27 groups; 397 statically read; 12 not read (known gaps). S
 | `global.locales` | `["zh-TW"]` | array len 1…1 of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts, ranked-live-health.ts | READ |
 | `global.regions` | `["TW"]` | array len 1…1 of TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts, ranked-live-health.ts | READ |
 | `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: ads.ts, club.ts, credits.ts, experience.ts +6 | READ |
-| `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
-| `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
-| `global.modeEnabled.ROOM` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
-| `global.modeEnabled.RANKED` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts, config-provider.ts | READ |
+| `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
+| `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
+| `global.modeEnabled.ROOM` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
+| `global.modeEnabled.RANKED` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
 | `global.answerModeAvailability.CLASSIC.MULTIPLE_CHOICE` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.answerModeAvailability.CLASSIC.TEXT_ENTRY` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
 | `global.answerModeAvailability.TOPIC.MULTIPLE_CHOICE` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server: guards.ts | READ |
@@ -271,7 +271,7 @@ Summary: 409 keys in 27 groups; 397 statically read; 12 not read (known gaps). S
 | `flags.revive` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: classic.ts, player.ts, ads.ts, content.ts +2 | READ |
 | `flags.ranked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: ranked-scoring.ts, guards.ts, dashboards.ts, matches.ts +6 | READ |
 | `flags.rankedText` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: guards.ts | READ |
-| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts, tasks.ts, guards.ts, internal.ts +4 | READ |
+| `flags.rooms` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: lifecycle.ts, tasks.ts, guards.ts, internal.ts +5 | READ |
 | `flags.emotes` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.officialOffers` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, releases.ts | READ |
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |

@@ -58,7 +58,10 @@ export async function loadActiveConfig(
                 FROM ops.runtime_flags f WHERE f.expires_at > ${new Date(now)}), '[]'::json) AS flags
     FROM content.active_release a JOIN content.releases r ON r.release_id = a.release_id
     WHERE a.id = 1`;
-  if (!row) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release');
+  if (!row) {
+    cache = null;
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release', { reason: 'NO_ACTIVE_RELEASE' });
+  }
   return applyActivePointer(sql, now, row);
 }
 

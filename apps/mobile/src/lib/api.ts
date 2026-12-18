@@ -245,6 +245,12 @@ function fetchConditionalRepresentation<T>(
       const etag = response.headers.get('ETag') ?? undefined;
       if (response.status === 304) return resolveConditionalValue(response.status, etag, previous);
       const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+      if (
+        response.status === 503 &&
+        path === '/v1/config' &&
+        response.headers.get('X-QuizMan-Status') === 'NO_ACTIVE_RELEASE'
+      )
+        throw new ApiError('NO_ACTIVE_RELEASE', '遊戲內容準備中', 503, null, retryAfterMs);
       if (response.status === 429 || response.status === 503)
         throw new ApiError('NETWORK', 'Service temporarily unavailable', response.status, null, retryAfterMs);
       const json = (await response.json()) as ApiEnvelope<T>;

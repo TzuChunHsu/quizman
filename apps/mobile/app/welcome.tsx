@@ -2,7 +2,7 @@
  * Welcome (first launch): the brand lockup and three ways in. Guests play right away (Owner decision 2026-12-11);
  * linking Google, Facebook or Apple keeps progress across phones and is required before buying.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SpeechBubble } from '../src/components/campus';
 import { Banner, Button, Screen } from '../src/components/ui';
@@ -32,11 +32,14 @@ function Lockup() {
 export default function Welcome() {
   const palette = usePalette();
   const styles = useStyles();
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const run = (k: string, fn: () => Promise<unknown>) => async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(k);
     setErr(null);
     try {
@@ -44,6 +47,7 @@ export default function Welcome() {
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
@@ -77,7 +81,7 @@ export default function Welcome() {
           />
           <Button
             label="登入"
-            disabled={!email.trim() || !password}
+            disabled={!email.trim() || !password || busy !== null}
             busy={busy === 'local'}
             onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
           />
@@ -91,7 +95,13 @@ export default function Welcome() {
       footer={
         <>
           {err && <Banner kind="error" text={err} />}
-          <Button label="馬上開玩" icon="play" onPress={run('guest', signInAsGuest)} busy={busy === 'guest'} />
+          <Button
+            label="馬上開玩"
+            icon="play"
+            onPress={run('guest', signInAsGuest)}
+            disabled={busy !== null}
+            busy={busy === 'guest'}
+          />
           <View style={styles.providers}>
             {Platform.OS === 'ios' && (
               <Button
@@ -99,6 +109,7 @@ export default function Welcome() {
                 compact
                 label="Apple"
                 onPress={run('apple', () => signInWithProvider('apple'))}
+                disabled={busy !== null}
                 busy={busy === 'apple'}
                 style={{ flex: 1 }}
               />
@@ -108,6 +119,7 @@ export default function Welcome() {
               compact
               label="Google"
               onPress={run('google', () => signInWithProvider('google'))}
+              disabled={busy !== null}
               busy={busy === 'google'}
               style={{ flex: 1 }}
             />
@@ -116,6 +128,7 @@ export default function Welcome() {
               compact
               label="Facebook"
               onPress={run('facebook', () => signInWithProvider('facebook'))}
+              disabled={busy !== null}
               busy={busy === 'facebook'}
               style={{ flex: 1 }}
             />
