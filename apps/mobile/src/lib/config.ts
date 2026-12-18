@@ -17,6 +17,8 @@ export const APP_CONFIG = {
   /** Owner-provided legal pages (https); no row is shown in Settings while unset */
   privacyUrl: String(process.env.EXPO_PUBLIC_PRIVACY_URL ?? extra.privacyUrl ?? ''),
   termsUrl: String(process.env.EXPO_PUBLIC_TERMS_URL ?? extra.termsUrl ?? ''),
+  /** invitation domain for friend code links (https://<host>/f/CODE); empty when the build has none */
+  inviteHost: typeof extra.inviteHost === 'string' ? extra.inviteHost : '',
   localLogin: __DEV__ && process.env.EXPO_PUBLIC_LOCAL_LOGIN === '1',
   protocol: Number(extra.protocol ?? 1),
   appVersion: Constants.expoConfig?.version ?? '0.0.0',

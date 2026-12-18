@@ -15,6 +15,25 @@ describe('invite web', () => {
     expect(aasa(env).applinks.details[0]!.appIDs).toEqual(['TEAM.com.example.app']);
     expect(assetLinks(env)[0]!.target.sha256_cert_fingerprints).toEqual(['AA:BB']);
     expect((await get('/.well-known/apple-app-site-association')).status).toBe(200);
+    expect(aasa(env).applinks.details[0]!.components.map((c) => c['/'])).toEqual(['/r/*', '/f/*']);
+  });
+  it('renders a friend code page that links into the app and binds nothing', async () => {
+    const r = await get('/f/abcd-2345');
+    expect(r.status).toBe(200);
+    const html = await r.text();
+    expect(html).toContain('ABCD2345');
+    expect(html).toContain('knowledgearena://f/ABCD2345');
+    expect(html).toContain('推薦邀請碼（選填）');
+    expect(html).not.toMatch(/<form|<script/);
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    expect(r.headers.get('Content-Security-Policy')).toContain("form-action 'none'");
+  });
+  it('rejects malformed friend codes without reflecting them', async () => {
+    for (const p of ['/f/ABCD234', '/f/ABCD23450', '/f/ABCDI234', '/f/%3Cscript%3E', '/f/%E0%A4%A']) {
+      const r = await get(p);
+      expect(r.status).toBe(404);
+      expect(await r.text()).not.toContain('<script>');
+    }
   });
   it('renders a valid invite with deep link and strict headers', async () => {
     const r = await get('/r/abcdef?t=' + 'a'.repeat(32));

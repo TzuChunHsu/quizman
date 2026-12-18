@@ -27,7 +27,9 @@ function forgetSchemaChecks() {
   resetRankSnapshotTableCache();
   resetRateLimitTableCache();
 }
-import { clearConfigCache } from '../src/services/config-provider';
+import { clearConfigCache, loadActiveConfig } from '../src/services/config-provider';
+import { pruneSocial } from '../src/services/social';
+import { referralTick } from '../src/services/referral';
 import { runScheduled } from '../src/jobs/tasks';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ManifestZ, manifestHash, publish } from '../src/services/releases';
@@ -437,6 +439,38 @@ describe('migration upgrade paths', () => {
       SELECT sum(delta)::text AS delta FROM economy.ledger
       WHERE user_id = ${player} AND source_type = 'IAP' AND source_id = 'app_store:SANDBOX:tx-iap-on-0056'`;
     expect(Number(credits?.delta)).toBe(60);
+  });
+
+  // SOC-01..09: the friends and referral code on a 0058 database (no 0059) with both flags on answers
+  // FEATURE_UNAVAILABLE, blocking still works, and the scheduler's social step skips
+  it('the friends and referral code on a 0058 database: refused cleanly, blocks and the scheduler still work', async () => {
+    const name = 'social_on_0058';
+    const adm = await createAt(`ka_test_${name}`, '0058');
+    open.push(adm);
+    forgetSchemaChecks();
+    clearConfigCache();
+    const g = await attach(name, { start: Date.now() });
+    harnesses.push(g);
+    await publishSynthetic(
+      g,
+      { releaseId: 'r-social-on-0058', seq: 1, config: { flags: { friends: true, referrals: true } } },
+      null,
+      true,
+    );
+    const a = randomUUID();
+    const b = randomUUID();
+    const tok = await token(g, a);
+    expect((await call(g, 'GET', '/v1/me', { token: tok })).status).toBe(200);
+    await call(g, 'GET', '/v1/me', { token: await token(g, b) });
+    for (const path of ['/v1/social/me', '/v1/friends', '/v1/referral']) {
+      const r = await call(g, 'GET', path, { token: tok });
+      expect(r.body.error?.code, path).toBe('FEATURE_UNAVAILABLE');
+      expect(r.body.error?.details).toMatchObject({ reason: 'MIGRATION_PENDING' });
+    }
+    expect((await call(g, 'POST', '/v1/blocks', { token: tok, body: { userId: b } })).status).toBe(200);
+    const { config } = await loadActiveConfig(g.api, Date.now(), { fresh: true });
+    expect(await pruneSocial(g.api, config, Date.now())).toEqual({ skipped: 'migration' });
+    expect(await referralTick(g.api, config, Date.now())).toEqual({ skipped: 'migration' });
   });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {

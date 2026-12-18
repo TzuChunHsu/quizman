@@ -1,12 +1,18 @@
 /**
  * Welcome (first launch): the brand lockup and three ways in. Guests play right away (Owner decision 2026-12-11);
  * linking Google, Facebook or Apple keeps progress across phones and is required before buying.
+ *
+ * While flags.referrals is on, an optional 推薦邀請碼 field is shown (ADR 0033). Nothing is bound here: the code is kept
+ * in memory and, after sign-in, the friend code screen asks the server who the inviter is and waits for a confirmation.
  */
 import { useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SpeechBubble } from '../src/components/campus';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
+import { friendCodeInput, normalizeFriendCode } from '../src/lib/social.logic';
+import { useDisplay } from '../src/state/display';
+import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
@@ -29,6 +35,36 @@ function Lockup() {
   );
 }
 
+function ReferralField() {
+  const palette = usePalette();
+  const styles = useStyles();
+  const pending = usePendingFriendCode((x) => x.p);
+  const [text, setText] = useState(friendCodeInput(pending?.code ?? ''));
+  return (
+    <View style={styles.referral}>
+      <Text style={styles.referralLabel}>推薦邀請碼（選填）</Text>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          const v = friendCodeInput(t);
+          setText(v);
+          const code = normalizeFriendCode(v);
+          usePendingFriendCode.getState().set(code ? { code, referral: true, at: Date.now() } : null);
+        }}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        autoComplete="off"
+        maxLength={9}
+        placeholder="朋友的好友碼，例如 ABCD-2345"
+        placeholderTextColor={palette.inkSoft}
+        accessibilityLabel="推薦邀請碼，選填"
+        accessibilityHint="登入後會先顯示邀請人，確認後才會綁定"
+        style={styles.input}
+      />
+    </View>
+  );
+}
+
 export default function Welcome() {
   const palette = usePalette();
   const styles = useStyles();
@@ -37,6 +73,7 @@ export default function Welcome() {
   const [err, setErr] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const referrals = useDisplay((x) => x.display.referralsEnabled);
   const run = (k: string, fn: () => Promise<unknown>) => async () => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -95,6 +132,7 @@ export default function Welcome() {
       footer={
         <>
           {err && <Banner kind="error" text={err} />}
+          {referrals ? <ReferralField /> : null}
           <Button
             label="馬上開玩"
             icon="play"
@@ -175,6 +213,8 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: palette.line,
     },
     devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    referral: { gap: space.xs },
+    referralLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
     input: {
       borderColor: palette.line,
       backgroundColor: palette.plaster,

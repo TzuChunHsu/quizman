@@ -18,6 +18,7 @@ import { ensureCreditState, grantCredits, policyFrom, refundEntry } from './cred
 import { clawbackFacts, executeClawback, migrationMissing } from './clawback';
 import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts } from './mail';
 import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
+import * as referral from './referral';
 import { restoreAnnouncement, withdrawAnnouncement } from './announcements';
 import { executeRevocation, revocationFacts } from './cosmetic-revoke';
 import { setSandboxTester } from './iap-testers';
@@ -63,6 +64,11 @@ const mailTarget = (t: string) => {
 
 const redeemTarget = (t: string) => {
   if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be a redeem campaign id');
+  return t;
+};
+
+const uuidTarget = (t: string, what: string) => {
+  if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', `targetId must be a ${what} id`);
   return t;
 };
 
@@ -140,6 +146,22 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
   // Production deployment; adding is at confirmation level, removing is a safe kill switch (Sandbox purchases are held)
   iap_tester_add: { roles: ['OWNER'], approvals: () => 1 },
   iap_tester_remove: { roles: ['OWNER'], approvals: () => 0 },
+  // referral campaign 好友集結大作戰 (referral.ts): what runs is the stored draft and the reward mails it names, read by
+  // the server; suspending and ending are safe kill switches, resuming and paying a reviewed case need a second person
+  referral_activate: {
+    roles: ['OPS', 'OWNER'],
+    approvals: () => 2,
+    facts: (tx, t, now) => referral.activationFacts(tx, uuidTarget(t, 'referral campaign'), now),
+  },
+  referral_suspend: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
+  referral_resume: { roles: ['OPS', 'OWNER'], approvals: () => 1 },
+  referral_end: { roles: ['OPS', 'OWNER'], approvals: () => 0 },
+  referral_review_approve: {
+    roles: ['OPS', 'OWNER'],
+    approvals: () => 1,
+    facts: (tx, t) => referral.reviewFacts(tx, uuidTarget(t, 'review case')),
+  },
+  referral_review_reject: { roles: ['SUPPORT', 'OPS', 'OWNER'], approvals: () => 0 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -778,6 +800,28 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
       break;
     case 'redeem_cancel':
       result = await executeStatus(tx, redeemTarget(t), 'CANCELLED', now);
+      break;
+    case 'referral_activate':
+      result = await referral.executeActivate(tx, uuidTarget(t, 'referral campaign'), p, requestId, now);
+      break;
+    case 'referral_suspend':
+      result = await referral.executeStatus(tx, uuidTarget(t, 'referral campaign'), 'SUSPENDED', now);
+      break;
+    case 'referral_resume':
+      result = await referral.executeStatus(tx, uuidTarget(t, 'referral campaign'), 'ACTIVE', now);
+      break;
+    case 'referral_end':
+      result = await referral.executeStatus(tx, uuidTarget(t, 'referral campaign'), 'ENDED', now);
+      break;
+    case 'referral_review_approve':
+    case 'referral_review_reject':
+      result = await referral.executeReview(
+        tx,
+        uuidTarget(t, 'review case'),
+        r.action === 'referral_review_approve',
+        r.requested_by,
+        now,
+      );
       break;
     case 'announcement_withdraw':
       result = await withdrawAnnouncement(tx, t, r.reason, r.requested_by, now);

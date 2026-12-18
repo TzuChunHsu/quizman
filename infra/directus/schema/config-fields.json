@@ -2957,6 +2957,22 @@
       "default": false
     },
     {
+      "key": "flags.friends",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "flags.referrals",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
       "key": "resources.displayNames.play_credit",
       "group": "resources",
       "groupLabel": "資源顯示名稱",
@@ -3744,6 +3760,126 @@
           }
         }
       }
+    },
+    {
+      "key": "social.maxFriends",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 10,
+      "max": 1000,
+      "default": 200
+    },
+    {
+      "key": "social.maxPendingOutgoing",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 5,
+      "max": 200,
+      "default": 50
+    },
+    {
+      "key": "social.requestExpiryDays",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 90,
+      "default": 30
+    },
+    {
+      "key": "social.requestsPerDay",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 5,
+      "max": 200,
+      "default": 30
+    },
+    {
+      "key": "social.lookupsPerHour",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 5,
+      "max": 200,
+      "default": 30
+    },
+    {
+      "key": "social.presenceTtlS",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 60,
+      "max": 900,
+      "default": 180
+    },
+    {
+      "key": "social.presenceWriteIntervalS",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 30,
+      "max": 600,
+      "default": 120
+    },
+    {
+      "key": "social.inviteTtlS",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 60,
+      "max": 1800,
+      "default": 600
+    },
+    {
+      "key": "social.invitesPerHour",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 5,
+      "max": 200,
+      "default": 30
+    },
+    {
+      "key": "social.pageSize",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 10,
+      "max": 100,
+      "default": 50
+    },
+    {
+      "key": "social.referralLateEntryDays",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 30,
+      "default": 7
+    },
+    {
+      "key": "social.referralBindAttemptsPerDay",
+      "group": "social",
+      "groupLabel": "好友與邀請",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 10
     }
   ]
 }

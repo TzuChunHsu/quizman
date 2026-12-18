@@ -23,6 +23,8 @@ import { runResyncs } from '../services/projection';
 import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
 import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
+import { backfillFriendCodes, eraseSocial, pruneSocial } from '../services/social';
+import { referralTick } from '../services/referral';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
 import { supportRequestsPresent, v7LiveOpsAvailable } from '../services/schema-caps';
@@ -355,6 +357,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
         await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await eraseActivity(tx, j.user_id);
+      await eraseSocial(tx, j.user_id); // friends, requests, invitations, presence; open referral bindings voided
       if (await survivalHistoryAvailable(tx)) await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
       if (await v7LiveOpsAvailable(tx)) {
         // V7 §21: saved outfits and the rename history are personal and have no legal retention need
@@ -409,6 +412,13 @@ async function acquireLease(sql: Sql, holder: string, now: number): Promise<Leas
     if (isMissingTable(e)) return 'unavailable';
     throw e;
   }
+}
+
+async function socialTick(sql: Sql, now: number) {
+  const { config } = await loadActiveConfig(sql, now);
+  const prune = await pruneSocial(sql, config, now);
+  const codes = config.flags.friends || config.flags.referrals ? await backfillFriendCodes(sql) : { created: 0 };
+  return { prune, codes, referral: await referralTick(sql, config, now) };
 }
 
 /** Record every step's outcome and free the lease, in one statement. Returns steps that keep failing. */
@@ -480,6 +490,9 @@ export async function runScheduled(
     ['lifecycle', () => pruneLifecycle(sql, now)],
     ['historyPurge', () => purgeHistory(sql, now)],
     ['projectionResync', () => runResyncs(sql, now)],
+    // friends and referrals (migration 0059; each part is a no-op without it): retention, code backfill while either
+    // feature is on, and the bounded referral qualification pass
+    ['social', () => socialTick(sql, now)],
     // IAP-06: held native purchases every 5 minutes, Apple's notification history hourly (iap-reconcile.ts)
     ...(opts.iap && reconcileHeldDue(now)
       ? ([['iapReconcile', () => reconcileHeld(sql, opts.iap!, now, log)]] as [string, () => Promise<unknown>][])

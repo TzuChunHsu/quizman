@@ -104,6 +104,8 @@ export const FLAGS_ADDED_OFF = [
   'rankedProgress',
   'shareCard',
   'cosmeticAssets',
+  'friends',
+  'referrals',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
@@ -111,6 +113,7 @@ export const GROUPS_ADDED_BEHIND_FLAG = [
   'survival',
   'experience',
   'cosmetics',
+  'social',
 ] as const satisfies readonly (keyof GameConfig)[];
 
 /**

@@ -32,7 +32,8 @@ import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
-import { useMatchTicket, usePendingInvite } from '../src/state/match';
+import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
+import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -98,6 +99,46 @@ function PublicConfig() {
   return null;
 }
 
+/**
+ * Friends presence (SOC-04): while flags.friends is on and a linked player has the app in the foreground, tell the
+ * server about once per presenceIntervalS (default 120 s) whether they are idle or in a game. The server drops writes
+ * that come too often and skips players who hide their presence; nothing is sent from the background or for guests.
+ */
+function PresenceHeartbeat() {
+  const segments = useSegments();
+  const signedIn = useSession((x) => x.signedIn);
+  const linked = useSession((x) => !!x.me && !x.me.isGuest);
+  const enabled = useDisplay((x) => x.display.friendsEnabled) && signedIn && linked;
+  const state = segments[0] === 'match' || segments[0] === 'run' ? 'IN_GAME' : 'ONLINE';
+  useEffect(() => {
+    if (!enabled) return;
+    let interval = 120;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const beat = () => {
+      if (stopped || AppState.currentState !== 'active') return;
+      void api<{ nextInS?: number }>('/v1/social/presence', { method: 'POST', body: { state } })
+        .then((r) => {
+          if (typeof r.nextInS === 'number' && r.nextInS >= 30 && r.nextInS <= 3600) interval = r.nextInS;
+        })
+        .catch(() => undefined);
+      timer = setTimeout(beat, interval * 1000);
+    };
+    beat();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      if (timer !== undefined) clearTimeout(timer);
+      beat();
+    });
+    return () => {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+      sub.remove();
+    };
+  }, [enabled, state]);
+  return null;
+}
+
 function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
@@ -156,13 +197,19 @@ function AuthGate() {
       // keep an invite opened while signed out so sign-in lands in the room instead of on the home tab
       const invite = pendingInviteFrom(segments, inviteParams, Date.now());
       if (invite) usePendingInvite.getState().set(invite);
+      // a friend code link (/f/CODE) is kept the same way; the welcome screen also shows it as the referral code
+      const friend = pendingFriendCodeFrom(segments, inviteParams, Date.now());
+      if (friend) usePendingFriendCode.getState().set(friend);
       router.replace('/welcome');
     }
     if (signedIn && onWelcome) {
       const pending = usePendingInvite.getState();
       const href = pendingInviteHref(pending.p, Date.now());
       pending.set(null);
-      router.replace(href ?? '/');
+      const friend = usePendingFriendCode.getState();
+      const friendHref = pendingFriendCodeHref(friend.p, Date.now());
+      friend.set(null);
+      router.replace(href ?? friendHref ?? '/');
     }
   }, [authReady, signedIn, segments, router, inviteParams]);
 
@@ -297,6 +344,7 @@ export default function RootLayout() {
           <StatusBar style="auto" />
           <PublicConfig />
           <AuthGate />
+          <PresenceHeartbeat />
           <QueryPolicy />
           <Stack
             screenOptions={{
@@ -319,6 +367,9 @@ export default function RootLayout() {
             <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
             <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
+            <Stack.Screen name="f/[code]" options={{ title: '好友碼' }} />
+            <Stack.Screen name="friends" options={{ title: '好友' }} />
+            <Stack.Screen name="referral" options={{ title: '好友集結大作戰' }} />
             <Stack.Screen name="settings" options={{ title: '設定' }} />
             <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
             <Stack.Screen name="wardrobe" options={{ title: '衣櫃' }} />

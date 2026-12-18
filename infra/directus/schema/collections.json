@@ -2678,6 +2678,185 @@
     ]
   },
   {
+    "collection": "ka_referral_campaigns",
+    "meta": {
+      "note": "好友集結大作戰（邀請活動）。草稿存這裡；啟用、暫停、恢復、結束與審核都要在 ops_admin_requests 申請並經核准。獎勵一律透過官方信箱的獎勵信發出，獎勵信的預算就是活動預算。",
+      "singleton": false,
+      "icon": "group_add",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_referral_campaigns"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "1–40 字，玩家在活動中心看到的活動名稱"
+        },
+        "schema": {}
+      },
+      {
+        "field": "rules_text",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "note": "活動規則（玩家看得到，最多 4000 字）：條件、獎勵、期限、不得作弊的說明"
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": true,
+          "note": "開始時間（伺服器時間）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": true,
+          "note": "結束時間（伺服器時間）；結束後不再綁定新的活動、不再發獎"
+        },
+        "schema": {}
+      },
+      {
+        "field": "qualify_min_games",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "被邀請者要完成幾場有效對局（伺服器結算，1–50，預設 3）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "qualify_min_days",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "這些對局至少分布在幾個不同的台北日期（1–14，預設 2，不能多於場數）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "qualify_window_days",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "綁定後幾天內要達成（1–90，預設 30）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "max_rewarded_invites",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "每位邀請者最多計入幾位成功邀請（里程碑上限，1–1000，預設 50）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "review_binds_per_day",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "同一位邀請者 24 小時內綁定超過這個人數時，改送人工審核、不自動發獎（1–1000，預設 10）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "invitee_mail_campaign",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "note": "被邀請者達成後收到的獎勵信（官方信箱 ka_mail_campaigns 的 ID）：必須已發布、對象為指定名單（USER_LIST）、有預算、不含汪鑽；留空＝被邀請者沒有獎勵"
+        },
+        "schema": {}
+      },
+      {
+        "field": "milestones",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "邀請者里程碑（最多 10 個，人數遞增），例如 [{\"count\":1,\"mailCampaignId\":\"…\"},{\"count\":3,\"mailCampaignId\":\"…\"}]；每封獎勵信規則同上",
+          "interface": "input-code",
+          "options": {
+            "language": "json"
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "DRAFT／ACTIVE／SUSPENDED／ENDED（API 回寫，不可手改）。啟用、暫停、恢復、結束要在 ops_admin_requests 申請 referral_activate / referral_suspend / referral_resume / referral_end",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_revision",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "送審時 API 讀這個版本；送審後再改草稿會讓啟用失敗（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_stats",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "綁定人數（依狀態）、已發獎勵、最近 24 小時綁定、待審核（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "活動監控摘要（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_reviews",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "待人工審核的邀請（審核案 ID、原因、雙方暱稱）；核准或駁回在 ops_admin_requests 申請 referral_review_approve / referral_review_reject，目標填審核案 ID（API 回寫，不可手改）",
+          "readonly": true
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ka_releases",
     "meta": {
       "note": "發布單：草稿→審核→核准（簽章送 API）→已發布/失敗",
@@ -3126,6 +3305,10 @@
               {
                 "text": "cosmetics",
                 "value": "cosmetics"
+              },
+              {
+                "text": "social",
+                "value": "social"
               }
             ]
           },
@@ -3822,6 +4005,30 @@
               {
                 "text": "iap_tester_remove（移除 Sandbox 測試帳號，Owner 專用，立即生效）",
                 "value": "iap_tester_remove"
+              },
+              {
+                "text": "referral_activate（好友集結大作戰啟用，需他人核准）",
+                "value": "referral_activate"
+              },
+              {
+                "text": "referral_suspend（好友集結大作戰緊急暫停）",
+                "value": "referral_suspend"
+              },
+              {
+                "text": "referral_resume（好友集結大作戰恢復，需他人核准）",
+                "value": "referral_resume"
+              },
+              {
+                "text": "referral_end（好友集結大作戰結束，不能復原）",
+                "value": "referral_end"
+              },
+              {
+                "text": "referral_review_approve（邀請審核：核准並發獎，需他人核准；目標填審核案 ID）",
+                "value": "referral_review_approve"
+              },
+              {
+                "text": "referral_review_reject（邀請審核：駁回，不發獎）",
+                "value": "referral_review_reject"
               }
             ]
           },

@@ -292,6 +292,14 @@ export const AdminActionReqZ = z.strictObject({
     /** Sandbox testers (targetId: player user id); OWNER only, adding at confirmation level, removing at once */
     'iap_tester_add',
     'iap_tester_remove',
+    /** 好友集結大作戰 (targetId: referral campaign id); activating and resuming need approvals, suspending and ending never */
+    'referral_activate',
+    'referral_suspend',
+    'referral_resume',
+    'referral_end',
+    /** referral review queue (targetId: case id); approving pays the rewards, so it needs a second person */
+    'referral_review_approve',
+    'referral_review_reject',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

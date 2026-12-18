@@ -30,6 +30,12 @@ import {
   uuid,
   sha256,
   RedeemReqZ,
+  FriendLookupReqZ,
+  FriendRequestReqZ,
+  PresenceReqZ,
+  ReferralBindReqZ,
+  RoomInviteReqZ,
+  SocialSettingsReqZ,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
@@ -76,6 +82,8 @@ import { equip, equippedArt, listCatalogPage, listShop, purchase, quote, visible
 import { artScope, cdnFields, itemArt, withArt } from '../services/cosmetic-art';
 import * as mail from '../services/mail';
 import * as redemption from '../services/redemption';
+import * as social from '../services/social';
+import * as referral from '../services/referral';
 import * as solo from '../services/solo';
 import * as soloHot from '../services/solo-hot';
 import * as ads from '../services/ads';
@@ -1377,7 +1385,11 @@ export function playerRoutes() {
     const { userId } = await body(c, z.strictObject({ userId: uuid }));
     const d = c.get('deps');
     if (userId === c.get('user').userId) throw new ApiError('VALIDATION_FAILED', 'cannot block yourself');
-    await d.sql`INSERT INTO game.blocks (user_id, blocked_user_id) VALUES (${c.get('user').userId}, ${userId}) ON CONFLICT DO NOTHING`;
+    // blocking also ends a friendship, open friend requests and room invitations between the two (no-op before 0059)
+    await d.sql.begin(async (tx) => {
+      await tx`INSERT INTO game.blocks (user_id, blocked_user_id) VALUES (${c.get('user').userId}, ${userId}) ON CONFLICT DO NOTHING`;
+      await social.onBlocked(tx, c.get('user').userId, userId, d.now());
+    });
     return ok(c, { blocked: true });
   });
 
@@ -1394,6 +1406,126 @@ export function playerRoutes() {
       reason: 'SUPPORT_MOVED',
       contactEmail: STUDIO_CONTACT.email,
     });
+  });
+
+  // ---------------------------------------------------------------- friends (SOC-01..05, services/social.ts)
+  // Behind flags.friends (default off) and migration 0059; a database without 0059 answers FEATURE_UNAVAILABLE.
+  const socialConfig = async (c: C, flag: 'friends' | 'referrals' = 'friends') => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    await social.assertSocial(d.sql, config, flag);
+    return config;
+  };
+  const uuidParam = (c: C, name: string) => {
+    const v = uuid.safeParse(c.req.param(name));
+    if (!v.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
+    return v.data;
+  };
+
+  r.get('/social/me', async (c) => {
+    const config = await socialConfig(c);
+    const d = c.get('deps');
+    return ok(c, await social.socialMe(d.sql, config, c.get('profile'), d.now()));
+  });
+  r.post('/social/lookup', async (c) => {
+    const config = await socialConfig(c);
+    const { code } = await body(c, FriendLookupReqZ);
+    const d = c.get('deps');
+    return ok(c, await social.lookup(d.sql, config, c.get('profile'), code, d.now()));
+  });
+  r.put('/social/settings', async (c) => {
+    await socialConfig(c);
+    const patch = await body(c, SocialSettingsReqZ);
+    const d = c.get('deps');
+    return ok(c, await d.sql.begin((tx) => social.setSettings(tx, c.get('profile'), patch)));
+  });
+  r.post('/social/presence', async (c) => {
+    const config = await socialConfig(c);
+    const { state } = await body(c, PresenceReqZ);
+    const d = c.get('deps');
+    return ok(c, await social.touchPresence(d.sql, config, c.get('profile'), state, d.now()));
+  });
+  r.get('/friends', async (c) => {
+    const config = await socialConfig(c);
+    const d = c.get('deps');
+    return ok(c, await social.listFriends(d.sql, config, c.get('profile'), c.req.query('cursor') ?? null, d.now()));
+  });
+  r.get('/friends/requests', async (c) => {
+    const config = await socialConfig(c);
+    const d = c.get('deps');
+    return ok(c, await social.listRequests(d.sql, config, c.get('profile'), d.now()));
+  });
+  r.post('/friends/requests', async (c) => {
+    const config = await socialConfig(c);
+    const req = await body(c, FriendRequestReqZ);
+    return idem(c, 'friends.request', req, async (tx) => ({
+      body: await social.sendRequest(tx, config, c.get('profile'), req.code, c.get('deps').now()),
+    }));
+  });
+  r.post('/friends/requests/:requestId/:action{accept|reject|cancel}', async (c) => {
+    const config = await socialConfig(c);
+    const requestId = uuidParam(c, 'requestId');
+    const action = c.req.param('action') as 'accept' | 'reject' | 'cancel';
+    return idem(c, `friends.${action}`, { requestId }, async (tx) => ({
+      body: await social.decideRequest(tx, config, c.get('profile'), requestId, action, c.get('deps').now()),
+    }));
+  });
+  r.get('/friends/invitations', async (c) => {
+    await socialConfig(c);
+    const d = c.get('deps');
+    return ok(c, await social.listInvitations(d.sql, c.get('profile'), d.now()));
+  });
+  r.post('/friends/invitations/:invitationId/:action{accept|decline}', async (c) => {
+    await socialConfig(c);
+    const invitationId = uuidParam(c, 'invitationId');
+    const accept = c.req.param('action') === 'accept';
+    const d = c.get('deps');
+    return ok(
+      c,
+      await d.sql.begin((tx) => social.answerInvitation(tx, c.get('profile'), invitationId, accept, d.now())),
+    );
+  });
+  r.post('/friends/:userId/invite', async (c) => {
+    const config = await socialConfig(c);
+    const friendId = idParam(c, 'userId');
+    const { roomCode } = await body(c, RoomInviteReqZ);
+    const d = c.get('deps');
+    return ok(
+      c,
+      await d.sql.begin((tx) => social.inviteToRoom(tx, config, c.get('profile'), friendId, roomCode, d.now())),
+      201,
+    );
+  });
+  r.delete('/friends/:userId', async (c) => {
+    await socialConfig(c);
+    const friendId = idParam(c, 'userId');
+    const d = c.get('deps');
+    return ok(c, await d.sql.begin((tx) => social.removeFriend(tx, c.get('profile'), friendId)));
+  });
+  r.get('/blocks', async (c) => {
+    const config = await socialConfig(c);
+    return ok(c, await social.listBlocks(c.get('deps').sql, config, c.get('profile')));
+  });
+
+  // ---------------------------------------------------------------- 好友集結大作戰 referral (SOC-06..09, services/referral.ts)
+  r.get('/referral', async (c) => {
+    const config = await socialConfig(c, 'referrals');
+    const d = c.get('deps');
+    return ok(c, await referral.referralStatus(d.sql, config, c.get('profile'), d.now()));
+  });
+  // the preview names the inviter before anything is bound; binding needs confirm: true and never makes friends
+  r.post('/referral/preview', async (c) => {
+    const config = await socialConfig(c, 'referrals');
+    const { code } = await body(c, FriendLookupReqZ);
+    const d = c.get('deps');
+    return ok(c, await referral.previewInviter(d.sql, config, c.get('profile'), code, d.now()));
+  });
+  r.post('/referral/bind', async (c) => {
+    const config = await socialConfig(c, 'referrals');
+    const req = await body(c, ReferralBindReqZ);
+    return idem(c, 'referral.bind', req, async (tx) => ({
+      body: await referral.bindInviter(tx, config, c.get('profile'), req.code, c.get('deps').now()),
+    }));
   });
 
   // ---- 2026Q4 live ops: rewarded ads, QuizMan 俱樂部月卡, 每週補給, 每日場次獎勵 (docs/ECONOMY_REWORK_2026Q4.md)

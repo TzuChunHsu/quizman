@@ -38,3 +38,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0030](0030-self-hosted-iap-apple-verification.md) | Self-hosted IAP, step 1: Apple verification in the API Worker    | accepted (Owner 2026-12-17, PR #58)            |
 | [0031](0031-provider-neutral-iap-transactions.md)  | Self-hosted IAP, step 2: provider-neutral purchase transactions  | accepted (Owner 2026-12-17, PR #60)            |
 | [0032](0032-native-iap-operations.md)              | Self-hosted IAP, step 3: testers, notifications, reconciliation  | accepted (Owner 2026-12-18)                    |
+| [0033](0033-friends-and-referrals.md)              | Friends, permanent friend codes and the referral campaign        | accepted (Owner 2026-12-18)                    |

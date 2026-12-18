@@ -320,3 +320,20 @@ Replace RevenueCat step by step, behind flags that default to off. Plan and deci
 | IAP-07 | Directus IAP views and controls                                                    | Done (ADR 0032): three read-only Owner collections; changes go through admin actions                                    |
 | IAP-08 | Sandbox and TestFlight acceptance, deployed checks                                 | Owner/External                                                                                                          |
 | IAP-09 | Remove RevenueCat                                                                  | Not started · after IAP-08                                                                                              |
+
+## SOC — Friends and 好友集結大作戰 (Owner request 2026-12-18)
+
+Behind `flags.friends` and `flags.referrals` (default off) and migration 0059 (local and CI only until the Owner
+authorizes the hosted migration). Design: [docs/SOCIAL_SYSTEM.md](SOCIAL_SYSTEM.md), [ADR 0033](adr/0033-friends-and-referrals.md).
+
+| ID     | Task                                                                         | Status                                         |
+| ------ | ---------------------------------------------------------------------------- | ---------------------------------------------- |
+| SOC-01 | Permanent friend codes (Web Crypto, immutable, backfill job)                 | Done                                           |
+| SOC-02 | Friend requests, acceptance, removal, limits, rate limits, blocking          | Done                                           |
+| SOC-03 | App: 我的好友碼 card, 好友 screen (friends, requests, add, blocked), privacy | Done                                           |
+| SOC-04 | Presence and room invitations between friends                                | Done                                           |
+| SOC-05 | Account deletion and pruning                                                 | Done                                           |
+| SOC-06 | Referral binding: preview, confirm, 7-day window, cycle checks               | Done                                           |
+| SOC-07 | `/f/CODE` links, AASA and App Links, welcome field 推薦邀請碼（選填）        | Done. Device test of Universal Links: Owner    |
+| SOC-08 | Campaign, qualification, mail rewards, milestones, velocity review           | Done. First real campaign needs Owner approval |
+| SOC-09 | CMS: campaign drafts, reports, review queue, admin actions                   | Done                                           |

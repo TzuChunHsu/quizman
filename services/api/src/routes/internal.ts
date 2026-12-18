@@ -19,6 +19,7 @@ import {
   MailDraftZ,
   RedeemCodeBatchReqZ,
   RedeemDraftZ,
+  ReferralDraftZ,
   resolveConfig,
   SettlementReqZ,
   uuid,
@@ -61,6 +62,7 @@ import {
 } from '../services/analytics';
 import { campaignStats, upsertDraft } from '../services/mail';
 import * as redemption from '../services/redemption';
+import * as referral from '../services/referral';
 import { publicTopics } from '../services/topics';
 import { storeMedia } from '../services/media';
 import { releaseConfig } from '../services/content';
@@ -84,6 +86,7 @@ const CMS_PREFIXES = [
   '/internal/ops',
   '/internal/mail',
   '/internal/redeem',
+  '/internal/referral',
   '/internal/media',
   '/internal/analytics',
   '/internal/question-drafts',
@@ -575,6 +578,22 @@ export function internalRoutes() {
   r.get('/redeem/campaigns/:campaignId', async (c) => {
     const d = c.get('deps');
     return ok(c, await redemption.campaignStats(d.sql, redeemId(c), d.now()));
+  });
+
+  // ------------------------------------------------------------ referral campaign 好友集結大作戰 (drafts, numbers, review)
+  r.post('/referral/drafts', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await referral.upsertDraft(d.sql, await body(c, ReferralDraftZ)));
+  });
+  r.get('/referral/campaigns/:campaignId', async (c) => {
+    const d = c.get('deps');
+    const id = uuid.safeParse(c.req.param('campaignId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid campaign id');
+    return ok(c, await referral.campaignStats(d.sql, id.data, d.now()));
+  });
+  r.get('/referral/reviews', async (c) => {
+    const d = c.get('deps');
+    return ok(c, await referral.openReviews(d.sql));
   });
 
   // ------------------------------------------------------------ ops projection (CMS reads, minimal PII)

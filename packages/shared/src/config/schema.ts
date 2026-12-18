@@ -635,6 +635,16 @@ export const FlagsSchema = z.strictObject({
    * its custom domain and migration 0056 first; payloads omit art while it is off.
    */
   cosmeticAssets: z.boolean(),
+  /**
+   * Friends: permanent friend codes, requests, presence and room invitations (ADR 0033, docs/SOCIAL_SYSTEM.md; default
+   * off). Needs migration 0059; without it every social route answers FEATURE_UNAVAILABLE.
+   */
+  friends: z.boolean(),
+  /**
+   * 好友集結大作戰 referral binding and rewards (ADR 0033; default off). Rewards are only paid while an approved
+   * referral campaign is ACTIVE, through the published reward mail it names.
+   */
+  referrals: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -785,6 +795,46 @@ export const CosmeticsSchema = z.strictObject({
     }),
 });
 
+/**
+ * Friends, presence, room invitations and the referral binding window (ADR 0033). Limits only: reward amounts are
+ * never configuration, they are the published reward mail a referral campaign names (docs/SOCIAL_SYSTEM.md).
+ */
+export const SocialSchema = z
+  .strictObject({
+    /** friends per player; a request that would pass it is refused for both sides */
+    maxFriends: int(10, 1000),
+    /** open requests one player may have sent and not yet had answered */
+    maxPendingOutgoing: int(5, 200),
+    /** an unanswered request expires after this many days */
+    requestExpiryDays: int(1, 90),
+    /** friend requests one player may send per day (rate limit) */
+    requestsPerDay: int(5, 200),
+    /** friend code lookups per player per hour (stops code enumeration) */
+    lookupsPerHour: int(5, 200),
+    /** presence older than this reads as offline */
+    presenceTtlS: int(60, 900),
+    /** the server writes a player's presence at most once per this interval, whatever the app sends */
+    presenceWriteIntervalS: int(30, 600),
+    /** a friend room invitation expires after this */
+    inviteTtlS: int(60, 1800),
+    /** room invitations one player may send per hour */
+    invitesPerHour: int(5, 200),
+    /** rows per page in friend lists */
+    pageSize: int(10, 100),
+    /** days after account creation in which a player may still enter an invite code (server time) */
+    referralLateEntryDays: int(0, 30),
+    /** invite code previews and bind attempts per player per day */
+    referralBindAttemptsPerDay: int(1, 50),
+  })
+  .superRefine((v, ctx) => {
+    if (v.presenceWriteIntervalS >= v.presenceTtlS)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'presence must be written more often than it expires',
+        path: ['presenceWriteIntervalS'],
+      });
+  });
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -814,6 +864,7 @@ export const GameConfigSchema = z.strictObject({
   survival: SurvivalSchema,
   experience: ExperienceSchema,
   cosmetics: CosmeticsSchema,
+  social: SocialSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -1037,6 +1088,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     rankedProgress: true,
     shareCard: true,
     cosmeticAssets: false,
+    friends: false,
+    referrals: false,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
@@ -1103,6 +1156,20 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
   },
   cosmetics: { cdnBaseUrl: COSMETIC_DEFAULT_CDN, prefetchNextPage: true, budgets: defaultCosmeticBudgets() },
+  social: {
+    maxFriends: 200,
+    maxPendingOutgoing: 50,
+    requestExpiryDays: 30,
+    requestsPerDay: 30,
+    lookupsPerHour: 30,
+    presenceTtlS: 180,
+    presenceWriteIntervalS: 120,
+    inviteTtlS: 600,
+    invitesPerHour: 30,
+    pageSize: 50,
+    referralLateEntryDays: 7,
+    referralBindAttemptsPerDay: 10,
+  },
 };
 
 /** Retired keys (plan §19.7) — refuse instead of silently ignoring. */

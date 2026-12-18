@@ -378,6 +378,13 @@
       "hidden": false,
       "zh": "啟動權限檢查",
       "en": "Access reports"
+    },
+    "ka_referral_campaigns": {
+      "group": "folder_messages",
+      "sort": 3,
+      "hidden": false,
+      "zh": "好友集結大作戰",
+      "en": "Referral campaigns"
     }
   }
 }
