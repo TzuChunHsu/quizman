@@ -414,6 +414,13 @@
       "hidden": false,
       "zh": "每日／每週任務",
       "en": "Missions"
+    },
+    "ka_survival_drafts": {
+      "group": "folder_questions",
+      "sort": 95,
+      "hidden": true,
+      "zh": "逛三園分類草稿",
+      "en": "Survival drafts"
     }
   }
 }

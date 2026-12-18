@@ -227,6 +227,7 @@ export const APPEND_ONLY = [
   'ops_admin_decisions',
   'ana_reports',
   'ka_question_imports',
+  'ka_survival_drafts',
 ];
 // Question rows and where each one finds its question's status.
 export const QUESTION_PATHS = {
