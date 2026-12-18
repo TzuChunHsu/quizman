@@ -221,7 +221,7 @@
       "singleton": false,
       "icon": "quiz",
       "group": null,
-      "display_template": "{{category}}・v{{version}}・{{status}}"
+      "display_template": "{{prompt_preview}}"
     },
     "schema": {
       "name": "ka_questions"
@@ -237,6 +237,20 @@
         "schema": {
           "is_primary_key": true,
           "has_auto_increment": false
+        }
+      },
+      {
+        "field": "prompt_preview",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "full",
+          "note": "題幹預覽（系統依題幹自動產生，列表顯示與搜尋用；要改請改下方題幹）"
+        },
+        "schema": {
+          "max_length": 255
         }
       },
       {
@@ -545,9 +559,9 @@
         "meta": {
           "special": ["o2m"],
           "interface": "list-o2m",
-          "note": "題幹版本（文字／圖片／圖文）",
+          "note": "題幹：文字題填文字；看圖題選題目媒體",
           "options": {
-            "template": "{{type}} {{text}}"
+            "template": "{{type}}｜{{text}}"
           }
         },
         "schema": null
@@ -558,14 +572,19 @@
         "meta": {
           "special": ["o2m"],
           "interface": "list-o2m",
-          "note": "作答變體（選擇／填空、難度）",
+          "note": "作答變體與答案：點一列可改選擇題的 4 個選項與正解，或填空題的標準答案、同義答案",
           "options": {
-            "template": "{{answer_mode}} {{difficulty}} {{canonical}}"
+            "template": "{{answer_mode}}｜{{difficulty}}｜{{answer_preview}}"
           }
         },
         "schema": null
       }
-    ]
+    ],
+    "setup": {
+      "replaces": {
+        "display_template": ["{{category}}・v{{version}}・{{status}}"]
+      }
+    }
   },
   {
     "collection": "ka_prompts",
@@ -599,12 +618,18 @@
           "required": true,
           "interface": "select-dropdown-m2o",
           "special": ["m2o"],
-          "note": "所屬題目"
+          "note": "所屬題目",
+          "options": {
+            "template": "{{prompt_preview}}"
+          }
         },
-        "schema": {},
+        "schema": {
+          "foreign_key_table": "ka_questions",
+          "foreign_key_column": "id"
+        },
         "relation": {
-          "related": "ka_questions",
-          "one_field": "prompts"
+          "one_field": "prompts",
+          "on_delete": "CASCADE"
         }
       },
       {
@@ -636,7 +661,9 @@
         "field": "text",
         "type": "text",
         "meta": {
-          "required": false
+          "required": false,
+          "interface": "input-multiline",
+          "note": "題幹文字"
         },
         "schema": {}
       },
@@ -644,9 +671,21 @@
         "field": "media",
         "type": "uuid",
         "meta": {
-          "required": false
+          "required": false,
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          },
+          "note": "看圖題的圖片（選一筆題目媒體）"
         },
-        "schema": {}
+        "schema": {
+          "foreign_key_table": "ka_media",
+          "foreign_key_column": "id"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
       },
       {
         "field": "instruction_key",
@@ -664,7 +703,7 @@
           "interface": "list-o2m",
           "note": "用這個題幹的作答變體",
           "options": {
-            "template": "{{answer_mode}} {{difficulty}} {{canonical}}"
+            "template": "{{answer_mode}}｜{{difficulty}}｜{{answer_preview}}"
           }
         },
         "schema": null
@@ -678,7 +717,7 @@
       "singleton": false,
       "icon": "article",
       "group": null,
-      "display_template": "{{answer_mode}}・{{difficulty}}・{{canonical}}"
+      "display_template": "{{answer_mode}}・{{difficulty}}・{{answer_preview}}"
     },
     "schema": {
       "name": "ka_variants"
@@ -703,27 +742,39 @@
           "required": true,
           "interface": "select-dropdown-m2o",
           "special": ["m2o"],
-          "note": "所屬題目"
+          "note": "所屬題目",
+          "options": {
+            "template": "{{prompt_preview}}"
+          }
         },
-        "schema": {},
+        "schema": {
+          "foreign_key_table": "ka_questions",
+          "foreign_key_column": "id"
+        },
         "relation": {
-          "related": "ka_questions",
-          "one_field": "variants"
+          "one_field": "variants",
+          "on_delete": "CASCADE"
         }
       },
       {
         "field": "prompt",
         "type": "uuid",
         "meta": {
-          "required": true,
+          "required": false,
           "interface": "select-dropdown-m2o",
           "special": ["m2o"],
-          "note": "使用的題幹"
+          "note": "使用的題幹；留空會自動接到這一題的第一個題幹",
+          "options": {
+            "template": "{{text}}"
+          }
         },
-        "schema": {},
+        "schema": {
+          "foreign_key_table": "ka_prompts",
+          "foreign_key_column": "id"
+        },
         "relation": {
-          "related": "ka_prompts",
-          "one_field": "variants"
+          "one_field": "variants",
+          "on_delete": "CASCADE"
         }
       },
       {
@@ -780,6 +831,20 @@
         },
         "schema": {
           "default_value": false
+        }
+      },
+      {
+        "field": "answer_preview",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "full",
+          "note": "答案預覽（系統自動產生）：選擇題顯示正解，填空題顯示標準答案"
+        },
+        "schema": {
+          "max_length": 255
         }
       },
       {
@@ -841,14 +906,19 @@
         "meta": {
           "special": ["o2m"],
           "interface": "list-o2m",
-          "note": "選擇題選項（恰 4 個、恰 1 個正確）",
+          "note": "選擇題選項：剛好 4 個（代號 a、b、c、d），剛好 1 個勾選「正確」；填空題不用選項",
           "options": {
-            "template": "{{option_key}}. {{text}}"
+            "template": "{{option_key}}. {{text}}｜正確：{{correct}}"
           }
         },
         "schema": null
       }
-    ]
+    ],
+    "setup": {
+      "replaces": {
+        "display_template": ["{{answer_mode}}・{{difficulty}}・{{canonical}}"]
+      }
+    }
   },
   {
     "collection": "ka_options",
@@ -882,12 +952,18 @@
           "required": true,
           "interface": "select-dropdown-m2o",
           "special": ["m2o"],
-          "note": "所屬作答變體"
+          "note": "所屬作答變體",
+          "options": {
+            "template": "{{answer_mode}} {{answer_preview}}"
+          }
         },
-        "schema": {},
+        "schema": {
+          "foreign_key_table": "ka_variants",
+          "foreign_key_column": "id"
+        },
         "relation": {
-          "related": "ka_variants",
-          "one_field": "options"
+          "one_field": "options",
+          "on_delete": "CASCADE"
         }
       },
       {
@@ -910,7 +986,8 @@
         "field": "correct",
         "type": "boolean",
         "meta": {
-          "required": true
+          "required": true,
+          "note": "這個選項是正解"
         },
         "schema": {
           "default_value": false
@@ -1013,6 +1090,131 @@
           "special": ["date-created"],
           "readonly": true,
           "note": "匯入時間"
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_question_revisions",
+    "meta": {
+      "note": "題目改版：已核准或已下架的題目要修改時，在這裡建立一筆；題目會回到草稿、版本加 1，重新審核後再發布",
+      "singleton": false,
+      "icon": "edit_note",
+      "display_template": "{{question.prompt_preview}}｜v{{from_version}}→v{{to_version}}"
+    },
+    "schema": {
+      "name": "ka_question_revisions"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "question",
+        "type": "uuid",
+        "meta": {
+          "required": true,
+          "special": ["m2o"],
+          "interface": "select-dropdown-m2o",
+          "options": {
+            "template": "v{{version}} {{status}}｜{{prompt_preview}}",
+            "filter": {
+              "status": {
+                "_in": ["approved", "retired"]
+              }
+            }
+          },
+          "note": "要修改的題目（只列出已核准或已下架的題目）"
+        },
+        "schema": {
+          "foreign_key_table": "ka_questions",
+          "foreign_key_column": "id"
+        },
+        "relation": {
+          "on_delete": "CASCADE"
+        }
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "interface": "input-multiline",
+          "note": "為什麼要改（選填，例如：選項有錯字、資料過時）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "done：題目已回到草稿"
+        },
+        "schema": {}
+      },
+      {
+        "field": "report",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "note": "結果與下一步"
+        },
+        "schema": {}
+      },
+      {
+        "field": "from_version",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "原本的版本"
+        },
+        "schema": {}
+      },
+      {
+        "field": "to_version",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "改版後的版本"
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "申請者"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true,
+          "note": "申請時間"
         },
         "schema": {}
       }

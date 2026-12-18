@@ -33,7 +33,7 @@ export function planSetup({ collections, dashboards, seeds }, current) {
       ops.push({
         op: 'createCollection',
         collection: c.collection,
-        body: { ...c, fields: (c.fields ?? []).map(fieldBody) },
+        body: collectionBody(c),
       });
       continue;
     }
@@ -51,7 +51,7 @@ export function planSetup({ collections, dashboards, seeds }, current) {
       const patch = Object.fromEntries(
         keys.filter((k) => k in f.meta && !sameMeta(meta[k], f.meta[k])).map((k) => [k, f.meta[k]]),
       );
-      const options = missingChoices(meta.options, f.meta.options);
+      const options = alignedOptions(meta.options, f.meta.options);
       if (options) patch.options = options;
       if (Object.keys(patch).length)
         ops.push({ op: 'patchFieldMeta', collection: c.collection, field: f.field, meta: patch });
@@ -60,21 +60,27 @@ export function planSetup({ collections, dashboards, seeds }, current) {
   for (const c of collections) {
     if (!have.has(c.collection) || !c.meta) continue;
     const now = current.collectionMeta?.[c.collection] ?? {};
-    // set only while the CMS has none, so a template the Owner wrote in the CMS is kept
+    // set only while the CMS has none, or still holds a template an earlier version of these files set
+    // (`setup.replaces.<key>`), so a template the Owner wrote in the CMS is kept
     const patch = Object.fromEntries(
-      COLLECTION_META_KEYS.filter((k) => c.meta[k] && (now[k] ?? null) === null).map((k) => [k, c.meta[k]]),
+      COLLECTION_META_KEYS.filter(
+        (k) =>
+          c.meta[k] &&
+          now[k] !== c.meta[k] &&
+          ((now[k] ?? null) === null || (c.setup?.replaces?.[k] ?? []).includes(now[k])),
+      ).map((k) => [k, c.meta[k]]),
     );
     if (Object.keys(patch).length) ops.push({ op: 'patchCollectionMeta', collection: c.collection, meta: patch });
   }
   for (const c of collections)
     for (const f of c.fields ?? []) {
-      // `relation.related` declares an editor-only relation (no database foreign key) on a column that already
-      // exists; `schema.foreign_key_table` declares one with a foreign key
-      const target = f.schema?.foreign_key_table ?? f.relation?.related;
+      // `schema.foreign_key_table` declares the relation. Directus (12.7) always adds a database foreign key with it,
+      // even for a relation sent with `schema: null`, so every relation declares its on_delete; an existing relation
+      // with another rule (such as the NO ACTION the 2026-12-18 question relations got) is moved to it.
+      const target = f.schema?.foreign_key_table;
       if (!target) continue;
-      const metaOnly = !f.schema?.foreign_key_table;
       const oneField = f.relation?.one_field ?? null;
-      const onDelete = metaOnly ? null : (f.relation?.on_delete ?? null);
+      const onDelete = f.relation?.on_delete ?? null;
       const r = current.relations.find((x) => x.collection === c.collection && x.field === f.field);
       if (!r) {
         ops.push({
@@ -84,7 +90,7 @@ export function planSetup({ collections, dashboards, seeds }, current) {
             field: f.field,
             related_collection: target,
             ...(oneField ? { meta: { one_field: oneField } } : {}),
-            ...(metaOnly ? { schema: null } : onDelete ? { schema: { on_delete: onDelete } } : {}),
+            ...(onDelete ? { schema: { on_delete: onDelete } } : {}),
           },
         });
         continue;
@@ -123,6 +129,18 @@ export function planSetup({ collections, dashboards, seeds }, current) {
   if (!current.userFields.includes(STAFF_FIELD.field))
     ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
   return ops;
+}
+
+// `setup` on a collection is setup-only (templates it may replace); Directus does not take it on the collection
+export const collectionBody = ({ setup: _setup, ...c }) => ({ ...c, fields: (c.fields ?? []).map(fieldBody) });
+
+// List and picker templates inside `options` follow the schema files; choices are only ever added to.
+const OPTION_KEYS = ['template'];
+export function alignedOptions(current, wanted) {
+  const added = missingChoices(current, wanted);
+  const keys = OPTION_KEYS.filter((k) => wanted && k in wanted && (current?.[k] ?? null) !== wanted[k]);
+  if (!added && !keys.length) return null;
+  return { ...(added ?? current ?? {}), ...Object.fromEntries(keys.map((k) => [k, wanted[k]])) };
 }
 
 /**

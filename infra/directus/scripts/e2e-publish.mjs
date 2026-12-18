@@ -140,7 +140,8 @@ await admin('POST', '/items/ka_questions', {
   verified_at: new Date().toISOString(),
   reviewer: 'e2e',
   topics: [T],
-  status: 'approved',
+  // drafted first: the CMS refuses a new question saved straight as approved, and checks the structure on approval
+  status: 'draft',
 });
 await admin('POST', '/items/ka_prompts', { id: P, question: Q, type: 'TEXT', text: 'E2E：台灣最高峰？' });
 await admin('POST', '/items/ka_variants', {
@@ -158,6 +159,7 @@ for (const [k, text, correct] of [
   ['d', '阿里山', false],
 ])
   await admin('POST', '/items/ka_options', { id: randomUUID(), variant: V, option_key: k, text, correct });
+await admin('PATCH', `/items/ka_questions/${Q}`, { status: 'approved' });
 
 const [latestCms] = await admin('GET', '/items/ka_releases?fields=seq&sort=-seq&limit=1');
 const catalog = await signedApi('GET', '/internal/releases');

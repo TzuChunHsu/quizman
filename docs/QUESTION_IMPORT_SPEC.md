@@ -158,3 +158,34 @@ was found, so the reviewer can check it.
 Tests: `access.test.js` (the identity is API-only and has exactly six create/read permissions) and `guard.test.js`
 (HUMAN origin, a non-draft status, `reviewer`, `verified_at`, ranked eligibility and image prompts are refused; no
 update, delete or read of questions, options or config).
+
+## Editing a question in the CMS (2026-12-18)
+
+Open the question in 題庫 → 題目. One page shows the prompt (題幹), each answer variant with its answer preview, and,
+inside a variant, the four choice options with the correct one marked (or the text answer and aliases). The list shows
+`prompt_preview`, so a prompt can be found with the list search. `prompt_preview` and `answer_preview` are written by
+the hook after every save (and once on start for older rows); they are read-only.
+
+- **draft / in_review:** edit on the page and save. A new answer variant without a prompt is attached to the
+  question's first prompt.
+- **Send to review or approve:** saved as its own step. The hook refuses it while the question has no prompt, no
+  variant, a choice variant without exactly four options `a`–`d` with exactly one correct, blank or repeated options,
+  or a text variant without a canonical answer. A save that changes prompts or variants and the status together is
+  refused (save the content first). A new question cannot be created straight as in_review or approved.
+- **approved / retired:** the prompt, variants, options and the content fields (`fact_family_id`, `category`,
+  `locale`, `region`, `explanation`, `source_text`, `source_url`, `license`, `version`) are locked for every
+  signed-in account, administrators included. Review fields, validity dates, topics and status stay editable. To
+  change the content, create a row in 題庫 → 題目改版 (`ka_question_revisions`, Owner access 0018): the question goes
+  back to draft with the next version and an empty `verified_at` / `reviewer`, is edited, reviewed and approved
+  again, and reaches players with the next published release. The active release keeps serving the old version
+  until then (the version id is derived from the content, ADR 0017).
+- **Delete a draft:** its prompts, variants and options are deleted with it (foreign keys `ON DELETE CASCADE`).
+
+Table setup adds the foreign keys `ka_prompts.question`, `ka_variants.question`, `ka_variants.prompt`,
+`ka_options.variant` (CASCADE) and `ka_prompts.media` (SET NULL). Directus 12.7 always adds a database foreign key
+with a relation, so before it adds them the hook deletes child rows whose question, prompt or variant no longer exists
+and clears prompt media links to a missing `ka_media` row (logged as a warning with the counts). The relations
+1c9d1d8 created with NO ACTION are moved to CASCADE.
+
+Tests: `question-editor.test.js`, `setup.test.js`, and `infra/directus/scripts/e2e-question-editor.mjs` on a real
+Directus 12.7 (CI).

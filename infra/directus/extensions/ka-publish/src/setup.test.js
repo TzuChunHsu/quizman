@@ -13,12 +13,12 @@ function fullyApplied() {
   const relations = [];
   for (const c of collections)
     for (const f of c.fields ?? [])
-      if (f.schema?.foreign_key_table || f.relation?.related)
+      if (f.schema?.foreign_key_table)
         relations.push({
           collection: c.collection,
           field: f.field,
           meta: f.relation?.one_field ? { one_field: f.relation.one_field } : {},
-          schema: f.relation?.on_delete ? { on_delete: f.relation.on_delete } : f.schema?.foreign_key_table ? {} : null,
+          schema: f.relation?.on_delete ? { on_delete: f.relation.on_delete } : {},
         });
   return {
     collections: collections.map((c) => c.collection),
@@ -265,38 +265,72 @@ test('repairs hosted Live Ops and shop-manifest drift without touching existing 
   assert.equal(ops[1].body.collection, 'ana_liveops');
 });
 
-test('CMS V2: question relations are editor-only (no foreign key), with reverse lists and row templates', () => {
+test('question relations: foreign keys that cascade, reverse lists, previews in the row templates', () => {
   const cur = fullyApplied();
   cur.relations = cur.relations.filter((r) => !['ka_prompts', 'ka_variants', 'ka_options'].includes(r.collection));
-  for (const c of ['ka_prompts', 'ka_variants', 'ka_options']) cur.collectionMeta[c] = { display_template: null };
-  cur.collectionMeta.ka_questions = { display_template: '{{id}}' }; // the Owner's own template is kept
+  for (const c of ['ka_prompts', 'ka_options']) cur.collectionMeta[c] = { display_template: null };
   const ops = planSetup({ collections, dashboards }, cur);
   const rel = ops.filter((o) => o.op === 'createRelation').map((o) => o.body);
   assert.deepEqual(
     rel.map((r) => [r.collection, r.field, r.related_collection, r.meta?.one_field, r.schema]),
     [
-      ['ka_prompts', 'question', 'ka_questions', 'prompts', null],
-      ['ka_variants', 'question', 'ka_questions', 'variants', null],
-      ['ka_variants', 'prompt', 'ka_prompts', 'variants', null],
-      ['ka_options', 'variant', 'ka_variants', 'options', null],
+      ['ka_prompts', 'question', 'ka_questions', 'prompts', { on_delete: 'CASCADE' }],
+      ['ka_prompts', 'media', 'ka_media', undefined, { on_delete: 'SET NULL' }],
+      ['ka_variants', 'question', 'ka_questions', 'variants', { on_delete: 'CASCADE' }],
+      ['ka_variants', 'prompt', 'ka_prompts', 'variants', { on_delete: 'CASCADE' }],
+      ['ka_options', 'variant', 'ka_variants', 'options', { on_delete: 'CASCADE' }],
     ],
   );
   assert.deepEqual(
     ops.filter((o) => o.op === 'patchCollectionMeta').map((o) => o.collection),
-    ['ka_prompts', 'ka_variants', 'ka_options'],
+    ['ka_prompts', 'ka_options'],
   );
-  // the existing uuid column becomes a picker; nothing is created or dropped for it
-  const cur2 = fullyApplied();
-  cur2.fields.ka_options = cur2.fields.ka_options.map((f) =>
-    f.field === 'variant' ? { ...f, meta: { required: true } } : f,
+});
+
+test('relations made with NO ACTION (2026-12-18) move to CASCADE; old templates are replaced, the Owner’s own kept', () => {
+  const cur = fullyApplied();
+  cur.relations = cur.relations.map((r) =>
+    ['ka_prompts', 'ka_variants', 'ka_options'].includes(r.collection) && r.schema?.on_delete === 'CASCADE'
+      ? { ...r, schema: { on_delete: 'NO ACTION' } }
+      : r,
   );
-  const fix = planSetup({ collections, dashboards }, cur2);
-  assert.deepEqual(fix, [
+  cur.collectionMeta.ka_questions = { display_template: '{{category}}・v{{version}}・{{status}}' };
+  cur.collectionMeta.ka_variants = { display_template: '{{id}}' }; // the Owner's own
+  const ops = planSetup({ collections, dashboards }, cur);
+  assert.deepEqual(
+    ops.filter((o) => o.op === 'patchRelation').map((o) => [o.collection, o.field, o.patch]),
+    [
+      ['ka_prompts', 'question', { schema: { on_delete: 'CASCADE' } }],
+      ['ka_variants', 'question', { schema: { on_delete: 'CASCADE' } }],
+      ['ka_variants', 'prompt', { schema: { on_delete: 'CASCADE' } }],
+      ['ka_options', 'variant', { schema: { on_delete: 'CASCADE' } }],
+    ],
+  );
+  assert.deepEqual(
+    ops.filter((o) => o.op === 'patchCollectionMeta').map((o) => [o.collection, o.meta]),
+    [['ka_questions', { display_template: '{{prompt_preview}}' }]],
+  );
+});
+
+test('a list template in options follows the file; choices stay additive; setup-only keys never reach Directus', () => {
+  const cur = fullyApplied();
+  cur.fields.ka_variants = cur.fields.ka_variants.map((f) =>
+    f.field === 'options'
+      ? { ...f, meta: { ...f.meta, options: { template: '{{option_key}}. {{text}}', extra: 1 } } }
+      : f,
+  );
+  const ops = planSetup({ collections, dashboards }, cur);
+  assert.deepEqual(ops, [
     {
       op: 'patchFieldMeta',
-      collection: 'ka_options',
-      field: 'variant',
-      meta: { interface: 'select-dropdown-m2o', special: ['m2o'], note: '所屬作答變體' },
+      collection: 'ka_variants',
+      field: 'options',
+      meta: { options: { template: '{{option_key}}. {{text}}｜正確：{{correct}}', extra: 1 } },
     },
   ]);
+  const fresh = planSetup({ collections, dashboards }, { ...fullyApplied(), collections: [] });
+  for (const o of fresh.filter((x) => x.op === 'createCollection')) {
+    assert.equal('setup' in o.body, false);
+    for (const f of o.body.fields) assert.equal('relation' in f, false);
+  }
 });

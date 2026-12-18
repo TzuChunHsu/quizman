@@ -114,30 +114,37 @@
       "zh": "題目匯入",
       "en": "Question imports"
     },
-    "ka_media": {
+    "ka_question_revisions": {
       "group": "folder_questions",
       "sort": 4,
+      "hidden": false,
+      "zh": "題目改版",
+      "en": "Question revisions"
+    },
+    "ka_media": {
+      "group": "folder_questions",
+      "sort": 5,
       "hidden": false,
       "zh": "題目媒體",
       "en": "Question media"
     },
     "ka_prompts": {
       "group": "folder_questions",
-      "sort": 5,
+      "sort": 6,
       "hidden": true,
       "zh": "題幹",
       "en": "Prompts"
     },
     "ka_variants": {
       "group": "folder_questions",
-      "sort": 6,
+      "sort": 7,
       "hidden": true,
       "zh": "作答變體",
       "en": "Answer variants"
     },
     "ka_options": {
       "group": "folder_questions",
-      "sort": 7,
+      "sort": 8,
       "hidden": true,
       "zh": "選擇題選項",
       "en": "Choice options"

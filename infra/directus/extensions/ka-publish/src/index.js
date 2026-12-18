@@ -83,6 +83,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
 import { describeNavigationOp, navigationRunner, planNavigation, readNavigationWithServices } from './navigation.js';
 import { mountGuard } from './guard.js';
+import { mountQuestionEditor } from './question-editor-hook.js';
 import {
   accessRunner,
   foldMigrations,
@@ -233,6 +234,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       status: 400,
       extensions: { reason: message },
     });
+
+  // ---------------------------------------------------------------- question editor (src/question-editor-hook.js)
+  // locks on approved content, submit check, prompt/answer previews, revisions, orphan clean-up before setup
+  const questionEditor = mountQuestionEditor({ filter, action, services, getSchema, logger, refuse });
   // a save by a CMS account that is not linked to a staff id is a permission problem, not a server error
   const forbid = (message) =>
     Object.assign(new Error(message), {
@@ -409,6 +414,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         }
         return out;
       });
+      // previews are written by the system after the commit (the importing role may not write those fields)
+      await questionEditor
+        .refresh(ids)
+        .catch((e) => logger.warn(`ka-publish question previews after import not filled: ${e?.message ?? e}`));
       await finish('imported', importReport(r.data, ids.length), ids);
     } catch (e) {
       await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
@@ -431,16 +440,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
     const dashboards = await load('dashboards.json');
     const seeds = await load('seed-items.json');
-    const current = await readCurrentWithServices(services, getSchema, collections, seeds);
+    let current = await readCurrentWithServices(services, getSchema, collections, seeds);
+    // the question foreign keys cannot be added while rows point at a question, prompt or variant that is gone
+    if (await questionEditor.cleanOrphans(current.relations))
+      current = await readCurrentWithServices(services, getSchema, collections, seeds);
     const ops = planSetup({ collections, dashboards, seeds }, current);
-    if (!ops.length) {
-      logger.info('ka-publish table setup: nothing to add');
-      return;
+    if (!ops.length) logger.info('ka-publish table setup: nothing to add');
+    else {
+      const n = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
+        logger.info(`ka-publish setup ${line}`),
+      );
+      logger.info(`ka-publish table setup: ${n} changes applied`);
     }
-    const n = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
-      logger.info(`ka-publish setup ${line}`),
-    );
-    logger.info(`ka-publish table setup: ${n} changes applied`);
+    // previews for questions made before prompt_preview / answer_preview existed (own failure, never blocks setup)
+    await questionEditor
+      .backfill()
+      .catch((e) => logger.warn(`ka-publish question previews not filled: ${e?.message ?? e}`));
   }
 
   async function setupNavigation() {
