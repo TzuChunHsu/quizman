@@ -216,6 +216,8 @@ export function soloPlan(action: AdminActionReq['action'], p: AdminActionReq['pa
       return confirm('以 cosmetic_unrevoke 恢復；封存的檔案會複製回 CDN，玩家擁有的道具不受影響');
     case 'cosmetic_unrevoke':
       return confirm('以 cosmetic_revoke 再次下架');
+    case 'iap_tester_add':
+      return confirm('以 iap_tester_remove 立即移除，不需核准；之後這個帳號的 Sandbox 購買會被保留待查');
     default:
       return { blocked: `${action} 不需要核准，不走單人確認` };
   }

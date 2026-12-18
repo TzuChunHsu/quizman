@@ -77,7 +77,9 @@ export function appleRuntime(
   const bundleId = env.APPLE_BUNDLE_ID?.trim();
   const appAppleId = env.APPLE_APP_APPLE_ID ? Number(env.APPLE_APP_APPLE_ID) : undefined;
   const make = (environment: AppleEnvironment) =>
-    lazyAppleVerifier(environment, () => createAppleVerifier({ bundleId: bundleId!, appAppleId, environment, onlineChecks }));
+    lazyAppleVerifier(environment, () =>
+      createAppleVerifier({ bundleId: bundleId!, appAppleId, environment, onlineChecks }),
+    );
   let verifier: AppleVerifier | null = null;
   let sandboxVerifier: AppleVerifier | null = null;
   if (bundleId) {

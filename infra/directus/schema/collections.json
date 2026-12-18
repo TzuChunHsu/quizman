@@ -3814,6 +3814,14 @@
               {
                 "text": "cosmetic_unrevoke（恢復已下架的外觀素材，Owner 專用）",
                 "value": "cosmetic_unrevoke"
+              },
+              {
+                "text": "iap_tester_add（加入 Sandbox 測試帳號，Owner 專用；目標填玩家 ID）",
+                "value": "iap_tester_add"
+              },
+              {
+                "text": "iap_tester_remove（移除 Sandbox 測試帳號，Owner 專用，立即生效）",
+                "value": "iap_tester_remove"
               }
             ]
           },

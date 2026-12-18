@@ -41,6 +41,8 @@ import {
 
 /** How long the app may take to start the store purchase for an intent. Settlement never checks it. */
 export const INTENT_TTL_MS = 24 * 60 * 60 * 1000;
+/** A held transaction is first reconciled with Apple this long after it was recorded (IAP-06). */
+export const RECONCILE_FIRST_DELAY_MS = 5 * 60 * 1000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -54,7 +56,10 @@ export interface AppleVerifiers {
 }
 
 /** Store environments accepted by an API that takes `storeEnvironment` events (Sandbox also under PRODUCTION). */
-export function acceptedEnvironments(storeEnvironment: StoreEnvironment, verifiers: AppleVerifiers): StoreEnvironment[] {
+export function acceptedEnvironments(
+  storeEnvironment: StoreEnvironment,
+  verifiers: AppleVerifiers,
+): StoreEnvironment[] {
   return storeEnvironment === 'PRODUCTION' && verifiers.sandbox ? ['PRODUCTION', 'SANDBOX'] : [storeEnvironment];
 }
 
@@ -139,7 +144,7 @@ export interface AppleTransactionResult {
   detail?: string;
 }
 
-function environmentOf(value: unknown): StoreEnvironment | null {
+export function environmentOf(value: unknown): StoreEnvironment | null {
   if (value === 'Sandbox') return 'SANDBOX';
   if (value === 'Production') return 'PRODUCTION';
   return null;
@@ -265,7 +270,12 @@ export async function settleAppleTransaction(
       if (!owner) held = 'no account binding';
     }
   }
-  if (owner && environment === 'SANDBOX' && input.storeEnvironment === 'PRODUCTION' && !(await isSandboxTester(tx, owner))) {
+  if (
+    owner &&
+    environment === 'SANDBOX' &&
+    input.storeEnvironment === 'PRODUCTION' &&
+    !(await isSandboxTester(tx, owner))
+  ) {
     held = 'Sandbox purchase from an account that is not a Sandbox tester';
     owner = prev?.user_id ?? null;
     if (owner) held = null; // bound earlier: the verdict below keeps that binding (it was a tester then)
@@ -319,11 +329,20 @@ export async function settleAppleTransaction(
   await tx`
     INSERT INTO economy.iap_transaction_events (platform, store_transaction_id, environment, source, status, detail, evidence_sha256)
     VALUES (${ref.platform}, ${txId}, ${environment}, ${input.source}, ${status}, ${note}, ${evidence})`;
-  if (status !== 'VERIFIED' && (await iapOperationsAvailable(tx)))
-    await tx`
-      UPDATE economy.iap_transactions SET next_reconcile_at = NULL
-      WHERE platform = ${ref.platform} AND store_transaction_id = ${txId} AND environment = ${environment}
-        AND next_reconcile_at IS NOT NULL`;
+  // IAP-06 bookkeeping: a held row is due for reconciliation shortly; a settled one is not. The reconciliation job sets
+  // its own backoff after each attempt, so its settlements leave the schedule alone.
+  if (await iapOperationsAvailable(tx)) {
+    if (status !== 'VERIFIED')
+      await tx`
+        UPDATE economy.iap_transactions SET next_reconcile_at = NULL
+        WHERE platform = ${ref.platform} AND store_transaction_id = ${txId} AND environment = ${environment}
+          AND next_reconcile_at IS NOT NULL`;
+    else if (input.source !== 'reconcile')
+      await tx`
+        UPDATE economy.iap_transactions SET next_reconcile_at = ${new Date(input.now + RECONCILE_FIRST_DELAY_MS)}
+        WHERE platform = ${ref.platform} AND store_transaction_id = ${txId} AND environment = ${environment}
+          AND next_reconcile_at IS NULL AND reconcile_attempts = 0`;
+  }
 
   if (input.callerUserId && owner && owner !== input.callerUserId)
     return { status: 'OTHER_ACCOUNT', transactionId: txId, productId };

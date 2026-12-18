@@ -142,7 +142,8 @@ export async function createAppStoreServerApi(
     if (res.status === 404) throw new AppStoreServerApiError('NOT_FOUND', 404, 'not found at Apple');
     if (res.status === 429 || res.status >= 500)
       throw new AppStoreServerApiError('RETRYABLE', res.status, `App Store Server API answered ${res.status}`);
-    if (!res.ok) throw new AppStoreServerApiError('REJECTED', res.status, `App Store Server API answered ${res.status}`);
+    if (!res.ok)
+      throw new AppStoreServerApiError('REJECTED', res.status, `App Store Server API answered ${res.status}`);
     try {
       return (await res.json()) as T;
     } catch {
