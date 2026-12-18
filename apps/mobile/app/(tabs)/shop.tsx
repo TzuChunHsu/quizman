@@ -36,6 +36,17 @@ import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src
 import { useLiveOps } from '../../src/lib/liveops';
 import { applyShopPurchase, catalogPath, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
+import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
+import { PlaySprite } from '../../src/components/play-feedback';
+import { packStickers, previewUri, spriteOf, WHERE_SHOWN } from '../../src/lib/cosmetic-scenes.logic';
+import {
+  acquisitionText,
+  catalogSections,
+  lowBalanceRoute,
+  priceState,
+  shortfall,
+} from '../../src/lib/shop-sections.logic';
+import { Image } from 'expo-image';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
@@ -271,7 +282,9 @@ export default function ShopScreen() {
                 style={styles.featured}
                 accessibilityRole="button"
                 accessibilityLabel={`${i.name}，${i.price ?? ''} ${i.currency ? names[i.currency] : ''}`}
-                onPress={() => (i.owned ? setPreview(i.itemId) : setChoice(i))}
+                onPress={() =>
+                  i.owned || rotation.data?.owned?.includes(i.itemId) ? setPreview(i.itemId) : setChoice(i)
+                }
               >
                 <View style={styles.preview}>
                   <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
@@ -287,19 +300,49 @@ export default function ShopScreen() {
                 <Text style={styles.itemName} numberOfLines={1}>
                   {i.name}
                 </Text>
-                {i.price && i.currency ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <ResourceIcon kind={i.currency} size={16} />
-                    <Text style={styles.priceText}>{i.price}</Text>
-                  </View>
-                ) : null}
+                <ShelfPrice state={priceState(i, rotation.data?.discounts?.[i.itemId], rotation.data?.owned)} />
               </Pressable>
             ))}
           </View>
         </View>
       ))}
 
-      <SectionTitle>造型</SectionTitle>
+      {catalogSections(items)
+        .filter((sec) => sec.key !== 'permanent')
+        .map((sec) => (
+          <View key={sec.key} style={{ gap: space.sm }}>
+            <SectionTitle>{sec.title}</SectionTitle>
+            <View style={styles.shelf}>
+              {sec.items.map((i) => (
+                <Pressable
+                  key={i.itemId}
+                  style={styles.featured}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${i.name}${i.owned ? '，已擁有' : ''}`}
+                  onPress={() => setPreview(i.itemId)}
+                >
+                  <View style={styles.preview}>
+                    <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
+                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} />}
+                  </View>
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {i.name}
+                  </Text>
+                  {i.owned ? (
+                    <Tag text="已擁有" tone="green" />
+                  ) : i.price && i.currency ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <ResourceIcon kind={i.currency} size={16} />
+                      <Text style={styles.priceText}>{i.price}</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+
+      <SectionTitle>全部造型</SectionTitle>
       {themes.data?.enabled && outfit.data?.home_theme && (
         <Button
           label="恢復預設首頁主題"
@@ -353,6 +396,7 @@ export default function ShopScreen() {
                   <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
                     <Tag text={t?.label ?? i.type} tone="navy" />
                     {r ? <Tag text={r.label} tone={r.tone} /> : null}
+                    {i.owned && !i.isDefault ? <Tag text="已擁有" tone="green" /> : null}
                   </View>
                   <View style={{ flex: 1 }} />
                   {isSelectedTheme(i) ? (
@@ -373,6 +417,8 @@ export default function ShopScreen() {
                       disabled={!open || busy === i.itemId}
                       onPress={() => setChoice(i)}
                     />
+                  ) : i.unlockOnly ? (
+                    <Text style={styles.notForSale}>{acquisitionText(i.acquisition) || '非賣品'}</Text>
                   ) : (
                     <Text style={styles.notForSale}>非賣品</Text>
                   )}
@@ -470,10 +516,56 @@ export default function ShopScreen() {
                   </View>
                   <Text style={styles.itemName}>{preview.name}</Text>
                 </View>
+              ) : preview.type === 'profile_background' || preview.type === 'battle_background' ? (
+                // combined try-on: the background behind the player's current avatar
+                <View style={styles.scenePreview}>
+                  <SceneBackdrop uri={previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn)} scrim={0.15} />
+                  <CosmeticAvatar size={88} outfit={outfit.data} fallback={<Icon name="idcard" size={40} color={palette.navy} />} />
+                  <Text style={styles.sceneName}>{me?.nickname ?? '玩家'}</Text>
+                </View>
+              ) : preview.type === 'answer_effect' || preview.type === 'victory_animation' ? (
+                (() => {
+                  const sp = spriteOf(
+                    preview.type,
+                    tapped ? { assetId: preview.assetId ?? '', name: preview.name, art: tapped } : undefined,
+                    previewArt.data?.cdn ?? cdn,
+                  );
+                  return sp ? (
+                    <PlaySprite key={sp.sheet} kind={preview.type === 'answer_effect' ? 'spark' : 'victory'} size={160} custom={sp} />
+                  ) : (
+                    <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
+                  );
+                })()
+              ) : preview.type === 'emote_pack' && Object.keys(packStickers(tapped ? { assetId: '', name: '', art: tapped } : undefined, previewArt.data?.cdn ?? cdn)).length ? (
+                <View style={styles.stickerGrid}>
+                  {Object.entries(
+                    packStickers({ assetId: '', name: '', art: tapped! }, previewArt.data?.cdn ?? cdn),
+                  ).map(([id, st]) => (
+                    <View key={id} style={styles.stickerCell} accessible accessibilityLabel={st.label}>
+                      <Image source={{ uri: st.uri, cacheKey: st.uri }} style={{ width: 64, height: 64 }} contentFit="contain" />
+                      <Text style={styles.stickerLabel}>{st.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : isArtType(preview.type) && previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ? (
+                <View style={preview.type === 'vs_banner' ? styles.bannerPreview : styles.squarePreview}>
+                  <CosmeticImage
+                    type={preview.type}
+                    assetId={preview.assetId}
+                    art={tapped ?? preview.art}
+                    cdn={previewArt.data?.cdn ?? cdn}
+                    use="detail"
+                  />
+                </View>
               ) : (
                 <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
               )}
             </View>
+            {WHERE_SHOWN[preview.type as keyof typeof WHERE_SHOWN] ? (
+              <Body muted small>{`裝上後出現在：${WHERE_SHOWN[preview.type as keyof typeof WHERE_SHOWN]}`}</Body>
+            ) : null}
+            {acquisitionText(preview.acquisition) ? <Body muted small>{acquisitionText(preview.acquisition)}</Body> : null}
+            {preview.owned && !preview.isDefault ? <Tag text="已擁有" tone="green" /> : null}
             {isSelectedTheme(preview) ? (
               <Tag text="使用中" tone="green" />
             ) : preview.owned ? (
@@ -513,7 +605,25 @@ export default function ShopScreen() {
               leftLabel="買完剩"
             />
             {confirm.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
-            <Button label="確認購買" busy={busy === 'confirm'} onPress={() => void purchase()} />
+            {shortfall(balance, confirm.price) > 0 && !confirm.unsure ? (
+              <Banner
+                kind="warn"
+                text={`${names[confirm.currency]}還差 ${shortfall(balance, confirm.price).toLocaleString('zh-TW')}。`}
+                action={{
+                  label: lowBalanceRoute(confirm.currency).label,
+                  onPress: () => {
+                    setConfirm(null);
+                    router.push(lowBalanceRoute(confirm.currency).route as never);
+                  },
+                }}
+              />
+            ) : null}
+            <Button
+              label="確認購買"
+              busy={busy === 'confirm'}
+              disabled={shortfall(balance, confirm.price) > 0 && !confirm.unsure}
+              onPress={() => void purchase()}
+            />
             <Button label="先不要" kind="quiet" onPress={() => setConfirm(null)} />
           </>
         )}
@@ -651,6 +761,23 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     itemName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    scenePreview: {
+      width: '100%',
+      height: 220,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.sm,
+      backgroundColor: palette.wainscot,
+    },
+    sceneName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    bannerPreview: { width: '100%', aspectRatio: 1200 / 480 },
+    squarePreview: { width: 160, height: 160 },
+    stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
+    stickerCell: { alignItems: 'center', gap: 2, width: 76 },
+    stickerLabel: { color: palette.inkSoft, fontSize: font.caption },
+    strike: { color: palette.inkSoft, fontSize: font.small, textDecorationLine: 'line-through' },
     notForSale: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center', paddingVertical: space.sm },
     price: {
       flexDirection: 'row',
@@ -681,3 +808,24 @@ const useStyles = makeThemedStyles((palette) =>
     },
   }),
 );
+
+/** The price corner of a rotation tile: 已擁有, a real discount with the old price struck through, or the price. */
+function ShelfPrice({ state }: { state: ReturnType<typeof priceState> }) {
+  const styles = useStyles();
+  if (state.kind === 'owned') return <Tag text="已擁有" tone="green" />;
+  if (state.kind !== 'price') return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+      <ResourceIcon kind={state.currency} size={16} />
+      <Text style={styles.priceText}>{state.price}</Text>
+      {state.originalPrice ? (
+        <>
+          <Text style={styles.strike} accessibilityLabel={`原價 ${state.originalPrice}`}>
+            {state.originalPrice}
+          </Text>
+          <Tag text={`今日 -${state.pct}%`} tone="red" />
+        </>
+      ) : null}
+    </View>
+  );
+}

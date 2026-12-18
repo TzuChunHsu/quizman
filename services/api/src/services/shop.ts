@@ -4,7 +4,7 @@
  * inventory in ONE transaction. Optional partial bundles reuse the same inventory and quote ledger.
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
-import { ApiError, type GameConfig } from '@ka/shared';
+import { ApiError, COSMETIC_SLOTS, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { debit } from './wallet';
 
@@ -319,7 +319,7 @@ export async function equippedArt(sql: Sql, releaseId: string, userId: string) {
     SELECT e.slot, e.item_id, i.asset_id, i.name
     FROM economy.equipment e
     JOIN content.release_shop_items i ON i.item_id = e.item_id AND i.item_type = e.slot AND i.release_id = ${releaseId}
-    WHERE e.user_id = ${userId} AND e.slot IN ('avatar', 'frame', 'nameplate', 'title', 'home_theme')`;
+    WHERE e.user_id = ${userId} AND e.slot = ANY(${[...COSMETIC_SLOTS]}::text[])`;
   return Object.fromEntries(
     entries.map((entry) => [entry.slot, { itemId: entry.item_id, assetId: entry.asset_id, name: entry.name }]),
   );

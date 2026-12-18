@@ -37,6 +37,7 @@ export function Screen({
   footer,
   padded = true,
   compactStage = false,
+  backdrop,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -44,11 +45,14 @@ export function Screen({
   footer?: ReactNode;
   padded?: boolean;
   compactStage?: boolean;
+  /** a decorative layer behind the content (an equipped background, operations-ready §5) */
+  backdrop?: ReactNode;
 }) {
   const styles = useStyles();
   const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
   return (
     <Floor>
+      {backdrop}
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
         {scroll ? (
           <ScrollView contentContainerStyle={pad} keyboardShouldPersistTaps="handled">

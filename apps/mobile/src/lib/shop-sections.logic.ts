@@ -1,0 +1,75 @@
+/**
+ * 造型館 sections and purchase helpers (operations-ready §5, §6). Pure; unit-tested in shop-sections.test.ts.
+ * Rotation shelves come from GET /v1/shop/rotation; the permanent, event and bundle shelves from each catalog item's
+ * shopSection. Prices, discounts and ownership are always the server's; nothing here invents a sale or a countdown.
+ */
+
+export interface SectionItem {
+  itemId: string;
+  type: string;
+  owned: boolean;
+  price: number | null;
+  currency: 'coins' | 'gems' | null;
+  unlockOnly?: boolean;
+  shopSection?: string | null;
+}
+
+/** The catalog shelves beside the rotation: limited events first, then bundles, then the permanent range. */
+export function catalogSections<T extends SectionItem>(items: readonly T[]) {
+  const by = (s: string) => items.filter((i) => i.shopSection === s && (i.price !== null || i.owned));
+  return [
+    { key: 'event', title: '限時活動', items: by('EVENT') },
+    { key: 'bundle', title: '組合包', items: by('BUNDLE') },
+    { key: 'permanent', title: '常駐商品', items: by('PERMANENT') },
+  ].filter((s) => s.items.length > 0);
+}
+
+const CHANNEL: Record<string, string> = {
+  SHOP: '商店購買',
+  DEFAULT: '預設擁有',
+  ACHIEVEMENT: '成就獎勵',
+  MISSION: '任務寶箱',
+  EVENT: '活動',
+  REDEEM: '兌換碼',
+  MAIL: '官方信件',
+  REFERRAL: '好友邀請',
+  STARTER_PACK: '新手禮包',
+  BUNDLE: '組合包',
+  SEASON: '賽季獎勵',
+};
+
+/** "取得方式：商店購買、成就獎勵". Unknown channels are skipped; nothing when the server sent none. */
+export function acquisitionText(channels: readonly string[] | null | undefined): string {
+  const words = [...new Set((channels ?? []).map((c) => CHANNEL[c]).filter((w): w is string => !!w))];
+  return words.length ? `取得方式：${words.join('、')}` : '';
+}
+
+export type PriceState =
+  | { kind: 'owned' }
+  | { kind: 'unlock_only' }
+  | { kind: 'not_for_sale' }
+  | { kind: 'price'; price: number; currency: 'coins' | 'gems'; originalPrice?: number; pct?: number };
+
+/** What the price corner shows. A discount is shown only when the server's rotation says so for that item today. */
+export function priceState(
+  i: SectionItem,
+  discount?: { pct: number; price: number; originalPrice: number } | undefined,
+  ownedIds?: readonly string[],
+): PriceState {
+  if (i.owned || ownedIds?.includes(i.itemId)) return { kind: 'owned' };
+  if (i.unlockOnly) return { kind: 'unlock_only' };
+  if (i.price === null || i.currency === null) return { kind: 'not_for_sale' };
+  if (discount && discount.pct > 0 && discount.price < discount.originalPrice)
+    return { kind: 'price', price: discount.price, currency: i.currency, originalPrice: discount.originalPrice, pct: discount.pct };
+  return { kind: 'price', price: i.price, currency: i.currency };
+}
+
+/** How short the wallet is for a price (0 when enough or unknown). */
+export function shortfall(balance: number | undefined, price: number): number {
+  return balance === undefined ? 0 : Math.max(0, price - balance);
+}
+
+/** Where to go when the wallet is short: 汪鑽 from the store, 柯基幣 from missions and play. */
+export function lowBalanceRoute(currency: 'coins' | 'gems'): { label: string; route: '/store' | '/missions' } {
+  return currency === 'gems' ? { label: '前往儲值', route: '/store' } : { label: '去做任務賺', route: '/missions' };
+}

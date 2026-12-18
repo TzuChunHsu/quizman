@@ -544,6 +544,13 @@ export function playerRoutes() {
       ['equipped'],
       { scope, now, withRender: true },
     );
+    // an equipped emote pack also needs its sticker pictures (detail variants) for the emote picker
+    const pack = equipped.emote_pack?.itemId;
+    if (pack) {
+      const stickers = await itemArt(d.sql, releaseId, [pack], ['detail'], { scope, now, withRender: true });
+      const s = stickers.get(pack);
+      if (s) art.set(pack, { ...s, f: { ...s.f, ...(art.get(pack)?.f ?? {}) } });
+    }
     const slots = Object.fromEntries(
       Object.entries(equipped).map(([slot, e]) => [slot, art.has(e.itemId) ? { ...e, art: art.get(e.itemId) } : e]),
     );

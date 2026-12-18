@@ -183,7 +183,7 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
       square('thumb', 128, kb(10, 15, 40), ['detail'], true),
       square('full', 512, kb(40, 60, 150), ['detail'], true),
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   profile_background: {
@@ -200,7 +200,7 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   battle_background: {
@@ -217,7 +217,7 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   vs_banner: {
@@ -234,7 +234,7 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
         use: ['detail', 'equipped'],
       },
     ],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   answer_effect: {
@@ -253,7 +253,7 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
       },
     ],
     extraSources: 'sprite',
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   victory_animation: {
@@ -272,14 +272,14 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
       },
     ],
     extraSources: 'sprite',
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
   bundle: {
     type: 'bundle',
     master: { width: 1024, height: 1024, alpha: true },
     variants: [square('thumb', 256, kb(20, 30, 80), ['list']), square('full', 1024, kb(100, 150, 400), ['detail'])],
-    renderedByClient: false,
+    renderedByClient: true,
     minAppVersion: '0.1.0',
   },
 };

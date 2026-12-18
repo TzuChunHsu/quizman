@@ -311,6 +311,10 @@ export interface Rotation {
   weeklyEndsAt?: string;
   /** list pictures for the featured items, by item id (ASSET-09) */
   art?: Record<string, CosmeticArt>;
+  /** operations-ready §6: today's real discounts, recomputed at quote and purchase */
+  discounts?: Record<string, { pct: number; price: number; originalPrice: number; currency: string }>;
+  /** shelved items the player already owns (已擁有, never sold again) */
+  owned?: string[];
   cdn?: string;
   prefetchNextPage?: boolean;
 }

@@ -36,18 +36,22 @@ export interface EquipmentArt {
   nameplate?: EquippedSlot;
   title?: EquippedSlot;
   home_theme?: EquippedSlot;
+  /** operations-ready §5: drawn on the player's own screens */
+  emote_pack?: EquippedSlot;
+  profile_background?: EquippedSlot;
+  battle_background?: EquippedSlot;
+  vs_banner?: EquippedSlot;
+  answer_effect?: EquippedSlot;
+  victory_animation?: EquippedSlot;
   /** CDN base, present when any slot carries art */
   cdn?: string;
 }
 
-/** Types the app draws today; the rest keep their icon fallback (registry renderedByClient). */
-export type ArtType = 'avatar' | 'frame' | 'nameplate' | 'title';
+/** Types the app draws a picture for; the rest keep their icon fallback (registry renderedByClient). */
+export type ArtType = CosmeticType;
 
 export function isArtType(type: string): type is ArtType {
-  return (
-    (type === 'avatar' || type === 'frame' || type === 'nameplate' || type === 'title') &&
-    COSMETIC_TYPE_DATA[type].renderedByClient
-  );
+  return Object.hasOwn(COSMETIC_TYPE_DATA, type) && COSMETIC_TYPE_DATA[type as CosmeticType].renderedByClient;
 }
 
 const SHA = /^[a-f0-9]{64}$/;

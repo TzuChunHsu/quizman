@@ -9,6 +9,9 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
+import { useCosmeticEquipment } from '../lib/cosmetics';
+import { packStickers } from '../lib/cosmetic-scenes.logic';
+import { useSession } from '../state/session';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
 import { Mascot } from './campus';
@@ -40,12 +43,26 @@ export function stickerId(value: unknown): value is keyof typeof stickers {
 
 export type MatchSticker = { userId: string; id: keyof typeof stickers; sequence: number };
 
+/** The equipped emote pack's pictures by standard emote id (operations-ready §5); empty without a pack. */
+function usePackStickers() {
+  const e = useCosmeticEquipment().data;
+  return packStickers(e?.emote_pack, e?.cdn);
+}
+
 function StickerBubble({ sticker }: { sticker: MatchSticker }) {
   const styles = useStyles();
+  const pack = usePackStickers();
+  const meId = useSession((x) => x.me?.userId);
+  // your own sticker in your pack's style; others' in the standard look (the room does not share outfits)
+  const own = sticker.userId === meId ? pack[sticker.id] : undefined;
   return (
     <Pop event={sticker.sequence} style={styles.stickerBubble}>
       <View accessible accessibilityRole="image" accessibilityLabel={stickers[sticker.id].title}>
-        <Image source={stickers[sticker.id].image} style={{ width: 40, height: 40 }} contentFit="contain" />
+        <Image
+          source={own ? { uri: own.uri, cacheKey: own.uri } : stickers[sticker.id].image}
+          style={{ width: 40, height: 40 }}
+          contentFit="contain"
+        />
       </View>
     </Pop>
   );
@@ -64,6 +81,7 @@ export function MatchEmotes({
 }) {
   const [expanded, setExpanded] = useState(!!reveal);
   const styles = useStyles();
+  const pack = usePackStickers();
   useEffect(() => setExpanded(!!reveal), [questionIndex, reveal]);
   return (
     <View style={styles.emoteDock}>
@@ -96,7 +114,11 @@ export function MatchEmotes({
               }}
               style={[styles.stickerButton, !sendable && { opacity: 0.55 }]}
             >
-              <Image source={sticker.image} style={{ width: 31, height: 31 }} contentFit="contain" />
+              <Image
+                source={pack[id] ? { uri: pack[id].uri, cacheKey: pack[id].uri } : sticker.image}
+                style={{ width: 31, height: 31 }}
+                contentFit="contain"
+              />
             </Pressable>
           ))}
         </View>

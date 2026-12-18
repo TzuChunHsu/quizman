@@ -39,7 +39,8 @@ import { useSession } from '../../src/state/session';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
 import { GOLD } from '../../src/components/play-feedback';
-import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { SceneBackdrop, useEquippedScene } from '../../src/components/cosmetic-scenes';
 
 interface AnswerResult {
   correct: boolean;
@@ -72,6 +73,8 @@ function RunScreen({ runId }: { runId: string }) {
   const reaction = useReaction();
   const qc = useQueryClient();
   const router = useRouter();
+  const palette = usePalette();
+  const battleBg = useEquippedScene('battle_background');
   const [run, setRun] = useState<RunDto | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const [result, setResult] = useState<AnswerResult | null>(null);
@@ -457,7 +460,11 @@ function RunScreen({ runId }: { runId: string }) {
           title: finished ? '成績單' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
         }}
       />
-      <Screen footer={finished ? undefined : footer} compactStage={!finished && !!question}>
+      <Screen
+        footer={finished ? undefined : footer}
+        compactStage={!finished && !!question}
+        backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}
+      >
         {!finished && (
           <View style={styles.strip}>
             <View style={{ gap: 6, flex: 1 }}>

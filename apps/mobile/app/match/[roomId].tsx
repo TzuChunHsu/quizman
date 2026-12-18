@@ -62,7 +62,9 @@ import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { SceneBackdrop, VsBannerArt } from '../../src/components/cosmetic-scenes';
+import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
 interface EntryQuote {
@@ -137,6 +139,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const reaction = useReaction();
   const router = useRouter();
   const outfit = useCosmeticEquipment();
+  const palette = usePalette();
+  const battleBg = sceneUri('battle_background', outfit.data?.battle_background, outfit.data?.cdn);
+  const vsBanner = sceneUri('vs_banner', outfit.data?.vs_banner, outfit.data?.cdn);
   const ticket = useMatchTicket((s) => s.t);
   const setTicket = useMatchTicket((s) => s.set);
   const me = useSession((s) => s.me);
@@ -816,7 +821,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (question)
     return (
-      <Screen compactStage>
+      <Screen compactStage backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}>
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
@@ -921,10 +926,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
   ) : undefined;
 
   return (
-    <Screen footer={footer}>
+    <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}>
       <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
+      <VsBannerArt uri={vsBanner} />
       {entry && (
         <View accessibilityLiveRegion="polite">
           <SectionTitle>本局闖關券</SectionTitle>

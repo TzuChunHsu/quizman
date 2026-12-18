@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
+import type { SpriteSpec } from '../lib/cosmetic-scenes.logic';
 import { prefersStaticGameplay } from '../lib/settings.logic';
 import { useSession } from '../state/session';
 
@@ -57,9 +58,36 @@ const sprites = {
   },
 };
 
-export function PlaySprite({ kind, size, skip = false }: { kind: keyof typeof sprites; size: number; skip?: boolean }) {
+/**
+ * A built-in effect, or the player's equipped answer effect / victory animation when `custom` is given
+ * (operations-ready §5). Reduced motion shows the still picture instead of stepping the sheet.
+ */
+export function PlaySprite({
+  kind,
+  size,
+  skip = false,
+  custom,
+}: {
+  kind: keyof typeof sprites;
+  size: number;
+  skip?: boolean;
+  custom?: SpriteSpec | null;
+}) {
   const reduce = useGameplayReduceMotion();
-  const asset = sprites[kind];
+  const asset = useMemo(
+    () =>
+      custom
+        ? {
+            sheet: { uri: custom.sheet, cacheKey: custom.sheet },
+            still: { uri: custom.still, cacheKey: custom.still },
+            columns: custom.columns,
+            rows: custom.rows,
+            frames: custom.frames,
+            fps: custom.fps,
+          }
+        : sprites[kind],
+    [custom, kind],
+  );
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     if (reduce || skip) return;

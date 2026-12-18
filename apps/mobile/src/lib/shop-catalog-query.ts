@@ -21,6 +21,10 @@ export interface Shop {
     isDefault: boolean;
     /** list pictures (ASSET-09); absent when the item has no art the app may show */
     art?: CosmeticArt;
+    /** operations-ready §5/§6; absent from older servers */
+    unlockOnly?: boolean;
+    acquisition?: string[] | null;
+    shopSection?: 'PERMANENT' | 'ROTATION' | 'EVENT' | 'BUNDLE' | null;
   }[];
   types: string[];
   nextCursor: CatalogCursor | null;

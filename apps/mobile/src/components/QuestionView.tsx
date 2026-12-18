@@ -21,6 +21,7 @@ import { useFont, useTextScale } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { GradeMark } from './icons';
 import { Button } from './ui';
+import { useEquippedSprite } from './cosmetic-scenes';
 import { GOLD, PlaySprite, useGameplayReduceMotion } from './play-feedback';
 import { questionSizing, type SpeedZone } from '../lib/gameplay-feedback.logic';
 
@@ -170,6 +171,7 @@ export function QuestionView({
 }: QuestionViewProps) {
   const palette = usePalette();
   const styles = useStyles();
+  const answerEffect = useEquippedSprite('answer_effect');
   const timing = !locked && !reveal;
   const { seconds: beat, expired } = useRemainingBeat(q.deadlineAt, q.limitMs, timing);
   const [text, setText] = useState('');
@@ -379,7 +381,7 @@ export function QuestionView({
                   ) : null}
                   {celebrate ? (
                     <View style={styles.spark} pointerEvents="none">
-                      <PlaySprite kind="spark" size={50} />
+                      <PlaySprite kind="spark" size={50} custom={answerEffect} />
                       {fastBonus > 0 && <Text style={styles.fast}>⚡ 極速 +{fastBonus}</Text>}
                     </View>
                   ) : null}

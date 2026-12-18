@@ -535,7 +535,20 @@ export const UserSchema = z
  * V7 player experience: wardrobe, presets, resource feedback, achievement hints, ranked progress and share cards.
  * Presentation only; nothing here changes ownership, prices, ratings or rewards.
  */
-export const COSMETIC_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'home_theme'] as const;
+export const COSMETIC_SLOTS = [
+  'avatar',
+  'frame',
+  'nameplate',
+  'title',
+  'home_theme',
+  // operations-ready §5: drawn on the player's own screens (profile, match, answers, wins, emote picker)
+  'emote_pack',
+  'profile_background',
+  'battle_background',
+  'vs_banner',
+  'answer_effect',
+  'victory_animation',
+] as const;
 export const SHARE_CARD_FIELDS = [
   'nickname',
   'avatar',
@@ -1226,7 +1239,22 @@ export const DEFAULT_CONFIG: GameConfig = {
     candidateReviewGroups: 3,
   },
   experience: {
-    wardrobe: { slots: ['avatar', 'frame', 'nameplate', 'title', 'home_theme'], presetLimit: 3 },
+    wardrobe: {
+      slots: [
+        'avatar',
+        'frame',
+        'nameplate',
+        'title',
+        'home_theme',
+        'emote_pack',
+        'profile_background',
+        'battle_background',
+        'vs_banner',
+        'answer_effect',
+        'victory_animation',
+      ],
+      presetLimit: 3,
+    },
     feedback: { intensity: 'STANDARD', durationMs: 500, sound: true },
     achievements: { nearCompletionLimit: 3, nearMinPct: 60, milestoneIds: [] },
     shareCard: {
