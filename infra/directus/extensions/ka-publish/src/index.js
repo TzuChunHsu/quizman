@@ -81,6 +81,7 @@ import {
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
 import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import { describeNavigationOp, navigationRunner, planNavigation, readNavigationWithServices } from './navigation.js';
 import { mountGuard } from './guard.js';
 import {
   accessRunner,
@@ -187,7 +188,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
         .then(() => syncConfigFields())
-        .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`));
+        .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`))
+        // menu folders and zh-TW names last, on their own: a failure here never blocks tables or access
+        .then(() => setupNavigation())
+        .catch((e) => logger.error(`ka-publish navigation setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
   });
 
@@ -437,6 +441,25 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.info(`ka-publish setup ${line}`),
     );
     logger.info(`ka-publish table setup: ${n} changes applied`);
+  }
+
+  async function setupNavigation() {
+    let nav;
+    try {
+      nav = JSON.parse(await readFile(new URL('../schema/navigation.json', import.meta.url), 'utf8'));
+    } catch (e) {
+      if (e?.code === 'ENOENT')
+        return logger.warn('ka-publish navigation skipped: schema/navigation.json is not next to the hook');
+      throw e;
+    }
+    const ops = planNavigation(nav, await readNavigationWithServices(services, getSchema));
+    if (!ops.length) return logger.info('ka-publish navigation: nothing to change');
+    const run = navigationRunner(services, getSchema);
+    for (const o of ops) {
+      await run(o);
+      logger.info(`ka-publish navigation ${describeNavigationOp(o)}`);
+    }
+    logger.info(`ka-publish navigation: ${ops.length} changes applied`);
   }
 
   async function setupAccess() {

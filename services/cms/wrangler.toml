@@ -64,8 +64,8 @@ bucket_name = "quizman-cms-media"
 [env.main.vars]
 RELEASE_STAGE = "closed-test"
 # minutes without traffic before the container stops (1–60); see services/cms/src/lifecycle.ts
-CMS_IDLE_MINUTES = "5"
-PUBLIC_URL = "https://quizman-cms.xuzijun0201.workers.dev"
+CMS_IDLE_MINUTES = "30"
+PUBLIC_URL = "https://cms.codegi.org"
 ACCESS_TEAM_DOMAIN = "https://xuzijun0201.cloudflareaccess.com"
 ACCESS_AUD = "fae8ed44fff27fbfa471d44aea09626d956ef8904511961a943c89f0a5e5e4f5"
 R2_ACCOUNT_ID = "c3687fc7ddc377d16e85c8d4d7a633b0"
