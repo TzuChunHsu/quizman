@@ -1,10 +1,19 @@
 /**
- * Achievements and milestones (handoff D, NEW-PROF-03/04). Definitions are typed data with a version, evaluated by the
- * API against server-side statistics only. Conditions come from a fixed whitelist of metrics: no SQL, no scripts.
+ * Achievements and milestones (handoff D, NEW-PROF-03/04; operations-ready §1). Definitions are typed data with a
+ * version, evaluated by the API against server-side statistics only. Conditions come from a fixed whitelist of
+ * metrics: no SQL, no scripts.
  *
- * Rewards: every definition has `reward: null`. Reward amounts and budgets need Owner approval (handoff §1, D03/D04);
- * until then unlocking records the achievement and grants nothing. See docs/ACHIEVEMENTS.md and docs/MILESTONES.md.
+ * Since the operations-ready release the definitions are published from the CMS (ka_achievements → manifest
+ * `achievements` → content.release_catalogs); ACHIEVEMENTS below is the built-in catalog used when a release carries
+ * none, and the seed of the CMS collection. A published catalog must keep every id of LEGACY_ACHIEVEMENT_IDS with
+ * the same meaning (metric, scope, target), so nobody loses an achievement.
+ *
+ * Rewards (Owner-approved starting values, operations-ready §1): coins, 靈感, 汪鑽 and cosmetics, claimed once per
+ * achievement by the player (POST /v1/me/achievements/:id/claim). A player who unlocked an achievement before its
+ * reward existed claims it later the same way. See docs/ACHIEVEMENTS.md.
  */
+import { z } from 'zod';
+import { RewardSpecZ, type RewardSpec, isEmptyReward } from './rewards';
 
 /** Statistic scopes: everything, one mode, or one mode × answer mode. */
 export const STAT_MODES = ['CLASSIC', 'TOPIC', 'RANKED', 'ROOM'] as const;
@@ -21,8 +30,26 @@ export const METRICS = [
   'bestLevels', // most classic levels cleared in one run
   'threeStarTiers', // topic × answer mode × difficulty tiers with 3 stars (scope ALL or TOPIC[:mode])
   'nineStarMasteries', // same topic and answer mode, three stars in each of the three difficulties
+  // lifetime counters (game.player_counters, migration 0060); scope ALL only
+  'survivalGames', // 逛三園 games finished (not abandoned)
+  'activeDays', // Taipei days with a settled game or the mission board opened
+  'loginStreakBest', // longest run of consecutive active days
+  'missionsCompleted', // daily and weekly missions completed
+  'weeklyMissionsCompleted', // weekly missions completed
+  'streakBreaks', // ranked wins that ended an opponent's win streak (終結連勝)
+  'ownedCosmetics', // cosmetics owned, defaults left out
 ] as const;
 export type Metric = (typeof METRICS)[number];
+/** Metrics read from game.player_counters (or the inventory); they only exist in scope ALL. */
+export const COUNTER_METRICS = [
+  'survivalGames',
+  'activeDays',
+  'loginStreakBest',
+  'missionsCompleted',
+  'weeklyMissionsCompleted',
+  'streakBreaks',
+] as const satisfies readonly Metric[];
+export const SCOPE_ALL_ONLY: readonly Metric[] = [...COUNTER_METRICS, 'ownedCosmetics'];
 
 export const ACHIEVEMENT_CATEGORIES = [
   'NEWCOMER',
@@ -32,6 +59,7 @@ export const ACHIEVEMENT_CATEGORIES = [
   'RANKED',
   'SOCIAL',
   'GROWTH',
+  'COLLECTION',
 ] as const;
 export type AchievementCategory = (typeof ACHIEVEMENT_CATEGORIES)[number];
 
@@ -60,11 +88,13 @@ export interface AchievementDef {
   /** hidden achievements show "???" until unlocked */
   hidden: boolean;
   condition: Condition;
-  /** must stay null until the Owner approves an amount and budget */
-  reward: null;
+  /** claimed once by the player; null = recognition only */
+  reward: RewardSpec | null;
+  /** display order inside its category */
+  sort?: number;
 }
 
-export const ACHIEVEMENTS_VERSION = 1;
+export const ACHIEVEMENTS_VERSION = 2;
 
 const a = (
   id: string,
@@ -73,6 +103,7 @@ const a = (
   title: string,
   description: string,
   condition: Condition,
+  reward: RewardSpec | null,
   hidden = false,
 ): AchievementDef => ({
   id,
@@ -81,88 +112,196 @@ const a = (
   rarity,
   title,
   description,
-  iconAssetId: '',
+  iconAssetId: `badge-${id.replace(/_/g, '-')}`,
   hidden,
   condition,
-  reward: null,
+  reward,
 });
+const c = (metric: Metric, scope: StatScope, target: number): Condition => ({ metric, scope, target });
+
+/** Achievement-only legendary cosmetics (operations-ready §1, never sold in the shop). */
+export const LEGENDARY_ACHIEVEMENT_ITEMS = {
+  classic_level_20: 'avatar-corgi-champion', // 冠軍柯基
+  streak_breaker_10: 'nameplate-streak-breaker', // 連勝終結
+  ranked_wins_100: 'frame-glory-crown', // 榮耀冠冕
+  right_10000: 'home-theme-knowledge-champion', // 知識王者
+} as const;
+
+/** The 16 ids of the first catalog (ACHIEVEMENTS_VERSION 1). They keep their meaning forever. */
+export const LEGACY_ACHIEVEMENT_IDS = [
+  'first_exam',
+  'first_ten_right',
+  'right_100',
+  'right_1000',
+  'typist_100',
+  'classic_level_5',
+  'classic_level_10',
+  'classic_level_20',
+  'three_star_1',
+  'three_star_10',
+  'topic_mastery_1',
+  'ranked_first_win',
+  'ranked_wins_10',
+  'room_first',
+  'room_10',
+  'questions_5000',
+] as const;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  a('first_exam', 'NEWCOMER', 'common', '第一次考試', '完成第一場單人考試。', {
-    metric: 'games',
-    scope: 'ALL',
-    target: 1,
+  // ---- 新手
+  a('first_exam', 'NEWCOMER', 'common', '第一次考試', '完成第一場單人考試。', c('games', 'ALL', 1), { coins: 50 }),
+  a('first_ten_right', 'NEWCOMER', 'common', '漸入佳境', '累計答對 10 題。', c('correct', 'ALL', 10), { coins: 50 }),
+  a('first_ranked', 'NEWCOMER', 'common', '排位初登場', '完成第一場排位賽。', c('games', 'RANKED', 1), { coins: 60 }),
+  a('first_survival', 'NEWCOMER', 'common', '逛三園新手', '完成第一場逛三園。', c('survivalGames', 'ALL', 1), {
+    coins: 60,
   }),
-  a('first_ten_right', 'NEWCOMER', 'common', '漸入佳境', '累計答對 10 題。', {
-    metric: 'correct',
-    scope: 'ALL',
-    target: 10,
+  a('first_mission', 'NEWCOMER', 'common', '任務新手', '完成第一個每日或每週任務。', c('missionsCompleted', 'ALL', 1), {
+    coins: 60,
   }),
-  a('right_100', 'KNOWLEDGE', 'common', '百題通', '累計答對 100 題。', {
-    metric: 'correct',
-    scope: 'ALL',
-    target: 100,
+  a('first_collect', 'NEWCOMER', 'common', '第一件收藏', '擁有第一件外觀（預設外觀不算）。', c('ownedCosmetics', 'ALL', 1), {
+    coins: 50,
   }),
-  a('right_1000', 'KNOWLEDGE', 'rare', '千題達人', '累計答對 1,000 題。', {
-    metric: 'correct',
-    scope: 'ALL',
-    target: 1000,
+  // ---- 知識
+  a('right_100', 'KNOWLEDGE', 'common', '百題通', '累計答對 100 題。', c('correct', 'ALL', 100), {
+    coins: 80,
+    items: ['title-hundred-right'],
   }),
-  a('typist_100', 'KNOWLEDGE', 'rare', '一字不差', '打字玩法累計答對 100 題。', {
-    metric: 'correct',
-    scope: 'TOPIC:TEXT_ENTRY',
-    target: 100,
+  a('right_1000', 'KNOWLEDGE', 'rare', '千題達人', '累計答對 1,000 題。', c('correct', 'ALL', 1000), {
+    coins: 250,
+    items: ['title-thousand-right'],
   }),
-  a('classic_level_5', 'CLASSIC', 'common', '五關過關', '經典模式單局通過 5 關。', {
-    metric: 'bestLevels',
-    scope: 'CLASSIC',
-    target: 5,
+  a('right_5000', 'KNOWLEDGE', 'epic', '人體百科', '累計答對 5,000 題。', c('correct', 'ALL', 5000), {
+    gems: 30,
+    items: ['title-human-encyclopedia'],
   }),
-  a('classic_level_10', 'CLASSIC', 'rare', '十關不倒', '經典模式單局通過 10 關。', {
-    metric: 'bestLevels',
-    scope: 'CLASSIC',
-    target: 10,
+  a('right_10000', 'KNOWLEDGE', 'legendary', '知識王者', '累計答對 10,000 題。', c('correct', 'ALL', 10000), {
+    items: [LEGENDARY_ACHIEVEMENT_ITEMS.right_10000, 'title-knowledge-king'],
+  }),
+  a('typist_100', 'KNOWLEDGE', 'rare', '一字不差', '打字玩法累計答對 100 題。', c('correct', 'TOPIC:TEXT_ENTRY', 100), {
+    coins: 200,
+  }),
+  a('typist_500', 'KNOWLEDGE', 'epic', '鍵盤神手', '打字玩法累計答對 500 題。', c('correct', 'TOPIC:TEXT_ENTRY', 500), {
+    gems: 30,
+    items: ['title-typist'],
+  }),
+  // ---- 經典
+  a('classic_level_5', 'CLASSIC', 'common', '五關過關', '經典模式單局通過 5 關。', c('bestLevels', 'CLASSIC', 5), {
+    coins: 80,
+  }),
+  a('classic_level_10', 'CLASSIC', 'rare', '十關不倒', '經典模式單局通過 10 關。', c('bestLevels', 'CLASSIC', 10), {
+    coins: 250,
+  }),
+  a('classic_level_15', 'CLASSIC', 'rare', '十五關達陣', '經典模式單局通過 15 關。', c('bestLevels', 'CLASSIC', 15), {
+    gems: 10,
   }),
   a(
     'classic_level_20',
     'CLASSIC',
-    'epic',
+    'legendary',
     '鐵人考生',
     '經典模式單局通過 20 關。',
-    { metric: 'bestLevels', scope: 'CLASSIC', target: 20 },
+    c('bestLevels', 'CLASSIC', 20),
+    { items: [LEGENDARY_ACHIEVEMENT_ITEMS.classic_level_20, 'title-iron-examinee'] },
     true,
   ),
-  a('three_star_1', 'TOPIC', 'common', '三星全對', '任一主題難度拿到三星。', {
-    metric: 'threeStarTiers',
-    scope: 'TOPIC',
-    target: 1,
+  a('classic_games_50', 'CLASSIC', 'common', '經典常客', '完成 50 場經典模式。', c('games', 'CLASSIC', 50), {
+    coins: 100,
   }),
-  a('three_star_10', 'TOPIC', 'rare', '模範生', '累計 10 個主題難度拿到三星。', {
-    metric: 'threeStarTiers',
-    scope: 'TOPIC',
-    target: 10,
+  a('classic_games_200', 'CLASSIC', 'rare', '經典老手', '完成 200 場經典模式。', c('games', 'CLASSIC', 200), {
+    coins: 300,
   }),
-  a('topic_mastery_1', 'TOPIC', 'rare', '九星精通', '在同一主題的同一答題模式中，三個難度都獲得三星。', {
-    metric: 'nineStarMasteries',
-    scope: 'TOPIC',
-    target: 1,
+  // ---- 主題
+  a('three_star_1', 'TOPIC', 'common', '三星全對', '任一主題難度拿到三星。', c('threeStarTiers', 'TOPIC', 1), {
+    coins: 60,
   }),
-  a('ranked_first_win', 'RANKED', 'common', '初嚐勝利', '贏得第一場排位賽。', {
-    metric: 'wins',
-    scope: 'RANKED',
-    target: 1,
+  a('three_star_10', 'TOPIC', 'rare', '模範生', '累計 10 個主題難度拿到三星。', c('threeStarTiers', 'TOPIC', 10), {
+    coins: 250,
+    items: ['title-model-student'],
   }),
-  a('ranked_wins_10', 'RANKED', 'rare', '排位常勝', '贏得 10 場排位賽。', {
-    metric: 'wins',
-    scope: 'RANKED',
-    target: 10,
+  a('three_star_30', 'TOPIC', 'epic', '三星收藏家', '累計 30 個主題難度拿到三星。', c('threeStarTiers', 'TOPIC', 30), {
+    gems: 30,
   }),
-  a('room_first', 'SOCIAL', 'common', '同學會', '完成第一場好友房。', { metric: 'games', scope: 'ROOM', target: 1 }),
-  a('room_10', 'SOCIAL', 'rare', '班上風雲人物', '完成 10 場好友房。', { metric: 'games', scope: 'ROOM', target: 10 }),
-  a('questions_5000', 'GROWTH', 'epic', '學海無涯', '累計作答 5,000 題。', {
-    metric: 'questions',
-    scope: 'ALL',
-    target: 5000,
+  a(
+    'topic_mastery_1',
+    'TOPIC',
+    'rare',
+    '九星精通',
+    '在同一主題的同一答題模式中，三個難度都獲得三星。',
+    c('nineStarMasteries', 'TOPIC', 1),
+    { gems: 10 },
+  ),
+  a('topic_mastery_5', 'TOPIC', 'epic', '五科精通', '累計 5 個主題九星精通。', c('nineStarMasteries', 'TOPIC', 5), {
+    gems: 30,
+    items: ['title-nine-star'],
+  }),
+  a('topic_games_50', 'TOPIC', 'common', '主題探索者', '完成 50 場主題挑戰。', c('games', 'TOPIC', 50), { coins: 100 }),
+  // ---- 排位
+  a('ranked_first_win', 'RANKED', 'common', '初嚐勝利', '贏得第一場排位賽。', c('wins', 'RANKED', 1), { coins: 80 }),
+  a('ranked_wins_10', 'RANKED', 'rare', '排位常勝', '贏得 10 場排位賽。', c('wins', 'RANKED', 10), {
+    coins: 250,
+    items: ['title-ranked-regular'],
+  }),
+  a('ranked_wins_50', 'RANKED', 'epic', '排位強者', '贏得 50 場排位賽。', c('wins', 'RANKED', 50), { gems: 30 }),
+  a('ranked_wins_100', 'RANKED', 'legendary', '榮耀加冕', '贏得 100 場排位賽。', c('wins', 'RANKED', 100), {
+    items: [LEGENDARY_ACHIEVEMENT_ITEMS.ranked_wins_100],
+  }),
+  a('ranked_games_100', 'RANKED', 'rare', '排位百戰', '完成 100 場排位賽。', c('games', 'RANKED', 100), {
+    coins: 300,
+  }),
+  a('streak_breaker_1', 'RANKED', 'common', '終結者登場', '在排位賽終結對手的連勝。', c('streakBreaks', 'ALL', 1), {
+    coins: 80,
+  }),
+  a('streak_breaker_10', 'RANKED', 'legendary', '連勝終結', '在排位賽終結對手連勝 10 次。', c('streakBreaks', 'ALL', 10), {
+    items: [LEGENDARY_ACHIEVEMENT_ITEMS.streak_breaker_10, 'title-streak-ender'],
+  }),
+  // ---- 好友房與逛三園
+  a('room_first', 'SOCIAL', 'common', '同學會', '完成第一場好友房。', c('games', 'ROOM', 1), { coins: 60 }),
+  a('room_10', 'SOCIAL', 'rare', '班上風雲人物', '完成 10 場好友房。', c('games', 'ROOM', 10), {
+    coins: 200,
+    items: ['title-class-star'],
+  }),
+  a('room_50', 'SOCIAL', 'epic', '揪團達人', '完成 50 場好友房。', c('games', 'ROOM', 50), { gems: 30 }),
+  a('survival_10', 'SOCIAL', 'rare', '逛三園常客', '完成 10 場逛三園。', c('survivalGames', 'ALL', 10), { coins: 200 }),
+  a('survival_50', 'SOCIAL', 'epic', '逛三園達人', '完成 50 場逛三園。', c('survivalGames', 'ALL', 50), {
+    gems: 30,
+    items: ['title-park-walker'],
+  }),
+  // ---- 成長：連續遊玩、任務、累積
+  a('login_3', 'GROWTH', 'common', '三天打卡', '連續 3 天上線遊玩。', c('loginStreakBest', 'ALL', 3), { coins: 60 }),
+  a('login_7', 'GROWTH', 'rare', '一週全勤', '連續 7 天上線遊玩。', c('loginStreakBest', 'ALL', 7), { coins: 200 }),
+  a('login_30', 'GROWTH', 'epic', '全勤獎', '連續 30 天上線遊玩。', c('loginStreakBest', 'ALL', 30), {
+    gems: 30,
+    items: ['title-attendance'],
+  }),
+  a('active_days_30', 'GROWTH', 'rare', '老朋友', '累計 30 天上線遊玩。', c('activeDays', 'ALL', 30), { coins: 300 }),
+  a('active_days_100', 'GROWTH', 'epic', '百日同行', '累計 100 天上線遊玩。', c('activeDays', 'ALL', 100), { gems: 30 }),
+  a('missions_10', 'GROWTH', 'common', '使命必達', '累計完成 10 個任務。', c('missionsCompleted', 'ALL', 10), {
+    coins: 100,
+  }),
+  a('missions_100', 'GROWTH', 'rare', '任務專家', '累計完成 100 個任務。', c('missionsCompleted', 'ALL', 100), {
+    gems: 10,
+  }),
+  a('missions_500', 'GROWTH', 'epic', '任務大師', '累計完成 500 個任務。', c('missionsCompleted', 'ALL', 500), {
+    gems: 30,
+  }),
+  a(
+    'weekly_missions_10',
+    'GROWTH',
+    'rare',
+    '週週有收穫',
+    '累計完成 10 個每週任務。',
+    c('weeklyMissionsCompleted', 'ALL', 10),
+    { coins: 300 },
+  ),
+  a('questions_1000', 'GROWTH', 'common', '題海入門', '累計作答 1,000 題。', c('questions', 'ALL', 1000), { coins: 100 }),
+  a('questions_5000', 'GROWTH', 'epic', '學海無涯', '累計作答 5,000 題。', c('questions', 'ALL', 5000), { gems: 30 }),
+  a('games_200', 'GROWTH', 'rare', '身經百戰', '累計完成 200 場遊戲。', c('games', 'ALL', 200), { coins: 300 }),
+  // ---- 收藏
+  a('collect_5', 'COLLECTION', 'common', '小小收藏', '擁有 5 件外觀。', c('ownedCosmetics', 'ALL', 5), { coins: 80 }),
+  a('collect_20', 'COLLECTION', 'rare', '衣櫃滿滿', '擁有 20 件外觀。', c('ownedCosmetics', 'ALL', 20), { coins: 250 }),
+  a('collect_50', 'COLLECTION', 'epic', '收藏家', '擁有 50 件外觀。', c('ownedCosmetics', 'ALL', 50), {
+    gems: 30,
+    items: ['title-collector'],
   }),
 ];
 
@@ -210,17 +349,72 @@ export const MILESTONES: readonly MilestoneFamily[] = [
 
 export const milestoneAwardId = (familyId: string, tierIndex: number) => `ms:${familyId}:${tierIndex + 1}`;
 
-/** Static checks used by a unit test and at API start: unique ids, whitelisted metrics, positive ascending tiers. */
-export function definitionProblems(): string[] {
+export const AchievementDefZ = z.strictObject({
+  id: z.string().regex(/^[a-z0-9_]{1,48}$/),
+  version: z.number().int().positive(),
+  category: z.enum(ACHIEVEMENT_CATEGORIES),
+  rarity: z.enum(['common', 'rare', 'epic', 'legendary']),
+  title: z.string().min(1).max(20),
+  description: z.string().min(1).max(80),
+  iconAssetId: z.string().max(64),
+  hidden: z.boolean(),
+  condition: z.strictObject({
+    metric: z.enum(METRICS),
+    scope: z.string().regex(/^(ALL|CLASSIC|TOPIC|RANKED|ROOM)(:(MULTIPLE_CHOICE|TEXT_ENTRY))?$/),
+    target: z.number().int().positive().max(10_000_000),
+  }),
+  reward: RewardSpecZ.nullable(),
+  sort: z.number().int().optional(),
+});
+
+/** Most achievements one catalog may carry (the API evaluates all of them at every settlement). */
+export const MAX_ACHIEVEMENTS = 200;
+
+/**
+ * Static checks of a catalog (the built-in one in a unit test and at API start; a published one when a release is
+ * ingested): unique ids, whitelisted metrics and scopes, positive targets, bounded rewards, the legacy ids kept with
+ * their meaning, and legendary items given only by achievements. `itemIds`, when given, is the set of item ids of the
+ * release, and every reward item must be one of them.
+ */
+export function catalogProblems(
+  defs: readonly AchievementDef[],
+  opts: { itemIds?: ReadonlySet<string> } = {},
+): string[] {
   const out: string[] = [];
   const ids = new Set<string>();
-  for (const d of ACHIEVEMENTS) {
+  if (defs.length > MAX_ACHIEVEMENTS) out.push(`at most ${MAX_ACHIEVEMENTS} achievements`);
+  for (const d of defs) {
+    const parsed = AchievementDefZ.safeParse(d);
+    if (!parsed.success) out.push(`${d.id}: ${parsed.error.issues.map((i) => i.path.join('.') + ' ' + i.message).join('; ')}`);
     if (ids.has(d.id)) out.push(`duplicate achievement id ${d.id}`);
     ids.add(d.id);
     if (!METRICS.includes(d.condition.metric)) out.push(`${d.id}: unknown metric`);
+    if (SCOPE_ALL_ONLY.includes(d.condition.metric) && d.condition.scope !== 'ALL')
+      out.push(`${d.id}: ${d.condition.metric} exists only in scope ALL`);
     if (!(d.condition.target > 0)) out.push(`${d.id}: target must be positive`);
-    if (d.reward !== null) out.push(`${d.id}: rewards need Owner approval`);
+    if (d.reward && isEmptyReward(d.reward)) out.push(`${d.id}: an empty reward must be null`);
+    for (const item of d.reward?.items ?? [])
+      if (opts.itemIds && !opts.itemIds.has(item)) out.push(`${d.id}: reward item ${item} is not in the release`);
   }
+  const builtIn = new Map(ACHIEVEMENTS.map((x) => [x.id, x]));
+  for (const id of LEGACY_ACHIEVEMENT_IDS) {
+    const d = defs.find((x) => x.id === id);
+    const was = builtIn.get(id)!;
+    if (!d) out.push(`${id}: a published achievement cannot be removed`);
+    else if (
+      d.condition.metric !== was.condition.metric ||
+      d.condition.scope !== was.condition.scope ||
+      d.condition.target !== was.condition.target
+    )
+      out.push(`${id}: a published achievement keeps its condition`);
+  }
+  return out;
+}
+
+/** Static checks used by a unit test and at API start: the built-in catalog and the milestone families. */
+export function definitionProblems(): string[] {
+  const out = catalogProblems(ACHIEVEMENTS);
+  const ids = new Set(ACHIEVEMENTS.map((d) => d.id));
   for (const m of MILESTONES) {
     if (ids.has(`ms:${m.id}`)) out.push(`duplicate milestone id ${m.id}`);
     ids.add(`ms:${m.id}`);

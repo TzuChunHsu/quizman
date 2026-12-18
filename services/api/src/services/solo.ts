@@ -461,8 +461,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       levels: isClassic(run) ? run.engine_state.levelsCleared : null,
       bestStreak: streakRow?.best ?? 0,
       playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
+      missionExtras: {
+        topicStars: isClassic(run) ? 0 : Number(out.stars ?? 0),
+        freeRevives: isClassic(run) ? (run.engine_state.adRevivesUsed ?? 0) : 0,
+      },
     },
     now,
+    cfg,
   );
   if (unlocked.length) out.awardsUnlocked = unlocked;
   // A guest's first finished run makes them eligible for ALL_PLAYERS mail (docs/GUEST_POLICY.md rule 5). Runs are

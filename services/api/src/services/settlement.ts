@@ -196,12 +196,10 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           // +柯基幣 for ending an opponent's win streak (a real, rewardable win only; once per match)
           let streakBreaker = 0;
           const sb = cfg.rewards.streakBreaker;
-          if (
-            rewardable &&
-            out === 'WIN' &&
-            sb.coins > 0 &&
-            (streakBefore.get(other.userId) ?? 0) >= sb.minOpponentStreak
-          ) {
+          // the 終結連勝 achievements and missions count the break even when its coin bonus is set to 0
+          const brokeStreak =
+            rewardable && out === 'WIN' && (streakBefore.get(other.userId) ?? 0) >= sb.minOpponentStreak;
+          if (brokeStreak && sb.coins > 0) {
             await ensureWallets(tx, p.userId);
             await credit(tx, p.userId, 'coins', sb.coins, {
               sourceType: 'STREAK_BREAKER',
@@ -227,8 +225,10 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
               questions: p.abandoned ? Math.min(p.correct, req.questionCount) : req.questionCount,
               correct: p.correct,
               outcome: out,
+              streakBreaker: brokeStreak,
             },
             now,
+            cfg,
           );
           results.push({
             userId: p.userId,
@@ -310,6 +310,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
                   correct: p.correct,
                 },
                 now,
+                cfg,
               )
             : [];
         results.push({

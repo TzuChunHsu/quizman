@@ -12,7 +12,7 @@
  * Nothing here grants, prices or rates anything.
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
-import { ApiError, dayKey, type GameConfig } from '@ka/shared';
+import { ApiError, dayKey, isoWeekKey, nextLocalMidnight, nextLocalMonday, type GameConfig } from '@ka/shared';
 import { equip } from './shop';
 import { v7LiveOpsAvailable } from './schema-caps';
 
@@ -228,15 +228,8 @@ export async function applyPreset(tx: TxSql, cfg: GameConfig, releaseId: string,
 
 // ------------------------------------------------------------------ rotating shop
 
-/** ISO week key such as 2026-W51 for a Taipei calendar day (YYYY-MM-DD). */
-export function isoWeekKey(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  const weekday = (d.getUTCDay() + 6) % 7; // Monday = 0
-  d.setUTCDate(d.getUTCDate() - weekday + 3); // Thursday of this week decides the ISO year
-  const year = d.getUTCFullYear();
-  const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
-  return `${year}-W${String(week).padStart(2, '0')}`;
-}
+/** ISO week key (shared with missions): re-exported for existing callers and tests. */
+export { isoWeekKey };
 
 /** FNV-1a: a stable, non-secret ordering hash. The rotation is public and repeatable by design. */
 function stableHash(text: string): number {
@@ -308,25 +301,12 @@ export async function shopRotation(sql: Sql, cfg: GameConfig, releaseId: string,
   };
 }
 
-/** The next local midnight in `timeZone`, found by stepping minutes; zones here have whole-hour offsets. */
 function nextTaipeiMidnight(now: number, timeZone: string): string {
-  const today = dayKey(now, timeZone);
-  let t = now - (now % 60_000) + 60_000;
-  // step by hour, then by minute, until the calendar day changes
-  while (dayKey(t, timeZone) === today) t += 3_600_000;
-  while (dayKey(t - 60_000, timeZone) !== today) t -= 60_000;
-  return new Date(t).toISOString();
+  return new Date(nextLocalMidnight(now, timeZone)).toISOString();
 }
 
 function nextMonday(now: number, timeZone: string): string {
-  let t = now;
-  const week = isoWeekKey(dayKey(now, timeZone));
-  for (let i = 0; i < 8; i++) {
-    const next = Date.parse(nextTaipeiMidnight(t, timeZone));
-    if (isoWeekKey(dayKey(next, timeZone)) !== week) return new Date(next).toISOString();
-    t = next;
-  }
-  return new Date(t).toISOString();
+  return new Date(nextLocalMonday(now, timeZone)).toISOString();
 }
 
 // ------------------------------------------------------------------ ranked progression

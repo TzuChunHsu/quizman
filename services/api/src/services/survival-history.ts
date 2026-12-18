@@ -1,5 +1,10 @@
-import type { AnySql } from '@ka/db';
+import type { AnySql, Sql } from '@ka/db';
+import { dayKey, type GameConfig } from '@ka/shared';
 import { z } from 'zod';
+import { recordMissionEvent } from './missions';
+import { bumpCounter, touchActiveDay } from './player-counters';
+import { operationsReadyAvailable } from './schema-caps';
+import { evaluateAwards } from './stats';
 
 export const SURVIVAL_HISTORY_MS = 7 * 86_400_000;
 
@@ -34,7 +39,7 @@ export async function storeSurvivalHistory(sql: AnySql, result: z.infer<typeof S
     return { status: 'OUTSIDE_WINDOW' as const };
   if (!(await survivalHistoryAvailable(sql))) return { status: 'SCHEMA_PENDING' as const };
   // Use one atomic insert, including duplicate replays. Deleted accounts are not given a new history row.
-  await sql`
+  const rows = await sql<{ user_id: string; abandoned: boolean }[]>`
     WITH eligible AS (
       SELECT p.user_id
       FROM game.profiles p
@@ -46,8 +51,32 @@ export async function storeSurvivalHistory(sql: AnySql, result: z.infer<typeof S
     FROM jsonb_to_recordset(${sql.json(result.players)}::jsonb)
       AS x("userId" uuid, rank smallint, accepted smallint, won boolean, abandoned boolean)
     JOIN eligible e ON e.user_id = x."userId"
-    ON CONFLICT (user_id, match_id) DO NOTHING`;
-  return { status: 'RECORDED' as const };
+    ON CONFLICT (user_id, match_id) DO NOTHING
+    RETURNING user_id, abandoned`;
+  return { status: 'RECORDED' as const, recorded: rows.filter((r) => !r.abandoned).map((r) => r.user_id) };
+}
+
+/**
+ * Operations-ready (migration 0060): a finished 逛三園 game counts toward the survivalGames counter, the active day,
+ * missions and the achievements. Runs only for history rows this call inserted (a replay inserts none), so a game
+ * counts once; leavers do not count.
+ */
+export async function countSurvivalGames(sql: Sql, cfg: GameConfig, matchId: string, userIds: string[], now: number) {
+  if (!userIds.length || !(await operationsReadyAvailable(sql))) return;
+  for (const userId of userIds)
+    await sql.begin(async (tx) => {
+      await bumpCounter(tx, userId, 'survivalGames');
+      await touchActiveDay(tx, userId, dayKey(now, cfg.global.rewardTimezone));
+      await recordMissionEvent(
+        tx,
+        cfg,
+        userId,
+        `survival:${matchId}:${userId}`,
+        { mode: null, increments: { games: 1, survivalGames: 1 } },
+        now,
+      );
+      await evaluateAwards(tx, userId, now, `survival:${matchId}`);
+    });
 }
 
 export async function survivalHistoryPage(

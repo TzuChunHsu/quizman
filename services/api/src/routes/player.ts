@@ -65,7 +65,8 @@ import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
-import { awardsView, setShowcase, statsView } from '../services/stats';
+import { awardsView, claimAchievement, claimAllAchievements, setShowcase, statsView } from '../services/stats';
+import * as missions from '../services/missions';
 import {
   assertActive,
   assertRegistered,
@@ -393,7 +394,65 @@ export function playerRoutes() {
 
   r.get('/me/achievements', async (c) => {
     const d = c.get('deps');
-    return ok(c, await awardsView(d.sql, c.get('user').userId));
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await awardsView(d.sql, c.get('user').userId, config, releaseId));
+  });
+
+  // Achievement rewards (operations-ready §1): claimed once each; claim-all before :awardId so the word is not an id.
+  r.post('/me/achievements/claim-all', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    assertFlag(config, 'achievementRewards');
+    return idem(c, 'achievements.claim-all', {}, async (tx) => ({
+      body: await claimAllAchievements(tx, config, c.get('profile'), d.now()),
+    }));
+  });
+
+  r.post('/me/achievements/:awardId/claim', async (c) => {
+    const d = c.get('deps');
+    const awardId = z
+      .string()
+      .regex(/^[a-z0-9_]{1,64}$/)
+      .parse(c.req.param('awardId'));
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    assertFlag(config, 'achievementRewards');
+    return idem(c, 'achievements.claim', { awardId }, async (tx) => ({
+      body: await claimAchievement(tx, config, c.get('profile'), awardId, d.now()),
+    }));
+  });
+
+  // Daily and weekly missions (operations-ready §3). The board is dealt on first look; claims are idempotent.
+  r.get('/me/missions', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    if (!config.flags.missions) return ok(c, { enabled: false });
+    return ok(c, await d.sql.begin((tx) => missions.missionsView(tx, config, c.get('profile'), d.now())));
+  });
+
+  const PeriodKeyZ = z.string().regex(/^(D:\d{4}-\d{2}-\d{2}|W:\d{4}-W\d{2})$/);
+
+  r.post('/me/missions/chest/claim', async (c) => {
+    const d = c.get('deps');
+    const { periodKey } = await body(c, z.strictObject({ periodKey: PeriodKeyZ }));
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    assertFlag(config, 'missions');
+    return idem(c, 'missions.chest', { periodKey }, async (tx) => ({
+      body: await missions.claimChest(tx, config, c.get('profile'), periodKey, d.now()),
+    }));
+  });
+
+  r.post('/me/missions/:missionId/claim', async (c) => {
+    const d = c.get('deps');
+    const missionId = z
+      .string()
+      .regex(/^[a-z0-9_-]{1,64}$/)
+      .parse(c.req.param('missionId'));
+    const { periodKey } = await body(c, z.strictObject({ periodKey: PeriodKeyZ }));
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    assertFlag(config, 'missions');
+    return idem(c, 'missions.claim', { periodKey, missionId }, async (tx) => ({
+      body: await missions.claimMission(tx, config, c.get('profile'), periodKey, missionId, d.now()),
+    }));
   });
 
   r.put('/me/showcase', async (c) => {

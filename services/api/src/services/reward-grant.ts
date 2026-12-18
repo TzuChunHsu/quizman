@@ -7,13 +7,28 @@
  *   components. Anything else is refused when the campaign is saved and skipped (fail closed) when it is claimed.
  * - Duplicate policy: an item the player already owns is not granted again and no substitute is invented; it is
  *   reported back as `duplicates` so the app can say so.
- * - Gems are never a mail or code reward, and nothing here touches ranked rating or records a purchase.
+ * - Nothing here touches ranked rating or records a purchase.
+ * - Unlock-only items (migration 0060) are granted here like any other cosmetic: this is the only way to get them.
  * - Inventory rows carry source REWARD (or COMPENSATION) and the (user, item) key makes a retry a no-op.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import { ApiError } from '@ka/shared';
 
-export const REWARD_ITEM_TYPES = ['avatar', 'frame', 'nameplate', 'title', 'home_theme', 'emote_pack', 'bundle'];
+/** Every cosmetic type the app renders (operations-ready §5: all of them since the type enablement), plus bundles. */
+export const REWARD_ITEM_TYPES = [
+  'avatar',
+  'frame',
+  'nameplate',
+  'title',
+  'home_theme',
+  'emote_pack',
+  'profile_background',
+  'battle_background',
+  'vs_banner',
+  'answer_effect',
+  'victory_animation',
+  'bundle',
+];
 
 export interface ItemGrant {
   granted: string[];

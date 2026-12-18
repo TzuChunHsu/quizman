@@ -21,6 +21,7 @@ import { grantCredits, policyFrom } from './credits';
 import { activePass } from './club';
 import { liveOpsAvailable } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
+import { recordMissionEvent } from './missions';
 
 export type AdMethod = 'AD' | 'TICKET';
 type Status = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
@@ -270,6 +271,8 @@ export async function consumeSession(
     if (last !== null && last + cfg.shop.ads.placements.shopFreeCoins.cooldownMs > now)
       throw new ApiError('COOLDOWN', 'free coins are cooling down');
   }
+  // operations-ready missions: a confirmed rewarded ad (or a club ad-free ticket used in its place) counts once
+  await recordMissionEvent(tx, cfg, userId, `ad:${sessionId}`, { mode: null, increments: { rewardedAds: 1 } }, now);
   return s;
 }
 
