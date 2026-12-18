@@ -65,6 +65,17 @@ describe('realtime edge: WebSocket upgrades', () => {
     for (const [, value] of h) expect(value).not.toContain(ticket);
   });
 
+  it('forwards public cosmetics from the claims, and nothing when the ticket has none', async () => {
+    const { env, seen } = harness();
+    const looks = { frame: 'frame-geo-neon-corgi', title: 'title-quiz-buddy' };
+    const dressed = await issueWsTicket(SECRET, { ...identity, looks }, Date.now());
+    await worker.fetch(upgrade(`/rooms/${ROOM}/ws`, `ka.v1, t.${dressed.ticket}`), env);
+    expect(JSON.parse(decodeURIComponent(seen[0]!.headers.get('X-KA-Looks')!))).toEqual(looks);
+    const plain = await issueWsTicket(SECRET, identity, Date.now());
+    await worker.fetch(upgrade(`/rooms/${ROOM}/ws`, `ka.v1, t.${plain.ticket}`), env);
+    expect(seen[1]!.headers.get('X-KA-Looks')).toBeNull();
+  });
+
   it('refuses a room ticket used on another room (403) and never reaches either room', async () => {
     const { env, seen } = harness();
     const { ticket } = await issueWsTicket(SECRET, identity, Date.now());

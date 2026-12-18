@@ -38,6 +38,7 @@ import {
 } from '@ka/game-engine';
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
+import { headerLooks } from './looks';
 import { doTicketStore, TicketGuard } from './ticket-guard';
 
 interface Persisted {
@@ -225,6 +226,7 @@ export class RoomDO implements DurableObject {
     const userId = req.headers.get('X-KA-User');
     const encodedNickname = req.headers.get('X-KA-Nickname');
     const nickname = encodedNickname ? (JSON.parse(decodeURIComponent(encodedNickname)) as string) : 'player';
+    const looks = headerLooks(req.headers.get('X-KA-Looks'));
     const jti = req.headers.get('X-KA-Jti');
     const iat = Number(req.headers.get('X-KA-Iat'));
     const exp = Number(req.headers.get('X-KA-Exp'));
@@ -260,7 +262,7 @@ export class RoomDO implements DurableObject {
     const [client, server] = [pair[0], pair[1]];
     try {
       await this.apply(
-        (cfg, s) => core.join(cfg, s, { userId, nickname, lockId, sessionId, connectionId: jti }, Date.now()),
+        (cfg, s) => core.join(cfg, s, { userId, nickname, looks, lockId, sessionId, connectionId: jti }, Date.now()),
         () => {
           for (const old of this.ctx.getWebSockets(userId)) old.close(4000, 'replaced by a new connection');
           this.ctx.acceptWebSocket(server, [userId]);

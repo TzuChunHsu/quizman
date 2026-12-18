@@ -209,3 +209,64 @@ export function listPrefetchUrls(
   }
   return out;
 }
+
+// ---------------------------------------------------------------- opponent cosmetic sync (flags.opponentCosmetics)
+
+/** Slots a room shows for other players; mirror of packages/shared LOOK_SLOTS. */
+export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack'] as const;
+export type LookSlot = (typeof LOOK_SLOTS)[number];
+/** Item ids per slot as the room's LOBBY view sends them (only while the server flag is on). */
+export type PlayerLooks = Partial<Record<LookSlot, string>>;
+
+export interface LookItem {
+  type: string;
+  name: string;
+  assetId: string;
+  art?: CosmeticArt;
+}
+
+/** Answer of GET /v1/cosmetics/looks. */
+export interface LooksResponse {
+  items: Record<string, LookItem>;
+  cdn?: string;
+}
+
+const LOOK_ITEM = /^[a-z0-9_-]{1,64}$/;
+
+/** Item ids worn by the other players, sorted and unique, so the query key stays stable while nobody changes. */
+export function lookItemIds(players: readonly { userId: string; looks?: PlayerLooks }[], meId?: string): string[] {
+  const ids = new Set<string>();
+  for (const p of players) {
+    if (p.userId === meId || !p.looks) continue;
+    for (const slot of LOOK_SLOTS) {
+      const id = p.looks[slot];
+      if (typeof id === 'string' && LOOK_ITEM.test(id)) ids.add(id);
+    }
+  }
+  return [...ids].sort();
+}
+
+/**
+ * Each other player's outfit, built only from items the server resolved with a matching type, so a stale or odd id
+ * draws nothing and the screen keeps its plain look. The player's own outfit still comes from /v1/me/equipment.
+ */
+export function outfitsFromLooks(
+  players: readonly { userId: string; looks?: PlayerLooks }[],
+  res: LooksResponse | undefined,
+  meId?: string,
+): Map<string, EquipmentArt> {
+  const out = new Map<string, EquipmentArt>();
+  if (!res) return out;
+  for (const p of players) {
+    if (p.userId === meId || !p.looks) continue;
+    const outfit: EquipmentArt = {};
+    for (const slot of LOOK_SLOTS) {
+      const id = p.looks[slot];
+      const item = id ? res.items[id] : undefined;
+      if (!id || !item || item.type !== slot) continue;
+      outfit[slot] = { itemId: id, assetId: item.assetId, name: item.name, ...(item.art ? { art: item.art } : {}) };
+    }
+    if (Object.keys(outfit).length) out.set(p.userId, res.cdn ? { ...outfit, cdn: res.cdn } : outfit);
+  }
+  return out;
+}

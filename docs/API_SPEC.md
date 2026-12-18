@@ -75,6 +75,8 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
   (friend rooms with the shared entry; the room answers with `LOBBY`, whose `entry` shows `OPEN`, `CLAIMING`,
   `HELD` or `COMMITTED`, and `START` is refused with `ENTRY_REQUIRED` until it is `HELD`).
   Category Survival rooms add `CS_SUBMIT {text}` (current player only, judged on the server) and `CS_PASS`.
+  With `flags.opponentCosmetics` on, each `LOBBY` player may carry `looks` (`{avatar?, frame?, nameplate?, title?,
+emote_pack?}` item ids); clients that do not know the field ignore it.
 - Server → client (each with `matchId`, monotonically increasing `seq`, `serverTime`): `SNAPSHOT`, `LOBBY`,
   `MATCH_START`, `QUESTION` (no answer key), `ANSWER_ACK`, `PLAYER_LOCKED`, `EMOTE`, `REVEAL`, `SCORE_DELTA`,
   `DEADLINE_REVISION`, `MATCH_END`, `PONG`, `ERROR`, `QUEUE_STATUS`, `MATCH_FOUND` (carries a room ticket),

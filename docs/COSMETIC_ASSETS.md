@@ -57,6 +57,12 @@ animation 768×768 plus a sprite sheet.
 - Variants per endpoint: `/v1/shop/catalog` and `/v1/shop/rotation` carry `list`; `/v1/shop/items/:itemId/art` carries
   `detail` and `equipped` with render parameters; `/v1/me/equipment` and `/v1/me/wardrobe` carry `equipped` (and
   `list` for the wardrobe grid). Realtime match messages never carry art.
+- Opponent cosmetics (`flags.opponentCosmetics`, default off): room and queue tickets carry the player's equipped
+  look item ids (`avatar`, `frame`, `nameplate`, `title`, `emote_pack`) of the active release; the room keeps them per
+  player and lists them in `LOBBY` as `looks`. The app resolves the other players' ids through
+  `GET /v1/cosmetics/looks?items=<id,...>` (at most 64 ids, look types of the active release only; `equipped` and
+  `match` variants, plus `detail` for emote packs). Ids only travel over the socket, never URLs or art. While the flag
+  is off the tickets carry nothing and the route answers `FEATURE_UNAVAILABLE`, so opponents keep the plain look.
 - `art` is left out when the flag is off, the item has no asset version, the version is revoked, the type is not drawn
   by the app yet, or the app did not send `X-Client-Version` or is older than the version's minimum.
 - Download policy in the app: nothing is fetched for items that are not on screen; the next shop page is prefetched

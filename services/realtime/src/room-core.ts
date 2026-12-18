@@ -51,6 +51,7 @@ import {
   WS_TICKET_TTL_MS,
   type ClientMessage,
   type GameConfig,
+  type PlayerLooks,
   type ServerMessageType,
   rankedScoringRules,
 } from '@ka/shared';
@@ -121,6 +122,8 @@ export interface PlayerAnswer {
 export interface PlayerState {
   userId: string;
   nickname: string;
+  /** public cosmetics from the ticket (flags.opponentCosmetics); shown to the other players in LOBBY */
+  looks?: PlayerLooks;
   connected: boolean;
   ready: boolean;
   left: boolean;
@@ -399,7 +402,14 @@ export function lobbyView(s: RoomState) {
     settings: s.settings,
     players: Object.values(s.players)
       .filter((p) => !p.left)
-      .map((p) => ({ userId: p.userId, nickname: p.nickname, ready: p.ready, connected: p.connected, total: p.total })),
+      .map((p) => ({
+        userId: p.userId,
+        nickname: p.nickname,
+        ready: p.ready,
+        connected: p.connected,
+        total: p.total,
+        ...(p.looks ? { looks: p.looks } : {}),
+      })),
     lobbyExpiresAt: s.lobbyExpiresAt,
     ...(s.entry?.required
       ? { entry: { required: true, cost: s.entry.cost, status: s.entry.status, payerId: s.entry.payerId } }
@@ -510,7 +520,14 @@ function rankedPlanRequest(s: RoomState): Effect[] {
 export function join(
   cfg: GameConfig,
   s0: RoomState,
-  user: { userId: string; nickname: string; lockId?: string | null; sessionId?: string | null; connectionId?: string },
+  user: {
+    userId: string;
+    nickname: string;
+    looks?: PlayerLooks;
+    lockId?: string | null;
+    sessionId?: string | null;
+    connectionId?: string;
+  },
   now: number,
 ): Step {
   const s = structuredClone(s0);
@@ -541,6 +558,9 @@ export function join(
     if (user.lockId) existing.lockId = user.lockId;
     if (user.sessionId) existing.sessionId = user.sessionId;
     existing.connectionId = user.connectionId;
+    // a reconnect carries the outfit worn now; without one (flag turned off) the room stops showing it
+    if (user.looks) existing.looks = user.looks;
+    else delete existing.looks;
     const back = wasAway && hasMatchLock(s) ? [lockChange(s, user.userId, 'IN_MATCH', 'reconnected')] : [];
     return step(
       s,
@@ -559,6 +579,7 @@ export function join(
   s.players[user.userId] = {
     userId: user.userId,
     nickname: user.nickname,
+    ...(user.looks ? { looks: user.looks } : {}),
     connected: true,
     ready: s.kind === 'RANKED',
     left: false,

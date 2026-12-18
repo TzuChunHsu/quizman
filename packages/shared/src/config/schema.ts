@@ -698,6 +698,12 @@ export const FlagsSchema = z.strictObject({
    * reward, but claiming answers FEATURE_UNAVAILABLE. Players who unlocked earlier claim once it is on.
    */
   achievementRewards: z.boolean(),
+  /**
+   * Opponent cosmetic sync (default off). On: room tickets carry the player's public cosmetics (avatar, frame,
+   * nameplate, title, emote pack; item ids only) and the room shows them to the other players. Off: rooms carry
+   * nicknames only, as before.
+   */
+  opponentCosmetics: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -1182,6 +1188,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     referrals: false,
     missions: false,
     achievementRewards: false,
+    opponentCosmetics: false,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },

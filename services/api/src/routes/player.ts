@@ -36,6 +36,7 @@ import {
   ReferralBindReqZ,
   RoomInviteReqZ,
   SocialSettingsReqZ,
+  ITEM_ID_RE,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
@@ -61,6 +62,7 @@ import {
   renewRoomTicket,
 } from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
+import { lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
@@ -555,6 +557,29 @@ export function playerRoutes() {
       Object.entries(equipped).map(([slot, e]) => [slot, art.has(e.itemId) ? { ...e, art: art.get(e.itemId) } : e]),
     );
     return ok(c, { ...slots, ...(art.size ? { cdn: scope.cdn } : {}) });
+  });
+
+  // Opponent cosmetic sync: pictures for the public cosmetics other players wear in a room (item ids from the room's
+  // LOBBY view). Only items of the active public catalog; read-only; flags.opponentCosmetics gates it.
+  r.get('/cosmetics/looks', async (c) => {
+    const d = c.get('deps');
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now);
+    if (!active.config.flags.opponentCosmetics)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'opponent cosmetics are not enabled');
+    const q = query(
+      c,
+      z.strictObject({
+        items: z
+          .string()
+          .min(1)
+          .max(LOOKS_MAX_ITEMS * 65),
+      }),
+    );
+    const ids = [...new Set(q.items.split(','))];
+    if (ids.length > LOOKS_MAX_ITEMS || !ids.every((id) => ITEM_ID_RE.test(id)))
+      throw new ApiError('VALIDATION_FAILED', 'invalid item list');
+    return ok(c, await lookItems(d.sql, active, ids, { clientVersion: c.req.header('X-Client-Version'), now }));
   });
 
   r.post('/me/equipment', async (c) => {

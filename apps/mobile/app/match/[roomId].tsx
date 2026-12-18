@@ -32,7 +32,8 @@ import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
-import { useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
+import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { rankProgressText, settlementHighlights } from '../../src/lib/experience';
@@ -101,7 +102,14 @@ interface Lobby {
       customCategory?: { title: string; rules?: string };
     };
   };
-  players: { userId: string; nickname: string; ready: boolean; connected: boolean; total: number }[];
+  players: {
+    userId: string;
+    nickname: string;
+    ready: boolean;
+    connected: boolean;
+    total: number;
+    looks?: PlayerLooks;
+  }[];
 }
 interface RevealMsg {
   questionIndex: number;
@@ -150,6 +158,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [quote, setQuote] = useState<EntryQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [lobby, setLobby] = useState<Lobby | null>(null);
+  // other players' outfits; empty unless the room shares looks (server flag opponentCosmetics)
+  const outfits = useOpponentOutfits(lobby?.players, me?.userId);
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const [locked, setLocked] = useState(false);
@@ -829,6 +839,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <ScoreStrip
             players={board}
             outfit={outfit.data}
+            outfits={outfits}
             meId={me?.userId}
             answered={
               settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
@@ -1012,6 +1023,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             muted={muted}
             onToggleMute={toggleMute}
             showReady={lobby.kind === 'ROOM'}
+            outfits={outfits}
             sticker={visibleSticker}
           />
           {lobby.kind === 'ROOM' && (
