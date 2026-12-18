@@ -73,11 +73,11 @@ test('the repository configs: main deploys now, test is not ready, nothing is pu
   assert.equal(decide(cms, 'main', { dryRun: true }).stage, 'closed-test');
   // every Owner value is filled in (2026-12-11); the container only starts once the Owner connects its build
   assert.deepEqual(decide(cms, 'main'), { action: 'deploy', stage: 'closed-test' });
-  // the Owner's size decision: the cheapest container, one instance, asleep after 5 idle minutes
+  // the Owner's size decision: the cheapest container, one instance; asleep after 30 idle minutes (Owner 2026-12-17, was 5)
   const main = envSection(cms, 'main').join('\n');
   assert.match(main, /^instance_type = "basic"$/m);
   assert.match(main, /^max_instances = 1$/m);
-  assert.equal(varOf(envSection(cms, 'main'), 'CMS_IDLE_MINUTES'), '5');
+  assert.equal(varOf(envSection(cms, 'main'), 'CMS_IDLE_MINUTES'), '30');
 });
 
 test('migration gate: a Worker never deploys or uploads ahead of the hosted ledger', () => {
