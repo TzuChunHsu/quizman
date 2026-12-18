@@ -87,6 +87,7 @@ export function resetSchemaCapsCache(): void {
   iapLedgerSeen = false;
   iapOperationsSeen = false;
   socialSeen = false;
+  operationsReadySeen = false;
 }
 
 /**
@@ -227,4 +228,22 @@ export async function iapOperationsAvailable(sql: AnySql): Promise<boolean> {
     SELECT to_regclass('economy.iap_store_notifications') IS NOT NULL AS ok`;
   iapOperationsSeen = !!row?.ok;
   return iapOperationsSeen;
+}
+
+/**
+ * Migration 0060 applied (operations-ready): release catalogs for achievements and missions, achievement reward
+ * claims, mission boards and lifetime counters, unlock-only shop items and announcement banners. Without it the API
+ * keeps the built-in achievements without rewards, answers FEATURE_UNAVAILABLE for missions and claims, and publishes
+ * neither catalogs nor the new item and announcement columns.
+ */
+let operationsReadySeen = false;
+export async function operationsReadyAvailable(sql: AnySql): Promise<boolean> {
+  if (operationsReadySeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('content.release_catalogs') IS NOT NULL
+       AND to_regclass('game.mission_boards') IS NOT NULL
+       AND to_regclass('game.achievement_claims') IS NOT NULL
+       AND to_regclass('game.player_counters') IS NOT NULL AS ok`;
+  operationsReadySeen = !!row?.ok;
+  return operationsReadySeen;
 }
