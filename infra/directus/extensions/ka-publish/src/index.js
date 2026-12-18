@@ -1,3 +1,4 @@
+import { checkSurvivalDraft } from './survival-draft.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
@@ -235,6 +236,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       extensions: { reason: message },
     });
 
+  filter('ka_survival_drafts.items.create', async (payload, _meta, context) => {
+    const db = context.database ?? database;
+    const slug = payload?.bank?.id;
+    if (typeof slug !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 48)
+      throw refuse('分類代碼錯誤');
+    const previous = await db('ka_survival_drafts')
+      .where({ slug })
+      .orderBy('revision', 'desc')
+      .first('revision', 'bank', 'sequence');
+    try {
+      return checkSurvivalDraft(payload, previous);
+    } catch (error) {
+      throw refuse(error.message);
+    }
+  });
   // ---------------------------------------------------------------- question editor (src/question-editor-hook.js)
   // locks on approved content, submit check, prompt/answer previews, revisions, orphan clean-up before setup
   const questionEditor = mountQuestionEditor({ filter, action, services, getSchema, logger, refuse });

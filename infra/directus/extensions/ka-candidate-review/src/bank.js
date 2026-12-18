@@ -1,6 +1,16 @@
 import { useApi } from '@directus/extensions-sdk';
 import { h, ref, resolveComponent, onMounted } from 'vue';
-import { bind, csv, move, validateAnswers } from './bank-core.js';
+import {
+  bind,
+  csv,
+  move,
+  validateAnswers,
+  appendAnswers,
+  nextAnswerId,
+  draftRow,
+  answerHeader,
+  approvedBank,
+} from './bank-core.js';
 const cats = ['life', 'geography', 'science', 'history_culture', 'entertainment', 'sports', 'technology'];
 const levels = ['EASY', 'NORMAL', 'HARD'];
 const modes = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
@@ -64,7 +74,8 @@ export const Bank = {
       try {
         await fn();
       } catch (e) {
-        message.value = e.response?.data?.errors?.[0]?.message || e.message;
+        message.value =
+          e.response?.data?.errors?.[0]?.extensions?.reason || e.response?.data?.errors?.[0]?.message || e.message;
       } finally {
         busy.value = false;
       }
@@ -373,40 +384,150 @@ export const Bank = {
         ]),
       ];
     }
+
+    const history = ref([]),
+      revision = ref(0),
+      query = ref({ term: '' }),
+      start = ref(0);
+    async function showGarden() {
+      page.value = 'garden';
+      history.value = (await all('survival_drafts', 'id,slug,name,total,revision,sequence')).sort(
+        (a, b) => b.revision - a.revision,
+      );
+    }
+    function take(data, n) {
+      if (!Array.isArray(data.answers) || !data.sources?.[0] || !data.id || data.schemaVersion !== 1)
+        throw Error('請使用逛三園分類 JSON');
+      validateAnswers(data);
+      if (bank.value && !window.confirm('替換編輯中的內容？未儲存變更會遺失。')) return;
+      bank.value = data;
+      revision.value = n;
+      query.value.term = '';
+      start.value = 0;
+    }
+    async function saveBank() {
+      const row = draftRow(bank.value, revision.value + 1);
+      await api.post('/items/ka_survival_drafts', row);
+      bank.value = { ...row.bank, sequence: row.sequence };
+      revision.value = row.revision;
+      message.value = '已儲存 ' + row.name + '（' + row.total + ' 筆），尚未發布';
+      await showGarden();
+    }
     function garden() {
-      const b = bank.value;
+      const b = bank.value,
+        latest = history.value.filter((r, i, rows) => rows.findIndex((x) => x.slug === r.slug) === i);
+      const visible =
+        b?.answers.filter(
+          (a) =>
+            !query.value.term ||
+            [a.canonical, ...(a.synonyms ?? []), ...(a.aliases ?? []), ...(a.variants ?? [])]
+              .join(' ')
+              .toLowerCase()
+              .includes(query.value.term.toLowerCase()),
+        ) ?? [];
+      const pos = start.value >= visible.length ? 0 : start.value;
       return [
         box(
-          btn('新增分類草稿', () => {
-            const id = window.prompt('分類代碼（小寫英文、數字與連字號）');
+          h('strong', '逛三園 · 後台草稿'),
+          btn('新增分類', () => {
+            const id = window.prompt('輸入唯一分類代碼，例如 fruits');
             if (!id) return;
-            if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 48) throw Error('分類代碼錯誤');
-            bank.value = {
-              schemaVersion: 1,
-              id,
-              nameZhTW: '',
-              nameEn: '',
-              categoryType: 'OPEN',
-              boundaryZhTW: '',
-              ageRating: 'ALL',
-              difficulty: 'EASY',
-              sources: [{ text: '' }],
-              license: '',
-              origin: 'HUMAN',
-              version: 0,
-              answers: [],
-            };
+            if (
+              !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) ||
+              id.length > 48 ||
+              ['random', 'custom'].includes(id) ||
+              latest.some((r) => r.slug === id)
+            )
+              throw Error('分類代碼不合法或已存在');
+            take(
+              {
+                schemaVersion: 1,
+                id,
+                nameZhTW: '',
+                nameEn: '',
+                boundaryZhTW: '',
+                difficulty: 'EASY',
+                ageRating: 'ALL',
+                sources: [{ text: '' }],
+                license: '',
+                origin: 'HUMAN',
+                version: 0,
+                answers: [],
+              },
+              0,
+            );
           }),
-          '逛三園分類 JSON 編輯・下載後需另行驗證及載入',
+          '匯入完整分類 JSON',
           file('.json', (s) => {
-            const data = JSON.parse(s);
-            if (!data.sources?.[0]) throw Error('缺少來源');
-            validateAnswers(data);
-            bank.value = data;
+            const data = JSON.parse(s.replace(/^\uFEFF/, ''));
+            const existing = latest.find((r) => r.slug === data.id);
+            if (existing) throw Error('分類已存在，請開啟該分類編輯或追加 CSV');
+            take(data, 0);
           }),
+          btn('下載答案 CSV 範本', () => download('answers.csv', '\ufeff' + csv([answerHeader]) + '\r\n')),
         ),
-        ...(b
-          ? [
+        ...latest.map((r) =>
+          box(
+            r.name + ' · ' + r.slug + ' · ' + r.total + ' 筆 · 第 ' + r.revision + ' 版',
+            btn('管理答案', async () =>
+              take(
+                { ...(await read('survival_drafts/' + r.id, { fields: 'bank' })).bank, sequence: r.sequence },
+                r.revision,
+              ),
+            ),
+          ),
+        ),
+        ...(!b
+          ? []
+          : [
+              box(
+                h('strong', b.id + ' · ' + b.answers.length + ' 筆'),
+                btn('儲存分類與答案', saveBank),
+                btn('匯出 JSON', () =>
+                  download(
+                    b.id + '.json',
+                    JSON.stringify(
+                      revision.value
+                        ? { ...draftRow(b, revision.value).bank, version: b.version }
+                        : draftRow(b, 1).bank,
+                      null,
+                      2,
+                    ),
+                  ),
+                ),
+                btn('核准已儲存版本並匯出上架檔', async () => {
+                  const [saved] = await read('survival_drafts', {
+                    filter: { slug: { _eq: b.id } },
+                    sort: '-revision',
+                    limit: 1,
+                    fields: 'revision,bank',
+                  });
+                  if (!saved) throw Error('請先儲存分類，再核准');
+                  if (saved.revision !== revision.value) throw Error('後台有更新的版本，請重新開啟分類');
+                  if (
+                    !window.confirm(
+                      '確認已逐筆看過「' + saved.bank.nameZhTW + '」的 ' + saved.bank.answers.length + ' 筆答案？',
+                    )
+                  )
+                    return;
+                  const me = (await api.get('/users/me', { params: { fields: 'first_name,last_name,email' } })).data
+                    .data;
+                  const reviewer = [me.first_name, me.last_name].filter(Boolean).join(' ') || me.email;
+                  const file = approvedBank(saved.bank, reviewer, new Date().toISOString().slice(0, 10));
+                  download(b.id + '.approved.json', JSON.stringify(file, null, 2));
+                  message.value = '已下載核准檔。上架步驟見 docs/CATEGORY_SURVIVAL_IMPORT.md';
+                }),
+                btn('匯出答案 CSV', () =>
+                  download(
+                    b.id + '.csv',
+                    '\ufeff' +
+                      csv([
+                        answerHeader,
+                        ...b.answers.map((a) => answerHeader.map((k) => (Array.isArray(a[k]) ? a[k].join('|') : a[k]))),
+                      ]),
+                  ),
+                ),
+              ),
               box(
                 field('分類', b, 'nameZhTW'),
                 field('英文', b, 'nameEn'),
@@ -415,34 +536,50 @@ export const Bank = {
                 field('來源', b.sources[0], 'text'),
                 field('授權', b, 'license'),
                 field('作者', b, 'origin', ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER']),
-                btn('新增答案', () => {
-                  const next = Math.max(0, ...b.answers.map((a) => Number(a.id.split('.')[1]))) + 1;
-                  b.answers.push({ id: b.id + '.' + String(next).padStart(4, '0'), canonical: '' });
-                }),
-                btn('下載未審草稿', () => {
-                  validateAnswers(b);
-                  if (
-                    !b.answers.length ||
-                    ![b.nameZhTW, b.nameEn, b.boundaryZhTW, b.sources[0].text, b.license].every((x) => x?.trim())
-                  )
-                    throw Error('請補齊分類資訊和答案');
-                  download(
-                    b.id + '.json',
-                    JSON.stringify(
-                      {
-                        ...b,
-                        version: b.version + 1,
-                        enabled: false,
-                        publishStatus: 'DRAFT',
-                        review: { status: 'UNREVIEWED', reviewer: null, reviewedAt: null },
-                      },
-                      null,
-                      2,
-                    ),
-                  );
-                }),
+                h('label', [
+                  h('input', {
+                    type: 'checkbox',
+                    checked: !!b.closedSet,
+                    onChange: (e) =>
+                      (b.closedSet = e.target.checked
+                        ? { expectedTotal: Math.max(2, b.answers.length), asOf: new Date().toISOString().slice(0, 10) }
+                        : null),
+                  }),
+                  '封閉集合',
+                ]),
+                b.closedSet
+                  ? h('label', [
+                      '應有筆數',
+                      h('input', {
+                        style,
+                        type: 'number',
+                        min: 2,
+                        max: 2000,
+                        value: b.closedSet.expectedTotal,
+                        onChange: (e) => (b.closedSet.expectedTotal = Number(e.target.value)),
+                      }),
+                    ])
+                  : null,
               ),
-              ...b.answers.map((a) => {
+              box(
+                '追加答案 CSV，多值用 | 分隔',
+                file('.csv', (s) => {
+                  bank.value = appendAnswers(b, s);
+                  message.value = '已加入編輯區，請儲存分類與答案';
+                }),
+                btn('新增答案', () => {
+                  b.answers.push({ id: nextAnswerId(b), canonical: '' });
+                  query.value.term = '';
+                  start.value = Math.floor((b.answers.length - 1) / 40) * 40;
+                }),
+                field('搜尋', query.value, 'term'),
+                btn('上一頁', () => (start.value = Math.max(0, pos - 40))),
+                btn('下一頁', () => {
+                  if (pos + 40 < visible.length) start.value = pos + 40;
+                }),
+                visible.length + ' 筆',
+              ),
+              ...visible.slice(pos, pos + 40).map((a) => {
                 a.synonyms ??= [];
                 a.aliases ??= [];
                 a.variants ??= [];
@@ -452,10 +589,15 @@ export const Bank = {
                   field('同義詞', a, 'synonyms'),
                   field('別名', a, 'aliases'),
                   field('異體字', a, 'variants'),
+                  btn('移除', () => {
+                    if (window.confirm('從草稿移除此答案？')) {
+                      b.sequence = Number(nextAnswerId(b).split('.')[1]) - 1;
+                      b.answers = b.answers.filter((x) => x.id !== a.id);
+                    }
+                  }),
                 );
               }),
-            ]
-          : []),
+            ]),
       ];
     }
     function create() {
@@ -512,8 +654,8 @@ export const Bank = {
                 btn('主題', () => (page.value = 'home')),
                 btn('全部題目', () => open(null)),
                 btn('待審核', () => open(null, 'in_review')),
-                btn('逛三園', () => (page.value = 'garden')),
-                btn('重新載入', refresh),
+                btn('逛三園', showGarden),
+                btn('重新載入', () => (page.value === 'garden' ? showGarden() : refresh())),
                 h('a', { style, href: '/admin/ka-candidate-review' }, '候選審核'),
               ),
               h('p', { role: 'status', style: { whiteSpace: 'pre-wrap' } }, busy.value ? '處理中…' : message.value),

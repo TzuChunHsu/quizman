@@ -8002,5 +8002,112 @@
         "schema": {}
       }
     ]
+  },
+  {
+    "collection": "ka_survival_drafts",
+    "meta": {
+      "note": "逛三園分類草稿。每次儲存新增一版，未經審核不會進入遊戲。",
+      "singleton": false,
+      "icon": "park",
+      "display_template": "{{name}} · v{{revision}}"
+    },
+    "schema": {
+      "name": "ka_survival_drafts"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "special": ["uuid"],
+          "readonly": true
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "stamp",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {
+          "is_unique": true
+        }
+      },
+      {
+        "field": "slug",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "name",
+        "type": "string",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "revision",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "total",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "bank",
+        "type": "json",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "user_created",
+        "type": "uuid",
+        "meta": {
+          "special": ["user-created"],
+          "interface": "select-dropdown-m2o",
+          "readonly": true,
+          "hidden": false,
+          "note": "申請者"
+        },
+        "schema": {}
+      },
+      {
+        "field": "date_created",
+        "type": "timestamp",
+        "meta": {
+          "special": ["date-created"],
+          "readonly": true,
+          "note": "申請時間"
+        },
+        "schema": {}
+      },
+      {
+        "field": "sequence",
+        "type": "integer",
+        "meta": {
+          "required": true
+        },
+        "schema": {}
+      }
+    ]
   }
 ]

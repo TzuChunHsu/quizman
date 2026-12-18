@@ -167,6 +167,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ka_achievements', 'ka_missions');
     // question revisions (question-editor.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)
     unused.push('ka_question_revisions');
+    // Category Survival drafts (survival-draft.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)
+    unused.push('ka_survival_drafts');
     const collections = JSON.parse(await readFile(join(hook, 'schema', 'collections.json'), 'utf8'));
     await writeFile(
       join(hook, 'schema', 'collections.json'),
