@@ -28,8 +28,18 @@ import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
 import { SurvivalStage } from '../../src/components/survival';
-import { DuelStage } from '../../src/components/duel';
-import { duelCue, duelEventLine, duelResultText, parseDuelUpdate, type DuelView } from '../../src/lib/duel.logic';
+import { DuelStage, DuelTopicPicker } from '../../src/components/duel';
+import {
+  duelCue,
+  duelEventLine,
+  duelResultText,
+  parseDuelLegs,
+  parseDuelTopics,
+  parseDuelUpdate,
+  type DuelLegTopic,
+  type DuelTopicPick,
+  type DuelView,
+} from '../../src/lib/duel.logic';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
@@ -183,6 +193,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
   const [duelTicker, setDuelTicker] = useState<string[]>([]);
   const [duelEnd, setDuelEnd] = useState<DuelView | null>(null);
+  // ranked 極限攻防 topic pick: the pick while the room waits, then the topic of every leg
+  const [duelTopics, setDuelTopics] = useState<DuelTopicPick | null>(null);
+  const [duelLegs, setDuelLegs] = useState<DuelLegTopic[]>([]);
   const csCatalog = useQuery({
     queryKey: ['survival-categories'],
     queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
@@ -321,6 +334,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
               lockedUserIds?: string[];
               survival?: unknown;
               duel?: unknown;
+              duelTopics?: unknown;
+              duelLegs?: unknown;
               result?: Record<string, unknown>;
               questionCount?: number;
               rules?: MatchRulesView;
@@ -329,6 +344,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             currentCs = parseCsView(snap.survival);
             setCs(currentCs);
             if (snap.duel) applyDuel(snap.duel, true);
+            setDuelTopics(parseDuelTopics(snap.duelTopics, Date.now()));
+            setDuelLegs(parseDuelLegs(snap.duelLegs));
             if (snap.result) showResult(snap.result);
             if (snap.rules) {
               rulesRef.current = matchRules(snap.questionCount ?? 10, snap.rules);
@@ -362,6 +379,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
             if (p.mode === 'QUIZ_DUEL') {
               setDuelTicker([]);
+              setDuelTopics(null);
+              setDuelLegs(parseDuelLegs((p.duel as { legs?: unknown } | undefined)?.legs));
               break; // the DUEL_UPDATE that follows carries the clocks and questions
             }
             const r = (p.rules ?? {}) as Partial<MatchRulesView>;
@@ -512,6 +531,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
           }
           case 'DUEL_UPDATE':
             applyDuel(p, false);
+            break;
+          case 'DUEL_TOPICS':
+            setDuelTopics(parseDuelTopics(p, Date.now()));
             break;
           case 'ROOM_CLOSED':
             setErr('房間已關閉');
@@ -803,9 +825,24 @@ function MatchScreen({ roomId }: { roomId: string }) {
       </Screen>
     );
 
-  if (duel && !end && !duelEnd)
+  if (duelTopics && !duel && !end)
     return (
       <Screen footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
+        <Stack.Screen options={{ title: '極限攻防' }} />
+        {connection}
+        {err && <Banner kind="error" text={err} />}
+        <DuelTopicPicker
+          pick={duelTopics}
+          meId={me?.userId}
+          opponentName={nickname(lobby?.players.find((x) => x.userId !== me?.userId)?.userId ?? '')}
+          onPick={(topicId) => sock.current?.send('DUEL_PICK_TOPIC', { topicId })}
+        />
+      </Screen>
+    );
+
+  if (duel && !end && !duelEnd)
+    return (
+      <Screen scroll={false} footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
         <Stack.Screen options={{ title: '極限攻防' }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
@@ -816,6 +853,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           nameOf={nickname}
           ticker={duelTicker}
           notice={null}
+          legs={duelLegs}
           onAnswer={(rev, answerText) => sock.current?.send('DUEL_ANSWER', { rev, answerText })}
           onSkip={(rev) => sock.current?.send('DUEL_SKIP', { rev })}
         />

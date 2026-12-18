@@ -53,6 +53,13 @@
       "expo-localization",
       "expo-apple-authentication",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "QuizMan 考考你在你按下「語音」時使用麥克風，把說出的答案轉成文字；不會錄音或保存聲音。",
+          "speechRecognitionPermission": "QuizMan 考考你用系統的語音辨識把你說的答案轉成文字填進答案欄；辨識由 Apple 處理，QuizMan 不保存聲音。"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/brand/splash-icon.png",

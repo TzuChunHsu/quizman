@@ -53,9 +53,13 @@ export type IconName =
   | 'mail'
   | 'gift'
   | 'image'
-  | 'textLines';
+  | 'textLines'
+  | 'mic'
+  | 'stop';
 
 const strokes: Record<IconName, string> = {
+  mic: 'M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5.4a2.8 2.8 0 0 0 5.6 0V6.3A2.8 2.8 0 0 0 12 3.5zM6.5 11.2a5.5 5.5 0 0 0 11 0M12 16.8v3.7M8.8 20.5h6.4',
+  stop: 'M7 7h10v10H7z',
   home: 'M3.5 11.5 12 4.5l8.5 7M6 10v10h12V10M10 20v-5.5h4V20',
   mail: 'M3.5 6h17v12.5h-17zM3.8 6.5 12 13l8.2-6.5',
   image: 'M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.5a1.5 1.5 0 1 0 0 .01',

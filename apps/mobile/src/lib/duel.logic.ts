@@ -189,3 +189,111 @@ export function canSendDuelAnswer(text: string, maxScalars = 64) {
   const t = text.trim();
   return t.length > 0 && [...t].length <= maxScalars;
 }
+
+// ------------------------------------------------------------------ ranked topic pick (ADR 0037)
+
+export interface DuelTopicOption {
+  topicId: string;
+  name: string;
+}
+
+export interface DuelTopicPick {
+  options: DuelTopicOption[];
+  /** local time when the pick closes (the server sent the time left, so clock skew does not matter) */
+  closesAt: number;
+  myPick: string | null;
+  picked: Record<string, boolean>;
+  done: boolean;
+}
+
+export interface DuelLegTopic {
+  topicId: string;
+  name: string;
+  ownerUserId: string | null;
+}
+
+/** DUEL_TOPICS payload (or SNAPSHOT.duelTopics); null when it is not well formed. */
+export function parseDuelTopics(raw: unknown, receivedAt: number): DuelTopicPick | null {
+  const d = obj(raw);
+  if (!Array.isArray(d.options)) return null;
+  const options = d.options
+    .map(obj)
+    .filter((o) => typeof o.topicId === 'string' && typeof o.name === 'string')
+    .map((o) => ({ topicId: o.topicId as string, name: o.name as string }));
+  if (!options.length) return null;
+  const picked = Object.fromEntries(Object.entries(obj(d.picked)).map(([u, v]) => [u, v === true]));
+  return {
+    options,
+    closesAt: receivedAt + Math.max(0, num(d.msLeft)),
+    myPick: typeof d.myPick === 'string' ? d.myPick : null,
+    picked,
+    done: d.done === true,
+  };
+}
+
+/** The legs of a topic-pick match (MATCH_START.duel.legs or SNAPSHOT.duelLegs); [] when absent. */
+export function parseDuelLegs(raw: unknown): DuelLegTopic[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(obj)
+    .filter((l) => typeof l.topicId === 'string' && typeof l.name === 'string')
+    .map((l) => ({
+      topicId: l.topicId as string,
+      name: l.name as string,
+      ownerUserId: typeof l.ownerUserId === 'string' ? l.ownerUserId : null,
+    }));
+}
+
+/** 「第 1 局・水果（你選的）」 for the leg on screen; null when the match has no topic legs. */
+export function legTopicText(
+  legs: DuelLegTopic[],
+  leg: number,
+  meId: string | undefined,
+  nameOf: (userId: string) => string,
+): string | null {
+  const l = legs[leg];
+  if (!l) return null;
+  const who = l.ownerUserId === null ? '隨機抽出' : l.ownerUserId === meId ? '你選的' : `${nameOf(l.ownerUserId)}選的`;
+  return `${l.name}（${who}）`;
+}
+
+// ------------------------------------------------------------------ image-first layout
+
+export interface DuelLayoutInput {
+  /** height of the stage container as laid out (the window minus the header, footer and safe areas) */
+  stageHeight: number;
+  /** how much of the stage the keyboard covers (0 when it is hidden or the window already shrank) */
+  keyboardOverlap: number;
+  /** measured heights of the fixed parts: the clock board, the prompt line and the answer row */
+  boardHeight: number;
+  promptHeight: number;
+  answerHeight: number;
+  /** vertical gaps between the parts, in total */
+  gaps: number;
+}
+
+/** The smallest the picture may get; below it the board turns compact first (DuelStage). */
+export const DUEL_MIN_IMAGE = 120;
+
+/**
+ * Height of the picture so that it fills what is left above the keyboard and never disappears: the stage minus the
+ * keyboard's overlap and the fixed parts, at least DUEL_MIN_IMAGE.
+ */
+export function duelImageHeight(p: DuelLayoutInput): number {
+  const left = p.stageHeight - p.keyboardOverlap - p.boardHeight - p.promptHeight - p.answerHeight - p.gaps;
+  return Math.max(DUEL_MIN_IMAGE, Math.floor(left));
+}
+
+/** How much of a view the keyboard covers: the part of [top, top + height] below the keyboard's top edge. */
+export function keyboardOverlap(viewTop: number, viewHeight: number, keyboardTop: number | null): number {
+  if (keyboardTop === null) return 0;
+  return Math.max(0, Math.min(viewHeight, viewTop + viewHeight - keyboardTop));
+}
+
+/** A spoken answer as typed text: recogniser punctuation and spaces between CJK characters removed. */
+export function spokenAnswer(transcript: string): string {
+  return transcript
+    .replace(/[。，、！？!?,.;；:：「」『』"']/g, '')
+    .replace(/(?<=[\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, '')
+    .trim();
+}

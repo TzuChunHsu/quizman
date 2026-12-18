@@ -184,7 +184,7 @@ export default function Ranked() {
           <View style={styles.rules}>
             <Text style={styles.rulesTitle}>{duelRules ? `${labels.TEXT_ENTRY}規則` : '排位規則'}</Text>
             {(duelRules
-              ? [...quizDuelRuleLines(quizDuel), '中途離開視為落敗']
+              ? [...quizDuelRuleLines(quizDuel, true), '中途離開視為落敗']
               : [
                   '一對一，同時出題、伺服器計時',
                   '同分為和局，不比毫秒',
