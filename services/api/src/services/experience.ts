@@ -251,50 +251,127 @@ export function rotate(ids: readonly string[], period: string, seed: number, n: 
 }
 
 /**
- * Today's and this week's featured shelves. Only items the catalog already sells right now are eligible, and the
- * player's owned items are left out of the picks so a shelf is never full of things they cannot buy. The ends are
- * the real period boundaries (next Taipei midnight, next Monday), never a made-up countdown.
+ * Weighted, deterministic pick of n ids (Efraimidis–Spirakis keys from a stable hash): the same period and seed always
+ * give the same picks, a higher weight makes an item likelier to appear, and nothing is random at request time.
  */
-export async function shopRotation(sql: Sql, cfg: GameConfig, releaseId: string, userId: string, now: number) {
+export function rotateWeighted(
+  entries: readonly { id: string; weight: number }[],
+  period: string,
+  seed: number,
+  n: number,
+): string[] {
+  return [...entries]
+    .map((e) => {
+      const u = (stableHash(`${period}:${seed}:${e.id}`) + 1) / 4_294_967_297;
+      return { id: e.id, k: Math.log(u) / Math.max(1, e.weight) };
+    })
+    .sort((a, b) => b.k - a.k || (a.id < b.id ? -1 : 1))
+    .slice(0, n)
+    .map((x) => x.id);
+}
+
+interface RotationRow {
+  item_id: string;
+  item_type: string;
+  price: number;
+  currency: 'coins' | 'gems';
+  shop_section: string | null;
+  rotation_weight: number | null;
+}
+
+/**
+ * The shelves of a Taipei day and ISO week, the same for every player (operations-ready §6): the picks never change
+ * during the day, whatever anyone buys. When the release assigns shop sections (migration 0060), only ROTATION items
+ * enter the shelves, by their weights; before that every sellable item of an eligible type does, evenly.
+ */
+async function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, now: number) {
   const r = cfg.shop.rotation;
-  if (!cfg.flags.shopRotation) return { enabled: false as const };
   const at = new Date(now);
-  const rows = await sql<{ item_id: string; item_type: string; owned: boolean }[]>`
-    SELECT i.item_id, i.item_type, (inv.item_id IS NOT NULL) AS owned
+  const rows = await sql<RotationRow[]>`
+    SELECT i.item_id, i.item_type, i.price, i.currency,
+      to_jsonb(i) ->> 'shop_section' AS shop_section, (to_jsonb(i) ->> 'rotation_weight')::int AS rotation_weight
     FROM content.release_shop_items i
-    LEFT JOIN economy.inventory inv ON inv.user_id = ${userId}::uuid AND inv.item_id = i.item_id
     WHERE i.release_id = ${releaseId} AND NOT i.is_default AND i.price IS NOT NULL
       AND i.item_type = ANY(${r.eligibleTypes}::text[])
       AND (i.available_from IS NULL OR i.available_from <= ${at})
       AND (i.available_to IS NULL OR i.available_to > ${at})
     ORDER BY i.item_id`;
-  const eligible = rows.filter((row) => !row.owned).map((row) => row.item_id);
+  const sectioned = rows.some((x) => x.shop_section !== null);
+  const pool = (sectioned ? rows.filter((x) => x.shop_section === 'ROTATION') : rows).map((x) => ({
+    id: x.item_id,
+    weight: x.rotation_weight ?? 10,
+  }));
   const day = dayKey(now, cfg.global.rewardTimezone);
   const week = isoWeekKey(day);
-  const featured = r.sections.featured ? rotate(eligible, `F:${week}`, r.seed, r.featuredSlots) : [];
+  const featured = r.sections.featured ? rotateWeighted(pool, `F:${week}`, r.seed, r.featuredSlots) : [];
   const weekly = r.sections.weekly
-    ? rotate(
-        eligible.filter((id) => !featured.includes(id)),
+    ? rotateWeighted(
+        pool.filter((e) => !featured.includes(e.id)),
         `W:${week}`,
         r.seed,
         r.weeklySlots,
       )
     : [];
   const daily = r.sections.daily
-    ? rotate(
-        eligible.filter((id) => !featured.includes(id) && !weekly.includes(id)),
+    ? rotateWeighted(
+        pool.filter((e) => !featured.includes(e.id) && !weekly.includes(e.id)),
         `D:${day}`,
         r.seed,
         r.dailySlots,
       )
     : [];
+  // a real daily discount: the first dailyDiscountSlots daily picks (bundles keep their own pricing) cost
+  // dailyDiscountPct less all day, at quote and at purchase; nothing is shown as discounted that is not
+  const discounts: Record<string, { pct: number; price: number; originalPrice: number; currency: string }> = {};
+  if (r.dailyDiscountPct > 0 && r.dailyDiscountSlots > 0)
+    for (const id of daily
+      .filter((id) => rows.find((x) => x.item_id === id)?.item_type !== 'bundle')
+      .slice(0, r.dailyDiscountSlots)) {
+      const row = rows.find((x) => x.item_id === id)!;
+      discounts[id] = {
+        pct: r.dailyDiscountPct,
+        price: discountedPrice(row.price, r.dailyDiscountPct),
+        originalPrice: row.price,
+        currency: row.currency,
+      };
+    }
+  return { day, week, featured, weekly, daily, discounts };
+}
+
+export const discountedPrice = (price: number, pct: number) => Math.max(1, Math.round((price * (100 - pct)) / 100));
+
+/** Today's discount on one item, recomputed on the server at quote and purchase (0 when none). */
+export async function dailyDiscountPct(
+  sql: AnySql,
+  cfg: GameConfig,
+  releaseId: string,
+  itemId: string,
+  now: number,
+): Promise<number> {
+  if (!cfg.flags.shopRotation || cfg.shop.rotation.dailyDiscountPct <= 0) return 0;
+  return (await rotationPicks(sql, cfg, releaseId, now)).discounts[itemId]?.pct ?? 0;
+}
+
+/**
+ * Today's and this week's featured shelves. Only items the catalog already sells right now are eligible. Owned items
+ * stay on the shelf marked owned (已擁有) and cannot be bought again. The ends are the real period boundaries (next
+ * Taipei midnight, next Monday), never a made-up countdown.
+ */
+export async function shopRotation(sql: Sql, cfg: GameConfig, releaseId: string, userId: string, now: number) {
+  const r = cfg.shop.rotation;
+  if (!cfg.flags.shopRotation) return { enabled: false as const };
+  const picks = await rotationPicks(sql, cfg, releaseId, now);
+  const shown = [...picks.featured, ...picks.weekly, ...picks.daily];
+  const owned = shown.length
+    ? (
+        await sql<{ item_id: string }[]>`
+          SELECT item_id FROM economy.inventory WHERE user_id = ${userId}::uuid AND item_id = ANY(${shown}::text[])`
+      ).map((x) => x.item_id)
+    : [];
   return {
     enabled: true as const,
-    day,
-    week,
-    featured,
-    weekly,
-    daily,
+    ...picks,
+    owned,
     showAll: r.sections.all,
     dailyEndsAt: nextTaipeiMidnight(now, cfg.global.rewardTimezone),
     weeklyEndsAt: nextMonday(now, cfg.global.rewardTimezone),

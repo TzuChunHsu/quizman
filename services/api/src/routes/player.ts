@@ -1099,6 +1099,7 @@ export function playerRoutes() {
         now,
         c.get('profile').is_guest,
         req.themeAssetId,
+        await experience.dailyDiscountPct(d.sql, active.config, active.releaseId, req.itemId, now),
       ),
       201,
     );
@@ -1110,17 +1111,23 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
     assertFlag(active.config, 'purchases');
-    return idem(c, 'shop.purchase', req, async (tx) => ({
-      body: await purchase(
-        tx,
-        active.releaseId,
-        c.get('user').userId,
-        req.quoteId,
-        now,
-        active.config.flags.cosmeticCollections,
-        active.config.flags.dynamicHomeThemes,
-      ),
-    }));
+    return idem(c, 'shop.purchase', req, async (tx) => {
+      const [q] = await tx<{ item_id: string }[]>`SELECT item_id FROM economy.price_quotes WHERE quote_id = ${req.quoteId}`;
+      // the day's discount is recomputed here, so a quote taken before midnight fails with PRICE_CHANGED after it
+      const pct = q ? await experience.dailyDiscountPct(tx, active.config, active.releaseId, q.item_id, now) : 0;
+      return {
+        body: await purchase(
+          tx,
+          active.releaseId,
+          c.get('user').userId,
+          req.quoteId,
+          now,
+          active.config.flags.cosmeticCollections,
+          active.config.flags.dynamicHomeThemes,
+          pct,
+        ),
+      };
+    });
   });
 
   // ---------------------------------------------------------------- home / announcements

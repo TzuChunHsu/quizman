@@ -25,6 +25,10 @@ interface ItemRow {
   bundle_items: string[];
 }
 
+/** A daily discount applies to single items only; bundles keep their own pricing. */
+const withDiscount = (price: number, type: string, pct: number) =>
+  pct > 0 && type !== 'bundle' ? Math.max(1, Math.round((price * (100 - pct)) / 100)) : price;
+
 const available = (i: ItemRow, now: number) =>
   (!i.available_from || i.available_from.getTime() <= now) && (!i.available_to || i.available_to.getTime() > now);
 
@@ -41,7 +45,12 @@ interface CatalogPageRequest {
   allowThemes?: boolean;
 }
 
-type CatalogRow = Omit<ItemRow, 'price_version' | 'available_from'> & { owned: boolean };
+type CatalogRow = Omit<ItemRow, 'price_version' | 'available_from'> & {
+  owned: boolean;
+  unlock_only: boolean;
+  acquisition: string[] | null;
+  shop_section: string | null;
+};
 
 function visibleCatalog(sql: Sql, releaseId: string, userId: string | null, now: number, allowThemes = false) {
   const at = new Date(now);
@@ -69,6 +78,11 @@ function catalogItem(i: CatalogRow) {
     owned: i.owned,
     isDefault: i.is_default,
     availableTo: i.available_to?.toISOString() ?? null,
+    /** operations-ready: never sold; obtained from achievements, missions, events, codes or mail */
+    unlockOnly: i.unlock_only,
+    /** where players can get it (shown on the item page); null = the shop only (older releases) */
+    acquisition: i.acquisition ?? (i.is_default ? ['DEFAULT'] : i.price ? ['SHOP'] : null),
+    shopSection: i.shop_section,
   };
 }
 
@@ -84,7 +98,9 @@ async function catalogRows(
   return sql<CatalogRow[]>`
     SELECT i.item_id, i.item_type, i.name, i.description, i.rarity, i.currency, i.price,
       i.asset_id, i.sort, i.available_to, i.is_default, i.bundle_items,
-      (i.is_default OR inventory.item_id IS NOT NULL) AS owned
+      (i.is_default OR inventory.item_id IS NOT NULL) AS owned,
+      coalesce((to_jsonb(i) ->> 'unlock_only')::boolean, false) AS unlock_only,
+      to_jsonb(i) -> 'acquisition' AS acquisition, to_jsonb(i) ->> 'shop_section' AS shop_section
     ${visibleCatalog(sql, releaseId, userId, now, page?.allowThemes ?? allowThemes)}
     ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
     ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
@@ -172,6 +188,8 @@ export async function quote(
   now: number,
   guest = false,
   themeAssetId?: string,
+  /** today's real discount on this item, computed by the server from the shop rotation (experience.ts) */
+  discountPct = 0,
 ) {
   const [i] = await sql<
     ItemRow[]
@@ -195,7 +213,7 @@ export async function quote(
   const price =
     i.item_type === 'bundle' && cfg.flags.cosmeticCollections
       ? (await bundleOffer(sql, releaseId, userId, i)).price
-      : i.price;
+      : withDiscount(i.price, i.item_type, discountPct);
   const quoteId = newId();
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
   await sql`INSERT INTO economy.price_quotes (quote_id, user_id, item_id, release_id, currency, price, price_version, expires_at)
@@ -211,6 +229,7 @@ export async function purchase(
   now: number,
   allowPartialBundles = false,
   allowThemes = false,
+  discountPct = 0,
 ) {
   const [q] = await tx<
     {
@@ -258,7 +277,10 @@ export async function purchase(
     });
   const offer = partial
     ? await bundleOffer(tx, activeReleaseId, userId, i)
-    : { price: i.price, grantIds: i.item_type === 'bundle' ? i.bundle_items : [i.item_id] };
+    : {
+        price: withDiscount(i.price!, i.item_type, discountPct),
+        grantIds: i.item_type === 'bundle' ? i.bundle_items : [i.item_id],
+      };
   if (offer.price !== q.price)
     throw new ApiError('PRICE_CHANGED', 'price changed; confirm the new price', {
       price: offer.price,

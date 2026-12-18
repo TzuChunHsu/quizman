@@ -360,7 +360,10 @@ export const AchievementDefZ = z.strictObject({
   hidden: z.boolean(),
   condition: z.strictObject({
     metric: z.enum(METRICS),
-    scope: z.string().regex(/^(ALL|CLASSIC|TOPIC|RANKED|ROOM)(:(MULTIPLE_CHOICE|TEXT_ENTRY))?$/),
+    scope: z.custom<StatScope>(
+      (v) => typeof v === 'string' && /^(ALL|CLASSIC|TOPIC|RANKED|ROOM)(:(MULTIPLE_CHOICE|TEXT_ENTRY))?$/.test(v),
+      'unknown scope',
+    ),
     target: z.number().int().positive().max(10_000_000),
   }),
   reward: RewardSpecZ.nullable(),
