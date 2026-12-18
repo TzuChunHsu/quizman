@@ -3,7 +3,9 @@
  *  - structure (zod), MC = exactly 4 distinct options with exactly 1 correct
  *  - text keys: canonical/aliases/negatives collision gate with the same matcher the server uses
  *  - source/licence/reviewer/verification present; volatile facts need a recent verification date
- *  - duplicate & near-duplicate prompts (normalised exact + character-bigram Jaccard), shared fact families
+ *  - duplicate & near-duplicate prompts (normalised exact + character-bigram Jaccard), shared fact families. Image
+ *    prompts are told apart by their picture, not by their words (most say only 「這是什麼？」): an image question is a
+ *    duplicate when the same picture (sha256, or file name before upload) has the same answer in the same topics
  *  - MC answer leaks: prompt or image alt naming the correct option, a distractor that contains the correct option, a
  *    distractor the TEXT variant would accept (G02)
  *  - balance report per category × difficulty × answer mode, and per prompt type (media mix)
@@ -54,6 +56,11 @@ export const AuthoringQuestionZ = z.strictObject({
       license: z.string().min(1).max(100),
       holder: z.string().min(1).max(120),
       sourceUrl: z.string().url().startsWith('https://').optional(),
+      /** sha256 of the picture's bytes, filled by the CMS import from the uploaded file */
+      sha256: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
     })
     .optional(),
   locale: z.string().default('zh-TW'),
@@ -82,6 +89,24 @@ export function jaccard(a: string, b: string): number {
   let inter = 0;
   for (const x of A) if (B.has(x)) inter++;
   return inter / (A.size + B.size - inter);
+}
+
+export const isImagePrompt = (q: Pick<AuthoringQuestion, 'promptType'>) =>
+  q.promptType === 'IMAGE' || q.promptType === 'IMAGE_TEXT';
+
+/** The answer a question is about: the typed canonical answer, else the correct option. */
+function answerOf(q: AuthoringQuestion): string {
+  return q.text?.canonical ?? (q.mc ? q.mc.options[q.mc.correctIndex]! : '');
+}
+
+/**
+ * What makes two questions the same question. Text prompts: the normalised prompt. Image prompts: the picture (its
+ * sha256 once uploaded, else its file name) with the answer and the topics, so 「這是什麼？」 may repeat freely.
+ */
+export function duplicateKey(q: AuthoringQuestion): string {
+  if (!isImagePrompt(q)) return `text:${norm(q.prompt)}`;
+  const picture = q.media?.sha256 ?? `file:${q.media?.file ?? ''}`;
+  return `image:${picture}|${norm(answerOf(q))}|${[...q.topics].sort().join(',')}`;
 }
 
 export function validateBank(
@@ -194,10 +219,17 @@ export function validateBank(
   // duplicates
   const seen = new Map<string, string>();
   for (const q of ok) {
-    const n = norm(q.prompt);
-    const prev = seen.get(n);
-    if (prev) issues.push({ key: q.key, level: 'error', message: `duplicate prompt of ${prev}` });
-    else seen.set(n, q.key);
+    const k = duplicateKey(q);
+    const prev = seen.get(k);
+    if (prev)
+      issues.push({
+        key: q.key,
+        level: 'error',
+        message: isImagePrompt(q)
+          ? `duplicate image question of ${prev} (same picture, answer and topics)`
+          : `duplicate prompt of ${prev}`,
+      });
+    else seen.set(k, q.key);
   }
   const th = opts.nearDupThreshold ?? 0.8;
   for (let i = 0; i < ok.length; i++)
@@ -205,6 +237,8 @@ export function validateBank(
       const a = ok[i]!;
       const b = ok[j]!;
       if (a.factFamily === b.factFamily) continue;
+      // image prompts share their few words on purpose; their picture tells them apart
+      if (isImagePrompt(a) || isImagePrompt(b)) continue;
       const s = jaccard(a.prompt, b.prompt);
       if (s >= th && norm(a.prompt) !== norm(b.prompt))
         issues.push({

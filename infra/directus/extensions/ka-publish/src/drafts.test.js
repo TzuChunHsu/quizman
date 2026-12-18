@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { factFamilyUuid, importReport, OPTION_KEYS, planDraftImport } from './drafts.js';
+import { factFamilyUuid, imageQuestionKey, importReport, OPTION_KEYS, planDraftImport } from './drafts.js';
 import { reviewProblem } from './manifest.js';
 
 const q = (key, over = {}) => ({
@@ -90,4 +90,57 @@ test('approval needs a verification date and a named reviewer; drafts may leave 
   assert.match(reviewProblem({ status: 'approved', verified_at: null, reviewer: 'r' }), /verified_at/);
   assert.match(reviewProblem({ status: 'approved', verified_at: '2026-12-01', reviewer: '  ' }), /reviewer/);
   assert.equal(reviewProblem({ status: 'approved', verified_at: '2026-12-01', reviewer: 'Ann' }), null);
+});
+
+test('image questions share 「這是什麼？」 and become a pending picture plus an image prompt', () => {
+  const sha = 'c'.repeat(64);
+  const img = (key, file, answer) =>
+    q(key, {
+      factFamily: `ff-${key}`,
+      promptType: 'IMAGE_TEXT',
+      prompt: '這是什麼？',
+      mc: undefined,
+      text: { canonical: answer, aliases: [], negatives: [], profile: 'default-v1' },
+      media: {
+        file,
+        alt: '一顆水果',
+        license: 'CC-BY-4.0',
+        holder: 'Someone',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:X.jpg',
+        sha256: sha,
+      },
+    });
+  const files = new Map([
+    ['apple.jpg', 'file-1'],
+    ['pear.jpg', 'file-2'],
+  ]);
+  const { problems, plan } = planDraftImport(
+    [img('i1', 'apple.jpg', '蘋果'), img('i2', 'pear.jpg', '梨子')],
+    topics,
+    new Set(['這是什麼？']),
+    new Set(),
+    files,
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(plan[0].prompt, { type: 'IMAGE_TEXT', text: '這是什麼？' });
+  assert.deepEqual(plan[0].media, {
+    source: 'file-1',
+    kind: 'image',
+    alt: '一顆水果',
+    rights_ref: 'CC-BY-4.0 · Someone · https://commons.wikimedia.org/wiki/File:X.jpg',
+    source_sha256: sha,
+    status: 'pending',
+  });
+  // the same picture with the same answer in the same topic is already in the CMS
+  const again = planDraftImport(
+    [img('i3', 'apple.jpg', ' 蘋果 ')],
+    topics,
+    new Set(),
+    new Set([imageQuestionKey(sha, '蘋果', ['nature'])]),
+    files,
+  );
+  assert.equal(again.plan.length, 0);
+  assert.match(again.problems[0], /同一張圖/);
+  const missing = planDraftImport([img('i4', 'kiwi.jpg', '奇異果')], topics, new Set(), new Set(), files);
+  assert.match(missing.problems[0], /找不到圖片 kiwi.jpg/);
 });

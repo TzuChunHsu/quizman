@@ -11,6 +11,7 @@
  */
 import {
   answerDuel,
+  buildDuelLegStreams,
   buildDuelStreams,
   createDuelState,
   duelExposure,
@@ -100,6 +101,33 @@ export interface PlanQuestion {
   };
   /** from the API plan; used to pair fair duel questions */
   difficulty?: string | null;
+  /** ranked 極限攻防 topic pick: the leg this question belongs to */
+  leg?: number;
+}
+
+/** Ranked 極限攻防 topic pick: the topic of one leg (from the API plan). */
+export interface DuelLegTopic {
+  topicId: string;
+  name: string;
+  /** whose pick this leg plays; null = drawn by the server for a deciding leg */
+  ownerUserId: string | null;
+}
+
+export interface DuelTopicOption {
+  topicId: string;
+  slug: string;
+  name: string;
+}
+
+/**
+ * Ranked 極限攻防 topic pick (ADR 0037): both players pick one topic before the plan is requested. Picks stay hidden
+ * from the opponent until both are in. A missing pick at the deadline is drawn by the API.
+ */
+export interface DuelTopicPick {
+  options: DuelTopicOption[];
+  picks: Record<string, string | null>;
+  deadline: number;
+  done: boolean;
 }
 
 export interface MatchPlan {
@@ -109,6 +137,8 @@ export interface MatchPlan {
   rules: PvpScoringRules;
   textLimits: { maxScalars: number; maxBytes: number };
   questions: PlanQuestion[];
+  /** ranked 極限攻防 topic pick: the topic of every leg */
+  legs?: DuelLegTopic[];
 }
 
 export interface RoomSettings {
@@ -219,6 +249,8 @@ export interface RoomState {
   cs?: CsState;
   /** 極限攻防 duel once the plan is loaded (built at plan time, running from the end of the countdown) */
   duel?: DuelState;
+  /** ranked 極限攻防 topic pick while the room waits for the plan */
+  topicPick?: DuelTopicPick;
 }
 
 /** Why a held shared entry is given back (sent to the API, which refunds the payer once). */
@@ -260,7 +292,14 @@ export interface LockChange {
 }
 
 export type Effect =
-  | { kind: 'REQUEST_PLAN'; matchId: string; userIds: string[] }
+  | {
+      kind: 'REQUEST_PLAN';
+      matchId: string;
+      userIds: string[];
+      /** ranked 極限攻防: TOPICS = load the topics players may pick first; the plan follows once both picked */
+      stage?: 'TOPICS';
+      topicPicks?: Record<string, string | null>;
+    }
   | { kind: 'SETTLE'; matchId: string }
   | { kind: 'ROOM_STATUS'; status: 'OPEN' | 'PLAYING' | 'CLOSED' }
   | { kind: 'LOCKS'; changes: LockChange[] }
@@ -486,7 +525,7 @@ function presentationRules(rules: PvpScoringRules) {
 }
 
 /** Per-player snapshot for RESUME: never contains other players' answers or the correct answer before reveal. */
-export function snapshotFor(s: RoomState, userId: string) {
+export function snapshotFor(s: RoomState, userId: string, now = Date.now()) {
   const q = s.plan && s.qIndex >= 0 ? s.plan.questions[s.qIndex] : null;
   const me = s.players[userId];
   return {
@@ -510,6 +549,8 @@ export function snapshotFor(s: RoomState, userId: string) {
     phaseEndsAt: s.phaseEndsAt,
     ...(s.cs ? { survival: publicCsView(s.cs) } : {}),
     ...(s.duel && s.phase !== 'COUNTDOWN' ? { duel: duelPayload(s, [], s.endedAt ?? 0) } : {}),
+    ...(s.topicPick && !s.plan && s.players[userId] ? { duelTopics: topicPickView(s, userId, now) } : {}),
+    ...(s.plan?.legs ? { duelLegs: s.plan.legs } : {}),
     ...(s.endStatus ? { result: resultPayload(s) } : {}),
   };
 }
@@ -554,9 +595,66 @@ export function canRenewTicket(s: RoomState, userId: string): boolean {
   return s.kind === 'RANKED' && s.expected.includes(userId);
 }
 
-function rankedPlanRequest(s: RoomState): Effect[] {
+function rankedPlanRequest(cfg: GameConfig, s: RoomState): Effect[] {
   if (s.kind !== 'RANKED' || s.phase !== 'WAITING' || !s.expected.every((u) => s.players[u]?.connected)) return [];
-  return [{ kind: 'REQUEST_PLAN', matchId: s.matchId!, userIds: [...s.expected] }];
+  const base = { kind: 'REQUEST_PLAN' as const, matchId: s.matchId!, userIds: [...s.expected] };
+  if (!isDuel(s) || !cfg.quizDuel.rankedTopicPick || s.plan) return [base];
+  if (!s.topicPick) return [{ ...base, stage: 'TOPICS' }];
+  return s.topicPick.done ? [{ ...base, topicPicks: { ...s.topicPick.picks } }] : [];
+}
+
+/** What a player sees of the topic pick: the options, the deadline, their own pick and whether each player picked. */
+function topicPickView(s: RoomState, userId: string, now: number) {
+  const t = s.topicPick!;
+  return {
+    options: t.options,
+    deadline: t.deadline,
+    /** the client counts down from this (its own clock may differ from the server's) */
+    msLeft: Math.max(0, t.deadline - now),
+    myPick: t.picks[userId] ?? null,
+    picked: Object.fromEntries(Object.keys(t.picks).map((u) => [u, t.picks[u] !== null])),
+    done: t.done,
+  };
+}
+
+function topicPickOut(s: RoomState, now: number): Outbound[] {
+  return Object.keys(s.topicPick!.picks).map((u) => ({
+    to: u,
+    type: 'DUEL_TOPICS' as const,
+    payload: topicPickView(s, u, now),
+  }));
+}
+
+/** The API answered with the topics players may pick: the pick starts now. */
+export function duelTopicsLoaded(cfg: GameConfig, s0: RoomState, options: DuelTopicOption[], now: number): Step {
+  if (s0.kind !== 'RANKED' || s0.phase !== 'WAITING' || s0.topicPick || s0.plan || !isDuel(s0)) return step(s0);
+  if (!options.length) return planFailed(s0, 'no 極限攻防 topics are published', now);
+  const s = structuredClone(s0);
+  s.topicPick = {
+    options,
+    picks: Object.fromEntries(s.expected.map((u) => [u, null])),
+    deadline: now + cfg.quizDuel.topicPickSeconds * 1000,
+    done: false,
+  };
+  return step(s, topicPickOut(s, now));
+}
+
+function closeTopicPick(cfg: GameConfig, s: RoomState): Effect[] {
+  s.topicPick!.done = true;
+  return rankedPlanRequest(cfg, s);
+}
+
+/** A player picks the topic of their leg. The opponent only learns that a pick was made, not which. */
+export function pickDuelTopic(cfg: GameConfig, s0: RoomState, userId: string, topicId: string, now: number): Step {
+  const t = s0.topicPick;
+  if (!t || t.done || s0.phase !== 'WAITING') throw new RoomError('INVALID_STATE', 'no topic pick is running');
+  if (!Object.hasOwn(t.picks, userId)) throw new RoomError('FORBIDDEN', 'not a participant of this match');
+  if (t.picks[userId] !== null) throw new RoomError('CONFLICT', 'you already picked a topic');
+  if (!t.options.some((o) => o.topicId === topicId)) throw new RoomError('VALIDATION_FAILED', 'unknown topic');
+  const s = structuredClone(s0);
+  s.topicPick!.picks[userId] = topicId;
+  const effects = Object.values(s.topicPick!.picks).every((p) => p !== null) ? closeTopicPick(cfg, s) : [];
+  return step(s, topicPickOut(s, now), effects);
 }
 
 export function join(
@@ -607,10 +705,10 @@ export function join(
     return step(
       s,
       [
-        { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
+        { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId, now) },
         { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
       ],
-      [...lockEffects(back), ...rankedPlanRequest(s)],
+      [...lockEffects(back), ...rankedPlanRequest(cfg, s)],
     );
   }
   if (s.kind === 'RANKED' && (existing?.left || s.phase !== 'WAITING'))
@@ -641,10 +739,10 @@ export function join(
   };
   if (!s.hostId && s.kind === 'ROOM') s.hostId = user.userId;
   const out: Outbound[] = [
-    { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId) },
+    { to: user.userId, type: 'SNAPSHOT', payload: snapshotFor(s, user.userId, now) },
     { to: 'all', type: 'LOBBY', payload: lobbyView(s) },
   ];
-  return step(s, out, rankedPlanRequest(s));
+  return step(s, out, rankedPlanRequest(cfg, s));
 }
 
 export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
@@ -754,20 +852,30 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
       .filter((p) => !p.left)
       .map((p) => p.userId);
     if (ids.length !== 2 || !rng) return planFailed(s0, 'quiz duel needs exactly 2 players', now);
-    const players = shuffled(rng, ids) as [string, string];
+    // a topic-pick plan says whose topic opens: that player starts leg 1 on their own pick
+    const owners = plan.legs?.slice(0, 2).map((l) => l.ownerUserId);
+    const players = (
+      owners?.length === 2 && owners.every((u) => u && ids.includes(u)) && owners[0] !== owners[1]
+        ? owners
+        : shuffled(rng, ids)
+    ) as [string, string];
     const pool = plan.questions.map((q) => ({
       index: q.index,
       difficulty: q.difficulty ?? null,
       answerLength: [...(q.key.canonical ?? '')].length,
+      leg: q.leg ?? 0,
     }));
+    const rules = duelRules(cfg);
     try {
       s.duel = createDuelState({
-        rules: duelRules(cfg),
+        rules,
         ...(cfg.quizDuel.legs === 3
           ? { coin: (rng.nextUint32() & 1) === 0 ? ('HEADS' as const) : ('TAILS' as const) }
           : {}),
         players,
-        streams: buildDuelStreams(pool, players, rng),
+        ...(plan.legs
+          ? { legStreams: buildDuelLegStreams(pool, players, rules.legs, rng) }
+          : { streams: buildDuelStreams(pool, players, rng) }),
         now: now + cfg.room.countdownMs,
       }).state;
     } catch (e) {
@@ -800,7 +908,12 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
           matchId: s.matchId,
           questionCount: plan.questions.length,
           answerMode: s.settings.answerMode,
-          ...(s.duel ? { mode: 'QUIZ_DUEL', duel: { rules: s.duel.rules, order: s.duel.players } } : {}),
+          ...(s.duel
+            ? {
+                mode: 'QUIZ_DUEL',
+                duel: { rules: s.duel.rules, order: s.duel.players, ...(plan.legs ? { legs: plan.legs } : {}) },
+              }
+            : {}),
           startsAt: s.phaseEndsAt,
           // fixed for the whole match and shown to players before the first question (v1.5 §03)
           rules: presentationRules(s.rules),
@@ -1228,6 +1341,11 @@ export function tick(cfg: GameConfig, s0: RoomState, now: number): Step {
     if (effects.length) out.push({ to: 'all', type: 'LOBBY', payload: lobbyView(s) });
     return step(s, out, effects);
   }
+  if (s.phase === 'WAITING' && s.topicPick && !s.topicPick.done && now >= s.topicPick.deadline && !s.plan) {
+    // the pick closes: a missing pick is drawn by the API
+    effects.push(...closeTopicPick(cfg, s));
+    out.push(...topicPickOut(s, now));
+  }
   if (s.phase === 'WAITING') {
     const noShow = s.kind === 'RANKED' && now >= s.phaseEndsAt && !s.expected.every((u) => s.players[u]?.connected);
     if (!s.plan && (noShow || Object.values(s.players).some((p) => p.abandoned))) {
@@ -1295,6 +1413,7 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
   if (s.phase === 'LOBBY') times.push(s.lobbyExpiresAt);
   if (s.phase === 'WAITING' && s.kind === 'RANKED' && !s.plan && !s.expected.every((u) => s.players[u]?.connected))
     times.push(s.phaseEndsAt);
+  if (s.phase === 'WAITING' && s.topicPick && !s.topicPick.done && !s.plan) times.push(s.topicPick.deadline);
   if (s.phase === 'COUNTDOWN' || s.phase === 'REVEAL') times.push(s.phaseEndsAt);
   if (s.phase === 'QUESTION') times.push(s.qDeadline);
   if (s.phase === 'SURVIVAL' && s.cs?.phase === 'CATEGORY_REVEAL') times.push(s.cs.revealUntil);

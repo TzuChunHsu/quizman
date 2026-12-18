@@ -971,6 +971,18 @@ export const QuizDuelSchema = z
     difficultyWeights: z.strictObject({ EASY: int(0, 100), NORMAL: int(0, 100), HARD: int(0, 100) }),
     /** friend rooms of exactly two players may choose 極限攻防 for typed answers */
     friendRooms: z.boolean(),
+    /** only image prompts (IMAGE, IMAGE_TEXT) are drawn: a duel is "name what you see" (Owner, 2026-12-18) */
+    imageOnly: z.boolean().default(true),
+    /**
+     * Ranked 極限攻防: each player picks one topic tagged `duel`; leg 1 plays the first player's pick, leg 2 the
+     * second's, and a deciding leg a topic the server draws (Owner, 2026-12-18; ADR 0037). Friend rooms keep the
+     * host's topics.
+     */
+    rankedTopicPick: z.boolean().default(true),
+    /** seconds both players have to pick; a missing pick is drawn at random by the server */
+    topicPickSeconds: int(5, 60).default(20),
+    /** questions planned per leg in a topic-pick match (three legs stay within the 120-question plan limit) */
+    topicLegQuestions: int(20, 40).default(40),
   })
   .superRefine((r, ctx) => {
     const shortest = r.legs === 3 ? Math.min(r.initialSeconds, r.deciderSeconds) : r.initialSeconds;
@@ -1400,6 +1412,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     planQuestions: 60,
     difficultyWeights: { EASY: 50, NORMAL: 40, HARD: 10 },
     friendRooms: true,
+    imageOnly: true,
+    rankedTopicPick: true,
+    topicPickSeconds: 20,
+    topicLegQuestions: 40,
   },
 };
 

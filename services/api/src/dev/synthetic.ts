@@ -26,6 +26,10 @@ export interface SyntheticOptions {
   perTier?: number;
   config?: DeepPartial<GameConfig>;
   shop?: boolean;
+  /** typed prompts are image prompts (IMAGE_TEXT with a synthetic picture), as 極限攻防 draws */
+  imagePrompts?: boolean;
+  /** topics carry the `duel` tag (ranked 極限攻防 topic pick) */
+  duelTopics?: boolean;
 }
 
 /** Small-pool config suitable for tests: pool floor 10 → need = max(10, 3×10) = 30 families per tier. */
@@ -52,6 +56,18 @@ export function syntheticManifest(o: SyntheticOptions) {
   const perTier = o.perTier ?? 30;
   const questions = [];
   const topics = [];
+  const media: {
+    mediaVersionId: string;
+    objectKey: string;
+    sha256: string;
+    mime: 'image/webp';
+    width: number;
+    height: number;
+    bytes: number;
+    alt: string;
+    rightsRef: string;
+  }[] = [];
+  const hex64 = () => (seededUuid(rng) + seededUuid(rng)).replaceAll('-', '');
   let n = 0;
   for (let t = 0; t < nTopics; t++) {
     const variantIds: string[] = [];
@@ -79,12 +95,35 @@ export function syntheticManifest(o: SyntheticOptions) {
           reviewer: 'synthetic',
           prompts: [
             { promptVersionId: mcPrompt, type: 'TEXT' as const, text: `測試題 ${n}：選出代號 A${n}` },
-            {
-              promptVersionId: txPrompt,
-              type: 'TEXT' as const,
-              text: `測試題 ${n}：輸入代號`,
-              instructionKey: 'type_code',
-            },
+            o.imagePrompts
+              ? (() => {
+                  const sha = hex64();
+                  const mediaVersionId = seededUuid(rng);
+                  media.push({
+                    mediaVersionId,
+                    objectKey: `${sha}.webp`,
+                    sha256: sha,
+                    mime: 'image/webp',
+                    width: 512,
+                    height: 512,
+                    bytes: 1_000,
+                    alt: `測試圖片 ${n}`,
+                    rightsRef: 'synthetic-test-data',
+                  });
+                  return {
+                    promptVersionId: txPrompt,
+                    type: 'IMAGE_TEXT' as const,
+                    text: '這是什麼？',
+                    mediaVersionId,
+                    instructionKey: 'type_code',
+                  };
+                })()
+              : {
+                  promptVersionId: txPrompt,
+                  type: 'TEXT' as const,
+                  text: `測試題 ${n}：輸入代號`,
+                  instructionKey: 'type_code',
+                },
           ],
           variants: [
             {
@@ -126,7 +165,7 @@ export function syntheticManifest(o: SyntheticOptions) {
       category: CATS[t % CATS.length]!,
       sort: t,
       answerModes: ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as ('MULTIPLE_CHOICE' | 'TEXT_ENTRY')[],
-      tags: [],
+      tags: o.duelTopics ? ['duel'] : [],
       variantIds,
     });
   }
@@ -182,7 +221,7 @@ export function syntheticManifest(o: SyntheticOptions) {
     createdAt: '2026-01-01T00:00:00.000Z',
     approvedBy: ['synthetic-reviewer'],
     config: (o.config ?? TEST_CONFIG_LAYER) as Record<string, unknown>,
-    media: [],
+    media,
     questions,
     topics,
     shopItems,
