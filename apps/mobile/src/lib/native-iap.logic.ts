@@ -116,3 +116,18 @@ export function nativeResultText(result: NativeBuyResult): { kind: 'success' | '
       return null;
   }
 }
+
+/** StoreKit can replay an older transaction for the same SKU. Only the current intent belongs to this buy.
+ * Apple UUID casing is not significant. Other transactions stay available for recovery and server verification. */
+export function purchaseForIntent<
+  T extends { productId: string; appAccountToken?: string | null; purchaseToken?: string | null },
+>(purchases: readonly T[], productId: string, token: string): T | undefined {
+  if (!token) return undefined;
+  return purchases.find(
+    (p) =>
+      p.productId === productId &&
+      !!p.purchaseToken &&
+      typeof p.appAccountToken === 'string' &&
+      p.appAccountToken.toLowerCase() === token.toLowerCase(),
+  );
+}
