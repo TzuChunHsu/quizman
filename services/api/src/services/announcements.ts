@@ -12,7 +12,7 @@ import {
   uuid,
 } from '@ka/shared';
 import type { MediaSigner } from './content';
-import { announcementReadsAvailable, announcementTargetingAvailable, operationsReadyAvailable } from './schema-caps';
+
 import { publicImage } from './topics';
 
 /** What the client says it is. Unknown or malformed values count as "not said": only untargeted notices match. */
@@ -112,20 +112,9 @@ export async function homeAnnouncements(
   },
 ): Promise<{ items: HomeAnnouncementRow[]; unreadCount: number | null }> {
   const at = new Date(o.now);
-  if (!(await announcementTargetingAvailable(sql))) {
-    const items = await sql<HomeAnnouncementRow[]>`
-      SELECT announcement_id, title, body, link_url, starts_at, ends_at FROM content.release_announcements
-      WHERE release_id = ${o.releaseId} AND (starts_at IS NULL OR starts_at <= ${at}) AND (ends_at IS NULL OR ends_at > ${at})
-      ORDER BY starts_at DESC NULLS LAST, announcement_id ASC
-      LIMIT ${o.limit}`;
-    return { items, unreadCount: null };
-  }
-  const reads = await announcementReadsAvailable(sql);
-  const ops = await operationsReadyAvailable(sql);
-  const readExpr = reads
-    ? sql`EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
-                   AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id)`
-    : sql`NULL::boolean`;
+
+  const readExpr = sql`EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
+                   AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id)`;
   const rows = await sql<(HomeAnnouncementRow & MediaColumns & { unread_total: number })[]>`
     WITH visible AS (
       SELECT n.*, ${readExpr} AS read FROM content.release_announcements n
@@ -134,14 +123,14 @@ export async function homeAnnouncements(
         ${visibleToViewer(sql, o.viewer)}
     )
     SELECT v.announcement_id, v.title, v.body, v.link_url, v.starts_at, v.ends_at, v.category, v.priority, v.pinned,
-           v.urgent, v.action_screen, v.read, ${ops ? sql`v.home_banner, v.popup,` : sql``}
+           v.urgent, v.action_screen, v.read, v.home_banner, v.popup,
            m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height,
            (SELECT count(*) FROM visible WHERE read IS FALSE)::int AS unread_total
     FROM visible v LEFT JOIN content.media_versions m ON m.media_version_id = v.media_version_id
-    ORDER BY v.urgent DESC, ${ops ? sql`(v.popup AND v.read IS FALSE) DESC, v.home_banner DESC,` : sql``}
+    ORDER BY v.urgent DESC, (v.popup AND v.read IS FALSE) DESC, v.home_banner DESC,
              v.pinned DESC, v.priority DESC, v.starts_at DESC NULLS LAST, v.announcement_id ASC
     LIMIT ${o.limit}`;
-  const unreadCount = reads ? (rows[0]?.unread_total ?? 0) : null;
+  const unreadCount = rows[0]?.unread_total ?? 0;
   const items = await withImages(
     rows.map(({ unread_total: _u, ...rest }) => rest),
     o.media,
@@ -156,16 +145,12 @@ export async function pinnedAnnouncements(
   o: { releaseId: string; viewer: AnnouncementViewer; userId: string; now: number; media: MediaSigner | null },
 ) {
   const at = new Date(o.now);
-  const reads = await announcementReadsAvailable(sql);
+
   const rows = await sql<(HomeAnnouncementRow & MediaColumns)[]>`
     SELECT n.announcement_id, n.title, n.body, n.link_url, n.starts_at, n.ends_at, n.category, n.priority, n.pinned,
            n.urgent, n.action_screen,
-           ${
-             reads
-               ? sql`EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
-                       AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id)`
-               : sql`NULL::boolean`
-           } AS read,
+           EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
+                       AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id) AS read,
            m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height
     FROM content.release_announcements n LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id
     WHERE n.release_id = ${o.releaseId} AND n.pinned
@@ -196,8 +181,7 @@ export async function withdrawAnnouncement(
 ): Promise<{ withdrawn: string; releases: number }> {
   const id = NoticeId.safeParse(target);
   if (!id.success) throw new ApiError('VALIDATION_FAILED', 'targetId must be an announcement id');
-  if (!(await announcementTargetingAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'announcement withdrawal needs database migration 0049');
+
   const [known] = await tx<{ releases: number }[]>`
     SELECT count(*)::int AS releases FROM content.release_announcements WHERE announcement_id = ${id.data}`;
   if (!known?.releases) throw new ApiError('NOT_FOUND', 'announcement not found in any release');
@@ -218,8 +202,7 @@ export async function restoreAnnouncement(
 ): Promise<{ restored: string }> {
   const id = NoticeId.safeParse(target);
   if (!id.success) throw new ApiError('VALIDATION_FAILED', 'targetId must be an announcement id');
-  if (!(await announcementTargetingAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'announcement withdrawal needs database migration 0049');
+
   const [row] = await tx<{ announcement_id: string }[]>`
     UPDATE content.announcement_withdrawals SET restored_by = ${actor}, restored_at = ${new Date(now)}
     WHERE announcement_id = ${id.data} AND restored_at IS NULL RETURNING announcement_id`;

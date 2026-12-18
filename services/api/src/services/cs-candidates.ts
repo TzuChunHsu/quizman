@@ -25,7 +25,6 @@ import {
   type CsCandidateOutboxItem,
 } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
-import { csEvidenceAvailable } from './schema-caps';
 
 export type CandidateStatus = 'PENDING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED' | 'MERGED' | 'ARCHIVED';
 
@@ -228,7 +227,7 @@ export async function ingestCandidateBatchPg(
   // confusables and bans; semantic hints are not stored by the ingestion path.
   const indexes = new Map<string, ReturnType<typeof buildCategoryIndex>>();
   const reviewGroups = cfg.survival.candidateReviewGroups;
-  const withEvidence = await csEvidenceAvailable(sql);
+
   for (const item of input.items) {
     if (item.categoryId === 'custom' || !evidenceAccepted(cfg, item.evidence)) {
       skippedIneligible++;
@@ -327,8 +326,7 @@ export async function ingestCandidateBatchPg(
             ELSE game.cs_candidate_answers.status
           END
       `;
-      if (withEvidence)
-        await q`
+      await q`
           UPDATE game.cs_candidate_answers SET
             evidence_unanimous = evidence_unanimous + ${ev === 'UNANIMOUS' ? 1 : 0},
             evidence_majority = evidence_majority + ${ev === 'MAJORITY' ? 1 : 0},

@@ -11,12 +11,9 @@
  * The database policies read the database clock, so purge rows are aged against the real time.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { connect } from '@ka/db';
-import { listMigrations, migrate, MIGRATIONS_DIR } from '@ka/db/tooling';
+
 import { canonicalJson, sha256, STUDIO_CONTACT } from '@ka/shared';
 import {
   CLOSED_SUPPORT_STATUSES,
@@ -27,19 +24,8 @@ import {
   purgeHistory,
 } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
-import { resetSchemaCapsCache } from '../src/services/schema-caps';
-import {
-  ADMIN_URL,
-  SECRETS,
-  attach,
-  call,
-  publishSynthetic,
-  setup,
-  signedCall,
-  token,
-  uid,
-  type Harness,
-} from './helpers';
+
+import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
@@ -421,91 +407,6 @@ describe('support moved to email (P0-06)', () => {
     await expect(
       h.api`INSERT INTO ops.support_requests (user_id, category, message) VALUES (${p.id}, 'OTHER', 'x')`,
     ).rejects.toThrow(/permission denied/);
-  });
-});
-
-describe('before migration 0031', () => {
-  it('keeps the old behaviour, and 0031 backfills the summary and the per-match changes exactly', async () => {
-    const name = 'minimization_v2_premig';
-    const db = `ka_test_${name}`;
-    const root = connect({ url: ADMIN_URL, max: 1 });
-    const dir = mkdtempSync(join(tmpdir(), 'mig30-'));
-    for (const m of listMigrations().filter((x) => x.name < '0031'))
-      symlinkSync(join(MIGRATIONS_DIR, m.name), join(dir, m.name));
-    await root.unsafe(`SELECT pg_advisory_lock(7071107)`);
-    try {
-      await root.unsafe(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
-      await root.unsafe(`CREATE DATABASE ${db}`);
-      const adm = connect({ url: ADMIN_URL.replace(/\/[^/]*$/, `/${db}`), max: 1 });
-      await migrate(adm, dir);
-      await adm.end();
-    } finally {
-      await root.unsafe(`SELECT pg_advisory_unlock(7071107)`);
-      await root.end();
-      rmSync(dir, { recursive: true, force: true });
-    }
-    // this database stops before 0031 and 0032; the isolate-wide "0032 seen" answer came from the other databases
-    resetSchemaCapsCache();
-    const g = await attach(name, { start: Date.now() });
-    try {
-      await publishSynthetic(g, { releaseId: 'r-pre-1', seq: 1 });
-      await rolloverSeason(g.api, g.clock.now());
-      const rel = (await g.admin<{ release_id: string }[]>`SELECT release_id FROM content.active_release`)[0]!
-        .release_id;
-      const ss = (
-        await g.admin<{ season_id: string }[]>`SELECT season_id FROM game.seasons WHERE status = 'ACTIVE'`
-      )[0]!.season_id;
-      const [a, b] = [await player(g), await player(g)];
-      const wins = [a.id, a.id, b.id, a.id, a.id, a.id, b.id];
-      for (const w of wins) {
-        const s = await settle(g, {
-          kind: 'RANKED',
-          rel,
-          seasonId: ss,
-          players: [
-            { userId: a.id, total: w === a.id ? 9000 : 4000 },
-            { userId: b.id, total: w === b.id ? 9000 : 4000 },
-          ],
-        });
-        expect(s.res.status, JSON.stringify(s.res.body.error)).toBe(200);
-      }
-      expect(await n(g.admin`SELECT count(*)::int AS n FROM game.rating_history`)).toBe(wins.length * 2);
-      // the old summary (derived from rating_history) and the old history read still work
-      const before = (await call(g, 'GET', '/v1/me/ranked', { token: a.tok })).body.data.seasons[0];
-      expect(before).toMatchObject({ currentWinStreak: 0, bestWinStreak: 3 });
-      const oldHist = (await call(g, 'GET', '/v1/me/history?type=MATCH', { token: a.tok })).body.data.matches;
-      expect(oldHist).toHaveLength(wins.length);
-      // the support endpoint has already moved, the purge does nothing yet
-      expect((await purgeHistory(g.api, Date.now())).applied).toBe(false);
-
-      // apply 0031 and compare
-      await migrate(g.admin);
-      const after = (await call(g, 'GET', '/v1/me/ranked', { token: a.tok })).body.data.seasons[0];
-      expect(after).toEqual(before);
-      const bAfter = (await call(g, 'GET', '/v1/me/ranked', { token: b.tok })).body.data.seasons[0];
-      expect(bAfter).toMatchObject({ currentWinStreak: 1, bestWinStreak: 1 });
-      const newHist = (await call(g, 'GET', '/v1/me/history?type=MATCH', { token: a.tok })).body.data.matches;
-      expect(newHist).toEqual(oldHist);
-      const diff = await n(g.admin`
-        SELECT count(*)::int AS n FROM game.rating_history rh JOIN game.match_players mp USING (match_id, user_id)
-        WHERE (mp.rating_before, mp.rating_after, mp.rating_delta) IS DISTINCT FROM (rh.before, rh.after, rh.delta)`);
-      expect(diff).toBe(0);
-      // a settlement after 0031 continues the backfilled streak
-      const s = await settle(g, {
-        kind: 'RANKED',
-        rel,
-        seasonId: ss,
-        players: [
-          { userId: a.id, total: 1000 },
-          { userId: b.id, total: 9000 },
-        ],
-      });
-      expect(s.res.status).toBe(200);
-      const last = (await call(g, 'GET', '/v1/me/ranked', { token: b.tok })).body.data.seasons[0];
-      expect(last).toMatchObject({ currentWinStreak: 2, bestWinStreak: 2 });
-    } finally {
-      await g.close();
-    }
   });
 });
 

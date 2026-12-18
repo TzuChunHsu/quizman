@@ -5,7 +5,7 @@
  * If the CMS is down nothing here changes: the game keeps the last active release (plan §06).
  */
 import type { AnySql } from '@ka/db';
-import { ApiError, validateStoredConfig, type GameConfig } from '@ka/shared';
+import { ApiError, validateConfig, type GameConfig } from '@ka/shared';
 
 export interface ActiveConfig {
   releaseId: string;
@@ -83,7 +83,7 @@ export async function applyActivePointer(sql: AnySql, now: number, row: ActivePo
     const [c] = await sql<{ config: unknown }[]>`
       SELECT config FROM content.releases WHERE release_id = ${row.release_id} AND config_hash = ${row.config_hash}`;
     if (!c) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release');
-    base = validateStoredConfig(c.config);
+    base = validateConfig(c.config);
     parsedConfigs.clear();
     parsedConfigs.set(key, base);
   }

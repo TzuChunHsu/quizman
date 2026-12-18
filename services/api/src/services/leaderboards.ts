@@ -181,19 +181,6 @@ const before = (sql: AnySql, b: Board, p: Pos) =>
 const after = (sql: AnySql, b: Board, p: Pos) =>
   sql`${b.s1} <= ${p.s1} AND (${b.s1} < ${p.s1} OR (${b.s1} = ${p.s1} AND (${b.t}, b.user_id) > (${p.t}::text::timestamptz, ${p.userId}::uuid)))`;
 
-let snapshotTables: { ok: boolean; checkedAt: number } | null = null;
-async function snapshotsAvailable(sql: AnySql, now: number) {
-  if (snapshotTables && now - snapshotTables.checkedAt >= 0 && now - snapshotTables.checkedAt < 5 * 60_000)
-    return snapshotTables.ok;
-  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.leaderboard_rank_samples') IS NOT NULL AS ok`;
-  snapshotTables = { ok: !!row?.ok, checkedAt: now };
-  return snapshotTables.ok;
-}
-/** Tests only. */
-export function resetRankSnapshotTableCache() {
-  snapshotTables = null;
-}
-
 async function countBefore(sql: AnySql, b: Board, me: Pos, cap?: number) {
   const [row] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM (
@@ -206,7 +193,6 @@ export async function rankOn(sql: AnySql, b: Board, me: Pos, now: number): Promi
   const live = (rank: number): Place => ({ rank, rankAsOf: new Date(now).toISOString(), rankRealtime: true });
   const top = await countBefore(sql, b, me, LIVE_RANK_LIMIT);
   if (top < LIVE_RANK_LIMIT) return live(top + 1);
-  if (!(await snapshotsAvailable(sql, now))) return live(1 + (await countBefore(sql, b, me)));
 
   // the nearest sample at or above the caller, from a snapshot no older than 5 minutes, in one statement
   const minAsOf = new Date(now - RANK_SNAPSHOT_MAX_AGE_MS);
@@ -261,8 +247,6 @@ export async function rebuildRankSnapshots(
   now: number,
   opts: { maxBoards?: number; budgetMs?: number; clock?: () => number; sampleEvery?: number } = {},
 ) {
-  const [exists] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.leaderboard_rank_samples') IS NOT NULL AS ok`;
-  if (!exists?.ok) return { skipped: 'migration' as const };
   const clock = opts.clock ?? Date.now;
   const every = opts.sampleEvery ?? RANK_SAMPLE_EVERY;
   const t0 = clock();

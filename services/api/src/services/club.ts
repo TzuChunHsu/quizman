@@ -12,7 +12,7 @@ import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { addCounter, readCounter } from './counters';
 import { grantCredits, policyFrom } from './credits';
-import { liveOpsAvailable } from './schema-caps';
+
 import { credit, ensureWallets } from './wallet';
 
 export interface ActivePass {
@@ -23,7 +23,6 @@ export interface ActivePass {
 
 /** The pass in force now (the one ending last, when purchases overlap). */
 export async function activePass(sql: AnySql, userId: string, now: number): Promise<ActivePass | null> {
-  if (!(await liveOpsAvailable(sql))) return null;
   const [p] = await sql<{ pass_id: string; starts_at: Date; ends_at: Date }[]>`
     SELECT pass_id, starts_at, ends_at FROM economy.club_passes
     WHERE user_id = ${userId} AND status = 'ACTIVE' AND starts_at <= ${new Date(now)} AND ends_at > ${new Date(now)}
@@ -88,7 +87,7 @@ export async function clubStatus(sql: AnySql, cfg: GameConfig, userId: string, n
 /** Claim today's club gems. Missed days are not paid later (the store page says so). */
 export async function claimPassDaily(tx: TxSql, cfg: GameConfig, userId: string, now: number) {
   if (!cfg.flags.clubPass) throw new ApiError('MODE_DISABLED', 'QuizMan 俱樂部月卡 is off');
-  if (!(await liveOpsAvailable(tx))) throw new ApiError('FEATURE_UNAVAILABLE', 'club pass is not set up yet');
+
   const pass = await activePass(tx, userId, now);
   if (!pass) throw new ApiError('FORBIDDEN', 'no active QuizMan 俱樂部月卡');
   const day = dayKey(now, cfg.global.rewardTimezone);
@@ -112,7 +111,7 @@ interface Supply {
 
 export async function supplyStatus(sql: AnySql, cfg: GameConfig, userId: string, now: number) {
   if (!cfg.flags.weeklySupply) return null;
-  if (!(await liveOpsAvailable(sql))) return null;
+
   const day = dayKey(now, cfg.global.rewardTimezone);
   const [s] = await sql<
     Supply[]
@@ -132,7 +131,7 @@ export async function supplyStatus(sql: AnySql, cfg: GameConfig, userId: string,
 /** Claim today's 每週補給 (one claim per day; seven claims complete a week, missed days don't reset progress). */
 export async function claimSupply(tx: TxSql, cfg: GameConfig, user: { userId: string; isGuest: boolean }, now: number) {
   if (!cfg.flags.weeklySupply) throw new ApiError('MODE_DISABLED', '每週補給 is off');
-  if (!(await liveOpsAvailable(tx))) throw new ApiError('FEATURE_UNAVAILABLE', '每週補給 is not set up yet');
+
   if (user.isGuest) throw new ApiError('GUEST_NOT_ALLOWED', 'link Google, Facebook or Apple to collect 每週補給');
   const { userId } = user;
   const day = dayKey(now, cfg.global.rewardTimezone);

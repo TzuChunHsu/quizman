@@ -28,7 +28,6 @@ import {
 } from '@ka/shared';
 import { z } from 'zod';
 import type { MediaStore } from '../deps';
-import { cosmeticAssetsAvailable } from './schema-caps';
 
 const uuid = z.string().uuid();
 
@@ -235,11 +234,7 @@ export async function cosmeticStoreReview(
   const errors: string[] = [];
   const warnings: string[] = [];
   if (!usesCosmeticArt(m, opts.config)) return { errors, warnings, preview: null };
-  if (!(await cosmeticAssetsAvailable(sql))) {
-    if ((m.cosmeticAssets?.length ?? 0) > 0 || m.shopItems.some((s) => s.assetVersionId !== undefined))
-      errors.push('cosmetic art needs database migration 0056');
-    return { errors, warnings, preview: null };
-  }
+
   const versions = m.cosmeticAssets ?? [];
   const ids = versions.map((v) => v.assetVersionId);
   const stored = ids.length
@@ -419,7 +414,6 @@ export async function insertCosmeticVersions(tx: TxSql, m: CosmeticManifest) {
 /** Throws unless migration 0056 is present when the manifest carries cosmetic art. */
 export async function assertCosmeticSchema(sql: AnySql, m: CosmeticManifest) {
   const carries = (m.cosmeticAssets?.length ?? 0) > 0 || m.shopItems.some((s) => s.assetVersionId !== undefined);
-  if (carries && !(await cosmeticAssetsAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'cosmetic art needs database migration 0056');
+
   return carries;
 }

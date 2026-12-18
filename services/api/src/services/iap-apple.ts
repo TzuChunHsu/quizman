@@ -29,7 +29,7 @@ import { ApiError, sha256, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { claimedEnvironment, type AppleTransaction, type AppleVerifier } from './apple/verifier';
 import { topUpsOpen } from './iap-provider';
-import { iapLedgerAvailable, iapOperationsAvailable } from './schema-caps';
+
 import {
   settlePurchase,
   settleRefund,
@@ -75,7 +75,6 @@ export function verifierFor(verifiers: AppleVerifiers, signed: string): AppleVer
 
 /** An active Sandbox tester (migration 0058). Without the migration nobody is. */
 export async function isSandboxTester(sql: Sql | TxSql, userId: string): Promise<boolean> {
-  if (!(await iapOperationsAvailable(sql))) return false;
   const [row] = await sql`
     SELECT 1 FROM economy.iap_sandbox_testers WHERE user_id = ${userId} AND revoked_at IS NULL`;
   return !!row;
@@ -84,11 +83,6 @@ export async function isSandboxTester(sql: Sql | TxSql, userId: string): Promise
 /** Native top-ups may be sold only when top-ups are open and the selected provider is the (built) native path. */
 export function nativePurchasesOpen(config: GameConfig): boolean {
   return topUpsOpen(config) && (config.shop?.iap as { provider?: unknown } | undefined)?.provider === 'native';
-}
-
-async function requireLedger(sql: Sql | TxSql): Promise<void> {
-  if (!(await iapLedgerAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'native purchases need database migration 0057');
 }
 
 export interface PurchaseIntent {
@@ -112,7 +106,6 @@ export async function createPurchaseIntent(
     now: number;
   },
 ): Promise<PurchaseIntent> {
-  await requireLedger(tx);
   const [profile] = await tx<{ is_guest: boolean; deleted_at: Date | null }[]>`
     SELECT is_guest, deleted_at FROM game.profiles WHERE user_id = ${input.userId}`;
   if (!profile || profile.deleted_at) throw new ApiError('NOT_FOUND', 'player not found');
@@ -225,7 +218,6 @@ export async function settleAppleTransaction(
     storeEnvironment?: StoreEnvironment;
   },
 ): Promise<AppleTransactionResult> {
-  await requireLedger(tx);
   const { ref, productId, evidence } = v;
   const { txId, environment } = ref;
   const token = v.appAccountToken;
@@ -331,7 +323,7 @@ export async function settleAppleTransaction(
     VALUES (${ref.platform}, ${txId}, ${environment}, ${input.source}, ${status}, ${note}, ${evidence})`;
   // IAP-06 bookkeeping: a held row is due for reconciliation shortly; a settled one is not. The reconciliation job sets
   // its own backoff after each attempt, so its settlements leave the schedule alone.
-  if (await iapOperationsAvailable(tx)) {
+  {
     if (status !== 'VERIFIED')
       await tx`
         UPDATE economy.iap_transactions SET next_reconcile_at = NULL
@@ -362,7 +354,6 @@ export async function recordAppleTransaction(
     config?: GameConfig;
   },
 ): Promise<AppleTransactionResult> {
-  await requireLedger(sql);
   const set: AppleVerifiers = 'primary' in verifiers ? verifiers : { primary: verifiers };
   const verifier = verifierFor(set, input.signedTransaction);
   if (!verifier) throw new ApiError('FEATURE_UNAVAILABLE', 'App Store verification is not configured');

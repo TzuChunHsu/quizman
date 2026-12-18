@@ -18,7 +18,6 @@ import {
   type GameConfig,
   type VariantUse,
 } from '@ka/shared';
-import { cosmeticAssetsAvailable } from './schema-caps';
 
 export interface Art {
   /** asset version id */
@@ -117,7 +116,7 @@ export async function itemArt(
   opts: { scope: ArtScope; now: number; withRender?: boolean },
 ): Promise<Map<string, Art>> {
   const out = new Map<string, Art>();
-  if (!opts.scope.enabled || !itemIds.length || !(await cosmeticAssetsAvailable(sql))) return out;
+  if (!opts.scope.enabled || !itemIds.length) return out;
   const rows = await sql<ArtRow[]>`
     SELECT i.item_id, v.asset_version_id, v.item_type, v.files, v.render, v.min_app_version
     FROM content.release_shop_items i

@@ -286,7 +286,7 @@ Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). S
 | `flags.roomSharedEntry` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: internal.ts, player.ts, category-banks.ts, matches.ts +2 | READ |
 | `flags.quizDuel` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: api.ts, quiz-duel.ts, matches.ts, ranked-live-health.ts +6 | READ |
-| `flags.retentionV3` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts, schema-caps.ts | READ |
+| `flags.retentionV3` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts | READ |
 | `flags.csConsensus` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts | READ |
 | `flags.csCustomCategories` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts, room-do.ts | READ |
 | `flags.csCommunityCollection` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: internal.ts, cs-candidates.ts, room-core.ts | READ |

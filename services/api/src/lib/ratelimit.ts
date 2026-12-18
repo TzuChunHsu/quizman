@@ -16,24 +16,6 @@ import { ApiError, sha256 } from '@ka/shared';
  */
 export const EPHEMERAL_BUCKETS: ReadonlySet<string> = new Set(['answer', 'room.ticket', 'queue']);
 
-/** Whether migration 0028 created ops.rate_limits_ephemeral; checked at most once per isolate every 5 minutes. */
-let ephemeralTable: { ok: boolean; checkedAt: number } | null = null;
-const RECHECK_MS = 5 * 60_000;
-
-export async function ephemeralLimiterAvailable(sql: AnySql, now: number): Promise<boolean> {
-  if (ephemeralTable && now - ephemeralTable.checkedAt >= 0 && now - ephemeralTable.checkedAt < RECHECK_MS)
-    return ephemeralTable.ok;
-  // to_regclass never raises, so this is safe inside a caller's transaction.
-  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.rate_limits_ephemeral') IS NOT NULL AS ok`;
-  ephemeralTable = { ok: !!row?.ok, checkedAt: now };
-  return ephemeralTable.ok;
-}
-
-/** Tests only: forget the cached table check. */
-export function resetRateLimitTableCache(): void {
-  ephemeralTable = null;
-}
-
 export async function rateLimit(
   sql: AnySql,
   actor: string,
@@ -43,7 +25,7 @@ export async function rateLimit(
   now: number,
 ): Promise<void> {
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
-  const ephemeral = EPHEMERAL_BUCKETS.has(bucket) && (await ephemeralLimiterAvailable(sql, now));
+  const ephemeral = EPHEMERAL_BUCKETS.has(bucket);
   const [row] = ephemeral
     ? await sql<{ hits: number }[]>`
     INSERT INTO ops.rate_limits_ephemeral (actor, bucket, window_start, hits) VALUES (${actor}, ${bucket}, ${windowStart}, 1)

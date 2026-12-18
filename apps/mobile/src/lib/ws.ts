@@ -41,7 +41,7 @@ export class MatchSocket {
     this.clearReconnect();
     this.stopPing();
     if (this.attempt === 0) this.onStatus('connecting');
-    const ws = new WebSocket(this.url, ['ka.v1', 'ka.cs-delta', `t.${this.ticket}`]);
+    const ws = new WebSocket(this.url, ['ka.v1', `t.${this.ticket}`]);
     this.ws = ws;
     ws.onopen = () => {
       if (this.ws !== ws) return;

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CreateSurvivalRoomReqZ, DEFAULT_CONFIG, validateStoredConfig, type GameConfig } from '@ka/shared';
+import { CreateSurvivalRoomReqZ, DEFAULT_CONFIG, validateConfig, type GameConfig } from '@ka/shared';
 import { syntheticPublishBody } from '../src/dev/synthetic';
 import { loadActiveConfig } from '../src/services/config-provider';
 import { assertRetentionV5Enabled, loadPublishedHomeThemes } from '../src/services/cosmetic-collections';
@@ -18,13 +18,13 @@ const flags = [
   'retentionV5',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
-it('defaults all ten V5 flags to OFF, including when loading an older signed config', () => {
+it('defaults all ten V5 flags to OFF and rejects incomplete snapshots', () => {
   const stored = structuredClone(DEFAULT_CONFIG);
   for (const flag of flags) Reflect.deleteProperty(stored.flags, flag);
   for (const flag of flags) {
     expect(DEFAULT_CONFIG.flags[flag], flag).toBe(false);
-    expect(validateStoredConfig(stored).flags[flag], flag).toBe(false);
   }
+  expect(() => validateConfig(stored)).toThrow();
 });
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)('isolated V5 flag rollout', () => {

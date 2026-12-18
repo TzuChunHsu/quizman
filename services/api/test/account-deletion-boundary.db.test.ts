@@ -135,29 +135,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     ]);
   });
 
-  it('preserves account deletion before the additive migration and denies public outbox reads after it', async () => {
-    const user = uid(),
-      room = uid();
+  it('denies public outbox reads', async () => {
     await expect(
       h.admin.begin(async (tx) => {
         await tx`SET LOCAL ROLE authenticated`;
         return tx`SELECT * FROM ops.account_deletion_realtime_outbox`;
       }),
     ).rejects.toMatchObject({ code: '42501' });
-    await expect(
-      h.admin.begin(async (tx) => {
-        await tx`DROP TABLE ops.account_deletion_realtime_outbox`;
-        await tx`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${user}, 'mixed fixture', ${user})`;
-        await tx`INSERT INTO game.activity_reservations (user_id, kind, ref_id, state, expires_at)
-        VALUES (${user}, 'ROOM', ${room}, 'LOBBY', now() + interval '10 minutes')`;
-        await tx`SET LOCAL ROLE ka_api`;
-        expect(await requestDeletion(tx, user, h.clock.now())).toEqual({ status: 'PENDING' });
-        expect(await tx`SELECT state FROM game.activity_reservations WHERE user_id = ${user}`).toEqual([
-          { state: 'CANCELLED' },
-        ]);
-        throw new Error('rollback schema experiment');
-      }),
-    ).rejects.toThrow('rollback schema experiment');
   });
 
   it('leases a notice before calling transport and clears only an exact successful acknowledgement', async () => {

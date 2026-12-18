@@ -9,12 +9,7 @@
  */
 import type { AnySql, Sql } from '@ka/db';
 import { dayKey } from '@ka/shared';
-import { activityAvailable, economyDailyAvailable, supportRequestsPresent, v8OperationsAvailable } from './schema-caps';
-
-async function tableExists(sql: AnySql, name: string): Promise<boolean> {
-  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${name}) IS NOT NULL AS ok`;
-  return !!row?.ok;
-}
+import { supportRequestsPresent } from './schema-caps';
 
 const DAY = 86_400_000;
 const TAIPEI = 'Asia/Taipei';
@@ -124,7 +119,6 @@ async function foldStep(sql: Sql, now: number): Promise<{ ledger: number; credit
 
 /** The scheduled step: fold until caught up or ECONOMY_FOLD_MAX_STEPS, then prune aggregates past retention. */
 export async function runEconomyFoldJob(sql: Sql, now: number) {
-  if (!(await economyDailyAvailable(sql))) return { applied: false as const };
   let ledger = 0;
   let credits = 0;
   for (let i = 0; i < ECONOMY_FOLD_MAX_STEPS; i++) {
@@ -142,7 +136,6 @@ export async function runEconomyFoldJob(sql: Sql, now: number) {
 
 /** The newest `days` Taipei days of the fold, newest first. */
 export async function economySeries(sql: AnySql, now: number, days = 90): Promise<EconomyDay[]> {
-  if (!(await economyDailyAvailable(sql))) return [];
   const from = addDays(dayKey(now), -(days - 1));
   const rows = await sql<
     {
@@ -239,22 +232,7 @@ async function playerFigures(sql: AnySql, now: number): Promise<Kpi[]> {
     kpi('players', 4, 'players.new_7d', '近 7 天新玩家', p!.new_7d, '人', 'EXACT', ''),
     kpi('players', 5, 'players.new_30d', '近 30 天新玩家', p!.new_30d, '人', 'EXACT', ''),
   ];
-  if (!(await activityAvailable(sql))) {
-    for (const [i, n] of [1, 7, 30].entries())
-      out.push(
-        kpi(
-          'players',
-          10 + i,
-          `players.retention_d${n}`,
-          `D${n} 留存`,
-          null,
-          '%',
-          'NO_DATA',
-          '活躍玩家統計尚未啟用（需要 0051）',
-        ),
-      );
-    return out;
-  }
+
   const [st] = await sql<{ tracked_from: string | null }[]>`
     SELECT last_result->>'trackedFrom' AS tracked_from FROM analytics.job_state WHERE name = 'player_activity'`;
   const trackedFrom = st?.tracked_from ?? null;
@@ -325,11 +303,9 @@ async function gameplayFigures(sql: AnySql, now: number): Promise<Kpi[]> {
            count(*) FILTER (WHERE status <> 'COMPLETED')::int AS aborted
     FROM game.matches WHERE ended_at >= ${from}`;
   // 逛三園 history arrived in migration 0041; a database before it reports NO_DATA instead of failing
-  const [cs] = (await tableExists(sql, 'game.cs_match_history'))
-    ? await sql<{ matches: number; players: number }[]>`
+  const [cs] = await sql<{ matches: number; players: number }[]>`
         SELECT count(DISTINCT match_id)::int AS matches, count(DISTINCT user_id)::int AS players
-        FROM game.cs_match_history WHERE ended_at >= ${from}`
-    : [{ matches: -1, players: 0 }];
+        FROM game.cs_match_history WHERE ended_at >= ${from}`;
   const [c] = await sql<{ pending: number; review: number }[]>`
     SELECT count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
            count(*) FILTER (WHERE status = 'NEEDS_REVIEW')::int AS review
@@ -421,10 +397,6 @@ async function gameplayFigures(sql: AnySql, now: number): Promise<Kpi[]> {
 }
 
 async function economyFigures(sql: AnySql, now: number): Promise<Kpi[]> {
-  if (!(await economyDailyAvailable(sql)))
-    return [
-      kpi('economy', 1, 'economy.unavailable', '經濟統計', null, '', 'NO_DATA', '需要資料庫更新 0054 才會開始統計'),
-    ];
   const today = dayKey(now);
   const from = addDays(today, -29);
   const rows = await sql<
@@ -608,10 +580,8 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
       del!.oldest ? `最早一件於 ${del!.oldest.toISOString().slice(0, 16)} UTC 提出` : '沒有等待中的刪除',
     ),
   );
-  const [rt] = (await tableExists(sql, 'ops.account_deletion_realtime_outbox'))
-    ? await sql<{ queued: number; oldest: Date | null }[]>`
-        SELECT count(*)::int AS queued, min(queued_at) AS oldest FROM ops.account_deletion_realtime_outbox`
-    : [{ queued: -1, oldest: null }];
+  const [rt] = await sql<{ queued: number; oldest: Date | null }[]>`
+        SELECT count(*)::int AS queued, min(queued_at) AS oldest FROM ops.account_deletion_realtime_outbox`;
   out.push(
     rt!.queued < 0
       ? kpi(
@@ -660,7 +630,7 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
       ? kpi('health', 5, 'health.support_open', '未結案的客服單', null, '件', 'NO_DATA', '客服單已移除')
       : kpi('health', 5, 'health.support_open', '未結案的客服單', sup!.open, '件', 'EXACT', ''),
   );
-  if (await v8OperationsAvailable(sql)) {
+  {
     const [mode] = await sql<
       { mode: string; changed_at: Date }[]
     >`SELECT mode, changed_at FROM ops.operating_mode WHERE singleton`;
@@ -677,19 +647,7 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
         `${m === 'SINGLE_OWNER' ? '單人營運' : '多人審批'}（${mode ? `後台設定，${mode.changed_at.toISOString().slice(0, 16)} UTC` : '部署預設'}）`,
       ),
     );
-  } else
-    out.push(
-      kpi(
-        'health',
-        6,
-        'health.operating_mode',
-        '營運模式',
-        null,
-        '',
-        'EXACT',
-        `${deployMode === 'SINGLE_OWNER' ? '單人營運' : '多人審批'}（部署預設；後台切換需要資料庫更新 0053）`,
-      ),
-    );
+  }
   for (const [i, j] of jobs.entries())
     out.push(
       kpi(

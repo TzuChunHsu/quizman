@@ -3,7 +3,6 @@
 // Counts only: no user id ever leaves this module. Accounts that are deleted (game.profiles.deleted_at set) are not
 // counted, even though their inventory rows remain for the deletion grace period.
 import type { AnySql } from '@ka/db';
-import { cosmeticAssetsAvailable } from './schema-caps';
 
 export type ItemUsage = {
   itemId: string;
@@ -39,7 +38,7 @@ export async function cosmeticUsage(
   now: number,
 ): Promise<{ generatedAt: string; items: ItemUsage[]; versions: VersionUsage[] }> {
   const at = new Date(now);
-  const withVersions = await cosmeticAssetsAvailable(sql);
+
   // live accounts only; an inventory row of a deleted account is not an owner
   const counts = await sql<{ item_id: string; owners: string; equipped: string }[]>`
     SELECT inv.item_id,
@@ -61,16 +60,8 @@ export async function cosmeticUsage(
      GROUP BY i.item_id
      ORDER BY i.item_id`;
 
-  const active = withVersions
-    ? await sql<{ item_id: string; asset_version_id: string | null; on_sale: boolean }[]>`
+  const active = await sql<{ item_id: string; asset_version_id: string | null; on_sale: boolean }[]>`
         SELECT i.item_id, i.asset_version_id,
-               (NOT i.is_default AND i.price IS NOT NULL
-                AND (i.available_from IS NULL OR i.available_from <= ${at})
-                AND (i.available_to IS NULL OR i.available_to > ${at})) AS on_sale
-          FROM content.release_shop_items i
-          JOIN content.active_release a ON a.release_id = i.release_id`
-    : await sql<{ item_id: string; asset_version_id: string | null; on_sale: boolean }[]>`
-        SELECT i.item_id, NULL::uuid AS asset_version_id,
                (NOT i.is_default AND i.price IS NOT NULL
                 AND (i.available_from IS NULL OR i.available_from <= ${at})
                 AND (i.available_to IS NULL OR i.available_to > ${at})) AS on_sale
@@ -91,8 +82,6 @@ export async function cosmeticUsage(
       releases: r.releases ?? [],
     };
   });
-
-  if (!withVersions) return { generatedAt: at.toISOString(), items, versions: [] };
 
   const refs = await sql<{ asset_version_id: string; asset_id: string; version: number; releases: string }[]>`
     SELECT v.asset_version_id, v.asset_id, v.version, count(DISTINCT i.release_id) AS releases

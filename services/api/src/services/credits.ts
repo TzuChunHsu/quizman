@@ -19,7 +19,7 @@ import {
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { addCounter, readCounter } from './counters';
-import { liveOpsAvailable } from './schema-caps';
+
 import { debit } from './wallet';
 
 /** A policy as read from config, plus the club-pass cap bonus that applies to pass holders only. */
@@ -57,7 +57,7 @@ export async function effectivePolicy(
 ): Promise<CreditPolicy> {
   const { clubCapBonus, ...base } = policy;
   if (!clubCapBonus) return base;
-  if (!(await liveOpsAvailable(sql))) return base;
+
   const [p] = await sql`
     SELECT 1 FROM economy.club_passes
     WHERE user_id = ${userId} AND status = 'ACTIVE' AND starts_at <= ${new Date(now)} AND ends_at > ${new Date(now)}

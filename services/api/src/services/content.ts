@@ -5,7 +5,7 @@ import {
   canonicalJson,
   hmacHex,
   sha256,
-  validateStoredConfig,
+  validateConfig,
   type GameConfig,
   type PublicQuestion,
 } from '@ka/shared';
@@ -21,7 +21,7 @@ export function cachedReleaseIds(): string[] {
 
 /** Cache a release config that arrived inside another query. A published release's config never changes. */
 export function primeReleaseConfig(releaseId: string, config: unknown): void {
-  if (!releaseConfigCache.has(releaseId)) releaseConfigCache.set(releaseId, validateStoredConfig(config));
+  if (!releaseConfigCache.has(releaseId)) releaseConfigCache.set(releaseId, validateConfig(config));
 }
 
 export async function releaseConfig(sql: AnySql, releaseId: string): Promise<GameConfig> {
@@ -29,7 +29,7 @@ export async function releaseConfig(sql: AnySql, releaseId: string): Promise<Gam
   if (hit) return hit;
   const [r] = await sql<{ config: unknown }[]>`SELECT config FROM content.releases WHERE release_id = ${releaseId}`;
   if (!r) throw new ApiError('NOT_FOUND', 'release not found');
-  const cfg = validateStoredConfig(r.config);
+  const cfg = validateConfig(r.config);
   releaseConfigCache.set(releaseId, cfg);
   return cfg;
 }

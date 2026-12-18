@@ -12,7 +12,6 @@ import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } f
 import {
   AchievementDefZ,
   ANNOUNCEMENT_ACTIONS,
-  ANNOUNCEMENT_ACTIONS_0060,
   ANNOUNCEMENT_AUDIENCES,
   announcementLinkAllowed,
   catalogProblems,
@@ -32,7 +31,7 @@ import {
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
 import { iapProviderErrors } from './iap-provider';
-import { announcementTargetingAvailable, cosmeticAssetsAvailable, operationsReadyAvailable } from './schema-caps';
+
 import { resetCatalogCache } from './catalogs';
 import {
   assertCosmeticSchema,
@@ -390,26 +389,6 @@ export function coverProblems(
   check(t.coverThumbMediaVersionId, 'cover thumbnail', 240, 800);
   if (t.coverThumbMediaVersionId && !t.coverMediaVersionId) out.push('cover thumbnail without a cover');
   return out;
-}
-
-type ManifestAnnouncement = Manifest['announcements'][number];
-const OPS_ANNOUNCEMENT_FIELDS = ['homeBanner', 'popup'] as const;
-const V2_ANNOUNCEMENT_FIELDS = [
-  'category',
-  'priority',
-  'pinned',
-  'urgent',
-  'audience',
-  'platforms',
-  'minAppVersion',
-  'maxAppVersion',
-  'actionScreen',
-  'mediaVersionId',
-] as const satisfies readonly (keyof ManifestAnnouncement)[];
-
-/** True when a notice uses anything beyond V1 (which needs migration 0049 to be stored). */
-export function usesAnnouncementV2(a: ManifestAnnouncement): boolean {
-  return V2_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined);
 }
 
 /** Rules the database also enforces (0049), checked first so the CMS gets a readable reason instead of a SQL error. */
@@ -1000,13 +979,10 @@ async function insertManifest(
   let hash: string | undefined;
   let owner: string | undefined;
   if (reuseContentBanks) {
-    const [schema] = await tx<{ ready: boolean }[]>`SELECT to_regclass('content.question_banks') IS NOT NULL AS ready`;
-    if (schema?.ready) {
-      hash = await bankHash(m, topics);
-      const [bank] = await tx<{ owner_release_id: string }[]>`
+    hash = await bankHash(m, topics);
+    const [bank] = await tx<{ owner_release_id: string }[]>`
         SELECT owner_release_id FROM content.question_banks WHERE bank_hash = ${hash}`;
-      owner = bank?.owner_release_id;
-    }
+    owner = bank?.owner_release_id;
   }
 
   const summary = {
@@ -1084,9 +1060,7 @@ async function insertManifest(
   // ASSET-05: versions first (release items reference them); the column is written only when 0056 is present
   const carriesArt = await assertCosmeticSchema(tx, m);
   if (carriesArt) await insertCosmeticVersions(tx, m);
-  const cosmeticColumn = carriesArt || (await cosmeticAssetsAvailable(tx));
-  const opsReady = await operationsReadyAvailable(tx);
-  if (config.rewards.classicV2 && !opsReady) throw new ApiError('VALIDATION_FAILED', 'Classic V2 needs migration 0060');
+
   for (const s of [...m.shopItems, ...builtInThemes]) {
     if (s.themeManifest) {
       const t = s.themeManifest;
@@ -1102,21 +1076,15 @@ async function insertManifest(
       if (stored?.manifest_sha256 !== hash)
         throw new ApiError('CONFLICT', 'theme version already exists with different content');
     }
-    const ops = 'unlockOnly' in s && (s.unlockOnly || s.acquisition || s.shopSection || s.rotationWeight);
-    if (ops && !opsReady)
-      throw new ApiError('FEATURE_UNAVAILABLE', 'unlock-only items and shop sections need database migration 0060');
+
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items
-               ${cosmeticColumn ? tx`, asset_version_id` : tx``}
-               ${opsReady ? tx`, unlock_only, acquisition, shop_section, rotation_weight` : tx``})
+               , asset_version_id
+               , unlock_only, acquisition, shop_section, rotation_weight)
              VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},
                      ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems}
-                     ${cosmeticColumn ? tx`, ${s.assetVersionId ?? null}` : tx``}
-                     ${
-                       opsReady
-                         ? tx`, ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
-                              ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null}`
-                         : tx``
-                     })`;
+                     , ${s.assetVersionId ?? null}
+                     , ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
+                              ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null})`;
   }
   for (const k of m.storeSkus) {
     await tx`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible) VALUES (${m.releaseId}, ${k.platform}, ${k.productId}, ${k.gems}, ${k.visible})`;
@@ -1129,33 +1097,16 @@ async function insertManifest(
     if (!h)
       await tx`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release) VALUES (${k.platform}, ${k.productId}, ${k.gems}, ${m.releaseId})`;
   }
-  const v2 = m.announcements.length > 0 && (await announcementTargetingAvailable(tx));
-  if (!v2 && m.announcements.some(usesAnnouncementV2))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'announcement targeting needs database migration 0049');
-  const opsAnnouncements = m.announcements.some(
-    (a) =>
-      OPS_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined) ||
-      ANNOUNCEMENT_ACTIONS_0060.includes(a.actionScreen as never),
-  );
-  if (opsAnnouncements && !opsReady)
-    throw new ApiError(
-      'FEATURE_UNAVAILABLE',
-      'home banners, login popups and the new notice screens need database migration 0060',
-    );
   for (const a of m.announcements) {
-    if (v2)
-      await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,
+    await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,
                  category, priority, pinned, urgent, audience, platforms, min_app_version, max_app_version, action_screen, media_version_id
-                 ${opsReady ? tx`, home_banner, popup` : tx``})
+                 , home_banner, popup)
                VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null},
                  ${a.category ?? 'NOTICE'}, ${a.priority ?? 0}, ${a.pinned ?? false}, ${a.urgent ?? false}, ${a.audience ?? 'ALL'},
                  ${a.platforms ?? null}::text[], ${a.minAppVersion ?? null}, ${a.maxAppVersion ?? null}, ${a.actionScreen ?? null}, ${a.mediaVersionId ?? null}
-                 ${opsReady ? tx`, ${a.homeBanner ?? false}, ${a.popup ?? false}` : tx``})`;
-    else
-      await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url) VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null})`;
+                 , ${a.homeBanner ?? false}, ${a.popup ?? false})`;
   }
-  if ((m.achievements || m.missions) && !opsReady)
-    throw new ApiError('FEATURE_UNAVAILABLE', 'achievement and mission catalogs need database migration 0060');
+
   for (const [kind, payload] of [
     ['ACHIEVEMENTS', m.achievements],
     ['MISSIONS', m.missions],

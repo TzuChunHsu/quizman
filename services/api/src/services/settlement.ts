@@ -12,7 +12,7 @@ import { countPlay } from './club';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
 import { awardMatchCoins, grantXp } from './rewards';
-import { minimizationV2Available } from './schema-caps';
+
 import { credit, ensureWallets } from './wallet';
 import { newId } from '../lib/ids';
 import { recordStats } from './stats';
@@ -61,7 +61,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
       return { replayed: true, result: prior.result };
     }
     if (matchReleaseId === null) throw new ApiError('NOT_FOUND', 'unknown match');
-    const v31 = await minimizationV2Available(tx);
+
     const cfg = await releaseConfig(tx, matchReleaseId);
     const endedAt = Date.parse(req.endedAt);
     if (req.exposedQuestions) {
@@ -140,11 +140,10 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         const elo = eloUpdate(cfg.rating, ra, rb, outA);
         // 終結連勝: the opponents' win streaks before this match (kept on the rating row from migration 0031)
         const streakBefore = new Map<string, number>();
-        if (v31)
-          for (const r of await tx<{ user_id: string; current_win_streak: number }[]>`
+        for (const r of await tx<{ user_id: string; current_win_streak: number }[]>`
             SELECT user_id, current_win_streak FROM game.ratings
             WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`)
-            streakBefore.set(r.user_id, Number(r.current_win_streak));
+          streakBefore.set(r.user_id, Number(r.current_win_streak));
         for (const [p, out, before, after, delta] of [
           [a, outA, ra, elo.newA, elo.deltaA],
           [b, outB, rb, elo.newB, elo.deltaB],
@@ -154,19 +153,12 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           await tx`
             UPDATE game.ratings SET rating = ${after}, games = games + 1,
               wins = wins + ${out === 'WIN' ? 1 : 0}, losses = losses + ${out === 'LOSS' ? 1 : 0}, draws = draws + ${out === 'DRAW' ? 1 : 0},
-              ${
-                v31
-                  ? tx`peak_rating = greatest(COALESCE(peak_rating, rating), ${before}, ${after}),
+              peak_rating = greatest(COALESCE(peak_rating, rating), ${before}, ${after}),
                 current_win_streak = ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`},
-                best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),`
-                  : tx``
-              }
+                best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),
               updated_at = now()
             WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ${p.userId}`;
-          // before 0031 history and the profile read rating_history; after it, match_players carries the change
-          if (!v31)
-            await tx`INSERT INTO game.rating_history (match_id, user_id, season_id, answer_mode, before, after, delta, outcome)
-                     VALUES (${req.matchId}, ${p.userId}, ${req.seasonId}, ${req.answerMode}, ${before}, ${after}, ${delta}, ${out})`;
+
           const other = p === a ? b : a;
           // abandoner gets nothing; the opponent's win reward requires a real exchange (had valid submissions)
           const rewardable = !p.abandoned && (other.validSubmissions > 0 || p.validSubmissions > 0);
@@ -212,9 +204,9 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
           const rank = ranked.find((x) => x.userId === p.userId)!.rank;
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
-                     ${v31 ? tx`, rating_before, rating_after, rating_delta` : tx``})
+                     , rating_before, rating_after, rating_delta)
                    VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted}
-                     ${v31 ? tx`, ${before}, ${after}, ${delta}` : tx``})`;
+                     , ${before}, ${after}, ${delta})`;
           const awardsUnlocked = await recordStats(
             tx,
             {

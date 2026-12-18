@@ -40,7 +40,6 @@ import { bumpCounter, touchActiveDay } from './player-counters';
 import type { ProfileRow } from './profiles';
 import { payReward } from './reward-payout';
 import { activeReleaseId } from './reward-grant';
-import { operationsReadyAvailable } from './schema-caps';
 
 export const MISSION_SOURCE = 'MISSION';
 export const MISSION_CHEST_SOURCE = 'MISSION_CHEST';
@@ -88,7 +87,7 @@ function weekStart(day: string): string {
 
 /** Missions are open: the flag, migration 0060 and a release with a pool. */
 export async function missionsOpen(sql: AnySql, cfg: GameConfig): Promise<string | null> {
-  if (!cfg.flags.missions || !(await operationsReadyAvailable(sql))) return null;
+  if (!cfg.flags.missions) return null;
   const releaseId = await activeReleaseId(sql);
   if (!releaseId || !(await missionPool(sql, releaseId)).length) return null;
   return releaseId;
@@ -207,7 +206,6 @@ export async function recordMissionEvent(
   event: MissionEvent,
   now: number,
 ): Promise<string[]> {
-  if (!(await operationsReadyAvailable(tx))) return [];
   return progressMissions(tx, cfg, userId, eventKey, event, now);
 }
 

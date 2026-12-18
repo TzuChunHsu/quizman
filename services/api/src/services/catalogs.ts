@@ -1,18 +1,16 @@
 /**
  * Release catalogs (migration 0060): the achievement definitions and the mission pool a release was published with.
  * Release content is immutable, so a catalog read once is kept for the life of the isolate. A release without a
- * catalog row (every release published before the operations-ready CMS collections, or a database before 0060) uses
+ * catalog row (every release published before the operations-ready CMS collections) uses
  * the built-in achievements and has no missions.
  */
 import type { AnySql } from '@ka/db';
 import { ACHIEVEMENTS, MissionCatalogZ, type AchievementDef, type MissionDef } from '@ka/shared';
-import { operationsReadyAvailable } from './schema-caps';
 
 const achievementCache = new Map<string, readonly AchievementDef[]>();
 const missionCache = new Map<string, readonly MissionDef[]>();
 
 async function readCatalog(sql: AnySql, releaseId: string, kind: 'ACHIEVEMENTS' | 'MISSIONS') {
-  if (!(await operationsReadyAvailable(sql))) return null;
   const [row] = await sql<{ payload: unknown }[]>`
     SELECT payload FROM content.release_catalogs WHERE release_id = ${releaseId} AND kind = ${kind}`;
   return row ? row.payload : null;

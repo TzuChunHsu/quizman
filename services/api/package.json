@@ -43,7 +43,7 @@
     "wrangler": "4.172.1"
   },
   "quizman": {
-    "requiresGameMigration": "0040",
+    "requiresGameMigration": "0061",
     "smoke": {
       "baseUrlVar": "PUBLIC_API_URL",
       "paths": [

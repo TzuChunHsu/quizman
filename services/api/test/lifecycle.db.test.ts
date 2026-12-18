@@ -4,14 +4,13 @@
  * and open support requests of any age), a report filed while the purge decides, the cursor walk, that results,
  * history and analytics stay identical after the purge, that pruning stat_events cannot settle a run twice, match
  * plans, the fixed-end tables, that new plan rows no longer copy values the immutable content version holds,
- * reconnect during a run, and the behaviour before migrations 0029 and 0030.
+ * reconnect during a run..
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { purgeSoloRuns, pruneLifecycle, RUN_DETAIL_RETENTION_DAYS as PLAN_RETENTION_DAYS } from '../src/jobs/lifecycle';
+import { purgeSoloRuns, pruneLifecycle, RUN_DETAIL_RETENTION_DAYS } from '../src/jobs/lifecycle';
 import { runScheduled, TYPED_ANSWER_RETENTION_DAYS, pruneEphemeral } from '../src/jobs/tasks';
 import { buildFacts, reconcile, runAnalyticsJob } from '../src/services/analytics';
-import { resetPlanSchemaCache } from '../src/services/solo';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 const DAY = 86_400_000;
@@ -131,15 +130,15 @@ async function purgeAll(now = h.clock.now()) {
 
 describe('which runs lose their detail', () => {
   it('deletes plan and answers of settled or refunded runs older than 7 days and keeps everything else', async () => {
-    const old = await endedRun(PLAN_RETENTION_DAYS + 1);
-    const cancelled = await endedRun(PLAN_RETENTION_DAYS + 1, { state: 'CANCELLED' });
-    const recent = await endedRun(PLAN_RETENTION_DAYS - 1);
+    const old = await endedRun(RUN_DETAIL_RETENTION_DAYS + 1);
+    const cancelled = await endedRun(RUN_DETAIL_RETENTION_DAYS + 1, { state: 'CANCELLED' });
+    const recent = await endedRun(RUN_DETAIL_RETENTION_DAYS - 1);
     const unsettled = await endedRun(30, { settled: false });
-    const topicNoFacts = await endedRun(PLAN_RETENTION_DAYS + 2, { mode: 'TOPIC' });
-    const topicWithFacts = await endedRun(PLAN_RETENTION_DAYS + 2, { mode: 'TOPIC' });
+    const topicNoFacts = await endedRun(RUN_DETAIL_RETENTION_DAYS + 2, { mode: 'TOPIC' });
+    const topicWithFacts = await endedRun(RUN_DETAIL_RETENTION_DAYS + 2, { mode: 'TOPIC' });
     await buildFacts(h.admin, [topicWithFacts.run]);
     // an active run that started long ago (reconnect must keep working)
-    const active = await endedRun(PLAN_RETENTION_DAYS + 5);
+    const active = await endedRun(RUN_DETAIL_RETENTION_DAYS + 5);
     await h.admin`UPDATE game.solo_runs SET state = 'NEXT_READY', finished_at = NULL, settled_at = NULL WHERE run_id = ${active.run}`;
 
     await purgeAll();
@@ -166,7 +165,7 @@ describe('which runs lose their detail', () => {
   });
 
   it('keeps a cancelled run whose entry is not refunded yet', async () => {
-    const c = await endedRun(PLAN_RETENTION_DAYS + 3, { state: 'CANCELLED' });
+    const c = await endedRun(RUN_DETAIL_RETENTION_DAYS + 3, { state: 'CANCELLED' });
     const quote = randomUUID();
     await h.admin`INSERT INTO economy.entry_quotes (quote_id, user_id, mode, answer_mode, release_id, config_hash, cost,
                                                     expires_at, used_at)
@@ -294,7 +293,7 @@ describe('real runs keep their results after the purge', () => {
     expect(before.perQuestion).toHaveLength(10);
     expect((before.facts[0] as { synthetic: boolean }).synthetic).toBe(true);
 
-    h.clock.advance((PLAN_RETENTION_DAYS + 1) * DAY);
+    h.clock.advance((RUN_DETAIL_RETENTION_DAYS + 1) * DAY);
     const res = await runScheduled(h.api, h.clock.now(), () => undefined, { budgetMs: 60_000 });
     expect((res as Record<string, unknown>).runPurge).toMatchObject({ applied: true });
     await purgeAll();
@@ -369,7 +368,7 @@ describe('real runs keep their results after the purge', () => {
       );
     const before = await snapshot();
     expect(await keys()).toEqual(expect.arrayContaining(['segment', 'levelMultTenths']));
-    h.clock.advance((PLAN_RETENTION_DAYS + 1) * DAY);
+    h.clock.advance((RUN_DETAIL_RETENTION_DAYS + 1) * DAY);
     await purgeAll();
     expect(await answerRows(runId)).toBe(0);
     const left = await keys();
@@ -434,7 +433,6 @@ const strip = (f: Record<string, unknown>) => {
 
 describe('plan rows after migration 0029', () => {
   it('new rows keep only what the run needs; reconnects get the same question and deadline', async () => {
-    resetPlanSchemaCache();
     const user = uid();
     const tok = await token(h, user, { expInS: 86_400 });
     const run = await start(tok);
@@ -471,72 +469,5 @@ describe('plan rows after migration 0029', () => {
     const [exp] = await h.admin<{ question_id: string; difficulty: string }[]>`
       SELECT question_id::text, difficulty FROM game.question_exposures WHERE context_id = ${run.runId}`;
     expect(exp).toMatchObject({ question_id: first.question.questionId, difficulty: 'EASY' });
-  });
-
-  it('works unchanged before migration 0029', async () => {
-    const h2 = await setup('plan_lifecycle_premig');
-    try {
-      const r = await publishSynthetic(h2, { releaseId: 'plan-pre', seq: 1 });
-      // undo 0029 on this database
-      await h2.admin`DROP TABLE ops.data_holds`;
-      await h2.admin`ALTER TABLE game.solo_question_plan ALTER COLUMN question_id SET NOT NULL,
-                       ALTER COLUMN difficulty SET NOT NULL, ALTER COLUMN category SET NOT NULL`;
-      await h2.admin`ALTER TABLE game.solo_answers DROP CONSTRAINT solo_answers_run_id_fkey`;
-      await h2.admin`ALTER TABLE game.solo_answers ADD FOREIGN KEY (run_id, question_index) REFERENCES game.solo_question_plan`;
-      resetPlanSchemaCache();
-      const user = uid();
-      const tok = await token(h2, user, { expInS: 86_400 });
-      const q = await call(h2, 'POST', '/v1/solo/entry-quotes', {
-        token: tok,
-        body: {
-          mode: 'TOPIC',
-          answerMode: 'MULTIPLE_CHOICE',
-          topicId: r.manifest.topics[0]!.topicId,
-          difficulty: 'EASY',
-        },
-      });
-      const started = await call(h2, 'POST', '/v1/solo/runs', {
-        token: tok,
-        body: { quoteId: q.body.data.quoteId },
-        idem: idemKey('c'),
-      });
-      let run = started.body.data.run;
-      for (let i = 0; i < 10; i++) {
-        const n = await call(h2, 'POST', `/v1/solo/runs/${run.runId}/next`, {
-          token: tok,
-          body: { expectedRevision: run.revision },
-        });
-        expect(n.status, JSON.stringify(n.body.error)).toBe(200);
-        h2.clock.advance(1000);
-        const a = await call(h2, 'POST', `/v1/solo/runs/${run.runId}/answers`, {
-          token: tok,
-          body: {
-            questionId: n.body.data.question.questionId,
-            variantId: n.body.data.question.variantId,
-            requestId: idemKey('a'),
-            expectedRevision: n.body.data.run.revision,
-            answerMode: 'MULTIPLE_CHOICE',
-            optionId: 'a',
-          },
-        });
-        expect(a.status, JSON.stringify(a.body.error)).toBe(200);
-        run = a.body.data.run;
-      }
-      expect(run.state).toBe('FINISHED');
-      const [row] = await h2.admin<{ copies: number }[]>`
-        SELECT count(*) FILTER (WHERE question_id IS NOT NULL AND difficulty IS NOT NULL AND category IS NOT NULL)::int AS copies
-        FROM game.solo_question_plan WHERE run_id = ${run.runId}`;
-      expect(row!.copies).toBe(10);
-      h2.clock.advance(30 * DAY);
-      const res = await purgeSoloRuns(h2.api, h2.clock.now());
-      expect(res).toMatchObject({ applied: false, runsPurged: 0 });
-      const [left] = await h2.admin<
-        { n: number }[]
-      >`SELECT count(*)::int AS n FROM game.solo_question_plan WHERE run_id = ${run.runId}`;
-      expect(left!.n).toBe(10);
-    } finally {
-      resetPlanSchemaCache();
-      await h2.close();
-    }
   });
 });

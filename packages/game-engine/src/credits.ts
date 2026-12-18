@@ -25,16 +25,6 @@ export const DEFAULT_CREDIT_POLICY: CreditPolicy = {
   reserveCap: 50,
 };
 
-/** The first policy, kept so tests and the economy simulation can compare against it. */
-export const LEGACY_CREDIT_POLICY_V1: CreditPolicy = {
-  version: 'credit-v1',
-  freeCap: 5,
-  initial: 5,
-  regenAmount: 1,
-  regenIntervalMs: 3_600_000,
-  reserveCap: 20,
-};
-
 export interface CreditState {
   freeBalance: number;
   reserveBalance: number;

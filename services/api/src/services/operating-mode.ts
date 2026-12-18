@@ -4,7 +4,7 @@
  * - SINGLE_OWNER is the default: the Owner runs the back office alone, with TOTP, previews, budgets and time locks
  *   in place of a second approver (owner-mode.ts).
  * - From migration 0053 the Owner can switch the mode in the CMS. The choice is one row in ops.operating_mode; the
- *   deploy's OPERATING_MODE (default SINGLE_OWNER) applies until a row exists, and before 0053.
+ *   deploy's OPERATING_MODE (default SINGLE_OWNER) applies until a row exists.
  * - Fail closed: a stored or deployed value that is not a known mode refuses every admin action; it never falls back
  *   to a more permissive mode. Only an active OWNER, with a fresh TOTP re-authentication and a reason, can switch,
  *   and every switch is audited.
@@ -12,7 +12,6 @@
 import type { Sql } from '@ka/db';
 import { ApiError } from '@ka/shared';
 import { OPERATING_MODES, reauthProblem, type ConfirmInput, type OperatingMode } from './owner-mode';
-import { v8OperationsAvailable } from './schema-caps';
 
 export interface ModeState {
   mode: OperatingMode;
@@ -29,8 +28,7 @@ const known = (v: unknown): v is OperatingMode =>
 export async function modeState(sql: Sql, deployMode: OperatingMode): Promise<ModeState> {
   if (!known(deployMode))
     throw new ApiError('INVALID_STATE', 'the operating mode is not recognised; admin actions are refused');
-  if (!(await v8OperationsAvailable(sql)))
-    return { mode: deployMode, source: 'DEPLOY', changedAt: null, changedBy: null };
+
   const [row] = await sql<{ mode: string; changed_at: Date; changed_by: string }[]>`
     SELECT mode, changed_at, changed_by FROM ops.operating_mode WHERE singleton`;
   if (!row) return { mode: deployMode, source: 'DEPLOY', changedAt: null, changedBy: null };
@@ -59,8 +57,7 @@ export async function setMode(
   const reason = input.reason.trim();
   if (reason.length < 5 || reason.length > 500)
     throw new ApiError('VALIDATION_FAILED', 'reason must be 5–500 characters');
-  if (!(await v8OperationsAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'switching the operating mode needs migration 0053');
+
   reauthProblem(input.reauth, now, 'switching the operating mode');
   return sql.begin(async (tx) => {
     const [s] = await tx<{ role: string; active: boolean }[]>`

@@ -9,7 +9,6 @@
  */
 import type { AnySql, Sql } from '@ka/db';
 import { dayKey } from '@ka/shared';
-import { activityAvailable } from './schema-caps';
 
 const DAY = 86_400_000;
 /**
@@ -118,7 +117,6 @@ async function prune(sql: AnySql, today: string) {
  * way, and a match settles after it ends) up to today, never further back than the backfill horizon.
  */
 export async function runActivityJob(sql: Sql, now: number) {
-  if (!(await activityAvailable(sql))) return { applied: false as const };
   const today = dayKey(now);
   const horizon = addDays(today, -ACTIVITY_BACKFILL_DAYS);
   const st = await state(sql);
@@ -178,6 +176,5 @@ export async function activitySeries(sql: AnySql, limit = 90): Promise<ActivityD
 
 /** Account deletion: the player's activity days go at once (the aggregates hold no player id). */
 export async function eraseActivity(sql: AnySql, userId: string) {
-  if (!(await activityAvailable(sql))) return 0;
   return (await sql`DELETE FROM analytics.player_activity_days WHERE user_id = ${userId}`).count;
 }

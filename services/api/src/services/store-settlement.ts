@@ -21,7 +21,7 @@ import type { GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { grantClubPass, refundClubPass } from './club';
 import { clawbackCredits, grantCredits, policyFrom } from './credits';
-import { liveOpsAvailable } from './schema-caps';
+
 import { credit, ensureWallets, reverseWithDebt } from './wallet';
 
 export type StorePlatform = 'app_store' | 'play_store';
@@ -176,7 +176,7 @@ async function grantProductExtras(
   if (!product || !cfg) return undefined;
   if (product.kind === 'STARTER' && !cfg.flags.starterPack) return 'starter pack off: gems only';
   if (product.kind === 'CLUB_PASS' && !cfg.flags.clubPass) return 'club pass off: gems only';
-  if (!(await liveOpsAvailable(tx))) return 'extras need migration 0033: gems only';
+
   const [prior] = await tx`
     SELECT 1 FROM economy.store_grants WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;
   if (prior) return 'extras already granted';
@@ -215,7 +215,6 @@ async function grantProductExtras(
 
 /** Undo what grantProductExtras gave: 靈感 back (never below zero), the pass ends, gems claimed from it reversed. */
 async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: GrantKey): Promise<void> {
-  if (!(await liveOpsAvailable(tx))) return;
   const [g] = await tx<{ credits: number; pass_id: string | null; reversed_at: Date | null }[]>`
     SELECT credits, pass_id, reversed_at FROM economy.store_grants
     WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment} FOR UPDATE`;

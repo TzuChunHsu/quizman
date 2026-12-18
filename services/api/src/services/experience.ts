@@ -14,7 +14,6 @@
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, dayKey, isoWeekKey, nextLocalMidnight, nextLocalMonday, type GameConfig } from '@ka/shared';
 import { equip } from './shop';
-import { v7LiveOpsAvailable } from './schema-caps';
 
 /** Presentation settings for the app; read once per launch with the live-ops status. */
 export function experienceSettings(cfg: GameConfig, now: number) {
@@ -124,7 +123,7 @@ export function collectionProgress(
 }
 
 async function listPresets(sql: AnySql, cfg: GameConfig, userId: string) {
-  if (!presetLimit(cfg) || !(await v7LiveOpsAvailable(sql))) return [];
+  if (!presetLimit(cfg)) return [];
   const rows = await sql<{ preset_no: number; name: string; items: Record<string, string> }[]>`
     SELECT preset_no, name, items FROM game.appearance_presets WHERE user_id = ${userId} ORDER BY preset_no`;
   return rows
@@ -189,8 +188,7 @@ export async function savePreset(
 ) {
   const limit = presetLimit(cfg);
   if (!limit) throw new ApiError('MODE_DISABLED', 'appearance presets are off');
-  if (!(await v7LiveOpsAvailable(tx)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'appearance presets are not set up yet');
+
   if (presetNo < 1 || presetNo > limit)
     throw new ApiError('VALIDATION_FAILED', `preset number must be 1 to ${limit}`, { max: limit });
   const outfit = cleanOutfit(cfg, items) as Record<string, string>;
@@ -204,7 +202,7 @@ export async function savePreset(
 }
 
 export async function deletePreset(tx: TxSql, cfg: GameConfig, userId: string, presetNo: number) {
-  if (!presetLimit(cfg) || !(await v7LiveOpsAvailable(tx))) return { deleted: false };
+  if (!presetLimit(cfg)) return { deleted: false };
   const rows = await tx`DELETE FROM game.appearance_presets WHERE user_id = ${userId} AND preset_no = ${presetNo}`;
   return { deleted: rows.count > 0 };
 }
@@ -214,7 +212,7 @@ export async function deletePreset(tx: TxSql, cfg: GameConfig, userId: string, p
  * granted, and reported so the app can say which part did not apply.
  */
 export async function applyPreset(tx: TxSql, cfg: GameConfig, releaseId: string, userId: string, presetNo: number) {
-  if (!presetLimit(cfg) || !(await v7LiveOpsAvailable(tx))) throw new ApiError('MODE_DISABLED', 'presets are off');
+  if (!presetLimit(cfg)) throw new ApiError('MODE_DISABLED', 'presets are off');
   const [row] = await tx<{ items: Record<string, string> }[]>`
     SELECT items FROM game.appearance_presets WHERE user_id = ${userId} AND preset_no = ${presetNo}`;
   if (!row) throw new ApiError('NOT_FOUND', 'no such preset');

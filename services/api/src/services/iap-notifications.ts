@@ -10,7 +10,7 @@
  * amount. A notification that cannot be verified now (an OCSP or network failure) answers 503 so Apple retries; one
  * that is not genuine or not ours answers 401 and is not recorded.
  */
-import type { Sql, TxSql } from '@ka/db';
+import type { Sql } from '@ka/db';
 import { ApiError, sha256, type GameConfig } from '@ka/shared';
 import type { AppleNotification } from './apple/verifier';
 import {
@@ -23,7 +23,6 @@ import {
   type VerifiedAppleTransaction,
 } from './iap-apple';
 import type { StoreEnvironment } from './store-settlement';
-import { iapOperationsAvailable } from './schema-caps';
 
 export type NotificationOutcome = 'SETTLED' | 'HELD' | 'IGNORED' | 'REVIEW';
 export type NotificationSource = 'webhook' | 'history';
@@ -45,18 +44,13 @@ const REVIEW_TYPES = new Set(['REFUND_REVERSED', 'REFUND_DECLINED', 'CONSUMPTION
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export async function notificationsAvailable(sql: Sql | TxSql): Promise<boolean> {
-  return iapOperationsAvailable(sql);
-}
-
 export async function handleAppleNotification(
   sql: Sql,
   verifiers: AppleVerifiers,
   signedPayload: string,
   input: { storeEnvironment: StoreEnvironment; source: NotificationSource; now: number; config?: GameConfig },
 ): Promise<NotificationResult> {
-  if (!verifiers.primary || !(await iapOperationsAvailable(sql)))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'App Store notifications are not configured');
+  if (!verifiers.primary) throw new ApiError('FEATURE_UNAVAILABLE', 'App Store notifications are not configured');
   const accepted = acceptedEnvironments(input.storeEnvironment, verifiers);
   const verifier = verifierFor(verifiers, signedPayload)!;
   const verified = await verifier.verifyNotification(signedPayload);

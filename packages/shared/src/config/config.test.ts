@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from './schema';
-import {
-  ConfigValidationError,
-  configHash,
-  flattenKeys,
-  publicConfig,
-  resolveConfig,
-  validateConfig,
-  validateStoredConfig,
-} from './resolve';
+import { ConfigValidationError, configHash, flattenKeys, publicConfig, resolveConfig, validateConfig } from './resolve';
 import { CONFIG_REGISTRY, groupFor } from './registry';
 import { dayKey, inWindow, isQueueOpen } from '../time';
 import { signRequest, signToken, verifySignedRequest, verifyToken } from '../crypto';
@@ -58,21 +50,14 @@ describe('config contract (T01-12)', () => {
     expect(() => resolveConfig({ copy: { feedback: { taunt: ['x'] } } } as never)).toThrow();
   });
 
-  it('a release stored before the copy group existed still loads, but a missing rule group does not', () => {
-    const { copy: _copy, ...old } = structuredClone(DEFAULT_CONFIG);
-    expect(() => validateConfig(old)).toThrow(/copy/);
-    expect(validateStoredConfig(old).copy).toEqual(DEFAULT_CONFIG.copy);
-    const { credits: _credits, ...noCredits } = structuredClone(DEFAULT_CONFIG);
-    expect(() => validateStoredConfig(noCredits)).toThrow(/credits/);
+  it('rejects incomplete snapshots', () => {
+    for (const group of ['copy', 'auth', 'credits', 'survival', 'cosmetics']) {
+      const stored = structuredClone(DEFAULT_CONFIG);
+      Reflect.deleteProperty(stored, group);
+      expect(() => validateConfig(stored)).toThrow(ConfigValidationError);
+    }
   });
-
-  it('Category Survival: a release stored before the survival group loads with defaults and the mode off', () => {
-    const old = structuredClone(DEFAULT_CONFIG) as unknown as { survival?: unknown; flags: Record<string, unknown> };
-    delete old.survival;
-    delete old.flags.categorySurvival;
-    const c = validateStoredConfig(old);
-    expect(c.survival).toEqual(DEFAULT_CONFIG.survival);
-    expect(c.flags.categorySurvival).toBe(false);
+  it('validates the category survival timers', () => {
     expect(DEFAULT_CONFIG.survival.turnSecondsOptions).toEqual([10, 15, 20, 30]);
     expect(DEFAULT_CONFIG.survival.defaultTurnSeconds).toBe(15);
     expect(() =>
@@ -80,26 +65,15 @@ describe('config contract (T01-12)', () => {
     ).toThrow();
   });
 
-  it('a flag added later stays off for releases stored before it, and is on by default for new ones', () => {
+  it('requires explicit flags in snapshots and applies defaults to overrides', () => {
     const old = structuredClone(DEFAULT_CONFIG) as unknown as { flags: Record<string, unknown> };
     delete old.flags.officialMail;
     expect(() => validateConfig(old)).toThrow(/officialMail/);
-    expect(validateStoredConfig(old).flags.officialMail).toBe(false);
     expect(resolveConfig(undefined).flags.officialMail).toBe(true);
     expect(resolveConfig({ flags: { officialMail: false } }).flags.officialMail).toBe(false);
   });
 
-  it('auth display group: old releases fill the defaults, flags added later stay off, and all buttons hidden is refused', () => {
-    const old = structuredClone(DEFAULT_CONFIG) as unknown as { auth?: unknown; flags: Record<string, unknown> };
-    delete old.auth;
-    for (const f of ['accountCenter', 'missions', 'achievementRewards', 'opponentCosmetics']) delete old.flags[f];
-    delete (old as Record<string, unknown>).missions;
-    const c = validateStoredConfig(old);
-    expect(c.auth).toEqual(DEFAULT_CONFIG.auth);
-    expect(c.flags.accountCenter).toBe(false);
-    expect(c.flags.missions).toBe(false);
-    expect(c.flags.achievementRewards).toBe(false);
-    expect(c.flags.opponentCosmetics).toBe(false);
+  it('requires a visible auth provider', () => {
     expect(DEFAULT_CONFIG.flags.accountCenter).toBe(false);
     expect(publicConfig(DEFAULT_CONFIG, 'v').auth).toEqual(DEFAULT_CONFIG.auth);
     expect(() =>
@@ -114,45 +88,8 @@ describe('config contract (T01-12)', () => {
     });
   });
 
-  it('2026Q4: a release stored before the rework keeps the old revive, 靈感 and store behaviour', () => {
-    const old = structuredClone(DEFAULT_CONFIG) as any;
-    delete old.classic.revive.livesByUse;
-    delete old.classic.revive.keepStreak;
-    delete old.classic.revive.ad;
-    delete old.credits.levelUpGrant;
-    delete old.rewards.weeklySupply;
-    delete old.rewards.dailyPlays;
-    delete old.rewards.streakBreaker;
-    delete old.shop.ads;
-    delete old.shop.clubPass;
-    delete old.shop.products;
-    delete old.shop.recommendedProductIds;
-    for (const f of ['rewardedAds', 'clubPass', 'starterPack', 'weeklySupply', 'dailyPlays']) delete old.flags[f];
-    const c = validateStoredConfig(old);
-    expect(c.classic.revive.keepStreak).toBe(false);
-    expect(c.classic.revive.ad.enabled).toBe(false);
-    expect(c.classic.revive.livesByUse).toEqual([c.classic.revive.restoredLives, c.classic.revive.restoredLives]);
-    expect(c.credits.levelUpGrant).toBe(0);
-    expect(c.rewards.streakBreaker.coins).toBe(0);
-    expect(c.shop.ads.provider).toBe('none');
-    expect(c.shop.products).toEqual([]);
-    expect(c.flags).toMatchObject({
-      rewardedAds: false,
-      clubPass: false,
-      starterPack: false,
-      weeklySupply: false,
-      dailyPlays: false,
-    });
-    // the stored object itself is never changed
-    expect(old.shop.ads).toBeUndefined();
-  });
-
-  it('ADR 0030: shop.iap.provider defaults to revenuecat, old releases read revenuecat, unknown values are refused', () => {
+  it('validates the configured IAP provider', () => {
     expect(DEFAULT_CONFIG.shop.iap.provider).toBe('revenuecat');
-    const old = structuredClone(DEFAULT_CONFIG) as any;
-    delete old.shop.iap;
-    expect(validateStoredConfig(old).shop.iap.provider).toBe('revenuecat');
-    expect(old.shop.iap).toBeUndefined();
     for (const provider of ['disabled', 'stripe', '', 'NATIVE']) {
       const bad = structuredClone(DEFAULT_CONFIG) as any;
       bad.shop.iap.provider = provider;
@@ -184,18 +121,6 @@ describe('config contract (T01-12)', () => {
     expect(p.ads.enabled).toBe(false);
     expect(p.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
     expect(p.storeProducts.products.map((x: any) => x.kind)).toEqual(['STARTER', 'CLUB_PASS']);
-  });
-
-  it('2026Q4 rebrand: old default resource names from a stored release are shown with the new names', () => {
-    const c = resolveConfig({
-      resources: {
-        displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
-        iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
-      },
-    } as never);
-    const p = publicConfig(c, 'v') as any;
-    expect(p.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
-    expect(p.resources.iconIds).toEqual({ play_credit: 'spark', coins: 'corgi-coin', gems: 'woof-gem' });
   });
 
   it('retired §19.7 keys are refused, not ignored', () => {
@@ -295,14 +220,5 @@ describe('cosmetics config (ASSET-02)', () => {
   it('accepts only the allowlisted https CDN', () => {
     for (const bad of ['http://quizman-cdn.codegi.org', 'https://evil.example', 'https://quizman-cdn.codegi.org/x'])
       expect(() => validateConfig(withCosmetics({ cdnBaseUrl: bad })), bad).toThrow(ConfigValidationError);
-  });
-
-  it('a release stored before the cosmetics group reads it with the flag off', () => {
-    const stored: Record<string, unknown> = structuredClone(DEFAULT_CONFIG);
-    delete stored.cosmetics;
-    delete (stored.flags as Record<string, unknown>).cosmeticAssets;
-    const c = validateStoredConfig(stored);
-    expect(c.flags.cosmeticAssets).toBe(false);
-    expect(c.cosmetics).toEqual(DEFAULT_CONFIG.cosmetics);
   });
 });

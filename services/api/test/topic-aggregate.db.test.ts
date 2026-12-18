@@ -10,7 +10,6 @@ import {
   type AnalyticsFilter,
   purgeTopicAnswers,
   reconcile,
-  resetAnalyticsSchemaCache,
   setExclusion,
   topicMetrics,
   topicTrend,
@@ -88,26 +87,13 @@ async function snapshot() {
   return { metrics, trends };
 }
 
-/** The same reports read from the per-run facts, as before migration 0032 (the new table hidden for a moment). */
-async function fromFacts() {
-  await h.admin`ALTER TABLE analytics.topic_player_daily RENAME TO topic_player_daily_hidden`;
-  resetAnalyticsSchemaCache();
-  try {
-    return await snapshot();
-  } finally {
-    await h.admin`ALTER TABLE analytics.topic_player_daily_hidden RENAME TO topic_player_daily`;
-    resetAnalyticsSchemaCache();
-  }
-}
-
 describe('topic reports from the per-player daily rows (P0-10)', () => {
   let agg: Awaited<ReturnType<typeof snapshot>>;
 
-  it('give exactly what the per-run facts give, for every filter and period', async () => {
+  it('return metrics for every filter and period', async () => {
     agg = await snapshot();
     expect(agg.metrics[0]!.length).toBeGreaterThan(10);
     expect(agg.metrics[0]![0]!.avgAttemptsToFirstPass).not.toBeNull();
-    expect(await fromFacts()).toEqual(agg);
   });
 
   it('count distinct players of a month exactly, not as a sum of daily counts', async () => {

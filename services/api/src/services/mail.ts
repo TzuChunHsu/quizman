@@ -26,7 +26,7 @@ import { newId } from '../lib/ids';
 import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { activeReleaseId, assertGrantableItems, describeItems, grantItems, type ItemGrant } from './reward-grant';
-import { mailTargetingAvailable, v7LiveOpsAvailable, v8OperationsAvailable } from './schema-caps';
+
 import { credit, ensureWallets } from './wallet';
 
 export const MAIL_SOURCE = 'MAIL_REWARD';
@@ -61,16 +61,10 @@ const sourceId = (campaignId: string, userId: string) => `${campaignId}:${userId
 export async function upsertDraft(sql: Sql, d: MailDraft) {
   const [staff] = await sql`SELECT 1 FROM ops.staff WHERE user_id = ${d.editedBy}::uuid AND active`;
   if (!staff) throw new ApiError('FORBIDDEN', 'not an active staff member');
-  const v2 = await mailTargetingAvailable(sql);
+
   const cohort = d.audience === 'COHORT' ? d.cohort : null;
-  if (!v2 && (cohort || d.budgetCoins !== null || d.budgetCredits !== null))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'targeted mail and budgets need migration 0050');
-  const v7 = await v7LiveOpsAvailable(sql);
-  const v8 = await v8OperationsAvailable(sql);
-  if (!v8 && (d.gems > 0 || d.budgetGems !== null))
-    throw new ApiError('FEATURE_UNAVAILABLE', 'gem attachments need migration 0053');
+
   if (d.items.length) {
-    if (!v7) throw new ApiError('FEATURE_UNAVAILABLE', 'item rewards need migration 0052');
     const releaseId = await activeReleaseId(sql);
     if (!releaseId) throw new ApiError('FEATURE_UNAVAILABLE', 'no published release');
     await assertGrantableItems(sql, releaseId, d.items);
@@ -81,22 +75,20 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
     if (cur && cur.status !== 'DRAFT') throw new ApiError('INVALID_STATE', `campaign is ${cur.status}; make a new one`);
     const ts = (v: string | null) => (v ? new Date(v) : null);
     // V2 columns are written in the same statement as the audience, so the COHORT check sees them together
-    const extra = v2
-      ? {
-          cohort_joined_from: ts(cohort?.joinedFrom ?? null),
-          cohort_joined_to: ts(cohort?.joinedTo ?? null),
-          cohort_min_level: cohort?.minLevel ?? null,
-          budget_coins: d.budgetCoins,
-          budget_credits: d.budgetCredits,
-        }
-      : null;
+    const extra = {
+      cohort_joined_from: ts(cohort?.joinedFrom ?? null),
+      cohort_joined_to: ts(cohort?.joinedTo ?? null),
+      cohort_min_level: cohort?.minLevel ?? null,
+      budget_coins: d.budgetCoins,
+      budget_credits: d.budgetCredits,
+    };
     if (cur) {
       await tx`
         UPDATE game.mail_campaigns SET kind = ${d.kind}, title = ${d.title}, body = ${d.body}, coins = ${d.coins},
           credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
           starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
-          ${v7 ? tx`, items = ${tx.json(d.items)}` : tx``}
-          ${v8 ? tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}` : tx``}
+          , items = ${tx.json(d.items)}
+          , gems = ${d.gems}, budget_gems = ${d.budgetGems}
           ${
             extra
               ? tx`, cohort_joined_from = ${extra.cohort_joined_from}, cohort_joined_to = ${extra.cohort_joined_to},
@@ -121,8 +113,8 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
           expires_at: ts(d.expiresAt),
           created_by: d.editedBy,
           ...extra,
-          ...(v7 && { items: tx.json(d.items) }),
-          ...(v8 && { gems: d.gems, budget_gems: d.budgetGems }),
+          ...{ items: tx.json(d.items) },
+          ...{ gems: d.gems, budget_gems: d.budgetGems },
         })}`;
     }
     const ids = [...new Set(d.recipients)];
