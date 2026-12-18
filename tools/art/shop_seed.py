@@ -5,9 +5,10 @@ Reads art/manifest.json and writes one draft `ka_shop_items` seed row per cosmet
 infra/directus/schema/seed-items.json. The CMS creates each row once when it is missing and never changes it again,
 so editors own the rows after that.
 
-Commercial settings are left out on purpose: no currency, no price, no sale window, no default item. A release cannot
-approve a row until the Owner sets its price (validateRelease refuses an approved, non-default item without one), so
-nothing reaches players by accident.
+This script writes no commercial settings: no currency, no price, no sale window, no default item. The operations-ready
+catalog (`pnpm catalog:seed`) then adds the Owner-approved price table, sections and channels as fill-on-empty values,
+which this script keeps on a rerun. Rows stay drafts; a release cannot approve a row without a price, so nothing reaches
+players by accident.
 
 Left out of the seed:
 - achievement titles (`sellable: false`): they are unlocked, never sold, and need an unlock path first (KI-SHOP-01);
@@ -88,7 +89,34 @@ def build() -> str:
     seeds = json.loads(SEEDS.read_text(encoding="utf-8"))
     hand = [s for s in seeds["items"] if s.get("source") != GENERATED_NOTE]
     keep = {s["item"]["id"] for s in hand if s["collection"] == "ka_shop_items"}
-    seeds["items"] = hand + rows(manifest, keep)
+    # `pnpm catalog:seed` (packages/shared/src/catalog-seed.ts) adds the operations-ready price table to these rows as
+    # fill-on-empty fields; keep that overlay so the two generators never undo each other
+    overlay = {
+        s["item"]["id"]: s
+        for s in seeds["items"]
+        if s.get("source") == GENERATED_NOTE and s.get("fill")
+    }
+    generated = rows(manifest, keep)
+    for row in generated:
+        prev = overlay.get(row["item"]["id"])
+        if not prev:
+            continue
+        row["fill"] = prev["fill"]
+        for k in prev["fill"]:
+            if k in prev["item"]:
+                row["item"][k] = prev["item"][k]
+        for k in ("acquisition", "shop_section", "rotation_weight", "unlock_only"):
+            if k in prev["item"]:
+                row["item"][k] = prev["item"][k]
+    # keep the file's existing order (the catalog generator writes the same file) and append new rows at the end
+    by_id = {row["item"]["id"]: row for row in generated}
+    out = []
+    for s in seeds["items"]:
+        if s.get("source") != GENERATED_NOTE:
+            out.append(s)
+        elif s["item"]["id"] in by_id:
+            out.append(by_id.pop(s["item"]["id"]))
+    seeds["items"] = out + [row for row in generated if row["item"]["id"] in by_id]
     return json.dumps(seeds, ensure_ascii=False, indent=2) + "\n"
 
 
