@@ -38,6 +38,7 @@ import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import {
+  contentColumn,
   HomePaletteContext,
   DISPLAY_FONT,
   font,
@@ -174,7 +175,7 @@ function HomeContent() {
 
   return (
     <Floor>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
         <PlayerHud
           nickname={m.nickname}
           level={m.xp.level}

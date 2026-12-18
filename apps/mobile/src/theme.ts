@@ -50,6 +50,14 @@ export const lines = {
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
 
 /**
+ * Tablet layout (operations-ready §8): page content keeps a phone-like reading column, centred, instead of
+ * stretching to the full width of an iPad or an Android tablet. Phones are narrower than this and are unchanged.
+ */
+export const CONTENT_MAX_WIDTH = 680;
+/** The same column as a style, for the content container of a page. */
+export const contentColumn = { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' } as const;
+
+/**
  * Radii carry meaning: `plate` for printed things (score sheets, stamps, signs), `tile` for interactive
  * surfaces, `pill` for counters and chips, `sheet` for bottom sheets. Nothing uses one radius for everything.
  */
