@@ -370,6 +370,8 @@ describe('CMS boot report', () => {
     await settle(); // blockConcurrencyWhile(adopt) holds requests back in the runtime; the stub does not
     await d.fetch(page());
     await settle();
+    // The R2 key check runs in waitUntil; wait for it instead of a fixed delay, which loses the race on a busy runner.
+    await drainDiagnostics();
     expect(container.destroyCalls).toBe(1);
     expect(container.running).toBe(false);
     const r = await d.fetch(page());
