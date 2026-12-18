@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 423 keys in 28 groups; 411 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 424 keys in 28 groups; 412 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -295,6 +295,7 @@ Summary: 423 keys in 28 groups; 411 statically read; 12 not read (known gaps). S
 | `flags.dynamicLoadingThemes` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, redeem.tsx, remote-config.logic.ts | READ |
+| `flags.customRedeemIos` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: redemption.ts, redeem.tsx, redeem.logic.ts, remote-config.logic.ts | READ |
 | `flags.csChallenge` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts | READ |
 | `flags.paidRename` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, nickname.ts | READ |
 | `flags.supplyPopup` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: experience.ts, experience.ts | READ |

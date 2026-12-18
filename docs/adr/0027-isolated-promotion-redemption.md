@@ -41,3 +41,14 @@ remaining activation gate are in [REDEMPTION.md](../REDEMPTION.md).
 - The platform gate reads a client header. Per this ADR that is not sufficient authority by itself, so activation
   waits for the Owner's decision on platform authority (REDEMPTION.md, Activation gate item 3).
 - No new dependency or paid service was added.
+
+## Owner decision record (2026-12-18)
+
+- **iOS is served** while `flags.customRedeemIos` is on (default on). The Owner accepts the App Store Guideline 3.1.1
+  risk because codes are never sold and only grant value players can also earn without paying. The flag withdraws the
+  iOS entry and route in one release if App Review objects. This supersedes "iOS is denied on the server" above.
+- **Gems** (V8, migration 0053) may be granted by codes within the campaign's own gem budget, because the game also
+  gives 汪鑽 away (weekly supply, rewarded ads). Paid items and store products stay excluded.
+- With both platforms served, the client-asserted platform no longer decides access, which resolves the platform
+  authority question (REDEMPTION.md activation gate item 3). `flags.customRedeem` stays off until the Owner publishes a
+  release that turns it on and sets `REDEMPTION_HMAC_KEYS`.

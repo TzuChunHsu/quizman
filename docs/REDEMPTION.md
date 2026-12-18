@@ -1,8 +1,9 @@
 # Custom redemption codes — implemented, activation gated
 
-**Status (2026-12-17):** implemented and tested on the integration branch (PR #52); **not active anywhere.**
-`flags.customRedeem` is `false` in every release, migration `0048` is not applied to any hosted database, and no
-`REDEMPTION_HMAC_KEYS` secret exists in any environment. Production activation needs separate Owner authorization
+**Status (2026-12-18):** implemented and tested; **not active anywhere.** `flags.customRedeem` is `false` in every
+release and no `REDEMPTION_HMAC_KEYS` secret exists in any environment. Migrations `0048` and `0053` (gems) are applied
+to the hosted game database. Owner decisions of 2026-12-18: iOS is served too (`flags.customRedeemIos`, default on),
+and codes may grant 汪鑽 within a campaign's gem budget. Production activation needs separate Owner authorization
 (see "Activation gate" below). Decision record: [ADR 0027](adr/0027-isolated-promotion-redemption.md).
 
 ## What exists
@@ -24,8 +25,9 @@
 - **GENERATED**: single-use codes made in batches of up to 10,000 (100,000 per campaign), one per player. 16 random
   symbols (80 bits from Web Crypto) plus a typo-check symbol.
 - Purposes: `EVENT`, `NEW_PLAYER` (needs an account-age window), `COMMUNITY`, `PARTNER`, `COMPENSATION`.
-- Rewards: 柯基幣 0–5,000 and 靈感 0–20 per redemption. **Never 汪鑽 (gems), never paid items.** 靈感 over the cap go
-  to the pending reserve like any other grant.
+- Rewards: 柯基幣 0–5,000, 靈感 0–20 and, from migration 0053, 汪鑽 within the campaign's gem budget, per redemption.
+  **Never paid items or store products.** 靈感 over the cap go to the pending reserve like any other grant. A campaign
+  above 50,000 柯基幣, 500 靈感 or 5,000 汪鑽 of budget needs two approvals.
 
 ## Lifecycle
 
@@ -44,7 +46,8 @@
 
 ## Redemption (one transaction)
 
-Gates, in order: `flags.customRedeem` (kill switch is disable-only), keys configured, `X-Client-Platform: android`,
+Gates, in order: `flags.customRedeem` (kill switch is disable-only), keys configured, `X-Client-Platform: android` (or
+`ios` while `flags.customRedeemIos` is on),
 signed-in non-guest, 5-failure lockout (15 minutes), 20 attempts/hour per account and 60 per network address,
 `Idempotency-Key` (payload stored as `{digest}` only).
 
@@ -65,29 +68,33 @@ Refusal reasons returned to the app: `INVALID`, `NOT_STARTED`, `ENDED` (also for
   `redemption.db.test.ts` scans those tables for the raw code after each flow.
 - The client never sends a reward, balance, price, actor id or role; the server takes all of them from its own rows.
 
-## Store policy (checked 2026-12-17 against the official pages)
+## Store policy (checked 2026-12-17 against the official pages; Owner decision 2026-12-18)
 
 - **Apple** App Review Guideline 3.1.1: "If you want to unlock features or functionality within your app, (by way of
   example: subscriptions, in-game currencies, …), you must use in-app purchase. Apps may not use their own mechanisms
-  to unlock content or functionality, such as license keys, …". Free promotional in-game currency by custom code is
-  not clearly allowed, so **iOS is denied** on the server (`REDEEM_PLATFORMS = ['android']`) and the iOS app shows no
-  entry. Use App Store offer codes (through RevenueCat) for anything on iOS.
+  to unlock content or functionality, such as license keys, …". Free promotional value by custom code is not clearly
+  covered either way, and App Review has been inconsistent: many live games have in-app code entry, some apps were
+  rejected. **Owner decision 2026-12-18:** codes are never sold and only grant value players can also earn without
+  paying (柯基幣, 靈感 and the 汪鑽 the game gives away through weekly supply and rewarded ads), so iOS is served
+  while `flags.customRedeemIos` is on (default on). If App Review objects, turn the flag off in a release: the iOS
+  entry and route close at once without a new build. Say in the App Review notes that codes are free, not sold, and
+  grant only in-game value that is also earned through play. App Store offer codes stay the path for paid products.
 - **Google Play** Payments policy: Play Billing is required for purchased digital items such as in-game currency. The
-  policy does not address free, unpurchased promotional rewards, so Android is allowed for **free 柯基幣 and 靈感
-  only**. No code sells, discounts or substitutes for a paid product, and no code grants 汪鑽.
+  policy does not address free, unpurchased promotional rewards. No code sells, discounts or substitutes for a paid
+  product.
+- With both platforms served, the asserted `X-Client-Platform` header no longer decides who may redeem (only whether
+  the iOS switch applies), which settles activation gate item 3.
 - Store-issued offer codes stay separate (`officialOffers`, provider verification); custom codes never touch them.
 
 ## Activation gate (Owner action required)
 
 Before `flags.customRedeem` may be turned on in production, all of these are needed:
 
-1. Owner authorization to apply migration `0048` to the hosted Game database (after a backup and restore check).
+1. Done: migration `0048` (and `0053` for gems) is applied to the hosted Game database.
 2. Generate and set `REDEMPTION_HMAC_KEYS` as a Workers secret (`openssl rand -hex 32` per version). Never reuse
    another secret.
-3. Owner decision on the platform authority. The platform gate reads the `X-Client-Platform` header, which a modified
-   client can change. ADR 0027 says an asserted platform is not sufficient authority on its own. Either the Owner
-   accepts that free coin/credit codes are within policy on both stores (so the platform no longer matters), or a
-   server-verifiable signal such as Play Integrity is added first (new integration, needs its own ADR).
+3. Done 2026-12-18: the Owner accepts free codes on both stores, so the asserted platform no longer gates access
+   (Store policy above).
 4. Region and age matrix: the app targets Taiwan; any other region must be confirmed before a campaign is aimed at it.
 5. Separate Owner authorization to publish a release with `flags.customRedeem: true`.
 

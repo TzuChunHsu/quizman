@@ -93,6 +93,7 @@ export const FLAGS_ADDED_OFF = [
   'dynamicLoadingThemes',
   'retentionV5',
   'customRedeem',
+  'customRedeemIos',
   'csChallenge',
   'paidRename',
   'supplyPopup',

@@ -28,7 +28,12 @@ beforeAll(async () => {
     start: Date.now(),
     overrides: { redemptionKeys: { active: 2, keys: { 1: KEY_V1, 2: KEY_V2 } } },
   });
-  await publishSynthetic(h, { releaseId: 'r-redeem-1', seq: 1, config: { flags: { customRedeem: true } } });
+  // iOS off in the first release, so the gate test sees it denied; the last describe turns it on
+  await publishSynthetic(h, {
+    releaseId: 'r-redeem-1',
+    seq: 1,
+    config: { flags: { customRedeem: true, customRedeemIos: false } },
+  });
   await h.admin`INSERT INTO ops.staff (user_id, role) VALUES (${owner}, 'OWNER'), (${ops1}, 'OPS'), (${ops2}, 'OPS'), (${support}, 'SUPPORT')`;
 }, 120_000);
 afterAll(async () => h?.close());
@@ -594,5 +599,29 @@ describe('concurrency and integrity', () => {
         await tx`SELECT 1 FROM economy.redeem_codes LIMIT 1`;
       }),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('iOS (flags.customRedeemIos, Owner decision 2026-12-18)', () => {
+  it('serves iOS clients once the release turns customRedeemIos on, and still refuses unknown platforms', async () => {
+    const { codes } = await campaign(
+      { codeType: 'GENERATED', purpose: 'EVENT', title: 'iOS 開放', coins: 7, budgetCoins: 70 },
+      2,
+    );
+    const p = await player();
+    const IOS = { 'X-Client-Platform': 'ios' };
+    expect((await redeem(p.tok, codes[0]!, idemKey(), IOS)).body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    await publishSynthetic(
+      h,
+      { releaseId: 'r-redeem-ios', seq: 2, config: { flags: { customRedeem: true, customRedeemIos: true } } },
+      'r-redeem-1',
+    );
+    const start = await coins(p.id);
+    const ok = await redeem(p.tok, codes[0]!, idemKey(), IOS);
+    expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
+    expect(await coins(p.id)).toBe(start + 7);
+    expect((await redeem(p.tok, codes[1]!, idemKey(), { 'X-Client-Platform': 'web' })).body.error?.code).toBe(
+      'FEATURE_UNAVAILABLE',
+    );
   });
 });

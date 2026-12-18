@@ -21,9 +21,15 @@ export function groupedCode(code: string): string {
   return code.replace(/(.{4})(?=.)/g, '$1 ');
 }
 
-/** Only Android builds show the entry; iOS waits for the App Store policy decision (docs/REDEMPTION.md). */
-export function redeemEntryVisible(o: { enabled: boolean; platform: string; isGuest: boolean }): boolean {
-  return o.enabled && o.platform === 'android' && !o.isGuest;
+/** Android always shows the entry; iOS only while flags.customRedeemIos is on (docs/REDEMPTION.md). */
+export function redeemEntryVisible(o: {
+  enabled: boolean;
+  iosEnabled: boolean;
+  platform: string;
+  isGuest: boolean;
+}): boolean {
+  const platformOk = o.platform === 'android' || (o.platform === 'ios' && o.iosEnabled);
+  return o.enabled && platformOk && !o.isGuest;
 }
 
 const REJECTION_TEXT: Record<string, string> = {

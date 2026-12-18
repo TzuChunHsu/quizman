@@ -35,11 +35,13 @@ import { credit, ensureWallets } from './wallet';
 
 export const REDEEM_SOURCE = 'REDEEM';
 /**
- * Clients that may redeem. App Store Review Guideline 3.1.1 forbids apps' own mechanisms (such as license keys) to
- * unlock content or in-game currency, and no Apple ruling covers free promotional value, so iOS stays denied until the
- * Owner resolves the policy question (docs/REDEMPTION.md §Store policy). Unknown platforms are denied.
+ * Clients that may redeem. Android always; iOS while flags.customRedeemIos is on (Owner decision 2026-12-18: codes are
+ * given away for free and grant only value players can also earn without paying, so the Owner accepts the App Store
+ * Guideline 3.1.1 risk; docs/REDEMPTION.md §Store policy). Unknown platforms are denied.
  */
-export const REDEEM_PLATFORMS: readonly string[] = ['android'];
+export function redeemPlatforms(flags: { customRedeemIos: boolean }): readonly string[] {
+  return flags.customRedeemIos ? ['android', 'ios'] : ['android'];
+}
 /** Failed attempts (any rejection) per player before a lockout, and the lockout window. */
 export const REDEEM_LOCKOUT = { failures: 5, windowMs: 15 * 60_000 } as const;
 export const REDEEM_HISTORY_PAGE = 50;

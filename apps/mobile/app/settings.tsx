@@ -196,7 +196,12 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {redeemEntryVisible({ enabled: display.redeemEnabled, platform: Platform.OS, isGuest: me?.isGuest ?? true }) && (
+      {redeemEntryVisible({
+        enabled: display.redeemEnabled,
+        iosEnabled: display.redeemIosEnabled,
+        platform: Platform.OS,
+        isGuest: me?.isGuest ?? true,
+      }) && (
         <>
           <SectionTitle>兌換碼</SectionTitle>
           <MenuGroup>
