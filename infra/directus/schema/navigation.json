@@ -1,0 +1,383 @@
+{
+  "_note": "CMS navigation (Owner decision 2026-12-17): folders, zh-TW collection names and hidden sub-tables, applied by ka-publish on every start (src/navigation.js). Folder layout, names, order and visibility in the CMS are reset to this file on restart; change them here. project settings are only set while they still have the Directus defaults listed in replaceIf.",
+  "project": {
+    "set": {
+      "project_name": "QuizMan 考考你 後台",
+      "default_language": "zh-TW"
+    },
+    "replaceIf": {
+      "project_name": [null, "", "Directus"],
+      "default_language": [null, "", "en-US"]
+    }
+  },
+  "folders": [
+    {
+      "collection": "folder_questions",
+      "zh": "題庫",
+      "en": "Question bank",
+      "icon": "quiz",
+      "collapse": "open",
+      "sort": 1
+    },
+    {
+      "collection": "folder_shop",
+      "zh": "造型館與商品",
+      "en": "Shop and products",
+      "icon": "storefront",
+      "collapse": "open",
+      "sort": 2
+    },
+    {
+      "collection": "folder_messages",
+      "zh": "公告與信件",
+      "en": "Announcements and mail",
+      "icon": "campaign",
+      "collapse": "open",
+      "sort": 3
+    },
+    {
+      "collection": "folder_releases",
+      "zh": "內容發布",
+      "en": "Content releases",
+      "icon": "rocket_launch",
+      "collapse": "open",
+      "sort": 4
+    },
+    {
+      "collection": "folder_config",
+      "zh": "遊戲設定",
+      "en": "Game settings",
+      "icon": "tune",
+      "collapse": "open",
+      "sort": 5
+    },
+    {
+      "collection": "folder_ops",
+      "zh": "玩家與營運",
+      "en": "Players and operations",
+      "icon": "groups",
+      "collapse": "open",
+      "sort": 6
+    },
+    {
+      "collection": "folder_iap",
+      "zh": "App Store 購買",
+      "en": "App Store purchases",
+      "icon": "payments",
+      "collapse": "open",
+      "sort": 7
+    },
+    {
+      "collection": "folder_analytics",
+      "zh": "數據分析",
+      "en": "Analytics",
+      "icon": "insights",
+      "collapse": "open",
+      "sort": 8
+    },
+    {
+      "collection": "folder_system",
+      "zh": "系統紀錄",
+      "en": "System records",
+      "icon": "settings_suggest",
+      "collapse": "closed",
+      "sort": 9
+    }
+  ],
+  "collections": {
+    "ka_topics": {
+      "group": "folder_questions",
+      "sort": 1,
+      "hidden": false,
+      "zh": "主題",
+      "en": "Topics"
+    },
+    "ka_questions": {
+      "group": "folder_questions",
+      "sort": 2,
+      "hidden": false,
+      "zh": "題目",
+      "en": "Questions"
+    },
+    "ka_question_imports": {
+      "group": "folder_questions",
+      "sort": 3,
+      "hidden": false,
+      "zh": "題目匯入",
+      "en": "Question imports"
+    },
+    "ka_media": {
+      "group": "folder_questions",
+      "sort": 4,
+      "hidden": false,
+      "zh": "題目媒體",
+      "en": "Question media"
+    },
+    "ka_prompts": {
+      "group": "folder_questions",
+      "sort": 5,
+      "hidden": true,
+      "zh": "題幹",
+      "en": "Prompts"
+    },
+    "ka_variants": {
+      "group": "folder_questions",
+      "sort": 6,
+      "hidden": true,
+      "zh": "作答變體",
+      "en": "Answer variants"
+    },
+    "ka_options": {
+      "group": "folder_questions",
+      "sort": 7,
+      "hidden": true,
+      "zh": "選擇題選項",
+      "en": "Choice options"
+    },
+    "ka_cosmetic_assets": {
+      "group": "folder_shop",
+      "sort": 1,
+      "hidden": false,
+      "zh": "外觀素材",
+      "en": "Cosmetic assets"
+    },
+    "ka_shop_items": {
+      "group": "folder_shop",
+      "sort": 2,
+      "hidden": false,
+      "zh": "造型館物品",
+      "en": "Shop items"
+    },
+    "ka_store_skus": {
+      "group": "folder_shop",
+      "sort": 3,
+      "hidden": false,
+      "zh": "平台商品",
+      "en": "Store SKUs"
+    },
+    "ka_official_offers": {
+      "group": "folder_shop",
+      "sort": 4,
+      "hidden": false,
+      "zh": "官方優惠",
+      "en": "Official offers"
+    },
+    "ka_redeem_campaigns": {
+      "group": "folder_shop",
+      "sort": 5,
+      "hidden": false,
+      "zh": "兌換碼活動",
+      "en": "Redeem campaigns"
+    },
+    "ka_announcements": {
+      "group": "folder_messages",
+      "sort": 1,
+      "hidden": false,
+      "zh": "公告",
+      "en": "Announcements"
+    },
+    "ka_mail_campaigns": {
+      "group": "folder_messages",
+      "sort": 2,
+      "hidden": false,
+      "zh": "官方信箱",
+      "en": "Official mail"
+    },
+    "ka_releases": {
+      "group": "folder_releases",
+      "sort": 1,
+      "hidden": false,
+      "zh": "發布單",
+      "en": "Releases"
+    },
+    "ka_release_approvals": {
+      "group": "folder_releases",
+      "sort": 2,
+      "hidden": false,
+      "zh": "發布核准",
+      "en": "Release approvals"
+    },
+    "ka_release_rollbacks": {
+      "group": "folder_releases",
+      "sort": 3,
+      "hidden": false,
+      "zh": "版本回滾",
+      "en": "Release rollbacks"
+    },
+    "ka_config_fields": {
+      "group": "folder_config",
+      "sort": 1,
+      "hidden": false,
+      "zh": "逐項設定",
+      "en": "Settings editor"
+    },
+    "ka_config": {
+      "group": "folder_config",
+      "sort": 2,
+      "hidden": false,
+      "zh": "設定覆寫",
+      "en": "Settings overrides"
+    },
+    "ops_players": {
+      "group": "folder_ops",
+      "sort": 1,
+      "hidden": false,
+      "zh": "玩家",
+      "en": "Players"
+    },
+    "ops_matches": {
+      "group": "folder_ops",
+      "sort": 2,
+      "hidden": false,
+      "zh": "對戰紀錄",
+      "en": "Matches"
+    },
+    "ops_purchases": {
+      "group": "folder_ops",
+      "sort": 3,
+      "hidden": false,
+      "zh": "購買紀錄",
+      "en": "Purchases"
+    },
+    "ops_reports": {
+      "group": "folder_ops",
+      "sort": 4,
+      "hidden": false,
+      "zh": "玩家檢舉",
+      "en": "Player reports"
+    },
+    "ops_admin_requests": {
+      "group": "folder_ops",
+      "sort": 5,
+      "hidden": false,
+      "zh": "操作申請",
+      "en": "Admin requests"
+    },
+    "ops_admin_decisions": {
+      "group": "folder_ops",
+      "sort": 6,
+      "hidden": false,
+      "zh": "操作審核",
+      "en": "Admin decisions"
+    },
+    "ops_owner_confirmations": {
+      "group": "folder_ops",
+      "sort": 7,
+      "hidden": false,
+      "zh": "Owner 確認",
+      "en": "Owner confirmations"
+    },
+    "ops_operating_mode_changes": {
+      "group": "folder_ops",
+      "sort": 8,
+      "hidden": false,
+      "zh": "營運模式",
+      "en": "Operating mode"
+    },
+    "ops_iap_transactions": {
+      "group": "folder_iap",
+      "sort": 1,
+      "hidden": false,
+      "zh": "App Store 交易",
+      "en": "App Store transactions"
+    },
+    "ops_iap_notifications": {
+      "group": "folder_iap",
+      "sort": 2,
+      "hidden": false,
+      "zh": "伺服器通知",
+      "en": "Server notifications"
+    },
+    "ops_iap_testers": {
+      "group": "folder_iap",
+      "sort": 3,
+      "hidden": false,
+      "zh": "Sandbox 測試帳號",
+      "en": "Sandbox testers"
+    },
+    "ops_iap_selftests": {
+      "group": "folder_iap",
+      "sort": 4,
+      "hidden": false,
+      "zh": "購買驗證自檢",
+      "en": "Purchase self-tests"
+    },
+    "ana_kpi": {
+      "group": "folder_analytics",
+      "sort": 1,
+      "hidden": false,
+      "zh": "營運指標",
+      "en": "KPIs"
+    },
+    "ana_activity": {
+      "group": "folder_analytics",
+      "sort": 2,
+      "hidden": false,
+      "zh": "活躍玩家",
+      "en": "Active players"
+    },
+    "ana_economy_daily": {
+      "group": "folder_analytics",
+      "sort": 3,
+      "hidden": false,
+      "zh": "每日經濟",
+      "en": "Daily economy"
+    },
+    "ana_topic_stats": {
+      "group": "folder_analytics",
+      "sort": 4,
+      "hidden": false,
+      "zh": "主題分析",
+      "en": "Topic stats"
+    },
+    "ana_topic_trend": {
+      "group": "folder_analytics",
+      "sort": 5,
+      "hidden": false,
+      "zh": "遊玩趨勢",
+      "en": "Play trend"
+    },
+    "ana_question_stats": {
+      "group": "folder_analytics",
+      "sort": 6,
+      "hidden": false,
+      "zh": "題目表現",
+      "en": "Question stats"
+    },
+    "ana_cosmetic_usage": {
+      "group": "folder_analytics",
+      "sort": 7,
+      "hidden": false,
+      "zh": "外觀用量",
+      "en": "Cosmetic usage"
+    },
+    "ana_liveops": {
+      "group": "folder_analytics",
+      "sort": 8,
+      "hidden": false,
+      "zh": "廣告與月卡",
+      "en": "Ads and passes"
+    },
+    "ana_reports": {
+      "group": "folder_analytics",
+      "sort": 9,
+      "hidden": false,
+      "zh": "自訂報表",
+      "en": "Custom reports"
+    },
+    "ka_cms_migrations": {
+      "group": "folder_system",
+      "sort": 1,
+      "hidden": false,
+      "zh": "權限遷移紀錄",
+      "en": "Access migrations"
+    },
+    "ka_cms_access_reports": {
+      "group": "folder_system",
+      "sort": 2,
+      "hidden": false,
+      "zh": "啟動權限檢查",
+      "en": "Access reports"
+    }
+  }
+}

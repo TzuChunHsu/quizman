@@ -25,6 +25,7 @@ add('schema/collections.json', join(schema, 'collections.json'));
 add('schema/dashboards.json', join(schema, 'dashboards.json'));
 add('schema/seed-items.json', join(schema, 'seed-items.json'));
 add('schema/config-fields.json', join(schema, 'config-fields.json'));
+add('schema/navigation.json', join(schema, 'navigation.json'));
 for (const n of readdirSync(join(schema, 'access')).sort())
   if (/^\d{4}_[\w-]+\.json$/.test(n)) add(`schema/access/${n}`, join(schema, 'access', n));
 
