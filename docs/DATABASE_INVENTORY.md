@@ -978,12 +978,58 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 19. **財務／安全／排名／稽核**：財務／稽核依據
 20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）
 
+### `economy.iap_sandbox_testers` — KEEP（維持，0058）
+
+1. **欄位**：user_id uuid NOT NULL, note text, added_at timestamp with time zone NOT NULL, added_request_id uuid NOT NULL, revoked_at timestamp with time zone, revoked_request_id uuid, updated_at timestamp with time zone NOT NULL
+2. **目的**：Owner 指定的 Sandbox 測試帳號：正式環境只有這些帳號的 Sandbox 購買會入帳，其他帳號的 Sandbox 購買保留待查
+3. **來源**：Owner 後台動作 iap_tester_add／iap_tester_remove
+4. **讀取**：services/api/src/services/iap-apple.ts, iap-overview.ts
+5. **寫入**：services/api/src/services/iap-testers.ts
+6. **寫入頻率**：Owner 偶爾新增或移除（目前 0）
+7. **每列平均**：約 150 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：Sandbox 入帳的依據
+12. **依賴**：FK (user_id) → game.profiles | RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT,UPDATE | 觸發器：禁止 DELETE、user_id 不可改（移除時寫 revoked_at）
+13. **清理影響**：刪除會失去誰曾被允許 Sandbox 入帳的紀錄
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
+18. **隱私／刪帳號**：user_id 為玩家 ID；note 由 Owner 填寫，不放個資
+19. **財務／安全／排名／稽核**：財務／稽核依據
+20. **決策與證據**：KEEP，維持；migration 0058（ADR 0032）
+
+### `economy.iap_store_notifications` — KEEP（維持，0058）
+
+1. **欄位**：notification_uuid uuid NOT NULL, platform text NOT NULL, environment text NOT NULL, notification_type text NOT NULL, subtype text, store_transaction_id text, signed_at timestamp with time zone, received_at timestamp with time zone NOT NULL, source text NOT NULL, outcome text NOT NULL, detail text, evidence_sha256 text NOT NULL
+2. **目的**：App Store Server Notifications 收件匣：每則通知只處理一次（只存簽章資料的 SHA-256，不存原文）
+3. **來源**：POST /webhooks/apple 與每日通知歷史補抓
+4. **讀取**：services/api/src/services/iap-notifications.ts, iap-overview.ts
+5. **寫入**：services/api/src/services/iap-notifications.ts
+6. **寫入頻率**：每次 Apple 通知（目前 0）
+7. **每列平均**：約 250 位元組
+8. **容量**：極少
+9. **重複**：否
+10. **可推導**：否
+11. **長期保存**：是：不可變的稽核證據
+12. **依賴**：RLS 強制（api_all:\*） | 權限：ka_api=INSERT,SELECT | 觸發器禁止 UPDATE/DELETE
+13. **清理影響**：刪除會讓同一則通知可能被處理兩次，也失去退款依據
+14. **保存期限**：永久
+15. **清理條件**：無
+16. **清理方式**：不清理
+17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
+18. **隱私／刪帳號**：不含個資
+19. **財務／安全／排名／稽核**：財務／稽核依據
+20. **決策與證據**：KEEP，維持；migration 0058（ADR 0032）
+
 ### `economy.iap_transaction_events` — KEEP（維持，0057）
 
 1. **欄位**：id bigint NOT NULL, platform text NOT NULL, store_transaction_id text NOT NULL, environment text NOT NULL, source text NOT NULL, status text NOT NULL, detail text, evidence_sha256 text NOT NULL, created_at timestamp with time zone NOT NULL
 2. **目的**：原生購買每次提交的只增證據紀錄（只存簽章資料的 SHA-256，不存收據）
-3. **來源**：POST /v1/iap/transactions；之後 App Store Server Notifications（IAP-04）
-4. **讀取**：稽核與客服（IAP-07 唯讀檢視）
+3. **來源**：POST /v1/iap/transactions、App Store Server Notifications、對帳排程（來源值 client、notification、reconcile，0058）
+4. **讀取**：稽核與客服（後台唯讀總覽，IAP-07）
 5. **寫入**：services/api/src/services/iap-apple.ts
 6. **寫入頻率**：每次提交原生交易（目前 0）
 7. **每列平均**：約 200 位元組
@@ -1003,9 +1049,9 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 
 ### `economy.iap_transactions` — KEEP（維持，0057）
 
-1. **欄位**：platform text NOT NULL, store_transaction_id text NOT NULL, environment text NOT NULL, provider text NOT NULL, original_transaction_id text, product_id text NOT NULL, user_id uuid, intent_id uuid, status text NOT NULL, detail text, evidence_sha256 text NOT NULL, purchased_at timestamp with time zone, revoked_at timestamp with time zone, created_at timestamp with time zone NOT NULL, updated_at timestamp with time zone NOT NULL
-2. **目的**：原生購買每筆平台交易目前的判定（VERIFIED、GRANTED、REFUNDED、REJECTED）；入帳紀錄仍是 economy.store_transactions
-3. **來源**：POST /v1/iap/transactions（目前在所有部署中關閉）
+1. **欄位**：platform text NOT NULL, store_transaction_id text NOT NULL, environment text NOT NULL, provider text NOT NULL, original_transaction_id text, product_id text NOT NULL, user_id uuid, intent_id uuid, status text NOT NULL, detail text, evidence_sha256 text NOT NULL, purchased_at timestamp with time zone, revoked_at timestamp with time zone, created_at timestamp with time zone NOT NULL, updated_at timestamp with time zone NOT NULL, reconcile_attempts integer NOT NULL, next_reconcile_at timestamp with time zone
+2. **目的**：原生購買每筆平台交易目前的判定（VERIFIED、GRANTED、REFUNDED、REJECTED）；入帳紀錄仍是 economy.store_transactions；0058 加上對帳次數與下次對帳時間
+3. **來源**：POST /v1/iap/transactions、Apple 通知與對帳排程（目前在所有部署中關閉）
 4. **讀取**：services/api/src/services/iap-apple.ts
 5. **寫入**：services/api/src/services/iap-apple.ts
 6. **寫入頻率**：每次原生購買或退款（目前 0）
@@ -1022,7 +1068,7 @@ KEEP 不等於「永遠不檢查」：附錄 A 每張 KEEP 表都寫了為什麼
 17. **備份／封存**：每日加密備份（災難復原用：每日 14 份、每週 8 份、每月 6 份，到期刪除）
 18. **隱私／刪帳號**：帳號刪除時保留（以 user_id 關聯，個人資料在 game.profiles 匿名化）
 19. **財務／安全／排名／稽核**：財務／退款／稽核依據
-20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）
+20. **決策與證據**：KEEP，維持；migration 0057（ADR 0031）、0058（ADR 0032）
 
 ### `economy.inventory` — KEEP（維持）
 

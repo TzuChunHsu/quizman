@@ -1,7 +1,7 @@
 # ADR 0031: Self-hosted in-app purchases, step 2: provider-neutral purchase transactions
 
-Status: proposed (2026-12-17). The Owner approved starting IAP-02 on 2026-12-17; this ADR is accepted when the IAP-02
-PR merges with the Owner's sign-off. Native payments stay unavailable (`NATIVE_IAP_AVAILABLE = false`), RevenueCat
+Status: accepted (Owner 2026-12-17, PR #60 merged). Continued by
+[ADR 0032](0032-native-iap-operations.md) (IAP-03 to IAP-07). Native payments stay unavailable (`NATIVE_IAP_AVAILABLE = false`), RevenueCat
 stays the default provider, and migration 0057 is applied locally and in CI only until the Owner authorizes the hosted
 migration.
 

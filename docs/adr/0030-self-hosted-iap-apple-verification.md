@@ -119,9 +119,10 @@ Worker, or whether a separate Node.js runtime is needed. Measured on 2026-12-17:
 Approved for IAP-01 (Owner, 2026-12-17): Apple's library in the API Worker with a lazy import; the root pin; the
 three switches and their defaults; the self-test route; no change to RevenueCat, economy policy or the database.
 
-Pending, each needing its own Owner sign-off before production use: turning on `native`, the Sandbox allow-list and
-App Review access, `expo-iap` in the app, Apple Server API and Notifications V2, retries and reconciliation, removing
-RevenueCat, and any change to prices, grants or refunds.
+Pending, each needing its own Owner sign-off before production use: turning on `native`, App Review access, removing
+RevenueCat, and any change to prices, grants or refunds. Built since, behind the same switch: provider-neutral
+settlement (ADR 0031), and the Sandbox allow-list, `expo-iap` in the app, Apple Server API, Notifications V2, retries
+and reconciliation (ADR 0032).
 
 ## Not decided here
 

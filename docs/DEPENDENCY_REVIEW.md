@@ -191,3 +191,26 @@ Load-time constraint: jsrsasign generates random values while loading, which wor
 library must be imported lazily. The runtime smoke (real deploy bundle in workerd) fails if that regresses.
 
 Bundle (2026-12-17, after merging main): API 404.8 KiB to 572.3 KiB gzip (+41 %), other Workers unchanged. The runtime smoke now enforces a 2 MiB gzip budget per Worker.
+
+## 2026-12-18 · ADR 0032 (self-hosted IAP, step 3)
+
+| Mobile dependency | Pinned version | Licence | Purpose                                                    | Approved                 |
+| ----------------- | -------------- | ------- | ---------------------------------------------------------- | ------------------------ |
+| expo-iap          | 6.7.3          | MIT     | StoreKit 2 purchases for the native provider (IAP-05 only) | Owner 2026-12-18 (merge) |
+
+Maintained by hyodotdev (github.com/hyodotdev/openiap), built on the OpenIAP spec. No runtime npm dependencies; the
+two Amazon peers are optional and not installed. Its iOS pod pulls OpenIAP 4.4.1 through Swift Package Manager.
+
+Why it is excluded from autolinking: when linked, expo-iap registers an app-delegate subscriber that starts a StoreKit
+transaction observer at launch. Two observers (RevenueCat and OpenIAP) in one app could both see a transaction. The
+committed `package.json` therefore sets `expo.autolinking.exclude: ["expo-iap"]`, so the default, closed-test and
+production binaries contain no expo-iap code; only the `native-iap` EAS profile removes the exclusion
+(`apps/mobile/scripts/native-iap-linking.mjs`, tested in CI). The JavaScript is loaded only after
+`requireOptionalNativeModule('ExpoIap')` finds the native module.
+
+Alternatives: `react-native-iap` (same maintainers, Nitro modules, larger native surface), RevenueCat's own StoreKit
+(the Owner chose to replace RevenueCat), a hand-written Expo module (more native code to own). `npm audit` on
+2026-12-18: no known vulnerabilities; OSV-Scanner and Gitleaks run in CI.
+
+API: no new dependency. The App Store Server API client signs its ES256 token with Web Crypto; every signed payload it
+receives is verified with `@apple/app-store-server-library` (ADR 0030).
