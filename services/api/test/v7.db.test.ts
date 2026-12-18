@@ -115,7 +115,7 @@ describe('wardrobe (§10–§12)', () => {
 });
 
 describe('shop rotation (§8)', () => {
-  it('is the same for every request in a period and never offers what the player owns', async () => {
+  it('is the same for every request in a period and marks, never resells, what the player owns', async () => {
     const p = await player();
     await own(p.id, 'v7-av-1');
     const a = await call(h, 'GET', '/v1/shop/rotation', { token: p.tok });
@@ -123,7 +123,15 @@ describe('shop rotation (§8)', () => {
     expect(a.status, JSON.stringify(a.body.error)).toBe(200);
     expect(a.body.data).toEqual(b.body.data);
     const shown = [...a.body.data.featured, ...a.body.data.weekly, ...a.body.data.daily] as string[];
-    expect(shown).not.toContain('v7-av-1');
+    // shelves are the same for every player in a period (operations-ready §6); owned items carry 已擁有 instead
+    if (shown.includes('v7-av-1')) expect(a.body.data.owned).toContain('v7-av-1');
+    for (const id of a.body.data.owned as string[]) expect(shown).toContain(id);
+    const again = await call(h, 'POST', '/v1/shop/quotes', {
+      token: p.tok,
+      body: { itemId: 'v7-av-1' },
+      idem: idemKey(),
+    });
+    expect(again.body.error?.code).toBe('ALREADY_OWNED');
     expect(new Set(shown).size).toBe(shown.length);
     expect(Date.parse(a.body.data.dailyEndsAt)).toBeGreaterThan(h.clock.now());
   });

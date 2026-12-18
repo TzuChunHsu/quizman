@@ -146,7 +146,9 @@ export default function MissionsScreen() {
                   ? '三個任務都完成了，可以開寶箱'
                   : `完成全部任務就能開（${done}/${b.missions.length}）`}
             </Text>
-            {chestWords ? <Text style={styles.meta}>{`內容：${chestWords}${b.chest.designatedItem ? '、本週指定造型' : ''}`}</Text> : null}
+            {chestWords ? (
+              <Text style={styles.meta}>{`內容：${chestWords}${b.chest.designatedItem ? '、本週指定造型' : ''}`}</Text>
+            ) : null}
           </View>
           {b.chest.claimable ? (
             <Button

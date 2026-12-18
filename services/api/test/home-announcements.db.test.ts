@@ -32,7 +32,8 @@ it('bounds the ordered home feed and revalidates expiring and scheduled notices'
   expect(before.data.announcements[0]?.title).toBe('current');
   const preview = await h.app.request('/v1/home?preview=1', { headers: { Authorization: `Bearer ${jwt}` } });
   const compact = await preview.text();
-  expect(JSON.parse(compact).data.announcements).toEqual([before.data.announcements[0]]);
+  // the lobby preview keeps room for a login popup and a home banner after the board notice (operations-ready §7)
+  expect(JSON.parse(compact).data.announcements).toEqual(before.data.announcements.slice(0, 3));
   expect(new TextEncoder().encode(compact).byteLength).toBeLessThan(new TextEncoder().encode(normal).byteLength / 2);
   expect(preview.headers.get('ETag')).not.toBe(first.headers.get('ETag'));
   const etag = first.headers.get('ETag');

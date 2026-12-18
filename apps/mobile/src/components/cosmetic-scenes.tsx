@@ -59,7 +59,12 @@ export function VsBannerArt({ uri }: { uri: string | null }) {
       importantForAccessibility="no-hide-descendants"
       style={{ width: '100%', aspectRatio: 1200 / 480, borderRadius: 12, overflow: 'hidden' }}
     >
-      <Image source={{ uri, cacheKey: uri }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+      <Image
+        source={{ uri, cacheKey: uri }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+      />
     </View>
   );
 }

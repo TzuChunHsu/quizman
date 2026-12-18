@@ -2484,7 +2484,13 @@
         "frame",
         "nameplate",
         "title",
-        "bundle"
+        "bundle",
+        "emote_pack",
+        "profile_background",
+        "battle_background",
+        "vs_banner",
+        "answer_effect",
+        "victory_animation"
       ]
     },
     {
@@ -2496,6 +2502,26 @@
       "min": 1,
       "max": 1000000,
       "default": 1
+    },
+    {
+      "key": "shop.rotation.dailyDiscountSlots",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 6,
+      "default": 0
+    },
+    {
+      "key": "shop.rotation.dailyDiscountPct",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 0
     },
     {
       "key": "emotes.cooldownMs",
@@ -2974,6 +3000,22 @@
     },
     {
       "key": "flags.referrals",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "flags.missions",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
+      "key": "flags.achievementRewards",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
@@ -3508,7 +3550,13 @@
         "frame",
         "nameplate",
         "title",
-        "home_theme"
+        "home_theme",
+        "emote_pack",
+        "profile_background",
+        "battle_background",
+        "vs_banner",
+        "answer_effect",
+        "victory_animation"
       ]
     },
     {
@@ -3888,6 +3936,140 @@
       "min": 1,
       "max": 50,
       "default": 10
+    },
+    {
+      "key": "missions.dailyCount",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 5,
+      "default": 3
+    },
+    {
+      "key": "missions.weeklyCount",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 5,
+      "default": 3
+    },
+    {
+      "key": "missions.dailyChest.coins",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5000,
+      "default": 100
+    },
+    {
+      "key": "missions.dailyChest.credits",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": null
+    },
+    {
+      "key": "missions.dailyChest.gems",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 3
+    },
+    {
+      "key": "missions.dailyChest.items",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "json",
+      "default": null
+    },
+    {
+      "key": "missions.weeklyChest.coins",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5000,
+      "default": null
+    },
+    {
+      "key": "missions.weeklyChest.credits",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": null
+    },
+    {
+      "key": "missions.weeklyChest.gems",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 20
+    },
+    {
+      "key": "missions.weeklyChest.items",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "json",
+      "default": null
+    },
+    {
+      "key": "missions.weeklyDesignatedItems",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "avatar-corgi-commuter",
+        "frame-city-night",
+        "nameplate-knowledge-light",
+        "profile-bg-taipei-dusk",
+        "answer-effect-paw-pop",
+        "vs-banner-spotlight-duel",
+        "emote-pack-buzzer-moments",
+        "victory-corgi-jump",
+        "title-weekly-champion"
+      ]
+    },
+    {
+      "key": "missions.weeklyDuplicateCoins",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 5000,
+      "default": 300
+    },
+    {
+      "key": "missions.seed",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000000,
+      "default": 1
     }
   ]
 }

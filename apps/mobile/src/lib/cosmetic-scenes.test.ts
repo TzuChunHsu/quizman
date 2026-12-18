@@ -12,20 +12,30 @@ describe('cosmetic scenes', () => {
     expect(sceneUri('battle_background', undefined, cdn)).toBeNull();
   });
   it('clamps safe areas to sane values', () => {
-    const s = safeAreaOf('profile_background', { av: 'v', f: {}, render: { safeArea: { top: 2, bottom: -1, left: 0.1 } } });
+    const s = safeAreaOf('profile_background', {
+      av: 'v',
+      f: {},
+      render: { safeArea: { top: 2, bottom: -1, left: 0.1 } },
+    });
     expect(s.top).toBe(0.45);
     expect(s.bottom).toBe(0);
     expect(s.left).toBe(0.1);
     expect(s.right).toBe(0.05);
   });
   it('needs both sheet and still for a sprite and reads the grid', () => {
-    expect(spriteOf('answer_effect', { assetId: 'a', name: 'a', art: { av: 'v', f: { sprite: sha('b') } } }, cdn)).toBeNull();
+    expect(
+      spriteOf('answer_effect', { assetId: 'a', name: 'a', art: { av: 'v', f: { sprite: sha('b') } } }, cdn),
+    ).toBeNull();
     const sp = spriteOf(
       'victory_animation',
       {
         assetId: 'a',
         name: 'a',
-        art: { av: 'v', f: { sprite: sha('b'), static: sha('c') }, render: { animation: { frames: 99, grid: { cols: 4, rows: 4 }, fps: 20 } } },
+        art: {
+          av: 'v',
+          f: { sprite: sha('b'), static: sha('c') },
+          render: { animation: { frames: 99, grid: { cols: 4, rows: 4 }, fps: 20 } },
+        },
       },
       cdn,
     );
@@ -45,7 +55,13 @@ describe('cosmetic scenes', () => {
         art: {
           av: 'v',
           f: { sticker_clap_thumb: sha('d') },
-          render: { stickers: [{ id: 'clap', labelZh: '拍手' }, { id: 'gg', labelZh: '好局' }, { id: 'BAD!', labelZh: 'x' }] },
+          render: {
+            stickers: [
+              { id: 'clap', labelZh: '拍手' },
+              { id: 'gg', labelZh: '好局' },
+              { id: 'BAD!', labelZh: 'x' },
+            ],
+          },
         },
       },
       cdn,

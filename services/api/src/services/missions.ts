@@ -251,7 +251,12 @@ function boardDto(b: BoardRow | undefined, rows: ProgressRow[], endsAt: string, 
  * The player's boards (dealt on first look) and claim state. Opening the board counts the day as active (the
  * play-streak achievements), once per Taipei day.
  */
-export async function missionsView(tx: TxSql, cfg: GameConfig, p: Pick<ProfileRow, 'user_id' | 'is_guest'>, now: number) {
+export async function missionsView(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
+  now: number,
+) {
   const releaseId = await missionsOpen(tx, cfg);
   if (!releaseId) return { enabled: false as const };
   const per = await ensureBoards(tx, cfg, releaseId, { userId: p.user_id, isGuest: p.is_guest }, now);
@@ -282,7 +287,12 @@ export async function missionsView(tx: TxSql, cfg: GameConfig, p: Pick<ProfileRo
 }
 
 /** Light count for the home red dot. */
-export async function missionsBadge(tx: TxSql, cfg: GameConfig, p: Pick<ProfileRow, 'user_id' | 'is_guest'>, now: number) {
+export async function missionsBadge(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
+  now: number,
+) {
   const v = await missionsView(tx, cfg, p, now);
   return v.enabled ? { enabled: true, claimable: v.claimable } : { enabled: false, claimable: 0 };
 }
@@ -354,7 +364,13 @@ export async function claimChest(
   if (!board) throw new ApiError('NOT_FOUND', 'no board for this period');
   const designated = board.chest.designatedItem ?? null;
   if (board.chest_claimed_at)
-    return { periodKey, alreadyClaimed: true, designatedItem: designated, duplicateCoins: 0, ...echo(board.chest.reward, p.is_guest) };
+    return {
+      periodKey,
+      alreadyClaimed: true,
+      designatedItem: designated,
+      duplicateCoins: 0,
+      ...echo(board.chest.reward, p.is_guest),
+    };
   const [open] = await tx<{ n: number }[]>`
     SELECT count(*)::int AS n FROM game.mission_progress
     WHERE user_id = ${p.user_id} AND period_key = ${periodKey} AND completed_at IS NULL`;

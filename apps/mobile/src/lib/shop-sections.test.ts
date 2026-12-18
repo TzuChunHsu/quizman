@@ -35,7 +35,11 @@ describe('shop sections', () => {
       originalPrice: 300,
       pct: 20,
     });
-    expect(priceState(item(), { pct: 0, price: 300, originalPrice: 300 })).toEqual({ kind: 'price', price: 300, currency: 'coins' });
+    expect(priceState(item(), { pct: 0, price: 300, originalPrice: 300 })).toEqual({
+      kind: 'price',
+      price: 300,
+      currency: 'coins',
+    });
   });
   it('computes the shortfall and where to top up', () => {
     expect(shortfall(100, 300)).toBe(200);

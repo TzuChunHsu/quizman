@@ -6,7 +6,9 @@ const names = { coins: '金幣', play_credit: '靈感', gems: '汪鑽' };
 describe('reward wording', () => {
   it('lists parts in a fixed order and names items by type', () => {
     expect(
-      rewardParts({ items: ['t1'], gems: 10, coins: 1200, credits: 1 }, names, { t1: { name: '小學霸', type: 'title' } }),
+      rewardParts({ items: ['t1'], gems: 10, coins: 1200, credits: 1 }, names, {
+        t1: { name: '小學霸', type: 'title' },
+      }),
     ).toEqual(['金幣 ×1,200', '靈感 ×1', '汪鑽 ×10', '稱號「小學霸」']);
   });
   it('falls back when an item name is unknown, and is empty for no reward', () => {
@@ -24,7 +26,12 @@ describe('reward wording', () => {
     expect(t).toContain('綁定帳號後才能領 汪鑽');
   });
   it('says so when the claim was already made', () => {
-    expect(claimedText({ coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] }, alreadyClaimed: true }, names)).toContain('領過');
+    expect(
+      claimedText(
+        { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] }, alreadyClaimed: true },
+        names,
+      ),
+    ).toContain('領過');
   });
   it('maps refusal codes', () => {
     expect(claimRefusedText('GUEST_NOT_ALLOWED', 'x')).toContain('綁定');

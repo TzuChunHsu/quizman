@@ -1088,7 +1088,7 @@ async function insertManifest(
                      ${cosmeticColumn ? tx`, ${s.assetVersionId ?? null}` : tx``}
                      ${
                        opsReady
-                         ? tx`, ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : null) ?? null}::text[],
+                         ? tx`, ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
                               ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null}`
                          : tx``
                      })`;

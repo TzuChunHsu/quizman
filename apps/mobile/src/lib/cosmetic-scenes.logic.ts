@@ -17,7 +17,11 @@ export type SceneType = 'profile_background' | 'battle_background' | 'vs_banner'
 export type SpriteType = 'answer_effect' | 'victory_animation';
 
 /** The equipped picture of a background or banner, or null to keep the plain screen. */
-export function sceneUri(type: SceneType, slot: EquippedSlot | undefined, cdn: string | undefined | null): string | null {
+export function sceneUri(
+  type: SceneType,
+  slot: EquippedSlot | undefined,
+  cdn: string | undefined | null,
+): string | null {
   return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? null;
 }
 
@@ -28,7 +32,8 @@ export interface SafeArea {
   right: number;
 }
 
-const clamp01 = (n: unknown, d: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(0.45, Math.max(0, n)) : d);
+const clamp01 = (n: unknown, d: number) =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(0.45, Math.max(0, n)) : d;
 
 /** Insets (as fractions of the picture) where text may sit; bad values fall back to the registry defaults. */
 export function safeAreaOf(type: 'profile_background' | 'battle_background', art?: CosmeticArt): SafeArea {
@@ -59,14 +64,22 @@ const int = (n: unknown, lo: number, hi: number, d: number) =>
  * The equipped effect as a sprite, or null (then the screen keeps its built-in effect). Both the sheet and the static
  * picture must be present, so reduced motion always has something still to show.
  */
-export function spriteOf(type: SpriteType, slot: EquippedSlot | undefined, cdn: string | undefined | null): SpriteSpec | null {
+export function spriteOf(
+  type: SpriteType,
+  slot: EquippedSlot | undefined,
+  cdn: string | undefined | null,
+): SpriteSpec | null {
   const art = slot?.art;
   if (!art) return null;
   const sheet = artUrl(cdn, art.f.sprite);
   const still = artUrl(cdn, art.f.static);
   if (!sheet || !still) return null;
-  const d = COSMETIC_RENDER_DEFAULTS[type].animation as Record<string, unknown> & { grid: { cols: number; rows: number } };
-  const a = (renderOf(type, art).animation ?? {}) as Record<string, unknown> & { grid?: { cols?: number; rows?: number } };
+  const d = COSMETIC_RENDER_DEFAULTS[type].animation as Record<string, unknown> & {
+    grid: { cols: number; rows: number };
+  };
+  const a = (renderOf(type, art).animation ?? {}) as Record<string, unknown> & {
+    grid?: { cols?: number; rows?: number };
+  };
   const columns = int(a.grid?.cols, 1, 8, d.grid.cols);
   const rows = int(a.grid?.rows, 1, 8, d.grid.rows);
   const frames = Math.min(columns * rows, int(a.frames, 1, 64, d.frames as number));
@@ -93,7 +106,10 @@ export function frameAt(elapsedMs: number, spec: Pick<SpriteSpec, 'frames' | 'fp
 }
 
 /** Sticker pictures of the equipped pack by emote id: `{ clap: uri }`. Ids the pack does not list are left out. */
-export function packStickers(slot: EquippedSlot | undefined, cdn: string | undefined | null): Record<string, { uri: string; label: string }> {
+export function packStickers(
+  slot: EquippedSlot | undefined,
+  cdn: string | undefined | null,
+): Record<string, { uri: string; label: string }> {
   const art = slot?.art;
   if (!art) return {};
   const list = renderOf('emote_pack', art).stickers;
@@ -108,7 +124,11 @@ export function packStickers(slot: EquippedSlot | undefined, cdn: string | undef
 }
 
 /** The detail picture for the shop preview of any drawable type (the largest detail variant sent). */
-export function previewUri(type: CosmeticType, art: CosmeticArt | undefined, cdn: string | undefined | null): string | null {
+export function previewUri(
+  type: CosmeticType,
+  art: CosmeticArt | undefined,
+  cdn: string | undefined | null,
+): string | null {
   return pickArt(type, 'detail', art, cdn)?.uri ?? pickArt(type, 'list', art, cdn)?.uri ?? null;
 }
 

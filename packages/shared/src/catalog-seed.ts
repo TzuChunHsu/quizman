@@ -724,6 +724,7 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
         status: 'draft',
       },
     });
-  for (const a of LAUNCH_ANNOUNCEMENTS) items.push({ collection: 'ka_announcements', source: 'catalog-seed', item: { ...a } });
+  for (const a of LAUNCH_ANNOUNCEMENTS)
+    items.push({ collection: 'ka_announcements', source: 'catalog-seed', item: { ...a } });
   return { note: current.note, items };
 }

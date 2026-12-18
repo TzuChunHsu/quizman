@@ -58,9 +58,15 @@ describe('missions view', () => {
   it('badge and home line', () => {
     expect(missionsBadge({ enabled: false })).toBeNull();
     expect(missionsBadge({ enabled: true, daily: null, weekly: null, previous: [], claimable: 12 })).toBe('9+');
-    expect(homeLine({ enabled: true, daily: board([m('a', { completed: true }), m('b')]), weekly: null, previous: [], claimable: 0 })).toBe(
-      '今日任務 1/2',
-    );
+    expect(
+      homeLine({
+        enabled: true,
+        daily: board([m('a', { completed: true }), m('b')]),
+        weekly: null,
+        previous: [],
+        claimable: 0,
+      }),
+    ).toBe('今日任務 1/2');
     expect(homeLine({ enabled: true, daily: null, weekly: null, previous: [], claimable: 2 })).toBe('2 份獎勵可以領');
   });
 });

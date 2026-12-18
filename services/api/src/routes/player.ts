@@ -1119,7 +1119,9 @@ export function playerRoutes() {
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
     assertFlag(active.config, 'purchases');
     return idem(c, 'shop.purchase', req, async (tx) => {
-      const [q] = await tx<{ item_id: string }[]>`SELECT item_id FROM economy.price_quotes WHERE quote_id = ${req.quoteId}`;
+      const [q] = await tx<
+        { item_id: string }[]
+      >`SELECT item_id FROM economy.price_quotes WHERE quote_id = ${req.quoteId}`;
       // the day's discount is recomputed here, so a quote taken before midnight fails with PRICE_CHANGED after it
       const pct = q ? await experience.dailyDiscountPct(tx, active.config, active.releaseId, q.item_id, now) : 0;
       return {

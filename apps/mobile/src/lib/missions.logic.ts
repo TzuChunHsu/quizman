@@ -71,7 +71,10 @@ export function missionState(m: MissionView): string {
 /** Missions first by "can claim now", then unfinished, then claimed, keeping the server order inside each. */
 export function sortMissions(list: MissionView[]): MissionView[] {
   const rank = (m: MissionView) => (m.claimable ? 0 : m.claimed ? 2 : 1);
-  return list.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
+  return list
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i)
+    .map((x) => x.m);
 }
 
 export function completedCount(b: BoardView): number {

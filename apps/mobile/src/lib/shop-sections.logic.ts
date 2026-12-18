@@ -60,7 +60,13 @@ export function priceState(
   if (i.unlockOnly) return { kind: 'unlock_only' };
   if (i.price === null || i.currency === null) return { kind: 'not_for_sale' };
   if (discount && discount.pct > 0 && discount.price < discount.originalPrice)
-    return { kind: 'price', price: discount.price, currency: i.currency, originalPrice: discount.originalPrice, pct: discount.pct };
+    return {
+      kind: 'price',
+      price: discount.price,
+      currency: i.currency,
+      originalPrice: discount.originalPrice,
+      pct: discount.pct,
+    };
   return { kind: 'price', price: i.price, currency: i.currency };
 }
 

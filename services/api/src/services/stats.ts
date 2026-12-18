@@ -387,11 +387,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
   });
   return {
     achievements,
-    showcase: showcaseIds(
-      profile?.showcase ?? [],
-      at,
-      new Set(defs.map((d) => d.id)),
-    ),
+    showcase: showcaseIds(profile?.showcase ?? [], at, new Set(defs.map((d) => d.id))),
     showcaseSlots: SHOWCASE_SLOTS,
     unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
     claimableCount: achievements.filter((a) => a.claimable).length,

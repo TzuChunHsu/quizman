@@ -8,7 +8,7 @@
  * best streak is kept. lastActiveDay holds the day as YYYYMMDD.
  */
 import type { AnySql, TxSql } from '@ka/db';
-import { COUNTER_METRICS, previousDayKey } from '@ka/shared';
+import { type COUNTER_METRICS, previousDayKey } from '@ka/shared';
 import { operationsReadyAvailable } from './schema-caps';
 
 export type CounterName = (typeof COUNTER_METRICS)[number] | 'loginStreak' | 'lastActiveDay' | 'dailyChests';
@@ -16,7 +16,8 @@ export type CounterName = (typeof COUNTER_METRICS)[number] | 'loginStreak' | 'la
 export async function bumpCounter(tx: TxSql, userId: string, counter: CounterName, by = 1): Promise<void> {
   if (by <= 0) return;
   await tx`
-    INSERT INTO game.player_counters (user_id, counter, value) VALUES (${userId}, ${counter}, ${by})
+    INSERT INTO game.player_counters (user_id, counter, value)
+    SELECT ${userId}::uuid, ${counter}, ${by} WHERE EXISTS (SELECT 1 FROM game.profiles WHERE user_id = ${userId})
     ON CONFLICT (user_id, counter) DO UPDATE SET value = game.player_counters.value + EXCLUDED.value, updated_at = now()`;
 }
 
@@ -29,8 +30,11 @@ export async function touchActiveDay(tx: TxSql, userId: string, day: string): Pr
   const rows = await tx<{ counter: string; value: string }[]>`
     INSERT INTO game.player_counters AS t (user_id, counter, value)
     SELECT ${userId}::uuid, c, 0 FROM unnest(${['lastActiveDay', 'loginStreak', 'loginStreakBest']}::text[]) AS c
+    WHERE EXISTS (SELECT 1 FROM game.profiles WHERE user_id = ${userId})
     ON CONFLICT (user_id, counter) DO UPDATE SET value = t.value
     RETURNING counter, value::text`;
+  // counters belong to a profile (foreign key); statistics written for a user without one count nothing here
+  if (!rows.length) return false;
   const get = (c: string) => Number(rows.find((r) => r.counter === c)?.value ?? 0);
   const last = get('lastActiveDay');
   if (last >= today) return false;

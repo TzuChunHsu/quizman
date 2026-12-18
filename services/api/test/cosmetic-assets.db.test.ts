@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { COSMETIC_TYPE_DATA } from '@ka/shared';
 import type { MediaStore } from '../src/deps';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
@@ -298,7 +299,14 @@ describe('publishing cosmetic art (ASSET-05)', () => {
       ],
     );
     seq--;
-    const r = await signedCall(h, 'POST', '/internal/releases/validate', { manifest }, SECRETS.publishSigning);
+    // every type is drawn by the app now (operations-ready §5); pretend backgrounds are not, to keep the rule covered
+    const data = COSMETIC_TYPE_DATA.profile_background as { renderedByClient: boolean };
+    data.renderedByClient = false;
+    const r = await signedCall(h, 'POST', '/internal/releases/validate', { manifest }, SECRETS.publishSigning).finally(
+      () => {
+        data.renderedByClient = true;
+      },
+    );
     expect(r.status).toBe(200);
     expect(r.body.data.ok).toBe(false);
     expect(r.body.data.cosmeticErrors).toEqual([

@@ -519,8 +519,15 @@ export default function ShopScreen() {
               ) : preview.type === 'profile_background' || preview.type === 'battle_background' ? (
                 // combined try-on: the background behind the player's current avatar
                 <View style={styles.scenePreview}>
-                  <SceneBackdrop uri={previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn)} scrim={0.15} />
-                  <CosmeticAvatar size={88} outfit={outfit.data} fallback={<Icon name="idcard" size={40} color={palette.navy} />} />
+                  <SceneBackdrop
+                    uri={previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn)}
+                    scrim={0.15}
+                  />
+                  <CosmeticAvatar
+                    size={88}
+                    outfit={outfit.data}
+                    fallback={<Icon name="idcard" size={40} color={palette.navy} />}
+                  />
                   <Text style={styles.sceneName}>{me?.nickname ?? '玩家'}</Text>
                 </View>
               ) : preview.type === 'answer_effect' || preview.type === 'victory_animation' ? (
@@ -531,23 +538,39 @@ export default function ShopScreen() {
                     previewArt.data?.cdn ?? cdn,
                   );
                   return sp ? (
-                    <PlaySprite key={sp.sheet} kind={preview.type === 'answer_effect' ? 'spark' : 'victory'} size={160} custom={sp} />
+                    <PlaySprite
+                      key={sp.sheet}
+                      kind={preview.type === 'answer_effect' ? 'spark' : 'victory'}
+                      size={160}
+                      custom={sp}
+                    />
                   ) : (
                     <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
                   );
                 })()
-              ) : preview.type === 'emote_pack' && Object.keys(packStickers(tapped ? { assetId: '', name: '', art: tapped } : undefined, previewArt.data?.cdn ?? cdn)).length ? (
+              ) : preview.type === 'emote_pack' &&
+                Object.keys(
+                  packStickers(
+                    tapped ? { assetId: '', name: '', art: tapped } : undefined,
+                    previewArt.data?.cdn ?? cdn,
+                  ),
+                ).length ? (
                 <View style={styles.stickerGrid}>
                   {Object.entries(
                     packStickers({ assetId: '', name: '', art: tapped! }, previewArt.data?.cdn ?? cdn),
                   ).map(([id, st]) => (
                     <View key={id} style={styles.stickerCell} accessible accessibilityLabel={st.label}>
-                      <Image source={{ uri: st.uri, cacheKey: st.uri }} style={{ width: 64, height: 64 }} contentFit="contain" />
+                      <Image
+                        source={{ uri: st.uri, cacheKey: st.uri }}
+                        style={{ width: 64, height: 64 }}
+                        contentFit="contain"
+                      />
                       <Text style={styles.stickerLabel}>{st.label}</Text>
                     </View>
                   ))}
                 </View>
-              ) : isArtType(preview.type) && previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ? (
+              ) : isArtType(preview.type) &&
+                previewUri(preview.type, tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ? (
                 <View style={preview.type === 'vs_banner' ? styles.bannerPreview : styles.squarePreview}>
                   <CosmeticImage
                     type={preview.type}
@@ -564,7 +587,11 @@ export default function ShopScreen() {
             {WHERE_SHOWN[preview.type as keyof typeof WHERE_SHOWN] ? (
               <Body muted small>{`裝上後出現在：${WHERE_SHOWN[preview.type as keyof typeof WHERE_SHOWN]}`}</Body>
             ) : null}
-            {acquisitionText(preview.acquisition) ? <Body muted small>{acquisitionText(preview.acquisition)}</Body> : null}
+            {acquisitionText(preview.acquisition) ? (
+              <Body muted small>
+                {acquisitionText(preview.acquisition)}
+              </Body>
+            ) : null}
             {preview.owned && !preview.isDefault ? <Tag text="已擁有" tone="green" /> : null}
             {isSelectedTheme(preview) ? (
               <Tag text="使用中" tone="green" />

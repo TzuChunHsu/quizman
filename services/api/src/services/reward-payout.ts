@@ -37,8 +37,7 @@ export async function payReward(
   const gems = p.is_guest ? 0 : gemsWanted;
   const day = dayKey(now, cfg.global.rewardTimezone);
   if (coins > 0 || gems > 0) await ensureWallets(tx, p.user_id);
-  if (coins > 0)
-    await credit(tx, p.user_id, 'coins', coins, { ...src, transactionGroup: newId(), dayKey: day });
+  if (coins > 0) await credit(tx, p.user_id, 'coins', coins, { ...src, transactionGroup: newId(), dayKey: day });
   if (gems > 0) await credit(tx, p.user_id, 'gems', gems, { ...src, transactionGroup: newId(), dayKey: day });
   let creditsPaid = 0;
   if (credits > 0) {

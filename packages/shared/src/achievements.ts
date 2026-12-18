@@ -158,9 +158,17 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('first_mission', 'NEWCOMER', 'common', '任務新手', '完成第一個每日或每週任務。', c('missionsCompleted', 'ALL', 1), {
     coins: 60,
   }),
-  a('first_collect', 'NEWCOMER', 'common', '第一件收藏', '擁有第一件外觀（預設外觀不算）。', c('ownedCosmetics', 'ALL', 1), {
-    coins: 50,
-  }),
+  a(
+    'first_collect',
+    'NEWCOMER',
+    'common',
+    '第一件收藏',
+    '擁有第一件外觀（預設外觀不算）。',
+    c('ownedCosmetics', 'ALL', 1),
+    {
+      coins: 50,
+    },
+  ),
   // ---- 知識
   a('right_100', 'KNOWLEDGE', 'common', '百題通', '累計答對 100 題。', c('correct', 'ALL', 100), {
     coins: 80,
@@ -251,9 +259,17 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('streak_breaker_1', 'RANKED', 'common', '終結者登場', '在排位賽終結對手的連勝。', c('streakBreaks', 'ALL', 1), {
     coins: 80,
   }),
-  a('streak_breaker_10', 'RANKED', 'legendary', '連勝終結', '在排位賽終結對手連勝 10 次。', c('streakBreaks', 'ALL', 10), {
-    items: [LEGENDARY_ACHIEVEMENT_ITEMS.streak_breaker_10, 'title-streak-ender'],
-  }),
+  a(
+    'streak_breaker_10',
+    'RANKED',
+    'legendary',
+    '連勝終結',
+    '在排位賽終結對手連勝 10 次。',
+    c('streakBreaks', 'ALL', 10),
+    {
+      items: [LEGENDARY_ACHIEVEMENT_ITEMS.streak_breaker_10, 'title-streak-ender'],
+    },
+  ),
   // ---- 好友房與逛三園
   a('room_first', 'SOCIAL', 'common', '同學會', '完成第一場好友房。', c('games', 'ROOM', 1), { coins: 60 }),
   a('room_10', 'SOCIAL', 'rare', '班上風雲人物', '完成 10 場好友房。', c('games', 'ROOM', 10), {
@@ -274,7 +290,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     items: ['title-attendance'],
   }),
   a('active_days_30', 'GROWTH', 'rare', '老朋友', '累計 30 天上線遊玩。', c('activeDays', 'ALL', 30), { coins: 300 }),
-  a('active_days_100', 'GROWTH', 'epic', '百日同行', '累計 100 天上線遊玩。', c('activeDays', 'ALL', 100), { gems: 30 }),
+  a('active_days_100', 'GROWTH', 'epic', '百日同行', '累計 100 天上線遊玩。', c('activeDays', 'ALL', 100), {
+    gems: 30,
+  }),
   a('missions_10', 'GROWTH', 'common', '使命必達', '累計完成 10 個任務。', c('missionsCompleted', 'ALL', 10), {
     coins: 100,
   }),
@@ -293,7 +311,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     c('weeklyMissionsCompleted', 'ALL', 10),
     { coins: 300 },
   ),
-  a('questions_1000', 'GROWTH', 'common', '題海入門', '累計作答 1,000 題。', c('questions', 'ALL', 1000), { coins: 100 }),
+  a('questions_1000', 'GROWTH', 'common', '題海入門', '累計作答 1,000 題。', c('questions', 'ALL', 1000), {
+    coins: 100,
+  }),
   a('questions_5000', 'GROWTH', 'epic', '學海無涯', '累計作答 5,000 題。', c('questions', 'ALL', 5000), { gems: 30 }),
   a('games_200', 'GROWTH', 'rare', '身經百戰', '累計完成 200 場遊戲。', c('games', 'ALL', 200), { coins: 300 }),
   // ---- 收藏
@@ -388,7 +408,8 @@ export function catalogProblems(
   if (defs.length > MAX_ACHIEVEMENTS) out.push(`at most ${MAX_ACHIEVEMENTS} achievements`);
   for (const d of defs) {
     const parsed = AchievementDefZ.safeParse(d);
-    if (!parsed.success) out.push(`${d.id}: ${parsed.error.issues.map((i) => i.path.join('.') + ' ' + i.message).join('; ')}`);
+    if (!parsed.success)
+      out.push(`${d.id}: ${parsed.error.issues.map((i) => i.path.join('.') + ' ' + i.message).join('; ')}`);
     if (ids.has(d.id)) out.push(`duplicate achievement id ${d.id}`);
     ids.add(d.id);
     if (!METRICS.includes(d.condition.metric)) out.push(`${d.id}: unknown metric`);

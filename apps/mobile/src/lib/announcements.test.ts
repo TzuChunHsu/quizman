@@ -68,7 +68,11 @@ describe('operations-ready notices', () => {
     expect(boardNotice([])).toBeUndefined();
   });
   it('opens the new in-app screens', () => {
-    expect(noticeDestination({ action_screen: 'MISSIONS' })).toEqual({ kind: 'screen', route: '/missions', label: '查看任務' });
+    expect(noticeDestination({ action_screen: 'MISSIONS' })).toEqual({
+      kind: 'screen',
+      route: '/missions',
+      label: '查看任務',
+    });
     expect(noticeDestination({ action_screen: 'REDEEM' })?.kind).toBe('screen');
   });
 });

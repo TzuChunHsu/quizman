@@ -32,7 +32,11 @@ mkdirSync(outDir, { recursive: true });
 const tall = process.argv.includes('--tall');
 // --tablet uses an iPad Pro 11 portrait viewport (operations-ready §8: the centred content column)
 const tablet = process.argv.includes('--tablet');
-const picked = small ? { ...devices['iPhone SE'] } : tablet ? { ...devices['iPad Pro 11'] } : { ...devices['iPhone 13'] };
+const picked = small
+  ? { ...devices['iPhone SE'] }
+  : tablet
+    ? { ...devices['iPad Pro 11'] }
+    : { ...devices['iPhone 13'] };
 const device = tall ? { ...picked, viewport: { width: picked.viewport.width, height: 2400 } } : picked;
 
 async function settle(page) {

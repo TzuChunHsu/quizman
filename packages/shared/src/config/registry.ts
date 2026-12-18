@@ -334,7 +334,7 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     approvers: ['GameOps', 'Finance'],
     highRisk: false,
     consumers: ['services/api/src/services/missions.ts'],
-    tests: ['services/api/test/missions.db.test.ts', 'packages/shared/src/missions.test.ts'],
+    tests: ['services/api/test/operations-ready.db.test.ts', 'packages/shared/src/missions.test.ts'],
   },
 ];
 

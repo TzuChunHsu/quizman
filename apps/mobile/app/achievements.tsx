@@ -143,7 +143,10 @@ export default function AchievementsScreen() {
         { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] } },
       );
       const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
-      setMsg({ kind: 'success', text: `${r.claimed.length ? claimedText(total, names, itemNames) : ''}${waiting}` || '沒有可以領的獎勵。' });
+      setMsg({
+        kind: 'success',
+        text: `${r.claimed.length ? claimedText(total, names, itemNames) : ''}${waiting}` || '沒有可以領的獎勵。',
+      });
       await refreshAfterClaim();
     } catch (e) {
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
