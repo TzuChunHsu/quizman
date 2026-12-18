@@ -313,6 +313,7 @@ export function publicConfig(c: GameConfig, version: string) {
       skipPenaltySeconds: c.quizDuel.skipPenaltySeconds,
       maxWrongPerQuestion: c.quizDuel.maxWrongPerQuestion,
       legs: c.quizDuel.legs,
+      deciderSeconds: c.quizDuel.deciderSeconds ?? 30,
       friendRooms: c.flags.quizDuel && c.quizDuel.friendRooms,
     },
     credits: {

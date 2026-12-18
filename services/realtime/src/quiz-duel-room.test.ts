@@ -195,7 +195,7 @@ describe('極限攻防 in the room', () => {
     expect(() => duelAnswer(s, first, answerMsg(s.duel!.rev, '   '), now + 500)).toThrow(/empty/);
   });
 
-  it('ends a leg on the clock, swaps the first move, and settles 1–1 as a draw on legs', () => {
+  it('ends a leg on the clock, swaps the first move, and breaks a 1–1 tie with a pinned 30 second coin toss leg', () => {
     let { s, now } = firstTurn(rankedDuel());
     const first = s.duel!.active;
     const second = first === A ? B : A;
@@ -211,12 +211,19 @@ describe('極限攻防 in the room', () => {
     expect(s.duel!.phase).toBe('TURN');
     // leg 2: the second player (moving first now) runs out
     now += 60_000;
+    s = tick(cfg, s, now).state;
+    expect(s.duel!.leg).toBe(2);
+    expect(s.duel!.active).toBe(s.duel!.coin === 'HEADS' ? first : second);
+    expect(s.duel!.clocks).toEqual({ [A]: 30000, [B]: 30000 });
+    now = s.duel!.phaseEndsAt;
+    s = tick(cfg, s, now).state;
+    now += 30000;
     const r = tick(cfg, s, now);
     s = r.state;
     expect(s.phase).toBe('FINISHED');
     expect(r.effects).toContainEqual({ kind: 'SETTLE', matchId: MATCH });
     const pay = settlementPayload(s);
-    expect(pay.players.map((p) => p.total)).toEqual([1, 1]);
+    expect(pay.players.map((p) => p.total).sort()).toEqual([1, 2]);
     expect(pay.questionCount).toBeGreaterThanOrEqual(2);
     expect(pay.exposedQuestions![A]).toBeGreaterThan(0);
     expect(pay.exposedQuestions![A]).toBeLessThanOrEqual(pay.questionCount + 8);
@@ -232,7 +239,7 @@ describe('極限攻防 in the room', () => {
     expect(s.phase).toBe('FINISHED');
     expect(s.duel!.winner).toBe(second);
     const pay = settlementPayload(s);
-    expect(pay.players.find((p) => p.userId === second)!.total).toBe(cfg.quizDuel.legs);
+    expect(pay.players.find((p) => p.userId === second)!.total).toBe(2);
     expect(pay.players.find((p) => p.userId === first)!.abandoned).toBe(true);
   });
 

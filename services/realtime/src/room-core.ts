@@ -763,6 +763,9 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
     try {
       s.duel = createDuelState({
         rules: duelRules(cfg),
+        ...(cfg.quizDuel.legs === 3
+          ? { coin: (rng.nextUint32() & 1) === 0 ? ('HEADS' as const) : ('TAILS' as const) }
+          : {}),
         players,
         streams: buildDuelStreams(pool, players, rng),
         now: now + cfg.room.countdownMs,
@@ -1635,6 +1638,8 @@ export function duelRules(cfg: GameConfig) {
     skipPenaltyMs: d.skipPenaltySeconds * 1000,
     maxWrongPerQuestion: d.maxWrongPerQuestion,
     legs: d.legs,
+    deciderMs: (d.deciderSeconds ?? 30) * 1000,
+    coinFlipMs: d.coinFlipMs ?? 2000,
     handoffMs: d.handoffMs,
     legBreakMs: d.legBreakMs,
   };

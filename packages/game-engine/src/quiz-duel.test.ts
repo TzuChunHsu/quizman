@@ -234,3 +234,34 @@ describe('duel exposure', () => {
     expect(duelShownCount(c.state)).toBe(1);
   });
 });
+
+it.each(['HEADS', 'TAILS'] as const)('reveals %s only at 1–1 and resets both clocks', (coin) => {
+  const c = createDuelState({
+    rules: { ...rules, legs: 3, deciderMs: 17000, coinFlipMs: 5000 },
+    players: [A, B],
+    streams: streams(),
+    coin,
+    now: 0,
+  });
+  let s = resume(c.state);
+  for (let i = 0; i < 2; i++) {
+    expect(publicDuelView(s, s.turnStartedAt)).not.toHaveProperty('coin');
+    s = tickDuel(s, s.turnStartedAt + 40000).state;
+    if (i === 0) s = resume(s);
+  }
+  expect(publicDuelView(s, 0)).toMatchObject({
+    coin,
+    active: coin === 'HEADS' ? A : B,
+    clocks: { [A]: 17000, [B]: 17000 },
+  });
+  expect(s.phaseEndsAt).toBe(89000);
+  s = resume(s);
+  expect(nextDuelAlarm(s)).toBe(s.turnStartedAt + 17000);
+});
+it('ends a sweep without a third leg', () => {
+  const { s: opening, t } = started({ ...rules, legs: 3 });
+  let s = resume(tickDuel(opening, t + 40000).state);
+  s = resume(answerDuel(s, B, s.rev, true, s.turnStartedAt + 1000).state);
+  s = tickDuel(s, s.turnStartedAt + 40000).state;
+  expect(s).toMatchObject({ phase: 'SETTLED', winner: B, legWinners: [B, B] });
+});

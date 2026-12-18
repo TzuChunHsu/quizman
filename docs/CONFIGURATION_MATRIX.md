@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 457 keys in 31 groups; 445 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 459 keys in 31 groups; 447 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -463,9 +463,11 @@ Summary: 457 keys in 31 groups; 445 statically read; 12 not read (known gaps). S
 | `quizDuel.wrongPenaltySeconds` | `2` | integer 0…30 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.skipPenaltySeconds` | `4` | integer 0…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.maxWrongPerQuestion` | `3` | integer 1…10 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts +1 | READ |
-| `quizDuel.legs` | `2` | integer 1…3 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts +1 | READ |
+| `quizDuel.legs` | `3` | integer 1…3 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts +1 | READ |
+| `quizDuel.deciderSeconds` | `30` | integer 10…600 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
+| `quizDuel.coinFlipMs` | `2000` | integer 0…10000 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts | READ |
 | `quizDuel.handoffMs` | `1500` | integer 0…5000 | ka_config#quizDuel | GameOps | rooms created after activation | server: quiz-duel.ts, room-core.ts | READ |
-| `quizDuel.legBreakMs` | `4000` | integer 0…15000 | ka_config#quizDuel | GameOps | rooms created after activation | server: quiz-duel.ts, room-core.ts | READ |
+| `quizDuel.legBreakMs` | `4000` | integer 0…15000 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: quiz-duel.ts, room-core.ts, duel.tsx, duel.logic.ts | READ |
 | `quizDuel.planQuestions` | `60` | integer 20…120 | ka_config#quizDuel | GameOps | rooms created after activation | server: api.ts, matches.ts, ranked-live-health.ts | READ |
 | `quizDuel.difficultyWeights.EASY` | `50` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.difficultyWeights.NORMAL` | `40` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
