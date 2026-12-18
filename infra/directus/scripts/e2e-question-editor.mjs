@@ -12,6 +12,7 @@
 //      takes the question back to draft, nested question-page saves refresh the previews, the submit check and the
 //      mixed-save guard refuse, a variant without a prompt is attached, a draft question deletes with its rows.
 import assert from 'node:assert/strict';
+import { appendAnswers, draftRow } from '../extensions/ka-candidate-review/src/bank-core.js';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -31,7 +32,15 @@ const port = 8063;
 const cms = `http://127.0.0.1:${port}`;
 const adminEmail = 'fixture-admin@example.com';
 const password = randomBytes(24).toString('hex');
-const KEEP = ['ka_questions', 'ka_prompts', 'ka_variants', 'ka_options', 'ka_media', 'ka_question_revisions'];
+const KEEP = [
+  'ka_questions',
+  'ka_prompts',
+  'ka_variants',
+  'ka_options',
+  'ka_media',
+  'ka_question_revisions',
+  'ka_survival_drafts',
+];
 const QUESTION_RELATIONS = [
   ['ka_prompts', 'question'],
   ['ka_variants', 'question'],
@@ -50,7 +59,11 @@ const all = JSON.parse(await readFile(resolve(import.meta.dirname, '../schema/co
 /** The question tables only; `before` = what 1c9d1d8 declared (NO ACTION, no previews, no revisions, no media link). */
 function schemaFor(before) {
   return all
-    .filter((c) => KEEP.includes(c.collection) && !(before && c.collection === 'ka_question_revisions'))
+    .filter(
+      (c) =>
+        KEEP.includes(c.collection) &&
+        !(before && ['ka_question_revisions', 'ka_survival_drafts'].includes(c.collection)),
+    )
     .map((c) => ({
       ...c,
       fields: c.fields
@@ -344,6 +357,33 @@ try {
     ),
     '0',
   );
+  const garden = '/items/ka_survival_drafts';
+  const fruits = appendAnswers(
+    {
+      schemaVersion: 1,
+      id: 'fruit',
+      nameZhTW: '水果',
+      nameEn: 'Fruit',
+      boundaryZhTW: '水果名稱',
+      difficulty: 'EASY',
+      ageRating: 'ALL',
+      version: 0,
+      origin: 'AI_DRAFT',
+      sources: [{ text: '測試' }],
+      license: 'TBD',
+      answers: [],
+    },
+    'canonical,synonyms,aliases,variants\n鳳梨,菠蘿,Pineapple,',
+  );
+  const first = draftRow(fruits, 1);
+  const saved = await ok('POST', garden, first);
+  const reopened = await ok('GET', garden + '/' + saved.id);
+  assert.deepEqual(reopened.bank.answers, fruits.answers);
+  await refused('POST', garden, first, /已有新版/);
+  const more = appendAnswers(reopened.bank, 'canonical\n香蕉');
+  const second = await ok('POST', garden, draftRow(more, 2));
+  assert.equal(second.total, 2);
+  assert.equal((await ok('GET', garden + '/' + saved.id)).total, 1);
   console.log('question editor e2e: ok');
 } catch (e) {
   console.error(

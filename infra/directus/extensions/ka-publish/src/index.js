@@ -1266,9 +1266,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const r = await signedFetch(env, 'GET', `/internal/redeem/campaigns/${id}`);
     if (!r.ok) return;
     const { status, revision, ...stats } = r.data;
-    await (
-      await svc(REDEEM_COLLECTION)
-    )
+    await (await svc(REDEEM_COLLECTION))
       .updateOne(
         id,
         { api_status: status, api_revision: revision, api_stats: stats, api_report: redeemReportSummary(stats) },
