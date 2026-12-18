@@ -17,3 +17,4 @@ export * from './contracts/social';
 export * from './cosmetics/registry';
 export * from './rewards';
 export * from './missions';
+export * from './config/classic-v2';

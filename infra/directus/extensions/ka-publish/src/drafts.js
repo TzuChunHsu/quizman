@@ -31,6 +31,11 @@ export function planDraftImport(questions, topicIdBySlug, existingPrompts) {
     key: q.key,
     question: {
       version: 1,
+      ...Object.fromEntries(
+        ['audience', 'familiarity_score', 'knowledge_depth', 'editorial_quality_score', 'niche_tags']
+          .filter((k) => q[k] !== undefined)
+          .map((k) => [k, q[k]]),
+      ),
       fact_family_id: factFamilyUuid(q.factFamily),
       category: q.category,
       locale: q.locale ?? 'zh-TW',

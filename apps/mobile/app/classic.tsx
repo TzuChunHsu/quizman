@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LivesBar } from '../src/components/campus';
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, type IconName } from '../src/components/icons';
@@ -119,7 +119,7 @@ export default function Classic() {
         </View>
         <View style={styles.ruleRow}>
           <Icon name="star" size={20} color={palette.chalk} />
-          <Text style={styles.ruleText}>每 3 關依固定條件發{names.coins}，不是抽獎</Text>
+          <Text style={styles.ruleText}>每 3 關發放{names.coins}，入場前可查看獎勵</Text>
         </View>
       </View>
 
@@ -175,6 +175,19 @@ export default function Classic() {
         {quote ? (
           <>
             <Body>經典闖關・{d.ui.answerModeLabels[mode]}</Body>
+            {quote.rules?.checkpoint?.tiers ? (
+              <ScrollView style={{ maxHeight: 154 }}>
+                <Body small>
+                  每關都有金幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
+                </Body>
+                {quote.rules.checkpoint.tiers.map((t) => (
+                  <Body small key={t.from}>
+                    第 {Math.ceil(t.from / 3) * 3} 關起・{t.name} {t.base} 幣＋
+                    {t.rates.map((n) => n / 100 + '%').join('／')}
+                  </Body>
+                ))}
+              </ScrollView>
+            ) : null}
             <CostLine
               kind="play_credit"
               label={names.play_credit}

@@ -171,6 +171,7 @@ export async function publicTopics(
   const need = Math.max(cfg.topic.questionCount, 1);
   const out: PublicTopic[] = [];
   for (const t of topics) {
+    if (t.topic_id === cfg.rewards.classicV2?.topicId) continue;
     const tiers = t.answer_modes.flatMap((am) =>
       DIFFICULTIES.map((df) => {
         const families =
@@ -253,6 +254,11 @@ export async function topicCatalog(
     ORDER BY topic_id, answer_mode, difficulty, best_stars DESC, updated_at DESC, ruleset COLLATE "C"`;
   const rewards = await sql<{ topic_id: string; answer_mode: string; difficulty: string; reward_kind: string }[]>`
     SELECT topic_id, answer_mode, difficulty, reward_kind FROM game.topic_rewards WHERE user_id = ${userId} AND campaign_id = 'base'`;
+  const second = cfg.rewards.classicV2
+    ? await sql<
+        { counter: string }[]
+      >`SELECT counter FROM economy.daily_counters WHERE user_id=${userId} AND day_key='once' AND counter LIKE 'second:%'`
+    : [];
   const topics = pub.map((t) => {
     const tiers = t.availableDifficulties.map((x) => {
       const p = progress.find(
@@ -277,7 +283,18 @@ export async function topicCatalog(
         rewards: {
           firstClearCoins: cfg.topic.firstClearCoins[x.difficulty],
           firstClearClaimed: got('FIRST_CLEAR'),
-          firstThreeStarCoins: cfg.topic.firstThreeStarCoins[x.difficulty],
+          ...(cfg.rewards.classicV2
+            ? {
+                secondCoins: cfg.topic.firstClearCoins[x.difficulty],
+                secondClaimed:
+                  got('FIRST_THREE_STAR') ||
+                  second.some((s) => s.counter === ['second', userId, t.topicId, x.answerMode, x.difficulty].join(':')),
+                repeats: cfg.rewards.classicV2.repeats[x.difficulty],
+              }
+            : {}),
+          firstThreeStarCoins:
+            cfg.topic.firstThreeStarCoins[x.difficulty] -
+            (cfg.rewards.classicV2 ? cfg.topic.firstClearCoins[x.difficulty] : 0),
           firstThreeStarClaimed: got('FIRST_THREE_STAR'),
         },
       };

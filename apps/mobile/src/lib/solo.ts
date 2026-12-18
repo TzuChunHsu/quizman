@@ -3,6 +3,7 @@ import { api, newKey } from './api';
 import type { AnswerMode, Difficulty, RunDto } from './types';
 
 export interface EntryQuote {
+  rules?: { checkpoint?: { tiers?: { from: number; name: string; base: number; rates: number[] }[] } | null };
   quoteId: string;
   cost: number;
   payment: { fromFree: number; fromReserve: number };

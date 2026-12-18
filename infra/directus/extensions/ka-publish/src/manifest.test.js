@@ -341,3 +341,30 @@ test('retired shop items stay in the release, off sale from the time they were r
     ],
   );
 });
+test('classic pool ignores manual membership and rejects niche and unreviewed facts', () => {
+  const c = cms();
+  c.cfg.rewards = { classicV2: { topicId: T } };
+  const list = () => buildManifest(c, { release_id: 'r', seq: 1, approvals: [], now: 0 }).topics[0].variantIds;
+  assert.equal(list().length, 0);
+  const q = c.questions[0];
+  Object.assign(q, {
+    topics: [],
+    classic_eligible: true,
+    classic_review_status: 'approved',
+    audience: 'general',
+    familiarity_score: 70,
+    knowledge_depth: 3,
+    editorial_quality_score: 85,
+  });
+  assert.equal(list().length, 1);
+  for (const patch of [
+    { niche_tags: ['character-trait'] },
+    { knowledge_depth: 4 },
+    { familiarity_score: 69 },
+    { editorial_quality_score: 84 },
+    { audience: 'fan' },
+  ]) {
+    c.questions[0] = { ...q, ...patch };
+    assert.equal(list().length, 0);
+  }
+});

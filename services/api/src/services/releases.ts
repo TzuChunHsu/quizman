@@ -480,6 +480,28 @@ export async function validateManifest(
   try {
     config = resolveConfig(m.config as never);
     errors.push(...iapProviderErrors(config));
+    const policy = config.rewards.classicV2;
+    if (policy) {
+      const pool = m.topics.find((t) => t.topicId === policy.topicId);
+      if (!pool || pool.slug !== 'classic-general' || !pool.variantIds.length)
+        errors.push('Classic requires a reviewed classic-general pool');
+      if (config.classic.questionsPerLevel !== 5 || config.classic.checkpoint.everyLevels !== 3)
+        errors.push('Classic V2 requires five questions and three levels per chest');
+      const drops = policy.items.map((i) => m.shopItems.find((s) => s.itemId === i.id));
+      for (const item of drops)
+        if (
+          !item ||
+          item.availableFrom ||
+          item.availableTo ||
+          item.isDefault ||
+          item.type === 'bundle' ||
+          !(item.currency === 'coins' || (item.unlockOnly && item.acquisition?.includes('LEVEL')))
+        )
+          errors.push('Invalid classic drop item');
+      for (const [i, r] of ['common', 'rare', 'epic'].entries())
+        if (policy.tiers.some((t) => t.rates[i]) && !drops.some((d) => d?.rarity === r))
+          errors.push('Missing classic drop pool: ' + r);
+    }
   } catch (e) {
     errors.push(`config: ${(e as Error).message}`);
   }
@@ -610,6 +632,8 @@ export async function validateManifest(
             .map((x) => x!.familyId),
         );
         const ok = fams.size >= need;
+        if (!ok && poolGate === 'enforce' && t.topicId === config?.rewards.classicV2?.topicId)
+          errors.push('Undersized classic pool: ' + mode + '/' + d);
         pool.push({ topicId: t.topicId, answerMode: mode, difficulty: d, families: fams.size, need, ok });
         // a short tier never blocks the whole release: in enforce mode that topic's answer mode is simply not opened
         if (!ok)
@@ -1062,6 +1086,7 @@ async function insertManifest(
   if (carriesArt) await insertCosmeticVersions(tx, m);
   const cosmeticColumn = carriesArt || (await cosmeticAssetsAvailable(tx));
   const opsReady = await operationsReadyAvailable(tx);
+  if (config.rewards.classicV2 && !opsReady) throw new ApiError('VALIDATION_FAILED', 'Classic V2 needs migration 0060');
   for (const s of [...m.shopItems, ...builtInThemes]) {
     if (s.themeManifest) {
       const t = s.themeManifest;

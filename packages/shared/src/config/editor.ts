@@ -79,7 +79,7 @@ function walk(node: Node, path: string[], out: EditorField[]) {
   const group = path[0]!;
   const reg = CONFIG_REGISTRY.find((r) => r.group === group);
   const merged = node.allOf?.length === 1 ? { ...node, ...node.allOf[0] } : node;
-  if (merged.properties && merged.type === 'object' && !merged.anyOf) {
+  if (path.join('.') !== 'rewards.classicV2' && merged.properties && merged.type === 'object' && !merged.anyOf) {
     for (const [k, child] of Object.entries(merged.properties)) walk(child, [...path, k], out);
     return;
   }

@@ -30,6 +30,7 @@
     "cs:bundle": "pnpm --filter @ka/question-bank run bundle-banks",
     "config:coverage": "pnpm --filter @ka/shared run coverage",
     "runtime:smoke": "pnpm -r --workspace-concurrency=1 --if-present run runtime:smoke",
+    "simulate:classic": "pnpm --filter @ka/shared run simulate:classic",
     "catalog:seed": "pnpm --filter @ka/shared run catalog:seed"
   },
   "devDependencies": {

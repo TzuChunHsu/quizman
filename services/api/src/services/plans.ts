@@ -434,6 +434,7 @@ export async function planClassicLevel(
     locale: cfg.global.locales[0]!,
     region: cfg.global.regions[0]!,
   };
+  if (cfg.rewards.classicV2) filter.topicIds = [cfg.rewards.classicV2.topicId];
   const base = stageForLevel(cfg.classic, p.level).quota;
   const rules = {
     count: cfg.classic.questionsPerLevel,

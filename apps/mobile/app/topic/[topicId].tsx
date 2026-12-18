@@ -221,6 +221,12 @@ export default function TopicScreen() {
                   {r && x.available ? (
                     <View style={styles.rewards}>
                       <Reward label="首次通關" coins={r.firstClearCoins} done={r.firstClearClaimed} />
+                      {r.secondCoins ? (
+                        <Reward label="首次二星" coins={r.secondCoins} done={!!r.secondClaimed} />
+                      ) : null}
+                      {r.repeats ? (
+                        <Text style={styles.rewardText}>每次通關 ★／★★／★★★ ＋{r.repeats.slice(1).join('／')} 幣</Text>
+                      ) : null}
                       <Reward label="首次三星" coins={r.firstThreeStarCoins} done={r.firstThreeStarClaimed} />
                     </View>
                   ) : null}

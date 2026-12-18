@@ -2906,6 +2906,23 @@
       "fill": ["unlock_only", "acquisition"]
     },
     {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-chest-hunter",
+        "type": "title",
+        "name": "寶藏獵人",
+        "description": "經典闖關寶箱限定稱號",
+        "rarity": "epic",
+        "asset_id": "title-chest-hunter",
+        "sort": 421,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
       "collection": "ka_achievements",
       "source": "catalog-seed",
       "item": {
