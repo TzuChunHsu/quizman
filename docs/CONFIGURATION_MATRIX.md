@@ -32,7 +32,7 @@ Summary: 436 keys in 29 groups; 424 statically read; 12 not read (known gaps). S
 | `global.maintenance` | `false` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, player.ts, config-provider.ts, index.tsx +2 | READ |
 | `global.minClientVersion` | `"1.0.0"` | string /^\d+\.\d+\.\d+$/ | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, service-gate.logic.ts | READ |
 | `global.minProtocol` | `1` | integer 1…100 | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, matches.ts, service-gate.logic.ts | READ |
-| `classic.questionsPerLevel` | `5` | integer 3…10 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, plans.ts, solo.ts +1 | READ |
+| `classic.questionsPerLevel` | `5` | integer 3…10 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, plans.ts, releases.ts +2 | READ |
 | `classic.initialLives` | `3` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, content.ts | READ |
 | `classic.lifeCap` | `3` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server+app: classic.ts, content.ts, solo.ts, [runId].tsx | READ |
 | `classic.wrongPenalty` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
@@ -54,8 +54,8 @@ Summary: 436 keys in 29 groups; 424 statically read; 12 not read (known gaps). S
 | `classic.revive.ad.enabled` | `true` | boolean | ka_config#classic | GameOps | new ruleset/board version | server+app: field-help.ts, category-bank.ts, classic.ts, player.ts +19 | READ |
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
-| `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
-| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, ranked-scoring.ts, classic.ts, admin.ts +11 | READ |
+| `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, releases.ts, solo.ts | READ |
+| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, classic-v2.ts, ranked-scoring.ts, classic.ts +13 | READ |
 | `classic.checkpoint.noDamageBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboTarget` | `5` | integer 2…50 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
@@ -148,7 +148,7 @@ Summary: 436 keys in 29 groups; 424 statically read; 12 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts, experience.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: category-survival.ts, credits.ts, elo.ts, exposure-bitmap.ts +36 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +37 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts, experience.ts | READ |
@@ -179,7 +179,7 @@ Summary: 436 keys in 29 groups; 424 statically read; 12 not read (known gaps). S
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: clawback.ts, credits.ts, rewards.ts, game.tsx +1 | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, referral.ts, referral.tsx, liveops.tsx +1 | READ |
-| `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, public.ts, club.ts, experience.ts +7 | READ |
+| `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, classic-v2.ts, public.ts, club.ts +11 | READ |
 | `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts, stats.ts | READ |
 | `rewards.supplyPopup.maxPerDay` | `1` | integer 0…3 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, liveops.tsx, experience.ts | READ |

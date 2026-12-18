@@ -172,6 +172,10 @@ export async function economySeries(sql: AnySql, now: number, days = 90): Promis
 export const SOURCE_LABELS: Record<string, string> = {
   INITIAL_GRANT: '新手贈送',
   MATCH_REWARD: '對戰獎勵',
+  CLASSIC_LEVEL: '經典通關',
+  TOPIC_SECOND: '主題首次二星',
+  TOPIC_REPEAT: '主題挑戰',
+  CHEST_DUPLICATE: '寶箱重複補償',
   CHECKPOINT: '單人關卡獎勵',
   LEVEL_UP: '升級獎勵',
   LEVEL_MILESTONE: '等級里程碑',
@@ -529,6 +533,25 @@ async function economyFigures(sql: AnySql, now: number): Promise<Kpi[]> {
       '只計已驗證的商店交易',
     ),
   );
+  const chests = await sql<{ name: string; opens: number; hits: number; duplicates: number; expected: number }[]>`
+ SELECT breakdown->'tier'->>'name' AS name,count(*)::int AS opens,
+ count(breakdown->'drop'->>'itemId')::int AS hits,
+ count(*) FILTER(WHERE breakdown->'drop'->>'coins' IS NOT NULL AND breakdown->'drop'->>'itemId' IS NULL)::int AS duplicates,
+ round(avg((SELECT sum(x::int) FROM jsonb_array_elements_text(breakdown->'tier'->'rates') x)))::int AS expected
+ FROM economy.chest_awards WHERE day_key>=${from} AND breakdown ? 'tier' GROUP BY 1 ORDER BY 1`;
+  for (const [i, c] of chests.entries())
+    out.push(
+      kpi(
+        'economy',
+        50 + i,
+        'economy.chest.' + i,
+        c.name + '寶箱',
+        c.opens,
+        '次',
+        'EXACT',
+        `近 30 天・外觀 ${c.hits}、重複 ${c.duplicates}。含重複命中率 ${(((c.hits + c.duplicates) * 100) / c.opens).toFixed(2)}%，設定 ${c.expected / 100}%`,
+      ),
+    );
   // one row per source, for the "by source" list
   for (const r of rows.sort((a, b) => Number(b.credited) + Number(b.debited) - Number(a.credited) - Number(a.debited)))
     out.push(

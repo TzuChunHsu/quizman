@@ -1,0 +1,236 @@
+{
+  "classic": {
+    "stages": [
+      {
+        "fromLevel": 1,
+        "quota": {
+          "EASY": 4,
+          "NORMAL": 1,
+          "HARD": 0
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 20000,
+          "TEXT_ENTRY": 25000
+        }
+      },
+      {
+        "fromLevel": 4,
+        "quota": {
+          "EASY": 3,
+          "NORMAL": 2,
+          "HARD": 0
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 18000,
+          "TEXT_ENTRY": 23000
+        }
+      },
+      {
+        "fromLevel": 7,
+        "quota": {
+          "EASY": 2,
+          "NORMAL": 3,
+          "HARD": 0
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 16000,
+          "TEXT_ENTRY": 21000
+        }
+      },
+      {
+        "fromLevel": 10,
+        "quota": {
+          "EASY": 2,
+          "NORMAL": 2,
+          "HARD": 1
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 15000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 13,
+        "quota": {
+          "EASY": 1,
+          "NORMAL": 3,
+          "HARD": 1
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 14000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 16,
+        "quota": {
+          "EASY": 1,
+          "NORMAL": 2,
+          "HARD": 2
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 13000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 21,
+        "quota": {
+          "EASY": 0,
+          "NORMAL": 3,
+          "HARD": 2
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 12000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 31,
+        "quota": {
+          "EASY": 0,
+          "NORMAL": 2,
+          "HARD": 3
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 11000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 41,
+        "quota": {
+          "EASY": 0,
+          "NORMAL": 1,
+          "HARD": 4
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 10000,
+          "TEXT_ENTRY": 20000
+        }
+      },
+      {
+        "fromLevel": 51,
+        "quota": {
+          "EASY": 0,
+          "NORMAL": 0,
+          "HARD": 5
+        },
+        "timeMs": {
+          "MULTIPLE_CHOICE": 10000,
+          "TEXT_ENTRY": 20000
+        }
+      }
+    ],
+    "checkpoint": {
+      "speedFractionPct": 50
+    }
+  },
+  "rewards": {
+    "classicV2": {
+      "topicId": "22222222-2222-4222-8222-222222222222",
+      "items": [
+        {
+          "id": "avatar-corgi-smile",
+          "weight": 1
+        },
+        {
+          "id": "frame-matte-black",
+          "weight": 1
+        },
+        {
+          "id": "nameplate-minimal-mono",
+          "weight": 1
+        },
+        {
+          "id": "avatar-corgi-commuter",
+          "weight": 1
+        },
+        {
+          "id": "frame-city-night",
+          "weight": 1
+        },
+        {
+          "id": "nameplate-amber-moment",
+          "weight": 1
+        },
+        {
+          "id": "title-chest-hunter",
+          "weight": 1
+        }
+      ],
+      "tiers": [
+        {
+          "from": 1,
+          "name": "木製",
+          "base": 10,
+          "rates": [150, 10, 0]
+        },
+        {
+          "from": 6,
+          "name": "白銀",
+          "base": 14,
+          "rates": [200, 30, 0]
+        },
+        {
+          "from": 9,
+          "name": "黃金",
+          "base": 18,
+          "rates": [300, 60, 10]
+        },
+        {
+          "from": 12,
+          "name": "藍寶石",
+          "base": 24,
+          "rates": [400, 100, 20]
+        },
+        {
+          "from": 18,
+          "name": "紫晶",
+          "base": 30,
+          "rates": [500, 150, 30]
+        },
+        {
+          "from": 24,
+          "name": "紅寶石",
+          "base": 38,
+          "rates": [600, 200, 50]
+        },
+        {
+          "from": 30,
+          "name": "鑽石",
+          "base": 48,
+          "rates": [700, 300, 100]
+        },
+        {
+          "from": 42,
+          "name": "皇家",
+          "base": 60,
+          "rates": [800, 400, 150]
+        },
+        {
+          "from": 51,
+          "name": "傳說",
+          "base": 75,
+          "rates": [1000, 500, 200]
+        },
+        {
+          "from": 60,
+          "name": "王者",
+          "base": 100,
+          "rates": [1200, 1000, 500]
+        }
+      ],
+      "dailyPercent": [200, 175, 150, 125, 125, 125],
+      "duplicate": [30, 100, 250],
+      "repeats": {
+        "EASY": [2, 8, 12, 20],
+        "NORMAL": [3, 12, 18, 30],
+        "HARD": [5, 18, 27, 45]
+      },
+      "levelCoins": [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "levelXp": [10, 12, 15, 18, 20, 25, 30, 35, 50],
+      "bonusPercent": [10, 20, 30, 10, 10]
+    }
+  }
+}

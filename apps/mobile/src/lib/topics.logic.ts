@@ -21,6 +21,9 @@ export interface TopicTier {
   bestCorrect: number;
   plays: number;
   rewards?: {
+    secondCoins?: number;
+    secondClaimed?: boolean;
+    repeats?: number[];
     firstClearCoins: number;
     firstClearClaimed: boolean;
     firstThreeStarCoins: number;

@@ -306,10 +306,26 @@ export function buildManifest(cms, release) {
     usedMedia.set(media.id, media);
     return derivedUuid('mv', media.id, media.sha256);
   };
+  const policy = cms.cfg?.rewards?.classicV2;
+  const general = (q) =>
+    q.classic_eligible === true &&
+    q.classic_review_status === 'approved' &&
+    q.audience === 'general' &&
+    q.familiarity_score >= 70 &&
+    q.familiarity_score <= 100 &&
+    q.knowledge_depth >= 1 &&
+    q.knowledge_depth <= 3 &&
+    q.editorial_quality_score >= 85 &&
+    q.editorial_quality_score <= 100 &&
+    !(q.niche_tags ?? []).length;
   const topics = cms.topics
     .filter((t) => t.status === 'approved')
     .map((t) => {
-      const qIds = new Set(approvedQ.filter((q) => (q.topics ?? []).includes(t.id)).map((q) => q.id));
+      const qIds = new Set(
+        approvedQ
+          .filter((q) => (policy?.topicId === t.id ? general(q) : (q.topics ?? []).includes(t.id)))
+          .map((q) => q.id),
+      );
       const cover = mediaRef(t.cover);
       const variantIds = cms.variants
         .filter((v) => qIds.has(v.question) && variantIdMap.has(v.id))

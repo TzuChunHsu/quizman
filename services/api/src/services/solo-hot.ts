@@ -626,6 +626,7 @@ async function writeAnswer(
     for (const e of r.events) {
       if (e.type === 'LIFE_LOST') events.push(e);
       else if (e.type === 'LEVEL_CLEARED') {
+        if (cfg.rewards.classicV2) return null;
         // grantXp() for this level, when it needs no level-up grant, milestone or checkpoint
         if (dayKey(now, cfg.global.rewardTimezone) !== xpDay || !hotXp || e.level !== run.engine_state.level)
           return null;

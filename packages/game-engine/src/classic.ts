@@ -185,7 +185,13 @@ export interface CheckpointBreakdown {
 export type ClassicEvent =
   | { type: 'LIFE_LOST'; lives: number }
   | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number }
-  | { type: 'CHECKPOINT'; checkpointIndex: number; throughLevel: number; breakdown: CheckpointBreakdown }
+  | {
+      type: 'CHECKPOINT';
+      checkpointIndex: number;
+      throughLevel: number;
+      segment?: SegmentState;
+      breakdown: CheckpointBreakdown;
+    }
   | { type: 'REVIVE_OFFER'; reviveIndex: number; price: number | null; adAvailable: boolean }
   | { type: 'FINISHED'; reason: ClassicFinishReason; score: number; levelsCleared: number };
 
@@ -257,7 +263,13 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
       s.segment,
       rules.checkpoint.everyLevels * rules.questionsPerLevel,
     );
-    events.push({ type: 'CHECKPOINT', checkpointIndex: s.segment.index, throughLevel: s.level, breakdown });
+    events.push({
+      type: 'CHECKPOINT',
+      checkpointIndex: s.segment.index,
+      throughLevel: s.level,
+      breakdown,
+      segment: { ...s.segment },
+    });
     s.segment = freshSegment(s.segment.index + 1);
   }
   s.level += 1;

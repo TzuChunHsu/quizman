@@ -4,6 +4,7 @@
  * the schema (`pnpm config:coverage` fails otherwise), so help never describes a key that is gone.
  */
 export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
+  'rewards.classicV2': '經典大眾題庫、寶箱與重玩獎勵。機率單位為萬分之一，普通、稀有、史詩依序排列。移除覆寫即停用。',
   'flags.purchases':
     '商城總開關。關閉後，造型館與儲值都不能再有新的購買。已經付款的交易仍會照常入帳、退款仍會處理，已買的俱樂部月卡天數與背包物品都不受影響。',
   'shop.iap.enabled':

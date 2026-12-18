@@ -3,8 +3,15 @@
  * Every grant has a unique business key; caps are reserved atomically via daily counters (Asia/Taipei day).
  */
 import type { TxSql } from '@ka/db';
-import { cappedCheckpointAward, levelForXp, milestonesCrossed, type CheckpointBreakdown } from '@ka/game-engine';
-import { dayKey, type GameConfig } from '@ka/shared';
+import {
+  cappedCheckpointAward,
+  levelForXp,
+  milestonesCrossed,
+  type CheckpointBreakdown,
+  type SegmentState,
+} from '@ka/game-engine';
+import { classicDrop } from './classic-drop';
+import { chestIncome, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { addCounters, claimOnce, readCounters, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
@@ -64,7 +71,7 @@ export async function grantXp(
   return { granted, level, milestones, leveledUp: level > p.level };
 }
 
-/** Deterministic checkpoint chest: auto-credited, unique (run, checkpoint), shared daily caps. */
+/** The run lock serializes checkpoint settlement. V2 replaces the cap with a daily bonus. */
 export async function awardCheckpoint(
   tx: TxSql,
   cfg: GameConfig,
@@ -73,6 +80,7 @@ export async function awardCheckpoint(
   checkpointIndex: number,
   breakdown: CheckpointBreakdown,
   now: number,
+  stage?: { release: string; level: number; segment: SegmentState },
 ) {
   const [prior] = await tx<
     { awarded: number }[]
@@ -80,11 +88,26 @@ export async function awardCheckpoint(
   if (prior) return { awarded: prior.awarded, replayed: true };
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const used = await readCounters(tx, userId, dk, ['chests', 'chest_coins']);
-  const awarded = cappedCheckpointAward(
-    breakdown.raw,
-    { chests: used.get('chests') ?? 0, coins: used.get('chest_coins') ?? 0 },
-    { dailyChests: cfg.rewards.dailyChests, dailyCoins: cfg.rewards.dailyChestCoins },
-  );
+  const p = cfg.rewards.classicV2;
+  const v =
+    p && stage
+      ? chestIncome(
+          p,
+          stage.level,
+          used.get('chests') ?? 0,
+          stage.segment.maxStreak,
+          !stage.segment.damaged,
+          stage.segment.allFastCorrect && !stage.segment.damaged,
+        )
+      : null;
+  const drop = v && p && stage ? await classicDrop(tx, p, v.tier.rates, stage.release, userId, now) : null;
+  const awarded =
+    v?.awarded ??
+    cappedCheckpointAward(
+      breakdown.raw,
+      { chests: used.get('chests') ?? 0, coins: used.get('chest_coins') ?? 0 },
+      { dailyChests: cfg.rewards.dailyChests, dailyCoins: cfg.rewards.dailyChestCoins },
+    );
   await addCounters(tx, userId, dk, [
     { counter: 'chests', delta: 1 },
     ...(awarded > 0 ? [{ counter: 'chest_coins', delta: awarded }] : []),
@@ -98,9 +121,18 @@ export async function awardCheckpoint(
       dayKey: dk,
     });
   }
+  if (drop?.coins)
+    await credit(tx, userId, 'coins', drop.coins, {
+      sourceType: 'CHEST_DUPLICATE',
+      sourceId: runId,
+      componentId: String(checkpointIndex),
+      transactionGroup: newId(),
+      dayKey: dk,
+    });
+  const detail = v ? { ...v, drop } : breakdown;
   await tx`INSERT INTO economy.chest_awards (run_id, checkpoint_index, user_id, raw, awarded, breakdown, day_key)
-           VALUES (${runId}, ${checkpointIndex}, ${userId}, ${breakdown.raw}, ${awarded}, ${tx.json(breakdown as never)}, ${dk})`;
-  return { awarded, replayed: false, capped: awarded < breakdown.raw };
+           VALUES (${runId}, ${checkpointIndex}, ${userId}, ${v?.raw ?? breakdown.raw}, ${awarded}, ${tx.json(detail as never)}, ${dk})`;
+  return { awarded, replayed: false, capped: !v && awarded < breakdown.raw, ...(v ? { chest: detail } : {}) };
 }
 
 /** Topic first-clear / first-3★ coins (lifetime unique per user/topic/mode/difficulty/campaign). */
