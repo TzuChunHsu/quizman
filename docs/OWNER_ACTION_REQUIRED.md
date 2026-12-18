@@ -5,7 +5,7 @@
 Merged with `flags.quizDuel` on by default; the hosted game changes only when you publish a new release.
 
 1. **Check the draft numbers** in the CMS bookmark 「極限攻防設定」 (group `quizDuel`): 60 s per player, −2 s wrong,
-   −4 s skip, 3 wrong answers replace the question, 2 legs, difficulty 50/40/10, 60 planned questions.
+   −4 s skip, 3 wrong answers replace the question, best of three (legs=3, 30 s decider, 2000 ms coin flip), difficulty 50/40/10, 60 planned questions.
 2. **Question bank:** the duel needs enough approved, ranked-eligible TEXT_ENTRY questions (at least 20 per match
    after fallback). The ranked readiness check reports a shortage.
 3. **Build the app** with this change before publishing a release that keeps the flag on; older builds cannot show the

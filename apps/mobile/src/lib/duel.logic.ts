@@ -12,6 +12,8 @@ export interface DuelView {
   phase: DuelPhase;
   leg: number;
   legs: number;
+  coin?: 'HEADS' | 'TAILS';
+  coinFlipMs?: number;
   active: string;
   phaseEndsAt: number | null;
   turnStartedAt: number | null;
@@ -20,7 +22,13 @@ export interface DuelView {
   wrongOnCurrent: number;
   legWinners: (string | null)[];
   legsWon: Record<string, number>;
-  rules: { initialMs: number; wrongPenaltyMs: number; skipPenaltyMs: number; maxWrongPerQuestion: number };
+  rules: {
+    legBreakMs?: number;
+    initialMs: number;
+    wrongPenaltyMs: number;
+    skipPenaltyMs: number;
+    maxWrongPerQuestion: number;
+  };
   winner: string | null;
   endReason: 'LEGS' | 'FORFEIT' | 'OUT_OF_QUESTIONS' | null;
 }
@@ -62,6 +70,7 @@ export function parseDuelView(raw: unknown): DuelView | null {
     phase: d.phase as DuelPhase,
     leg: num(d.leg),
     legs: num(d.legs, 2),
+    ...(d.coin === 'HEADS' || d.coin === 'TAILS' ? { coin: d.coin, coinFlipMs: num(rules.coinFlipMs) } : {}),
     active: d.active,
     phaseEndsAt: typeof d.phaseEndsAt === 'number' ? d.phaseEndsAt : null,
     turnStartedAt: typeof d.turnStartedAt === 'number' ? d.turnStartedAt : null,
@@ -71,6 +80,7 @@ export function parseDuelView(raw: unknown): DuelView | null {
     legWinners: Array.isArray(d.legWinners) ? d.legWinners.map((w) => (typeof w === 'string' ? w : null)) : [],
     legsWon,
     rules: {
+      legBreakMs: Math.max(num(rules.legBreakMs), num(rules.coinFlipMs)),
       initialMs: num(rules.initialMs, 60_000),
       wrongPenaltyMs: num(rules.wrongPenaltyMs),
       skipPenaltyMs: num(rules.skipPenaltyMs),

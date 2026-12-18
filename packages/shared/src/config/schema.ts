@@ -957,8 +957,10 @@ export const QuizDuelSchema = z
     skipPenaltySeconds: int(0, 60),
     /** wrong answers on one question before it is replaced at no extra cost */
     maxWrongPerQuestion: int(1, 10),
-    /** legs per match; the first move swaps each leg */
+    /** Maximum legs. Three enables best of three. */
     legs: int(1, 3),
+    deciderSeconds: int(10, 600).default(30),
+    coinFlipMs: int(0, 10000).default(2000),
     /** paused hand-over between turns (question loading and animation never cost time) */
     handoffMs: int(0, 5_000),
     /** paused break between legs */
@@ -971,13 +973,14 @@ export const QuizDuelSchema = z
     friendRooms: z.boolean(),
   })
   .superRefine((r, ctx) => {
-    if (r.wrongPenaltySeconds >= r.initialSeconds)
+    const shortest = r.legs === 3 ? Math.min(r.initialSeconds, r.deciderSeconds) : r.initialSeconds;
+    if (r.wrongPenaltySeconds >= shortest)
       ctx.addIssue({
         code: 'custom',
         message: 'wrong penalty must be shorter than the clock',
         path: ['wrongPenaltySeconds'],
       });
-    if (r.skipPenaltySeconds >= r.initialSeconds)
+    if (r.skipPenaltySeconds >= shortest)
       ctx.addIssue({
         code: 'custom',
         message: 'skip penalty must be shorter than the clock',
@@ -1389,7 +1392,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     wrongPenaltySeconds: 2,
     skipPenaltySeconds: 4,
     maxWrongPerQuestion: 3,
-    legs: 2,
+    legs: 3,
+    deciderSeconds: 30,
+    coinFlipMs: 2000,
     handoffMs: 1_500,
     legBreakMs: 4_000,
     planQuestions: 60,

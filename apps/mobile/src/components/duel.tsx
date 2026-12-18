@@ -5,6 +5,7 @@
  */
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
+import Svg, { Circle, Path, Ellipse } from 'react-native-svg';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { canSendDuelAnswer, clockText, runningDeadline, type DuelView } from '../lib/duel.logic';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
@@ -46,6 +47,47 @@ function Clock({ view, userId, label }: { view: DuelView; userId: string; label:
   );
 }
 
+function CorgiCoin({ heads, progress }: { heads: boolean; progress: number }) {
+  const face = Math.cos(progress * Math.PI * 6);
+  const front = face >= 0 ? heads : !heads;
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <View style={{ transform: [{ scaleX: Math.max(0.06, Math.abs(face)) }] }}>
+        <Svg width={82} height={82} viewBox="0 0 100 100">
+          <Circle cx="50" cy="50" r="47" fill="#ffce47" stroke="#a35b12" strokeWidth="5" />
+          <Circle cx="50" cy="50" r="40" fill="#ffdf78" stroke="#fff4af" strokeWidth="3" />
+          {front ? (
+            <>
+              <Path
+                d="M24 48 Q13 0 42 32 Q50 30 58 32 Q87 0 76 48 Q89 80 50 81 Q11 80 24 48"
+                fill="#df802c"
+                stroke="#753b19"
+                strokeWidth="3"
+              />
+              <Path d="M50 32 L58 56 Q87 65 50 80 Q13 65 42 56Z" fill="white" />
+              <Circle cx="36" cy="50" r="4" />
+              <Circle cx="64" cy="50" r="4" />
+              <Path d="M43 60 Q50 56 57 60 Q50 73 43 60" />
+            </>
+          ) : (
+            <>
+              <Path
+                d="M22 54 Q19 19 50 23 Q81 19 78 54 L70 78 H57 L50 65 L43 78 H30Z"
+                fill="#e28a35"
+                stroke="#753b19"
+                strokeWidth="3"
+              />
+              <Ellipse cx="38" cy="57" rx="15" ry="14" fill="white" />
+              <Ellipse cx="62" cy="57" rx="15" ry="14" fill="white" />
+              <Circle cx="50" cy="36" r="9" fill="#fff2db" stroke="#ca7628" strokeWidth="2" />
+            </>
+          )}
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
 export function DuelStage(p: DuelStageProps) {
   const styles = useStyles();
   const palette = usePalette();
@@ -63,18 +105,23 @@ export function DuelStage(p: DuelStageProps) {
     if (!mine || !canSendDuelAnswer(text, p.maxScalars)) return;
     p.onAnswer(view.rev, text.trim());
   };
+  const flipMs = view.coinFlipMs ?? 0;
+  const progress = flipMs > 0 ? Math.min(1, Math.max(0, ((view.rules.legBreakMs ?? flipMs) - pauseLeft) / flipMs)) : 1;
+  const toss = view.phase === 'LEG_BREAK' && view.coin;
   const status =
-    view.phase === 'HANDOFF'
-      ? `${view.active === meId ? '輪到你' : `輪到${p.nameOf(view.active)}`}，${Math.ceil(pauseLeft / 1000)} 秒後開始`
-      : view.phase === 'LEG_BREAK'
-        ? `第 ${view.leg + 1} 局，${view.active === meId ? '你' : p.nameOf(view.active)}先答，${Math.ceil(
-            pauseLeft / 1000,
-          )} 秒後開始`
-        : view.phase === 'TURN'
-          ? mine
-            ? '你的回合，時間正在跑'
-            : `${p.nameOf(view.active)}作答中`
-          : '比賽結束';
+    toss && progress < 1
+      ? '決勝局・擲柯基幣中…'
+      : view.phase === 'HANDOFF'
+        ? `${view.active === meId ? '輪到你' : `輪到${p.nameOf(view.active)}`}，${Math.ceil(pauseLeft / 1000)} 秒後開始`
+        : view.phase === 'LEG_BREAK'
+          ? `${toss ? (toss === 'HEADS' ? '正面・柯基頭' : '反面・柯基屁股') : `第 ${view.leg + 1} 局`}，${view.active === meId ? '你' : p.nameOf(view.active)}先答，${Math.ceil(
+              pauseLeft / 1000,
+            )} 秒後開始`
+          : view.phase === 'TURN'
+            ? mine
+              ? '你的回合，時間正在跑'
+              : `${p.nameOf(view.active)}作答中`
+            : '比賽結束';
   return (
     <View style={styles.wrap}>
       <View style={styles.board}>
@@ -85,6 +132,7 @@ export function DuelStage(p: DuelStageProps) {
           {meId ? <Clock view={view} userId={meId} label="你" /> : null}
           <Clock view={view} userId={opp} label={p.nameOf(opp)} />
         </View>
+        {toss && flipMs > 0 ? <CorgiCoin heads={toss === 'HEADS'} progress={progress} /> : null}
         <Text style={styles.status} accessibilityLiveRegion="polite">
           {status}
         </Text>
@@ -164,7 +212,7 @@ export function DuelStage(p: DuelStageProps) {
         </View>
       ) : null}
 
-      {p.ticker.length ? (
+      {p.ticker.length && !(toss && progress < 1) ? (
         <View style={styles.ticker} accessibilityLabel="最新動態">
           {p.ticker.map((l, i) => (
             <Text key={`${i}-${l}`} style={[styles.tickerLine, i > 0 && styles.tickerOld]} numberOfLines={1}>

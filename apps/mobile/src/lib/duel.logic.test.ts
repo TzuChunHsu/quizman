@@ -88,3 +88,18 @@ describe('duel view', () => {
     expect(canSendDuelAnswer('字'.repeat(65))).toBe(false);
   });
 });
+
+it('restores the server coin and animation window after reconnect', () => {
+  const duel = {
+    ...payload.duel,
+    leg: 2,
+    phase: 'LEG_BREAK',
+    coin: 'TAILS',
+    rules: { coinFlipMs: 2500, legBreakMs: 1000 },
+  };
+  expect(parseDuelUpdate({ ...payload, duel })?.view).toMatchObject({
+    coin: 'TAILS',
+    coinFlipMs: 2500,
+    rules: { legBreakMs: 2500 },
+  });
+});

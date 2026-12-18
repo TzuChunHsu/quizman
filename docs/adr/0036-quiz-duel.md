@@ -17,8 +17,11 @@ not need to be kept (the game has not opened to players). The same request asked
    - Wrong answer: −2 s, keep the question and the turn. Skip: −4 s, new question, keep the turn. Three wrong answers on
      one question: the server replaces it at no extra cost.
    - Correct answer: the turn passes after a short paused hand-over (1.5 s by default).
-   - A player whose clock reaches zero loses the leg. Two legs; the second leg swaps who answers first. 1–1 is a draw;
-     milliseconds never decide a match.
+   - A player whose clock reaches zero loses the leg. Best of three by default. Random opener, reversed in leg two.
+     Stop at 2–0. At 1–1 reset both clocks to deciderSeconds (30). An independent server bit pinned at
+     creation assigns heads to the opening starter and tails to the other player. Reveal only at the break.
+     The pause lasts max(legBreakMs, coinFlipMs). Zero coinFlipMs skips animation. Existing one and two leg
+     releases keep their rules. Publish legs=3 to switch an existing two-leg release.
    - Leaving, or a reconnect grace that runs out, forfeits the remaining legs. A disconnect does not pause the clock.
    - The clock is computed from the Durable Object's own timestamps and alarms. Loading and network latency outside a
      turn (hand-over, leg break, countdown) cost nothing.
