@@ -1,6 +1,12 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { ADMOB_SETUP_MARKER, admobKeys, parseSignedAdmobQuery, verifyAdmobSsv } from '../src/services/ads';
+import {
+  ADMOB_SETUP_MARKER,
+  admobKeys,
+  isAdmobSetupProbe,
+  parseSignedAdmobQuery,
+  verifyAdmobSsv,
+} from '../src/services/ads';
 
 const key = () =>
   generateKeyPairSync('ec', {
@@ -39,6 +45,21 @@ describe('AdMob signed callback parsing', () => {
     await expect(
       verifyAdmobSsv(signedQuery(message + '&ad_unit=9876543210', first.privateKey, 42), keys),
     ).resolves.toBeNull();
+  });
+
+  it('accepts the signed dashboard fixture only for setup and keeps unknown units blocked', async () => {
+    const message = `ad_unit=1234567890&custom_data=${ADMOB_SETUP_MARKER}&transaction_id=123456789`;
+    const query = signedQuery(message, first.privateKey, 42);
+    const keys = [{ keyId: 42, pem: first.publicKey }];
+    const params = await verifyAdmobSsv(query, keys);
+    if (!params) throw new Error('expected signed fixture');
+    const units = { shopFreeCoins: ['9144324743'] };
+    expect(isAdmobSetupProbe(params, units)).toBe(true);
+    expect(isAdmobSetupProbe({ ...params, custom_data: 'session' }, units)).toBe(false);
+    expect(isAdmobSetupProbe({ ...params, ad_unit: '9144324743' }, units)).toBe(true);
+    expect(() => isAdmobSetupProbe({ ...params, ad_unit: '9999999999' }, units)).toThrow();
+    expect(() => isAdmobSetupProbe({ ...params, transaction_id: 'other' }, units)).toThrow();
+    await expect(verifyAdmobSsv(query.replace('1234567890', '9999999999'), keys)).resolves.toBeNull();
   });
 
   it('coalesces key refreshes and discovers rotation while the current key is cached', async () => {

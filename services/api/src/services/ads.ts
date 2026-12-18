@@ -486,6 +486,15 @@ export function admobKeys(fetchImpl: typeof fetch, now: number, keyId: number): 
 
 export const ADMOB_SETUP_MARKER = 'quizman-ssv-setup';
 
+// Call only after signature verification. Dashboard probes must never enter the reward flow.
+export function isAdmobSetupProbe(params: Record<string, string>, units: Record<string, string[]>) {
+  if (params.custom_data !== ADMOB_SETUP_MARKER) return false;
+  const dashboard = params.ad_unit === '1234567890' && params.transaction_id === '123456789';
+  const configured = Object.values(units).some((allowed) => allowed.includes(params.ad_unit ?? ''));
+  if (!dashboard && !configured) throw new ApiError('FORBIDDEN', 'unknown AdMob setup unit');
+  return true;
+}
+
 /** Bind the provider event to the server-created session without sending a player ID to the ad network. */
 export async function verifyAdPlacement(
   tx: TxSql,

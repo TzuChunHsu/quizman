@@ -7,8 +7,8 @@ import { loadActiveConfig } from '../services/config-provider';
 import { handleRevenueCatEvent, verifyWebhookAuth } from '../services/iap';
 import { handleAppleNotification } from '../services/iap-notifications';
 import {
-  ADMOB_SETUP_MARKER,
   admobKeys,
+  isAdmobSetupProbe,
   parseSignedAdmobQuery,
   verifyAdPlacement,
   verifyAdmobSsv,
@@ -75,9 +75,7 @@ export function webhookRoutes() {
     if (!signed) throw new ApiError('SIGNATURE_INVALID', 'malformed AdMob signature');
     const params = await verifyAdmobSsv(rawQuery, await admobKeys(fetch, now, signed.keyId));
     if (!params) throw new ApiError('SIGNATURE_INVALID', 'bad AdMob signature');
-    if (params.custom_data === ADMOB_SETUP_MARKER) {
-      if (!Object.values(units).some((allowed) => allowed.includes(params.ad_unit ?? '')))
-        throw new ApiError('FORBIDDEN', 'unknown AdMob setup unit');
+    if (isAdmobSetupProbe(params, units)) {
       d.log('info', 'admob ssv', { status: 'SETUP_VERIFIED' });
       return ok(c, { status: 'SETUP_VERIFIED' });
     }
