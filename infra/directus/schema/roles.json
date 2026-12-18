@@ -31,6 +31,12 @@
       "name": "Finance",
       "app_access": true,
       "permissions": "ops_purchases read; ka_store_skus read"
+    },
+    {
+      "name": "ResearchAI",
+      "app_access": false,
+      "apiOnly": true,
+      "permissions": "API token only (no Data Studio sign-in, no basic policy): ka_question_imports create (title, csv) and read own; the import creates ka_questions/ka_prompts/ka_variants/ka_options rows only as status draft, origin AI_DRAFT, TEXT prompts, ranked_eligible false. No read of existing questions, options or answers; no update or delete anywhere; no config, releases, approvals, players, analytics or admin requests. The Owner creates the user and its static token by hand in Directus; neither is ever stored in the repository."
     }
   ],
   "highRiskConfigGroups": ["pvp", "ranked", "rating", "rewards", "credits", "shop", "flags"],

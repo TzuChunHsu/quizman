@@ -295,3 +295,36 @@ test('hook: a failure inside the guard refuses the request', async () => {
     /暫時無法完成/,
   );
 });
+
+test('the research AI identity: only AI drafts pass, whatever the payload says', () => {
+  const AI = 'QuizMan 研究 AI 草稿';
+  const q = candidates(declared, [AI], 'ka_questions|create');
+  const base = { version: 1, category: 'science', explanation: 'x', source_text: 's', license: 'CC0', topics: [] };
+  assert.equal(payloadDecision(q, { ...base, status: 'draft', origin: 'AI_DRAFT' }, {}).ok, true);
+  assert.equal(payloadDecision(q, { ...base, status: 'draft', origin: 'HUMAN' }, {}).ok, false);
+  assert.equal(payloadDecision(q, { ...base, status: 'approved', origin: 'AI_DRAFT' }, {}).ok, false);
+  assert.equal(payloadDecision(q, { ...base, status: 'in_review', origin: 'AI_DRAFT' }, {}).ok, false);
+  assert.equal(payloadDecision(q, { ...base, status: 'draft', origin: 'AI_DRAFT', reviewer: 'u1' }, {}).ok, false);
+  assert.equal(
+    payloadDecision(q, { ...base, status: 'draft', origin: 'AI_DRAFT', verified_at: '2026-12-18' }, {}).ok,
+    false,
+  );
+  const v = candidates(declared, [AI], 'ka_variants|create');
+  assert.equal(payloadDecision(v, { answer_mode: 'MULTIPLE_CHOICE', ranked_eligible: false }, {}).ok, true);
+  assert.equal(payloadDecision(v, { answer_mode: 'MULTIPLE_CHOICE', ranked_eligible: true }, {}).ok, false);
+  const p = candidates(declared, [AI], 'ka_prompts|create');
+  assert.equal(payloadDecision(p, { type: 'TEXT', text: 'q' }, {}).ok, true);
+  assert.equal(payloadDecision(p, { type: 'IMAGE', text: 'q' }, {}).ok, false);
+  // nothing else: no update, delete or read of questions, options, config, releases or admin requests
+  for (const key of [
+    'ka_questions|update',
+    'ka_questions|read',
+    'ka_options|read',
+    'ka_questions|delete',
+    'ka_config|update',
+    'ka_releases|create',
+    'ka_release_approvals|create',
+    'ops_admin_requests|create',
+  ])
+    assert.deepEqual(candidates(declared, [AI], key), [], key);
+});

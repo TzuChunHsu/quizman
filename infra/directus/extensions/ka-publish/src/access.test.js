@@ -22,6 +22,8 @@ const migrations = migrationFiles(readdirSync(dir)).map((n) => JSON.parse(readFi
 const roleSpec = JSON.parse(readFileSync(new URL('../../../schema/roles.json', import.meta.url), 'utf8'));
 const desired = foldMigrations(migrations);
 const ROLES = roleSpec.roles.map((r) => r.name);
+const API_ONLY_ROLES = roleSpec.roles.filter((r) => r.apiOnly).map((r) => r.name);
+const STAFF_ROLES = ROLES.filter((n) => !API_ONLY_ROLES.includes(n));
 
 // ------------------------------------------------------------------------------------------------ a small Directus
 
@@ -177,10 +179,11 @@ test('the migrations are well formed and every managed policy keeps the safety r
   for (const p of desired.policies.values()) assert.deepEqual(policyProblems(p), [], p.name);
 });
 
-test('the six roles of roles.json exist, each with the basic policy and one role policy', () => {
-  assert.deepEqual(ROLES, ['Owner', 'ContentEditor', 'ContentReviewer', 'GameOps', 'Support', 'Finance']);
+test('the six staff roles of roles.json exist, each with the basic policy and one role policy', () => {
+  assert.deepEqual(STAFF_ROLES, ['Owner', 'ContentEditor', 'ContentReviewer', 'GameOps', 'Support', 'Finance']);
   assert.deepEqual([...desired.roles.keys()].sort(), [...ROLES].sort());
   for (const r of desired.roles.values()) {
+    if (API_ONLY_ROLES.includes(r.name)) continue;
     assert.equal(r.policies.length, 2, r.name);
     assert.ok(r.policies.includes('QuizMan 基本'));
     for (const p of r.policies) assert.ok(desired.policies.has(p), `${r.name} → ${p}`);
@@ -203,8 +206,8 @@ test('a fresh CMS gets every policy, role, permission and bookmark, and records 
   const { ops, report } = plan(s);
   const count = (k) => ops.filter((o) => o.op === k).length;
   assert.equal(count('createPolicy'), desired.policies.size);
-  assert.equal(count('createRole'), 6);
-  assert.equal(count('attach'), 12);
+  assert.equal(count('createRole'), 7);
+  assert.equal(count('attach'), 13);
   assert.equal(
     count('createPermission'),
     [...desired.policies.values()].reduce((n, p) => n + p.permissions.length, 0),
@@ -460,7 +463,11 @@ test('nobody can give themselves a role, change their email or staff link, or to
     for (const f of ['role', 'email', 'status', 'ka_staff_id', 'policies'])
       no(role, 'update', 'directus_users', { item: { id: 'u-1' }, payload: { [f]: 'x' } });
     no(role, 'update', 'directus_users', { item: { id: 'u-2' }, payload: { first_name: 'x' } });
-    yes(role, 'update', 'directus_users', { item: { id: 'u-1' }, payload: { first_name: 'Z', password: 'x' } });
+    // staff edit their own name and password; the API-only research identity edits nothing, not even itself
+    (STAFF_ROLES.includes(role) ? yes : no)(role, 'update', 'directus_users', {
+      item: { id: 'u-1' },
+      payload: { first_name: 'Z', password: 'x' },
+    });
     no(role, 'create', 'directus_users', { payload: { email: 'x' } });
     for (const c of [
       'directus_roles',
@@ -853,4 +860,30 @@ test('access 0011 adds the cosmetic asset collections and narrows shop item fiel
   for (const p of folded)
     for (const perm of p.permissions.filter((x) => x.collection === 'ka_cosmetic_assets' && x.action === 'delete'))
       assert.deepEqual(perm.permissions, { status: { _in: ['draft'] } });
+});
+
+test('the research AI identity is API-only and can only create AI drafts', () => {
+  assert.deepEqual(API_ONLY_ROLES, ['ResearchAI']);
+  const role = desired.roles.get('ResearchAI');
+  assert.deepEqual(role.policies, ['QuizMan 研究 AI 草稿']);
+  const p = desired.policies.get('QuizMan 研究 AI 草稿');
+  assert.equal(p.app_access, false);
+  assert.equal(p.admin_access, false);
+  const keys = p.permissions.map((x) => `${x.collection}:${x.action}`).sort();
+  assert.deepEqual(keys, [
+    'ka_options:create',
+    'ka_prompts:create',
+    'ka_question_imports:create',
+    'ka_question_imports:read',
+    'ka_questions:create',
+    'ka_variants:create',
+  ]);
+  const perm = (c, a) => p.permissions.find((x) => x.collection === c && x.action === a);
+  const q = perm('ka_questions', 'create');
+  assert.ok(!q.fields.includes('reviewer') && !q.fields.includes('verified_at'));
+  assert.deepEqual(q.validation, { _and: [{ status: { _eq: 'draft' } }, { origin: { _eq: 'AI_DRAFT' } }] });
+  assert.deepEqual(perm('ka_variants', 'create').validation, { ranked_eligible: { _eq: false } });
+  assert.deepEqual(perm('ka_prompts', 'create').validation, { type: { _eq: 'TEXT' } });
+  assert.deepEqual(perm('ka_question_imports', 'read').permissions, { user_created: { _eq: '$CURRENT_USER' } });
+  assert.deepEqual(policyProblems(p), []);
 });

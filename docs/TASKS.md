@@ -337,3 +337,16 @@ authorizes the hosted migration). Design: [docs/SOCIAL_SYSTEM.md](SOCIAL_SYSTEM.
 | SOC-07 | `/f/CODE` links, AASA and App Links, welcome field 推薦邀請碼（選填）        | Done. Device test of Universal Links: Owner    |
 | SOC-08 | Campaign, qualification, mail rewards, milestones, velocity review           | Done. First real campaign needs Owner approval |
 | SOC-09 | CMS: campaign drafts, reports, review queue, admin actions                   | Done                                           |
+
+## REL — Phase 0–8 review (Owner request 2026-12-18)
+
+Owner request: verify each proposal, adopt what is worthwhile, skip the rest with a reason. Evidence and verdicts:
+[docs/RELEASE_COMPLETION_MATRIX.md](RELEASE_COMPLETION_MATRIX.md).
+
+| ID     | Task                                                                | Status                                                                 |
+| ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| REL-01 | Release completion matrix with evidence columns, no percentages     | Done                                                                   |
+| REL-02 | Read-only audit of the hosted game database against repository 0055 | Done: identical apart from CR line endings in three functions          |
+| REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)    | Done. The Owner creates the user and token by hand                     |
+| REL-04 | Google Play native billing                                          | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
+| REL-05 | Seeded 600 ms fairness re-run                                       | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
