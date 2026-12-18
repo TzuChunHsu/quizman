@@ -64,6 +64,11 @@ function shopEntries(cms, now) {
         isDefault: !!s.is_default,
         bundleItems: s.bundle_items ?? [],
         themeManifest: s.theme_manifest ?? undefined,
+        // operations-ready (API migration 0060): sent only when set, so older manifests keep their hash
+        unlockOnly: s.unlock_only === true ? true : undefined,
+        acquisition: Array.isArray(s.acquisition) && s.acquisition.length ? s.acquisition : undefined,
+        shopSection: s.shop_section || undefined,
+        rotationWeight: s.shop_section === 'ROTATION' && s.rotation_weight ? s.rotation_weight : undefined,
       });
     });
   const cosmeticAssets = [...used.values()]
@@ -126,7 +131,65 @@ export const announcementEntry = (mediaRef) => (a) =>
     maxAppVersion: a.max_app_version || undefined,
     actionScreen: a.action_screen || undefined,
     mediaVersionId: a.image ? mediaRef(a.image) : undefined,
+    homeBanner: a.home_banner === true ? true : undefined,
+    popup: a.popup === true ? true : undefined,
   });
+
+/** A reward from the reward_* fields of a ka_achievements or ka_missions row; null when it pays nothing. */
+export function rewardOf(row) {
+  const r = clean({
+    coins: row.reward_coins || undefined,
+    credits: row.reward_credits || undefined,
+    gems: row.reward_gems || undefined,
+    items: Array.isArray(row.reward_items) && row.reward_items.length ? row.reward_items : undefined,
+  });
+  return Object.keys(r).length ? r : null;
+}
+
+/** Approved ka_achievements rows as the release catalog (operations-ready §1); undefined keeps the built-in ones. */
+export function achievementEntries(rows = []) {
+  const approved = rows.filter((a) => a.status === 'approved');
+  if (!approved.length) return undefined;
+  return approved
+    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (a.id < b.id ? -1 : 1))
+    .map((a) =>
+      clean({
+        id: a.id,
+        version: a.version ?? 1,
+        category: a.category,
+        rarity: a.rarity,
+        title: a.title,
+        description: a.description,
+        iconAssetId: a.icon_asset_id ?? '',
+        hidden: a.hidden === true,
+        condition: { metric: a.metric, scope: a.scope || 'ALL', target: a.target },
+        reward: rewardOf(a),
+        sort: a.sort ?? undefined,
+      }),
+    );
+}
+
+/** Approved ka_missions rows as the release mission pool (operations-ready §3); undefined = no missions. */
+export function missionEntries(rows = []) {
+  const approved = rows.filter((m) => m.status === 'approved');
+  if (!approved.length) return undefined;
+  return approved
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((m) =>
+      clean({
+        missionId: m.id,
+        period: m.period,
+        title: m.title,
+        description: m.description ?? '',
+        metric: m.metric,
+        scope: m.scope || 'ANY',
+        target: m.target,
+        reward: rewardOf(m) ?? {},
+        weight: m.weight ?? 10,
+        guests: m.guests !== false,
+      }),
+    );
+}
 
 /**
  * cms = { topics, questions, prompts, variants, options, media, shopItems, cosmeticAssets?, skus, announcements, offers,
@@ -320,6 +383,8 @@ export function buildManifest(cms, release) {
       }),
     ),
     tutorialVariantIds: [],
+    achievements: achievementEntries(cms.achievements),
+    missions: missionEntries(cms.missions),
   });
 }
 

@@ -442,8 +442,18 @@ export function announcementProblems(m: Pick<Manifest, 'announcements' | 'media'
   return out;
 }
 
+/** How a home theme is obtained, for economy.home_theme_manifests (an unlock-only theme names its first channel). */
+function themeChannel(s: { isDefault: boolean; currency?: string; unlockOnly?: boolean; acquisition?: string[] }) {
+  if (s.isDefault) return 'FREE_DEFAULT';
+  if (s.unlockOnly) return s.acquisition?.[0] ?? 'ACHIEVEMENT';
+  return s.currency!.toUpperCase();
+}
+
 /** The CMS achievement and mission catalogs (operations-ready §1, §3), checked against this release's items. */
-export function catalogManifestProblems(m: Pick<Manifest, 'achievements' | 'missions' | 'shopItems'>, itemIds?: Set<string>) {
+export function catalogManifestProblems(
+  m: Pick<Manifest, 'achievements' | 'missions' | 'shopItems'>,
+  itemIds?: Set<string>,
+) {
   const ids = itemIds ?? new Set(m.shopItems.map((s) => s.itemId));
   const out: string[] = [];
   if (m.achievements) for (const p of catalogProblems(m.achievements, { itemIds: ids })) out.push(`achievements: ${p}`);
@@ -627,7 +637,8 @@ export async function validateManifest(
   for (const s of m.shopItems) {
     if (s.unlockOnly) {
       if (s.isDefault) errors.push(`shop ${s.itemId}: an unlock-only item cannot also be a default item`);
-      if (s.price || s.currency) errors.push(`shop ${s.itemId}: unlock-only items are never sold, so they carry no price`);
+      if (s.price || s.currency)
+        errors.push(`shop ${s.itemId}: unlock-only items are never sold, so they carry no price`);
       if (s.acquisition?.includes('SHOP')) errors.push(`shop ${s.itemId}: unlock-only items are not sold in the shop`);
       if (s.shopSection) errors.push(`shop ${s.itemId}: unlock-only items have no shop section`);
     } else if (!s.isDefault && (!s.price || !s.currency)) errors.push(`shop ${s.itemId}: price/currency required`);
@@ -1058,7 +1069,7 @@ async function insertManifest(
       await tx`INSERT INTO economy.home_theme_manifests
         (theme_id, version, schema_version, min_app_version, rarity, acquisition_channel, publish_status, manifest_json, manifest_sha256, published_at)
         VALUES (${t.theme_id}, ${t.version}, ${t.schema_version}, ${t.min_app_version},
-          ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${s.isDefault ? 'FREE_DEFAULT' : s.currency!.toUpperCase()},
+          ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${themeChannel(s)},
           'PUBLISHED', ${tx.json(t)}, ${hash}, now()) ON CONFLICT (theme_id, version) DO NOTHING`;
       const [stored] = await tx<
         { manifest_sha256: string }[]
@@ -1097,10 +1108,15 @@ async function insertManifest(
   if (!v2 && m.announcements.some(usesAnnouncementV2))
     throw new ApiError('FEATURE_UNAVAILABLE', 'announcement targeting needs database migration 0049');
   const opsAnnouncements = m.announcements.some(
-    (a) => OPS_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined) || ANNOUNCEMENT_ACTIONS_0060.includes(a.actionScreen as never),
+    (a) =>
+      OPS_ANNOUNCEMENT_FIELDS.some((k) => a[k] !== undefined) ||
+      ANNOUNCEMENT_ACTIONS_0060.includes(a.actionScreen as never),
   );
   if (opsAnnouncements && !opsReady)
-    throw new ApiError('FEATURE_UNAVAILABLE', 'home banners, login popups and the new notice screens need database migration 0060');
+    throw new ApiError(
+      'FEATURE_UNAVAILABLE',
+      'home banners, login popups and the new notice screens need database migration 0060',
+    );
   for (const a of m.announcements) {
     if (v2)
       await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,

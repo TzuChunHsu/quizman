@@ -84,7 +84,21 @@ export function planSetup({ collections, dashboards, seeds }, current) {
   for (const s of seeds?.items ?? []) {
     if (!collections.some((c) => c.collection === s.collection)) continue;
     const ids = current.items?.[s.collection] ?? [];
-    if (!ids.includes(String(s.item.id))) ops.push({ op: 'createItem', collection: s.collection, body: s.item });
+    if (!ids.includes(String(s.item.id))) {
+      ops.push({ op: 'createItem', collection: s.collection, body: s.item });
+      continue;
+    }
+    // operations-ready §4: a seed may name fields to fill on a row that is still a draft and has them empty (the
+    // Owner-approved starting prices); a value someone already entered, or an approved row, is never touched
+    const row = current.seedRows?.[s.collection]?.[String(s.item.id)];
+    if (!s.fill?.length || !row || row.status !== 'draft') continue;
+    const patch = {};
+    for (const k of s.fill) {
+      // a boolean the seed turns on counts as empty while it is still the column default (false)
+      const unset = isEmptyValue(row[k]) || (s.item[k] === true && row[k] === false);
+      if (unset && !isEmptyValue(s.item[k])) patch[k] = s.item[k];
+    }
+    if (Object.keys(patch).length) ops.push({ op: 'fillItem', collection: s.collection, id: s.item.id, patch });
   }
   if (!current.userFields.includes(STAFF_FIELD.field))
     ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
@@ -107,6 +121,8 @@ export function describeOp(o) {
       return `+ dashboard ${o.name} (${o.panels.length} panels)`;
     case 'createItem':
       return `+ ${o.collection} ${o.body.id} (draft)`;
+    case 'fillItem':
+      return `~ ${o.collection} ${o.id} fill ${Object.keys(o.patch).join(', ')}`;
     default:
       return `? ${o.op}`;
   }
@@ -145,7 +161,38 @@ export async function readCurrentWithServices(services, getSchema, collections, 
         limit: -1,
       }),
     ),
+    seedRows: await readSeedRows(seeds, existing, fields, (collection, ids, wanted) =>
+      new services.ItemsService(collection, { schema }).readByQuery({
+        fields: wanted,
+        filter: { id: { _in: ids } },
+        limit: -1,
+      }),
+    ),
   };
+}
+
+const isEmptyValue = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+
+/**
+ * The current values of the fields that fill-seeds may fill, keyed by collection and id. Only fields the collection
+ * already has are read (a field the setup is about to add reads as empty).
+ */
+export async function readSeedRows(seeds, existingCollections, fieldsByCollection, read) {
+  const want = {};
+  for (const s of seeds?.items ?? []) {
+    if (!s.fill?.length) continue;
+    const w = (want[s.collection] ??= { ids: [], fields: new Set(['id', 'status']) });
+    w.ids.push(String(s.item.id));
+    for (const k of s.fill) w.fields.add(k);
+  }
+  const out = {};
+  for (const [collection, w] of Object.entries(want)) {
+    if (!existingCollections.includes(collection)) continue;
+    const have = new Set((fieldsByCollection[collection] ?? []).map((f) => f.field));
+    const fields = [...w.fields].filter((k) => have.has(k));
+    out[collection] = Object.fromEntries((await read(collection, w.ids, fields)).map((r) => [String(r.id), r]));
+  }
+  return out;
 }
 
 /** Which seed rows exist already, per collection; a collection that is not there yet has none. */
@@ -177,6 +224,8 @@ export function serviceRunner(services, getSchema) {
         return new services.RelationsService({ schema }).updateOne(o.collection, o.field, o.patch);
       case 'createItem':
         return new services.ItemsService(o.collection, { schema }).createOne(o.body);
+      case 'fillItem':
+        return new services.ItemsService(o.collection, { schema }).updateOne(o.id, o.patch);
       case 'createDashboard': {
         const id = await new services.DashboardsService({ schema }).createOne(o.board);
         const panels = new services.PanelsService({ schema: await getSchema() });

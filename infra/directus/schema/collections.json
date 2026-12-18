@@ -1644,6 +1644,108 @@
         }
       },
       {
+        "field": "unlock_only",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "只能透過成就、任務、活動、兌換碼或信件取得，不在商店販售（不要填價格）"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "acquisition",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "取得方式（物品頁會顯示）",
+          "interface": "select-multiple-checkbox",
+          "options": {
+            "choices": [
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENT"
+              },
+              {
+                "text": "任務",
+                "value": "MISSION"
+              },
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              },
+              {
+                "text": "官方信件",
+                "value": "MAIL"
+              },
+              {
+                "text": "新手禮包",
+                "value": "STARTER_PACK"
+              },
+              {
+                "text": "等級獎勵",
+                "value": "LEVEL"
+              },
+              {
+                "text": "邀請好友",
+                "value": "REFERRAL"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "shop_section",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "商店分區：常駐、每日／每週精選輪替、限時活動、組合包",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "常駐",
+                "value": "PERMANENT"
+              },
+              {
+                "text": "精選輪替",
+                "value": "ROTATION"
+              },
+              {
+                "text": "限時活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "組合包",
+                "value": "BUNDLE"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "rotation_weight",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "精選輪替的權重（1–100，越大越常出現；只對「精選輪替」分區有效）"
+        },
+        "schema": {
+          "default_value": 10
+        }
+      },
+      {
         "field": "asset_version",
         "type": "uuid",
         "meta": {
@@ -1809,7 +1911,8 @@
         "field": "link_url",
         "type": "string",
         "meta": {
-          "required": false
+          "required": false,
+          "note": "外部連結（只能是 https，且限 codegi.org、App Store、Google Play 或其說明頁）；和 App 內頁面只能選一個"
         },
         "schema": {}
       },
@@ -1986,6 +2089,22 @@
               {
                 "text": "成就",
                 "value": "ACHIEVEMENTS"
+              },
+              {
+                "text": "任務",
+                "value": "MISSIONS"
+              },
+              {
+                "text": "造型館",
+                "value": "WARDROBE"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              },
+              {
+                "text": "好友",
+                "value": "FRIENDS"
               }
             ]
           }
@@ -2020,6 +2139,28 @@
         "schema": {}
       },
       {
+        "field": "home_banner",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "大廳橫幅：顯示在首頁上方的輪播"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "popup",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "登入彈窗：每位玩家只跳一次（必須設定結束時間）"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
         "field": "status",
         "type": "string",
         "meta": {
@@ -2041,6 +2182,579 @@
             ]
           },
           "interface": "select-dropdown"
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_achievements",
+    "meta": {
+      "note": "成就（隨版本發布）。條件只能選白名單裡的統計數字；獎勵在玩家按「領取」時由伺服器發出，每位玩家每個成就只發一次。至少要保留原本的 16 個成就 id。核准後在下一次發布版本時送出；沒有核准任何成就時，App 使用內建的成就。",
+      "singleton": false,
+      "icon": "emoji_events",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_achievements"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "成就代碼（小寫英數與底線，例如 right_1000；發布後不要改）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "version",
+        "type": "integer",
+        "meta": {
+          "required": true,
+          "note": "版本（條件改了就 +1）"
+        },
+        "schema": {
+          "default_value": 1
+        }
+      },
+      {
+        "field": "category",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "分類",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "新手",
+                "value": "NEWCOMER"
+              },
+              {
+                "text": "知識",
+                "value": "KNOWLEDGE"
+              },
+              {
+                "text": "經典",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "主題",
+                "value": "TOPIC"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "好友",
+                "value": "SOCIAL"
+              },
+              {
+                "text": "成長",
+                "value": "GROWTH"
+              },
+              {
+                "text": "收藏",
+                "value": "COLLECTION"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "rarity",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "稀有度",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "普通",
+                "value": "common"
+              },
+              {
+                "text": "稀有",
+                "value": "rare"
+              },
+              {
+                "text": "史詩",
+                "value": "epic"
+              },
+              {
+                "text": "傳說",
+                "value": "legendary"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "名稱（玩家看到，最多 20 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "說明（最多 80 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "icon_asset_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "徽章圖示素材代碼（例如 badge-right-1000；QuizMan 原創）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "hidden",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "隱藏成就：解鎖前只顯示「？？？」"
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "metric",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "條件：統計數字（白名單）",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "答對題數",
+                "value": "correct"
+              },
+              {
+                "text": "作答題數",
+                "value": "questions"
+              },
+              {
+                "text": "遊玩場次",
+                "value": "games"
+              },
+              {
+                "text": "勝場",
+                "value": "wins"
+              },
+              {
+                "text": "最高分",
+                "value": "bestScore"
+              },
+              {
+                "text": "經典最高關卡",
+                "value": "bestLevels"
+              },
+              {
+                "text": "三星難度數",
+                "value": "threeStarTiers"
+              },
+              {
+                "text": "九星精通主題數",
+                "value": "nineStarMasteries"
+              },
+              {
+                "text": "逛三園場次",
+                "value": "survivalGames"
+              },
+              {
+                "text": "活躍天數",
+                "value": "activeDays"
+              },
+              {
+                "text": "最長連續登入天數",
+                "value": "loginStreakBest"
+              },
+              {
+                "text": "完成任務數",
+                "value": "missionsCompleted"
+              },
+              {
+                "text": "完成週任務數",
+                "value": "weeklyMissionsCompleted"
+              },
+              {
+                "text": "終結連勝次數",
+                "value": "streakBreaks"
+              },
+              {
+                "text": "擁有外觀數",
+                "value": "ownedCosmetics"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "scope",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "條件範圍：ALL 全部，或 CLASSIC／TOPIC／RANKED／ROOM，可加 :MULTIPLE_CHOICE 或 :TEXT_ENTRY（逛三園、登入、任務、終結連勝、收藏只能用 ALL）"
+        },
+        "schema": {
+          "default_value": "ALL"
+        }
+      },
+      {
+        "field": "target",
+        "type": "integer",
+        "meta": {
+          "required": true,
+          "note": "條件：達到多少"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵柯基幣（0–5000；留空＝沒有）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵靈感（0–50；留空＝沒有）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵汪鑽（0–100；只發給已綁定帳號，訪客綁定後才能領）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_items",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "獎勵外觀物品 id（最多 5 個，例如 title-hundred-right；必須是同一版本有的物品）",
+          "interface": "tags"
+        },
+        "schema": {}
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "排序（小的在前）"
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "draft＝草稿；approved＝核准（下一次發布版本時送出）；retired＝停用",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "核准",
+                "value": "approved"
+              },
+              {
+                "text": "停用",
+                "value": "retired"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
+    "collection": "ka_missions",
+    "meta": {
+      "note": "每日／每週任務池（隨版本發布）。每位玩家每天（台北時間）從每日池抽 3 個、每週從每週池抽 3 個（數量在設定 missions 群組）；權重越高越常出現。進度只由伺服器結算的對局、逛三園結果與確認過的獎勵廣告計算。",
+      "singleton": false,
+      "icon": "task_alt",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_missions"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "任務代碼（小寫英數、底線或連字號，例如 daily-games-3）"
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "period",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "每日或每週",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "每日",
+                "value": "DAILY"
+              },
+              {
+                "text": "每週",
+                "value": "WEEKLY"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "名稱（玩家看到，最多 24 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "description",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "說明（最多 80 字）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "metric",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "要做什麼",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "遊玩場次",
+                "value": "games"
+              },
+              {
+                "text": "答對題數",
+                "value": "correct"
+              },
+              {
+                "text": "打字答對題數",
+                "value": "typedCorrect"
+              },
+              {
+                "text": "主題星數",
+                "value": "topicStars"
+              },
+              {
+                "text": "排位勝場",
+                "value": "rankedWins"
+              },
+              {
+                "text": "好友房場次",
+                "value": "roomGames"
+              },
+              {
+                "text": "逛三園場次",
+                "value": "survivalGames"
+              },
+              {
+                "text": "看獎勵廣告",
+                "value": "rewardedAds"
+              },
+              {
+                "text": "免費復活",
+                "value": "freeRevives"
+              },
+              {
+                "text": "終結連勝",
+                "value": "streakBreaks"
+              }
+            ]
+          }
+        },
+        "schema": {}
+      },
+      {
+        "field": "scope",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "限定模式",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "不限",
+                "value": "ANY"
+              },
+              {
+                "text": "經典",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "主題",
+                "value": "TOPIC"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "好友房",
+                "value": "ROOM"
+              }
+            ]
+          }
+        },
+        "schema": {
+          "default_value": "ANY"
+        }
+      },
+      {
+        "field": "target",
+        "type": "integer",
+        "meta": {
+          "required": true,
+          "note": "目標數量（1–1000）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵柯基幣（0–5000；留空＝沒有）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵靈感（0–50；留空＝沒有）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "獎勵汪鑽（0–100；只發給已綁定帳號，訪客綁定後才能領）"
+        },
+        "schema": {}
+      },
+      {
+        "field": "reward_items",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "獎勵外觀物品 id（最多 5 個，例如 title-hundred-right；必須是同一版本有的物品）",
+          "interface": "tags"
+        },
+        "schema": {}
+      },
+      {
+        "field": "weight",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "抽中權重（1–100，預設 10）"
+        },
+        "schema": {
+          "default_value": 10
+        }
+      },
+      {
+        "field": "guests",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "訪客也會抽到（訪客不會拿到汪鑽）"
+        },
+        "schema": {
+          "default_value": true
+        }
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "draft＝草稿；approved＝核准（下一次發布版本時送出）；retired＝停用",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "核准",
+                "value": "approved"
+              },
+              {
+                "text": "停用",
+                "value": "retired"
+              }
+            ]
+          }
         },
         "schema": {
           "default_value": "draft"
