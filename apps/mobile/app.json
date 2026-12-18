@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "QuizMan 考考你",
-    "slug": "knowledge-arena",
+    "slug": "quizman",
     "scheme": "knowledgearena",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -9,6 +9,7 @@
     "ios": {
       "bundleIdentifier": "com.example.knowledgearena",
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "associatedDomains": ["applinks:invite.example.com"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -50,6 +51,7 @@
       "expo-secure-store",
       "expo-audio",
       "expo-localization",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {
@@ -75,6 +77,9 @@
       "revenuecatAppleKey": "",
       "revenuecatGoogleKey": "",
       "protocol": 1,
+      "eas": {
+        "projectId": "da7e3a08-e716-4b11-8da2-222bad017d1a"
+      },
       "_comment": "Placeholders only. Bundle ids, invite domain and keys are set per environment by the Owner (EAS env). Never put service_role or any server secret here."
     },
     "icon": "./assets/brand/icon.png",

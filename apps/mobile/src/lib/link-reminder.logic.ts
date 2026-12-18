@@ -12,12 +12,37 @@ export const LINK_REMINDER = {
 export const LINK_TO_BUY =
   '儲值和汪鑽商品需要先綁定 Google、Facebook 或 Apple 帳號。綁定後進度會保留在同一個帳號；柯基幣商品訪客也能買。';
 
-/** Once per launch: shown to a guest until dismissed or linked; `dismissed` lives in memory only, so it resets. */
-export function showLinkReminder(me: { isGuest: boolean } | null | undefined, dismissed: boolean): boolean {
-  return !!me?.isGuest && !dismissed;
+/** Published reminder settings (config `auth.linkReminder`); the defaults keep the Owner rule: every launch. */
+export type LinkReminderSettings = { enabled: boolean; minHoursBetween: number };
+export const DEFAULT_LINK_REMINDER: LinkReminderSettings = { enabled: true, minHoursBetween: 0 };
+
+/**
+ * Shown to a guest until dismissed or linked. `dismissed` lives in memory only, so with minHoursBetween 0 it comes
+ * back on every launch. A larger minHoursBetween also waits that long after the last close on this device
+ * (`lastDismissedAt`, epoch ms, kept on the device).
+ */
+export function showLinkReminder(
+  me: { isGuest: boolean } | null | undefined,
+  dismissed: boolean,
+  settings: LinkReminderSettings = DEFAULT_LINK_REMINDER,
+  lastDismissedAt: number | null = null,
+  now: number = Date.now(),
+): boolean {
+  if (!me?.isGuest || dismissed || !settings.enabled) return false;
+  if (settings.minHoursBetween <= 0 || lastDismissedAt === null) return true;
+  return now - lastDismissedAt >= settings.minHoursBetween * 3_600_000;
 }
 
-/** Apple sign-in is offered on iOS only, like on the welcome screen. */
-export function linkProviders(os: string): ('apple' | 'google' | 'facebook')[] {
-  return os === 'ios' ? ['apple', 'google', 'facebook'] : ['google', 'facebook'];
+/** Sign-in buttons the published config shows (config `auth.providers`); display only, never a security boundary. */
+export type ProviderButtons = { apple: boolean; google: boolean; facebook: boolean; guest: boolean };
+export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = { apple: true, google: true, facebook: true, guest: true };
+
+/** Apple sign-in is offered on iOS only, like on the welcome screen; hidden providers are left out. */
+export function linkProviders(
+  os: string,
+  buttons: ProviderButtons = DEFAULT_PROVIDER_BUTTONS,
+): ('apple' | 'google' | 'facebook')[] {
+  const all: ('apple' | 'google' | 'facebook')[] =
+    os === 'ios' ? ['apple', 'google', 'facebook'] : ['google', 'facebook'];
+  return all.filter((p) => buttons[p]);
 }

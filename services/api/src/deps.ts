@@ -4,6 +4,7 @@ import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
 import type { AppStoreServerApi } from './services/apple/server-api';
+import type { AppleSignInClient } from './services/apple/sign-in';
 import type { AppleVerifier } from './services/apple/verifier';
 import type { MediaSigner } from './services/content';
 
@@ -101,5 +102,11 @@ export interface Deps {
    * client turns off reconciliation and the CMS test notification for that environment.
    */
   appleServerApi?: (environment: 'Production' | 'Sandbox') => Promise<AppStoreServerApi | null>;
+  /**
+   * Sign in with Apple token exchange and revocation (ADR 0035), built from APPLE_BUNDLE_ID, APPLE_TEAM_ID and the
+   * APPLE_SIGNIN_* secrets; absent: the authorization-code route answers FEATURE_UNAVAILABLE and deletion skips the
+   * Apple revocation step.
+   */
+  appleSignIn?: AppleSignInClient | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

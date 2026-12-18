@@ -45,6 +45,8 @@ export function planSetup({ collections, dashboards, seeds }, current) {
       const patch = Object.fromEntries(
         META_KEYS.filter((k) => k in f.meta && (meta[k] ?? null) !== f.meta[k]).map((k) => [k, f.meta[k]]),
       );
+      const options = missingChoices(meta.options, f.meta.options);
+      if (options) patch.options = options;
       if (Object.keys(patch).length)
         ops.push({ op: 'patchFieldMeta', collection: c.collection, field: f.field, meta: patch });
     }
@@ -103,6 +105,21 @@ export function planSetup({ collections, dashboards, seeds }, current) {
   if (!current.userFields.includes(STAFF_FIELD.field))
     ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
   return ops;
+}
+
+/**
+ * Dropdown choices the schema lists and the CMS field lacks (a ka_config group added in a later release). Additive:
+ * the CMS keeps every option and choice it already has, in its order, and the missing ones are appended. Returns the
+ * new options object, or null when nothing is missing.
+ */
+export function missingChoices(current, wanted) {
+  const want = wanted?.choices;
+  if (!Array.isArray(want) || !want.length) return null;
+  const have = Array.isArray(current?.choices) ? current.choices : [];
+  const values = new Set(have.map((c) => c?.value));
+  const add = want.filter((c) => !values.has(c?.value));
+  if (!add.length) return null;
+  return { ...(current ?? {}), choices: [...have, ...add] };
 }
 
 export function describeOp(o) {

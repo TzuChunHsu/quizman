@@ -340,6 +340,21 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     consumers: ['services/api/src/services/missions.ts'],
     tests: ['services/api/test/operations-ready.db.test.ts', 'packages/shared/src/missions.test.ts'],
   },
+  {
+    group: 'auth',
+    directusCollection: 'ka_config#auth',
+    label: '登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）',
+    effect: 'DISPLAY',
+    // the bind reminder interval changes an Owner rule (2026-12-11: every launch)
+    approvers: ['Owner'],
+    highRisk: false,
+    consumers: [
+      'apps/mobile/src/lib/remote-config.logic.ts',
+      'apps/mobile/app/welcome.tsx',
+      'apps/mobile/app/_layout.tsx',
+    ],
+    tests: ['packages/shared/src/config/config.test.ts', 'apps/mobile/src/lib/link-reminder.test.ts'],
+  },
 ];
 
 export function groupFor(key: string): RegistryGroup | undefined {

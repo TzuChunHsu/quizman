@@ -121,6 +121,12 @@ code that uses it was merged:
 `flags.missions` and `flags.achievementRewards` stay off until the Owner switches them on in the CMS; until then the API
 keeps the built-in achievements without rewards and answers missions with `FEATURE_UNAVAILABLE`.
 
+### Pending: 0061 (Sign in with Apple tokens)
+
+Not applied. Migration 0061 adds `ops.apple_signin_tokens` (forced RLS, `ka_api` only, no row changes). It waits for
+the Owner's authorization. Code deployed before it answers `FEATURE_UNAVAILABLE` on
+`POST /v1/auth/apple/authorization-code` and skips the revocation step, so merging does not depend on it.
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no

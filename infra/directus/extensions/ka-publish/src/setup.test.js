@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySetup, fieldBody, planSetup, readSeedIds, serviceRunner, STAFF_FIELD } from './setup.js';
+import { applySetup, fieldBody, missingChoices, planSetup, readSeedIds, serviceRunner, STAFF_FIELD } from './setup.js';
 
 const read = (n) => JSON.parse(readFileSync(new URL(`../../../schema/${n}`, import.meta.url), 'utf8'));
 const collections = read('collections.json');
@@ -61,6 +61,27 @@ test('adds a field that came later and aligns editor meta, never dropping anythi
   });
   assert.ok(ops.slice(1).every((o) => o.op === 'patchFieldMeta' && o.collection === first.collection));
   assert.ok(ops.every((o) => !o.op.startsWith('delete')));
+});
+
+test('appends ka_config groups added later to the group dropdown, keeping what the CMS already has', () => {
+  const cur = fullyApplied();
+  const groupField = cur.fields.ka_config.find((f) => f.field === 'group');
+  const wanted = groupField.meta.options.choices;
+  const custom = { text: 'hand-added', value: 'hand-added' };
+  // a CMS set up before the missions and auth groups existed, with one choice someone added by hand
+  groupField.meta = {
+    ...groupField.meta,
+    options: { ...groupField.meta.options, allowOther: false, choices: [...wanted.slice(0, -2), custom] },
+  };
+  const ops = planSetup({ collections, dashboards }, cur);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, 'patchFieldMeta');
+  assert.equal(ops[0].field, 'group');
+  const choices = ops[0].meta.options.choices.map((c) => c.value);
+  assert.deepEqual(choices.slice(-3), ['hand-added', 'missions', 'auth']);
+  assert.equal(ops[0].meta.options.allowOther, false);
+  assert.equal(missingChoices({ choices: wanted }, { choices: wanted }), null);
+  assert.equal(missingChoices(undefined, undefined), null);
 });
 
 test('fixes a relation whose reverse list or delete rule drifted, and keeps existing dashboards by name', () => {

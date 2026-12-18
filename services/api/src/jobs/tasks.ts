@@ -28,6 +28,8 @@ import { referralTick } from '../services/referral';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS, survivalHistoryAvailable } from '../services/survival-history';
 import { supportRequestsPresent, v7LiveOpsAvailable } from '../services/schema-caps';
+import { revokeAppleTokensForDeletedAccounts } from '../services/apple-signin-tokens';
+import type { AppleSignInClient } from '../services/apple/sign-in';
 import {
   activeRetention,
   OPEN_REPORT_STATUSES,
@@ -455,6 +457,8 @@ export async function runScheduled(
     revokeRealtimeAccount?: RealtimeClient['revokeAccount'];
     /** native purchase reconciliation (IAP-06); absent: the steps do not run */
     iap?: IapJobDeps;
+    /** Sign in with Apple revocation for deleted accounts (ADR 0035); absent: the step does not run */
+    appleSignIn?: AppleSignInClient | null;
   } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
@@ -483,6 +487,13 @@ export async function runScheduled(
         ][])
       : []),
     ['deletions', () => processDeletions(sql, now)],
+    // after the deletion step: Apple tokens of deleted accounts are revoked at Apple, best effort (migration 0061)
+    ...(opts.appleSignIn
+      ? ([['appleRevocations', () => revokeAppleTokensForDeletedAccounts(sql, opts.appleSignIn!, now)]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
     ['rankSnapshots', () => rebuildRankSnapshots(sql, now)],
     ['prune', () => pruneEphemeral(sql, now)],
     ['runPurge', () => purgeSoloRuns(sql, now)],

@@ -706,6 +706,12 @@ export const FlagsSchema = z.strictObject({
    * nicknames only, as before.
    */
   opponentCosmetics: z.boolean(),
+  /**
+   * Account Center in Settings for signed-in players (docs/AUTH_VERIFICATION.md; default off): lists the linked sign-in
+   * methods, links another one to the same account and unlinks one while at least two remain. Off: Settings shows
+   * the account type only, as before. Supabase Auth enforces every link and unlink; the flag only shows the screen.
+   */
+  accountCenter: z.boolean(),
 });
 
 export const ResourcesSchema = z.strictObject({
@@ -917,6 +923,23 @@ export const MissionsSchema = z.strictObject({
   seed: int(1, 1_000_000),
 });
 
+/**
+ * Sign-in presentation (docs/AUTH_VERIFICATION.md). Display only and never a security boundary: a hidden button
+ * does not disable a provider. Providers are switched on or off in Supabase Auth by the Owner, and the server
+ * rules for guests (no 汪鑽, no ranked, SSO before buying) are fixed in code and cannot be configured here.
+ */
+export const AuthSchema = z.strictObject({
+  /** sign-in buttons on the welcome screen (Apple shows on iOS only); at least one must stay visible */
+  providers: z
+    .strictObject({ apple: z.boolean(), google: z.boolean(), facebook: z.boolean(), guest: z.boolean() })
+    .refine((p) => p.apple || p.google || p.facebook || p.guest, { message: 'at least one sign-in button' }),
+  /**
+   * The bind reminder for guests (Owner rule 2026-12-11: every launch). minHoursBetween 0 shows it on every launch;
+   * a larger value waits that long after the player last closed it on this device.
+   */
+  linkReminder: z.strictObject({ enabled: z.boolean(), minHoursBetween: int(0, 720) }),
+});
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -948,6 +971,7 @@ export const GameConfigSchema = z.strictObject({
   cosmetics: CosmeticsSchema,
   social: SocialSchema,
   missions: MissionsSchema,
+  auth: AuthSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -1191,6 +1215,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     missions: false,
     achievementRewards: false,
     opponentCosmetics: false,
+    accountCenter: false,
   },
   resources: {
     displayNames: { play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' },
@@ -1304,6 +1329,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     ],
     weeklyDuplicateCoins: 300,
     seed: 1,
+  },
+  auth: {
+    providers: { apple: true, google: true, facebook: true, guest: true },
+    linkReminder: { enabled: true, minHoursBetween: 0 },
   },
 };
 

@@ -5,8 +5,9 @@
  * While flags.referrals is on, an optional 推薦邀請碼 field is shown (ADR 0033). Nothing is bound here: the code is kept
  * in memory and, after sign-in, the friend code screen asks the server who the inviter is and waits for a confirmation.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { SpeechBubble } from '../src/components/campus';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
@@ -15,6 +16,7 @@ import { useDisplay } from '../src/state/display';
 import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
+import { nativeAppleAvailable } from '../src/lib/apple-auth';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const mascot = require('../assets/brand/mascot-256.png');
@@ -74,6 +76,16 @@ export default function Welcome() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const referrals = useDisplay((x) => x.display.referralsEnabled);
+  // config `auth.providers`: which buttons show; display only, Supabase Auth decides which providers work
+  const buttons = useDisplay((x) => x.display.auth.providers);
+  const [nativeApple, setNativeApple] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void nativeAppleAvailable().then((ok) => live && setNativeApple(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
   const run = (k: string, fn: () => Promise<unknown>) => async () => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -133,15 +145,27 @@ export default function Welcome() {
         <>
           {err && <Banner kind="error" text={err} />}
           {referrals ? <ReferralField /> : null}
-          <Button
-            label="馬上開玩"
-            icon="play"
-            onPress={run('guest', signInAsGuest)}
-            disabled={busy !== null}
-            busy={busy === 'guest'}
-          />
+          {buttons.guest && (
+            <Button
+              label="馬上開玩"
+              icon="play"
+              onPress={run('guest', signInAsGuest)}
+              disabled={busy !== null}
+              busy={busy === 'guest'}
+            />
+          )}
+          {Platform.OS === 'ios' && buttons.apple && nativeApple && (
+            // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={radius.md}
+              style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
+              onPress={run('apple', () => signInWithProvider('apple'))}
+            />
+          )}
           <View style={styles.providers}>
-            {Platform.OS === 'ios' && (
+            {Platform.OS === 'ios' && buttons.apple && !nativeApple && (
               <Button
                 kind="secondary"
                 compact
@@ -152,24 +176,28 @@ export default function Welcome() {
                 style={{ flex: 1 }}
               />
             )}
-            <Button
-              kind="secondary"
-              compact
-              label="Google"
-              onPress={run('google', () => signInWithProvider('google'))}
-              disabled={busy !== null}
-              busy={busy === 'google'}
-              style={{ flex: 1 }}
-            />
-            <Button
-              kind="secondary"
-              compact
-              label="Facebook"
-              onPress={run('facebook', () => signInWithProvider('facebook'))}
-              disabled={busy !== null}
-              busy={busy === 'facebook'}
-              style={{ flex: 1 }}
-            />
+            {buttons.google && (
+              <Button
+                kind="secondary"
+                compact
+                label="Google"
+                onPress={run('google', () => signInWithProvider('google'))}
+                disabled={busy !== null}
+                busy={busy === 'google'}
+                style={{ flex: 1 }}
+              />
+            )}
+            {buttons.facebook && (
+              <Button
+                kind="secondary"
+                compact
+                label="Facebook"
+                onPress={run('facebook', () => signInWithProvider('facebook'))}
+                disabled={busy !== null}
+                busy={busy === 'facebook'}
+                style={{ flex: 1 }}
+              />
+            )}
           </View>
           <Text style={styles.fine}>
             用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
@@ -185,6 +213,7 @@ export default function Welcome() {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
+    appleButton: { height: 48, width: '100%' },
     wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
     mascotWrap: {
       width: 152,

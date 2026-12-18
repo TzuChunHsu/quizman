@@ -5,6 +5,12 @@
  * (入場券 / 金幣 / 鑽石) even before the first config fetch.
  */
 import { FALLBACK_DECK, mergeDeck, type FeedbackDeck } from './feedback-copy.logic';
+import {
+  DEFAULT_LINK_REMINDER,
+  DEFAULT_PROVIDER_BUTTONS,
+  type LinkReminderSettings,
+  type ProviderButtons,
+} from './link-reminder.logic';
 
 export type ResourceId = 'play_credit' | 'coins' | 'gems';
 export type AnswerModeId = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
@@ -41,6 +47,10 @@ export interface DisplayConfig {
   /** flags.friends / flags.referrals (ADR 0033): show the friends and 好友集結大作戰 entries; the server checks again */
   friendsEnabled: boolean;
   referralsEnabled: boolean;
+  /** flags.accountCenter: the 帳號與登入 screen for signed-in players; Supabase Auth enforces every link and unlink */
+  accountCenterEnabled: boolean;
+  /** config `auth`: sign-in buttons and the guest bind reminder (display only) */
+  auth: { providers: ProviderButtons; linkReminder: LinkReminderSettings };
 }
 
 export interface RoomOptions {
@@ -85,6 +95,8 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   redeemIosEnabled: false,
   friendsEnabled: false,
   referralsEnabled: false,
+  accountCenterEnabled: false,
+  auth: { providers: DEFAULT_PROVIDER_BUTTONS, linkReminder: DEFAULT_LINK_REMINDER },
 };
 
 /** Icon id → glyph. Unknown ids fall back to the resource's default glyph (never an empty label). */
@@ -172,6 +184,8 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const social = (raw as { flags?: { friends?: unknown; referrals?: unknown } }).flags;
   out.friendsEnabled = social?.friends === true;
   out.referralsEnabled = social?.referrals === true;
+  out.accountCenterEnabled = (raw as { flags?: { accountCenter?: unknown } }).flags?.accountCenter === true;
+  out.auth = mergeAuth((raw as { auth?: unknown }).auth);
   const cost = (raw as { credits?: { entryCost?: Record<string, unknown> } }).credits?.entryCost;
   for (const m of ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED'] as const) {
     const v = cost?.[m];
@@ -316,4 +330,29 @@ export function queueOpenNow(q: QueueSchedule, nowMs: number): boolean {
     const b = m(w.end);
     return a <= b ? min >= a && min < b : min >= a || min < b;
   });
+}
+
+/**
+ * Reads config `auth` field by field; anything missing or malformed keeps the default (every button shown, reminder on
+ * every launch), so an older or broken publish never hides every way in.
+ */
+export function mergeAuth(raw: unknown): DisplayConfig['auth'] {
+  const a = (raw ?? {}) as { providers?: Record<string, unknown>; linkReminder?: Record<string, unknown> };
+  const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+  const providers: ProviderButtons = {
+    apple: bool(a.providers?.apple, true),
+    google: bool(a.providers?.google, true),
+    facebook: bool(a.providers?.facebook, true),
+    guest: bool(a.providers?.guest, true),
+  };
+  if (!providers.apple && !providers.google && !providers.facebook && !providers.guest)
+    Object.assign(providers, DEFAULT_PROVIDER_BUTTONS);
+  const hours = a.linkReminder?.minHoursBetween;
+  return {
+    providers,
+    linkReminder: {
+      enabled: bool(a.linkReminder?.enabled, true),
+      minHoursBetween: typeof hours === 'number' && Number.isInteger(hours) && hours >= 0 && hours <= 720 ? hours : 0,
+    },
+  };
 }

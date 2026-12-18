@@ -17,6 +17,12 @@ settings, room invitations and referral progress, cancels open friend requests a
 The friend code stays so it is never handed to another player, and granted referral reward rows stay as economy
 evidence.
 
+Sign in with Apple (migration 0061, ADR 0035): when the player signed in with Apple natively, the API kept Apple's
+refresh token sealed with a Worker secret. The scheduled `appleRevocations` step, right after the deletion step,
+revokes it at Apple, clears the sealed token and marks the row `REVOKED`. A failure is retried hourly up to five times
+and then left `FAILED` for support; the deletion itself never waits for Apple. Players who signed in through the web
+flow, or before migration 0061 and the secrets exist, have no stored token, so nothing is revoked for them.
+
 ## Remaining acceptance gates
 
 - The Game API tombstone is not Supabase Auth token/session revocation. No provider admin credential or live

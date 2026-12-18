@@ -89,6 +89,31 @@ describe('config contract (T01-12)', () => {
     expect(resolveConfig({ flags: { officialMail: false } }).flags.officialMail).toBe(false);
   });
 
+  it('auth display group: old releases fill the defaults, flags added later stay off, and all buttons hidden is refused', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as unknown as { auth?: unknown; flags: Record<string, unknown> };
+    delete old.auth;
+    for (const f of ['accountCenter', 'missions', 'achievementRewards', 'opponentCosmetics']) delete old.flags[f];
+    delete (old as Record<string, unknown>).missions;
+    const c = validateStoredConfig(old);
+    expect(c.auth).toEqual(DEFAULT_CONFIG.auth);
+    expect(c.flags.accountCenter).toBe(false);
+    expect(c.flags.missions).toBe(false);
+    expect(c.flags.achievementRewards).toBe(false);
+    expect(c.flags.opponentCosmetics).toBe(false);
+    expect(DEFAULT_CONFIG.flags.accountCenter).toBe(false);
+    expect(publicConfig(DEFAULT_CONFIG, 'v').auth).toEqual(DEFAULT_CONFIG.auth);
+    expect(() =>
+      resolveConfig({ auth: { providers: { apple: false, google: false, facebook: false, guest: false } } } as never),
+    ).toThrow();
+    expect(() => resolveConfig({ auth: { linkReminder: { minHoursBetween: 721 } } } as never)).toThrow();
+    expect(resolveConfig({ auth: { providers: { facebook: false } } } as never).auth.providers).toEqual({
+      apple: true,
+      google: true,
+      facebook: false,
+      guest: true,
+    });
+  });
+
   it('2026Q4: a release stored before the rework keeps the old revive, 靈感 and store behaviour', () => {
     const old = structuredClone(DEFAULT_CONFIG) as any;
     delete old.classic.revive.livesByUse;

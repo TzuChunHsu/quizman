@@ -14,3 +14,32 @@ describe('guest link reminder (Owner decision 2026-12-11)', () => {
     expect(linkProviders('android')).toEqual(['google', 'facebook']);
   });
 });
+
+describe('published reminder settings (config auth.linkReminder)', () => {
+  const H = 3_600_000;
+  it('keeps the Owner rule by default: every launch, whatever the last close', () => {
+    expect(showLinkReminder({ isGuest: true }, false, { enabled: true, minHoursBetween: 0 }, 1_000, 2_000)).toBe(true);
+  });
+
+  it('waits the configured gap after the last close on this device', () => {
+    const s = { enabled: true, minHoursBetween: 24 };
+    expect(showLinkReminder({ isGuest: true }, false, s, 0, 23 * H)).toBe(false);
+    expect(showLinkReminder({ isGuest: true }, false, s, 0, 24 * H)).toBe(true);
+    expect(showLinkReminder({ isGuest: true }, false, s, null, 0)).toBe(true);
+    // closing it in this launch still hides it until the next launch
+    expect(showLinkReminder({ isGuest: true }, true, s, null, 0)).toBe(false);
+  });
+
+  it('can be switched off, and never shows to a linked account', () => {
+    expect(showLinkReminder({ isGuest: true }, false, { enabled: false, minHoursBetween: 0 })).toBe(false);
+    expect(showLinkReminder({ isGuest: false }, false, { enabled: true, minHoursBetween: 0 })).toBe(false);
+  });
+
+  it('leaves hidden providers out of the link buttons', () => {
+    expect(linkProviders('ios', { apple: true, google: false, facebook: true, guest: true })).toEqual([
+      'apple',
+      'facebook',
+    ]);
+    expect(linkProviders('android', { apple: true, google: true, facebook: false, guest: true })).toEqual(['google']);
+  });
+});

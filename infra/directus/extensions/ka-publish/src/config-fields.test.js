@@ -46,8 +46,14 @@ test('the shop and top-up switches carry plain help for the operator, and only t
   for (const r of [shop, topUps, provider]) assert.equal(r.high_risk, true);
   // a key without help gets an empty column, never a made-up text
   assert.equal(rows.get(int.key).help_text ?? null, int.help ?? null);
-  // nothing in the editor lets an operator touch Apple verification material
-  for (const k of rows.keys()) assert.doesNotMatch(k, /apple|cert|anchor|privateKey|signature|selftest/i);
+  // nothing in the editor lets an operator touch Apple verification material. The one exact exception is the
+  // display-only switch that shows or hides the Sign in with Apple button (ADR 0035): it must stay a boolean.
+  const appleButton = rows.get('auth.providers.apple');
+  assert.equal(appleButton.kind, 'boolean');
+  for (const k of rows.keys()) {
+    if (k === 'auth.providers.apple') continue;
+    assert.doesNotMatch(k, /apple|cert|anchor|privateKey|signature|selftest/i);
+  }
 });
 
 test('reads fill only the typed input of the row kind, from the override or the default', () => {

@@ -4,6 +4,7 @@ import {
   eventText,
   isFever,
   FALLBACK_DISPLAY,
+  mergeAuth,
   mergeDisplayConfig,
   queueOpenNow,
   resourceErrorText,
@@ -180,5 +181,36 @@ describe('entry cost per mode (credits.entryCost)', () => {
       friendsEnabled: false,
       referralsEnabled: false,
     });
+  });
+});
+
+describe('sign-in presentation (config auth, flags.accountCenter)', () => {
+  it('keeps every button and the every-launch reminder when the config predates it', () => {
+    const d = mergeDisplayConfig({});
+    expect(d.auth).toEqual({
+      providers: { apple: true, google: true, facebook: true, guest: true },
+      linkReminder: { enabled: true, minHoursBetween: 0 },
+    });
+    expect(d.accountCenterEnabled).toBe(false);
+  });
+
+  it('reads the published buttons, reminder and Account Center flag', () => {
+    const d = mergeDisplayConfig({
+      flags: { accountCenter: true },
+      auth: {
+        providers: { apple: true, google: true, facebook: false, guest: true },
+        linkReminder: { enabled: true, minHoursBetween: 24 },
+      },
+    });
+    expect(d.auth.providers.facebook).toBe(false);
+    expect(d.auth.linkReminder.minHoursBetween).toBe(24);
+    expect(d.accountCenterEnabled).toBe(true);
+  });
+
+  it('never hides every way in and ignores malformed reminder values', () => {
+    const a = mergeAuth({ providers: { apple: false, google: false, facebook: false, guest: false } });
+    expect(a.providers).toEqual({ apple: true, google: true, facebook: true, guest: true });
+    expect(mergeAuth({ linkReminder: { minHoursBetween: -3 } }).linkReminder.minHoursBetween).toBe(0);
+    expect(mergeAuth({ linkReminder: { minHoursBetween: 1.5 } }).linkReminder.minHoursBetween).toBe(0);
   });
 });

@@ -247,3 +247,12 @@ export async function operationsReadyAvailable(sql: AnySql): Promise<boolean> {
   operationsReadySeen = !!row?.ok;
   return operationsReadySeen;
 }
+
+/** Migration 0061 applied: Sign in with Apple refresh tokens can be kept for revocation on account deletion. */
+let appleSignInTokensSeen = false;
+export async function appleSignInTokensAvailable(sql: AnySql): Promise<boolean> {
+  if (appleSignInTokensSeen) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('ops.apple_signin_tokens') IS NOT NULL AS ok`;
+  appleSignInTokensSeen = !!row?.ok;
+  return appleSignInTokensSeen;
+}
