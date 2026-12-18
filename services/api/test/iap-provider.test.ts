@@ -1,5 +1,5 @@
 /** ADR 0030: the global shop switch, the top-up switch and the provider. Pure checks, no database. */
-import { DEFAULT_CONFIG, validateStoredConfig, type GameConfig } from '@ka/shared';
+import { DEFAULT_CONFIG, validateConfig, type GameConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
 import {
@@ -125,31 +125,9 @@ describe('store top-up controls (ADR 0030)', () => {
     expect(iapErrors(report)).toEqual([]);
   });
 
-  it('a stored release from before these keys keeps its old behaviour', async () => {
-    const m = release('r-iap-old');
-    expect((m.config as { shop?: { iap?: unknown } }).shop?.iap).toBeUndefined();
-    const report = await validateManifest(m, 'warn');
-    expect(iapErrors(report)).toEqual([]);
-
-    // a whole config stored before shop.iap existed: RevenueCat, top-ups follow flags.purchases as before
-    const old = structuredClone(DEFAULT_CONFIG) as unknown as {
-      shop: Record<string, unknown>;
-      flags: { purchases: boolean };
-    };
-    delete old.shop.iap;
-    for (const purchases of [true, false]) {
-      old.flags.purchases = purchases;
-      const r = validateStoredConfig(old);
-      expect(r.shop.iap).toEqual({ enabled: true, provider: 'revenuecat' });
-      expect(topUpsOpen(r)).toBe(purchases);
-    }
-    // a config stored with the provider only (before shop.iap.enabled) keeps selling
-    const providerOnly = structuredClone(DEFAULT_CONFIG) as unknown as { shop: { iap: Record<string, unknown> } };
-    providerOnly.shop.iap = { provider: 'revenuecat' };
-    expect(validateStoredConfig(providerOnly).shop.iap).toEqual({ enabled: true, provider: 'revenuecat' });
-    // a stored "off" is never turned back on by the fill
+  it('keeps purchases off when the explicit setting is disabled', () => {
     const off = structuredClone(DEFAULT_CONFIG) as GameConfig;
     off.shop.iap = { enabled: false, provider: 'revenuecat' };
-    expect(topUpsOpen(validateStoredConfig(off))).toBe(false);
+    expect(topUpsOpen(validateConfig(off))).toBe(false);
   });
 });

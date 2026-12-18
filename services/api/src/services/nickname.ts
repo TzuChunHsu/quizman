@@ -56,14 +56,9 @@ async function counts(sql: AnySql, userId: string): Promise<Counts> {
   return { free: n('FREE'), paid: n('PAID'), resets: n('ADMIN_RESET') };
 }
 
-/** Free changes left: the allowance plus admin resets, minus free changes used (a pre-V7 change counts as one). */
-export function freeLeft(
-  cfg: GameConfig,
-  p: Pick<ProfileRow, 'nickname_free_change' | 'nickname_changed_at'>,
-  c: Counts,
-): number {
-  const legacyUsed = c.free === 0 && c.paid === 0 && !p.nickname_free_change && p.nickname_changed_at ? 1 : 0;
-  return Math.max(0, cfg.user.freeNicknameChanges + c.resets - c.free - legacyUsed);
+/** Free allowance plus admin resets minus recorded changes. */
+export function freeLeft(cfg: GameConfig, c: Counts): number {
+  return Math.max(0, cfg.user.freeNicknameChanges + c.resets - c.free);
 }
 
 export interface RenameQuoteDto {
@@ -111,7 +106,7 @@ export async function renameQuote(sql: AnySql, cfg: GameConfig, p: ProfileRow, n
       guestMustLink: false,
     };
   }
-  const left = freeLeft(cfg, p, await counts(sql, p.user_id));
+  const left = freeLeft(cfg, await counts(sql, p.user_id));
   const terms = renameTerms(cfg, now);
   const free = left > 0 || terms.price === 0;
   const w = await balances(sql, p.user_id);
@@ -165,7 +160,7 @@ export async function renameNickname(
   if (!p) throw new ApiError('NOT_FOUND', 'profile not found');
   if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   if (name === p.nickname) throw new ApiError('VALIDATION_FAILED', 'the new nickname is the same as the current one');
-  const left = freeLeft(cfg, p, await counts(tx, userId));
+  const left = freeLeft(cfg, await counts(tx, userId));
   const terms = renameTerms(cfg, now);
   const changeId = newId();
   const key = opts.idempotencyKey ?? null;

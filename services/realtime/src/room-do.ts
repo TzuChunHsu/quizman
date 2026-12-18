@@ -32,7 +32,6 @@ import {
   buildCategoryIndex,
   buildCustomCategoryIndex,
   cryptoRng,
-  publicCsView,
   type CategoryBank,
   type CategoryIndex,
 } from '@ka/game-engine';
@@ -70,13 +69,11 @@ type EntryEffect = Extract<core.Effect, { kind: 'ENTRY_RESERVE' | 'ENTRY_RELEASE
 interface Attachment {
   userId: string;
   connectionId?: string;
-  supportsCsDelta?: boolean;
 }
 
 interface Frame {
   to: string;
   text: string;
-  legacyText?: () => string;
 }
 
 const RETRY_MS = 5_000;
@@ -269,7 +266,6 @@ export class RoomDO implements DurableObject {
           server.serializeAttachment({
             userId,
             connectionId: jti,
-            supportsCsDelta: req.headers.get('X-KA-Cs-Delta') === '1',
           } satisfies Attachment);
         },
       );
@@ -494,19 +490,9 @@ export class RoomDO implements DurableObject {
     if (fromAlarm) next.retryAt = undefined;
     const frames = r.out.map((o): Frame => {
       const envelope = this.envelope(o.type, o.payload, o.requestId, next.state);
-      const cs = next.state.cs;
       return {
         to: o.to,
         text: JSON.stringify(envelope),
-        legacyText:
-          o.type === 'CS_DELTA' && cs
-            ? () =>
-                JSON.stringify({
-                  ...envelope,
-                  type: 'CS_UPDATE',
-                  payload: { survival: publicCsView(cs), events: (o.payload as { events: unknown }).events },
-                })
-            : undefined,
       };
     });
     await this.save(cfg, next);
@@ -540,7 +526,6 @@ export class RoomDO implements DurableObject {
   private send(frames: Frame[]) {
     for (const f of frames) {
       const targets = f.to === 'all' ? this.ctx.getWebSockets() : this.ctx.getWebSockets(f.to);
-      let legacyText: string | undefined;
       for (const ws of targets) {
         try {
           const attachment = ws.deserializeAttachment() as Attachment | null;
@@ -552,7 +537,7 @@ export class RoomDO implements DurableObject {
           }
           const p = data.state.players[attachment.userId];
           if (!p || p.connectionId !== attachment.connectionId) continue;
-          ws.send(!attachment.supportsCsDelta && f.legacyText ? (legacyText ??= f.legacyText()) : f.text);
+          ws.send(f.text);
         } catch {
           /* socket closing; client will RESUME */
         }

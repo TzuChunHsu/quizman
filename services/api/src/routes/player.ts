@@ -531,8 +531,6 @@ export function playerRoutes() {
         z.object({
           board: z.literal('classic'),
           answerMode: AnswerModeQ,
-          // accepted for old clients; the board is PURE only (2026Q4)
-          kind: z.enum(['ANY', 'PURE']).optional(),
         }),
         // removed board (2026Q4): any topic query answers BOARD_REMOVED
         z.object({ board: z.literal('topic') }).passthrough(),

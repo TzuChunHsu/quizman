@@ -26,10 +26,3 @@ export interface JudgedAnswer {
   /** question time limit in ms */
   limitMs: number;
 }
-
-/** Legacy 1–5 difficulty migration (plan §02.2). */
-export function migrateLegacyDifficulty(level: 1 | 2 | 3 | 4 | 5): Difficulty {
-  if (level <= 2) return 'EASY';
-  if (level === 3) return 'NORMAL';
-  return 'HARD';
-}

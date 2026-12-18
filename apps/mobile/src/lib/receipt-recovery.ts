@@ -27,7 +27,6 @@ interface ReceiptStorage {
 
 // v1 held one receipt per account, so a second unfinished purchase overwrote the first. v2 keeps a list keyed by store
 // transaction id; the v1 slot is read once, merged into v2 and removed (docs/IAP_02_PLAN.md §3.6).
-const legacyKey = (userId: string) => `quizman.pending-receipt.v1.${userId}`;
 const storageKey = (userId: string) => `quizman.pending-receipts.v2.${userId}`;
 /**
  * More unfinished receipts than any real player has. Dropping the oldest beyond it only loses the in-app confirmation:
@@ -68,16 +67,9 @@ async function writeList(storage: ReceiptStorage, userId: string, list: PendingR
 const same = (a: PendingReceipt, b: PendingReceipt) =>
   a.transactionId === b.transactionId && a.productId === b.productId;
 
-/** Every unfinished receipt of this account, oldest first. Moves a v1 receipt into the list on first read. */
+/** Every unfinished receipt of this account, oldest first. */
 export async function restorePendingReceipts(storage: ReceiptStorage, userId: string): Promise<PendingReceipt[]> {
-  const list = await readList(storage, userId);
-  const legacy = await storage.getItem(legacyKey(userId));
-  if (legacy === null) return list;
-  const old = parseReceipt(JSON.parse(legacy), userId);
-  const merged = list.some((r) => same(r, old)) ? list : [old, ...list];
-  await writeList(storage, userId, merged);
-  await storage.removeItem(legacyKey(userId));
-  return merged;
+  return readList(storage, userId);
 }
 
 /** The oldest unfinished receipt of this account, or null. */

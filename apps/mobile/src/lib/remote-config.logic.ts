@@ -129,15 +129,8 @@ const GLYPHS: Record<string, string> = {
   spark: '✦',
   'corgi-coin': '🪙',
   'woof-gem': '💎',
-  // ids from releases published before the 2026Q4 rebrand show the new marks too
-  'hand-high-five': '✦',
-  'sticker-star': '🪙',
-  'exam-100': '💎',
 };
 const DEFAULT_GLYPH: Record<ResourceId, string> = { play_credit: '✦', coins: '🪙', gems: '💎' };
-
-/** Old default names (before the 2026Q4 rebrand) are never shown next to the new ones. */
-const LEGACY_NAMES: Record<string, string> = { 愛的小手: '靈感', 好寶寶貼紙: '柯基幣', 滿分考卷: '汪鑽' };
 
 /** Merge a server payload over the fallback, keeping only well-formed values. */
 export function mergeDisplayConfig(raw: unknown): DisplayConfig {
@@ -147,7 +140,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 20 ? v : null);
   for (const id of ['play_credit', 'coins', 'gems'] as const) {
     const n = str((r.resources?.displayNames as Record<string, unknown> | undefined)?.[id]);
-    if (n) out.resources.displayNames[id] = LEGACY_NAMES[n] ?? n;
+    if (n) out.resources.displayNames[id] = n;
     const i = str((r.resources?.iconIds as Record<string, unknown> | undefined)?.[id]);
     if (i) out.resources.iconIds[id] = i;
   }

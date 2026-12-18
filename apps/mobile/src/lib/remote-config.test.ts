@@ -44,16 +44,6 @@ describe('display config (resources.displayNames / ui / presentation)', () => {
     expect(resourceErrorText(d, 'INSUFFICIENT_PLAY_CREDIT')).toContain('小手手');
     expect(resourceErrorText(d, 'SOMETHING_ELSE')).toBeNull();
   });
-  it('maps the old default names from an older release to the new ones (never mixed)', () => {
-    const d = mergeDisplayConfig({
-      resources: {
-        displayNames: { play_credit: '愛的小手', coins: '好寶寶貼紙', gems: '滿分考卷' },
-        iconIds: { play_credit: 'hand-high-five', coins: 'sticker-star', gems: 'exam-100' },
-      },
-    });
-    expect(d.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
-    expect(resourceLabel(d, 'gems')).toBe('💎 汪鑽');
-  });
   it('checkpoint banner shows the deterministic breakdown and the capped amount', () => {
     const e = {
       type: 'CHECKPOINT',

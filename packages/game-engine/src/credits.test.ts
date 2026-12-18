@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   DEFAULT_CREDIT_POLICY as V2,
-  LEGACY_CREDIT_POLICY_V1 as P,
   InsufficientCreditError,
   accrue,
   migratePolicy,
@@ -13,6 +12,14 @@ import {
   type CreditState,
 } from './credits';
 
+const P: typeof V2 = {
+  version: 'credit-v1',
+  freeCap: 5,
+  initial: 5,
+  regenAmount: 1,
+  regenIntervalMs: 3_600_000,
+  reserveCap: 20,
+};
 const H = 3_600_000;
 const T0 = Date.UTC(2027, 0, 1);
 const full: CreditState = { freeBalance: 5, reserveBalance: 0, regenAnchorAt: T0 };

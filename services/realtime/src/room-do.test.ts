@@ -482,10 +482,7 @@ describe('Category Survival room', () => {
     banned: [],
   };
 
-  function harness(
-    mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT',
-    deltaClients: string[] = [],
-  ) {
+  function harness(mode: 'SYSTEM_STRICT' | 'SYSTEM_CONSENSUS' | 'CUSTOM_CATEGORY' = 'SYSTEM_STRICT') {
     const lobby = createRoomState({
       roomId: ROOM,
       code: 'ABCDEF',
@@ -529,7 +526,7 @@ describe('Category Survival room', () => {
     let pinReply = () => Response.json({ data: { categoryId: 'fruits', version: 4, bank } });
     const sock = (userId: string, connectionId: string) =>
       ({
-        deserializeAttachment: () => ({ userId, connectionId, supportsCsDelta: deltaClients.includes(userId) }),
+        deserializeAttachment: () => ({ userId, connectionId }),
         send: (raw: string) => void sent.push({ to: userId, text: raw }),
         close: () => undefined,
       }) as unknown as WebSocket;
@@ -685,7 +682,7 @@ describe('Category Survival room', () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });
     const full = vi.spyOn(engine, 'publicCsView');
     try {
-      const h = harness('SYSTEM_CONSENSUS', [A, B]);
+      const h = harness('SYSTEM_CONSENSUS');
       await h.object().webSocketMessage(h.host, msg('START', {}));
       h.sent.length = 0;
       full.mockClear();
@@ -699,16 +696,16 @@ describe('Category Survival room', () => {
     }
   });
 
-  it('sends the same sequence number to modern and legacy clients for one turn', async () => {
+  it('sends the same delta and sequence to both players', async () => {
     vi.useFakeTimers({ now: T0, toFake: ['Date'] });
     try {
-      const h = harness('SYSTEM_CONSENSUS', [A]);
+      const h = harness('SYSTEM_CONSENSUS');
       await h.object().webSocketMessage(h.host, msg('START', {}));
       h.sent.length = 0;
       vi.setSystemTime(h.state().cs!.revealUntil);
       await h.object().alarm();
       const frames = h.sent.map(({ text }) => JSON.parse(text));
-      expect(frames.map((frame) => frame.type)).toEqual(['CS_DELTA', 'CS_UPDATE']);
+      expect(frames.map((frame) => frame.type)).toEqual(['CS_DELTA', 'CS_DELTA']);
       expect(frames.map((frame) => frame.seq)).toEqual([h.state().seq, h.state().seq]);
     } finally {
       vi.useRealTimers();
