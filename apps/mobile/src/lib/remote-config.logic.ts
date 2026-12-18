@@ -33,9 +33,11 @@ export interface DisplayConfig {
   copy: FeedbackDeck;
   /** 俱樂部月卡 perks for the store page (shop.clubPass); null when the pass is switched off */
   clubPass: { dailyGems: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
-  /** flags.customRedeem: shows the 兌換碼 entry (Android only); the server checks the flag, keys and platform again */
+  /** flags.customRedeem: shows the 兌換碼 entry; the server checks the flag, keys and platform again */
   roomsEnabled: boolean;
   redeemEnabled: boolean;
+  /** flags.customRedeemIos: the entry also shows on iOS */
+  redeemIosEnabled: boolean;
   /** flags.friends / flags.referrals (ADR 0033): show the friends and 好友集結大作戰 entries; the server checks again */
   friendsEnabled: boolean;
   referralsEnabled: boolean;
@@ -80,6 +82,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
   roomsEnabled: true,
   redeemEnabled: false,
+  redeemIosEnabled: false,
   friendsEnabled: false,
   referralsEnabled: false,
 };
@@ -165,6 +168,7 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   const controls = raw as { flags?: { rooms?: unknown }; modeEnabled?: { ROOM?: unknown } };
   out.roomsEnabled = controls.flags?.rooms !== false && controls.modeEnabled?.ROOM !== false;
   out.redeemEnabled = (raw as { flags?: { customRedeem?: unknown } }).flags?.customRedeem === true;
+  out.redeemIosEnabled = (raw as { flags?: { customRedeemIos?: unknown } }).flags?.customRedeemIos === true;
   const social = (raw as { flags?: { friends?: unknown; referrals?: unknown } }).flags;
   out.friendsEnabled = social?.friends === true;
   out.referralsEnabled = social?.referrals === true;

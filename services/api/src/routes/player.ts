@@ -343,7 +343,7 @@ export function playerRoutes() {
     assertFlag(config, 'customRedeem');
     if (!d.redemptionKeys) throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not configured');
     const platform = (c.req.header('X-Client-Platform') ?? '').toLowerCase();
-    if (!redemption.REDEEM_PLATFORMS.includes(platform))
+    if (!redemption.redeemPlatforms(config.flags).includes(platform))
       throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not available on this platform');
     if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in to redeem codes');
     return { config, keys: d.redemptionKeys };

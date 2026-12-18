@@ -168,6 +168,9 @@ describe('entry cost per mode (credits.entryCost)', () => {
     expect(mergeDisplayConfig(undefined).redeemEnabled).toBe(false);
     expect(mergeDisplayConfig({ flags: { customRedeem: true } }).redeemEnabled).toBe(true);
     expect(mergeDisplayConfig({ flags: { customRedeem: 'true' } }).redeemEnabled).toBe(false);
+    expect(mergeDisplayConfig(undefined).redeemIosEnabled).toBe(false);
+    expect(mergeDisplayConfig({ flags: { customRedeem: true, customRedeemIos: true } }).redeemIosEnabled).toBe(true);
+    expect(mergeDisplayConfig({ flags: { customRedeem: true, customRedeemIos: 'true' } }).redeemIosEnabled).toBe(false);
     expect(mergeDisplayConfig(undefined).friendsEnabled).toBe(false);
     expect(mergeDisplayConfig({ flags: { friends: true, referrals: true } })).toMatchObject({
       friendsEnabled: true,

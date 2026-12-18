@@ -2869,6 +2869,14 @@
       "default": false
     },
     {
+      "key": "flags.customRedeemIos",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
       "key": "flags.csChallenge",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",

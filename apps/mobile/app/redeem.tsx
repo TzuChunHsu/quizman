@@ -1,6 +1,6 @@
 /**
- * 兌換碼 (ADR 0027, docs/REDEMPTION.md). Android builds only, signed-in players only, and only while the published
- * release turns flags.customRedeem on; the server checks all of that again. The player types a code, reads it back in
+ * 兌換碼 (ADR 0027, docs/REDEMPTION.md). Android builds, and iOS builds while flags.customRedeemIos is on; signed-in
+ * players only, and only while the published release turns flags.customRedeem on; the server checks all of that again. The player types a code, reads it back in
  * a confirm dialog, and the server decides the reward. One Idempotency-Key per code is kept across network retries, so
  * a lost response can never pay twice; switching account cancels in-flight requests (api.ts) and clears the keys.
  */
@@ -45,6 +45,7 @@ export default function RedeemScreen() {
   const names = display.resources.displayNames;
   const open = redeemEntryVisible({
     enabled: display.redeemEnabled,
+    iosEnabled: display.redeemIosEnabled,
     platform: Platform.OS,
     isGuest: me?.isGuest ?? true,
   });

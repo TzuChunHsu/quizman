@@ -68,7 +68,7 @@ inventory row in one transaction; equip validates ownership. Guests cannot buy.
 
 ## Redemption codes
 
-Custom codes are implemented and **off** (`flags.customRedeem=false`); they grant free 柯基幣 and 靈感 only, never 汪鑽, through one transaction with `source_type=REDEEM`. Activation gate and details: [REDEMPTION.md](REDEMPTION.md).
+Custom codes are implemented and **off** (`flags.customRedeem=false`); they grant free 柯基幣, 靈感 and (V8, within a gem budget) 汪鑽, never paid items, through one transaction with `source_type=REDEEM`; Android and, while `flags.customRedeemIos` is on, iOS. Activation gate and details: [REDEMPTION.md](REDEMPTION.md).
 
 ## Simulation
 

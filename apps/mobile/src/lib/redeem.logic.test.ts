@@ -20,10 +20,14 @@ describe('redemption codes', () => {
   });
 
   it('shows the entry on Android only, never to guests or while codes are closed', () => {
-    expect(redeemEntryVisible({ enabled: true, platform: 'android', isGuest: false })).toBe(true);
-    expect(redeemEntryVisible({ enabled: true, platform: 'ios', isGuest: false })).toBe(false);
-    expect(redeemEntryVisible({ enabled: true, platform: 'android', isGuest: true })).toBe(false);
-    expect(redeemEntryVisible({ enabled: false, platform: 'android', isGuest: false })).toBe(false);
+    const on = { enabled: true, iosEnabled: true, isGuest: false };
+    expect(redeemEntryVisible({ ...on, platform: 'android' })).toBe(true);
+    expect(redeemEntryVisible({ ...on, platform: 'ios' })).toBe(true);
+    expect(redeemEntryVisible({ ...on, iosEnabled: false, platform: 'ios' })).toBe(false);
+    expect(redeemEntryVisible({ ...on, iosEnabled: false, platform: 'android' })).toBe(true);
+    expect(redeemEntryVisible({ ...on, platform: 'web' })).toBe(false);
+    expect(redeemEntryVisible({ ...on, platform: 'android', isGuest: true })).toBe(false);
+    expect(redeemEntryVisible({ ...on, enabled: false, platform: 'android' })).toBe(false);
   });
 
   it('explains every refusal in plain words', () => {

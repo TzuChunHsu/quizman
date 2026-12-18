@@ -606,10 +606,15 @@ export const FlagsSchema = z.strictObject({
   retentionV5: z.boolean(),
   /**
    * Self-issued redemption codes (ADR 0027, docs/REDEMPTION.md; default off). Turning it on in a production release
-   * needs separate Owner authorization; the API also needs REDEMPTION_HMAC_KEYS and serves Android clients only
-   * until the App Store policy question is resolved.
+   * needs separate Owner authorization; the API also needs REDEMPTION_HMAC_KEYS. Android clients are always served;
+   * iOS clients only while customRedeemIos is on.
    */
   customRedeem: z.boolean(),
+  /**
+   * iOS clients may redeem codes too (Owner decision 2026-12-18, ADR 0027 record; default on). Has no effect while
+   * customRedeem is off. Turn it off to withdraw the iOS entry and route at once, for example if App Review objects.
+   */
+  customRedeemIos: z.boolean(),
   /** V7 Category Survival Challenge mode (provisional answers with a challenge window). */
   csChallenge: z.boolean(),
   /** V7 direct paid nickname change; off = the original one free change plus a free cooldown change. */
@@ -1077,6 +1082,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     dynamicLoadingThemes: false,
     retentionV5: false,
     customRedeem: false,
+    customRedeemIos: true,
     csChallenge: false,
     paidRename: false,
     supplyPopup: true,
