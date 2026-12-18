@@ -161,19 +161,10 @@ it('persists read state per account and release without duplicate or deleted-acc
   });
   expect((await lateWrite)?.status).toBe(401);
   expect(await h.admin`SELECT user_id FROM game.announcement_reads WHERE announcement_id = ${notice}`).toEqual([]);
-  const jwtC = await token(h, uid());
-
   await expect(
     h.admin.begin(async (tx) => {
       await tx`SET LOCAL ROLE authenticated`;
       return tx`SELECT * FROM game.announcement_reads`;
     }),
   ).rejects.toMatchObject({ code: '42501' });
-  await h.admin`ALTER TABLE game.announcement_reads RENAME TO announcement_reads_test_absent`;
-  try {
-    expect((await readPage(await request(jwtC))).items[0]).toMatchObject({ read: null });
-    expect((await request(jwtC, path, 'PUT')).status).toBe(503);
-  } finally {
-    await h.admin`ALTER TABLE game.announcement_reads_test_absent RENAME TO announcement_reads`;
-  }
 });

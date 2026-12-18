@@ -1078,13 +1078,13 @@ async function insertManifest(
     }
 
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items
-               ${tx`, asset_version_id`}
-               ${tx`, unlock_only, acquisition, shop_section, rotation_weight`})
+               , asset_version_id
+               , unlock_only, acquisition, shop_section, rotation_weight)
              VALUES (${m.releaseId}, ${s.itemId}, ${s.type}, ${s.name}, ${s.description}, ${s.rarity}, ${s.currency ?? null}, ${s.price ?? null}, ${s.priceVersion}, ${s.assetId}, ${s.sort},
                      ${s.availableFrom ?? null}, ${s.availableTo ?? null}, ${s.isDefault}, ${s.bundleItems}
-                     ${tx`, ${s.assetVersionId ?? null}`}
-                     ${tx`, ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
-                              ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null}`})`;
+                     , ${s.assetVersionId ?? null}
+                     , ${'unlockOnly' in s ? (s.unlockOnly ?? false) : false}, ${('acquisition' in s ? s.acquisition : undefined) ?? []}::text[],
+                              ${('shopSection' in s ? s.shopSection : null) ?? null}, ${('rotationWeight' in s ? s.rotationWeight : null) ?? null})`;
   }
   for (const k of m.storeSkus) {
     await tx`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible) VALUES (${m.releaseId}, ${k.platform}, ${k.productId}, ${k.gems}, ${k.visible})`;
@@ -1100,11 +1100,11 @@ async function insertManifest(
   for (const a of m.announcements) {
     await tx`INSERT INTO content.release_announcements (release_id, announcement_id, title, body, starts_at, ends_at, link_url,
                  category, priority, pinned, urgent, audience, platforms, min_app_version, max_app_version, action_screen, media_version_id
-                 ${tx`, home_banner, popup`})
+                 , home_banner, popup)
                VALUES (${m.releaseId}, ${a.announcementId}, ${a.title}, ${a.body}, ${a.startsAt ?? null}, ${a.endsAt ?? null}, ${a.linkUrl ?? null},
                  ${a.category ?? 'NOTICE'}, ${a.priority ?? 0}, ${a.pinned ?? false}, ${a.urgent ?? false}, ${a.audience ?? 'ALL'},
                  ${a.platforms ?? null}::text[], ${a.minAppVersion ?? null}, ${a.maxAppVersion ?? null}, ${a.actionScreen ?? null}, ${a.mediaVersionId ?? null}
-                 ${tx`, ${a.homeBanner ?? false}, ${a.popup ?? false}`})`;
+                 , ${a.homeBanner ?? false}, ${a.popup ?? false})`;
   }
 
   for (const [kind, payload] of [

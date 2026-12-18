@@ -270,9 +270,9 @@ export async function pruneEphemeral(sql: Sql, now: number) {
       WHERE a.private_text IS NOT NULL AND a.received_at < ${new Date(now - TYPED_ANSWER_RETENTION_DAYS * DAY)}
         AND NOT EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = a.run_id
                           AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
-        ${sql`AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
                     AND ((h.subject_type = 'SOLO_RUN' AND h.subject_id = a.run_id)
-                      OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))`}
+                      OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))
         ${
           caps?.support
             ? sql`AND NOT EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[a.run_id::text]

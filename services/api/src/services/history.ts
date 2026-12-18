@@ -106,9 +106,9 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
         ${soloMode ? sql`AND mode = ${soloMode}` : sql``}
         ${q.answerMode ? sql`AND answer_mode = ${q.answerMode}` : sql``}
         ${c ? sql`AND (started_at, run_id) < (${c.at}, ${c.id})` : sql``}
-        ${sql`AND started_at >= ${since} AND run_id IN (
+        AND started_at >= ${since} AND run_id IN (
                 SELECT k.run_id FROM game.solo_runs k WHERE k.user_id = ${userId}
-                ORDER BY k.started_at DESC, k.run_id DESC LIMIT ${policy.keep})`}
+                ORDER BY k.started_at DESC, k.run_id DESC LIMIT ${policy.keep})
       ORDER BY started_at DESC, run_id DESC LIMIT ${take}`;
     const page = rows.slice(0, q.limit);
     runs = page.map((r) => ({ ...r, score: r.score === null ? null : Number(r.score) }));
@@ -141,18 +141,18 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
     >`
       SELECT m.match_id, m.kind, m.answer_mode, m.season_id, m.status, m.ended_at, mp.total, mp.correct, mp.rank,
              mp.outcome, mp.abandoned, mp.coins_awarded,
-             ${sql`mp.rating_delta, mp.rating_after,`}
+             mp.rating_delta, mp.rating_after,
              (SELECT count(*)::int FROM game.match_players o WHERE o.match_id = m.match_id) AS players
       FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
-      ${sql``}
+      
       WHERE mp.user_id = ${userId}
         ${matchKind ? sql`AND m.kind = ${matchKind}` : sql``}
         ${q.answerMode ? sql`AND m.answer_mode = ${q.answerMode}` : sql``}
         ${q.seasonId ? sql`AND m.season_id = ${q.seasonId}` : sql``}
         ${c ? sql`AND (m.ended_at, m.match_id) < (${c.at}, ${c.id})` : sql``}
-        ${sql`AND m.ended_at >= ${matchSince(sql, policy, now)} AND m.match_id IN (
+        AND m.ended_at >= ${matchSince(sql, policy, now)} AND m.match_id IN (
                 SELECT k.match_id FROM game.match_players kp JOIN game.matches k ON k.match_id = kp.match_id
-                WHERE kp.user_id = ${userId} ORDER BY k.ended_at DESC, k.match_id DESC LIMIT ${policy.keep})`}
+                WHERE kp.user_id = ${userId} ORDER BY k.ended_at DESC, k.match_id DESC LIMIT ${policy.keep})
       ORDER BY m.ended_at DESC, m.match_id DESC LIMIT ${take}`;
     const page = rows.slice(0, q.limit);
     matches = page.map((r) => ({ ...r, coins_awarded: Number(r.coins_awarded) }));

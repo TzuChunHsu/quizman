@@ -69,7 +69,7 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
       run_id, user_id, topic_id, answer_mode, difficulty, release_id, day, started_at, finished_at, outcome,
       finish_reason, question_count, answered, correct, timeouts, passes, stars, passed, three_star, duration_ms,
       answer_ms_sum, answer_ms_n, credits_spent, reward_coins, guest, attempt_no, topic_attempt_no, synthetic,
-      ${tx`prompt_types,`} built_at)
+      prompt_types, built_at)
     SELECT r.run_id, r.user_id, r.topic_id, r.answer_mode, r.difficulty, r.release_id,
       (r.started_at AT TIME ZONE ${TZ})::date, r.started_at, r.finished_at,
       CASE WHEN r.state = 'CANCELLED' THEN 'CANCELLED' WHEN r.finish_reason = 'COMPLETED' THEN 'COMPLETED' ELSE 'ABANDONED' END,
@@ -92,12 +92,12 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
         JOIN content.answer_variants v ON v.variant_id = q.variant_id
         JOIN content.question_versions qv ON qv.question_version_id = v.question_version_id
         WHERE q.run_id = r.run_id AND (qv.license ~* ${PLACEHOLDER} OR qv.reviewer ~* ${PLACEHOLDER})),
-      ${tx`ARRAY(SELECT pv.prompt_type FROM game.solo_question_plan q
+      ARRAY(SELECT pv.prompt_type FROM game.solo_question_plan q
                      JOIN content.answer_variants v ON v.variant_id = q.variant_id
                      JOIN content.prompt_versions pv ON pv.prompt_version_id = v.prompt_version_id
                      WHERE q.run_id = r.run_id AND q.opened_at IS NOT NULL
                    UNION SELECT t.prompt_type FROM analytics.topic_answers t WHERE t.run_id = r.run_id
-                   ORDER BY 1),`}
+                   ORDER BY 1),
       now()
     FROM game.solo_runs r
     JOIN game.profiles p ON p.user_id = r.user_id
@@ -115,7 +115,7 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
             WHERE t.run_id = r.run_id AND t.answer_kind IS NOT NULL AND NOT ${hasGameDetail(tx, tx`r.run_id`)}) x) a ON true
     LEFT JOIN LATERAL (SELECT sum(amount)::bigint AS coins FROM game.topic_rewards t WHERE t.run_id = r.run_id) rw ON true
     WHERE r.run_id = ANY(${runIds}::uuid[]) AND r.mode = 'TOPIC' AND r.state IN ('FINISHED', 'CANCELLED')
-      ${tx`AND r.started_at >= ${since}`}
+      AND r.started_at >= ${since}
     ON CONFLICT (run_id) DO UPDATE SET
       outcome = EXCLUDED.outcome, finish_reason = EXCLUDED.finish_reason, finished_at = EXCLUDED.finished_at,
       question_count = EXCLUDED.question_count, ${keep('answered')}, correct = EXCLUDED.correct,
@@ -126,7 +126,7 @@ export async function buildFacts(tx: AnySql, runIds: string[]): Promise<void> {
       -- a run's plan is deleted 7 days after settlement (DBL-02), after which the placeholder check above finds no
       -- rows; the run's content versions are immutable, so a flag found once stays true on a later rebuild
       synthetic = f.synthetic OR EXCLUDED.synthetic,
-      ${tx`prompt_types = CASE WHEN cardinality(EXCLUDED.prompt_types) > 0 THEN EXCLUDED.prompt_types ELSE f.prompt_types END,`}
+      prompt_types = CASE WHEN cardinality(EXCLUDED.prompt_types) > 0 THEN EXCLUDED.prompt_types ELSE f.prompt_types END,
       built_at = now()`;
   await tx`
     INSERT INTO analytics.topic_answers (
@@ -390,12 +390,12 @@ export async function checkQuestionDaily(sql: Sql, fromDay: string, toDay: strin
         SELECT f.day, f.answered, f.correct FROM analytics.topic_runs f
         WHERE f.day BETWEEN ${fromDay}::date AND ${toDay}::date AND f.day >= ${frozenUntil}::date
           AND f.outcome <> 'CANCELLED' AND ${included(sql, 'f')}
-        ${sql`UNION ALL
+        UNION ALL
         -- a frozen day's runs are only in the per-player rows (answers of runs that were not cancelled)
         SELECT d.day, d.answered, d.correct FROM analytics.topic_player_daily d
         WHERE d.day BETWEEN ${fromDay}::date AND ${toDay}::date AND d.day < ${frozenUntil}::date
           AND NOT EXISTS (SELECT 1 FROM analytics.exclusions e WHERE e.revoked_at IS NULL AND e.kind = 'USER'
-                            AND e.target = d.user_id)`}) x
+                            AND e.target = d.user_id)) x
       GROUP BY 1),
     agg AS (
       SELECT day, sum(answered)::int AS answered, sum(correct)::int AS correct FROM (
@@ -802,7 +802,7 @@ async function questionReports(sql: AnySql, topicIds: string[], f: AnalyticsFilt
   const rows = await sql<{ topic_id: string | null; n: number }[]>`
     SELECT q.topic_id, count(DISTINCT rp.report_id)::int AS n
     FROM (SELECT DISTINCT topic_id, question_id, question_version_id
-          FROM ${sql`analytics.question_daily`}
+          FROM analytics.question_daily
           WHERE topic_id = ANY(${topicIds}::uuid[])) q
     JOIN game.reports rp ON rp.target_type = 'QUESTION'
       AND rp.target_id IN (q.question_id::text, q.question_version_id::text)

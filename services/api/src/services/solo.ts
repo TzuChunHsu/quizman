@@ -498,11 +498,11 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
 
   const countsPlay = run.state === 'FINISHED' && !!cfg.flags.dailyPlays;
   await tx`
-    WITH ${tx`guest AS (
+    WITH guest AS (
             UPDATE game.profiles SET first_finished_run_at = ${run.started_at}
             WHERE user_id = ${run.user_id} AND is_guest
               AND (first_finished_run_at IS NULL OR first_finished_run_at > ${run.started_at})
-            RETURNING 1),`} play AS (
+            RETURNING 1), play AS (
       INSERT INTO economy.daily_counters AS t (user_id, day_key, counter, value)
       SELECT ${run.user_id}::uuid, ${dayKey(now, cfg.global.rewardTimezone)}::text, ${PLAYS_COUNTER}::text, 1
       WHERE ${countsPlay}::boolean

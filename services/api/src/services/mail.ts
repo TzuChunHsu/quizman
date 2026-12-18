@@ -87,8 +87,8 @@ export async function upsertDraft(sql: Sql, d: MailDraft) {
         UPDATE game.mail_campaigns SET kind = ${d.kind}, title = ${d.title}, body = ${d.body}, coins = ${d.coins},
           credits = ${d.credits}, audience = ${d.audience}, audience_cutoff = ${ts(d.audienceCutoff)},
           starts_at = ${ts(d.startsAt)}, expires_at = ${ts(d.expiresAt)}, revision = revision + 1
-          ${tx`, items = ${tx.json(d.items)}`}
-          ${tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}`}
+          , items = ${tx.json(d.items)}
+          , gems = ${d.gems}, budget_gems = ${d.budgetGems}
           ${
             extra
               ? tx`, cohort_joined_from = ${extra.cohort_joined_from}, cohort_joined_to = ${extra.cohort_joined_to},

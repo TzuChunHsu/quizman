@@ -125,18 +125,18 @@ export async function upsertDraft(sql: Sql, d: RedeemDraft, keys: RedemptionKeys
           total_limit = ${d.totalLimit}, per_player_limit = ${d.perPlayerLimit},
           new_player_max_age_days = ${d.newPlayerMaxAgeDays}, min_account_age_hours = ${d.minAccountAgeHours},
           budget_coins = ${d.budgetCoins}, budget_credits = ${d.budgetCredits}, revision = revision + 1
-          ${tx`, items = ${tx.json(d.items)}`}
-          ${tx`, gems = ${d.gems}, budget_gems = ${d.budgetGems}`}
+          , items = ${tx.json(d.items)}
+          , gems = ${d.gems}, budget_gems = ${d.budgetGems}
         WHERE campaign_id = ${d.campaignId}`;
     } else {
       await tx`
         INSERT INTO economy.redeem_campaigns (campaign_id, code_type, purpose, title, description, coins, credits,
           starts_at, ends_at, total_limit, per_player_limit, new_player_max_age_days, min_account_age_hours,
-          budget_coins, budget_credits, created_by ${tx`, gems, budget_gems`})
+          budget_coins, budget_credits, created_by , gems, budget_gems)
         VALUES (${d.campaignId}, ${d.codeType}, ${d.purpose}, ${d.title}, ${d.description}, ${d.coins}, ${d.credits},
           ${ts(d.startsAt)}, ${ts(d.endsAt)}, ${d.totalLimit}, ${d.perPlayerLimit}, ${d.newPlayerMaxAgeDays},
           ${d.minAccountAgeHours}, ${d.budgetCoins}, ${d.budgetCredits}, ${d.editedBy}
-          ${tx`, ${d.gems}, ${d.budgetGems}`})`;
+          , ${d.gems}, ${d.budgetGems})`;
       if (d.items.length)
         await tx`UPDATE economy.redeem_campaigns SET items = ${tx.json(d.items)} WHERE campaign_id = ${d.campaignId}`;
     }

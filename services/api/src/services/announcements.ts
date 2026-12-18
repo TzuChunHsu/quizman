@@ -123,11 +123,11 @@ export async function homeAnnouncements(
         ${visibleToViewer(sql, o.viewer)}
     )
     SELECT v.announcement_id, v.title, v.body, v.link_url, v.starts_at, v.ends_at, v.category, v.priority, v.pinned,
-           v.urgent, v.action_screen, v.read, ${sql`v.home_banner, v.popup,`}
+           v.urgent, v.action_screen, v.read, v.home_banner, v.popup,
            m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height,
            (SELECT count(*) FROM visible WHERE read IS FALSE)::int AS unread_total
     FROM visible v LEFT JOIN content.media_versions m ON m.media_version_id = v.media_version_id
-    ORDER BY v.urgent DESC, ${sql`(v.popup AND v.read IS FALSE) DESC, v.home_banner DESC,`}
+    ORDER BY v.urgent DESC, (v.popup AND v.read IS FALSE) DESC, v.home_banner DESC,
              v.pinned DESC, v.priority DESC, v.starts_at DESC NULLS LAST, v.announcement_id ASC
     LIMIT ${o.limit}`;
   const unreadCount = rows[0]?.unread_total ?? 0;
@@ -149,8 +149,8 @@ export async function pinnedAnnouncements(
   const rows = await sql<(HomeAnnouncementRow & MediaColumns)[]>`
     SELECT n.announcement_id, n.title, n.body, n.link_url, n.starts_at, n.ends_at, n.category, n.priority, n.pinned,
            n.urgent, n.action_screen,
-           ${sql`EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
-                       AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id)`} AS read,
+           EXISTS (SELECT 1 FROM game.announcement_reads r WHERE r.user_id = ${o.userId}
+                       AND r.release_id = n.release_id AND r.announcement_id = n.announcement_id) AS read,
            m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height
     FROM content.release_announcements n LEFT JOIN content.media_versions m ON m.media_version_id = n.media_version_id
     WHERE n.release_id = ${o.releaseId} AND n.pinned

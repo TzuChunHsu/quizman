@@ -153,9 +153,9 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           await tx`
             UPDATE game.ratings SET rating = ${after}, games = games + 1,
               wins = wins + ${out === 'WIN' ? 1 : 0}, losses = losses + ${out === 'LOSS' ? 1 : 0}, draws = draws + ${out === 'DRAW' ? 1 : 0},
-              ${tx`peak_rating = greatest(COALESCE(peak_rating, rating), ${before}, ${after}),
+              peak_rating = greatest(COALESCE(peak_rating, rating), ${before}, ${after}),
                 current_win_streak = ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`},
-                best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),`}
+                best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),
               updated_at = now()
             WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ${p.userId}`;
 
@@ -204,9 +204,9 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
           const rank = ranked.find((x) => x.userId === p.userId)!.rank;
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
-                     ${tx`, rating_before, rating_after, rating_delta`})
+                     , rating_before, rating_after, rating_delta)
                    VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted}
-                     ${tx`, ${before}, ${after}, ${delta}`})`;
+                     , ${before}, ${after}, ${delta})`;
           const awardsUnlocked = await recordStats(
             tx,
             {
