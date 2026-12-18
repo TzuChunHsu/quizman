@@ -17,7 +17,8 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
 4. **For future migrations only:** create the GitHub environment `game-database` with the secret
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
    described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056–0058 were applied to the hosted game database on 2026-12-18
-   (`docs/DEPLOYMENT_GATES.md`, hosted apply record); none is pending.
+   (`docs/DEPLOYMENT_GATES.md`, hosted apply record). Migration 0059 (friends and referrals, PR #65) is pending; the
+   API answers `MIGRATION_PENDING` for those routes until it is applied, and both flags stay off.
 
 5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
    `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
