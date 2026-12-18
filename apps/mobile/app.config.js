@@ -114,6 +114,12 @@ module.exports = ({ config }) => {
         throw invalid();
     }
   }
+  // IAP-05 (ADR 0032): StoreKit through expo-iap is linked only in the dedicated native-iap TestFlight profile. Every
+  // other build, production included, keeps RevenueCat as the only StoreKit client (package.json autolinking exclude).
+  const nativeIap = process.env.QUIZMAN_NATIVE_IAP === '1';
+  if (process.env.QUIZMAN_NATIVE_IAP && !nativeIap) throw new Error('Invalid QUIZMAN_NATIVE_IAP');
+  if (nativeIap && process.env.EAS_BUILD_PROFILE !== 'native-iap')
+    throw new Error('Native StoreKit purchases are only built by the native-iap profile');
   return {
     ...config,
     ios: {
@@ -141,10 +147,12 @@ module.exports = ({ config }) => {
           delayAppMeasurementInit: true,
         },
       ],
+      ...(nativeIap ? ['expo-iap'] : []),
     ],
     extra: {
       ...config.extra,
       admobMode: adMode,
+      nativeIap,
       admobTestDeviceIds: adMode === 'registered-test' ? testDeviceIds : [],
       adPublisher: {
         ios: adEnabled && valid(ios) ? ios.split('~')[0] : null,

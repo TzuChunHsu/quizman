@@ -16,7 +16,8 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    migration) together with the daily backup Worker, or move the project to a plan with daily backups.
 4. **For future migrations only:** create the GitHub environment `game-database` with the secret
    `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
-   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056 (below) and 0057 (IAP-02, item 6) are pending.
+   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056 (below), 0057 (IAP-02) and 0058 (IAP-03 to
+   IAP-07, item 6) are pending.
 
 5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
    `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
@@ -25,11 +26,19 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    minutes is the warm one. The route allows 6 runs per 10 minutes. This cannot be run from the repository's
    automation, because it needs the CMS signing secret.
 
-6. **Decide on IAP-02 (ADR 0031).** The IAP-02 PR adds the provider-neutral purchase service and migration 0057.
-   Native payments stay unavailable after it merges. Its merge needs your sign-off, and so does applying 0057 to the
-   hosted game database (nothing reads the new tables until native payments are turned on, so it can wait). Two
-   proposed answers are built in for you to confirm: a paid transaction bound to another account goes to that account,
-   and Google Play joins later.
+6. **Native App Store purchases (IAP-02 to IAP-07, ADR 0031 and 0032).** Merged; native payments stay off and
+   RevenueCat keeps selling. Nothing needs you until you want to test native purchases. Then, in this order
+   ([IAP_03_07.md](IAP_03_07.md)):
+   - apply migrations 0057 and 0058 to the hosted game database (nothing reads them before that);
+   - create an App Store Connect In-App Purchase key and set the API Worker vars `APPLE_BUNDLE_ID`,
+     `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID` (and `APPLE_APP_APPLE_ID` before production) and the secret
+     `APPLE_IAP_PRIVATE_KEY`;
+   - enter `https://<API host>/webhooks/apple` as the Version 2 notification URL for Production and Sandbox;
+   - choose how App Review buys (ADR 0032, "Open for the Owner"; the simplest is a demo account you add with
+     `iap_tester_add`) and add your own Sandbox test accounts the same way;
+   - build `eas build --profile native-iap --platform ios` and run the Sandbox and TestFlight acceptance (IAP-08).
+     Two proposed answers from IAP-02 are built in for you to confirm: a paid transaction bound to another account goes
+     to that account, and Google Play joins later.
 
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
 

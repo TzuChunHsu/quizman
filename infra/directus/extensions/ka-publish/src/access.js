@@ -196,6 +196,10 @@ export const READ_ONLY = [
   'ana_activity',
   'ana_kpi',
   'ana_economy_daily',
+  // IAP-07: native purchase ledger, store notifications and Sandbox testers
+  'ops_iap_transactions',
+  'ops_iap_notifications',
+  'ops_iap_testers',
   'ka_cms_migrations',
   'ka_cms_access_reports',
   'directus_roles',

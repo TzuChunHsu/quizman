@@ -289,6 +289,9 @@ export const AdminActionReqZ = z.strictObject({
     /** cosmetic art for a rights complaint (targetId: asset version id); OWNER only, confirmation level, ownership kept */
     'cosmetic_revoke',
     'cosmetic_unrevoke',
+    /** Sandbox testers (targetId: player user id); OWNER only, adding at confirmation level, removing at once */
+    'iap_tester_add',
+    'iap_tester_remove',
   ]),
   targetId: z.string().min(1).max(64),
   reason: z.string().min(5).max(500),

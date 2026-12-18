@@ -3,6 +3,7 @@ import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
+import type { AppStoreServerApi } from './services/apple/server-api';
 import type { AppleVerifier } from './services/apple/verifier';
 import type { MediaSigner } from './services/content';
 
@@ -88,9 +89,17 @@ export interface Deps {
   /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
   redemptionKeys?: RedemptionKeys | null;
   /**
-   * Apple signed-transaction verifier for the native purchase path (ADR 0031). Not wired in any deployed environment
-   * yet (IAP-04 adds the bundle id and App Apple ID); absent: /v1/iap/transactions answers FEATURE_UNAVAILABLE.
+   * Apple signed-data verifier for the deployed store environment (ADR 0031, 0032). Built from APPLE_BUNDLE_ID (and
+   * APPLE_APP_APPLE_ID for Production); absent: the native routes and the Apple notification webhook answer
+   * FEATURE_UNAVAILABLE.
    */
   appleVerifier?: AppleVerifier | null;
+  /** Sandbox verifier where the API takes PRODUCTION events: TestFlight purchases by Sandbox testers (IAP-03) */
+  appleSandboxVerifier?: AppleVerifier | null;
+  /**
+   * App Store Server API clients by store environment (IAP-04, IAP-06), built from the APPLE_IAP_* secrets; a missing
+   * client turns off reconciliation and the CMS test notification for that environment.
+   */
+  appleServerApi?: (environment: 'Production' | 'Sandbox') => Promise<AppStoreServerApi | null>;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

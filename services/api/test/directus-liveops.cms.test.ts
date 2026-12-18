@@ -159,6 +159,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ka_cosmetic_assets', 'ana_cosmetic_usage');
     // IAP self-test log (iap-selftest.test.js covers the hook's result mapping)
     unused.push('ops_iap_selftests');
+    // native purchase overview (iap-overview.test.js and iap-operations.db.test.ts cover the rows and the API)
+    unused.push('ops_iap_transactions', 'ops_iap_notifications', 'ops_iap_testers');
     const collections = JSON.parse(await readFile(join(hook, 'schema', 'collections.json'), 'utf8'));
     await writeFile(
       join(hook, 'schema', 'collections.json'),

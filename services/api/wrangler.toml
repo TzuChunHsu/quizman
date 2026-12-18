@@ -43,6 +43,10 @@ crons = ["*/1 * * * *"]
 #   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  (each ≥ 32 characters)
 #   MEDIA_SIGNING_SECRET (≥ 32 characters, turns on signed /v1/media links)
 #   SERVICE_SIGNING_SECRET and TICKET_SECRET must equal the realtime Worker's values in the same environment.
+#   Native App Store purchases (ADR 0032, all optional and unused while NATIVE_IAP_AVAILABLE is false):
+#     vars APPLE_BUNDLE_ID, APPLE_APP_APPLE_ID (numeric, needed for the Production verifier), APPLE_IAP_KEY_ID,
+#     APPLE_IAP_ISSUER_ID; secret APPLE_IAP_PRIVATE_KEY (the App Store Connect In-App Purchase key, PKCS#8 PEM).
+#     Without all four Server API values the reconciliation job reports "unconfigured" and does nothing.
 # ---------------------------------------------------------------------------------------------------------------------
 
 [env.main]
