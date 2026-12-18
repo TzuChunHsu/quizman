@@ -64,6 +64,7 @@ export default {
         headers.set('X-KA-Cs-Delta', '1');
       headers.set('X-KA-User', t.sub);
       headers.set('X-KA-Nickname', encodeURIComponent(JSON.stringify(t.nickname)));
+      if (t.looks) headers.set('X-KA-Looks', encodeURIComponent(JSON.stringify(t.looks)));
       headers.set('X-KA-Jti', t.jti);
       headers.set('X-KA-Iat', String(t.iat));
       headers.set('X-KA-Exp', String(t.exp));

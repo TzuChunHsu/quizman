@@ -14,6 +14,7 @@ import {
   envelopeSeq,
   join,
   leave,
+  lobbyView,
   nextAlarm,
   planFailed,
   planLoaded,
@@ -1033,4 +1034,49 @@ it('selects the named ranked fairness version without changing friend rooms or l
       ranked: { ...cfg.ranked, scoringVersion: 'typo' },
     }),
   ).toThrow();
+});
+
+describe('opponent cosmetic sync', () => {
+  const room = () =>
+    createRoomState({
+      roomId: 'r',
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings: {
+        answerMode: 'MULTIPLE_CHOICE' as const,
+        topicIds: ['t'],
+        difficulty: 'MIXED',
+        questionCount: 10,
+        timeLimitMs: 15_000,
+        maxPlayers: 3,
+        comboClimax: false,
+        speedEnabled: true,
+        pressureTrial: false,
+      },
+      releaseId: 'r1',
+      configHash: 'h',
+      now: 0,
+      cfg,
+    });
+
+  it('shares the looks from each ticket in LOBBY and leaves players without looks plain', () => {
+    const looks = { frame: 'frame-geo-neon-corgi', title: 'title-quiz-buddy', emote_pack: 'emote-pack-corgi-daily' };
+    let s = join(cfg, room(), { userId: A, nickname: 'A', looks }, 0).state;
+    const r = join(cfg, s, { userId: B, nickname: 'B' }, 0);
+    s = r.state;
+    const lobby = r.out.find((o) => o.type === 'LOBBY')!.payload as ReturnType<typeof lobbyView>;
+    expect(lobby.players.find((p) => p.userId === A)).toMatchObject({ nickname: 'A', looks });
+    expect(lobby.players.find((p) => p.userId === B)).not.toHaveProperty('looks');
+  });
+
+  it('a reconnect carries the current outfit, and a ticket without looks clears it', () => {
+    let s = join(cfg, room(), { userId: A, nickname: 'A', looks: { frame: 'frame-a' } }, 0).state;
+    s = disconnect(s, A, 1).state;
+    s = join(cfg, s, { userId: A, nickname: 'A', looks: { frame: 'frame-b' } }, 2).state;
+    expect(lobbyView(s).players[0]!.looks).toEqual({ frame: 'frame-b' });
+    s = disconnect(s, A, 3).state;
+    s = join(cfg, s, { userId: A, nickname: 'A' }, 4).state;
+    expect(lobbyView(s).players[0]).not.toHaveProperty('looks');
+  });
 });

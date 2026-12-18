@@ -8,6 +8,8 @@ import {
   frameOpening,
   isArtType,
   listPrefetchUrls,
+  lookItemIds,
+  outfitsFromLooks,
   mayPrefetch,
   MAX_EQUIPPED_PREFETCH,
   nameplateSlices,
@@ -132,5 +134,36 @@ describe('titles (ASSET-15, first enabled type)', () => {
   it('a title without art, or from another host, draws no icon', () => {
     expect(pickArt('title', 'equipped', undefined, cdn)).toBeNull();
     expect(pickArt('title', 'equipped', art({ icon_small: sha('1') }), 'https://example.com')).toBeNull();
+  });
+});
+
+describe('opponent outfits from room looks', () => {
+  const players = [
+    { userId: 'me', looks: { avatar: 'my-av' } },
+    { userId: 'b', looks: { avatar: 'av-2', frame: 'fr-1', title: 'BAD ID' } },
+    { userId: 'c', looks: { avatar: 'av-2', emote_pack: 'ep-1' } },
+    { userId: 'd' },
+  ];
+
+  it('asks only for valid items the other players wear, sorted and unique', () => {
+    expect(lookItemIds(players, 'me')).toEqual(['av-2', 'ep-1', 'fr-1']);
+    expect(lookItemIds([], 'me')).toEqual([]);
+  });
+
+  it('builds each opponent outfit from resolved items whose type matches the slot', () => {
+    const res = {
+      cdn,
+      items: {
+        'av-2': { type: 'avatar', name: '小狗', assetId: 'av-2' },
+        'fr-1': { type: 'title', name: '錯的類型', assetId: 'fr-1' },
+        'ep-1': { type: 'emote_pack', name: '貼圖', assetId: 'ep-1' },
+      },
+    };
+    const out = outfitsFromLooks(players, res, 'me');
+    expect(out.has('me')).toBe(false);
+    expect(out.has('d')).toBe(false);
+    expect(out.get('b')).toEqual({ avatar: { itemId: 'av-2', assetId: 'av-2', name: '小狗' }, cdn });
+    expect(out.get('c')?.emote_pack?.itemId).toBe('ep-1');
+    expect(outfitsFromLooks(players, undefined, 'me').size).toBe(0);
   });
 });

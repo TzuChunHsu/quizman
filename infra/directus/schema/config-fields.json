@@ -3032,6 +3032,14 @@
       "default": false
     },
     {
+      "key": "flags.opponentCosmetics",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
       "key": "resources.displayNames.play_credit",
       "group": "resources",
       "groupLabel": "資源顯示名稱",

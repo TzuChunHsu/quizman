@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
-import type { EquipmentArt } from '../lib/cosmetics.logic';
+import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
+import type { EquipmentArt, PlayerLooks } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
 import { packStickers } from '../lib/cosmetic-scenes.logic';
 import { useSession } from '../state/session';
@@ -26,7 +26,12 @@ export interface SeatPlayer {
   ready: boolean;
   connected: boolean;
   total: number;
+  /** public cosmetics the room shares (only while the server's opponent cosmetic flag is on) */
+  looks?: PlayerLooks;
 }
+
+/** Other players' outfits by user id (useOpponentOutfits); empty while the room shares none. */
+export type Outfits = ReadonlyMap<string, EquipmentArt>;
 
 const stickers = {
   surprised: { title: '驚訝', image: require('../../assets/feedback/emote-pack-corgi-daily--shocked.thumb.png') },
@@ -49,12 +54,12 @@ function usePackStickers() {
   return packStickers(e?.emote_pack, e?.cdn);
 }
 
-function StickerBubble({ sticker }: { sticker: MatchSticker }) {
+function StickerBubble({ sticker, outfit }: { sticker: MatchSticker; outfit?: EquipmentArt }) {
   const styles = useStyles();
   const pack = usePackStickers();
   const meId = useSession((x) => x.me?.userId);
-  // your own sticker in your pack's style; others' in the standard look (the room does not share outfits)
-  const own = sticker.userId === meId ? pack[sticker.id] : undefined;
+  // your own sticker in your pack's style; another player's in their pack when the room shares outfits, else standard
+  const own = sticker.userId === meId ? pack[sticker.id] : packStickers(outfit?.emote_pack, outfit?.cdn)[sticker.id];
   return (
     <Pop event={sticker.sequence} style={styles.stickerBubble}>
       <View accessible accessibilityRole="image" accessibilityLabel={stickers[sticker.id].title}>
@@ -181,6 +186,7 @@ export function SeatChart({
   onToggleMute,
   showReady,
   sticker,
+  outfits,
 }: {
   players: SeatPlayer[];
   hostId: string | null;
@@ -189,6 +195,7 @@ export function SeatChart({
   onToggleMute: (userId: string) => void;
   showReady: boolean;
   sticker?: MatchSticker | null;
+  outfits?: Outfits;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -198,6 +205,8 @@ export function SeatChart({
         const me = p.userId === meId;
         const host = p.userId === hostId;
         const quiet = muted.has(p.userId);
+        const outfit = me ? undefined : outfits?.get(p.userId);
+        const ring = <AvatarRing size={40} frame={me ? palette.navy : host ? palette.corgi : palette.line} />;
         return (
           <View
             key={p.userId}
@@ -206,14 +215,22 @@ export function SeatChart({
           >
             <Text style={styles.seatNo}>{String(i + 1).padStart(2, '0')}</Text>
             <View>
-              <AvatarRing size={40} frame={me ? palette.navy : host ? palette.corgi : palette.line} />
-              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} />}
+              {outfit ? <CosmeticAvatar size={40} use="match" outfit={outfit} fallback={ring} /> : ring}
+              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} outfit={outfit} />}
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.deskName} numberOfLines={1}>
                 {p.nickname}
                 {me ? '（你）' : ''}
               </Text>
+              {outfit?.title ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <CosmeticTitleIcon slot={outfit.title} cdn={outfit.cdn} size={14} />
+                  <Text style={styles.deskTitle} numberOfLines={1}>
+                    {outfit.title.name}
+                  </Text>
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
                 {host ? <Tag text="房主" tone="corgi" /> : null}
                 {!p.connected ? <Tag text="離線" tone="red" /> : null}
@@ -256,6 +273,7 @@ export function ScoreStrip({
   burst,
   children,
   outfit,
+  outfits,
 }: {
   players: SeatPlayer[];
   meId?: string;
@@ -266,6 +284,8 @@ export function ScoreStrip({
   burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
   children?: React.ReactNode;
   outfit?: EquipmentArt;
+  /** other players' outfits (opponent cosmetic sync) */
+  outfits?: Outfits;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -331,6 +351,7 @@ export function ScoreStrip({
         </View>
         <DuelSide
           player={second}
+          outfit={outfits?.get(second.userId)}
           leading={Math.sign(second.total - first.total)}
           tick={!revealed && answered.has(second.userId)}
           sticker={sticker}
@@ -345,6 +366,8 @@ export function ScoreStrip({
         {players.map((p) => {
           const mine = p.userId === meId;
           const tick = !revealed && answered.has(p.userId);
+          const other = mine ? undefined : outfits?.get(p.userId);
+          const ring = <AvatarRing size={18} frame={mine ? GOLD : palette.navy} />;
           return (
             <View
               key={p.userId}
@@ -353,7 +376,7 @@ export function ScoreStrip({
               accessibilityLabel={`${p.nickname}${mine ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}`}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <AvatarRing size={18} frame={mine ? GOLD : palette.navy} />
+                {other ? <CosmeticAvatar size={18} use="match" outfit={other} fallback={ring} /> : ring}
                 <Text style={[styles.plateName, mine && { color: palette.white }]} numberOfLines={1}>
                   {p.nickname}
                 </Text>
@@ -369,7 +392,7 @@ export function ScoreStrip({
                   <Icon name="check" size={11} color={palette.white} strokeWidth={3.5} />
                 </View>
               )}
-              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} />}
+              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} outfit={other} />}
             </View>
           );
         })}
@@ -420,7 +443,7 @@ function DuelSide({
             <Text style={styles.lockLabel}>已搶答</Text>
           </Pop>
         )}
-        {sticker?.userId === player.userId && <StickerBubble sticker={sticker} />}
+        {sticker?.userId === player.userId && <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />}
       </View>
       {hasNameplate(nameplate, outfit?.cdn) ? (
         <CosmeticNameplate compact art={nameplate} cdn={outfit?.cdn} name={name} />
@@ -513,6 +536,7 @@ const useStyles = makeThemedStyles((palette) =>
     deskMe: { borderColor: palette.navy, backgroundColor: palette.navySoft },
     seatNo: { width: 22, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.small, textAlign: 'center' },
     deskName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    deskTitle: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
     mute: {
       width: touch,
       height: touch,

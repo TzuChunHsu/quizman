@@ -43,6 +43,7 @@ import { planMatch } from './plans';
 import { rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
+import { ticketLooks } from './ticket-looks';
 
 interface TicketUser {
   userId: string;
@@ -232,6 +233,7 @@ export async function createRoom(
       ref: roomId,
       answerMode: settings.answerMode,
       nickname: user.nickname,
+      ...(await ticketLooks(sql, active, user.userId)),
       host: true,
     },
     deps.now,
@@ -271,6 +273,8 @@ export async function renewRoomTicket(
   }
   const lock = await sql.begin((tx) => roomTicketLock(tx, user.userId, user.sessionId, roomId, deps.now));
   if (lock.answer_mode !== m.answerMode) throw new ApiError('FORBIDDEN', 'room and activity answer modes differ');
+  const active = await loadActiveConfig(sql, deps.now).catch(() => null);
+  const looks = active ? await ticketLooks(sql, active, user.userId) : {};
   const { ticket } = await issueWsTicket(
     deps.ticketSecret,
     {
@@ -281,6 +285,7 @@ export async function renewRoomTicket(
       ref: roomId,
       answerMode: m.answerMode,
       nickname: user.nickname,
+      ...looks,
     },
     deps.now,
   );
@@ -339,6 +344,7 @@ export async function joinRoom(
       ref: room.room_id,
       answerMode: room.answer_mode,
       nickname: user.nickname,
+      ...(await ticketLooks(sql, active, user.userId)),
       host: room.host_user_id === user.userId,
     },
     deps.now,
@@ -469,6 +475,7 @@ async function issueQueueTicket(
       seasonId,
       releaseId,
       nickname: user.nickname,
+      ...(await ticketLooks(sql, active, user.userId)),
     },
     deps.now,
   );

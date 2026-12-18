@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
+import { DEFAULT_CONFIG, verifyToken, WS_MAX_INBOUND_BYTES, type PlayerLooks, type WsTicketClaims } from '@ka/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchmakerDO } from './matchmaker-do';
 import { emptyQueue, enqueue, type QueueTicket } from './matchmaker-core';
@@ -6,7 +6,12 @@ import type { RealtimeEnv } from './api-client';
 
 function fixture(
   releaseId: string,
-  options: { config?: typeof DEFAULT_CONFIG; rtt?: Record<string, number[]>; users?: string[] } = {},
+  options: {
+    config?: typeof DEFAULT_CONFIG;
+    rtt?: Record<string, number[]>;
+    users?: string[];
+    looks?: Record<string, PlayerLooks>;
+  } = {},
 ) {
   const config = options.config ?? DEFAULT_CONFIG;
   vi.stubGlobal('WebSocket', { OPEN: 1 });
@@ -25,6 +30,7 @@ function fixture(
         joinedAt: now,
         prompted: false,
         ...(options.rtt?.[userId] ? { rttMs: options.rtt[userId] } : {}),
+        ...(options.looks?.[userId] ? { looks: options.looks[userId] } : {}),
       }) satisfies QueueTicket,
   );
   const sockets = tickets.map((ticket) => {
@@ -178,6 +184,21 @@ describe('ranked handoff', () => {
       expect(message).toMatchObject({ type: 'MATCH_FOUND', payload: { matchId: requests[0]!.matchId } });
       expect(socket.close).toHaveBeenCalledWith(1000, 'match found');
     }
+  });
+
+  it("forwards each queue ticket's public cosmetics into that player's room ticket only", async () => {
+    const looks = { frame: 'frame-geo-neon-corgi', emote_pack: 'emote-pack-corgi-daily' };
+    const { create, sockets } = fixture('looks-handoff', { looks: { a: looks } });
+    await create().alarm();
+    const claims = await Promise.all(
+      sockets.map((socket) => {
+        const message = JSON.parse(socket.send.mock.calls[0]![0]) as { payload: { ws: { ticket: string } } };
+        return verifyToken<WsTicketClaims>('ticket-key', message.payload.ws.ticket, Date.now());
+      }),
+    );
+    expect(claims[0]).toMatchObject({ sub: 'a', looks });
+    expect(claims[1]!.sub).toBe('b');
+    expect(claims[1]).not.toHaveProperty('looks');
   });
 
   it('keeps the other player waiting if one reservation was cancelled before handoff', async () => {

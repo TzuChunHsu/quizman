@@ -21,6 +21,7 @@ import {
   recordRtt,
   rememberPair,
 } from './matchmaker-core';
+import { headerLooks } from './looks';
 import { doTicketStore, TicketGuard } from './ticket-guard';
 
 interface RankedState {
@@ -198,6 +199,7 @@ export class MatchmakerDO implements DurableObject {
         lockId: req.headers.get('X-KA-Lid')!,
         sessionId: req.headers.get('X-KA-Sid')!,
         joinedAt: Date.now(),
+        ...lookField(headerLooks(req.headers.get('X-KA-Looks'))),
       };
       const expires = Number(req.headers.get('X-KA-Exp'));
       if (expires < Date.now()) return new Response('ticket expired', { status: 401 });
@@ -477,6 +479,7 @@ export class MatchmakerDO implements DurableObject {
           ref: matchId,
           answerMode: mode,
           nickname: player.nickname,
+          ...lookField(player.looks),
         },
         Date.now(),
       );
@@ -493,4 +496,8 @@ export class MatchmakerDO implements DurableObject {
     state.pending = state.pending.filter((p) => p !== match);
     await this.save(Date.now() + RETRY_MS);
   }
+}
+
+function lookField(looks: QueueTicket['looks']) {
+  return looks ? { looks } : {};
 }

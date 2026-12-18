@@ -14,6 +14,7 @@ ADR 0034. Everything new is off or in draft until the Owner switches it on in th
 | §7 Announcements   | home banner, once-per-player login popup, 5 launch drafts                                   | `ANNOUNCEMENTS.md`, `LAUNCH_CONTENT.md` | CMS drafts                 |
 | §8 UI and tablets  | centred content column on tablets, `supportsTablet`                                         | `DESIGN_SYSTEM.md`                      | none                       |
 | §9 Sign-in and ads | real results of what could be checked here, and the device list                             | `AUTH_VERIFICATION.md`                  | —                          |
+| Opponent looks     | other players' avatar, frame, nameplate, title and stickers in rooms and duels              | `COSMETIC_ASSETS.md` §6                 | `flags.opponentCosmetics`  |
 | §10 Launch content | flags table, counts, welcome mail and QUIZMAN2027 field values                              | `LAUNCH_CONTENT.md`                     | CMS drafts                 |
 
 Storage: migration 0060 (`content.release_catalogs`, `game.achievement_claims`, `game.mission_boards`,

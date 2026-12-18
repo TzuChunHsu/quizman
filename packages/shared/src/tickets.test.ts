@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { verifyToken } from './crypto';
-import { checkTicketClaims, issueWsTicket, type TicketTarget, type WsTicketClaims } from './tickets';
+import { checkTicketClaims, cleanLooks, issueWsTicket, type TicketTarget, type WsTicketClaims } from './tickets';
 
 const now = 1_800_000_000_000;
 const roomId = '11111111-1111-4111-8111-111111111111';
@@ -79,4 +79,36 @@ describe('WebSocket ticket claims', () => {
       expect(checkTicketClaims({ ...queueClaims, ...fields }, queue, now)).toEqual({ ok: false, reason: 'MALFORMED' });
     },
   );
+});
+
+describe('public cosmetics on tickets (opponent cosmetic sync)', () => {
+  it('keeps known slots with well-formed item ids', () => {
+    const looks = { avatar: 'avatar-corgi', frame: 'frame-geo-neon-corgi', emote_pack: 'emote_pack_1' };
+    const r = checkTicketClaims({ ...roomClaims, looks }, room, now);
+    expect(r).toEqual({ ok: true, claims: { ...roomClaims, looks } });
+  });
+
+  it('drops unknown slots and bad ids instead of refusing the ticket', () => {
+    const r = checkTicketClaims(
+      { ...roomClaims, looks: { frame: 'frame-a', hat: 'hat-1', title: 'Bad Id', nameplate: 'x'.repeat(65) } },
+      room,
+      now,
+    );
+    expect(r).toEqual({ ok: true, claims: { ...roomClaims, looks: { frame: 'frame-a' } } });
+    expect(checkTicketClaims({ ...roomClaims, looks: ['frame-a'] }, room, now)).toEqual({
+      ok: true,
+      claims: roomClaims,
+    });
+    expect(checkTicketClaims({ ...roomClaims, looks: { hat: 'x' } }, room, now)).toEqual({
+      ok: true,
+      claims: roomClaims,
+    });
+  });
+
+  it('cleanLooks returns undefined when nothing is left', () => {
+    expect(cleanLooks(undefined)).toBeUndefined();
+    expect(cleanLooks('frame-a')).toBeUndefined();
+    expect(cleanLooks({ frame: 3 })).toBeUndefined();
+    expect(cleanLooks({ title: 'title-quiz-buddy' })).toEqual({ title: 'title-quiz-buddy' });
+  });
 });

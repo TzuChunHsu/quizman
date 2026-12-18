@@ -19,6 +19,8 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056–0060 were applied to the hosted game database on 2026-12-18
    (`docs/DEPLOYMENT_GATES.md`, hosted apply records); `flags.friends`, `flags.referrals`, `flags.missions` and
    `flags.achievementRewards` stay off.
+   `flags.opponentCosmetics` (other players see your avatar, frame, nameplate, title and sticker pack in rooms) also
+   stays off; switch it on in the CMS after checking a two-device room on the current app build.
 
 5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
    `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open

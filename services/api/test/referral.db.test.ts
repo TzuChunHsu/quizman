@@ -11,6 +11,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dayKey } from '@ka/shared';
 import { evaluate, referralTick } from '../src/services/referral';
 import { loadActiveConfig } from '../src/services/config-provider';
 import { SECRETS, call, idemKey, publishSynthetic, setup, signedCall, token, type Harness } from './helpers';
@@ -249,7 +250,15 @@ describe('qualification and rewards', () => {
     const inviter = await player();
     const me = await player({ guest: true });
     expect((await bind(me, inviter.code)).status).toBe(200);
-    const t0 = h.clock.now();
+    // Start the games early in a reward-timezone day, so the first two always share a day and the third is on the
+    // next one, whatever time of day the suite runs.
+    const tz = (await cfg()).global.rewardTimezone;
+    let t0 = h.clock.now();
+    while (
+      dayKey(t0 + 3_600_000, tz) !== dayKey(t0 + 3 * 3_600_000, tz) ||
+      dayKey(t0 + 25 * 3_600_000, tz) === dayKey(t0 + 3_600_000, tz)
+    )
+      t0 += 3_600_000;
     await game(me.id, t0 + 3_600_000);
     await game(me.id, t0 + 2 * 3_600_000);
     h.clock.t = t0 + 3 * 3_600_000;

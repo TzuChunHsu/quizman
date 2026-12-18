@@ -4,11 +4,14 @@
  * each other's current window. Oldest ticket is served first; ties broken by smallest rating gap then join order.
  * After promptAfterMs a waiting player gets a QUEUE_STATUS prompt (e.g. suggest the other answer mode / a room).
  */
+import type { PlayerLooks } from '@ka/shared';
 import { medianRtt, networkVerdict, RANKED_RTT_SAMPLES, searchRange, type MatchmakingRules } from '@ka/game-engine';
 
 export interface QueueTicket {
   userId: string;
   nickname: string;
+  /** public cosmetics from the queue ticket, forwarded into the room ticket at handoff */
+  looks?: PlayerLooks;
   rating: number;
   seasonId: string;
   releaseId: string;

@@ -17,6 +17,29 @@ export const WS_TICKET_TTL_MS = 30_000;
 /** tolerance for clock skew between the issuer and the realtime service */
 export const WS_TICKET_SKEW_MS = 5_000;
 
+/**
+ * Public cosmetics a player wears in rooms (opponent cosmetic sync, flag `flags.opponentCosmetics`, default off).
+ * Item ids only: the app resolves pictures through GET /v1/cosmetics/looks, so a ticket never carries a URL or art.
+ */
+export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack'] as const;
+export type LookSlot = (typeof LOOK_SLOTS)[number];
+export type PlayerLooks = Partial<Record<LookSlot, string>>;
+const LOOK_ITEM = /^[a-z0-9_-]{1,64}$/;
+
+/**
+ * Keep only known slots with well-formed item ids. Cosmetics are decoration, so an unknown slot from a newer issuer
+ * is dropped instead of rejecting the ticket (a room must never refuse a player over an outfit).
+ */
+export function cleanLooks(value: unknown): PlayerLooks | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const out: PlayerLooks = {};
+  for (const slot of LOOK_SLOTS) {
+    const id = (value as Record<string, unknown>)[slot];
+    if (typeof id === 'string' && LOOK_ITEM.test(id)) out[slot] = id;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface WsTicketClaims {
   v: typeof WS_TICKET_VERSION;
   jti: string;
@@ -31,6 +54,8 @@ export interface WsTicketClaims {
   rating?: number;
   seasonId?: string | null;
   releaseId?: string;
+  /** public cosmetics shown to the other players in the room (only while flags.opponentCosmetics is on) */
+  looks?: PlayerLooks;
   iat: number;
   exp: number;
 }
@@ -86,7 +111,9 @@ export function checkTicketClaims(c: unknown, target: TicketTarget, now: number)
       return { ok: false, reason: 'WRONG_TARGET' };
     if (t.rating === undefined || !t.seasonId || !t.releaseId) return { ok: false, reason: 'MALFORMED' };
   }
-  return { ok: true, claims: t as WsTicketClaims };
+  const { looks, ...rest } = t as WsTicketClaims;
+  const clean = cleanLooks(looks);
+  return { ok: true, claims: clean ? { ...rest, looks: clean } : rest };
 }
 
 /** Issue a ticket: adds version, a fresh jti and the 30 s lifetime. */
