@@ -31,3 +31,17 @@ test('invalid append never changes existing answers', () => {
     assert.throws(() => appendAnswers(sample, csv));
   assert.equal(sample.answers.length, 2);
 });
+test('the approved export needs a saved human-reviewed draft and matches the private exporter format', async () => {
+  const { approvedBank } = await import('../../ka-candidate-review/src/bank-core.js');
+  const saved = checkSurvivalDraft(draftRow({ ...sample, origin: 'HUMAN', license: 'CC-BY-4.0' }, 1)).bank;
+  const out = approvedBank({ ...saved, sequence: 2 }, ' ZJ ', '2026-12-18');
+  assert.deepEqual(out.review, { status: 'APPROVED', reviewer: 'ZJ', reviewedAt: '2026-12-18' });
+  assert.equal(out.publishStatus, 'PUBLISHED');
+  assert.equal(out.enabled, true);
+  assert.equal(out.version, 1);
+  assert.equal('sequence' in out, false);
+  assert.throws(() => approvedBank({ ...saved, origin: 'AI_DRAFT' }, 'ZJ', '2026-12-18'), /HUMAN/);
+  assert.throws(() => approvedBank({ ...saved, license: 'TBD' }, 'ZJ', '2026-12-18'), /授權/);
+  assert.throws(() => approvedBank({ ...sample, origin: 'HUMAN', license: 'CC0' }, 'ZJ', '2026-12-18'), /儲存/);
+  assert.throws(() => approvedBank(saved, ' ', '2026-12-18'), /核准者/);
+});

@@ -1,6 +1,16 @@
 import { useApi } from '@directus/extensions-sdk';
 import { h, ref, resolveComponent, onMounted } from 'vue';
-import { bind, csv, move, validateAnswers, appendAnswers, nextAnswerId, draftRow, answerHeader } from './bank-core.js';
+import {
+  bind,
+  csv,
+  move,
+  validateAnswers,
+  appendAnswers,
+  nextAnswerId,
+  draftRow,
+  answerHeader,
+  approvedBank,
+} from './bank-core.js';
 const cats = ['life', 'geography', 'science', 'history_culture', 'entertainment', 'sports', 'technology'];
 const levels = ['EASY', 'NORMAL', 'HARD'];
 const modes = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
@@ -485,6 +495,28 @@ export const Bank = {
                     ),
                   ),
                 ),
+                btn('核准已儲存版本並匯出上架檔', async () => {
+                  const [saved] = await read('survival_drafts', {
+                    filter: { slug: { _eq: b.id } },
+                    sort: '-revision',
+                    limit: 1,
+                    fields: 'revision,bank',
+                  });
+                  if (!saved) throw Error('請先儲存分類，再核准');
+                  if (saved.revision !== revision.value) throw Error('後台有更新的版本，請重新開啟分類');
+                  if (
+                    !window.confirm(
+                      '確認已逐筆看過「' + saved.bank.nameZhTW + '」的 ' + saved.bank.answers.length + ' 筆答案？',
+                    )
+                  )
+                    return;
+                  const me = (await api.get('/users/me', { params: { fields: 'first_name,last_name,email' } })).data
+                    .data;
+                  const reviewer = [me.first_name, me.last_name].filter(Boolean).join(' ') || me.email;
+                  const file = approvedBank(saved.bank, reviewer, new Date().toISOString().slice(0, 10));
+                  download(b.id + '.approved.json', JSON.stringify(file, null, 2));
+                  message.value = '已下載核准檔。上架步驟見 docs/CATEGORY_SURVIVAL_IMPORT.md';
+                }),
                 btn('匯出答案 CSV', () =>
                   download(
                     b.id + '.csv',

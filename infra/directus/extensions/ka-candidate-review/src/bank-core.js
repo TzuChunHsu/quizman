@@ -144,3 +144,25 @@ export function draftRow(b, revision) {
     bank,
   };
 }
+
+/**
+ * The file the private bank exporter takes (docs/PRIVATE_CATEGORY_BANKS.md, step 1), built from a saved draft when the
+ * Owner has read every answer. Approving is the human review step; publishing still goes through the exporter, which
+ * re-checks the publication gate and capacity, and the private R2 upload.
+ */
+export function approvedBank(b, reviewer, today) {
+  if (!b.version || b.version < 1) throw Error('請先儲存分類，再核准');
+  if (b.origin !== 'HUMAN') throw Error('作者須為 HUMAN：AI 草稿請逐筆看過後把作者改成 HUMAN 並儲存');
+  if (!b.license?.trim() || /^TBD/i.test(b.license) || b.isTestData) throw Error('授權未定或為測試資料，不能核准');
+  if (typeof reviewer !== 'string' || !reviewer.trim()) throw Error('找不到核准者名稱');
+  validateAnswers(b);
+  const bank = {
+    ...b,
+    categoryType: b.closedSet ? 'CLOSED' : 'OPEN',
+    review: { status: 'APPROVED', reviewer: reviewer.trim().slice(0, 80), reviewedAt: today },
+    publishStatus: 'PUBLISHED',
+    enabled: true,
+  };
+  delete bank.sequence;
+  return bank;
+}
