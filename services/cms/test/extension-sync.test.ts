@@ -78,6 +78,8 @@ describe('ka-publish hook files in R2', () => {
     const keys = Object.keys(EXTENSION_FILES).filter((k) => k.startsWith(REVIEW_MODULE_PREFIX));
     expect(keys.sort()).toEqual([
       `${REVIEW_MODULE_PREFIX}package.json`,
+      `${REVIEW_MODULE_PREFIX}src/bank-core.js`,
+      `${REVIEW_MODULE_PREFIX}src/bank.js`,
       `${REVIEW_MODULE_PREFIX}src/index.js`,
       `${REVIEW_MODULE_PREFIX}src/review-client.js`,
     ]);

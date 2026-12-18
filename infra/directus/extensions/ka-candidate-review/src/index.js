@@ -1,3 +1,4 @@
+import { Bank } from './bank.js';
 import { defineModule, useApi } from '@directus/extensions-sdk';
 import { h, onMounted, ref, resolveComponent } from 'vue';
 import { createReviewClient, exportSummary } from './review-client.js';
@@ -102,6 +103,7 @@ const ReviewPage = {
         {
           default: () =>
             h('section', { style: section, 'aria-busy': busy.value }, [
+              h('a', { href: '/admin/ka-candidate-review/bank' }, '題庫管理 → 主題與題目'),
               h('p', 'Review community answers. Decisions do not publish or modify any answer bank.'),
               h('label', [
                 'Candidate status ',
@@ -252,5 +254,8 @@ export default defineModule({
   id: 'ka-candidate-review',
   name: 'Category Survival Moderation',
   icon: 'fact_check',
-  routes: [{ path: '', component: ReviewPage }],
+  routes: [
+    { path: '', component: ReviewPage },
+    { path: 'bank', component: Bank },
+  ],
 });
