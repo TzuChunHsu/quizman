@@ -4850,7 +4850,8 @@ BEGIN
 --    notificationUUID, for deduplication, reconciliation against Apple's notification history and the CMS view of
 --    notifications that matched no account. Stores no signed payload, only its SHA-256 digest.
 -- 3. economy.iap_transactions gains reconciliation bookkeeping (attempt count and next attempt time). The trigger from
---    migration 0057 still guards identity and status; these two columns may change freely.
+--    migration 0057 still guards identity and status; these two columns may change freely. Evidence events may now
+--    also come from the scheduled reconciliation (source 'reconcile').
 --
 -- Forward-only and additive. Code deployed before this migration never reads these objects, and the code that does
 -- checks for them first (services/api/src/services/schema-caps.ts iapOperationsAvailable).
@@ -4904,6 +4905,9 @@ CREATE TRIGGER iap_store_notifications_append_only BEFORE UPDATE OR DELETE ON ec
 ALTER TABLE economy.iap_transactions
   ADD COLUMN reconcile_attempts integer NOT NULL DEFAULT 0 CHECK (reconcile_attempts >= 0),
   ADD COLUMN next_reconcile_at timestamptz;
+ALTER TABLE economy.iap_transaction_events DROP CONSTRAINT iap_transaction_events_source_check;
+ALTER TABLE economy.iap_transaction_events
+  ADD CONSTRAINT iap_transaction_events_source_check CHECK (source IN ('client', 'notification', 'reconcile'));
 CREATE INDEX iap_transactions_reconcile ON economy.iap_transactions (next_reconcile_at)
   WHERE status = 'VERIFIED';
 
@@ -4918,9 +4922,9 @@ CREATE POLICY api_all ON economy.iap_store_notifications TO ka_api USING (true) 
 GRANT SELECT, INSERT, UPDATE ON economy.iap_sandbox_testers TO ka_api;
 GRANT SELECT, INSERT ON economy.iap_store_notifications TO ka_api;
 $quizman_migration$;
-    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0058_iap_native_operations.sql', '4a924758937d3a9216194d383693b6b6aaf4a8eeac978995859ae34f8f296da1');
+    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0058_iap_native_operations.sql', 'bea976bbdafb05cc2069c7d73bf11af2001db7c595fddd3eeee71f02d5703ec0');
     RAISE NOTICE 'applied 0058_iap_native_operations.sql';
-  ELSIF prev <> '4a924758937d3a9216194d383693b6b6aaf4a8eeac978995859ae34f8f296da1' THEN
+  ELSIF prev <> 'bea976bbdafb05cc2069c7d73bf11af2001db7c595fddd3eeee71f02d5703ec0' THEN
     RAISE EXCEPTION 'migration 0058_iap_native_operations.sql was modified after being applied';
   END IF;
 END $bundle$;

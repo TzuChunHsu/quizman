@@ -17,14 +17,19 @@
  * unknown or mismatching intent, or arrives without any account binding, is recorded as VERIFIED and held for support.
  * Family-shared purchases are REJECTED (the gems belong to the purchaser's own account).
  *
+ * Store environments (IAP-03): a transaction is accepted from the deployed store environment. Where the deployed API
+ * takes PRODUCTION events, a Sandbox transaction (TestFlight, internal testing) is also verified, but it settles only
+ * for an active Sandbox tester (economy.iap_sandbox_testers, managed by the Owner admin actions); any other account is
+ * held for support. Sandbox and Production never share a key, so a Sandbox grant can never stand in for a real one.
+ *
  * Nothing here stores the signed transaction itself: only its SHA-256 digest, as evidence.
  */
 import type { Sql, TxSql } from '@ka/db';
 import { ApiError, sha256, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
-import type { AppleTransaction, AppleVerifier } from './apple/verifier';
+import { claimedEnvironment, type AppleTransaction, type AppleVerifier } from './apple/verifier';
 import { topUpsOpen } from './iap-provider';
-import { iapLedgerAvailable } from './schema-caps';
+import { iapLedgerAvailable, iapOperationsAvailable } from './schema-caps';
 import {
   settlePurchase,
   settleRefund,
@@ -40,6 +45,36 @@ export const INTENT_TTL_MS = 24 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type LedgerStatus = 'VERIFIED' | 'GRANTED' | 'REFUNDED' | 'REJECTED';
+export type EvidenceSource = 'client' | 'notification' | 'reconcile';
+
+/** The verifiers the deployed API holds: one for its own store environment, and Sandbox where that differs. */
+export interface AppleVerifiers {
+  primary: AppleVerifier | null;
+  sandbox?: AppleVerifier | null;
+}
+
+/** Store environments accepted by an API that takes `storeEnvironment` events (Sandbox also under PRODUCTION). */
+export function acceptedEnvironments(storeEnvironment: StoreEnvironment, verifiers: AppleVerifiers): StoreEnvironment[] {
+  return storeEnvironment === 'PRODUCTION' && verifiers.sandbox ? ['PRODUCTION', 'SANDBOX'] : [storeEnvironment];
+}
+
+/**
+ * The verifier for a signed payload: the Sandbox one only when the payload claims Sandbox and the API takes PRODUCTION
+ * events. The claim is read unverified and only routes; the chosen verifier refuses any other environment.
+ */
+export function verifierFor(verifiers: AppleVerifiers, signed: string): AppleVerifier | null {
+  if (verifiers.sandbox && verifiers.primary?.environment === 'Production' && claimedEnvironment(signed) === 'Sandbox')
+    return verifiers.sandbox;
+  return verifiers.primary;
+}
+
+/** An active Sandbox tester (migration 0058). Without the migration nobody is. */
+export async function isSandboxTester(sql: Sql | TxSql, userId: string): Promise<boolean> {
+  if (!(await iapOperationsAvailable(sql))) return false;
+  const [row] = await sql`
+    SELECT 1 FROM economy.iap_sandbox_testers WHERE user_id = ${userId} AND revoked_at IS NULL`;
+  return !!row;
+}
 
 /** Native top-ups may be sold only when top-ups are open and the selected provider is the (built) native path. */
 export function nativePurchasesOpen(config: GameConfig): boolean {
@@ -140,7 +175,7 @@ export interface VerifiedAppleTransaction {
 export async function verifyAppleTransaction(
   verifier: AppleVerifier,
   signedTransaction: string,
-  storeEnvironment: StoreEnvironment,
+  accepted: StoreEnvironment | StoreEnvironment[],
 ): Promise<VerifiedAppleTransaction> {
   const verified = await verifier.verifyTransaction(signedTransaction);
   if (!verified.ok) {
@@ -154,7 +189,7 @@ export async function verifyAppleTransaction(
   if (!txId || !productId || txId.length > 128 || productId.length > 128)
     throw new ApiError('VALIDATION_FAILED', 'the store transaction has no usable transaction or product id');
   const environment = environmentOf(t.environment);
-  if (!environment || environment !== storeEnvironment)
+  if (!environment || !(Array.isArray(accepted) ? accepted : [accepted]).includes(environment))
     throw new ApiError('VALIDATION_FAILED', `store environment ${String(t.environment)} is not accepted here`);
   return {
     ref: { platform: 'app_store', txId, environment },
@@ -176,7 +211,14 @@ export async function verifyAppleTransaction(
 export async function settleAppleTransaction(
   tx: TxSql,
   v: VerifiedAppleTransaction,
-  input: { source: 'client' | 'notification'; callerUserId: string | null; now: number; config?: GameConfig },
+  input: {
+    source: EvidenceSource;
+    callerUserId: string | null;
+    now: number;
+    config?: GameConfig;
+    /** the deployed store environment; a Sandbox transaction under PRODUCTION settles only for a Sandbox tester */
+    storeEnvironment?: StoreEnvironment;
+  },
 ): Promise<AppleTransactionResult> {
   await requireLedger(tx);
   const { ref, productId, evidence } = v;
@@ -197,7 +239,12 @@ export async function settleAppleTransaction(
           WHERE intent_id = ${token}`
       : [];
     if (!intent) held = 'unknown purchase intent';
-    else if (intent.platform !== ref.platform || intent.environment !== environment || intent.product_id !== productId)
+    else if (
+      intent.platform !== ref.platform ||
+      intent.product_id !== productId ||
+      // a TestFlight purchase against the live API: the intent says PRODUCTION, Apple says Sandbox (tester rule below)
+      !(intent.environment === environment || (intent.environment === 'PRODUCTION' && environment === 'SANDBOX'))
+    )
       held = 'purchase intent does not match the transaction';
     else {
       owner = intent.user_id;
@@ -209,8 +256,21 @@ export async function settleAppleTransaction(
     }
   } else if (!owner) {
     owner = input.callerUserId;
-    if (!owner) held = 'no account binding';
+    if (!owner) {
+      // a purchase made through another provider (RevenueCat) carries no intent: its grant record names the account
+      const [grant] = await tx<{ user_id: string }[]>`
+        SELECT user_id FROM economy.store_transactions
+        WHERE platform = ${ref.platform} AND store_transaction_id = ${txId} AND environment = ${environment}`;
+      owner = grant?.user_id ?? null;
+      if (!owner) held = 'no account binding';
+    }
   }
+  if (owner && environment === 'SANDBOX' && input.storeEnvironment === 'PRODUCTION' && !(await isSandboxTester(tx, owner))) {
+    held = 'Sandbox purchase from an account that is not a Sandbox tester';
+    owner = prev?.user_id ?? null;
+    if (owner) held = null; // bound earlier: the verdict below keeps that binding (it was a tester then)
+  }
+  const testerHold = held === 'Sandbox purchase from an account that is not a Sandbox tester';
 
   let status: LedgerStatus;
   let detail: string | undefined;
@@ -220,7 +280,7 @@ export async function settleAppleTransaction(
   } else if (v.familyShared) {
     status = forward(prev?.status, 'REJECTED');
     detail = 'family-shared purchase (granted only to the purchaser)';
-  } else if (!owner) {
+  } else if (!owner || testerHold) {
     status = forward(prev?.status, 'VERIFIED');
     detail = held ?? 'held';
   } else {
@@ -259,19 +319,24 @@ export async function settleAppleTransaction(
   await tx`
     INSERT INTO economy.iap_transaction_events (platform, store_transaction_id, environment, source, status, detail, evidence_sha256)
     VALUES (${ref.platform}, ${txId}, ${environment}, ${input.source}, ${status}, ${note}, ${evidence})`;
+  if (status !== 'VERIFIED' && (await iapOperationsAvailable(tx)))
+    await tx`
+      UPDATE economy.iap_transactions SET next_reconcile_at = NULL
+      WHERE platform = ${ref.platform} AND store_transaction_id = ${txId} AND environment = ${environment}
+        AND next_reconcile_at IS NOT NULL`;
 
   if (input.callerUserId && owner && owner !== input.callerUserId)
     return { status: 'OTHER_ACCOUNT', transactionId: txId, productId };
   return { status, transactionId: txId, productId, ...(detail ? { detail } : {}) };
 }
 
-/** Verify, then settle in a transaction of its own (the store-notification path, IAP-04). */
+/** Verify, then settle in a transaction of its own. */
 export async function recordAppleTransaction(
   sql: Sql,
-  verifier: AppleVerifier,
+  verifiers: AppleVerifier | AppleVerifiers,
   input: {
     signedTransaction: string;
-    source: 'client' | 'notification';
+    source: EvidenceSource;
     callerUserId: string | null;
     storeEnvironment: StoreEnvironment;
     now: number;
@@ -279,6 +344,46 @@ export async function recordAppleTransaction(
   },
 ): Promise<AppleTransactionResult> {
   await requireLedger(sql);
-  const v = await verifyAppleTransaction(verifier, input.signedTransaction, input.storeEnvironment);
+  const set: AppleVerifiers = 'primary' in verifiers ? verifiers : { primary: verifiers };
+  const verifier = verifierFor(set, input.signedTransaction);
+  if (!verifier) throw new ApiError('FEATURE_UNAVAILABLE', 'App Store verification is not configured');
+  const accepted = acceptedEnvironments(input.storeEnvironment, set);
+  const v = await verifyAppleTransaction(verifier, input.signedTransaction, accepted);
   return sql.begin((tx) => settleAppleTransaction(tx, v, input));
+}
+
+export interface AppTransactionCheck {
+  /** the store environment StoreKit reports for this install */
+  environment: StoreEnvironment | 'XCODE';
+  appVersion: string | null;
+  originalAppVersion: string | null;
+  /** whether the signed-in account may settle Sandbox purchases against a PRODUCTION API */
+  sandboxTester: boolean;
+}
+
+/**
+ * IAP-03: verify StoreKit's signed AppTransaction with the official verifier and say which store environment this
+ * install runs in. Records nothing. A rejected payload is SIGNATURE_INVALID; a failed check TEMPORARY_UNAVAILABLE.
+ */
+export async function checkAppTransaction(
+  sql: Sql,
+  verifier: AppleVerifier,
+  signedAppTransaction: string,
+  userId: string,
+): Promise<AppTransactionCheck> {
+  if (!verifier.verifyAppTransaction) throw new ApiError('FEATURE_UNAVAILABLE', 'AppTransaction check unavailable');
+  const out = await verifier.verifyAppTransaction(signedAppTransaction);
+  if (!out.ok) {
+    if (out.kind === 'RETRYABLE') throw new ApiError('TEMPORARY_UNAVAILABLE', 'AppTransaction check could not finish');
+    throw new ApiError('SIGNATURE_INVALID', 'the AppTransaction could not be verified');
+  }
+  const t = out.payload;
+  const env = t.receiptType === 'Sandbox' ? 'SANDBOX' : t.receiptType === 'Production' ? 'PRODUCTION' : 'XCODE';
+  const short = (v: unknown) => (typeof v === 'string' && v.length <= 64 ? v : null);
+  return {
+    environment: env,
+    appVersion: short(t.applicationVersion),
+    originalAppVersion: short(t.originalApplicationVersion),
+    sandboxTester: await isSandboxTester(sql, userId),
+  };
 }

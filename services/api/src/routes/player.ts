@@ -75,9 +75,12 @@ import { announcementReadsAvailable, announcementTargetingAvailable, liveOpsAvai
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
 import {
+  acceptedEnvironments,
+  checkAppTransaction,
   createPurchaseIntent,
   nativePurchasesOpen,
   settleAppleTransaction,
+  verifierFor,
   verifyAppleTransaction,
 } from '../services/iap-apple';
 import { cosmeticPurchasesOpen, topUpsOpen } from '../services/iap-provider';
@@ -959,21 +962,44 @@ export function playerRoutes() {
     );
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
-    if (!nativePurchasesOpen(active.config) || !d.appleVerifier)
+    const verifiers = { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null };
+    const verifier = verifierFor(verifiers, req.signedTransaction);
+    if (!nativePurchasesOpen(active.config) || !verifier)
       throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
     if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
     const userId = c.get('user').userId;
     idempotencyKey(c);
     await rateLimit(d.sql, userId, 'iap.transaction', 30, 60000, now);
-    const verified = await verifyAppleTransaction(d.appleVerifier, req.signedTransaction, d.storeEnvironment);
+    const verified = await verifyAppleTransaction(
+      verifier,
+      req.signedTransaction,
+      acceptedEnvironments(d.storeEnvironment, verifiers),
+    );
     return idem(c, 'iap.transaction', req, async (tx) => ({
       body: await settleAppleTransaction(tx, verified, {
         source: 'client',
         callerUserId: userId,
         now,
         config: active.config,
+        storeEnvironment: d.storeEnvironment,
       }),
     }));
+  });
+
+  // IAP-03: StoreKit's signed AppTransaction proves a genuine install of this app and the store environment it runs
+  // in (Production, Sandbox for TestFlight and App Review, Xcode). Read-only: it records nothing and grants nothing.
+  r.post('/iap/app-transaction', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ signedAppTransaction: z.string().min(1).max(16384) }));
+    const now = d.now();
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    const verifiers = { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null };
+    const verifier = verifierFor(verifiers, req.signedAppTransaction);
+    if (!nativePurchasesOpen(active.config) || !verifier?.verifyAppTransaction)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'iap.app_transaction', 10, 60000, now);
+    return ok(c, await checkAppTransaction(d.sql, verifier, req.signedAppTransaction, userId));
   });
 
   r.post('/shop/quotes', async (c) => {

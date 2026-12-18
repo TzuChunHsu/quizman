@@ -85,6 +85,7 @@ export function resetSchemaCapsCache(): void {
   activitySeen = false;
   cosmeticAssetsSeen = false;
   iapLedgerSeen = false;
+  iapOperationsSeen = false;
 }
 
 /** Deploy-code-first compatibility for the optional version-scoped announcement receipts. */
@@ -198,4 +199,18 @@ export async function iapLedgerAvailable(sql: AnySql): Promise<boolean> {
     SELECT to_regclass('economy.iap_transaction_events') IS NOT NULL AS ok`;
   iapLedgerSeen = !!row?.ok;
   return iapLedgerSeen;
+}
+
+/**
+ * Migration 0058 applied (IAP-03, IAP-04, IAP-06): the Sandbox tester list, the App Store notification inbox and the
+ * reconciliation columns of economy.iap_transactions. Without it the notification webhook answers FEATURE_UNAVAILABLE,
+ * Sandbox purchases are never accepted under PRODUCTION, and reconciliation does nothing.
+ */
+let iapOperationsSeen = false;
+export async function iapOperationsAvailable(sql: AnySql): Promise<boolean> {
+  if (iapOperationsSeen) return true; // forward-only
+  const [row] = await sql<{ ok: boolean }[]>`
+    SELECT to_regclass('economy.iap_store_notifications') IS NOT NULL AS ok`;
+  iapOperationsSeen = !!row?.ok;
+  return iapOperationsSeen;
 }
