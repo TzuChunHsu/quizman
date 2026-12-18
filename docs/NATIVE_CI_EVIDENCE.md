@@ -32,7 +32,10 @@ up to two places:
 - `ios` on `macos-26`, as before.
 - `ios-fallback` on `macos-15` (Apple silicon), only when `ios` ends cancelled without a result. It selects the newest
   stable Xcode 26 on that image (the last green primary build used Xcode 26.6) and fails with an error if the image has
-  none. A compile failure on the primary is never retried.
+  none. A compile failure on the primary is never retried. Its condition is `always() && needs.ios.result ==
+'cancelled'`: the earlier `!cancelled()` guard evaluated as false once `ios` was cancelled, so the fallback never ran
+  on a runner shortage (seen twice on PR #73, 2026-12-18). Its first step fails a run whose pull request head has
+  moved on, so a superseded commit neither builds nor passes.
 - `ios-build` reports one result. It passes only when one of the two jobs compiled the app, and fails otherwise, so a
   runner shortage is recorded as "not run", never as a pass.
 

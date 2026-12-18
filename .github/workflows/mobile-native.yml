@@ -87,11 +87,30 @@ jobs:
   ios-fallback:
     needs: ios
     # Only when the primary job was cancelled without a result (no runner, or its time limit). A primary compile
-    # failure is a real failure and is not retried elsewhere. A cancelled workflow run skips this job too.
-    if: ${{ !cancelled() && needs.ios.result == 'cancelled' }}
+    # failure is a real failure and is not retried elsewhere. `!cancelled()` cannot be used here: GitHub evaluates it
+    # as true once the needed job is cancelled, so the fallback was skipped on every runner shortage (PR #73, both
+    # attempts). `always()` lets it start; the first step then stops a run that a newer push superseded, as a failure,
+    # so a superseded commit never reports a pass and never spends a macOS build.
+    if: ${{ always() && needs.ios.result == 'cancelled' && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft) }}
     runs-on: macos-15
     timeout-minutes: 50
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      - name: Stop if a newer push superseded this commit
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          if [[ "$head" != "$SHA" ]]; then
+            echo "::error::Pull request head moved to $head; this run for $SHA was superseded and is not a pass."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
