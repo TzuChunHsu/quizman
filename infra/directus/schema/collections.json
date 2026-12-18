@@ -220,7 +220,8 @@
       "note": "題目（canonical question_id；修改已核准題目會產生新版本）",
       "singleton": false,
       "icon": "quiz",
-      "group": null
+      "group": null,
+      "display_template": "{{category}}・v{{version}}・{{status}}"
     },
     "schema": {
       "name": "ka_questions"
@@ -427,43 +428,64 @@
       {
         "field": "classic_eligible",
         "type": "boolean",
-        "meta": { "required": false, "note": "允許進入經典模式" },
+        "meta": {
+          "required": false,
+          "note": "允許進入經典模式"
+        },
         "schema": {}
       },
       {
         "field": "classic_review_status",
         "type": "string",
-        "meta": { "required": false, "note": "通過大眾題審核才填 approved" },
+        "meta": {
+          "required": false,
+          "note": "通過大眾題審核才填 approved"
+        },
         "schema": {}
       },
       {
         "field": "audience",
         "type": "string",
-        "meta": { "required": false, "note": "一般大眾填 general" },
+        "meta": {
+          "required": false,
+          "note": "一般大眾填 general"
+        },
         "schema": {}
       },
       {
         "field": "familiarity_score",
         "type": "integer",
-        "meta": { "required": false, "note": "大眾熟悉度 0–100，最低 70" },
+        "meta": {
+          "required": false,
+          "note": "大眾熟悉度 0–100，最低 70"
+        },
         "schema": {}
       },
       {
         "field": "knowledge_depth",
         "type": "integer",
-        "meta": { "required": false, "note": "知識深度 1–5，最高 3" },
+        "meta": {
+          "required": false,
+          "note": "知識深度 1–5，最高 3"
+        },
         "schema": {}
       },
       {
         "field": "editorial_quality_score",
         "type": "integer",
-        "meta": { "required": false, "note": "編輯品質 0–100，最低 85" },
+        "meta": {
+          "required": false,
+          "note": "編輯品質 0–100，最低 85"
+        },
         "schema": {}
       },
       {
         "field": "niche_tags",
         "type": "json",
-        "meta": { "required": false, "note": "冷門、角色個性、粉絲考據等標記，非空即排除" },
+        "meta": {
+          "required": false,
+          "note": "冷門、角色個性、粉絲考據等標記，非空即排除"
+        },
         "schema": {}
       },
       {
@@ -516,6 +538,32 @@
           "note": "題目表現（唯讀）"
         },
         "schema": null
+      },
+      {
+        "field": "prompts",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "note": "題幹版本（文字／圖片／圖文）",
+          "options": {
+            "template": "{{type}} {{text}}"
+          }
+        },
+        "schema": null
+      },
+      {
+        "field": "variants",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "note": "作答變體（選擇／填空、難度）",
+          "options": {
+            "template": "{{answer_mode}} {{difficulty}} {{canonical}}"
+          }
+        },
+        "schema": null
       }
     ]
   },
@@ -525,7 +573,8 @@
       "note": "題幹版本（文字/圖片/圖文）",
       "singleton": false,
       "icon": "article",
-      "group": null
+      "group": null,
+      "display_template": "{{type}}・{{text}}"
     },
     "schema": {
       "name": "ka_prompts"
@@ -547,9 +596,16 @@
         "field": "question",
         "type": "uuid",
         "meta": {
-          "required": true
+          "required": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "所屬題目"
         },
-        "schema": {}
+        "schema": {},
+        "relation": {
+          "related": "ka_questions",
+          "one_field": "prompts"
+        }
       },
       {
         "field": "type",
@@ -599,6 +655,19 @@
           "required": false
         },
         "schema": {}
+      },
+      {
+        "field": "variants",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "note": "用這個題幹的作答變體",
+          "options": {
+            "template": "{{answer_mode}} {{difficulty}} {{canonical}}"
+          }
+        },
+        "schema": null
       }
     ]
   },
@@ -608,7 +677,8 @@
       "note": "作答變體（選擇/填空；答案鍵只在伺服器）",
       "singleton": false,
       "icon": "article",
-      "group": null
+      "group": null,
+      "display_template": "{{answer_mode}}・{{difficulty}}・{{canonical}}"
     },
     "schema": {
       "name": "ka_variants"
@@ -630,17 +700,31 @@
         "field": "question",
         "type": "uuid",
         "meta": {
-          "required": true
+          "required": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "所屬題目"
         },
-        "schema": {}
+        "schema": {},
+        "relation": {
+          "related": "ka_questions",
+          "one_field": "variants"
+        }
       },
       {
         "field": "prompt",
         "type": "uuid",
         "meta": {
-          "required": true
+          "required": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "使用的題幹"
         },
-        "schema": {}
+        "schema": {},
+        "relation": {
+          "related": "ka_prompts",
+          "one_field": "variants"
+        }
       },
       {
         "field": "answer_mode",
@@ -750,6 +834,19 @@
           "required": false
         },
         "schema": {}
+      },
+      {
+        "field": "options",
+        "type": "alias",
+        "meta": {
+          "special": ["o2m"],
+          "interface": "list-o2m",
+          "note": "選擇題選項（恰 4 個、恰 1 個正確）",
+          "options": {
+            "template": "{{option_key}}. {{text}}"
+          }
+        },
+        "schema": null
       }
     ]
   },
@@ -759,7 +856,8 @@
       "note": "選擇題選項（恰 4 個、恰 1 個正確）",
       "singleton": false,
       "icon": "article",
-      "group": null
+      "group": null,
+      "display_template": "{{option_key}}. {{text}}"
     },
     "schema": {
       "name": "ka_options"
@@ -781,9 +879,16 @@
         "field": "variant",
         "type": "uuid",
         "meta": {
-          "required": true
+          "required": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "所屬作答變體"
         },
-        "schema": {}
+        "schema": {},
+        "relation": {
+          "related": "ka_variants",
+          "one_field": "options"
+        }
       },
       {
         "field": "option_key",
@@ -4073,6 +4178,10 @@
               {
                 "text": "auth",
                 "value": "auth"
+              },
+              {
+                "text": "quizDuel",
+                "value": "quizDuel"
               }
             ]
           },

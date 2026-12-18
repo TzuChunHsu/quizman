@@ -618,6 +618,11 @@ export const FlagsSchema = z.strictObject({
   /** Category Survival (逛三園) friend-room mode (Owner policy P4). */
   categorySurvival: z.boolean(),
   /**
+   * 極限攻防 (Quiz Duel, ADR 0036): typed ranked plays as alternating turns with one chess clock per player, and
+   * friend rooms of two can choose it. On by default (Owner, 2026-12-18); releases stored before it read it as off.
+   */
+  quizDuel: z.boolean(),
+  /**
    * Retention V3 (Owner approval 2026-12-12, issue #15): history windows of 14 days (solo, ranked) and 7 days (friend
    * rooms) with one shared 20-match limit, 7-day closed rooms, 14-day topic answer detail and a hard 30-day exposure
    * expiry. Shortens what the scheduler deletes, so it stays off until the backup, restore and activation gates in
@@ -940,6 +945,49 @@ export const AuthSchema = z.strictObject({
   linkReminder: z.strictObject({ enabled: z.boolean(), minHoursBetween: int(0, 720) }),
 });
 
+/**
+ * 極限攻防 (Quiz Duel) rules (ADR 0036). Every number is a draft the Owner tunes after real matches; a started match
+ * keeps the values of the release it was created with. Paid time, hints and revives do not exist in this mode.
+ */
+export const QuizDuelSchema = z
+  .strictObject({
+    /** each player's clock at the start of every leg */
+    initialSeconds: int(10, 600),
+    wrongPenaltySeconds: int(0, 30),
+    skipPenaltySeconds: int(0, 60),
+    /** wrong answers on one question before it is replaced at no extra cost */
+    maxWrongPerQuestion: int(1, 10),
+    /** legs per match; the first move swaps each leg */
+    legs: int(1, 3),
+    /** paused hand-over between turns (question loading and animation never cost time) */
+    handoffMs: int(0, 5_000),
+    /** paused break between legs */
+    legBreakMs: int(0, 15_000),
+    /** questions frozen in the match plan; both streams together. A used-up stream ends the match on the clocks. */
+    planQuestions: int(20, 120),
+    /** difficulty mix of the plan, in percent */
+    difficultyWeights: z.strictObject({ EASY: int(0, 100), NORMAL: int(0, 100), HARD: int(0, 100) }),
+    /** friend rooms of exactly two players may choose 極限攻防 for typed answers */
+    friendRooms: z.boolean(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.wrongPenaltySeconds >= r.initialSeconds)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'wrong penalty must be shorter than the clock',
+        path: ['wrongPenaltySeconds'],
+      });
+    if (r.skipPenaltySeconds >= r.initialSeconds)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'skip penalty must be shorter than the clock',
+        path: ['skipPenaltySeconds'],
+      });
+    const w = r.difficultyWeights;
+    if (w.EASY + w.NORMAL + w.HARD !== 100)
+      ctx.addIssue({ code: 'custom', message: 'difficulty weights must add up to 100', path: ['difficultyWeights'] });
+  });
+
 export const GameConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   global: GlobalSchema,
@@ -972,6 +1020,7 @@ export const GameConfigSchema = z.strictObject({
   social: SocialSchema,
   missions: MissionsSchema,
   auth: AuthSchema,
+  quizDuel: QuizDuelSchema,
 });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -1186,6 +1235,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     dailyPlays: true,
     roomSharedEntry: false,
     categorySurvival: false,
+    quizDuel: true,
     retentionV3: false,
     csConsensus: false,
     csCustomCategories: false,
@@ -1333,6 +1383,18 @@ export const DEFAULT_CONFIG: GameConfig = {
   auth: {
     providers: { apple: true, google: true, facebook: true, guest: true },
     linkReminder: { enabled: true, minHoursBetween: 0 },
+  },
+  quizDuel: {
+    initialSeconds: 60,
+    wrongPenaltySeconds: 2,
+    skipPenaltySeconds: 4,
+    maxWrongPerQuestion: 3,
+    legs: 2,
+    handoffMs: 1_500,
+    legBreakMs: 4_000,
+    planQuestions: 60,
+    difficultyWeights: { EASY: 50, NORMAL: 40, HARD: 10 },
+    friendRooms: true,
   },
 };
 

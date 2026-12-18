@@ -40,3 +40,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0032](0032-native-iap-operations.md)              | Self-hosted IAP, step 3: testers, notifications, reconciliation       | accepted (Owner 2026-12-18)                    |
 | [0033](0033-friends-and-referrals.md)              | Friends, permanent friend codes and the referral campaign             | accepted (Owner 2026-12-18)                    |
 | [0034](0034-operations-ready-content.md)           | Operations-ready content: published catalogs, reward claims, missions | accepted (Owner 2026-12-18)                    |
+| [0035](0035-native-apple-sign-in.md)               | Native Sign in with Apple, account center and token revocation        | accepted (Owner 2026-12-18)                    |
+| [0036](0036-quiz-duel.md)                          | 極限攻防 (Quiz Duel) replaces typing ranked; CMS V2 editor            | accepted (Owner 2026-12-18)                    |

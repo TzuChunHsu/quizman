@@ -4,6 +4,10 @@ import {
   eventText,
   isFever,
   FALLBACK_DISPLAY,
+  FALLBACK_QUIZ_DUEL,
+  mergeQuizDuel,
+  quizDuelRuleLines,
+  rankedModeLabels,
   mergeAuth,
   mergeDisplayConfig,
   queueOpenNow,
@@ -212,5 +216,26 @@ describe('sign-in presentation (config auth, flags.accountCenter)', () => {
     expect(a.providers).toEqual({ apple: true, google: true, facebook: true, guest: true });
     expect(mergeAuth({ linkReminder: { minHoursBetween: -3 } }).linkReminder.minHoursBetween).toBe(0);
     expect(mergeAuth({ linkReminder: { minHoursBetween: 1.5 } }).linkReminder.minHoursBetween).toBe(0);
+  });
+});
+
+describe('極限攻防 display (flags.quizDuel)', () => {
+  it('stays hidden when the release does not turn the flag on', () => {
+    expect(mergeQuizDuel({ flags: {} })).toEqual(FALLBACK_QUIZ_DUEL);
+    expect(mergeQuizDuel({ flags: { quizDuel: 'yes' }, quizDuel: { friendRooms: true } }).ranked).toBe(false);
+    expect(mergeDisplayConfig({}).quizDuel.friendRooms).toBe(false);
+    expect(rankedModeLabels({ MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' }, FALLBACK_QUIZ_DUEL).TEXT_ENTRY).toBe(
+      '打字快答',
+    );
+  });
+  it('takes the published values and renames typing ranked', () => {
+    const q = mergeQuizDuel({
+      flags: { quizDuel: true },
+      quizDuel: { friendRooms: true, initialSeconds: 90, wrongPenaltySeconds: 3, skipPenaltySeconds: 999, legs: 2 },
+    });
+    expect(q).toMatchObject({ ranked: true, friendRooms: true, initialSeconds: 90, wrongPenaltySeconds: 3 });
+    expect(q.skipPenaltySeconds).toBe(FALLBACK_QUIZ_DUEL.skipPenaltySeconds); // out of range: keep the default
+    expect(rankedModeLabels({ MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' }, q).TEXT_ENTRY).toBe('極限攻防');
+    expect(quizDuelRuleLines(q)[0]).toContain('90 秒');
   });
 });

@@ -675,6 +675,7 @@ export function internalRoutes() {
         difficulty: z.enum(['EASY', 'NORMAL', 'HARD', 'MIXED']).optional(),
         releaseId: z.string().max(64).optional(),
         timeLimitMs: z.number().int().min(5_000).max(60_000).optional(),
+        mode: z.literal('QUIZ_DUEL').optional(),
       }),
     );
     const now = d.now();

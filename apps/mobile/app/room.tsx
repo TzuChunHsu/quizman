@@ -24,6 +24,7 @@ import {
   validationModeLabel,
 } from '../src/lib/survival.logic';
 import type { AnswerMode } from '../src/lib/types';
+import { quizDuelRuleLines } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
@@ -52,8 +53,11 @@ export default function Room() {
     retry: false,
   });
   const cs = catalog.data ?? null;
-  const [game, setGame] = useState<'QUIZ' | 'SURVIVAL'>('QUIZ');
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
+  const [game, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL'>('QUIZ');
   const survival = game === 'SURVIVAL' && !!cs;
+  // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
+  const duelRoom = game === 'DUEL' && quizDuel.friendRooms;
   const [categoryId, setCategoryId] = useState('random');
   const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
   const modes = availableModes(cs);
@@ -101,8 +105,9 @@ export default function Room() {
         '/v1/rooms',
         {
           method: 'POST',
-          body:
-            survival && csTurn
+          body: duelRoom
+            ? { mode: 'QUIZ_DUEL', topicIds }
+            : survival && csTurn
               ? survivalRoomRequest({
                   categoryId: custom ? 'custom' : categoryId,
                   outcome,
@@ -160,7 +165,9 @@ export default function Room() {
     <Screen
       footer={
         <Button
-          label={survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : '開房'}
+          label={
+            survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : duelRoom ? '開極限攻防房' : '開房'
+          }
           icon="door"
           busy={busy === 'create'}
           disabled={
@@ -202,12 +209,13 @@ export default function Room() {
       </View>
 
       <SectionTitle>開新房間</SectionTitle>
-      {cs ? (
+      {cs || quizDuel.friendRooms ? (
         <Segmented
           label="玩法"
           options={[
             { value: 'QUIZ' as const, label: '搶答比賽' },
-            { value: 'SURVIVAL' as const, label: '逛三園' },
+            ...(quizDuel.friendRooms ? [{ value: 'DUEL' as const, label: '極限攻防' }] : []),
+            ...(cs ? [{ value: 'SURVIVAL' as const, label: '逛三園' }] : []),
           ]}
           value={game}
           onChange={setGame}
@@ -287,35 +295,48 @@ export default function Room() {
         </>
       ) : (
         <>
-          <View style={styles.panel}>
-            <Segmented
-              label="作答方式（整局固定）"
-              options={[
-                { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
-                { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
-              ]}
-              value={mode}
-              onChange={pickMode}
-            />
-            <Segmented
-              label="題數"
-              options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}
-              value={count}
-              onChange={setCount}
-            />
-            <Segmented
-              label="每題時間"
-              options={opts.allowedTimesMs[mode].map((ms) => ({ value: ms, label: secondsText(ms) }))}
-              value={timeMs}
-              onChange={setTimeMs}
-            />
-            <Segmented
-              label="人數上限"
-              options={seats.map((n) => ({ value: n, label: `${n}` }))}
-              value={maxPlayers}
-              onChange={setMaxPlayers}
-            />
-          </View>
+          {duelRoom ? (
+            <View style={styles.panel}>
+              {quizDuelRuleLines(quizDuel).map((l) => (
+                <Body key={l} small>
+                  {`・${l}`}
+                </Body>
+              ))}
+              <Body muted small>
+                極限攻防固定兩人對戰，用打字作答；開房後把房號傳給對手。
+              </Body>
+            </View>
+          ) : (
+            <View style={styles.panel}>
+              <Segmented
+                label="作答方式（整局固定）"
+                options={[
+                  { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
+                  { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+                ]}
+                value={mode}
+                onChange={pickMode}
+              />
+              <Segmented
+                label="題數"
+                options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}
+                value={count}
+                onChange={setCount}
+              />
+              <Segmented
+                label="每題時間"
+                options={opts.allowedTimesMs[mode].map((ms) => ({ value: ms, label: secondsText(ms) }))}
+                value={timeMs}
+                onChange={setTimeMs}
+              />
+              <Segmented
+                label="人數上限"
+                options={seats.map((n) => ({ value: n, label: `${n}` }))}
+                value={maxPlayers}
+                onChange={setMaxPlayers}
+              />
+            </View>
+          )}
 
           <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
             出題範圍

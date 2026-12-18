@@ -4,7 +4,11 @@
 // local development. Only adds what is missing and aligns editor meta; it never alters or drops a column, a
 // collection or a dashboard. Roles, policies, permissions and bookmarks are applied separately by access.js from schema/access/*.json.
 
-const META_KEYS = ['required', 'readonly', 'note'];
+// Editor meta the schema files own. Compared by value (objects as JSON); `options` is only ever added to (choices).
+const META_KEYS = ['required', 'readonly', 'note', 'interface', 'display', 'display_options', 'width', 'hidden'];
+const sameMeta = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// Collection meta the schema files own (how a row reads in lists and relation pickers).
+const COLLECTION_META_KEYS = ['display_template'];
 
 export const STAFF_FIELD = {
   field: 'ka_staff_id',
@@ -42,8 +46,10 @@ export function planSetup({ collections, dashboards, seeds }, current) {
       }
       const meta = now.find((x) => x.field === f.field)?.meta;
       if (!meta || !f.meta) continue;
+      // `special` (m2o / o2m) is aligned only on relation fields, where the schema declares the relation itself
+      const keys = f.relation || f.meta.special?.includes?.('o2m') ? [...META_KEYS, 'special'] : META_KEYS;
       const patch = Object.fromEntries(
-        META_KEYS.filter((k) => k in f.meta && (meta[k] ?? null) !== f.meta[k]).map((k) => [k, f.meta[k]]),
+        keys.filter((k) => k in f.meta && !sameMeta(meta[k], f.meta[k])).map((k) => [k, f.meta[k]]),
       );
       const options = missingChoices(meta.options, f.meta.options);
       if (options) patch.options = options;
@@ -51,12 +57,24 @@ export function planSetup({ collections, dashboards, seeds }, current) {
         ops.push({ op: 'patchFieldMeta', collection: c.collection, field: f.field, meta: patch });
     }
   }
+  for (const c of collections) {
+    if (!have.has(c.collection) || !c.meta) continue;
+    const now = current.collectionMeta?.[c.collection] ?? {};
+    // set only while the CMS has none, so a template the Owner wrote in the CMS is kept
+    const patch = Object.fromEntries(
+      COLLECTION_META_KEYS.filter((k) => c.meta[k] && (now[k] ?? null) === null).map((k) => [k, c.meta[k]]),
+    );
+    if (Object.keys(patch).length) ops.push({ op: 'patchCollectionMeta', collection: c.collection, meta: patch });
+  }
   for (const c of collections)
     for (const f of c.fields ?? []) {
-      const target = f.schema?.foreign_key_table;
+      // `relation.related` declares an editor-only relation (no database foreign key) on a column that already
+      // exists; `schema.foreign_key_table` declares one with a foreign key
+      const target = f.schema?.foreign_key_table ?? f.relation?.related;
       if (!target) continue;
+      const metaOnly = !f.schema?.foreign_key_table;
       const oneField = f.relation?.one_field ?? null;
-      const onDelete = f.relation?.on_delete ?? null;
+      const onDelete = metaOnly ? null : (f.relation?.on_delete ?? null);
       const r = current.relations.find((x) => x.collection === c.collection && x.field === f.field);
       if (!r) {
         ops.push({
@@ -66,7 +84,7 @@ export function planSetup({ collections, dashboards, seeds }, current) {
             field: f.field,
             related_collection: target,
             ...(oneField ? { meta: { one_field: oneField } } : {}),
-            ...(onDelete ? { schema: { on_delete: onDelete } } : {}),
+            ...(metaOnly ? { schema: null } : onDelete ? { schema: { on_delete: onDelete } } : {}),
           },
         });
         continue;
@@ -130,6 +148,8 @@ export function describeOp(o) {
       return `+ ${o.collection}.${o.body.field}`;
     case 'patchFieldMeta':
       return `~ ${o.collection}.${o.field} ${Object.keys(o.meta).join(', ')}`;
+    case 'patchCollectionMeta':
+      return `~ ${o.collection} ${Object.keys(o.meta).join(', ')}`;
     case 'createRelation':
       return `+ relation ${o.body.collection}.${o.body.field} → ${o.body.related_collection}`;
     case 'patchRelation':
@@ -161,12 +181,15 @@ export async function readCurrentWithServices(services, getSchema, collections, 
   const fs = new services.FieldsService({ schema });
   const rs = new services.RelationsService({ schema });
   const ds = new services.DashboardsService({ schema });
-  const existing = (await cs.readByQuery()).map((c) => c.collection);
+  const all = await cs.readByQuery();
+  const existing = all.map((c) => c.collection);
+  const collectionMeta = Object.fromEntries(all.map((c) => [c.collection, c.meta ?? {}]));
   const fields = {};
   for (const c of collections)
     if (existing.includes(c.collection)) fields[c.collection] = await fs.readAll(c.collection);
   return {
     collections: existing,
+    collectionMeta,
     fields,
     relations: await rs.readAll(),
     dashboards: (await ds.readByQuery({ fields: ['name'], limit: -1 })).map((d) => d.name),
@@ -235,6 +258,8 @@ export function serviceRunner(services, getSchema) {
         return new services.FieldsService({ schema }).createField(o.collection, o.body);
       case 'patchFieldMeta':
         return new services.FieldsService({ schema }).updateField(o.collection, { field: o.field, meta: o.meta });
+      case 'patchCollectionMeta':
+        return new services.CollectionsService({ schema }).updateOne(o.collection, { meta: o.meta });
       case 'createRelation':
         return new services.RelationsService({ schema }).createOne(o.body);
       case 'patchRelation':

@@ -229,8 +229,16 @@ export const CreateSurvivalRoomReqZ = z.strictObject({
     .strictObject({ title: z.string().trim().min(1).max(48), rules: z.string().trim().max(200).optional() })
     .optional(),
 });
+/**
+ * 極限攻防 (Quiz Duel) friend room: exactly two players, typed answers, chess clocks. Every number comes from
+ * config.quizDuel (the clock, penalties, legs and the question budget); the host only picks the topics.
+ */
+export const CreateDuelRoomReqZ = z.strictObject({
+  mode: z.literal('QUIZ_DUEL'),
+  topicIds: z.array(uuid).min(1).max(10),
+});
 /** Old clients send the quiz shape without `mode`; it still parses as a quiz room. */
-export const CreateRoomReqZ = z.union([CreateSurvivalRoomReqZ, CreateQuizRoomReqZ]);
+export const CreateRoomReqZ = z.union([CreateSurvivalRoomReqZ, CreateDuelRoomReqZ, CreateQuizRoomReqZ]);
 export const JoinRoomReqZ = z.strictObject({
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
   inviteToken: z.string().max(128).optional(),
@@ -253,8 +261,9 @@ export const SettlementReqZ = z.strictObject({
   seasonId: uuid.nullable(),
   rulesetHash: z.string().length(64),
   status: z.enum(['COMPLETED', 'ABORTED', 'NO_CONTEST']),
-  questionCount: z.number().int().min(1).max(30),
-  exposedQuestions: z.record(uuid, z.number().int().min(0).max(30)).optional(),
+  /** quiz: questions in the plan (≤ 30); 極限攻防: questions shown to either player (≤ config.quizDuel.planQuestions) */
+  questionCount: z.number().int().min(1).max(120),
+  exposedQuestions: z.record(uuid, z.number().int().min(0).max(120)).optional(),
   endedAt: z.string(),
   players: z.array(SettlementPlayerZ).min(1).max(12),
   summaryHash: z.string().length(64),

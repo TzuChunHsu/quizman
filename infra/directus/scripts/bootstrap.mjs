@@ -34,12 +34,15 @@ async function directus(path, method = 'GET', body) {
 
 const dashboards = JSON.parse(readFileSync(resolve(import.meta.dirname, '../schema/dashboards.json'), 'utf8'));
 const seeds = JSON.parse(readFileSync(resolve(import.meta.dirname, '../schema/seed-items.json'), 'utf8'));
-const existing = (await directus('/collections')).map((c) => c.collection);
+const allCollections = await directus('/collections');
+const existing = allCollections.map((c) => c.collection);
+const collectionMeta = Object.fromEntries(allCollections.map((c) => [c.collection, c.meta ?? {}]));
 const fields = {};
 for (const c of collections)
   if (existing.includes(c.collection)) fields[c.collection] = await directus(`/fields/${c.collection}`);
 const current = {
   collections: existing,
+  collectionMeta,
   fields,
   relations: await directus('/relations'),
   dashboards: (await directus('/dashboards?fields=name&limit=-1')).map((d) => d.name),
@@ -59,6 +62,8 @@ await applySetup(
         return directus(`/fields/${o.collection}`, 'POST', o.body);
       case 'patchFieldMeta':
         return directus(`/fields/${o.collection}/${o.field}`, 'PATCH', { meta: o.meta });
+      case 'patchCollectionMeta':
+        return directus(`/collections/${o.collection}`, 'PATCH', { meta: o.meta });
       case 'createRelation':
         return directus('/relations', 'POST', o.body);
       case 'createItem':

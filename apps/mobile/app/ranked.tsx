@@ -13,7 +13,7 @@ import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
 import { useSocketWake } from '../src/lib/ws-wake';
 import { renewalIsFinal } from '../src/lib/ws.logic';
-import { queueOpenNow, scheduleText } from '../src/lib/remote-config.logic';
+import { queueOpenNow, quizDuelRuleLines, rankedModeLabels, scheduleText } from '../src/lib/remote-config.logic';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
@@ -27,7 +27,9 @@ interface Admission {
 export default function Ranked() {
   const palette = usePalette();
   const styles = useStyles();
-  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
+  const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const labels = rankedModeLabels(baseLabels, quizDuel);
   const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
@@ -150,6 +152,7 @@ export default function Ranked() {
   };
 
   const availability = useRankedAvailability();
+  const duelRules = quizDuel.ranked && mode === 'TEXT_ENTRY';
   const open = availability?.[mode] === true && queueOpenNow(schedule[mode], Date.now());
   useEffect(() => {
     if (params.requeue !== '1' || requeued.current || !open) return;
@@ -179,13 +182,16 @@ export default function Ranked() {
       ) : (
         <>
           <View style={styles.rules}>
-            <Text style={styles.rulesTitle}>排位規則</Text>
-            {[
-              '一對一，同時出題、伺服器計時',
-              '同分為和局，不比毫秒',
-              '中途離開視為落敗',
-              '選擇題與打字快答各自計分、各自排行',
-            ].map((l) => (
+            <Text style={styles.rulesTitle}>{duelRules ? `${labels.TEXT_ENTRY}規則` : '排位規則'}</Text>
+            {(duelRules
+              ? [...quizDuelRuleLines(quizDuel), '中途離開視為落敗']
+              : [
+                  '一對一，同時出題、伺服器計時',
+                  '同分為和局，不比毫秒',
+                  '中途離開視為落敗',
+                  `${labels.MULTIPLE_CHOICE}與${labels.TEXT_ENTRY}各自計分、各自排行`,
+                ]
+            ).map((l) => (
               <View key={l} style={styles.ruleRow}>
                 <Icon name="check" size={16} color={palette.chalk} strokeWidth={3} />
                 <Text style={styles.ruleText}>{l}</Text>

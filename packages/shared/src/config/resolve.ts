@@ -111,6 +111,7 @@ export const FLAGS_ADDED_OFF = [
   'achievementRewards',
   'opponentCosmetics',
   'accountCenter',
+  'quizDuel',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
@@ -120,6 +121,7 @@ export const GROUPS_ADDED_BEHIND_FLAG = [
   'cosmetics',
   'social',
   'missions',
+  'quizDuel',
 ] as const satisfies readonly (keyof GameConfig)[];
 
 /**
@@ -304,6 +306,15 @@ export function publicConfig(c: GameConfig, version: string) {
       defaultTimeMs: c.room.defaultTimeMs,
     },
     ranked: { timezone: c.ranked.timezone, schedule: c.ranked.schedule },
+    // 極限攻防: the rules players see before they start; the room and the API apply the same published values
+    quizDuel: {
+      initialSeconds: c.quizDuel.initialSeconds,
+      wrongPenaltySeconds: c.quizDuel.wrongPenaltySeconds,
+      skipPenaltySeconds: c.quizDuel.skipPenaltySeconds,
+      maxWrongPerQuestion: c.quizDuel.maxWrongPerQuestion,
+      legs: c.quizDuel.legs,
+      friendRooms: c.flags.quizDuel && c.quizDuel.friendRooms,
+    },
     credits: {
       freeCap: c.credits.freeCap,
       reserveCap: c.credits.reserveCap,
