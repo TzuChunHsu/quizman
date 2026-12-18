@@ -5,7 +5,7 @@ export function checkSurvivalDraft(row, previous) {
   if (row.revision !== revision || row.stamp !== b.id + ':' + revision || row.slug !== b.id)
     throw Error('已有新版，請重新載入分類');
   const valid = (s, max) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
-  const old = typeof previous?.bank === 'string' ? JSON.parse(previous.bank) : previous?.bank;
+  const current = previous?.bank;
   if (
     !valid(b.id, 48) ||
     !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(b.id) ||
@@ -13,7 +13,7 @@ export function checkSurvivalDraft(row, previous) {
     b.schemaVersion !== 1 ||
     !Number.isSafeInteger(b.version) ||
     b.version < 1 ||
-    b.version <= (old?.version ?? 0) ||
+    b.version <= (current?.version ?? 0) ||
     b.version > 2147483647 ||
     b.publishStatus !== 'DRAFT' ||
     b.enabled !== false ||
@@ -47,7 +47,7 @@ export function checkSurvivalDraft(row, previous) {
     throw Error('答案數量或分類類型不符');
   if (!Number.isSafeInteger(row.sequence) || row.sequence < (previous?.sequence ?? 0) || row.sequence > 2147483647)
     throw Error('答案序號錯誤');
-  const existing = new Set(old?.answers.map((a) => a.id) ?? []);
+  const existing = new Set(current?.answers.map((a) => a.id) ?? []);
   const ids = new Set(),
     keys = new Set();
   const norm = (s) => s.normalize('NFKC').trim().toLowerCase();

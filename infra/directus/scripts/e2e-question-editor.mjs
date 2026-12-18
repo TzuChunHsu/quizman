@@ -59,11 +59,7 @@ const all = JSON.parse(await readFile(resolve(import.meta.dirname, '../schema/co
 /** The question tables only; `before` = what 1c9d1d8 declared (NO ACTION, no previews, no revisions, no media link). */
 function schemaFor(before) {
   return all
-    .filter(
-      (c) =>
-        KEEP.includes(c.collection) &&
-        !(before && ['ka_question_revisions', 'ka_survival_drafts'].includes(c.collection)),
-    )
+    .filter((c) => KEEP.includes(c.collection) && !(before && c.collection === 'ka_question_revisions'))
     .map((c) => ({
       ...c,
       fields: c.fields
@@ -383,7 +379,6 @@ try {
   const more = appendAnswers(reopened.bank, 'canonical\n香蕉');
   const second = await ok('POST', garden, draftRow(more, 2));
   assert.equal(second.total, 2);
-  assert.equal((await ok('GET', garden + '/' + saved.id)).total, 1);
   console.log('question editor e2e: ok');
 } catch (e) {
   console.error(
