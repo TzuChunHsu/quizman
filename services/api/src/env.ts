@@ -11,6 +11,7 @@ import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
+import { appleRuntime } from './services/apple/runtime';
 
 export interface EnvBindings {
   ENVIRONMENT?: string;
@@ -36,6 +37,12 @@ export interface EnvBindings {
   INVITE_BASE_URL?: string;
   ADMOB_REWARDED_UNITS?: string;
   STORE_ENVIRONMENT?: string;
+  /** Apple native purchases (ADR 0031, 0032). Bundle id and App Apple ID are vars; the APPLE_IAP_* values are secrets. */
+  APPLE_BUNDLE_ID?: string;
+  APPLE_APP_APPLE_ID?: string;
+  APPLE_IAP_KEY_ID?: string;
+  APPLE_IAP_ISSUER_ID?: string;
+  APPLE_IAP_PRIVATE_KEY?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
   /** public cosmetic art (ADR 0029); commented out in wrangler.toml until the Owner creates the bucket */
@@ -182,6 +189,10 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     throw new ConfigError('production must accept PRODUCTION store events only');
   const mediaStore: MediaStore | null = env.MEDIA_BUCKET ? r2MediaStore(env.MEDIA_BUCKET) : null;
   const cosmeticStore: MediaStore | null = env.COSMETIC_BUCKET ? r2MediaStore(env.COSMETIC_BUCKET) : null;
+  if (env.APPLE_APP_APPLE_ID && !/^[1-9]\d{0,14}$/.test(env.APPLE_APP_APPLE_ID.trim()))
+    throw new ConfigError('invalid APPLE_APP_APPLE_ID');
+  // Nothing here touches the network or the Apple library: verifiers and API clients are built on first use.
+  const apple = appleRuntime(env, storeEnvironment, true);
   return {
     sql: connect({ url, max: 5, prepare: false }),
     now,
@@ -202,6 +213,9 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
     inviteBaseUrl: env.INVITE_BASE_URL ?? 'http://127.0.0.1:5173',
     storeEnvironment,
+    appleVerifier: apple.verifier,
+    appleSandboxVerifier: apple.sandboxVerifier,
+    appleServerApi: apple.serverApi,
     admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL

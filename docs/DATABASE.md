@@ -48,7 +48,10 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
   `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`, `early_refunds` (refunds that
   arrived before their purchase, migration 0011); native purchase intents `iap_purchase_intents` (insert-only),
   verdicts `iap_transactions` (status moves forward only) and evidence `iap_transaction_events` (append-only, digests
-  only, no receipts) (migration 0057, [ADR 0031](adr/0031-provider-neutral-iap-transactions.md)).
+  only, no receipts) (migration 0057, [ADR 0031](adr/0031-provider-neutral-iap-transactions.md)); Sandbox tester
+  allow-list `iap_sandbox_testers` (revoked, never deleted) and the App Store notification inbox
+  `iap_store_notifications` (append-only, one row per notification, digests only), plus the reconciliation schedule on
+  `iap_transactions` (migration 0058, [ADR 0032](adr/0032-native-iap-operations.md)).
 - **ops**: `idempotency_keys`, `admin_action_requests`, `action_approvals` (append-only), `audit_log` (append-only),
   `runtime_flags`, `settlement_inbox`, `projection_outbox`, `account_deletion_jobs`, `release_publish_log`,
   `support_requests`, `rate_limits`, `staff`; `rate_limits_ephemeral` (UNLOGGED: short-lived answer, room ticket and

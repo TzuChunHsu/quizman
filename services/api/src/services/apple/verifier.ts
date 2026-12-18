@@ -29,6 +29,7 @@ export type AppleLibrary = typeof AppleLibraryModule;
 export type AppleEnvironment = 'Production' | 'Sandbox';
 export type AppleTransaction = AppleLibraryModule.JWSTransactionDecodedPayload;
 export type AppleNotification = AppleLibraryModule.ResponseBodyV2DecodedPayload;
+export type AppleAppTransaction = AppleLibraryModule.AppTransaction;
 
 export type AppleVerifyOutcome<T> =
   | { ok: true; payload: T }
@@ -47,6 +48,8 @@ export interface AppleVerifier {
   readonly environment: AppleEnvironment;
   verifyTransaction(signedTransaction: string): Promise<AppleVerifyOutcome<AppleTransaction>>;
   verifyNotification(signedPayload: string): Promise<AppleVerifyOutcome<AppleNotification>>;
+  /** StoreKit's signed AppTransaction: proves a genuine install of this app and the store environment it runs in. */
+  verifyAppTransaction?(signedAppTransaction: string): Promise<AppleVerifyOutcome<AppleAppTransaction>>;
 }
 
 type Importer = () => Promise<AppleLibrary>;
@@ -122,6 +125,7 @@ export async function createAppleVerifierWithRoots(
     environment: cfg.environment,
     verifyTransaction: (jws) => run(() => verifier.verifyAndDecodeTransaction(jws)),
     verifyNotification: (jws) => run(() => verifier.verifyAndDecodeNotification(jws)),
+    verifyAppTransaction: (jws) => run(() => verifier.verifyAndDecodeAppTransaction(jws)),
   };
 }
 
@@ -253,4 +257,27 @@ export async function appleSelfTest(
     leafValidUntil: leafValidUntil.toISOString(),
     leafExpired,
   };
+}
+
+/**
+ * The store environment a signed Apple payload claims, read WITHOUT verification. Use it only to pick which verifier
+ * (Production or Sandbox) to run; that verifier then checks the signature and refuses a payload from any other
+ * environment, so a forged claim can only select a verifier that rejects it. Returns null for anything that is not a
+ * JWS with a readable payload.
+ */
+export function claimedEnvironment(jws: string): AppleEnvironment | null {
+  const parts = jws.split('.');
+  if (parts.length !== 3 || parts[1]!.length > 32_768) return null;
+  try {
+    const b64 = parts[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))) as {
+      environment?: unknown;
+      data?: { environment?: unknown };
+      receiptType?: unknown;
+    };
+    const env = json.environment ?? json.data?.environment ?? json.receiptType;
+    return env === 'Sandbox' || env === 'Production' ? env : null;
+  } catch {
+    return null;
+  }
 }

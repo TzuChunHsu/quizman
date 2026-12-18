@@ -83,6 +83,7 @@ describe('store top-up controls (ADR 0030)', () => {
     const { tok } = await player();
     const s = await store(tok);
     expect(s.purchasesEnabled).toBe(true);
+    expect(s.storeProvider).toBe('revenuecat');
     expect(s.gemPacks.length).toBeGreaterThan(0);
     expect((await catalog(tok)).purchasesEnabled).toBe(true);
   });
@@ -92,7 +93,7 @@ describe('store top-up controls (ADR 0030)', () => {
     // bought while top-ups were on; the store reports it after the switch
     await publishWith(true, { enabled: false, provider: 'revenuecat' });
     const s = await store(tok);
-    expect(s).toMatchObject({ purchasesEnabled: false, gemPacks: [] });
+    expect(s).toMatchObject({ purchasesEnabled: false, storeProvider: null, gemPacks: [] });
     expect((await catalog(tok)).purchasesEnabled).toBe(true);
 
     expect(await delivery(tok, 'gems_60', 'sw-tx-1')).toEqual({ status: 'PENDING' });

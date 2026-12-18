@@ -2,6 +2,7 @@
 import { createApp } from './app';
 import { depsFromEnv, type EnvBindings } from './env';
 import { runScheduled } from './jobs/tasks';
+import { loadActiveConfig } from './services/config-provider';
 
 export default {
   async fetch(req: Request, env: EnvBindings, ctx: ExecutionContext): Promise<Response> {
@@ -15,6 +16,14 @@ export default {
     ctx.waitUntil(
       runScheduled(deps.sql, deps.now(), deps.log, {
         revokeRealtimeAccount: env.REALTIME ? deps.realtime?.revokeAccount : undefined,
+        iap: deps.appleServerApi
+          ? {
+              verifiers: { primary: deps.appleVerifier ?? null, sandbox: deps.appleSandboxVerifier ?? null },
+              serverApi: deps.appleServerApi,
+              storeEnvironment: deps.storeEnvironment,
+              config: async () => (await loadActiveConfig(deps.sql, deps.now())).config,
+            }
+          : undefined,
       })
         .then((r) => deps.log('info', 'scheduled', r))
         .finally(() => deps.sql.end({ timeout: 5 })),

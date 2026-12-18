@@ -5,6 +5,7 @@ import type { AppEnv } from '../app';
 import { ok } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
 import { handleRevenueCatEvent, verifyWebhookAuth } from '../services/iap';
+import { handleAppleNotification } from '../services/iap-notifications';
 import {
   admobKeys,
   isAdmobSetupProbe,
@@ -34,6 +35,34 @@ export function webhookRoutes() {
     const out = await handleRevenueCatEvent(d.sql, raw, { storeEnvironment: d.storeEnvironment, now, config });
     d.log('info', 'revenuecat webhook', { status: out.status });
     return ok(c, out);
+  });
+  /**
+   * App Store Server Notifications V2 (IAP-04, ADR 0032). Apple's signature is the authentication; the same URL serves
+   * Production and Sandbox (the payload's environment picks the verifier, which then checks it). Active whenever a
+   * verifier and migration 0058 are present, independent of the purchase switches, so refunds of earlier purchases
+   * are never missed (ADR 0030 §6). 401 for data that is not genuine, 503 when verification must be retried.
+   */
+  r.post('/apple', async (c) => {
+    const d = c.get('deps');
+    const text = await c.req.text();
+    let signedPayload: unknown;
+    try {
+      signedPayload = (JSON.parse(text) as { signedPayload?: unknown }).signedPayload;
+    } catch {
+      throw new ApiError('VALIDATION_FAILED', 'invalid JSON');
+    }
+    if (typeof signedPayload !== 'string' || signedPayload.length < 16 || signedPayload.length > 60 * 1024)
+      throw new ApiError('VALIDATION_FAILED', 'signedPayload required');
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    const out = await handleAppleNotification(
+      d.sql,
+      { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null },
+      signedPayload,
+      { storeEnvironment: d.storeEnvironment, source: 'webhook', now, config },
+    );
+    d.log('info', 'apple notification', { outcome: out.outcome, duplicate: out.duplicate });
+    return ok(c, { outcome: out.outcome, duplicate: out.duplicate });
   });
   /** Google-signed rewarded callback. A signed setup probe has no session and cannot touch the database. */
   r.get('/admob-ssv', async (c) => {

@@ -435,5 +435,20 @@ checks AS (
                             'guarded; triggers present') END
   FROM unnest(ARRAY['economy.iap_purchase_intents', 'economy.iap_transactions',
                     'economy.iap_transaction_events']) AS t
+  UNION ALL
+  -- 0058: the sandbox tester list cannot be deleted from (revoke only) and the notification inbox is append-only
+  SELECT 'iap.operations_guarded',
+         to_regclass('economy.iap_store_notifications') IS NULL
+         OR (NOT has_table_privilege('ka_api', to_regclass('economy.iap_sandbox_testers'), 'DELETE')
+             AND NOT has_table_privilege('ka_api', to_regclass('economy.iap_store_notifications'), 'DELETE')
+             AND NOT has_table_privilege('ka_api', to_regclass('economy.iap_store_notifications'), 'UPDATE')
+             AND (SELECT count(*) FROM pg_trigger
+                  WHERE NOT tgisinternal AND tgfoid = 'ops.forbid_mutation()'::regprocedure
+                    AND tgrelid = to_regclass('economy.iap_store_notifications')) = 1
+             AND (SELECT count(*) FROM pg_trigger
+                  WHERE NOT tgisinternal AND tgrelid = to_regclass('economy.iap_sandbox_testers')
+                    AND tgfoid = to_regprocedure('economy.iap_sandbox_testers_guard()')) = 1),
+         CASE WHEN to_regclass('economy.iap_store_notifications') IS NULL THEN 'not created yet (0058)'
+              ELSE 'tester list revoke-only, notification inbox append-only' END
 )
 SELECT check_id, passed, detail FROM checks ORDER BY passed, check_id;

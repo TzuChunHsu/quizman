@@ -11,7 +11,7 @@ runs:
         # The primary macos-26 image already defaults to the Xcode used by the last green build (26.6). Other images
         # may default to an older major version, so pick the newest installed stable Xcode 26 and fail clearly if
         # the image has none, instead of compiling against an unsupported toolchain.
-        current=$(xcodebuild -version | head -1)
+        current=$(xcodebuild -version | sed -n 1p)
         echo "Default toolchain: $current"
         if [[ "$current" != "Xcode 26."* ]]; then
           shopt -s nullglob

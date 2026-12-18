@@ -2,6 +2,13 @@
  * Scheduled maintenance (Worker cron, plan §06 jobs, T02B-07, T05-06, T10-05). Every task is idempotent and bounded,
  * so overlapping or repeated cron invocations are safe. Consumer of config.rating (season length, soft reset) and config.ops.
  */
+import {
+  historyDue,
+  reconcileHeld,
+  reconcileHeldDue,
+  sweepNotificationHistory,
+  type IapJobDeps,
+} from './iap-reconcile';
 import type { Sql, TxSql } from '@ka/db';
 import { softReset } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
@@ -432,7 +439,13 @@ export async function runScheduled(
   sql: Sql,
   now: number,
   log: (l: 'info' | 'warn' | 'error', m: string, f?: Record<string, unknown>) => void,
-  opts: { budgetMs?: number; clock?: () => number; revokeRealtimeAccount?: RealtimeClient['revokeAccount'] } = {},
+  opts: {
+    budgetMs?: number;
+    clock?: () => number;
+    revokeRealtimeAccount?: RealtimeClient['revokeAccount'];
+    /** native purchase reconciliation (IAP-06); absent: the steps do not run */
+    iap?: IapJobDeps;
+  } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
   const clock = opts.clock ?? Date.now;
@@ -467,6 +480,16 @@ export async function runScheduled(
     ['lifecycle', () => pruneLifecycle(sql, now)],
     ['historyPurge', () => purgeHistory(sql, now)],
     ['projectionResync', () => runResyncs(sql, now)],
+    // IAP-06: held native purchases every 5 minutes, Apple's notification history hourly (iap-reconcile.ts)
+    ...(opts.iap && reconcileHeldDue(now)
+      ? ([['iapReconcile', () => reconcileHeld(sql, opts.iap!, now, log)]] as [string, () => Promise<unknown>][])
+      : []),
+    ...(opts.iap && historyDue(now)
+      ? ([['iapHistory', () => sweepNotificationHistory(sql, opts.iap!, now, log)]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)
       ? ([

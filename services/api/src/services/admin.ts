@@ -20,6 +20,7 @@ import { eligibleAt, executeCancel, executePublish, mailApprovals, publishFacts 
 import { activateFacts, executeActivate, executeStatus, redeemApprovals } from './redemption';
 import { restoreAnnouncement, withdrawAnnouncement } from './announcements';
 import { executeRevocation, revocationFacts } from './cosmetic-revoke';
+import { setSandboxTester } from './iap-testers';
 import { clearTopicCache } from './topics';
 import { credit, ensureWallets } from './wallet';
 import {
@@ -135,6 +136,10 @@ export const ADMIN_POLICIES: Record<AdminActionReq['action'], Policy> = {
     approvals: () => 1,
     facts: (tx, t) => revocationFacts(tx, 'cosmetic_unrevoke', t),
   },
+  // Sandbox testers (IAP-03, iap-testers.ts): the Owner alone decides whose Sandbox purchases are granted in a
+  // Production deployment; adding is at confirmation level, removing is a safe kill switch (Sandbox purchases are held)
+  iap_tester_add: { roles: ['OWNER'], approvals: () => 1 },
+  iap_tester_remove: { roles: ['OWNER'], approvals: () => 0 },
 };
 
 async function staffRole(sql: Sql | TxSql, userId: string): Promise<StaffRole> {
@@ -784,6 +789,19 @@ async function execute(tx: TxSql, requestId: string, ctx: { now: number; rng: Rn
     case 'cosmetic_unrevoke':
       result = await executeRevocation(tx, r.action, t, r.reason, r.requested_by);
       break;
+    case 'iap_tester_add':
+    case 'iap_tester_remove': {
+      const u = await needUser();
+      if (u.is_guest && r.action === 'iap_tester_add')
+        throw new ApiError('VALIDATION_FAILED', 'a Sandbox tester must be a linked account');
+      result = await setSandboxTester(tx, {
+        userId: t,
+        tester: r.action === 'iap_tester_add',
+        note: r.reason,
+        requestId,
+      });
+      break;
+    }
     case 'analytics_exclude':
     case 'analytics_include': {
       const kind = p.kind === 'RUN' ? 'RUN' : p.kind === 'USER' ? 'USER' : null;

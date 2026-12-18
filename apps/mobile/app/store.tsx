@@ -3,12 +3,14 @@
  * on one calm page. One recommended pack, no countdown timers, no fake discounts, every perk written out.
  *
  * Buying goes through App Store / Google Play (RevenueCat); the server grants everything from the verified webhook.
+ * IAP-05: when the server selects the native provider and this build carries StoreKit (native-iap profile only), iOS
+ * buys through native-iap.ts instead, and the server grants from Apple's signed transaction. Never both at once.
  * BLOCKED until the products exist in App Store Connect / Play Console and the SKUs are mapped in the CMS: while
  * purchases are off the page still shows what each product would give, with buttons disabled and a plain notice.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet, Tag } from '../src/components/game';
@@ -19,6 +21,8 @@ import { Banner, Body, Button, Card, Floor } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
 import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
+import { nativeApi, nativeIapLinked, nativeStore } from '../src/lib/native-iap';
+import { buyNativeProduct, nativeResultText, recoverNativePurchases } from '../src/lib/native-iap.logic';
 import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../src/lib/purchases';
 import {
   checkPendingReceipt,
@@ -42,6 +46,8 @@ let activeStoreOperation = false;
 
 interface ShopView {
   purchasesEnabled: boolean;
+  /** which store path sells top-ups; null while top-ups are closed (older servers omit it: RevenueCat) */
+  storeProvider?: 'revenuecat' | 'native' | null;
   gemPacks: GemPackRow[];
 }
 
@@ -59,10 +65,13 @@ export default function StoreScreen() {
   });
   const sorted = sortStore(shop.data?.gemPacks ?? [], storePlatform);
   const ids = [sorted.starter, sorted.club, ...sorted.packs].filter(Boolean).map((r) => r!.product_id);
+  // native only when the server selects it AND this build links StoreKit; a native selection without it stays closed
+  const native = shop.data?.storeProvider === 'native' && nativeIapLinked();
+  const storeReady = native || (shop.data?.storeProvider !== 'native' && purchasesConfigured());
   const prices = useQuery({
-    queryKey: ['store-prices', me?.userId, ids.join(',')],
-    queryFn: ({ signal }) => storePrices(me!.userId, ids, signal),
-    enabled: !!me && !me.isGuest && purchasesConfigured() && ids.length > 0 && !!shop.data?.purchasesEnabled,
+    queryKey: ['store-prices', me?.userId, native ? 'native' : 'revenuecat', ids.join(',')],
+    queryFn: ({ signal }) => (native ? nativeStore.prices(ids) : storePrices(me!.userId, ids, signal)),
+    enabled: !!me && !me.isGuest && storeReady && ids.length > 0 && !!shop.data?.purchasesEnabled,
   });
   const userId = me?.userId;
   const stored = useQuery({
@@ -87,7 +96,30 @@ export default function StoreScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [needLink, setNeedLink] = useState(false);
-  const open = !!shop.data?.purchasesEnabled && purchasesConfigured();
+  const open = !!shop.data?.purchasesEnabled && storeReady;
+  const nativeUser = native && !!userId && !me?.isGuest ? userId : null;
+  // StoreKit replays unfinished transactions; settle them whenever the page opens for a linked account.
+  useEffect(() => {
+    if (!nativeUser || activeStoreOperation) return;
+    let live = true;
+    activeStoreOperation = true;
+    void recoverNativePurchases(nativeApi, nativeStore)
+      .then(async (r) => {
+        if (!live) return;
+        if (r.held > 0) setMsg({ kind: 'info', text: '有付款正在確認中，完成後會自動入帳。' });
+        if (r.granted + r.refunded > 0)
+          await Promise.all(
+            ['shop', 'me', 'credits', 'liveops', 'inventory'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+          );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        activeStoreOperation = false;
+      });
+    return () => {
+      live = false;
+    };
+  }, [nativeUser, qc]);
   const available = (row: GemPackRow) =>
     open &&
     !!prices.data?.[row.product_id] &&
@@ -135,6 +167,19 @@ export default function StoreScreen() {
     setBusy(r.product_id);
     setMsg(null);
     try {
+      if (native) {
+        const buyer = me.userId;
+        const result = await buyNativeProduct(nativeApi, nativeStore, r.product_id, () => {
+          if (useSession.getState().me?.userId !== buyer) throw new Error('帳號已變更，請重新確認。');
+        });
+        const text = nativeResultText(result);
+        if (text && useSession.getState().me?.userId === buyer) setMsg(text);
+        if (result === 'GRANTED' || result === 'REFUNDED')
+          await Promise.all(
+            ['shop', 'me', 'credits', 'liveops', 'inventory'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+          );
+        return;
+      }
       const transactionId = await buyProduct(me.userId, r.product_id);
       const receipt = { userId: me.userId, transactionId, productId: r.product_id };
       setPendingReceipt(receipt);
