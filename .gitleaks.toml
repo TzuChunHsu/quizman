@@ -29,3 +29,10 @@ description = "Generated config editor field list: the generic-api-key rule matc
 condition = "AND"
 paths = ['''infra/directus/schema/config-fields\.json''']
 regexes = ['''^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$''']
+
+[[allowlists]]
+description = "Migration bundle checksum (SHA-256 of the migration file) that follows the file name 0061_apple_signin_tokens.sql in commit 696990c; the generic-api-key rule read 'tokens.sql' as a keyword. Not a credential; the migration was renamed to 0061_sign_in_with_apple.sql before it was applied anywhere (reviewed 2026-12-18)"
+condition = "AND"
+commits = ["696990c22b2537a9079db32a040dee28b443792e"]
+paths = ['''supabase/bundle/apply_migrations\.sql''']
+regexes = ['''147ff5eeee3435393d3f5712ae8084bb18124e0eba2f46fddece3aba188c0972''']
