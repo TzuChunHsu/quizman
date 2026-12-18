@@ -465,6 +465,9 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
         topicStars: isClassic(run) ? 0 : Number(out.stars ?? 0),
         freeRevives: isClassic(run) ? (run.engine_state.adRevivesUsed ?? 0) : 0,
       },
+      onMissions: (done) => {
+        out.missionsCompleted = done.length;
+      },
     },
     now,
     cfg,

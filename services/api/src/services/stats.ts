@@ -87,6 +87,8 @@ export interface StatDelta {
   streakBreaker?: boolean;
   /** operations-ready: further mission increments of this game (topic stars, free revives) */
   missionExtras?: Partial<Record<MissionMetric, number>>;
+  /** operations-ready §3: told which missions ("<periodKey>:<missionId>") this game completed */
+  onMissions?: (completed: string[]) => void;
 }
 
 interface StatRow {
@@ -156,8 +158,10 @@ export async function recordStats(tx: TxSql, d: StatDelta, now: number, cfg?: Ga
   if (await operationsReadyAvailable(tx)) {
     await touchActiveDay(tx, d.userId, dayKey(now, cfg?.global.rewardTimezone ?? 'Asia/Taipei'));
     if (d.streakBreaker) await bumpCounter(tx, d.userId, 'streakBreaks');
-    if (cfg)
-      await progressMissions(tx, cfg, d.userId, d.eventKey, missionEventOf(d, correct), now);
+    if (cfg) {
+      const done = await progressMissions(tx, cfg, d.userId, d.eventKey, missionEventOf(d, correct), now);
+      if (done.length) d.onMissions?.(done);
+    }
     counters = await counterValues(tx, d.userId);
   }
   return grantMetAwards(tx, d.userId, now, d.eventKey, readerOf(r.stats, r.stars, counters), new Set(r.have));
@@ -347,7 +351,8 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
     SELECT award_id, unlocked_at FROM game.player_awards WHERE user_id = ${userId}`;
   const at = new Map(rows.map((r) => [r.award_id, r.unlocked_at]));
   const [profile] = await sql<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${userId}`;
-  const defs = await achievementCatalog(sql, releaseId === undefined ? await activeReleaseId(sql) : releaseId);
+  const rid = releaseId === undefined ? await activeReleaseId(sql) : releaseId;
+  const defs = await achievementCatalog(sql, rid);
   const claims = await claimedAt(sql, userId);
   const open = !!cfg?.flags.achievementRewards && (await operationsReadyAvailable(sql));
   const achievements = [...defs]
@@ -358,6 +363,15 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
         open,
       }),
     );
+  // display names for reward cosmetics, so the app can say what a reward gives without the whole catalog
+  const rewardIds = [...new Set(achievements.flatMap((a) => a.reward?.items ?? []))];
+  const itemRows =
+    rewardIds.length && rid
+      ? await sql<{ item_id: string; name: string; item_type: string }[]>`
+          SELECT item_id, name, item_type FROM content.release_shop_items
+          WHERE release_id = ${rid} AND item_id = ANY(${rewardIds}::text[])`
+      : [];
+  const rewardItems = Object.fromEntries(itemRows.map((r) => [r.item_id, { name: r.name, type: r.item_type }]));
   const milestones = MILESTONES.map((m) => {
     const value = read(m.metric, m.scope);
     const reached = m.tiers.filter((_, i) => at.has(milestoneAwardId(m.id, i))).length;
@@ -381,6 +395,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
     showcaseSlots: SHOWCASE_SLOTS,
     unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
     claimableCount: achievements.filter((a) => a.claimable).length,
+    rewardItems,
     total: achievements.length,
     milestones,
   };

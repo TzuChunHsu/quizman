@@ -30,6 +30,8 @@ import { formatDuration } from '../../src/lib/clock.logic';
 import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
+import { missionsBadge } from '../../src/lib/missions.logic';
+import { missionsQuery } from '../../src/lib/missions-query';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
@@ -94,6 +96,8 @@ function HomeContent() {
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
     refetchInterval: 5 * 60_000,
   });
+  // operations-ready §3: the red dot counts rewards waiting; the entry hides while missions are off
+  const missions = useQuery({ ...missionsQuery, enabled: !!me.data?.userId, refetchInterval: 5 * 60_000 });
   const topics = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<TopicCatalog>('/v1/topics'),
@@ -178,12 +182,22 @@ function HomeContent() {
           onPressPlayer={() => router.push('/profile')}
           onPressAvatar={() => router.push('/wardrobe')}
           trailing={
-            <HudIconButton
-              icon="mail"
-              label="官方信箱"
-              badge={badgeText(mailCount.data)}
-              onPress={() => router.push('/mail')}
-            />
+            <View style={styles.hudButtons}>
+              {missions.data?.enabled ? (
+                <HudIconButton
+                  icon="flag"
+                  label="任務"
+                  badge={missionsBadge(missions.data)}
+                  onPress={() => router.push('/missions' as never)}
+                />
+              ) : null}
+              <HudIconButton
+                icon="mail"
+                label="官方信箱"
+                badge={badgeText(mailCount.data)}
+                onPress={() => router.push('/mail')}
+              />
+            </View>
           }
           note={
             c?.nextCreditAt ? (
@@ -370,6 +384,7 @@ function HomeContent() {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
+    hudButtons: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
     board: {
       flexDirection: 'row',

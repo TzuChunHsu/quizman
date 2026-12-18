@@ -3,14 +3,14 @@
  * the profile showcase. Only unlocked achievements can be picked; the server checks again (PUT /v1/me/showcase).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
 import { Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Badge } from '../src/components/PlayerRecord';
 import { Banner, Button, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
+import { ApiError, api, errorText, newKey } from '../src/lib/api';
 import {
   categorySummaries,
   inCategory,
@@ -22,6 +22,10 @@ import {
 import { nearCompletion, remainingText } from '../src/lib/experience';
 import { useExperience } from '../src/lib/experience-query';
 import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
+import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
+import { announceGain } from '../src/state/feedback';
+import { useDisplay } from '../src/state/display';
+import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 export default function AchievementsScreen() {
@@ -34,6 +38,10 @@ export default function AchievementsScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [claiming, setClaiming] = useState<string | null>(null);
+  const names = useDisplay((x) => x.display.resources.displayNames);
+  // one key per claim attempt, kept across retries of the same tap so a lost response cannot pay twice
+  const keys = useRef(new Map<string, string>());
   const saved = awards.data?.showcase ?? [];
   const slots = awards.data?.showcaseSlots ?? 0;
 
@@ -71,9 +79,95 @@ export default function AchievementsScreen() {
     }
   };
 
+  const itemNames = awards.data.rewardItems;
+  const claimable = list.filter((a) => a.claimable);
+
+  const refreshAfterClaim = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['me', 'achievements'] }),
+      qc.invalidateQueries({ queryKey: ['me'] }),
+      qc.invalidateQueries({ queryKey: ['credits'] }),
+      qc.invalidateQueries({ queryKey: ['wardrobe'] }),
+    ]);
+  };
+
+  const announce = (txId: string, p: RewardPaidView) => {
+    const userId = useSession.getState().me?.userId;
+    if (!userId || p.alreadyClaimed) return;
+    if (p.coins > 0) announceGain({ txId: `${txId}:coins`, userId, kind: 'coins', amount: p.coins });
+    if (p.gems > 0) announceGain({ txId: `${txId}:gems`, userId, kind: 'gems', amount: p.gems });
+    if (p.credits > 0) announceGain({ txId: `${txId}:credits`, userId, kind: 'credits', amount: p.credits });
+  };
+
+  const claim = async (a: AchievementView) => {
+    const key = keys.current.get(a.id) ?? newKey();
+    keys.current.set(a.id, key);
+    setClaiming(a.id);
+    setMsg(null);
+    try {
+      const r = await api<RewardPaidView>(`/v1/me/achievements/${a.id}/claim`, { method: 'POST', idempotencyKey: key });
+      announce(`achievement:${a.id}`, r);
+      setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
+      await refreshAfterClaim();
+    } catch (e) {
+      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+    } finally {
+      setClaiming(null);
+    }
+  };
+
+  const claimAll = async () => {
+    const key = keys.current.get('*') ?? newKey();
+    keys.current.set('*', key);
+    setClaiming('*');
+    setMsg(null);
+    try {
+      const r = await api<{ claimed: (RewardPaidView & { awardId: string })[]; waiting: string[] }>(
+        '/v1/me/achievements/claim-all',
+        { method: 'POST', idempotencyKey: key },
+      );
+      keys.current.delete('*'); // the next "全部領取" is a new request
+      for (const c of r.claimed) announce(`achievement:${c.awardId}`, c);
+      const total = r.claimed.reduce<RewardPaidView>(
+        (t, c) => ({
+          coins: t.coins + c.coins,
+          credits: t.credits + c.credits,
+          gems: t.gems + c.gems,
+          items: {
+            granted: [...t.items.granted, ...c.items.granted],
+            duplicates: [...t.items.duplicates, ...c.items.duplicates],
+            skipped: [...t.items.skipped, ...c.items.skipped],
+          },
+          gemsWithheld: (t.gemsWithheld ?? 0) + (c.gemsWithheld ?? 0),
+        }),
+        { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] } },
+      );
+      const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
+      setMsg({ kind: 'success', text: `${r.claimed.length ? claimedText(total, names, itemNames) : ''}${waiting}` || '沒有可以領的獎勵。' });
+      await refreshAfterClaim();
+    } catch (e) {
+      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+    } finally {
+      setClaiming(null);
+    }
+  };
+
   return (
     <Screen>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
+      {claimable.length > 0 && (
+        <View style={styles.claimBar} accessible accessibilityLabel={`有 ${claimable.length} 份成就獎勵可以領`}>
+          <Text style={styles.claimBarText}>{`有 ${claimable.length} 份成就獎勵可以領`}</Text>
+          <Button
+            label="全部領取"
+            compact
+            onPress={() => void claimAll()}
+            busy={claiming === '*'}
+            disabled={claiming !== null}
+            accessibilityHint="一次領取所有已解鎖成就的獎勵"
+          />
+        </View>
+      )}
       {near.length > 0 && (
         <View style={styles.near} accessible accessibilityLabel="快完成的成就">
           <Text style={styles.shelfTitle}>快完成了</Text>
@@ -155,6 +249,24 @@ export default function AchievementsScreen() {
                     <Tag text={RARITY_LABEL[a.rarity]} tone={RARITY_TONE[a.rarity]} />
                   </View>
                   <Text style={styles.desc}>{hiddenLocked ? '達成後才會揭曉。' : a.description}</Text>
+                  {!hiddenLocked && a.reward && rewardText(a.reward, names, itemNames) ? (
+                    <Text style={styles.reward}>
+                      {`獎勵：${rewardText(a.reward, names, itemNames)}`}
+                      {a.claimedAt ? '・已領取' : ''}
+                    </Text>
+                  ) : null}
+                  {a.claimable ? (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                      <Button
+                        label="領取"
+                        compact
+                        onPress={() => void claim(a)}
+                        busy={claiming === a.id}
+                        disabled={claiming !== null}
+                        accessibilityHint={`領取「${a.title}」的獎勵`}
+                      />
+                    </View>
+                  ) : null}
                   {a.progress && a.state !== 'UNLOCKED' ? (
                     <>
                       <ProgressBar
@@ -254,6 +366,19 @@ const useStyles = makeThemedStyles((palette) =>
     title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
     desc: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5 },
     meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    reward: { color: palette.navy, fontSize: font.caption, fontWeight: '700' },
+    claimBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.md,
+      padding: space.md,
+      borderRadius: radius.tile,
+      backgroundColor: palette.plaster,
+      borderWidth: 1.5,
+      borderColor: palette.navy,
+    },
+    claimBarText: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '800' },
     pin: {
       minWidth: 56,
       minHeight: 48,
