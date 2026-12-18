@@ -89,7 +89,7 @@ INVITE_BASE_URL = "https://quizman-invite.xuzijun0201.workers.dev"
 # Zone identifier for URL-scoped cosmetic CDN purges; the purge token remains a dashboard secret.
 CF_ZONE_ID = "9f75d98baec3f13f838140e36337d67c"
 # Public unit identifiers allow signed dashboard setup. The release provider still gates rewards.
-ADMOB_REWARDED_UNITS = '{"shopFreeCoins":["9144324743","8705341045"],"shopDailyGems":["5077233014","9950460751"],"resultCoinsDouble":["7775402759","2139932694"],"sparksRecharge":["1142032447","7511824666"],"reviveClassic":["2451069673","9826851024"]}'
+ADMOB_REWARDED_UNITS = '{"shopFreeCoins":["3349973948","8571703006"],"shopDailyGems":["4876000577","1950454331"],"resultCoinsDouble":["7310592223","2619346201"],"sparksRecharge":["7500651146","4496726620"],"reviveClassic":["1483550478","4663055614"]}'
 
 # Hyperdrive config "quizman-hyperdrive-staging" (kept under its first name; caching OFF: every game path is
 # transactional), connecting as quizman_api (migration 0022) to the Supabase game database (project ref above).
