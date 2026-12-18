@@ -45,6 +45,7 @@ import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
 import { isEtagMatch } from '../lib/cache-headers';
 import { withIdempotency } from '../lib/idempotency';
+import { storeAppleAuthorizationCode } from '../services/apple-signin-tokens';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 
 import { loadActiveConfig } from '../services/config-provider';
@@ -266,6 +267,33 @@ export function playerRoutes() {
     const d = c.get('deps');
     await body(c, z.strictObject({ confirm: z.literal('DELETE') }));
     return ok(c, await d.sql.begin((tx) => requestDeletion(tx, c.get('user').userId, d.now())));
+  });
+
+  /**
+   * Sign in with Apple (ADR 0035): the app sends the one-time authorization code right after a native Apple sign-in or
+   * link. The server exchanges it at Apple and keeps the sealed refresh token so the account deletion job can revoke
+   * it. Only for an account that has Apple as a sign-in method; never needed to play, so the app ignores failures.
+   */
+  r.post('/auth/apple/authorization-code', async (c) => {
+    const d = c.get('deps');
+    const user = c.get('user');
+    if (!d.appleSignIn) throw new ApiError('FEATURE_UNAVAILABLE', 'Sign in with Apple revocation is not configured');
+    if (user.isGuest || !user.providers?.includes('apple'))
+      throw new ApiError('FORBIDDEN', 'this account does not sign in with Apple');
+    const req = await body(
+      c,
+      z.strictObject({
+        authorizationCode: z
+          .string()
+          .min(8)
+          .max(1024)
+          .regex(/^[\x21-\x7e]+$/),
+      }),
+    );
+    const client = d.appleSignIn;
+    return idem(c, 'apple.authorization_code', { code: await sha256(req.authorizationCode) }, async (tx) => ({
+      body: await storeAppleAuthorizationCode(tx, client, user.userId, req.authorizationCode),
+    }));
   });
 
   // ---------------------------------------------------------------- official mailbox (NEW-MAIL-*)

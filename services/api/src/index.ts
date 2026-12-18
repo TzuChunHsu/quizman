@@ -16,6 +16,7 @@ export default {
     ctx.waitUntil(
       runScheduled(deps.sql, deps.now(), deps.log, {
         revokeRealtimeAccount: env.REALTIME ? deps.realtime?.revokeAccount : undefined,
+        appleSignIn: deps.appleSignIn ?? null,
         iap: deps.appleServerApi
           ? {
               verifiers: { primary: deps.appleVerifier ?? null, sandbox: deps.appleSandboxVerifier ?? null },

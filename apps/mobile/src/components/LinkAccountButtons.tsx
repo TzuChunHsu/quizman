@@ -5,6 +5,7 @@ import { errorText } from '../lib/api';
 import { EXISTING_ACCOUNT, type Provider } from '../lib/account-link.logic';
 import { linkProviders } from '../lib/link-reminder.logic';
 import { linkProvider, switchToExistingAccount } from '../lib/supabase';
+import { useDisplay } from '../state/display';
 import { space } from '../theme';
 import { Banner, Body, Button, Title } from './ui';
 
@@ -23,6 +24,7 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ at: 'buttons' });
+  const buttons = useDisplay((x) => x.display.auth.providers);
 
   const link = async (p: Provider) => {
     if (inFlight.current) return;
@@ -102,7 +104,7 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
   return (
     <>
       {err && <Banner kind="error" text={err} />}
-      {linkProviders(Platform.OS).map((p, i) => (
+      {linkProviders(Platform.OS, buttons).map((p, i) => (
         <Button
           key={p}
           label={LABEL[p]}

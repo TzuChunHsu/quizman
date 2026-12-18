@@ -1,5 +1,24 @@
 # Owner Action Required
 
+## Login system (ADR 0035, 2026-12-18)
+
+The code is merged and dark. To use it, in this order:
+
+1. **Expo:** connect the GitHub repository in Expo (base directory `apps/mobile`) and tell us the Expo organisation
+   slug if you want `expo.owner` set. The project id `da7e3a08-e716-4b11-8da2-222bad017d1a` and slug `quizman` are now
+   in `app.json`.
+2. **EAS environment variables:** `IOS_BUNDLE_ID` (planned `org.codegi.quizman`), `ANDROID_PACKAGE` once Play Console
+   confirms it, and `INVITE_HOST`.
+3. **Apple Developer:** enable Sign in with Apple on the App ID, and create a Sign in with Apple key (`.p8`).
+4. **Supabase → Authentication → Providers → Apple:** enable it and add the bundle id to the client ids; turn on
+   "Allow manual linking" (needed to bind a guest with `linkIdentity`).
+5. **API Worker:** vars `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID` and `APPLE_SIGNIN_KEY_ID`; secrets
+   `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents) and `APPLE_SIGNIN_TOKEN_KEY` (base64 of 32 random bytes).
+6. **Authorize migration 0061** (one new table, additive) for the hosted game database.
+7. **Build and test** on an iPhone (`docs/AUTH_VERIFICATION.md`, Owner device checklist), then turn on
+   `flags.accountCenter` in a release. The `auth` settings group in the CMS can hide sign-in buttons or space out the
+   bind reminder; it only changes the screen.
+
 ## V8: the fewest steps that need the Owner (2026-12-17)
 
 Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). Migrations

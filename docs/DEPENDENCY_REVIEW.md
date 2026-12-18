@@ -214,3 +214,16 @@ Alternatives: `react-native-iap` (same maintainers, Nitro modules, larger native
 
 API: no new dependency. The App Store Server API client signs its ES256 token with Web Crypto; every signed payload it
 receives is verified with `@apple/app-store-server-library` (ADR 0030).
+
+## 2026-12-18 · ADR 0035 (native Sign in with Apple)
+
+| Mobile dependency         | Pinned version | Licence | Purpose                                           | Approved                         |
+| ------------------------- | -------------- | ------- | ------------------------------------------------- | -------------------------------- |
+| expo-apple-authentication | ~58.0.3        | MIT     | Native Sign in with Apple sheet on iOS (ADR 0035) | Owner 2026-12-18 (login request) |
+
+Maintained by Expo as part of the SDK; the version is the one listed in `expo/bundledNativeModules.json` for SDK 58.
+No runtime npm dependencies. On Android it is present but never called (`nativeAppleAvailable` is iOS only).
+Alternatives: the existing web OAuth sheet (App Review expects the native sheet), a hand-written Expo module.
+
+API: no new dependency. The Sign in with Apple client secret is signed with Web Crypto (ES256) and stored refresh
+tokens are sealed with Web Crypto AES-GCM.

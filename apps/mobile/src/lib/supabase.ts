@@ -1,7 +1,8 @@
 /**
  * Supabase Auth only (no table access from the app — game data goes through the API).
  * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google/Facebook
- * on the SAME user id, so progress is preserved (plan §04.1).
+ * on the SAME user id, so progress is preserved (plan §04.1). Sign-in, link and switch are separate flows and only one
+ * runs at a time (docs/AUTH_VERIFICATION.md); Apple is native on iOS (apple-auth.ts), Google and Facebook use PKCE.
  */
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
@@ -9,6 +10,8 @@ import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { APP_CONFIG } from './config';
+import { nativeAppleAvailable, requestAppleCredential } from './apple-auth';
+import { accountIdentities, canUnlink, createExclusive, isIdentityExists, type IdentityRow } from './auth-flow.logic';
 import {
   linkOutcome,
   parseAuthCallback,
@@ -54,7 +57,10 @@ export async function signInToLocalDevelopment(email: string, password: string) 
   if (error) throw error;
 }
 
-/** OAuth via the system browser (PKCE). Native Sign in with Apple can replace this after the device POC (T01-V14). */
+/** One sign-in, link or switch at a time on this device; a second start is refused (AuthBusyError). */
+const exclusive = createExclusive();
+
+/** OAuth via the system browser (PKCE): Google and Facebook everywhere, Apple only where native Apple is unavailable. */
 async function runOAuth(provider: Provider, linking: boolean): Promise<LinkOutcome> {
   const redirectTo = Linking.createURL('auth-callback');
   const { data, error } = linking
@@ -67,31 +73,101 @@ async function runOAuth(provider: Provider, linking: boolean): Promise<LinkOutco
   if (out.kind !== 'linked') return out;
   const { error: exErr } = await supabase.auth.exchangeCodeForSession(out.code);
   if (exErr) {
-    if (exErr.code === 'identity_already_exists') return { kind: 'identity_exists' };
+    if (isIdentityExists(exErr)) return { kind: 'identity_exists' };
     throw exErr;
   }
   return out;
 }
 
+let onAppleCode: ((code: string) => void) | null = null;
+
 /**
- * Sign in, or for a guest link the provider on the SAME user id. Returns true when done, false when cancelled.
- * Throws when a guest's provider account already belongs to another user; screens that offer linking use
- * linkProvider instead so the player can choose (guest rule 4).
+ * Receives the one-time Apple authorization code after a native Apple sign-in or link. The app sends it to the API,
+ * which keeps what it needs to revoke the account at Apple on deletion. Best effort: a failure never blocks sign-in.
  */
-export async function signInWithProvider(provider: Provider) {
-  const { data: session } = await supabase.auth.getSession();
-  const out = await runOAuth(provider, session.session?.user.is_anonymous === true);
-  if (out.kind === 'error') throw new Error(out.message);
-  if (out.kind === 'identity_exists') throw new Error('這個帳號已經綁在另一個 QuizMan 帳號上。');
-  return out.kind === 'linked';
+export function setAppleAuthorizationCodeHandler(fn: ((code: string) => void) | null) {
+  onAppleCode = fn;
 }
 
-/** Guest linking that reports an existing account instead of failing, so the app can ask the player what to do. */
+/** Native Sign in with Apple (iOS): signs in, or links to the signed-in account, with a fresh nonce. */
+async function runNativeApple(linking: boolean): Promise<LinkOutcome> {
+  const c = await requestAppleCredential();
+  if (!c) return { kind: 'cancelled' };
+  const creds = { provider: 'apple' as const, token: c.identityToken, nonce: c.rawNonce };
+  const { error } = linking ? await supabase.auth.linkIdentity(creds) : await supabase.auth.signInWithIdToken(creds);
+  if (error) {
+    if (isIdentityExists(error)) return { kind: 'identity_exists' };
+    throw error;
+  }
+  if (c.authorizationCode && onAppleCode) {
+    try {
+      onAppleCode(c.authorizationCode);
+    } catch {
+      // best effort only
+    }
+  }
+  return { kind: 'linked', code: '' };
+}
+
+async function runProvider(provider: Provider, linking: boolean): Promise<LinkOutcome> {
+  if (provider === 'apple' && (await nativeAppleAvailable())) return runNativeApple(linking);
+  return runOAuth(provider, linking);
+}
+
+async function currentSession() {
+  const { data } = await supabase.auth.getSession();
+  return data.session;
+}
+
+/**
+ * Welcome screen: sign in with a provider. A guest who somehow reaches it links instead, so guest progress is never
+ * replaced; an account that already exists then fails with a message (linking screens use linkProvider instead so
+ * the player can choose, guest rule 4). Returns true when done, false when cancelled.
+ */
+export async function signInWithProvider(provider: Provider) {
+  return exclusive.run(async () => {
+    const out = await runProvider(provider, (await currentSession())?.user.is_anonymous === true);
+    if (out.kind === 'error') throw new Error(out.message);
+    if (out.kind === 'identity_exists') throw new Error('這個帳號已經綁在另一個 QuizMan 帳號上。');
+    return out.kind === 'linked';
+  });
+}
+
+/**
+ * Link mode: adds the provider to the account signed in now (guest or registered), keeping the same user id. Never
+ * signs in to another account. Reports an account that already exists instead of failing.
+ */
 export async function linkProvider(provider: Provider): Promise<'linked' | 'cancelled' | 'identity_exists'> {
-  const { data: session } = await supabase.auth.getSession();
-  const out = await runOAuth(provider, session.session?.user.is_anonymous === true);
-  if (out.kind === 'error') throw new Error(out.message);
-  return out.kind;
+  return exclusive.run(async () => {
+    if (!(await currentSession())) throw new Error('請先登入再連結其他登入方式。');
+    const out = await runProvider(provider, true);
+    if (out.kind === 'error') throw new Error(out.message);
+    return out.kind;
+  });
+}
+
+/** Account Center: the sign-in methods on the signed-in account. */
+export async function listIdentities(): Promise<IdentityRow[]> {
+  const { data, error } = await supabase.auth.getUserIdentities();
+  if (error) throw error;
+  return accountIdentities(data?.identities ?? []);
+}
+
+/** Account Center: removes one sign-in method while another remains (Supabase Auth refuses the last one too). */
+export async function unlinkProvider(identityId: string): Promise<void> {
+  return exclusive.run(async () => {
+    const { data, error } = await supabase.auth.getUserIdentities();
+    if (error) throw error;
+    const all = data?.identities ?? [];
+    const rows = accountIdentities(all);
+    if (!canUnlink(rows)) throw new Error('至少要保留一種登入方式。');
+    const target = all.find((i) => i.identity_id === identityId);
+    if (!target) throw new Error('找不到這個登入方式，請重新整理後再試。');
+    const { error: unErr } = await supabase.auth.unlinkIdentity(target);
+    if (unErr) throw unErr;
+    // the access token still lists the removed provider until it is refreshed
+    await supabase.auth.refreshSession();
+  });
 }
 
 const SAVED_GUEST_KEY = 'quizman.savedGuest';
@@ -107,6 +183,10 @@ export async function savedGuest(): Promise<SavedGuest | null> {
  * which case the guest stays signed in and nothing is saved.
  */
 export async function switchToExistingAccount(provider: Provider): Promise<boolean> {
+  return exclusive.run(() => switchToExisting(provider));
+}
+
+async function switchToExisting(provider: Provider): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   const s = data.session;
   if (!s?.user.is_anonymous) throw new Error('只有訪客可以切換到既有帳號。');
@@ -115,7 +195,7 @@ export async function switchToExistingAccount(provider: Provider): Promise<boole
   try {
     const saved: SavedGuest = { userId: s.user.id, refreshToken: s.refresh_token, savedAt: Date.now() };
     await secureStorage.setItem(SAVED_GUEST_KEY, JSON.stringify(saved));
-    const out = await runOAuth(provider, false);
+    const out = await runProvider(provider, false);
     if (out.kind === 'error') throw new Error(out.message);
     if (out.kind !== 'linked') {
       await secureStorage.removeItem(SAVED_GUEST_KEY);

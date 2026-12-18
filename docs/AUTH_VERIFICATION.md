@@ -4,28 +4,33 @@ This page records what was actually checked and what was not. Nothing here was r
 work; it verifies the existing code. "Not run" always comes with the reason. Device-only checks are listed for the
 Owner at the end.
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-18 (native Sign in with Apple and account center, ADR 0035).
 
 ## How sign-in works
 
-| Path              | Code                                                                                             | Notes                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Guest             | `apps/mobile/src/lib/supabase.ts` `signInAsGuest` → Supabase `signInAnonymously`                 | Guests play without logging in and get an ID. Guests cannot buy with 汪鑽, receive 汪鑽, play ranked or redeem codes. |
-| Google, Facebook  | `signInWithProvider` / `linkProvider` → Supabase OAuth in `WebBrowser.openAuthSessionAsync`      | Binding keeps the same user ID (`linkIdentity`), so guest progress is kept.                                           |
-| Apple             | Same OAuth flow; offered on iOS only (`linkProviders`)                                           | Apple is listed first on iOS.                                                                                         |
-| Identity conflict | `account-link.logic.ts` (`identity_already_exists`)                                              | Nothing is merged or deleted; the player chooses to stay or switch, and the guest session is kept on the phone.       |
-| API               | `services/api/src/env.ts` → JWKS verifier, issuer `…/auth/v1`; HS256 refused outside development | Every player route reads the user from the verified token, never from the request body.                               |
+| Path              | Code                                                                                                                                                                                                                          | Notes                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest             | `apps/mobile/src/lib/supabase.ts` `signInAsGuest` → Supabase `signInAnonymously`                                                                                                                                              | Guests play without logging in and get an ID. Guests cannot buy with 汪鑽, receive 汪鑽, play ranked or redeem codes.                    |
+| Google, Facebook  | `signInWithProvider` / `linkProvider` → Supabase OAuth in `WebBrowser.openAuthSessionAsync`                                                                                                                                   | Binding keeps the same user ID (`linkIdentity`), so guest progress is kept.                                                              |
+| Apple             | iOS: native sheet (`apple-auth.ts`, `expo-apple-authentication`) with a SHA-256 nonce → `signInWithIdToken` or `linkIdentity` with the ID token; the web OAuth flow remains the fallback when the native sheet is unavailable | Never offered on Android. After a native sign-in the app sends Apple's one-time code to the API so the token can be revoked on deletion. |
+| Identity conflict | `account-link.logic.ts` (`identity_already_exists`)                                                                                                                                                                           | Nothing is merged or deleted; the player chooses to stay or switch, and the guest session is kept on the phone.                          |
+| Account center    | `AccountCenter.tsx` in Settings, `flags.accountCenter` (off by default)                                                                                                                                                       | Lists linked methods, links another, removes one only while two or more remain; the user ID never changes.                               |
+| Flow lock         | `auth-flow.logic.ts` `createExclusive`                                                                                                                                                                                        | Only one sign-in, link, unlink or switch runs at a time; cancelling the Apple sheet keeps the session.                                   |
+| API               | `services/api/src/env.ts` → JWKS verifier, issuer `…/auth/v1`; HS256 refused outside development                                                                                                                              | Every player route reads the user from the verified token, never from the request body.                                                  |
 
 ## Checks
 
-| Check                                               | Result    | Evidence                                                                                                                                                                                                          |
-| --------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosted auth project has completed any sign-in       | No        | Read-only query on quizman-staging, 2026-12-18: `auth.identities` has no rows for any provider and `auth.users` has no anonymous users. No guest, Google, Facebook or Apple sign-in has reached this project yet. |
-| Hosted provider settings (`/auth/v1/settings`)      | Not run   | This container's network does not allow the project's auth host (proxy refused the connection). The Owner can check Authentication → Providers in the Supabase dashboard.                                         |
-| ES256 token verification, issuer and audience       | See below | `services/api/test/auth-jwks.test.ts`                                                                                                                                                                             |
-| Guest restrictions on the server                    | See below | `services/api/test/guest-policy.db.test.ts`, the achievement and mission claim tests (guests get no 汪鑽)                                                                                                         |
-| Link reminder and identity-conflict flow in the app | See below | `apps/mobile/src/lib/link-reminder.test.ts`, `account-link.test.ts`                                                                                                                                               |
-| Google, Facebook, Apple sign-in on a phone          | Not run   | Needs a physical device or simulator, the provider apps configured in Supabase, and the store bundle IDs. Owner checklist below.                                                                                  |
+| Check                                                       | Result    | Evidence                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosted auth project has completed any sign-in               | No        | Read-only query on quizman-staging, 2026-12-18: `auth.identities` has no rows for any provider and `auth.users` has no anonymous users. No guest, Google, Facebook or Apple sign-in has reached this project yet. |
+| Hosted provider settings (`/auth/v1/settings`)              | Not run   | This container's network does not allow the project's auth host (proxy refused the connection). The Owner can check Authentication → Providers in the Supabase dashboard.                                         |
+| ES256 token verification, issuer and audience               | See below | `services/api/test/auth-jwks.test.ts`                                                                                                                                                                             |
+| Guest restrictions on the server                            | See below | `services/api/test/guest-policy.db.test.ts`, the achievement and mission claim tests (guests get no 汪鑽)                                                                                                         |
+| Link reminder and identity-conflict flow in the app         | See below | `apps/mobile/src/lib/link-reminder.test.ts`, `account-link.test.ts`                                                                                                                                               |
+| Google, Facebook, Apple sign-in on a phone                  | Not run   | Needs a physical device or simulator, the provider apps configured in Supabase, and the store bundle IDs. Owner checklist below.                                                                                  |
+| Sign in with Apple code exchange and revocation             | See below | `services/api/test/apple-signin.db.test.ts` (fake Apple endpoints, real PostgreSQL): signed client secret, sealed storage, idempotent replay, Apple-only access, revocation after deletion, retry limit           |
+| Native Apple nonce, flow lock, unlink rule, button settings | See below | `apps/mobile/src/lib/auth-flow.test.ts`, `link-reminder.test.ts`, `remote-config.test.ts`                                                                                                                         |
+| Native Apple sheet on a device                              | Not run   | Needs an iOS build with the Sign in with Apple capability and the Apple provider configured in Supabase.                                                                                                          |
 
 The automated results for the rows marked "See below" are in the operations-ready pull request description, from the
 same commit as this page.
@@ -48,8 +53,13 @@ in code for this page:
 ## Owner device checklist
 
 1. Open a fresh install as a guest and play one Classic run.
-2. Bind Google, then Facebook (separate installs), and on iPhone bind Apple. Check that coins and level are kept.
+2. Bind Google, then Facebook (separate installs), and on iPhone bind Apple with the native sheet. Check that coins
+   and level are kept, and that cancelling the Apple sheet keeps you signed in.
 3. Try to bind an account that already has progress and check the stay or switch choice.
-4. With registered test devices, watch each of the five rewarded placements once with test ads and check the reward
+4. With `flags.accountCenter` on, open Settings → 帳號與登入, add a second method, remove one, and check that the last
+   one cannot be removed.
+5. Delete a test account that signed in with Apple and check in Apple ID settings → Sign in with Apple that QuizMan is
+   no longer listed (after the next scheduled run).
+6. With registered test devices, watch each of the five rewarded placements once with test ads and check the reward
    arrives once.
-5. With a 俱樂部月卡 sandbox purchase, use one ad-free ticket.
+7. With a 俱樂部月卡 sandbox purchase, use one ad-free ticket.

@@ -3040,6 +3040,14 @@
       "default": false
     },
     {
+      "key": "flags.accountCenter",
+      "group": "flags",
+      "groupLabel": "功能開關 / Kill switch",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false
+    },
+    {
       "key": "resources.displayNames.play_credit",
       "group": "resources",
       "groupLabel": "資源顯示名稱",
@@ -4087,6 +4095,56 @@
       "min": 1,
       "max": 1000000,
       "default": 1
+    },
+    {
+      "key": "auth.providers.apple",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "auth.providers.google",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "auth.providers.facebook",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "auth.providers.guest",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "auth.linkReminder.enabled",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "auth.linkReminder.minHoursBetween",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 720,
+      "default": 0
     }
   ]
 }

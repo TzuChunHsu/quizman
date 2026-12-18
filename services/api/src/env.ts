@@ -12,6 +12,7 @@ import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
 import { appleRuntime } from './services/apple/runtime';
+import { appleSignInConfig, createAppleSignInClient } from './services/apple/sign-in';
 
 export interface EnvBindings {
   ENVIRONMENT?: string;
@@ -43,6 +44,11 @@ export interface EnvBindings {
   APPLE_IAP_KEY_ID?: string;
   APPLE_IAP_ISSUER_ID?: string;
   APPLE_IAP_PRIVATE_KEY?: string;
+  /** Sign in with Apple revocation (ADR 0035): team id is a var; the key id, private key and sealing key are secrets */
+  APPLE_TEAM_ID?: string;
+  APPLE_SIGNIN_KEY_ID?: string;
+  APPLE_SIGNIN_PRIVATE_KEY?: string;
+  APPLE_SIGNIN_TOKEN_KEY?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
   /** public cosmetic art (ADR 0029); commented out in wrangler.toml until the Owner creates the bucket */
@@ -216,6 +222,10 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     appleVerifier: apple.verifier,
     appleSandboxVerifier: apple.sandboxVerifier,
     appleServerApi: apple.serverApi,
+    appleSignIn: (() => {
+      const cfg = appleSignInConfig(env);
+      return cfg ? createAppleSignInClient(cfg) : null;
+    })(),
     admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL

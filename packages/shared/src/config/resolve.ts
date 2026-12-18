@@ -69,7 +69,7 @@ export function validateConfig(candidate: unknown): GameConfig {
  * takes the API down on an old snapshot. Anything that touches scoring, money or eligibility must never be listed
  * here: a missing rule group still fails validation.
  */
-export const ADDITIVE_DISPLAY_GROUPS = ['copy'] as const satisfies readonly (keyof GameConfig)[];
+export const ADDITIVE_DISPLAY_GROUPS = ['copy', 'auth'] as const satisfies readonly (keyof GameConfig)[];
 
 /** Flags added after releases were already stored; a stored release without one reads it as false. */
 export const FLAGS_ADDED_OFF = [
@@ -107,6 +107,10 @@ export const FLAGS_ADDED_OFF = [
   'cosmeticAssets',
   'friends',
   'referrals',
+  'missions',
+  'achievementRewards',
+  'opponentCosmetics',
+  'accountCenter',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
 /** Rule groups added later whose feature is gated by one of {@link FLAGS_ADDED_OFF} (survival → categorySurvival). */
@@ -115,6 +119,7 @@ export const GROUPS_ADDED_BEHIND_FLAG = [
   'experience',
   'cosmetics',
   'social',
+  'missions',
 ] as const satisfies readonly (keyof GameConfig)[];
 
 /**
@@ -347,6 +352,8 @@ export function publicConfig(c: GameConfig, version: string) {
     text: { maxScalars: c.text.maxScalars, hints: c.text.hints },
     /** ADR 0029: art URLs come with each payload; the app only needs the prefetch default */
     cosmetics: { prefetchNextPage: c.flags.cosmeticAssets && c.cosmetics.prefetchNextPage },
+    /** sign-in buttons and the guest bind reminder; display only (docs/AUTH_VERIFICATION.md) */
+    auth: c.auth,
   };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;

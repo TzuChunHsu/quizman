@@ -159,12 +159,13 @@ function harnessFor(
 export async function token(
   h: Harness,
   userId: string,
-  o: { guest?: boolean; role?: string; expInS?: number; sessionId?: string | null } = {},
+  o: { guest?: boolean; role?: string; expInS?: number; sessionId?: string | null; providers?: string[] } = {},
 ) {
   const iat = Math.floor(h.clock.now() / 1000);
   return new SignJWT({
     role: o.role ?? 'authenticated',
     is_anonymous: o.guest ?? false,
+    ...(o.providers ? { app_metadata: { provider: o.providers[0], providers: o.providers } } : {}),
     ...(o.sessionId === null ? {} : { session_id: o.sessionId ?? userId }),
   })
     .setProtectedHeader({ alg: 'HS256' })

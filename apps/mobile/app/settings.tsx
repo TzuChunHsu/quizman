@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
+import { AccountCenter } from '../src/components/AccountCenter';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
@@ -111,6 +112,15 @@ export default function SettingsScreen() {
           <View style={styles.panel}>
             <Body>{LINK_REMINDER.body}</Body>
             <LinkAccountButtons />
+          </View>
+        </>
+      )}
+
+      {me && !me.isGuest && display.accountCenterEnabled && (
+        <>
+          <SectionTitle>帳號與登入</SectionTitle>
+          <View style={styles.panel}>
+            <AccountCenter />
           </View>
         </>
       )}

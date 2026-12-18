@@ -80,7 +80,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npm.cmd run android -- --device $serial --no-bundler
 Pop-Location
 adb -s $serial shell am force-stop com.example.knowledgearena
-adb -s $serial shell "am start -W -a android.intent.action.VIEW -d 'exp+knowledge-arena://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.example.knowledgearena"
+adb -s $serial shell "am start -W -a android.intent.action.VIEW -d 'exp+quizman://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.example.knowledgearena"
 ```
 
 ADB reverse 讓 Android 上的 `127.0.0.1` 經 USB 或模擬器連回 Windows。實機須依其 ABI 建置。Android 可以採用下列 LAN 模式。

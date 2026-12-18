@@ -3,6 +3,7 @@ import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-route
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,7 +19,7 @@ import { bootstrapProfile } from '../src/lib/profile-query';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
-import { supabase } from '../src/lib/supabase';
+import { setAppleAuthorizationCodeHandler, supabase } from '../src/lib/supabase';
 import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { prepareAdPrivacy } from '../src/lib/rewarded';
@@ -147,6 +148,18 @@ function AuthGate() {
   // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
   // (/r/CODE, /run/…) keeps its route instead of bouncing through /welcome to the home tab
   const [authReady, setAuthReady] = useState(false);
+  // Sign in with Apple (ADR 0035): the one-time code goes to the API so account deletion can revoke the Apple
+  // authorization. Best effort: the API may not be set up for it yet, and sign-in never depends on it.
+  useEffect(() => {
+    setAppleAuthorizationCodeHandler((code) => {
+      void api('/v1/auth/apple/authorization-code', {
+        method: 'POST',
+        body: { authorizationCode: code },
+        idempotencyKey: Crypto.randomUUID(),
+      }).catch(() => undefined);
+    });
+    return () => setAppleAuthorizationCodeHandler(null);
+  }, []);
   useEffect(() => {
     let currentUser: string | null | undefined;
     let generation = 0;
@@ -235,9 +248,15 @@ function UpdateGateScreen() {
 /** Owner decision 2026-12-11: a guest is reminded on every launch that unlinked progress is lost with the device. */
 function LinkReminder() {
   const me = useSession((s) => s.me);
-  const { dismissed, dismiss } = useLinkReminder();
+  const { dismissed, dismiss, lastDismissedAt, loaded, load } = useLinkReminder();
+  // config auth.linkReminder (default: every launch, the Owner rule); display only
+  const settings = useDisplay((x) => x.display.auth.linkReminder);
+  useEffect(() => {
+    if (!loaded) void load();
+  }, [loaded, load]);
+  const visible = loaded && showLinkReminder(me, dismissed, settings, lastDismissedAt);
   return (
-    <Dialog visible={showLinkReminder(me, dismissed)} title={LINK_REMINDER.title} onClose={dismiss}>
+    <Dialog visible={visible} title={LINK_REMINDER.title} onClose={dismiss}>
       <Body>{LINK_REMINDER.body}</Body>
       <LinkAccountButtons onLinked={dismiss} />
       <Button label={LINK_REMINDER.later} kind="quiet" onPress={dismiss} />
