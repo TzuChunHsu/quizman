@@ -33,6 +33,7 @@ CORGI = {
     'corgi_force_update': ('ui/corgi/force-update.webp', 384),
     'corgi_progress_run': ('ui/corgi/progress-run.webp', 96),
     'avatar_default_corgi': ('ui/avatar-default.webp', 512),
+    # delivered at 1024×1024; the notice board shows it at 76 pt, so it is bundled at 384×384
     'corgi_peek_transparent': ('ui/corgi/peek.webp', None),
     # FIX-01..03: redrawn early brand corgis replace the files already in the app
     'state_offline_maintenance': ('battle/state-offline.webp', 512),
@@ -86,6 +87,8 @@ def main() -> int:
         if im.mode not in ('RGBA', 'LA') and 'transparency' not in im.info:
             problems.append(f'no transparency: {key}')
         im = im.convert('RGBA')
+        if size is None and max(im.size) > 384:
+            im = im.resize((384, 384), Image.LANCZOS)
         out = OUT / dest
         out.parent.mkdir(parents=True, exist_ok=True)
         im.save(out, 'WEBP', quality=90, method=6)
