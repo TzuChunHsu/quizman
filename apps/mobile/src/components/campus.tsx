@@ -4,7 +4,20 @@
  * Presentation only: every number shown comes from the server.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import {
+  AccessibilityInfo,
+  Animated,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ImageStyle,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { CORGI_POSE, CORGI_PROGRESS_RUN, type CorgiPose } from '../lib/brand-art';
 import { stickerCardSummary, stickerGrid } from '../lib/campus.logic';
 import { useSession } from '../state/session';
 import { useFont } from '../state/text-scale';
@@ -442,7 +455,12 @@ export function ChargeProgress({
         <View style={{ height: 23, marginHorizontal: 12 }} pointerEvents="none" accessibilityElementsHidden>
           <Animated.View style={{ position: 'absolute', left: fill, bottom: 0, marginLeft: -12 }}>
             <Pop event={value}>
-              <Mascot size={24} />
+              <ExpoImage
+                source={CORGI_PROGRESS_RUN}
+                style={{ width: 24, height: 24 }}
+                contentFit="contain"
+                accessible={false}
+              />
             </Pop>
           </Animated.View>
         </View>
@@ -587,6 +605,26 @@ export function Stars({ count, max = 3, size = 18 }: { count: number; max?: numb
 // ---------------------------------------------------------------- states
 
 /** The corgi host for loading, empty and error states. */
+/** A V1 brand corgi pose (transparent art, no ring), sized as a square. */
+export function CorgiArt({
+  pose,
+  size = 96,
+  style,
+}: {
+  pose: CorgiPose;
+  size?: number;
+  style?: StyleProp<ImageStyle>;
+}) {
+  return (
+    <ExpoImage
+      source={CORGI_POSE[pose]}
+      style={[{ width: size, height: size }, style]}
+      contentFit="contain"
+      accessible={false}
+    />
+  );
+}
+
 export function Mascot({ size = 72, mood = 'happy' }: { size?: number; mood?: 'happy' | 'sad' | 'think' }) {
   const palette = usePalette();
   const s = useStyles();
@@ -626,7 +664,7 @@ export function LoadingView({ text = '準備中…' }: { text?: string }) {
   return (
     <View style={s.state} accessibilityLiveRegion="polite" accessibilityLabel={text}>
       <Animated.View style={{ opacity: reduce ? 1 : pulse }}>
-        <Mascot size={64} mood="think" />
+        <CorgiArt pose="thinking" size={88} />
       </Animated.View>
       <Text style={s.stateText}>{text}</Text>
     </View>
@@ -657,7 +695,7 @@ export function EmptyView({
   const s = useStyles();
   return (
     <View style={s.state}>
-      {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <Mascot size={56} mood="think" />}
+      {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <CorgiArt pose="empty" size={80} />}
       <Text style={s.stateText}>{text}</Text>
       {action ? <Button kind="secondary" compact label={action.label} onPress={action.onPress} /> : null}
     </View>
@@ -669,7 +707,7 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
   const s = useStyles();
   return (
     <View style={[s.state, s.errorBox]} accessibilityLiveRegion="assertive">
-      <Mascot size={56} mood="sad" />
+      <CorgiArt pose="error" size={80} />
       <Text style={[s.stateText, { color: palette.wrong }]}>{text}</Text>
       {onRetry && <Button label="再試一次" icon="refresh" kind="secondary" compact onPress={onRetry} />}
     </View>

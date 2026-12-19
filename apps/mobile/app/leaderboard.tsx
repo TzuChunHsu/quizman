@@ -12,6 +12,7 @@ import { Segmented } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { RankBadge } from '../src/components/rank-badge';
 import {
   myRankPath,
   myRankText,
@@ -121,6 +122,7 @@ export default function Leaderboard() {
                   accessible
                   accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
                 >
+                  {kind === 'ranked' ? <RankBadge tier={e.tier} size={40} /> : null}
                   <Text style={styles.stepName} numberOfLines={1}>
                     {e.name}
                   </Text>
@@ -142,6 +144,7 @@ export default function Leaderboard() {
                   accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
                 >
                   <Text style={styles.rank}>{e.rank}</Text>
+                  {kind === 'ranked' ? <RankBadge tier={e.tier} size={28} /> : null}
                   <Text style={styles.name} numberOfLines={1}>
                     {e.name}
                   </Text>

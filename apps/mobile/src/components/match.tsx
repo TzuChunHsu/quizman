@@ -14,12 +14,12 @@ import { packStickers } from '../lib/cosmetic-scenes.logic';
 import { useSession } from '../state/session';
 import { AvatarRing, Tag } from './game';
 import { Icon } from './icons';
-import { Mascot } from './campus';
 import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
 import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
 import { TUG_CORGI } from '../lib/battle-art';
+import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { ropeShare, tugMood } from '../lib/battle-stage.logic';
 
 export interface SeatPlayer {
@@ -439,7 +439,14 @@ function DuelSide({
           size={40}
           use="match"
           outfit={outfit}
-          fallback={<Mascot size={40} mood={leading < 0 ? 'think' : 'happy'} />}
+          fallback={
+            <Image
+              source={AVATAR_DEFAULT}
+              style={{ width: 40, height: 40, borderRadius: 20 }}
+              contentFit="cover"
+              accessible={false}
+            />
+          }
         />
         {leading > 0 ? <Text style={[styles.leadMark, !mine && styles.leadMarkRival]}>♛</Text> : null}
         {tick ? (

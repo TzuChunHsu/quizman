@@ -5,12 +5,12 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { CLIMAX_BAR, RESULT_BANNER, VS_STAGE, VS_STAGE_SLOTS } from '../lib/battle-art';
 import { countdownLeft, RESULT_VERDICT, type ResultOutcome } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { multiplierLabel } from '../lib/campus.logic';
 import { DISPLAY_FONT, font, space } from '../theme';
-import { Mascot } from './campus';
 import { CosmeticAvatar } from './cosmetics';
 import { GOLD, useGameplayReduceMotion } from './play-feedback';
 
@@ -68,7 +68,14 @@ export function MatchIntro({
         size={avatar - 8}
         use="match"
         outfit={p.outfit}
-        fallback={<Mascot size={avatar - 8} mood="happy" />}
+        fallback={
+          <Image
+            source={AVATAR_DEFAULT}
+            style={{ width: avatar - 8, height: avatar - 8 }}
+            contentFit="cover"
+            accessible={false}
+          />
+        }
       />
     </View>
   );

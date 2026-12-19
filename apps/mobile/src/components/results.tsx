@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
-import { Mascot, RedStamp } from './campus';
+import { CorgiArt, RedStamp } from './campus';
 import { ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { useEquippedSprite } from './cosmetic-scenes';
 import { AnimatedNumber, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
@@ -74,7 +74,10 @@ export function Certificate({
           {outcome === 'win' ? (
             <PlaySprite kind="victory" size={56} skip={skipped} custom={victory} />
           ) : (
-            <Mascot size={48} mood={outcome === 'lose' ? 'sad' : 'happy'} />
+            <CorgiArt
+              pose={outcome === 'lose' ? 'resultDefeat' : outcome === 'draw' ? 'resultDraw' : 'classicReady'}
+              size={64}
+            />
           )}
           <Text style={styles.heading} accessibilityRole="header">
             {heading}

@@ -5,6 +5,7 @@
  * server checks ownership again whenever one is applied.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -31,6 +32,7 @@ import {
   type Wardrobe,
   type WardrobeItem,
 } from '../src/lib/experience';
+import { AVATAR_DEFAULT } from '../src/lib/brand-art';
 import { cue } from '../src/lib/feedback';
 import { useSession } from '../src/state/session';
 import { font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
@@ -209,7 +211,18 @@ export default function WardrobeScreen() {
     >
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       <Card style={styles.stage}>
-        <CosmeticAvatar size={120} outfit={art} fallback={<Icon name="idcard" size={54} color={palette.navy} />} />
+        <CosmeticAvatar
+          size={120}
+          outfit={art}
+          fallback={
+            <Image
+              source={AVATAR_DEFAULT}
+              style={{ width: 120, height: 120, borderRadius: 60 }}
+              contentFit="cover"
+              accessible={false}
+            />
+          }
+        />
         <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
           <CosmeticNameplate
             art={art.nameplate?.art}

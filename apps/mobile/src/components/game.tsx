@@ -10,8 +10,9 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { Icon, PawMark, ResourceIcon, type IconName, type ResourceKind } from './icons';
+import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
+import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { Button, Display } from './ui';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
 import { feedbackMotion } from '../lib/experience';
@@ -216,7 +217,12 @@ export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: nu
           { width: size, height: size, borderRadius: size / 2, borderColor: frame, borderWidth: size > 44 ? 3 : 2 },
         ]}
       >
-        <PawMark size={size * 0.52} />
+        <Image
+          source={AVATAR_DEFAULT}
+          style={{ width: '100%', height: '100%' }}
+          contentFit="cover"
+          accessible={false}
+        />
       </View>
       {level !== undefined ? (
         <View style={styles.levelPatch}>
@@ -788,7 +794,7 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    avatar: { backgroundColor: palette.corgiSoft, alignItems: 'center', justifyContent: 'center' },
+    avatar: { backgroundColor: palette.corgiSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     levelPatch: {
       position: 'absolute',
       bottom: -4,

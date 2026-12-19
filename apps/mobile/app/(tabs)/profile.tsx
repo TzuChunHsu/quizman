@@ -16,6 +16,7 @@ import { xpFraction } from '../../src/lib/campus.logic';
 import { shareText } from '../../src/lib/experience';
 import { useExperience } from '../../src/lib/experience-query';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { RankBadge } from '../../src/components/rank-badge';
 import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -56,11 +57,10 @@ export default function Profile() {
             <Tag text="本季尚未參加排位" tone="navy" />
           ) : (
             me.ratings.map((r) => (
-              <Tag
-                key={r.answerMode}
-                text={`${labels[r.answerMode]} ${r.rating}・${r.wins}勝${r.losses}敗`}
-                tone="navy"
-              />
+              <View key={r.answerMode} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <RankBadge tier={r.tier} size={28} />
+                <Tag text={`${labels[r.answerMode]} ${r.rating}・${r.wins}勝${r.losses}敗`} tone="navy" />
+              </View>
             ))
           )
         }

@@ -14,7 +14,7 @@ import {
   ExamStartOverlay,
   ChargeProgress,
   LivesBar,
-  Mascot,
+  CorgiArt,
   ReactionLine,
 } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
@@ -505,7 +505,7 @@ function RunScreen({ runId }: { runId: string }) {
 
         {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
           <View style={styles.ready}>
-            <Mascot size={72} />
+            <CorgiArt pose="classicReady" size={128} />
             <Text style={styles.readyTitle}>準備好就開始</Text>
             <Text style={styles.readyBody}>
               {run.classic
@@ -763,7 +763,7 @@ function ReviveSheet({
   const r = run.revive!;
   return (
     <View style={styles.revive}>
-      <Mascot size={64} mood="sad" />
+      <CorgiArt pose="classicExhausted" size={128} />
       <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
       <Text style={styles.reviveBody}>已經拿到的{names.coins}不會被收回。復活後這局只算個人紀錄，不進經典公開榜。</Text>
       {r.price ? (

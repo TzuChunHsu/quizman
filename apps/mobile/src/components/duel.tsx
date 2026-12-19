@@ -9,7 +9,6 @@
  */
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import Svg, { Circle, Path, Ellipse } from 'react-native-svg';
 import { Keyboard, Platform, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import {
   canSendDuelAnswer,
@@ -27,6 +26,7 @@ import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { useRemaining } from './QuestionView';
+import { CORGI_COIN } from '../lib/brand-art';
 import { Button } from './ui';
 
 export interface DuelStageProps {
@@ -78,36 +78,12 @@ function CorgiCoin({ heads, progress }: { heads: boolean; progress: number }) {
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{ transform: [{ scaleX: Math.max(0.06, Math.abs(face)) }] }}>
-        <Svg width={82} height={82} viewBox="0 0 100 100">
-          <Circle cx="50" cy="50" r="47" fill="#ffce47" stroke="#a35b12" strokeWidth="5" />
-          <Circle cx="50" cy="50" r="40" fill="#ffdf78" stroke="#fff4af" strokeWidth="3" />
-          {front ? (
-            <>
-              <Path
-                d="M24 48 Q13 0 42 32 Q50 30 58 32 Q87 0 76 48 Q89 80 50 81 Q11 80 24 48"
-                fill="#df802c"
-                stroke="#753b19"
-                strokeWidth="3"
-              />
-              <Path d="M50 32 L58 56 Q87 65 50 80 Q13 65 42 56Z" fill="white" />
-              <Circle cx="36" cy="50" r="4" />
-              <Circle cx="64" cy="50" r="4" />
-              <Path d="M43 60 Q50 56 57 60 Q50 73 43 60" />
-            </>
-          ) : (
-            <>
-              <Path
-                d="M22 54 Q19 19 50 23 Q81 19 78 54 L70 78 H57 L50 65 L43 78 H30Z"
-                fill="#e28a35"
-                stroke="#753b19"
-                strokeWidth="3"
-              />
-              <Ellipse cx="38" cy="57" rx="15" ry="14" fill="white" />
-              <Ellipse cx="62" cy="57" rx="15" ry="14" fill="white" />
-              <Circle cx="50" cy="36" r="9" fill="#fff2db" stroke="#ca7628" strokeWidth="2" />
-            </>
-          )}
-        </Svg>
+        <Image
+          source={front ? CORGI_COIN.heads : CORGI_COIN.tails}
+          style={{ width: 96, height: 96 }}
+          contentFit="contain"
+          accessible={false}
+        />
       </View>
     </View>
   );

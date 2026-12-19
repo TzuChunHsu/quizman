@@ -48,6 +48,7 @@ import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetic
 import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { RankBadge } from '../../src/components/rank-badge';
 import { rankProgressText, settlementHighlights } from '../../src/lib/experience';
 import { useExperience } from '../../src/lib/experience-query';
 import type { RankedSeasonView } from '../../src/lib/history.logic';
@@ -946,6 +947,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             />
           )}
           {err && <Banner kind="error" text={err} />}
+          {rankPromoted && <RankBadge tier={rankPromoted} size={112} style={{ alignSelf: 'center' }} />}
           {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
           {settle && (
             <View style={{ gap: 2 }} accessible accessibilityLabel="排位結算">

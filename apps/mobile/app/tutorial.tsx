@@ -7,7 +7,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Mascot, ProgressDots } from '../src/components/campus';
+import { CorgiArt, ProgressDots } from '../src/components/campus';
 import { QuestionView } from '../src/components/QuestionView';
 import { Certificate } from '../src/components/results';
 import { Banner, Button, Screen } from '../src/components/ui';
@@ -108,7 +108,7 @@ export default function Tutorial() {
       {index < 0 && (
         <>
           <View style={styles.intro}>
-            <Mascot size={96} />
+            <CorgiArt pose="tutorialWelcome" size={140} />
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
               看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}
@@ -135,7 +135,7 @@ export default function Tutorial() {
             <ProgressDots total={n} current={index} />
           </View>
           <View style={styles.tip} accessibilityRole="text">
-            <Mascot size={40} mood="think" />
+            <CorgiArt pose="tutorialPointing" size={56} />
             <Text style={styles.tipText}>{step.lesson}</Text>
           </View>
           {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式考試超時會算答錯。" />}

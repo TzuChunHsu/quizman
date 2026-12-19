@@ -11,6 +11,7 @@ import { MenuGroup, MenuRow, Tag } from '../../src/components/game';
 import { Icon } from '../../src/components/icons';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { RankBadge } from '../../src/components/rank-badge';
 import { queueOpenNow, rankedModeLabels, scheduleText } from '../../src/lib/remote-config.logic';
 import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
@@ -60,6 +61,7 @@ export default function Battle() {
             return (
               <View key={m} style={styles.rating}>
                 <Text style={styles.ratingMode}>{labels[m]}</Text>
+                {r ? <RankBadge tier={r.tier} size={56} /> : null}
                 <Text style={styles.ratingNum}>{r ? r.rating : '—'}</Text>
                 <Text style={styles.ratingNote}>
                   {r ? `${rankTierLabel(r.tier) ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}

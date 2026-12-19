@@ -4,6 +4,7 @@
  * GET /v1/me/stats and GET /v1/me/achievements.
  */
 import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -22,6 +23,7 @@ import {
   type StatsView,
 } from '../lib/record.logic';
 import { showcaseItems } from '../lib/achievements.logic';
+import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from './campus';
@@ -212,11 +214,23 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
           on ? { backgroundColor: palette.plaster } : styles.badgeOff,
         ]}
       >
-        <Icon
-          name={on ? 'medal' : a.hidden ? 'sparkle' : 'lock'}
-          size={size * 0.46}
-          color={on ? rim : palette.inkSoft}
-        />
+        {a.hidden && !on ? (
+          <Icon name="sparkle" size={size * 0.46} color={palette.inkSoft} />
+        ) : ACHIEVEMENT_BADGE[a.category] ? (
+          // one badge per category; a locked achievement shows the same badge in grayscale
+          <Image
+            source={
+              on
+                ? ACHIEVEMENT_BADGE[a.category]
+                : (ACHIEVEMENT_BADGE_LOCKED[a.category] ?? ACHIEVEMENT_BADGE[a.category])
+            }
+            style={[{ width: size * 0.86, height: size * 0.86 }, !on && styles.badgeArtLocked]}
+            contentFit="contain"
+            accessible={false}
+          />
+        ) : (
+          <Icon name={on ? 'medal' : 'lock'} size={size * 0.46} color={on ? rim : palette.inkSoft} />
+        )}
       </View>
       {bare ? null : (
         <Text style={[styles.badgeTitle, !on && { color: palette.inkSoft }]} numberOfLines={2}>
@@ -279,6 +293,7 @@ const useStyles = makeThemedStyles((palette) =>
     badge: { flex: 1, alignItems: 'center', gap: 4 },
     badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
     badgeOff: { backgroundColor: 'transparent', borderStyle: 'dashed' },
+    badgeArtLocked: { opacity: 0.6 },
     badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },

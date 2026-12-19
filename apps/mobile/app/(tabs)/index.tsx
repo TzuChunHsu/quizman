@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
+import { CorgiArt, ErrorView, SectionTitle, StickerCard } from '../../src/components/campus';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
@@ -229,7 +229,7 @@ function HomeContent() {
                 {notice ? notice.title : boardGreeting(now)}
               </Display>
             </View>
-            <Mascot size={64} />
+            <CorgiArt pose="peek" size={76} />
           </Pressable>
 
           {m.isGuest && (

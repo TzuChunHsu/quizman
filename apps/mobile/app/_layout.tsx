@@ -13,7 +13,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { TrialEntry } from '../src/components/TrialEntry';
-import { Mascot } from '../src/components/campus';
+import { CorgiArt } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
 import { computeBackoffMs } from '../src/lib/request-optimizer';
@@ -240,7 +240,7 @@ function UpdateGateScreen() {
   return (
     <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
       <Floor style={{ justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}>
-        <Mascot size={88} mood="think" />
+        <CorgiArt pose="forceUpdate" size={160} />
         <Title>{t.title}</Title>
         <Body style={{ textAlign: 'center' }}>{t.body}</Body>
       </Floor>

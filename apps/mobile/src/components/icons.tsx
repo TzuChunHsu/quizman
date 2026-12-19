@@ -4,8 +4,10 @@
  * read as game items, not as text. Icons are decorative (react-native-svg is not an accessibility element): the control that holds
  * one always carries its own label.
  */
+import { Image } from 'expo-image';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { usePalette } from '../theme';
+import { WALLET_ICON } from '../lib/brand-art';
 
 export type IconName =
   | 'school'
@@ -150,11 +152,22 @@ export type ResourceKind = 'play_credit' | 'coins' | 'gems';
 
 /**
  * Resource marks. 靈感 = an open palm with a small heart (the classroom "hand of love" — here a token of
- * encouragement, never a punishment); 柯基幣 = a scalloped gold sticker with a star; 汪鑽 = a test paper
- * with a red-pen 100.
+ * encouragement, never a punishment). 柯基幣 and 汪鑽 are the V1 wallet icons (14_quest_wallet_ui).
  */
 export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: number }) {
   const palette = usePalette();
+  // 柯基幣 and 汪鑽 use the V1 wallet art; 靈感 keeps its drawn mark
+  if (kind === 'coins' || kind === 'gems') {
+    const art = WALLET_ICON[kind];
+    return (
+      <Image
+        source={size <= 48 ? art.small : art.large}
+        style={{ width: size, height: size }}
+        contentFit="contain"
+        accessible={false}
+      />
+    );
+  }
   if (kind === 'play_credit')
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -171,37 +184,7 @@ export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: n
         />
       </Svg>
     );
-  if (kind === 'coins')
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path
-          d="M12 1.8l2.1 1.6 2.6-.4 1 2.4 2.4 1-.4 2.6 1.6 2.1-1.6 2.1.4 2.6-2.4 1-1 2.4-2.6-.4L12 22.2l-2.1-1.6-2.6.4-1-2.4-2.4-1 .4-2.6L2.7 13l1.6-2.1-.4-2.6 2.4-1 1-2.4 2.6.4L12 1.8Z"
-          fill={palette.chalk}
-          stroke={palette.chalkDeep}
-          strokeWidth={1.2}
-        />
-        <Path d="M12 6.8l1.5 3.1 3.4.5-2.5 2.4.6 3.4-3-1.6-3 1.6.6-3.4-2.5-2.4 3.4-.5L12 6.8Z" fill={palette.buzzer} />
-      </Svg>
-    );
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect
-        x={4}
-        y={2.5}
-        width={16}
-        height={19}
-        rx={1.5}
-        fill={palette.white}
-        stroke={palette.navy}
-        strokeWidth={1.4}
-      />
-      <Path d="M7 7h6M7 9.5h4" stroke={palette.line} strokeWidth={1.2} strokeLinecap="round" />
-      <SvgText x={12.3} y={17.6} fontSize={8.5} fontWeight="900" fill={palette.buzzer} textAnchor="middle">
-        100
-      </SvgText>
-      <Path d="M6 19.5c3-.8 9-.8 12.5-1.8" stroke={palette.buzzer} strokeWidth={1.2} strokeLinecap="round" />
-    </Svg>
-  );
+  return null;
 }
 
 /** Filled star used for ratings; `on=false` draws the empty outline. */

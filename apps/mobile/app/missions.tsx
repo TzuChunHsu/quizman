@@ -4,6 +4,7 @@
  * across retries of the same tap, so a lost response cannot pay twice. 汪鑽 go to linked accounts only.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -21,6 +22,7 @@ import {
   type BoardView,
   type MissionView,
 } from '../src/lib/missions.logic';
+import { CHEST_ART, chestState } from '../src/lib/brand-art';
 import { missionsQuery } from '../src/lib/missions-query';
 import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
 import { announceGain } from '../src/state/feedback';
@@ -137,6 +139,12 @@ export default function MissionsScreen() {
           </View>
         ))}
         <View style={[styles.chest, b.chest.claimable && styles.chestReady]}>
+          <Image
+            source={CHEST_ART[isWeeklyBoard(b) ? 'weekly' : 'daily'][chestState(b.chest)]}
+            style={styles.chestArt}
+            contentFit="contain"
+            accessible={false}
+          />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.chestTitle}>{isWeeklyBoard(b) ? '每週寶箱' : '每日寶箱'}</Text>
             <Text style={styles.meta}>
@@ -216,6 +224,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     chestReady: { borderColor: palette.navy, borderWidth: 2 },
     chestTitle: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    chestArt: { width: 64, height: 64 },
     note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
   }),
 );
