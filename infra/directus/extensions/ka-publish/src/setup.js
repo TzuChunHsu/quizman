@@ -193,6 +193,20 @@ export async function applySetup(ops, run, log = () => {}) {
 }
 
 /** Read what Directus has now through its services (inside the hook). */
+/**
+ * QuizMan collections Directus holds as not active. Directus 12 counts active collections against the licence; when a
+ * licence lapses or its limit is lower than the collections in use, the admin is asked to deactivate some, and a
+ * deactivated collection opens as "page not found" in the CMS. Table setup turns them back on when the licence allows.
+ */
+export function inactiveCollections(collections, collectionMeta) {
+  return collections
+    .map((c) => c.collection)
+    .filter((name) => {
+      const status = collectionMeta?.[name]?.status;
+      return status !== undefined && status !== null && status !== 'active';
+    });
+}
+
 export async function readCurrentWithServices(services, getSchema, collections, seeds) {
   const schema = await getSchema();
   const cs = new services.CollectionsService({ schema });

@@ -90,6 +90,42 @@ describe('browser CSV import check (KI-QB-01)', () => {
     expect(otherAnswer.ok, JSON.stringify(otherAnswer.problems)).toBe(true);
   });
 
+  it('across authors: one answer is one fact family in a topic, and one picture is one answer', () => {
+    const files = { 'giraffe-1.jpg': shaA, 'giraffe-2.jpg': shaB };
+    const twoFamilies = checkDraftCsv(
+      sheet([
+        image('g1', 'giraffe-1.jpg', '長頸鹿', { factFamily: 'ff-giraffe' }),
+        image('g2', 'giraffe-2.jpg', '長頸鹿', { factFamily: 'ff-giraffe-2' }),
+      ]),
+      now,
+      files,
+    );
+    expect(twoFamilies.ok).toBe(false);
+    expect(twoFamilies.problems).toContainEqual(
+      expect.objectContaining({ key: 'g2', message: expect.stringContaining('use that fact family') }),
+    );
+    const oneFamily = checkDraftCsv(
+      sheet([
+        image('g1', 'giraffe-1.jpg', '長頸鹿', { factFamily: 'ff-giraffe' }),
+        image('g2', 'giraffe-2.jpg', '長頸鹿', { factFamily: 'ff-giraffe' }),
+      ]),
+      now,
+      files,
+    );
+    expect(oneFamily.ok, JSON.stringify(oneFamily.problems)).toBe(true);
+    const relabelled = checkDraftCsv(
+      sheet([
+        image('g1', 'giraffe-1.jpg', '長頸鹿', { factFamily: 'ff-giraffe' }),
+        image('h1', 'giraffe-1.jpg', '馬', { factFamily: 'ff-horse' }),
+      ]),
+      now,
+      files,
+    );
+    expect(relabelled.problems).toContainEqual(
+      expect.objectContaining({ key: 'h1', message: expect.stringContaining('one picture has one answer') }),
+    );
+  });
+
   it('refuses an image question whose picture is missing or whose licence is not accepted', () => {
     const missing = checkDraftCsv(sheet([q('a'), image('img', 'peak.webp', '玉山')]), now);
     expect(missing.ok).toBe(false);

@@ -94,7 +94,8 @@ export interface BootReport {
       entitlements?: Record<string, unknown> | null;
       usage?: Record<string, unknown> | null;
     } | null;
-    collections: { count: number; names: string[] } | null;
+    /** inactive: collections Directus 12 deactivated (licence limit); they open as "page not found" */
+    collections: { count: number; names: string[]; inactive?: string[] } | null;
     roles: string[] | null;
     logout?: string;
     errors: string[];

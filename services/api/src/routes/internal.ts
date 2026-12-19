@@ -699,7 +699,8 @@ export function internalRoutes() {
   r.post('/duel-topics', async (c) => {
     const d = c.get('deps');
     const req = await body(c, z.strictObject({ releaseId: z.string().min(1).max(64) }));
-    return ok(c, { topics: await duelTopicOptions(d.sql, req.releaseId, d.now()) });
+    const cfg = await releaseConfig(d.sql, req.releaseId);
+    return ok(c, { topics: await duelTopicOptions(d.sql, cfg, req.releaseId, d.now()) });
   });
 
   // Category Survival: the bank a starting room plays with (server only; see services/category-banks.ts)

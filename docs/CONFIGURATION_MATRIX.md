@@ -14,8 +14,8 @@ Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). S
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
-| `global.locales` | `["zh-TW"]` | array len 1…1 of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts, ranked-live-health.ts | READ |
-| `global.regions` | `["TW"]` | array len 1…1 of TW | ka_config#global | Ops/Owner | next request after activation | server: plans.ts, ranked-live-health.ts | READ |
+| `global.locales` | `["zh-TW"]` | array len 1…1 of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: duel-topics.ts, plans.ts, ranked-live-health.ts | READ |
+| `global.regions` | `["TW"]` | array len 1…1 of TW | ka_config#global | Ops/Owner | next request after activation | server: duel-topics.ts, plans.ts, ranked-live-health.ts | READ |
 | `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: ads.ts, club.ts, credits.ts, experience.ts +11 | READ |
 | `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
 | `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
@@ -207,8 +207,8 @@ Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). S
 | `pool.familyDedup` | `true` | true | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-05) |
 | `pool.classicAdjacentFallback` | `true` | boolean | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
 | `pool.selectionAlgorithm` | `"v1"` | v1 / v2 | ka_config#pool | Content | new ruleset/board version | server: plans.ts | READ |
-| `pool.verificationDays.volatile` | `90` | integer 7…365 | ka_config#pool | Content | new ruleset/board version | server: bounded-pool.ts, plans.ts, ranked-live-health.ts, releases.ts +1 | READ |
-| `pool.verificationDays.stable` | `365` | integer 30…1095 | ka_config#pool | Content | new ruleset/board version | server: bounded-pool.ts, plans.ts, ranked-live-health.ts, releases.ts +1 | READ |
+| `pool.verificationDays.volatile` | `90` | integer 7…365 | ka_config#pool | Content | new ruleset/board version | server: bounded-pool.ts, duel-topics.ts, plans.ts, ranked-live-health.ts +2 | READ |
+| `pool.verificationDays.stable` | `365` | integer 30…1095 | ka_config#pool | Content | new ruleset/board version | server: bounded-pool.ts, duel-topics.ts, plans.ts, ranked-live-health.ts +2 | READ |
 | `pool.minStatsN` | `100` | integer 30…10000 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-07) |
 | `pool.mediaWeights.MULTIPLE_CHOICE.TEXT` | `60` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
 | `pool.mediaWeights.MULTIPLE_CHOICE.IMAGE` | `20` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | — | NOT READ (KI-CFG-08) |
@@ -285,7 +285,7 @@ Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). S
 | `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, solo.ts, index.tsx, [runId].tsx +2 | READ |
 | `flags.roomSharedEntry` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: internal.ts, player.ts, category-banks.ts, matches.ts +2 | READ |
-| `flags.quizDuel` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: api.ts, quiz-duel.ts, matches.ts, ranked-live-health.ts +6 | READ |
+| `flags.quizDuel` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: api.ts, quiz-duel.ts, duel-topics.ts, matches.ts +7 | READ |
 | `flags.retentionV3` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts | READ |
 | `flags.csConsensus` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts | READ |
 | `flags.csCustomCategories` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts, room-do.ts | READ |
@@ -473,7 +473,7 @@ Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). S
 | `quizDuel.difficultyWeights.NORMAL` | `40` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.difficultyWeights.HARD` | `10` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.friendRooms` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, room-core.ts, room.tsx, remote-config.logic.ts | READ |
-| `quizDuel.imageOnly` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, ranked-live-health.ts, remote-config.logic.ts | READ |
+| `quizDuel.imageOnly` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: duel-topics.ts, matches.ts, ranked-live-health.ts, remote-config.logic.ts | READ |
 | `quizDuel.rankedTopicPick` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, ranked-live-health.ts, room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.topicPickSeconds` | `20` | integer 5…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
-| `quizDuel.topicLegQuestions` | `40` | integer 20…40 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts | READ |
+| `quizDuel.topicLegQuestions` | `40` | integer 20…40 | ka_config#quizDuel | GameOps | rooms created after activation | server: duel-topics.ts, matches.ts | READ |

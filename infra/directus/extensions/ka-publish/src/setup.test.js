@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySetup, fieldBody, missingChoices, planSetup, readSeedIds, serviceRunner, STAFF_FIELD } from './setup.js';
+import {
+  applySetup,
+  fieldBody,
+  inactiveCollections,
+  missingChoices,
+  planSetup,
+  readSeedIds,
+  serviceRunner,
+  STAFF_FIELD,
+} from './setup.js';
 
 const read = (n) => JSON.parse(readFileSync(new URL(`../../../schema/${n}`, import.meta.url), 'utf8'));
 const collections = read('collections.json');
@@ -333,4 +342,21 @@ test('a list template in options follows the file; choices stay additive; setup-
     assert.equal('setup' in o.body, false);
     for (const f of o.body.fields) assert.equal('relation' in f, false);
   }
+});
+
+test('deactivated QuizMan collections are found for turning back on (Directus 12 licence limit)', () => {
+  const cols = [
+    { collection: 'ka_questions' },
+    { collection: 'ka_topics' },
+    { collection: 'ka_media' },
+    { collection: 'ka_new' },
+  ];
+  const meta = {
+    ka_questions: { status: 'inactive' },
+    ka_topics: { status: 'active' },
+    ka_media: {}, // Directus before 12: no status
+    other_table: { status: 'inactive' }, // not ours
+  };
+  assert.deepEqual(inactiveCollections(cols, meta), ['ka_questions']);
+  assert.deepEqual(inactiveCollections(cols, undefined), []);
 });

@@ -231,6 +231,33 @@ export function validateBank(
       });
     else seen.set(k, q.key);
   }
+  // image questions from different authors: per topic, one answer is one fact family (a second photo of the answer
+  // joins that family, else the duel serves the same fact twice), and one picture is one answer
+  const familyByAnswer = new Map<string, { family: string; key: string }>();
+  const answerByPicture = new Map<string, { answer: string; key: string }>();
+  for (const q of ok) {
+    if (!isImagePrompt(q)) continue;
+    const answer = norm(answerOf(q));
+    const picture = q.media?.sha256 ?? `file:${q.media?.file ?? ''}`;
+    for (const topic of q.topics) {
+      const a = familyByAnswer.get(`${topic}|${answer}`);
+      if (!a) familyByAnswer.set(`${topic}|${answer}`, { family: q.factFamily, key: q.key });
+      else if (a.family !== q.factFamily)
+        issues.push({
+          key: q.key,
+          level: 'error',
+          message: `image answer "${answerOf(q)}" already pictured by ${a.key} in topic ${topic} under fact family ${a.family}: use that fact family for another photo of the same answer`,
+        });
+      const p = answerByPicture.get(`${topic}|${picture}`);
+      if (!p) answerByPicture.set(`${topic}|${picture}`, { answer, key: q.key });
+      else if (p.answer !== answer)
+        issues.push({
+          key: q.key,
+          level: 'error',
+          message: `same picture as ${p.key} in topic ${topic} with another answer: one picture has one answer`,
+        });
+    }
+  }
   const th = opts.nearDupThreshold ?? 0.8;
   for (let i = 0; i < ok.length; i++)
     for (let j = i + 1; j < ok.length; j++) {

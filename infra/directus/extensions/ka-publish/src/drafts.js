@@ -13,11 +13,12 @@ export const isImagePrompt = (q) => q.promptType === 'IMAGE' || q.promptType ===
 
 /** The answer a question is about: the typed canonical answer, else the correct option. */
 const answerOf = (q) => q.text?.canonical ?? q.mc?.options?.[q.mc.correctIndex] ?? '';
-const normAnswer = (s) =>
+export const normalizedAnswer = (s) =>
   String(s ?? '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(/\s+/g, '');
+const normAnswer = normalizedAnswer;
 
 /**
  * Image questions are told apart by their picture (most of them say only 「這是什麼？」): the same picture with the
@@ -25,6 +26,19 @@ const normAnswer = (s) =>
  */
 export const imageQuestionKey = (sha256, answer, topicSlugs) =>
   `${sha256}|${normAnswer(answer)}|${[...topicSlugs].sort().join(',')}`;
+
+/** Index keys of an image question already in the CMS: its answer in a topic, and its picture in a topic. */
+export const imageAnswerKey = (slug, answer) => `${slug}|${normAnswer(answer)}`;
+export const imagePictureKey = (sha256, slug) => `${sha256}|${slug}`;
+
+/**
+ * The image questions already in the CMS that an import is checked against (index.js builds it):
+ *   keys:      imageQuestionKey values (same picture, answer and topics)
+ *   byAnswer:  imageAnswerKey → Set of fact_family_id: two AIs who photograph the same answer for the same topic make
+ *              two questions about one fact; a second photo of an answer must join that answer's fact family
+ *   byPicture: imagePictureKey → Set of normalised answers: one picture cannot mean two answers in one topic
+ */
+export const emptyImageIndex = () => ({ keys: new Set(), byAnswer: new Map(), byPicture: new Map() });
 
 /** A ka_media rights_ref from the sheet's licence columns. */
 export const rightsRef = (m) => [m.license, m.holder, m.sourceUrl].filter(Boolean).join(' · ').slice(0, 255);
@@ -39,9 +53,11 @@ export function planDraftImport(
   questions,
   topicIdBySlug,
   existingPrompts,
-  existingImages = new Set(),
+  existingImages = emptyImageIndex(),
   fileIdByName = new Map(),
 ) {
+  // older callers passed the exact keys only
+  const index = existingImages instanceof Set ? { ...emptyImageIndex(), keys: existingImages } : existingImages;
   const problems = [];
   const seen = new Set();
   for (const q of questions) {
@@ -51,8 +67,21 @@ export function planDraftImport(
     if (isImagePrompt(q)) {
       if (!fileIdByName.has(q.media?.file)) problems.push(`${q.key}：資料夾裡找不到圖片 ${q.media?.file}`);
       const key = imageQuestionKey(q.media?.sha256, answerOf(q), q.topics ?? []);
-      if (existingImages.has(key))
+      if (index.keys.has(key)) {
         problems.push(`${q.key}：CMS 已有同一張圖、同一個答案、同一主題的看圖題，未重複匯入`);
+        continue;
+      }
+      const family = factFamilyUuid(q.factFamily);
+      for (const slug of q.topics ?? []) {
+        const families = index.byAnswer.get(imageAnswerKey(slug, answerOf(q)));
+        if (families && [...families].some((f) => f !== family))
+          problems.push(
+            `${q.key}：主題 ${slug} 已有答案「${answerOf(q)}」的看圖題（另一個事實家族）。同一個答案的另一張照片請用同一個 fact_family，否則就是重複出題`,
+          );
+        const answers = q.media?.sha256 ? index.byPicture.get(imagePictureKey(q.media.sha256, slug)) : null;
+        if (answers && [...answers].some((a) => a !== normAnswer(answerOf(q))))
+          problems.push(`${q.key}：同一張圖在主題 ${slug} 已經是另一個答案的題目，一張圖不能有兩個答案`);
+      }
       continue;
     }
     const text = q.prompt.trim();

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { factFamilyUuid, imageQuestionKey, importReport, OPTION_KEYS, planDraftImport } from './drafts.js';
+import {
+  emptyImageIndex,
+  factFamilyUuid,
+  imageAnswerKey,
+  imagePictureKey,
+  imageQuestionKey,
+  importReport,
+  OPTION_KEYS,
+  planDraftImport,
+} from './drafts.js';
 import { reviewProblem } from './manifest.js';
 
 const q = (key, over = {}) => ({
@@ -143,4 +152,37 @@ test('image questions share 「這是什麼？」 and become a pending picture p
   assert.match(again.problems[0], /同一張圖/);
   const missing = planDraftImport([img('i4', 'kiwi.jpg', '奇異果')], topics, new Set(), new Set(), files);
   assert.match(missing.problems[0], /找不到圖片 kiwi.jpg/);
+});
+
+test('image duplicates across sheets: one answer is one fact family per topic, one picture is one answer', () => {
+  const img = (key, family, answer, sha) =>
+    q(key, {
+      factFamily: family,
+      promptType: 'IMAGE_TEXT',
+      prompt: '這是什麼？',
+      mc: undefined,
+      text: { canonical: answer, aliases: [], negatives: [], profile: 'default-v1' },
+      media: { file: 'x.jpg', alt: '圖', license: 'OWN', holder: 'Me', sha256: sha },
+    });
+  const files = new Map([['x.jpg', 'file-x']]);
+  const index = emptyImageIndex();
+  // the CMS already has 「長頸鹿」 (family ff-giraffe) in nature, pictured by photo a
+  index.byAnswer.set(imageAnswerKey('nature', '長頸鹿'), new Set([factFamilyUuid('ff-giraffe')]));
+  index.byPicture.set(imagePictureKey('a'.repeat(64), 'nature'), new Set(['長頸鹿']));
+  // another AI's photo of the same answer under a new family: a second question about one fact
+  const other = planDraftImport([img('d1', 'ff-giraffe-2', '長頸鹿', 'b'.repeat(64))], topics, new Set(), index, files);
+  assert.equal(other.plan.length, 0);
+  assert.match(other.problems[0], /同一個 fact_family/);
+  // the same answer with a new photo in the same family is a fine second picture
+  const sibling = planDraftImport(
+    [img('d2', 'ff-giraffe', '長頸鹿 ', 'b'.repeat(64))],
+    topics,
+    new Set(),
+    index,
+    files,
+  );
+  assert.deepEqual(sibling.problems, []);
+  // the known photo with another answer
+  const relabel = planDraftImport([img('d3', 'ff-horse', '馬', 'a'.repeat(64))], topics, new Set(), index, files);
+  assert.match(relabel.problems.join('\n'), /一張圖不能有兩個答案/);
 });

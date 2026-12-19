@@ -2,9 +2,9 @@ import type { AnySql } from '@ka/db';
 import type { AnswerMode } from '@ka/game-engine';
 import type { GameConfig } from '@ka/shared';
 import { membershipRelease } from './bank-membership';
+import { DUEL_MIN_PLAN, duelTopicOptions } from './duel-topics';
 
-/** Smallest plan a 極限攻防 match falls back to when the pool cannot fill config.quizDuel.planQuestions. */
-export const DUEL_MIN_PLAN = 20;
+export { DUEL_MIN_PLAN };
 
 interface PoolCount {
   category: string | null;
@@ -54,5 +54,7 @@ export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: s
       if (weight > 0 && (byKey.get(value) ?? 0) < Math.ceil((count * weight) / weightTotal)) return false;
     }
   }
+  // a topic-pick duel needs a topic players can pick: no ready topic would end every match right after the pick
+  if (topicPick && (await duelTopicOptions(sql, cfg, releaseId, now)).length === 0) return false;
   return true;
 }

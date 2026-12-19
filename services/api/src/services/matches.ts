@@ -790,33 +790,47 @@ export async function createMatchPlan(
   if (duel && p.topicPicks) {
     if (p.kind !== 'RANKED' || !config.quizDuel.rankedTopicPick)
       throw new ApiError('MODE_DISABLED', 'the 極限攻防 topic pick is for ranked matches with the pick on');
-    legs = duelLegs(
-      await duelTopicOptions(sql, releaseId, deps.now),
-      p.userIds,
-      p.topicPicks,
-      config.quizDuel.legs,
-      deps.rng,
-    );
+    const options = await duelTopicOptions(sql, config, releaseId, deps.now);
+    legs = duelLegs(options, p.userIds, p.topicPicks, config.quizDuel.legs, deps.rng);
     // one plan part per leg from that leg's topic; a later leg never repeats a question or fact of an earlier one
     planned = [];
     const usedQuestions = new Set<string>();
     const usedFamilies = new Set<string>();
-    for (const [leg, l] of legs.entries()) {
-      const part = await planMatch(sql, config, deps.rng, {
-        at: deps.now,
-        releaseId,
-        kind: p.kind,
-        answerMode: p.answerMode,
-        userIds: p.userIds,
-        questionCount: config.quizDuel.topicLegQuestions,
-        topicIds: [l.topicId],
-        difficulty: 'MIXED',
-        difficultyWeights: config.quizDuel.difficultyWeights,
-        minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.topicLegQuestions),
-        ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
-        excludeQuestionIds: usedQuestions,
-        excludeFamilies: usedFamilies,
-      });
+    for (const [leg, chosen] of legs.entries()) {
+      // a leg whose topic cannot fill a plan any more (both players picked the same thin topic, or a question was
+      // revoked since the picker opened) plays another ready topic instead of ending the match; the owner stays
+      const tried = new Set<string>();
+      let l = chosen;
+      let part: Awaited<ReturnType<typeof planMatch>>;
+      for (;;) {
+        tried.add(l.topicId);
+        try {
+          part = await planMatch(sql, config, deps.rng, {
+            at: deps.now,
+            releaseId,
+            kind: p.kind,
+            answerMode: p.answerMode,
+            userIds: p.userIds,
+            questionCount: config.quizDuel.topicLegQuestions,
+            topicIds: [l.topicId],
+            difficulty: 'MIXED',
+            difficultyWeights: config.quizDuel.difficultyWeights,
+            minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.topicLegQuestions),
+            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
+            excludeQuestionIds: usedQuestions,
+            excludeFamilies: usedFamilies,
+          });
+          break;
+        } catch (e) {
+          const used = new Set(legs.map((x) => x.topicId));
+          const next =
+            options.find((o) => !tried.has(o.topicId) && !used.has(o.topicId)) ??
+            options.find((o) => !tried.has(o.topicId));
+          if (!(e instanceof ApiError) || e.code !== 'POOL_UNAVAILABLE' || !next) throw e;
+          l = { topicId: next.topicId, name: next.name, ownerUserId: l.ownerUserId };
+          legs[leg] = l;
+        }
+      }
       for (const q of part) {
         usedQuestions.add(q.candidate.questionId);
         usedFamilies.add(q.candidate.factFamilyId);

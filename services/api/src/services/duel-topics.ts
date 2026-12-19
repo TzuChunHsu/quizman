@@ -7,7 +7,11 @@
  */
 import type { AnySql } from '@ka/db';
 import { randomInt, shuffled, type Rng } from '@ka/game-engine';
-import { ApiError } from '@ka/shared';
+import { ApiError, type GameConfig } from '@ka/shared';
+import { membershipRelease } from './bank-membership';
+
+/** Smallest plan a 極限攻防 match (or one topic leg) falls back to when the pool cannot fill the planned size. */
+export const DUEL_MIN_PLAN = 20;
 
 /** The topic tag that puts a topic on the 極限攻防 picker (set on ka_topics in the CMS). */
 export const DUEL_TOPIC_TAG = 'duel';
@@ -25,8 +29,23 @@ export interface DuelLeg {
   ownerUserId: string | null;
 }
 
-export async function duelTopicOptions(sql: AnySql, releaseId: string, now: number): Promise<DuelTopicOption[]> {
+/** Fact families a topic needs before it is offered: one leg's smallest plan. */
+export const duelTopicMinFamilies = (cfg: GameConfig) => Math.min(DUEL_MIN_PLAN, cfg.quizDuel.topicLegQuestions);
+
+/**
+ * The topics a ranked player may pick: visible topics tagged `duel` that offer typed answers AND hold enough servable
+ * ranked questions for one leg right now (typed, ranked-eligible, within their validity window, recently verified,
+ * not revoked, image prompts only while imageOnly is on). A topic short of questions is left off the picker, so a
+ * pick can never end the match before it starts.
+ */
+export async function duelTopicOptions(
+  sql: AnySql,
+  cfg: GameConfig,
+  releaseId: string,
+  now: number,
+): Promise<DuelTopicOption[]> {
   const at = new Date(now);
+  const days = cfg.pool.verificationDays;
   return sql<DuelTopicOption[]>`
     SELECT t.topic_id AS "topicId", t.slug, t.name
     FROM content.release_topics t
@@ -34,6 +53,20 @@ export async function duelTopicOptions(sql: AnySql, releaseId: string, now: numb
       AND ${DUEL_TOPIC_TAG} = ANY(t.tags)
       AND 'TEXT_ENTRY' = ANY(t.answer_modes)
       AND (t.visible_from IS NULL OR t.visible_from <= ${at}) AND (t.visible_to IS NULL OR t.visible_to > ${at})
+      AND (
+        SELECT count(DISTINCT rv.fact_family_id)
+        FROM content.release_variants rv
+        JOIN content.release_topic_variants tv
+          ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id AND tv.topic_id = t.topic_id
+        WHERE rv.release_id = ${membershipRelease(sql, releaseId)}
+          AND rv.answer_mode = 'TEXT_ENTRY' AND rv.ranked_eligible
+          AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
+          ${cfg.quizDuel.imageOnly ? sql`AND rv.prompt_type IN ('IMAGE', 'IMAGE_TEXT')` : sql``}
+          AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
+          AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
+          ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}
+          AND NOT EXISTS (SELECT 1 FROM content.revoked_questions rq WHERE rq.question_id = rv.question_id)
+      ) >= ${duelTopicMinFamilies(cfg)}
     ORDER BY t.sort, t.name`;
 }
 

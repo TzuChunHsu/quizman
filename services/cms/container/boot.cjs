@@ -865,10 +865,21 @@ async function acceptance() {
     else a.errors.push('licence: ' + apiError(lic));
     const cols = await api('GET', '/collections?limit=-1', token);
     if (cols.status === 200 && cols.json && Array.isArray(cols.json.data)) {
-      const names = cols.json.data
-        .map((c) => c.collection)
-        .filter((n) => typeof n === 'string' && !n.startsWith('directus_'));
-      a.collections = { count: names.length, names: names.slice(0, 40).map((n) => short(n, 60)) };
+      const ours = cols.json.data.filter(
+        (c) => typeof c.collection === 'string' && !c.collection.startsWith('directus_'),
+      );
+      const names = ours.map((c) => c.collection);
+      // Directus 12 deactivates collections over the licence limit; a deactivated one opens as "page not found"
+      const inactive = ours
+        .filter((c) => c.meta && c.meta.status && c.meta.status !== 'active')
+        .map((c) => short(c.collection, 60));
+      a.collections = {
+        count: names.length,
+        names: names.slice(0, 40).map((n) => short(n, 60)),
+        ...(inactive.length ? { inactive: inactive.slice(0, 40) } : {}),
+      };
+      if (inactive.length)
+        a.errors.push(`collections deactivated (licence limit): ${inactive.slice(0, 10).join(', ')}`);
     } else a.errors.push('collections: ' + apiError(cols));
     const roles = await api('GET', '/roles?limit=-1&fields=name', token);
     if (roles.status === 200 && roles.json && Array.isArray(roles.json.data))

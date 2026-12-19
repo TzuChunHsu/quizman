@@ -4,7 +4,16 @@ import { checkSurvivalDraft } from './survival-draft.js';
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { SELFTEST_COLLECTION, selftestPath, selftestResult } from './iap-selftest.js';
 import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
-import { imageQuestionKey, importReport, isImagePrompt, planDraftImport } from './drafts.js';
+import {
+  emptyImageIndex,
+  imageAnswerKey,
+  imagePictureKey,
+  imageQuestionKey,
+  importReport,
+  isImagePrompt,
+  normalizedAnswer,
+  planDraftImport,
+} from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
 import {
   draftFromRow,
@@ -81,7 +90,7 @@ import {
 } from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
-import { applySetup, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import { applySetup, inactiveCollections, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
 import { describeNavigationOp, navigationRunner, planNavigation, readNavigationWithServices } from './navigation.js';
 import { mountGuard } from './guard.js';
 import { mountQuestionEditor } from './question-editor-hook.js';
@@ -417,12 +426,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
             filter: { text: { _in: prompts } },
           })
         : [];
-      const shas = r.data.questions.filter(isImagePrompt).map((q) => q.media.sha256);
       const { problems, plan } = planDraftImport(
         r.data.questions,
         new Map(topics.map((t) => [t.slug, t.id])),
         new Set(existing.map((p) => p.text)),
-        await existingImageKeys(shas, schema, topics),
+        await existingImageIndex(r.data.questions, schema, topics),
         new Map([...pictures.files].map(([name, f]) => [name, f.id])),
       );
       if (problems.length) return await finish('failed', importReport(r.data, null, problems));
@@ -487,33 +495,94 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     return { files, problems };
   }
 
-  /** imageQuestionKey values of the image questions already in the CMS that use one of these pictures. */
-  async function existingImageKeys(shas, schema, topics) {
-    const keys = new Set();
-    if (!shas.length) return keys;
+  /**
+   * The image questions already in the CMS that an import is checked against (drafts.js emptyImageIndex): those that
+   * use one of the import's pictures, and those whose typed answer is one of the import's answers. Retired questions
+   * count too: a retired fact is not made again under another family.
+   */
+  async function existingImageIndex(questions, schema, topics) {
+    const index = emptyImageIndex();
+    const images = questions.filter(isImagePrompt);
+    if (!images.length) return index;
     const read = (c, query) => new ItemsService(c, { schema }).readByQuery({ limit: -1, ...query });
-    const media = await read('ka_media', { fields: ['id', 'source_sha256'], filter: { source_sha256: { _in: shas } } });
-    if (!media.length) return keys;
-    const shaOf = new Map(media.map((m) => [String(m.id), m.source_sha256]));
-    const prompts = await read('ka_prompts', {
-      fields: ['id', 'question', 'media'],
-      filter: { media: { _in: [...shaOf.keys()] } },
+    const shas = [...new Set(images.map((q) => q.media?.sha256).filter(Boolean))];
+    const answers = [...new Set(images.map((q) => q.text?.canonical).filter(Boolean))];
+    // image prompts reached through the pictures, and typed variants reached through the answers
+    const media = shas.length
+      ? await read('ka_media', { fields: ['id', 'source_sha256'], filter: { source_sha256: { _in: shas } } })
+      : [];
+    const byAnswerVariants = answers.length
+      ? await read('ka_variants', {
+          fields: ['prompt', 'canonical'],
+          filter: { _and: [{ answer_mode: { _eq: 'TEXT_ENTRY' } }, { canonical: { _in: answers } }] },
+        })
+      : [];
+    const promptFilter = [
+      ...(media.length ? [{ media: { _in: media.map((m) => m.id) } }] : []),
+      ...(byAnswerVariants.length ? [{ id: { _in: [...new Set(byAnswerVariants.map((v) => v.prompt))] } }] : []),
+    ];
+    if (!promptFilter.length) return index;
+    const prompts = (
+      await read('ka_prompts', { fields: ['id', 'question', 'media', 'type'], filter: { _or: promptFilter } })
+    ).filter((p) => p.type === 'IMAGE' || p.type === 'IMAGE_TEXT');
+    if (!prompts.length) return index;
+    const mediaRows = await read('ka_media', {
+      fields: ['id', 'source_sha256'],
+      filter: { id: { _in: [...new Set(prompts.map((p) => p.media).filter(Boolean))] } },
     });
-    if (!prompts.length) return keys;
-    const questionIds = [...new Set(prompts.map((p) => p.question))];
-    const questions = await read('ka_questions', { fields: ['id', 'topics'], filter: { id: { _in: questionIds } } });
+    const shaOf = new Map(mediaRows.map((m) => [String(m.id), m.source_sha256]));
     const variants = await read('ka_variants', {
-      fields: ['prompt', 'answer_mode', 'canonical'],
-      filter: { prompt: { _in: prompts.map((p) => p.id) } },
+      fields: ['prompt', 'canonical'],
+      filter: { _and: [{ answer_mode: { _eq: 'TEXT_ENTRY' } }, { prompt: { _in: prompts.map((p) => p.id) } }] },
+    });
+    const questionRows = await read('ka_questions', {
+      fields: ['id', 'topics', 'fact_family_id'],
+      filter: { id: { _in: [...new Set(prompts.map((p) => p.question))] } },
     });
     const slugOf = new Map(topics.map((t) => [String(t.id), t.slug]));
-    const topicsOf = new Map(questions.map((q) => [String(q.id), (q.topics ?? []).map((t) => slugOf.get(String(t)))]));
+    const questionById = new Map(questionRows.map((q) => [String(q.id), q]));
+    const add = (map, key, value) => {
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key).add(value);
+    };
     for (const v of variants) {
       const p = prompts.find((x) => String(x.id) === String(v.prompt));
-      if (!p || !v.canonical) continue;
-      keys.add(imageQuestionKey(shaOf.get(String(p.media)), v.canonical, topicsOf.get(String(p.question)) ?? []));
+      const q = p && questionById.get(String(p.question));
+      if (!q || !v.canonical) continue;
+      const slugs = (q.topics ?? []).map((t) => slugOf.get(String(t))).filter(Boolean);
+      const sha = shaOf.get(String(p.media));
+      if (sha) index.keys.add(imageQuestionKey(sha, v.canonical, slugs));
+      for (const slug of slugs) {
+        add(index.byAnswer, imageAnswerKey(slug, v.canonical), String(q.fact_family_id));
+        if (sha) add(index.byPicture, imagePictureKey(sha, slug), normalizedAnswer(v.canonical));
+      }
     }
-    return keys;
+    return index;
+  }
+
+  /**
+   * Turn deactivated QuizMan collections back on (see setup.js inactiveCollections). Directus refuses when the licence
+   * has no room: those stay off and the log names them with the licence's limit, so the Owner can see why a menu item
+   * opens as "page not found". One failure never stops the others or the rest of the setup.
+   */
+  async function reactivateCollections(names) {
+    if (!names.length) return;
+    const cs = new services.CollectionsService({ schema: await getSchema() });
+    const back = [];
+    const refused = [];
+    for (const name of names) {
+      try {
+        await cs.updateOne(name, { meta: { status: 'active' } });
+        back.push(name);
+      } catch (e) {
+        refused.push(`${name}（${e?.message ?? e}）`);
+      }
+    }
+    if (back.length) logger.warn(`ka-publish setup: turned deactivated collections back on: ${back.join(', ')}`);
+    if (refused.length)
+      logger.error(
+        `ka-publish setup: collections are deactivated and the licence does not allow turning them back on, so they open as "page not found" in the CMS: ${refused.join('; ')}. Check Settings → License (status and the collections limit).`,
+      );
   }
 
   async function setupTables() {
@@ -532,6 +601,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
     const dashboards = await load('dashboards.json');
     const seeds = await load('seed-items.json');
+    // first of all: Directus refuses to read a deactivated collection, so every later step would fail on it. Existing
+    // collections come back before new ones are created, so a licence with room for only some keeps those with data.
+    const metaNow = Object.fromEntries(
+      (await new services.CollectionsService({ schema: await getSchema() }).readByQuery()).map((c) => [
+        c.collection,
+        c.meta ?? {},
+      ]),
+    );
+    await reactivateCollections(inactiveCollections(collections, metaNow));
     let current = await readCurrentWithServices(services, getSchema, collections, seeds);
     // the question foreign keys cannot be added while rows point at a question, prompt or variant that is gone
     if (await questionEditor.cleanOrphans(current.relations))

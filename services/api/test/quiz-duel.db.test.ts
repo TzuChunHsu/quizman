@@ -178,4 +178,52 @@ describe('極限攻防', () => {
     expect(again.body.data.legs).toEqual(legs);
     expect(again.body.data.questions.map((q: { leg: number }) => q.leg)).toEqual(questions.map((q) => q.leg));
   });
+  it('topic pick: a topic short of servable questions is left off the picker, and a leg that cannot fill moves on', async () => {
+    // thin out the third topic: revoke all but a handful of its questions (revocations are read on every call)
+    const thin = topicIds[2]!;
+    const rows = await h.admin<{ question_id: string }[]>`
+      SELECT DISTINCT rv.question_id FROM content.release_variants rv
+      JOIN content.release_topic_variants tv ON tv.release_id = rv.release_id AND tv.variant_id = rv.variant_id
+      WHERE rv.release_id = 'r-duel-1' AND tv.topic_id = ${thin} ORDER BY rv.question_id`;
+    for (const r of rows.slice(3))
+      await h.admin`INSERT INTO content.revoked_questions (question_id, reason, revoked_by)
+        VALUES (${r.question_id}, 'test: thin topic', 'test') ON CONFLICT DO NOTHING`;
+    const listed = await signedCall(
+      h,
+      'POST',
+      '/internal/duel-topics',
+      { releaseId: 'r-duel-1' },
+      SECRETS.serviceSigning,
+    );
+    expect(listed.status, JSON.stringify(listed.body.error)).toBe(200);
+    const offered = listed.body.data.topics.map((t: { topicId: string }) => t.topicId);
+    expect(offered).not.toContain(thin);
+    expect(offered.sort()).toEqual([topicIds[0], topicIds[1]].sort());
+    // both players pick the same topic, and one names the thin topic the picker no longer shows
+    const [a, b] = [uid(), uid()];
+    const plan = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      {
+        matchId: uid(),
+        kind: 'RANKED',
+        answerMode: 'TEXT_ENTRY',
+        userIds: [a, b],
+        mode: 'QUIZ_DUEL',
+        topicPicks: { [a]: topicIds[0], [b]: thin },
+      },
+      SECRETS.serviceSigning,
+    );
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    const { legs, questions } = plan.body.data as {
+      legs: { topicId: string; ownerUserId: string | null }[];
+      questions: { leg: number; public: { questionId: string } }[];
+    };
+    expect(legs.map((l) => l.topicId)).not.toContain(thin);
+    expect(legs.find((l) => l.ownerUserId === a)!.topicId).toBe(topicIds[0]);
+    const ids = questions.map((q) => q.public.questionId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(questions.map((q) => q.leg))).toEqual(new Set([0, 1, 2]));
+  });
 });

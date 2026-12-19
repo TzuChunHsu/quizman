@@ -8,7 +8,7 @@
 //
 //   A. the CMS as 1c9d1d8 left it: question relations with NO ACTION foreign keys, no previews, no revisions; a
 //      question drafted, filled and approved; then one relation dropped and an orphan prompt and option added;
-//   B. this version: orphans removed, every relation CASCADE, previews filled, approved content locked, a revision
+//   B. this version: a deactivated ka_questions is turned back on, orphans removed, every relation CASCADE, previews filled, approved content locked, a revision
 //      takes the question back to draft, nested question-page saves refresh the previews, the submit check and the
 //      mixed-save guard refuse, a variant without a prompt is attached, a draft question deletes with its rows;
 //   C. image questions from a CSV plus a folder of pictures (ADR 0037): the import hashes the folder's pictures, sends
@@ -50,9 +50,11 @@ const KEEP = [
 
 // C. synthetic API check: records what the CMS sent and answers with one image question for the picture it named
 const checks = [];
+// the family the synthetic check answers with; the last import switches it to a new one
+let imageFamily = 'fruit-apple-photo';
 const imageQuestion = (sha256) => ({
   key: 'img-1',
-  factFamily: 'fruit-apple-photo',
+  factFamily: imageFamily,
   category: 'life',
   topics: ['fruit'],
   difficulty: 'EASY',
@@ -294,9 +296,13 @@ try {
   );
 
   // ---------------------------------------------------------------- B. this version
+  // a licence lapse made the admin deactivate the questions collection: it opened as "page not found" (2026-12-19)
+  sql(`update directus_collections set status = 'inactive' where collection = 'ka_questions'`);
   await stage(false);
   await start('B');
   assert.match(log, /removed rows whose question no longer exists \(prompts 1, variants 0, options 0\)/);
+  assert.match(log, /turned deactivated collections back on: ka_questions/);
+  assert.equal(sql(`select status from directus_collections where collection = 'ka_questions'`), 'active');
   assert.equal(sql(`select count(*) from ka_prompts where id = '${orphanPrompt}'`), '0');
   const rules = Object.fromEntries(
     sql(`select conname || '=' || confdeltype::text from pg_constraint where conname like 'ka_%_foreign'`)
@@ -483,6 +489,12 @@ try {
   const again = await importRow();
   assert.equal(again.status, 'failed');
   assert.match(again.report, /同一張圖/);
+  // another author's 「蘋果」 photo under a new fact family: the answer is already pictured in this topic
+  imageFamily = 'fruit-apple-photo-2';
+  sql(`update ka_media set source_sha256 = '${'0'.repeat(64)}'`);
+  const otherFamily = await importRow();
+  assert.equal(otherFamily.status, 'failed');
+  assert.match(otherFamily.report, /同一個 fact_family/);
   assert.equal(sql(`select count(*) from ka_prompts where media is not null`), '1');
   console.log('question editor e2e: ok');
 } catch (e) {
