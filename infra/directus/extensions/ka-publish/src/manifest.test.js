@@ -1,12 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AI_AUTO_REVIEWER,
+  aiQuestionsLive,
   approvalProblem,
   buildManifest,
   canonicalJson,
   cosmeticVersionId,
   derivedUuid,
   originProblem,
+  releasableQuestions,
   signRequest,
 } from './manifest.js';
 
@@ -150,6 +153,7 @@ test('origin: HUMAN is not sent (same hash as before the field); other origins a
   assert.equal(canonicalJson(h), canonicalJson(before));
   const draft = cms();
   draft.questions[0].origin = 'AI_DRAFT';
+  draft.cfg.flags = { aiQuestionsLive: true }; // ADR 0038: otherwise the AI row is left out
   const d = buildManifest(draft, rel).questions[0];
   assert.equal(d.origin, 'AI_DRAFT');
   assert.equal(d.questionVersionId, before.questions[0].questionVersionId);
@@ -163,6 +167,44 @@ test('only a HUMAN question can be approved in the CMS (KI-QB-01)', () => {
   assert.match(originProblem({ origin: 'AI_DRAFT', status: 'approved' }), /AI_DRAFT.*不能核准/);
   assert.match(originProblem({ origin: 'PLACEHOLDER', status: 'approved' }), /PLACEHOLDER.*不能核准/);
   assert.match(originProblem({ origin: 'GPT', status: 'draft' }), /未知的題目來源/);
+});
+
+test('ADR 0038: with flags.aiQuestionsLive an AI question may be approved; PLACEHOLDER never', () => {
+  assert.equal(originProblem({ origin: 'AI_DRAFT', status: 'approved' }, true), null);
+  assert.match(originProblem({ origin: 'AI_DRAFT', status: 'approved' }, false), /AI_DRAFT.*不能核准/);
+  assert.match(originProblem({ origin: 'PLACEHOLDER', status: 'approved' }, true), /PLACEHOLDER.*不能核准/);
+  assert.match(originProblem({ origin: 'GPT', status: 'approved' }, true), /未知的題目來源/);
+  assert.equal(aiQuestionsLive(undefined), false);
+  assert.equal(aiQuestionsLive({ flags: {} }), false);
+  assert.equal(aiQuestionsLive({ flags: { aiQuestionsLive: 'true' } }), false); // only a real boolean turns it on
+  assert.equal(aiQuestionsLive({ flags: { aiQuestionsLive: true } }), true);
+  assert.equal(AI_AUTO_REVIEWER, 'AI 自動上架');
+});
+
+test('ADR 0038: a release leaves AI questions out while the switch is off, and carries them while it is on', () => {
+  const rows = [
+    { id: 'h', status: 'approved' },
+    { id: 'h2', status: 'approved', origin: 'HUMAN' },
+    { id: 'ai', status: 'approved', origin: 'AI_DRAFT' },
+    { id: 'aid', status: 'draft', origin: 'AI_DRAFT' },
+    { id: 'ph', status: 'approved', origin: 'PLACEHOLDER' },
+  ];
+  assert.deepEqual(
+    releasableQuestions(rows, {}).map((q) => q.id),
+    ['h', 'h2'],
+  );
+  assert.deepEqual(
+    releasableQuestions(rows, { flags: { aiQuestionsLive: true } }).map((q) => q.id),
+    ['h', 'h2', 'ai'],
+  );
+  const rel = { release_id: 'r', seq: 1, approvals: [], now: 0 };
+  const off = cms();
+  off.questions[0].origin = 'AI_DRAFT';
+  assert.equal(buildManifest(off, rel).questions.length, 0);
+  const on = cms();
+  on.questions[0].origin = 'AI_DRAFT';
+  on.cfg.flags = { aiQuestionsLive: true };
+  assert.equal(buildManifest(on, rel).questions.length, 1);
 });
 
 test('two-person rule for high-risk config', () => {
