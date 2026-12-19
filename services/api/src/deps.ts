@@ -42,6 +42,11 @@ export interface MediaStore {
   put?(key: string, bytes: Uint8Array, contentType: string, cacheControl?: string): Promise<void>;
   /** object exists (release validation checks every cosmetic file before publish) */
   head?(key: string): Promise<boolean>;
+  /**
+   * Which of `keys` exist, in a few list calls instead of one HEAD per key. A release can reference thousands of
+   * cosmetic files, and one Worker invocation may only make a bounded number of R2 calls.
+   */
+  existing?(keys: readonly string[]): Promise<Set<string>>;
   /** only the cosmetic revoke path (services/cosmetic-revoke.ts) deletes objects */
   delete?(key: string): Promise<void>;
 }

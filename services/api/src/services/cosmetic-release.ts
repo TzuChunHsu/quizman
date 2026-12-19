@@ -291,11 +291,16 @@ export async function cosmeticStoreReview(
   // every referenced file must already be in the cosmetic bucket
   const hashes = [...new Set(versions.flatMap((v) => Object.values(v.files).map((f) => f.sha256)))];
   if (hashes.length) {
-    if (!opts.store?.head) {
+    if (!opts.store?.existing && !opts.store?.head) {
       (opts.requireFiles ? errors : warnings).push('cosmetic storage is not configured; files were not checked');
     } else {
       const missing: string[] = [];
-      for (const h of hashes) if (!(await opts.store.head(`${h}.webp`))) missing.push(h);
+      if (opts.store.existing) {
+        const present = await opts.store.existing(hashes.map((h) => `${h}.webp`));
+        for (const h of hashes) if (!present.has(`${h}.webp`)) missing.push(h);
+      } else {
+        for (const h of hashes) if (!(await opts.store.head!(`${h}.webp`))) missing.push(h);
+      }
       if (missing.length)
         (opts.requireFiles ? errors : warnings).push(
           `cosmetic files missing from storage: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ` and ${missing.length - 10} more` : ''}`,

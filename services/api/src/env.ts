@@ -76,6 +76,29 @@ interface R2Like {
     options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; onlyIf?: Headers },
   ): Promise<unknown>;
   delete?(key: string): Promise<void>;
+  list?(options: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+    objects: { key: string }[];
+    truncated: boolean;
+    cursor?: string;
+  }>;
+}
+
+/**
+ * Keys present in the bucket, by listing one prefix per leading character of the requested keys. Cosmetic files are
+ * named `<sha256>.webp`, so 16 prefixes cover them; each list call returns up to 1000 keys.
+ */
+export async function listExisting(bucket: Required<Pick<R2Like, 'list'>>, keys: readonly string[]) {
+  const wanted = new Set(keys);
+  const found = new Set<string>();
+  for (const prefix of [...new Set(keys.map((k) => k.slice(0, 1)))].sort()) {
+    let cursor: string | undefined;
+    do {
+      const page = await bucket.list({ prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+      for (const o of page.objects) if (wanted.has(o.key)) found.add(o.key);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
+  return found;
 }
 
 /** An R2 bucket as a MediaStore: conditional writes, so an existing object is never replaced. */
@@ -98,6 +121,9 @@ export function r2MediaStore(bucket: R2Like): MediaStore {
       return (await bucket.head(key)) !== null;
     },
     ...(bucket.delete ? { delete: (key: string) => bucket.delete!(key) } : {}),
+    ...(bucket.list
+      ? { existing: (keys: readonly string[]) => listExisting({ list: bucket.list!.bind(bucket) }, keys) }
+      : {}),
   };
 }
 
