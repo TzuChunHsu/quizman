@@ -643,6 +643,15 @@ export const FlagsSchema = z.strictObject({
   longTermExposure: z.boolean(),
   /** V5 Dynamic Home Screen Theme System (default off). */
   dynamicHomeThemes: z.boolean(),
+  /**
+   * AI questions go live without human review (Owner decision 2026-12-19, ADR 0038; development and closed testing
+   * only). On: a question imported with origin AI_DRAFT and a text prompt is approved by the CMS right after the import
+   * (reviewer "AI 自動上架", verified now) and the next published release carries it. AI questions are never
+   * ranked-eligible, so ranked play and official leaderboards never draw them. Off (default): the CMS leaves AI rows
+   * out of every release it builds and the API refuses a release that still contains one, so turning it off and
+   * publishing removes all AI questions from play. Image questions stay drafts either way (picture rights).
+   */
+  aiQuestionsLive: z.boolean(),
   /** V5 Cosmetic Collections & bundles (default off). */
   cosmeticCollections: z.boolean(),
   /** V5 Dynamic Loading Screen Themes (default off). */
@@ -1263,6 +1272,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     csWordChainMode: false,
     longTermExposure: false,
     dynamicHomeThemes: false,
+    aiQuestionsLive: false,
     cosmeticCollections: false,
     dynamicLoadingThemes: false,
     retentionV5: false,

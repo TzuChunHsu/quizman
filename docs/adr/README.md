@@ -43,3 +43,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0035](0035-native-apple-sign-in.md)               | Native Sign in with Apple, account center and token revocation        | accepted (Owner 2026-12-18)                    |
 | [0036](0036-quiz-duel.md)                          | 極限攻防 (Quiz Duel) replaces typing ranked; CMS V2 editor            | accepted (Owner 2026-12-18)                    |
 | [0037](0037-duel-image-topics-voice.md)            | 極限攻防 image questions, ranked topic pick, voice input              | accepted (Owner 2026-12-18)                    |
+| [0038](0038-ai-questions-live.md)                  | AI questions go live without human review (switch, default off)       | accepted (Owner 2026-12-19)                    |
