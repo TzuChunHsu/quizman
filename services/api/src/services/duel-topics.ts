@@ -35,7 +35,7 @@ export const duelTopicMinFamilies = (cfg: GameConfig) => Math.min(DUEL_MIN_PLAN,
 /**
  * The topics a ranked player may pick: visible topics tagged `duel` that offer typed answers AND hold enough servable
  * ranked questions for one leg right now (typed, ranked-eligible, within their validity window, recently verified,
- * not revoked, image prompts only while imageOnly is on). A topic short of questions is left off the picker, so a
+ * not revoked, image prompts only). A topic short of questions is left off the picker, so a
  * pick can never end the match before it starts.
  */
 export async function duelTopicOptions(
@@ -61,7 +61,7 @@ export async function duelTopicOptions(
         WHERE rv.release_id = ${membershipRelease(sql, releaseId)}
           AND rv.answer_mode = 'TEXT_ENTRY' AND rv.ranked_eligible
           AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
-          ${cfg.quizDuel.imageOnly ? sql`AND rv.prompt_type IN ('IMAGE', 'IMAGE_TEXT')` : sql``}
+          AND rv.prompt_type IN ('IMAGE', 'IMAGE_TEXT')
           AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
           AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
           ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}

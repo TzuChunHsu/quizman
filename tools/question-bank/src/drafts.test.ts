@@ -126,6 +126,26 @@ describe('browser CSV import check (KI-QB-01)', () => {
     );
   });
 
+  it('warns about one-character forms, which the duel would match inside other answers', () => {
+    const r = checkDraftCsv(
+      sheet([
+        image('r1', 'rooster.jpg', '公雞', {
+          text: { canonical: '公雞', aliases: ['雞', 'rooster'], negatives: ['母雞'], profile: 'default-v1' },
+        }),
+      ]),
+      now,
+      { 'rooster.jpg': shaA },
+    );
+    expect(r.ok, JSON.stringify(r.problems)).toBe(true);
+    expect(r.problems).toContainEqual(
+      expect.objectContaining({
+        key: 'r1',
+        level: 'warning',
+        message: expect.stringContaining('one-character answer'),
+      }),
+    );
+  });
+
   it('refuses an image question whose picture is missing or whose licence is not accepted', () => {
     const missing = checkDraftCsv(sheet([q('a'), image('img', 'peak.webp', '玉山')]), now);
     expect(missing.ok).toBe(false);

@@ -12,7 +12,7 @@ let topicId: string;
 let topicIds: string[];
 beforeAll(async () => {
   h = await setup('quiz_duel');
-  // 極限攻防 draws image prompts only (config.quizDuel.imageOnly): the typed prompts are image prompts here
+  // 極限攻防 draws image prompts only: the typed prompts are image prompts here
   const r = await publishSynthetic(h, {
     releaseId: 'r-duel-1',
     seq: 1,

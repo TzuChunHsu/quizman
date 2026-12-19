@@ -64,8 +64,6 @@ export interface QuizDuelDisplay {
   maxWrongPerQuestion: number;
   legs: number;
   deciderSeconds: number;
-  /** only image questions: name what you see */
-  imageOnly: boolean;
   /** ranked: each player picks the topic of one leg, a deciding leg gets a drawn topic */
   rankedTopicPick: boolean;
   topicPickSeconds: number;
@@ -80,7 +78,6 @@ export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
   maxWrongPerQuestion: 3,
   legs: 2,
   deciderSeconds: 30,
-  imageOnly: false,
   rankedTopicPick: false,
   topicPickSeconds: 20,
 };
@@ -238,7 +235,6 @@ export function mergeQuizDuel(raw: unknown): QuizDuelDisplay {
   out.maxWrongPerQuestion = int(q.maxWrongPerQuestion, 1, 10, out.maxWrongPerQuestion);
   out.deciderSeconds = int(q.deciderSeconds, 10, 600, 30);
   out.legs = int(q.legs, 1, 3, out.legs);
-  out.imageOnly = q.imageOnly === true;
   out.rankedTopicPick = q.rankedTopicPick === true;
   out.topicPickSeconds = int(q.topicPickSeconds, 5, 60, out.topicPickSeconds);
   return out;
@@ -255,7 +251,7 @@ export function rankedModeLabels(
 /** 極限攻防 rule lines for the ranked page and the friend-room picker. */
 export function quizDuelRuleLines(q: QuizDuelDisplay, ranked = false): string[] {
   return [
-    ...(q.imageOnly ? ['看圖作答：說出或打出圖片裡是什麼'] : []),
+    '看圖作答：說出或打出圖片裡是什麼，講到關鍵字就算對',
     ...(ranked && q.rankedTopicPick
       ? [
           `開始前各選一個主題（${q.topicPickSeconds} 秒內），第一、二局各用一方的主題${q.legs === 3 ? '，1 比 1 時第三局隨機抽主題' : ''}`,

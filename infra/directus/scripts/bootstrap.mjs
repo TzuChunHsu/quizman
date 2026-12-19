@@ -6,7 +6,7 @@
 // editor meta (required, read-only, note) of existing fields is brought in line. Roles/policies are applied by the hook from schema/access/ (see access.js).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applySetup, planSetup, readSeedIds } from '../extensions/ka-publish/src/setup.js';
+import { userFieldsOf, applySetup, planSetup, readSeedIds } from '../extensions/ka-publish/src/setup.js';
 
 const url = process.env.DIRECTUS_URL ?? 'http://127.0.0.1:8055';
 let token = process.env.DIRECTUS_TOKEN;
@@ -46,13 +46,13 @@ const current = {
   fields,
   relations: await directus('/relations'),
   dashboards: (await directus('/dashboards?fields=name&limit=-1')).map((d) => d.name),
-  userFields: (await directus('/fields/directus_users')).map((f) => f.field),
+  ...userFieldsOf(await directus('/fields/directus_users')),
   items: await readSeedIds(seeds, existing, (collection, ids) =>
     directus(`/items/${collection}?fields=id&limit=-1&filter[id][_in]=${ids.map(encodeURIComponent).join(',')}`),
   ),
 };
 const ops = planSetup({ collections, dashboards, seeds }, current);
-await applySetup(
+const { skipped } = await applySetup(
   ops,
   async (o) => {
     switch (o.op) {
@@ -80,5 +80,6 @@ await applySetup(
   (line) => console.log(line),
 );
 if (!ops.length) console.log('= nothing to add');
+if (skipped.length) console.log(`! not created (Directus licence collections limit): ${skipped.join(', ')}`);
 const roles = await directus('/roles?fields=name');
 console.log(`Directus administrator access verified. Roles present: ${roles.map((role) => role.name).join(', ')}`);

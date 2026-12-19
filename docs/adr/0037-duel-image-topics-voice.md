@@ -10,8 +10,10 @@ and the duplicate check compared stems only, so the second 「這是什麼？」
 
 ## Decision
 
-1. **Image questions only.** `config.quizDuel.imageOnly` (default on) limits every duel plan to `IMAGE` and
-   `IMAGE_TEXT` prompts (`content.release_variants.prompt_type`). Ranked readiness counts the same slice.
+1. **Image questions only.** Every duel plan draws `IMAGE` and `IMAGE_TEXT` prompts only
+   (`content.release_variants.prompt_type`), and ranked readiness counts the same slice. There is no switch: the
+   first version had `config.quizDuel.imageOnly`, retired on 2026-12-19 (Owner: "極限攻防將只有看圖題") and listed in
+   `RETIRED_KEYS`, so a stored override is refused instead of ignored.
 2. **Ranked topic pick.** `config.quizDuel.rankedTopicPick` (default on; friend rooms keep the host's topics). A
    topic is on the picker when it is visible, offers typed answers and carries the `duel` tag. Before the plan is
    requested the room loads the options (`POST /internal/duel-topics`) and both players pick within
@@ -39,6 +41,14 @@ and the duplicate check compared stems only, so the second 「這是什麼？」
    `ka_media` rows that the normal media pipeline processes after the commit. Pictures must be public domain,
    Creative Commons (holder and source page named) or the Owner's own photos (`OWN`); generated or drawn pictures are
    not accepted.
+
+6. **Key-word answers (2026-12-19).** A duel answer is right when it names the answer: the normalised input contains
+   the canonical answer or one of its aliases (`judgeKeyword`), so the key 台北101 with the alias 101 accepts 台北101,
+   101, 101大樓 and a spoken 這是台北101. The longest accepted form found is the match; an approved wrong answer in
+   the input that is not part of that match makes it wrong (公雞 with alias 雞 refuses 母雞 and 公雞母雞), and at most
+   `config.quizDuel.keywordSlack` (default 8) characters may surround the match, so voice input passes and a list of
+   guesses does not. The slack is pinned with the duel rules when the match starts. Other typed modes keep exact
+   matching. The authoring validator warns about one-character forms.
 
 ## Consequences
 

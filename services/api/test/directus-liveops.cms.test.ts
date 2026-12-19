@@ -167,8 +167,9 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ka_achievements', 'ka_missions');
     // question revisions (question-editor.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)
     unused.push('ka_question_revisions');
-    // Category Survival drafts (survival-draft.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)
-    unused.push('ka_survival_drafts');
+    // Category Survival drafts stay in on purpose: they are the 26th collection, one over the Core limit. The hook
+    // skips the table the licence has no room for and still applies every other table and all access versions
+    // (2026-12-19: one refused table used to stop the whole setup on the live CMS).
     const collections = JSON.parse(await readFile(join(hook, 'schema', 'collections.json'), 'utf8'));
     await writeFile(
       join(hook, 'schema', 'collections.json'),
@@ -250,6 +251,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     expect(rewards.panels.map((p: { name: string }) => p.name)).toEqual(
       expect.arrayContaining(['進行中的兌換碼活動', '已發送的獎勵信件']),
     );
+    // the collection over the licence limit was skipped, not created, and did not stop the rest
+    expect((await call('/collections/ka_survival_drafts', { bearer: admin })).status).not.toBe(200);
     roles = (await call('/roles?fields=id,name&limit=-1', { bearer: admin })).body.data;
     for (const name of ['Owner', 'GameOps', 'Support'])
       expect(roles.some((r: { name: string }) => r.name === name)).toBe(true);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   graphemeCount,
+  judgeKeyword,
   judgeText,
   normalizeAnswer,
   PROFILES,
@@ -127,5 +128,47 @@ describe('properties', () => {
         (s) => judgeText(s, { canonical: s, aliases: [], negatives: [], profileId: 'default-v1' }).correct,
       ),
     );
+  });
+});
+
+describe('judgeKeyword (極限攻防)', () => {
+  const key = (canonical: string, aliases: string[], negatives: string[] = []) => ({
+    canonical,
+    aliases,
+    negatives,
+    profileId: 'default-v1',
+  });
+  const t101 = key('台北101', ['101', '101大樓', 'Taipei 101'], ['台北車站']);
+  const ok = (raw: string, k = t101, slack = 8) => judgeKeyword(raw, k, slack).correct;
+
+  it('accepts any input that names a key word', () => {
+    for (const raw of ['台北101', '101', '101大樓', '臺北101', '這是台北101', 'taipei101', '台北 101 大樓'])
+      expect(ok(raw)).toBe(true);
+    expect(ok('台北車站')).toBe(false);
+    expect(ok('大樓')).toBe(false);
+  });
+
+  it('caps the words around the key word, so a guess list does not pass', () => {
+    expect(ok('我覺得是101', t101, 8)).toBe(true);
+    expect(ok('台北車站新光三越高雄八五大樓101', t101, 8)).toBe(false);
+    expect(ok('這是101', t101, 0)).toBe(false);
+    expect(ok('101', t101, 0)).toBe(true);
+  });
+
+  it('lets an approved wrong answer win unless it is part of the matched form', () => {
+    const rooster = key('公雞', ['雞', 'rooster'], ['母雞', '火雞']);
+    expect(ok('公雞', rooster)).toBe(true);
+    expect(ok('一隻雞', rooster)).toBe(true);
+    expect(ok('母雞', rooster)).toBe(false);
+    expect(ok('公雞母雞', rooster)).toBe(false);
+    const city = key('新竹市', [], ['新竹']);
+    expect(ok('新竹市', city)).toBe(true);
+    expect(ok('新竹', city)).toBe(false);
+  });
+
+  it('reports which form matched', () => {
+    expect(judgeKeyword('101大樓', t101, 8).matched).toBe(1);
+    expect(judgeKeyword('這是台北101', t101, 8).matched).toBe('canonical');
+    expect(judgeKeyword('', t101, 8)).toMatchObject({ correct: false, matched: null });
   });
 });

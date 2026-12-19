@@ -185,6 +185,16 @@ export function validateBank(
         issues.push({ key: q.key, level: 'error', message: 'prompt contains the answer' });
       if (q.media && norm(q.media.alt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
         issues.push({ key: q.key, level: 'error', message: 'image alt text contains the answer' });
+      // 極限攻防 judges image questions by key word (judgeKeyword): any answer that contains a one-character form is
+      // accepted, so 雞 alone would also accept 火雞 unless 火雞 is a negative
+      if (isImagePrompt(q))
+        for (const form of [q.text.canonical, ...q.text.aliases])
+          if ([...norm(form)].length === 1)
+            issues.push({
+              key: q.key,
+              level: 'warning',
+              message: `one-character answer "${form}": the duel accepts every answer containing it; list the look-alikes as negatives`,
+            });
     }
     if (
       q.mc &&

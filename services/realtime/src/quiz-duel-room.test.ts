@@ -191,6 +191,22 @@ describe('極限攻防 in the room', () => {
     expect(() => duelAnswer(s, first, answerMsg(0, 'x'), now + 10)).toThrow(RoomError);
   });
 
+  it('judges by key word: an answer wrapped in a few words still names it, a long guess list does not', () => {
+    let { s, now } = firstTurn(rankedDuel());
+    const first = s.duel!.active;
+    expect(s.duel!.rules.keywordSlack).toBe(8);
+    const word = keyOf(s, first);
+    // a guess list far longer than the slack is wrong, even though it contains the answer
+    now += 1_000;
+    let r = duelAnswer(s, first, answerMsg(s.duel!.rev, `一二三四五六七八九十${word}`), now);
+    s = r.state;
+    expect(s.duel!.active).toBe(first);
+    // the answer said in a short sentence is right
+    now += 1_000;
+    r = duelAnswer(s, first, answerMsg(s.duel!.rev, `這是${word}吧`), now);
+    expect(r.state.duel!.phase).toBe('HANDOFF');
+  });
+
   it('refuses empty input without charging the clock', () => {
     const { s, now } = firstTurn(rankedDuel());
     const first = s.duel!.active;

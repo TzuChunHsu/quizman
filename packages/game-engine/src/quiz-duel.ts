@@ -28,6 +28,8 @@ export interface DuelRules {
   coinFlipMs?: number;
   handoffMs: number;
   legBreakMs: number;
+  /** characters an answer may carry around its key word (judgeKeyword); absent = exact answers only */
+  keywordSlack?: number;
 }
 
 export type DuelPhase = 'HANDOFF' | 'TURN' | 'LEG_BREAK' | 'SETTLED';
@@ -124,6 +126,8 @@ export function validateDuelRules(r: DuelRules): string | null {
   if (!Number.isInteger(r.maxWrongPerQuestion) || r.maxWrongPerQuestion < 1) return 'maxWrongPerQuestion < 1';
   if (!Number.isInteger(r.legs) || r.legs < 1 || r.legs > 3) return 'legs must be 1..3';
   if (r.handoffMs < 0 || r.legBreakMs < 0) return 'pauses must be ≥ 0';
+  if (r.keywordSlack !== undefined && (!Number.isInteger(r.keywordSlack) || r.keywordSlack < 0 || r.keywordSlack > 20))
+    return 'keywordSlack must be 0..20';
   return null;
 }
 

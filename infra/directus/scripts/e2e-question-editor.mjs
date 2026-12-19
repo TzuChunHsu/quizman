@@ -50,6 +50,7 @@ const KEEP = [
 
 // C. synthetic API check: records what the CMS sent and answers with one image question for the picture it named
 const checks = [];
+const STAFF = '3f2a9c1e-5b7d-4e21-9a0c-6d8e2f4b1a73';
 // the family the synthetic check answers with; the last import switches it to a new one
 let imageFamily = 'fruit-apple-photo';
 const imageQuestion = (sha256) => ({
@@ -82,6 +83,13 @@ const upstream = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
   res.setHeader('content-type', 'application/json');
+  // the staff link check on a user save asks for the staff member's role
+  if (req.url.startsWith('/internal/admin/mode')) {
+    const id = new URL(req.url, 'http://x').searchParams.get('staffId');
+    return res.end(
+      JSON.stringify({ data: { mode: 'SINGLE_OWNER', role: id === STAFF ? 'OWNER' : null }, error: null }),
+    );
+  }
   if (req.url !== '/internal/question-drafts/check') {
     res.statusCode = 503;
     return res.end(JSON.stringify({ data: null, error: { code: 'UNAVAILABLE', message: 'not in this rehearsal' } }));
@@ -496,6 +504,20 @@ try {
   assert.equal(otherFamily.status, 'failed');
   assert.match(otherFamily.report, /同一個 fact_family/);
   assert.equal(sql(`select count(*) from ka_prompts where media is not null`), '1');
+  // ---------------------------------------------------------------- D. staff link (員工編號)
+  // a name typed into the uuid field used to reach the database as a raw 500 (2026-12-19)
+  const field = await ok('GET', '/fields/directus_users/ka_staff_id');
+  assert.equal(field.meta.translations?.[0]?.translation, '員工編號（Staff ID）');
+  assert.match(field.meta.note, /ops\.staff/);
+  await refused('PATCH', '/users/me', { ka_staff_id: 'dots' }, /員工編號格式不對/);
+  await refused('PATCH', '/users/me', { ka_staff_id: '00000000-0000-4000-8000-000000000000' }, /找不到這個員工編號/);
+  await ok('PATCH', '/users/me', { ka_staff_id: ` ${STAFF.toUpperCase()} ` });
+  assert.equal(sql(`select ka_staff_id from directus_users where email = '${adminEmail}'`), STAFF);
+  await ok('PATCH', '/users/me', { ka_staff_id: '' });
+  assert.equal(
+    sql(`select coalesce(ka_staff_id::text, 'null') from directus_users where email = '${adminEmail}'`),
+    'null',
+  );
   console.log('question editor e2e: ok');
 } catch (e) {
   console.error(

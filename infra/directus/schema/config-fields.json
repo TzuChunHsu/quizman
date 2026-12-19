@@ -4293,14 +4293,6 @@
       "default": true
     },
     {
-      "key": "quizDuel.imageOnly",
-      "group": "quizDuel",
-      "groupLabel": "極限攻防（打字排位與兩人好友房）",
-      "highRisk": false,
-      "kind": "boolean",
-      "default": true
-    },
-    {
       "key": "quizDuel.rankedTopicPick",
       "group": "quizDuel",
       "groupLabel": "極限攻防（打字排位與兩人好友房）",
@@ -4327,6 +4319,16 @@
       "min": 20,
       "max": 40,
       "default": 40
+    },
+    {
+      "key": "quizDuel.keywordSlack",
+      "group": "quizDuel",
+      "groupLabel": "極限攻防（打字排位與兩人好友房）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 20,
+      "default": 8
     }
   ]
 }

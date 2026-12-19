@@ -27,7 +27,8 @@
         "field": "slug",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "note": "網址代號：英文小寫、數字和連字號，例 world-landmarks。CSV 匯入時 topics 欄填這個。"
         },
         "schema": {}
       },
@@ -51,7 +52,41 @@
         "field": "category",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "生活（life）",
+                "value": "life"
+              },
+              {
+                "text": "地理（geography）",
+                "value": "geography"
+              },
+              {
+                "text": "科學（science）",
+                "value": "science"
+              },
+              {
+                "text": "歷史文化（history_culture）",
+                "value": "history_culture"
+              },
+              {
+                "text": "娛樂（entertainment）",
+                "value": "entertainment"
+              },
+              {
+                "text": "運動（sports）",
+                "value": "sports"
+              },
+              {
+                "text": "科技（technology）",
+                "value": "technology"
+              }
+            ]
+          },
+          "note": "主題分類"
         },
         "schema": {}
       },
@@ -70,7 +105,20 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "MULTIPLE_CHOICE / TEXT_ENTRY. Leave empty to use the ruleset default (topic.enabledAnswerModesDefault)."
+          "note": "這個主題開放的作答方式。留空＝用預設（topic.enabledAnswerModesDefault，目前只有選擇題）。要放進極限攻防，一定要勾「打字作答」。",
+          "interface": "select-multiple-checkbox",
+          "options": {
+            "choices": [
+              {
+                "text": "選擇題",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "打字作答（極限攻防要勾）",
+                "value": "TEXT_ENTRY"
+              }
+            ]
+          }
         },
         "schema": {}
       },
@@ -78,7 +126,13 @@
         "field": "tags",
         "type": "json",
         "meta": {
-          "required": false
+          "required": false,
+          "interface": "tags",
+          "options": {
+            "presets": ["duel"],
+            "allowCustom": true
+          },
+          "note": "加上 duel：這個主題會出現在極限攻防排位的選主題清單。條件：勾選打字作答，而且主題裡至少有 20 個不同答案、已核准並開放排位的看圖題（建議 40 個以上）。"
         },
         "schema": {}
       },
@@ -453,7 +507,17 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "通過大眾題審核才填 approved"
+          "note": "通過大眾題審核才填 approved",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "通過大眾題審核（approved）",
+                "value": "approved"
+              }
+            ],
+            "allowNone": true
+          }
         },
         "schema": {}
       },
@@ -462,7 +526,25 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "一般大眾填 general"
+          "note": "一般大眾填 general",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "一般大眾（general）",
+                "value": "general"
+              },
+              {
+                "text": "粉絲（fan）",
+                "value": "fan"
+              },
+              {
+                "text": "專家（expert）",
+                "value": "expert"
+              }
+            ],
+            "allowNone": true
+          }
         },
         "schema": {}
       },
@@ -498,7 +580,11 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "冷門、角色個性、粉絲考據等標記，非空即排除"
+          "note": "冷門、角色個性、粉絲考據等標記，非空即排除",
+          "interface": "tags",
+          "options": {
+            "allowCustom": true
+          }
         },
         "schema": {}
       },
@@ -507,7 +593,7 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "topic ids (M2M simplified)"
+          "note": "這題屬於哪些主題（主題 id 清單）。CSV 匯入時依 topics 欄的主題代號（slug）自動填好；要改主題建議重新匯入或在主題頁確認 id，不要手打。"
         },
         "schema": {}
       },
@@ -852,7 +938,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "填空正解"
+          "note": "填空正解（台灣繁體，2–6 字為主）。極限攻防：玩家回答裡出現正解或任何一個也算對的寫法就判對。"
         },
         "schema": {}
       },
@@ -861,7 +947,11 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "人工審核的同義答案"
+          "note": "也算對的寫法，一個一個加（按 Enter）：異體字（臺→台 這類系統已自動視為相同的不用加）、簡稱、英文。極限攻防只要玩家的回答裡有正解或其中一個寫法就算對，所以「101」這種關鍵字放這裡，台北101、101大樓都會過。",
+          "interface": "tags",
+          "options": {
+            "allowCustom": true
+          }
         },
         "schema": {}
       },
@@ -870,7 +960,11 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "必須判錯的近似答案"
+          "note": "很像但要判錯的答案（例：正解公雞時放 母雞）。極限攻防裡，玩家的回答含有這些字就判錯，除非它本來就是正解的一部分。",
+          "interface": "tags",
+          "options": {
+            "allowCustom": true
+          }
         },
         "schema": {}
       },
@@ -1396,7 +1490,8 @@
         "field": "alt",
         "type": "string",
         "meta": {
-          "required": false
+          "required": false,
+          "note": "給視障玩家的圖片描述：說畫面看得到什麼，不可以出現答案或答案的任何字。"
         },
         "schema": {}
       },
@@ -1404,7 +1499,8 @@
         "field": "rights_ref",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "note": "授權：PD／CC0-1.0／CC-BY／CC-BY-SA（附作者與來源網址）或 OWN（自己拍的）。匯入時自動填。"
         },
         "schema": {}
       },

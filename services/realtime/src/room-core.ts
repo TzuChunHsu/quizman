@@ -32,6 +32,7 @@ import {
   challengeCs,
   acceptPendingCs,
   createCsState,
+  judgeKeyword,
   judgeText,
   leaveCs,
   passCs,
@@ -1761,6 +1762,7 @@ export function duelRules(cfg: GameConfig) {
     coinFlipMs: d.coinFlipMs ?? 2000,
     handoffMs: d.handoffMs,
     legBreakMs: d.legBreakMs,
+    keywordSlack: d.keywordSlack,
   };
 }
 
@@ -1865,8 +1867,8 @@ function duelCall(fn: () => DuelStep): DuelStep {
 
 /**
  * The active player types an answer. Invalid input (empty, too long, control characters) is refused without a
- * penalty and never reaches the clock. The server judges with the release's text rules; the answer stays secret
- * until it is answered correctly or the question is replaced.
+ * penalty and never reaches the clock. The server judges by key word (judgeKeyword: naming the answer is enough,
+ * within the pinned keywordSlack); the answer stays secret until it is answered correctly or the question is replaced.
  */
 export function duelAnswer(
   s0: RoomState,
@@ -1887,12 +1889,16 @@ export function duelAnswer(
     d.current[userId] !== null && d.current[userId] !== undefined ? s0.plan!.questions[d.current[userId]!] : null;
   const correct =
     !!q &&
-    judgeText(msg.payload.answerText, {
-      canonical: q.key.canonical!,
-      aliases: q.key.aliases,
-      negatives: q.key.negatives,
-      profileId: q.key.profile!,
-    }).correct;
+    judgeKeyword(
+      msg.payload.answerText,
+      {
+        canonical: q.key.canonical!,
+        aliases: q.key.aliases,
+        negatives: q.key.negatives,
+        profileId: q.key.profile!,
+      },
+      d.rules.keywordSlack ?? 0,
+    ).correct;
   const r = duelCall(() => answerDuel(d, userId, msg.payload.rev, correct, now));
   const out: Outbound[] = [
     { to: userId, type: 'ANSWER_ACK', requestId: msg.requestId, payload: { duel: true, rev: r.state.rev } },

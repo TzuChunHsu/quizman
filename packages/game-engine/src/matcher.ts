@@ -197,6 +197,36 @@ export function judgeText(raw: string, key: TextAnswerKey): JudgeResult {
   return { correct: false, matched: null, normalized };
 }
 
+/**
+ * 極限攻防 judge (Owner, 2026-12-19): the answer is right when the player's words name it. The normalised input must
+ * contain the canonical answer or one of its aliases, so a key 台北101 with the alias 101 accepts 台北101, 101,
+ * 101大樓 and a spoken 這是台北101. Three guards keep it from accepting a guess list:
+ *  - the longest accepted form found is the match; an approved wrong answer (negative) found in the input that is
+ *    not part of that match makes it wrong (公雞 with the alias 雞 and the negative 母雞 refuses 母雞 and 公雞母雞,
+ *    while 新竹市 with the negative 新竹 still accepts 新竹市)
+ *  - at most `slack` characters may surround the match (voice input adds a few words; a list of guesses is longer)
+ *  - an exact match is always right, whatever the negatives say about other inputs
+ */
+export function judgeKeyword(raw: string, key: TextAnswerKey, slack: number): JudgeResult {
+  const profile = getProfile(key.profileId);
+  const normalized = normalizeAnswer(raw, profile);
+  if (normalized.length === 0) return { correct: false, matched: null, normalized };
+  const exact = judgeText(raw, key);
+  if (exact.correct) return exact;
+  const forms: { n: string; matched: 'canonical' | number }[] = [
+    { n: normalizeAnswer(key.canonical, profile), matched: 'canonical' as const },
+    ...key.aliases.map((a, i) => ({ n: normalizeAnswer(a, profile), matched: i })),
+  ].filter((f) => f.n.length > 0 && normalized.includes(f.n));
+  if (!forms.length) return { correct: false, matched: null, normalized };
+  const best = forms.reduce((a, b) => ([...b.n].length > [...a.n].length ? b : a));
+  if ([...normalized].length - [...best.n].length > slack) return { correct: false, matched: null, normalized };
+  for (const neg of key.negatives) {
+    const n = normalizeAnswer(neg, profile);
+    if (n && normalized.includes(n) && !best.n.includes(n)) return { correct: false, matched: null, normalized };
+  }
+  return { correct: true, matched: best.matched, normalized };
+}
+
 export interface KeyValidationIssue {
   code:
     | 'POSITIVE_NEGATIVE_COLLISION'

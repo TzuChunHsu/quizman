@@ -780,8 +780,8 @@ export async function createMatchPlan(
       ? rules.questionCount
       : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
-  // 極限攻防 is "name what you see": only image prompts while config.quizDuel.imageOnly is on (Owner, 2026-12-18)
-  const promptTypes = duel && config.quizDuel.imageOnly ? (['IMAGE', 'IMAGE_TEXT'] as const) : undefined;
+  // 極限攻防 is "name what you see": image prompts only, always (Owner, 2026-12-18 and 2026-12-19)
+  const promptTypes = duel ? (['IMAGE', 'IMAGE_TEXT'] as const) : undefined;
   const selectionStarted = performance.now();
   let telemetry: SelectionTelemetryDelta | undefined;
   let legs: DuelLeg[] | undefined;

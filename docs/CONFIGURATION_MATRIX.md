@@ -473,7 +473,7 @@ Summary: 463 keys in 31 groups; 451 statically read; 12 not read (known gaps). S
 | `quizDuel.difficultyWeights.NORMAL` | `40` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.difficultyWeights.HARD` | `10` | integer 0…100 | ka_config#quizDuel | GameOps | rooms created after activation | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `quizDuel.friendRooms` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, room-core.ts, room.tsx, remote-config.logic.ts | READ |
-| `quizDuel.imageOnly` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: duel-topics.ts, matches.ts, ranked-live-health.ts, remote-config.logic.ts | READ |
 | `quizDuel.rankedTopicPick` | `true` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: matches.ts, ranked-live-health.ts, room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.topicPickSeconds` | `20` | integer 5…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.topicLegQuestions` | `40` | integer 20…40 | ka_config#quizDuel | GameOps | rooms created after activation | server: duel-topics.ts, matches.ts | READ |
+| `quizDuel.keywordSlack` | `8` | integer 0…20 | ka_config#quizDuel | GameOps | rooms created after activation | server: quiz-duel.ts, room-core.ts | READ |

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  isLimitExceeded,
   applySetup,
   fieldBody,
   inactiveCollections,
@@ -36,6 +37,7 @@ function fullyApplied() {
     relations,
     dashboards: dashboards.dashboards.map((d) => d.name),
     userFields: ['id', 'email', STAFF_FIELD.field],
+    userFieldMeta: { [STAFF_FIELD.field]: { ...STAFF_FIELD.meta } },
   };
 }
 
@@ -155,7 +157,10 @@ test('the hook runner calls Directus services and creates panels on the new dash
     { op: 'createDashboard', name: 'D', board: { name: 'D' }, panels: [{ name: 'P1' }, { name: 'P2' }] },
   ];
   const lines = [];
-  assert.equal(await applySetup(ops, serviceRunner(services, getSchema), (l) => lines.push(l)), 6);
+  assert.deepEqual(await applySetup(ops, serviceRunner(services, getSchema), (l) => lines.push(l)), {
+    applied: 6,
+    skipped: [],
+  });
   assert.deepEqual(calls, [
     ['collection', 'a'],
     ['field', 'directus_users', 'ka_staff_id'],
@@ -359,4 +364,65 @@ test('deactivated QuizMan collections are found for turning back on (Directus 12
   };
   assert.deepEqual(inactiveCollections(cols, meta), ['ka_questions']);
   assert.deepEqual(inactiveCollections(cols, undefined), []);
+});
+
+test('the staff link keeps its Chinese label, note and placeholder: an older English-only field is updated', () => {
+  const current = {
+    ...empty,
+    userFields: ['id', STAFF_FIELD.field],
+    userFieldMeta: {
+      [STAFF_FIELD.field]: { note: 'Game staff id (ops.staff.user_id) used for admin actions', readonly: false },
+    },
+  };
+  const ops = planSetup({ collections: [], dashboards: { dashboards: [] } }, current);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, 'patchFieldMeta');
+  assert.equal(ops[0].collection, 'directus_users');
+  assert.deepEqual(Object.keys(ops[0].meta).sort(), ['interface', 'note', 'options', 'translations']);
+  assert.match(ops[0].meta.note, /員工編號/);
+});
+
+test('a collection over the licence limit is skipped with everything that needs it; the rest of the plan still runs', async () => {
+  const ran = [];
+  const run = async (o) => {
+    if (o.op === 'createCollection' && o.collection === 'ka_full')
+      throw Object.assign(new Error('Collections limit exceeded'), { code: 'LIMIT_EXCEEDED' });
+    ran.push(`${o.op}:${o.collection ?? o.body?.collection}:${o.field ?? o.body?.field ?? ''}`);
+  };
+  const ops = [
+    { op: 'createCollection', collection: 'ka_full', body: { collection: 'ka_full', fields: [] } },
+    { op: 'createField', collection: 'ka_full', body: { field: 'x' } },
+    { op: 'createField', collection: 'ka_topics', body: { field: 'link', schema: { foreign_key_table: 'ka_full' } } },
+    { op: 'createRelation', body: { collection: 'ka_topics', field: 'link', related_collection: 'ka_full' } },
+    { op: 'createItem', collection: 'ka_full', body: { id: 1 } },
+    { op: 'patchFieldMeta', collection: 'ka_topics', field: 'name', meta: { note: 'n' } },
+    { op: 'createField', collection: 'directus_users', body: STAFF_FIELD },
+  ];
+  const lines = [];
+  assert.deepEqual(await applySetup(ops, run, (l) => lines.push(l)), { applied: 2, skipped: ['ka_full'] });
+  assert.deepEqual(ran, ['patchFieldMeta:ka_topics:name', 'createField:directus_users:ka_staff_id']);
+  assert.match(lines[0], /skipped collection ka_full/);
+  // any other failure still stops the run
+  await assert.rejects(
+    applySetup([{ op: 'createField', collection: 'a', body: { field: 'f' } }], async () => {
+      throw new Error('boom');
+    }),
+    /boom/,
+  );
+  assert.equal(isLimitExceeded({ extensions: { code: 'LIMIT_EXCEEDED' } }), true);
+  assert.equal(isLimitExceeded(new Error('other')), false);
+});
+
+test('an editor field moves from a raw JSON box to tags with presets (ka_topics.tags gets the duel preset)', () => {
+  const topics = collections.find((c) => c.collection === 'ka_topics');
+  const tags = topics.fields.find((f) => f.field === 'tags');
+  const current = fullyApplied();
+  current.fields.ka_topics = current.fields.ka_topics.map((f) =>
+    f.field === 'tags' ? { ...f, meta: { required: false } } : f,
+  );
+  const ops = planSetup({ collections, dashboards }, current).filter((o) => o.collection === 'ka_topics');
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].meta.interface, 'tags');
+  assert.deepEqual(ops[0].meta.options, tags.meta.options);
+  assert.ok(ops[0].meta.options.presets.includes('duel'));
 });

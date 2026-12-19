@@ -167,7 +167,6 @@ export function publicConfig(c: GameConfig, version: string) {
       legs: c.quizDuel.legs,
       deciderSeconds: c.quizDuel.deciderSeconds ?? 30,
       friendRooms: c.flags.quizDuel && c.quizDuel.friendRooms,
-      imageOnly: c.quizDuel.imageOnly,
       rankedTopicPick: c.flags.quizDuel && c.quizDuel.rankedTopicPick,
       topicPickSeconds: c.quizDuel.topicPickSeconds,
     },

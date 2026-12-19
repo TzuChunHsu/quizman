@@ -13,8 +13,16 @@ const COLLECTION_META_KEYS = ['display_template'];
 export const STAFF_FIELD = {
   field: 'ka_staff_id',
   type: 'uuid',
-  meta: { note: 'Game staff id (ops.staff.user_id) used for admin actions', readonly: false },
+  meta: {
+    interface: 'input',
+    options: { placeholder: '例：3f2a9c1e-5b7d-4e21-9a0c-6d8e2f4b1a73', trim: true, font: 'monospace' },
+    note: '員工編號：遊戲後端 ops.staff 的 user_id（36 個字元的 UUID），不是名字或代號。上傳素材、官方信件、補償、兌換碼等管理動作都用這個身分；儲存時會向遊戲後端確認它存在。',
+    translations: [{ language: 'zh-TW', translation: '員工編號（Staff ID）' }],
+    readonly: false,
+  },
 };
+// the staff link's editor meta, kept aligned like a collection field's
+const STAFF_META_KEYS = ['interface', 'options', 'note', 'translations', 'readonly'];
 
 // `relation` on a field is setup-only (reverse O2M name, on_delete); Directus does not take it on the field itself
 export const fieldBody = ({ relation: _relation, ...f }) => f;
@@ -128,17 +136,34 @@ export function planSetup({ collections, dashboards, seeds }, current) {
   }
   if (!current.userFields.includes(STAFF_FIELD.field))
     ops.push({ op: 'createField', collection: 'directus_users', body: STAFF_FIELD });
+  else {
+    const meta = current.userFieldMeta?.[STAFF_FIELD.field] ?? {};
+    const patch = Object.fromEntries(
+      STAFF_META_KEYS.filter((k) => !sameMeta(meta[k], STAFF_FIELD.meta[k])).map((k) => [k, STAFF_FIELD.meta[k]]),
+    );
+    if (Object.keys(patch).length)
+      ops.push({ op: 'patchFieldMeta', collection: 'directus_users', field: STAFF_FIELD.field, meta: patch });
+  }
   return ops;
 }
+
+/** The user fields setup looks at: their names, and the staff link's meta. */
+export const userFieldsOf = (rows) => ({
+  userFields: rows.map((f) => f.field),
+  userFieldMeta: Object.fromEntries(
+    rows.filter((f) => f.field === STAFF_FIELD.field).map((f) => [f.field, f.meta ?? {}]),
+  ),
+});
 
 // `setup` on a collection is setup-only (templates it may replace); Directus does not take it on the collection
 export const collectionBody = ({ setup: _setup, ...c }) => ({ ...c, fields: (c.fields ?? []).map(fieldBody) });
 
-// List and picker templates inside `options` follow the schema files; choices are only ever added to.
-const OPTION_KEYS = ['template'];
+// List and picker templates, tag presets and the free-text switches inside `options` follow the schema files;
+// choices are only ever added to.
+const OPTION_KEYS = ['template', 'presets', 'allowCustom', 'allowNone'];
 export function alignedOptions(current, wanted) {
   const added = missingChoices(current, wanted);
-  const keys = OPTION_KEYS.filter((k) => wanted && k in wanted && (current?.[k] ?? null) !== wanted[k]);
+  const keys = OPTION_KEYS.filter((k) => wanted && k in wanted && !sameMeta(current?.[k], wanted[k]));
   if (!added && !keys.length) return null;
   return { ...(added ?? current ?? {}), ...Object.fromEntries(keys.map((k) => [k, wanted[k]])) };
 }
@@ -184,12 +209,40 @@ export function describeOp(o) {
 }
 
 /** Run the plan in order. `run` maps an operation to the Directus call (services or REST). */
+/** Collections an op needs: its own, and the collection a relation points at. */
+export const opCollections = (o) =>
+  [o.collection, o.body?.collection, o.body?.related_collection, o.body?.schema?.foreign_key_table].filter(Boolean);
+
+/** Directus refused a new collection over the licence's collections limit (LimitExceededError). */
+export const isLimitExceeded = (e) =>
+  e?.code === 'LIMIT_EXCEEDED' ||
+  e?.extensions?.code === 'LIMIT_EXCEEDED' ||
+  /limit exceeded/i.test(String(e?.message));
+
+/**
+ * Run the plan in order. A collection the licence has no room for is skipped together with every later op on it
+ * (its fields, the relations to it, its seed rows) and the rest of the plan still runs, so one new table never stops
+ * the fields, relations and permissions of the tables that exist (2026-12-19: ka_referral_campaigns and
+ * ka_survival_drafts were refused live and every later step, access versions 0014–0020 included, never ran).
+ * Any other error stops the run as before. Returns { applied, skipped: [collection names] }.
+ */
 export async function applySetup(ops, run, log = () => {}) {
+  const skipped = new Set();
+  let applied = 0;
   for (const o of ops) {
-    await run(o);
+    if (opCollections(o).some((c) => skipped.has(c))) continue;
+    try {
+      await run(o);
+    } catch (e) {
+      if (o.op !== 'createCollection' || !isLimitExceeded(e)) throw e;
+      skipped.add(o.collection);
+      log(`skipped collection ${o.collection}: the Directus licence's collections limit is reached`);
+      continue;
+    }
+    applied++;
     log(describeOp(o));
   }
-  return ops.length;
+  return { applied, skipped: [...skipped] };
 }
 
 /** Read what Directus has now through its services (inside the hook). */
@@ -225,7 +278,7 @@ export async function readCurrentWithServices(services, getSchema, collections, 
     fields,
     relations: await rs.readAll(),
     dashboards: (await ds.readByQuery({ fields: ['name'], limit: -1 })).map((d) => d.name),
-    userFields: (await fs.readAll('directus_users')).map((f) => f.field),
+    ...userFieldsOf(await fs.readAll('directus_users')),
     items: await readSeedIds(seeds, existing, (collection, ids) =>
       new services.ItemsService(collection, { schema }).readByQuery({
         fields: ['id'],

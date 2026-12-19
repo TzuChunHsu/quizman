@@ -1,4 +1,5 @@
 import { checkSurvivalDraft } from './survival-draft.js';
+import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
@@ -260,6 +261,30 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       throw refuse(error.message);
     }
   });
+  // ---------------------------------------------------------------- staff link (src/staff-link.js)
+  // The 員工編號 must be a UUID that names active staff in the game database: a name or key prefix used to reach the
+  // database as a raw 500 ("invalid input syntax for type uuid"). Checked against the API on save; if the API cannot
+  // be reached the UUID is saved and the actions that use it check it again.
+  const checkStaffLink = async (payload) => {
+    if (!payload || typeof payload !== 'object' || !('ka_staff_id' in payload)) return payload;
+    const { value, problem } = normaliseStaffId(payload.ka_staff_id);
+    if (problem) throw refuse(problem);
+    if (value) {
+      const r = await signedFetch(
+        env,
+        'GET',
+        `/internal/admin/mode?staffId=${encodeURIComponent(value)}`,
+        undefined,
+        AbortSignal.timeout(10_000),
+      ).catch((e) => ({ ok: false, error: { code: e?.name ?? 'NETWORK' } }));
+      if (r.ok && !r.data?.role) throw refuse(STAFF_NOT_FOUND);
+      if (!r.ok) logger.warn(`ka-publish staff link saved without an API check (${r.status ?? r.error?.code})`);
+    }
+    return { ...payload, ka_staff_id: value };
+  };
+  filter('users.create', checkStaffLink);
+  filter('users.update', checkStaffLink);
+
   // ---------------------------------------------------------------- question editor (src/question-editor-hook.js)
   // locks on approved content, submit check, prompt/answer previews, revisions, orphan clean-up before setup
   const questionEditor = mountQuestionEditor({ filter, action, services, getSchema, logger, refuse });
@@ -617,10 +642,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const ops = planSetup({ collections, dashboards, seeds }, current);
     if (!ops.length) logger.info('ka-publish table setup: nothing to add');
     else {
-      const n = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
+      const { applied, skipped } = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
         logger.info(`ka-publish setup ${line}`),
       );
-      logger.info(`ka-publish table setup: ${n} changes applied`);
+      logger.info(`ka-publish table setup: ${applied} changes applied`);
+      if (skipped.length)
+        logger.error(
+          `ka-publish setup: the Directus licence's collections limit is reached, so these tables were not created and their CMS pages do not exist yet: ${skipped.join(', ')}. Everything else was set up. Check Settings → License (plan and collections limit).`,
+        );
     }
     // previews for questions made before prompt_preview / answer_preview existed (own failure, never blocks setup)
     await questionEditor
@@ -1317,7 +1346,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   async function redeemSave(payload, keys, accountability) {
     const { clean, publicCode } = splitPayload(payload);
     const staffId = await staffIdOf(accountability);
-    if (!staffId) throw forbid('這個 CMS 帳號沒有連結 staff id，不能編輯兌換碼活動。');
+    if (!staffId) throw forbid(unlinkedMessage('編輯兌換碼活動'));
     const campaigns = await svc(REDEEM_COLLECTION);
     // a new row gets its id here so the API draft and the CMS row share it
     if (!keys.length && !clean.id) clean.id = randomUUID();
@@ -1351,7 +1380,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   async function referralSave(payload, keys, accountability) {
     const clean = cleanReferralPayload(payload);
     const staffId = await staffIdOf(accountability);
-    if (!staffId) throw forbid('這個 CMS 帳號沒有連結 staff id，不能編輯邀請活動。');
+    if (!staffId) throw forbid(unlinkedMessage('編輯邀請活動'));
     const campaigns = await svc(REFERRAL_COLLECTION);
     if (!keys.length && !clean.id) clean.id = randomUUID();
     for (const id of keys.length ? keys : [clean.id]) {
@@ -1448,7 +1477,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (!row?.source || row.kind === 'thumb') return;
     const fail = (msg) => media.updateOne(id, { status: 'pending', process_note: msg }, { emitEvents: false });
     const staffId = await staffIdOf(accountability);
-    if (!staffId) return fail('這個 CMS 帳號沒有連結 staff id，不能上傳媒體。');
+    if (!staffId) return fail(unlinkedMessage('上傳媒體'));
     const files = new services.FilesService({ schema: await getSchema() });
     const file = await files.readOne(row.source).catch(() => null);
     const r = await processMedia({
@@ -1545,8 +1574,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (same.some((r) => r.type !== next.type)) throw refuse('這個素材代碼已經用在另一種類型');
     const problem = cosmeticSaveProblem(null, next, Object.keys(payload));
     if (problem) throw refuse(problem);
-    if (next.source && !(await staffIdOf(context?.accountability)))
-      throw forbid('這個 CMS 帳號沒有連結 staff id，不能上傳素材。');
+    if (next.source && !(await staffIdOf(context?.accountability))) throw forbid(unlinkedMessage('上傳素材'));
     return { ...payload, render: defaultRender(next.type, payload.render) };
   });
 
@@ -1564,7 +1592,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (!jobs) return payload;
     // each job needs its own id: re-render one version at a time
     if (keys.length > 1) throw refuse('換圖、改顯示參數或重新處理一次只能選一個素材版本');
-    if (!(await staffIdOf(context?.accountability))) throw forbid('這個 CMS 帳號沒有連結 staff id，不能上傳素材。');
+    if (!(await staffIdOf(context?.accountability))) throw forbid(unlinkedMessage('上傳素材'));
     return payload;
   });
 

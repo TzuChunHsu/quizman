@@ -971,8 +971,6 @@ export const QuizDuelSchema = z
     difficultyWeights: z.strictObject({ EASY: int(0, 100), NORMAL: int(0, 100), HARD: int(0, 100) }),
     /** friend rooms of exactly two players may choose 極限攻防 for typed answers */
     friendRooms: z.boolean(),
-    /** only image prompts (IMAGE, IMAGE_TEXT) are drawn: a duel is "name what you see" (Owner, 2026-12-18) */
-    imageOnly: z.boolean().default(true),
     /**
      * Ranked 極限攻防: each player picks one topic tagged `duel`; leg 1 plays the first player's pick, leg 2 the
      * second's, and a deciding leg a topic the server draws (Owner, 2026-12-18; ADR 0037). Friend rooms keep the
@@ -983,6 +981,12 @@ export const QuizDuelSchema = z
     topicPickSeconds: int(5, 60).default(20),
     /** questions planned per leg in a topic-pick match (three legs stay within the 120-question plan limit) */
     topicLegQuestions: int(20, 40).default(40),
+    /**
+     * Answers are judged by key word: naming the answer is enough (台北101, 101, 101大樓 all name 台北101). At most this
+     * many characters may surround the matched word, so voice input passes and a list of guesses does not (Owner,
+     * 2026-12-19).
+     */
+    keywordSlack: int(0, 20).default(8),
   })
   .superRefine((r, ctx) => {
     const shortest = r.legs === 3 ? Math.min(r.initialSeconds, r.deciderSeconds) : r.initialSeconds;
@@ -1412,10 +1416,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     planQuestions: 60,
     difficultyWeights: { EASY: 50, NORMAL: 40, HARD: 10 },
     friendRooms: true,
-    imageOnly: true,
     rankedTopicPick: true,
     topicPickSeconds: 20,
     topicLegQuestions: 40,
+    keywordSlack: 8,
   },
 };
 
@@ -1425,4 +1429,6 @@ export const RETIRED_KEYS = [
   'reward.revived_chest_fixed',
   'credit.chest_eligibility',
   'arcade_animation',
+  // 極限攻防 is image questions only, always (Owner, 2026-12-19): no switch
+  'quizDuel.imageOnly',
 ] as const;
