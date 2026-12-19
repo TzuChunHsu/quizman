@@ -5,7 +5,21 @@
 // collection or a dashboard. Roles, policies, permissions and bookmarks are applied separately by access.js from schema/access/*.json.
 
 // Editor meta the schema files own. Compared by value (objects as JSON); `options` is only ever added to (choices).
-const META_KEYS = ['required', 'readonly', 'note', 'interface', 'display', 'display_options', 'width', 'hidden'];
+// Form layout too (2026-12-19, "後台怎麼還是這麼亂"): field order, collapsible sections and zh-TW labels follow the files.
+const META_KEYS = [
+  'required',
+  'readonly',
+  'note',
+  'interface',
+  'display',
+  'display_options',
+  'width',
+  'hidden',
+  'sort',
+  'group',
+  'translations',
+  'conditions',
+];
 const sameMeta = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // Collection meta the schema files own (how a row reads in lists and relation pickers).
 const COLLECTION_META_KEYS = ['display_template'];
@@ -179,8 +193,14 @@ export function missingChoices(current, wanted) {
   const have = Array.isArray(current?.choices) ? current.choices : [];
   const values = new Set(have.map((c) => c?.value));
   const add = want.filter((c) => !values.has(c?.value));
-  if (!add.length) return null;
-  return { ...(current ?? {}), choices: [...have, ...add] };
+  // a choice the schema also lists takes the schema's label (draft → 草稿); values stay, extra choices stay
+  const label = new Map(want.map((c) => [c?.value, c?.text]));
+  const relabelled = have.map((c) =>
+    label.has(c?.value) && label.get(c?.value) !== c?.text ? { ...c, text: label.get(c?.value) } : c,
+  );
+  const changed = relabelled.some((c, i) => c !== have[i]);
+  if (!add.length && !changed) return null;
+  return { ...(current ?? {}), choices: [...relabelled, ...add] };
 }
 
 export function describeOp(o) {
@@ -224,7 +244,8 @@ export function aliasRepairs(collections) {
   for (const c of collections)
     for (const f of c.fields ?? []) {
       const special = f.meta?.special ?? [];
-      if (f.type !== 'alias' || !special.includes('alias')) continue;
+      // form sections (group) were never saved without `alias`
+      if (f.type !== 'alias' || !special.includes('alias') || special.includes('group')) continue;
       const stored = special.filter((s) => s !== 'alias');
       if (!stored.length || stored.some((s) => DIRECTUS_ALIAS_TYPES.includes(s))) continue;
       out.push({ collection: c.collection, field: f.field, stored: stored.join(','), wanted: special.join(',') });

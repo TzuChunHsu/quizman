@@ -21,6 +21,7 @@ import {
   revisionProblem,
   structureProblems,
   structureText,
+  topicChoices,
 } from './question-editor.js';
 
 export const REVISION_COLLECTION = 'ka_question_revisions';
@@ -260,7 +261,19 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
     for (const r of await v.readByQuery({
       limit: -1,
       fields: ['question'],
-      filter: { answer_preview: { _null: true } },
+      // missing, or in the format before the 2026-12-19 one that names the answer mode (選擇題｜ / 填空｜)
+      filter: {
+        _or: [
+          { answer_preview: { _null: true } },
+          {
+            _and: [
+              { answer_preview: { _nstarts_with: '選擇題｜' } },
+              { answer_preview: { _nstarts_with: '填空｜' } },
+              { answer_preview: { _nstarts_with: '（' } },
+            ],
+          },
+        ],
+      },
     }))
       if (r.question) ids.add(String(r.question));
     const n = await refresh([...ids]);
@@ -346,5 +359,26 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
     return counts;
   }
 
-  return { refresh, backfill, cleanOrphans };
+  // ------------------------------------------------------------------ 所屬主題 dropdown
+  // ka_questions.topics holds topic ids; the dropdown's choices are the topics, kept current when topics change
+  async function syncTopicChoices() {
+    const topics = await (
+      await sys('ka_topics')
+    ).readByQuery({ limit: -1, fields: ['id', 'name', 'slug', 'status', 'sort'] });
+    const schema = await getSchema();
+    if (!schema.collections?.ka_questions?.fields?.topics) return 0;
+    const fields = new services.FieldsService({ schema });
+    const field = await fields.readOne('ka_questions', 'topics').catch(() => null);
+    const choices = topicChoices(topics);
+    if (JSON.stringify(field?.meta?.options?.choices ?? null) === JSON.stringify(choices)) return 0;
+    await fields.updateField('ka_questions', {
+      field: 'topics',
+      meta: { options: { ...(field?.meta?.options ?? {}), choices } },
+    });
+    return choices.length;
+  }
+  for (const event of ['create', 'update', 'delete'])
+    action(`ka_topics.items.${event}`, () => later('topic choices', () => syncTopicChoices()));
+
+  return { refresh, backfill, cleanOrphans, syncTopicChoices };
 }

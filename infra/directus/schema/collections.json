@@ -16,7 +16,10 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "special": ["uuid"]
+          "special": ["uuid"],
+          "sort": 100,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "is_primary_key": true,
@@ -24,11 +27,64 @@
         }
       },
       {
+        "field": "grp_display",
+        "type": "alias",
+        "meta": {
+          "interface": "group-detail",
+          "special": ["alias", "no-data", "group"],
+          "options": {
+            "start": "closed",
+            "headerIcon": "schedule"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "上架時間與公開數據（選填）"
+            }
+          ],
+          "sort": 20,
+          "width": "full",
+          "group": null
+        },
+        "schema": null
+      },
+      {
+        "field": "grp_stats",
+        "type": "alias",
+        "meta": {
+          "interface": "group-detail",
+          "special": ["alias", "no-data", "group"],
+          "options": {
+            "start": "closed",
+            "headerIcon": "insights"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "數據（唯讀）"
+            }
+          ],
+          "sort": 30,
+          "width": "full",
+          "group": null
+        },
+        "schema": null
+      },
+      {
         "field": "slug",
         "type": "string",
         "meta": {
           "required": true,
-          "note": "網址代號：英文小寫、數字和連字號，例 world-landmarks。CSV 匯入時 topics 欄填這個。"
+          "note": "網址代號：英文小寫、數字和連字號，例 world-landmarks。CSV 匯入時 topics 欄填這個。",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "網址代號"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -36,7 +92,16 @@
         "field": "name",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "主題名稱"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -44,7 +109,16 @@
         "field": "description",
         "type": "text",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "簡介"
+            }
+          ],
+          "sort": 5,
+          "width": "full",
+          "group": null
         },
         "schema": {}
       },
@@ -86,7 +160,16 @@
               }
             ]
           },
-          "note": "主題分類"
+          "note": "主題分類",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "分類"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -94,7 +177,16 @@
         "field": "sort",
         "type": "integer",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "排序"
+            }
+          ],
+          "sort": 11,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "default_value": 0
@@ -118,7 +210,16 @@
                 "value": "TEXT_ENTRY"
               }
             ]
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "作答方式"
+            }
+          ],
+          "sort": 6,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -132,7 +233,16 @@
             "presets": ["duel"],
             "allowCustom": true
           },
-          "note": "加上 duel：這個主題會出現在極限攻防排位的選主題清單。條件：勾選打字作答，而且主題裡至少有 20 個不同答案、已核准並開放排位的看圖題（建議 40 個以上）。"
+          "note": "加上 duel：這個主題會出現在極限攻防排位的選主題清單。條件：勾選打字作答，而且主題裡至少有 20 個不同答案、已核准並開放排位的看圖題（建議 40 個以上）。",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "標籤"
+            }
+          ],
+          "sort": 7,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -140,7 +250,16 @@
         "field": "visible_from",
         "type": "timestamp",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "上架時間"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": "grp_display"
         },
         "schema": {}
       },
@@ -148,7 +267,16 @@
         "field": "visible_to",
         "type": "timestamp",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "下架時間"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": "grp_display"
         },
         "schema": {}
       },
@@ -160,20 +288,29 @@
           "options": {
             "choices": [
               {
-                "text": "draft",
+                "text": "草稿",
                 "value": "draft"
               },
               {
-                "text": "approved",
+                "text": "已核准",
                 "value": "approved"
               },
               {
-                "text": "archived",
+                "text": "已封存",
                 "value": "archived"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "default_value": "draft"
@@ -189,7 +326,16 @@
           "interface": "select-dropdown-m2o",
           "options": {
             "template": "{{alt}} {{width}}×{{height}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "封面"
+            }
+          ],
+          "sort": 8,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -206,7 +352,16 @@
           "interface": "select-dropdown-m2o",
           "options": {
             "template": "{{alt}} {{width}}×{{height}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "列表縮圖"
+            }
+          ],
+          "sort": 9,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -218,7 +373,16 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "推薦位置 1–20（1 排最前）；留空＝不推薦"
+          "note": "推薦位置 1–20（1 排最前）；留空＝不推薦",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "推薦位置"
+            }
+          ],
+          "sort": 10,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -227,7 +391,16 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "對玩家公開遊玩人數（預設公開；少於 10 人時 App 顯示「新主題」）"
+          "note": "對玩家公開遊玩人數（預設公開；少於 10 人時 App 顯示「新主題」）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "公開遊玩人數"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": "grp_display"
         },
         "schema": {
           "default_value": true
@@ -238,7 +411,16 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "對玩家公開通過率（預設只在後台顯示）"
+          "note": "對玩家公開通過率（預設只在後台顯示）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "公開通過率"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": "grp_display"
         },
         "schema": {
           "default_value": false
@@ -251,7 +433,16 @@
           "special": ["o2m"],
           "interface": "list-o2m",
           "readonly": true,
-          "note": "營運分析（唯讀）"
+          "note": "營運分析（唯讀）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "營運分析"
+            }
+          ],
+          "sort": 1,
+          "width": "full",
+          "group": "grp_stats"
         },
         "schema": null
       },
@@ -262,7 +453,16 @@
           "special": ["o2m"],
           "interface": "list-o2m",
           "readonly": true,
-          "note": "題目表現（唯讀）"
+          "note": "題目表現（唯讀）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題目表現"
+            }
+          ],
+          "sort": 2,
+          "width": "full",
+          "group": "grp_stats"
         },
         "schema": null
       }
@@ -286,12 +486,59 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "special": ["uuid"]
+          "special": ["uuid"],
+          "sort": 100,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "is_primary_key": true,
           "has_auto_increment": false
         }
+      },
+      {
+        "field": "grp_classic",
+        "type": "alias",
+        "meta": {
+          "interface": "group-detail",
+          "special": ["alias", "no-data", "group"],
+          "options": {
+            "start": "closed",
+            "headerIcon": "star"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "經典模式評分（選填）"
+            }
+          ],
+          "sort": 20,
+          "width": "full",
+          "group": null
+        },
+        "schema": null
+      },
+      {
+        "field": "grp_advanced",
+        "type": "alias",
+        "meta": {
+          "interface": "group-detail",
+          "special": ["alias", "no-data", "group"],
+          "options": {
+            "start": "closed",
+            "headerIcon": "tune"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "進階（通常不用改）"
+            }
+          ],
+          "sort": 30,
+          "width": "full",
+          "group": null
+        },
+        "schema": null
       },
       {
         "field": "prompt_preview",
@@ -301,7 +548,15 @@
           "readonly": true,
           "interface": "input",
           "width": "full",
-          "note": "題幹預覽（系統依題幹自動產生，列表顯示與搜尋用；要改請改下方題幹）"
+          "note": "題幹預覽（系統依題幹自動產生，列表顯示與搜尋用；要改請改下方題幹）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題幹預覽"
+            }
+          ],
+          "sort": 1,
+          "group": null
         },
         "schema": {
           "max_length": 255
@@ -311,7 +566,17 @@
         "field": "version",
         "type": "integer",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "版本"
+            }
+          ],
+          "sort": 8,
+          "width": "half",
+          "group": "grp_advanced",
+          "readonly": true
         },
         "schema": {
           "default_value": 1
@@ -322,7 +587,16 @@
         "type": "uuid",
         "meta": {
           "required": true,
-          "note": "同一事實的所有變體共用"
+          "note": "同一事實的所有變體共用",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "事實家族 ID"
+            }
+          ],
+          "sort": 1,
+          "width": "full",
+          "group": "grp_advanced"
         },
         "schema": {}
       },
@@ -334,36 +608,45 @@
           "options": {
             "choices": [
               {
-                "text": "life",
+                "text": "生活",
                 "value": "life"
               },
               {
-                "text": "geography",
+                "text": "地理",
                 "value": "geography"
               },
               {
-                "text": "science",
+                "text": "科學",
                 "value": "science"
               },
               {
-                "text": "history_culture",
+                "text": "歷史文化",
                 "value": "history_culture"
               },
               {
-                "text": "entertainment",
+                "text": "娛樂",
                 "value": "entertainment"
               },
               {
-                "text": "sports",
+                "text": "運動",
                 "value": "sports"
               },
               {
-                "text": "technology",
+                "text": "科技",
                 "value": "technology"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "分類"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -371,7 +654,16 @@
         "field": "locale",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "語系"
+            }
+          ],
+          "sort": 6,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {
           "default_value": "zh-TW"
@@ -381,7 +673,16 @@
         "field": "region",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "地區"
+            }
+          ],
+          "sort": 7,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {
           "default_value": "TW"
@@ -391,7 +692,16 @@
         "field": "explanation",
         "type": "text",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "詳解"
+            }
+          ],
+          "sort": 7,
+          "width": "full",
+          "group": null
         },
         "schema": {}
       },
@@ -399,7 +709,16 @@
         "field": "source_text",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "資料來源"
+            }
+          ],
+          "sort": 8,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -408,7 +727,16 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "https:// only"
+          "note": "https:// only",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "來源網址"
+            }
+          ],
+          "sort": 9,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -416,7 +744,16 @@
         "field": "license",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "授權"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {}
       },
@@ -425,7 +762,16 @@
         "type": "timestamp",
         "meta": {
           "required": false,
-          "note": "查證日期：草稿可留空，核准前必填（hook 檢查）"
+          "note": "查證日期：草稿可留空，核准前必填（hook 檢查）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "查證日期"
+            }
+          ],
+          "sort": 12,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -434,7 +780,16 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "審稿人：草稿可留空，核准前必填（hook 檢查）"
+          "note": "審稿人：草稿可留空，核准前必填（hook 檢查）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "審稿人"
+            }
+          ],
+          "sort": 11,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -443,7 +798,16 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "時效性題目：較短的重新驗證週期"
+          "note": "時效性題目：較短的重新驗證週期",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "時效性題目"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {
           "default_value": false
@@ -471,7 +835,16 @@
                 "value": "PLACEHOLDER"
               }
             ]
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "出題方式"
+            }
+          ],
+          "sort": 10,
+          "width": "full",
+          "group": null
         },
         "schema": {
           "default_value": "HUMAN"
@@ -481,7 +854,16 @@
         "field": "valid_from",
         "type": "timestamp",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "生效時間"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {}
       },
@@ -489,7 +871,16 @@
         "field": "valid_to",
         "type": "timestamp",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "失效時間"
+            }
+          ],
+          "sort": 5,
+          "width": "half",
+          "group": "grp_advanced"
         },
         "schema": {}
       },
@@ -498,7 +889,16 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "允許進入經典模式"
+          "note": "允許進入經典模式",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "可進經典模式"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -517,7 +917,16 @@
               }
             ],
             "allowNone": true
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "大眾題審核"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -544,7 +953,16 @@
               }
             ],
             "allowNone": true
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "受眾"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -553,7 +971,16 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "大眾熟悉度 0–100，最低 70"
+          "note": "大眾熟悉度 0–100，最低 70",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "大眾熟悉度（0–100）"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -562,7 +989,16 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "知識深度 1–5，最高 3"
+          "note": "知識深度 1–5，最高 3",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "知識深度（1–5）"
+            }
+          ],
+          "sort": 5,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -571,7 +1007,16 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "編輯品質 0–100，最低 85"
+          "note": "編輯品質 0–100，最低 85",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "編輯品質（0–100）"
+            }
+          ],
+          "sort": 6,
+          "width": "half",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -584,7 +1029,16 @@
           "interface": "tags",
           "options": {
             "allowCustom": true
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "冷門標記"
+            }
+          ],
+          "sort": 7,
+          "width": "full",
+          "group": "grp_classic"
         },
         "schema": {}
       },
@@ -593,7 +1047,17 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "這題屬於哪些主題（主題 id 清單）。CSV 匯入時依 topics 欄的主題代號（slug）自動填好；要改主題建議重新匯入或在主題頁確認 id，不要手打。"
+          "note": "這題屬於哪些主題（可多選）。選單會跟著「主題」自動更新；CSV 匯入時依 topics 欄的主題代號自動填好。",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "所屬主題"
+            }
+          ],
+          "sort": 6,
+          "width": "full",
+          "group": null,
+          "interface": "select-multiple-dropdown"
         },
         "schema": {}
       },
@@ -605,24 +1069,33 @@
           "options": {
             "choices": [
               {
-                "text": "draft",
+                "text": "草稿",
                 "value": "draft"
               },
               {
-                "text": "in_review",
+                "text": "送審中",
                 "value": "in_review"
               },
               {
-                "text": "approved",
+                "text": "已核准",
                 "value": "approved"
               },
               {
-                "text": "retired",
+                "text": "已下架",
                 "value": "retired"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ],
+          "sort": 5,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "default_value": "draft"
@@ -635,7 +1108,16 @@
           "special": ["o2m"],
           "interface": "list-o2m",
           "readonly": true,
-          "note": "題目表現（唯讀）"
+          "note": "題目表現（唯讀）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題目表現（唯讀）"
+            }
+          ],
+          "sort": 9,
+          "width": "full",
+          "group": "grp_advanced"
         },
         "schema": null
       },
@@ -647,8 +1129,17 @@
           "interface": "list-o2m",
           "note": "題幹：文字題填文字；看圖題選題目媒體",
           "options": {
-            "template": "{{type}}｜{{text}}"
-          }
+            "template": "{{text}}"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題幹"
+            }
+          ],
+          "sort": 2,
+          "width": "full",
+          "group": null
         },
         "schema": null
       },
@@ -660,8 +1151,17 @@
           "interface": "list-o2m",
           "note": "作答變體與答案：點一列可改選擇題的 4 個選項與正解，或填空題的標準答案、同義答案",
           "options": {
-            "template": "{{answer_mode}}｜{{difficulty}}｜{{answer_preview}}"
-          }
+            "template": "{{answer_preview}}"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "答案（選擇題選項、填空正解）"
+            }
+          ],
+          "sort": 3,
+          "width": "full",
+          "group": null
         },
         "schema": null
       }
@@ -690,7 +1190,10 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "special": ["uuid"]
+          "special": ["uuid"],
+          "sort": 100,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "is_primary_key": true,
@@ -707,7 +1210,16 @@
           "note": "所屬題目",
           "options": {
             "template": "{{prompt_preview}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "所屬題目"
+            }
+          ],
+          "sort": 90,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "foreign_key_table": "ka_questions",
@@ -726,20 +1238,29 @@
           "options": {
             "choices": [
               {
-                "text": "TEXT",
+                "text": "文字題",
                 "value": "TEXT"
               },
               {
-                "text": "IMAGE",
+                "text": "看圖題（只有圖）",
                 "value": "IMAGE"
               },
               {
-                "text": "IMAGE_TEXT",
+                "text": "看圖題（圖＋文字）",
                 "value": "IMAGE_TEXT"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題幹類型"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -749,7 +1270,16 @@
         "meta": {
           "required": false,
           "interface": "input-multiline",
-          "note": "題幹文字"
+          "note": "題幹文字",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題幹文字"
+            }
+          ],
+          "sort": 3,
+          "width": "full",
+          "group": null
         },
         "schema": {}
       },
@@ -763,7 +1293,28 @@
           "options": {
             "template": "{{alt}} {{width}}×{{height}}"
           },
-          "note": "看圖題的圖片（選一筆題目媒體）"
+          "note": "看圖題的圖片（選一筆題目媒體）",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題目圖片"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": null,
+          "conditions": [
+            {
+              "name": "文字題不用圖片",
+              "rule": {
+                "type": {
+                  "_eq": "TEXT"
+                }
+              },
+              "hidden": true,
+              "options": {}
+            }
+          ]
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -777,7 +1328,16 @@
         "field": "instruction_key",
         "type": "string",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "作答說明代碼"
+            }
+          ],
+          "sort": 91,
+          "hidden": true,
+          "group": null
         },
         "schema": {}
       },
@@ -790,7 +1350,16 @@
           "note": "用這個題幹的作答變體",
           "options": {
             "template": "{{answer_mode}}｜{{difficulty}}｜{{answer_preview}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "答案"
+            }
+          ],
+          "sort": 92,
+          "hidden": true,
+          "group": null
         },
         "schema": null
       }
@@ -814,12 +1383,37 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "special": ["uuid"]
+          "special": ["uuid"],
+          "sort": 100,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "is_primary_key": true,
           "has_auto_increment": false
         }
+      },
+      {
+        "field": "grp_variant_adv",
+        "type": "alias",
+        "meta": {
+          "interface": "group-detail",
+          "special": ["alias", "no-data", "group"],
+          "options": {
+            "start": "closed",
+            "headerIcon": "tune"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "進階（通常不用改）"
+            }
+          ],
+          "sort": 20,
+          "width": "full",
+          "group": null
+        },
+        "schema": null
       },
       {
         "field": "question",
@@ -831,7 +1425,16 @@
           "note": "所屬題目",
           "options": {
             "template": "{{prompt_preview}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "所屬題目"
+            }
+          ],
+          "sort": 90,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "foreign_key_table": "ka_questions",
@@ -852,7 +1455,16 @@
           "note": "使用的題幹；留空會自動接到這一題的第一個題幹",
           "options": {
             "template": "{{text}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "對應題幹"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": "grp_variant_adv"
         },
         "schema": {
           "foreign_key_table": "ka_prompts",
@@ -871,16 +1483,25 @@
           "options": {
             "choices": [
               {
-                "text": "MULTIPLE_CHOICE",
+                "text": "選擇題",
                 "value": "MULTIPLE_CHOICE"
               },
               {
-                "text": "TEXT_ENTRY",
+                "text": "填空／打字作答",
                 "value": "TEXT_ENTRY"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "作答方式"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -892,20 +1513,29 @@
           "options": {
             "choices": [
               {
-                "text": "EASY",
+                "text": "簡單",
                 "value": "EASY"
               },
               {
-                "text": "NORMAL",
+                "text": "普通",
                 "value": "NORMAL"
               },
               {
-                "text": "HARD",
+                "text": "困難",
                 "value": "HARD"
               }
             ]
           },
-          "interface": "select-dropdown"
+          "interface": "select-dropdown",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "難度"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -913,7 +1543,16 @@
         "field": "ranked_eligible",
         "type": "boolean",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "可進排位"
+            }
+          ],
+          "sort": 8,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "default_value": false
@@ -927,7 +1566,15 @@
           "readonly": true,
           "interface": "input",
           "width": "full",
-          "note": "答案預覽（系統自動產生）：選擇題顯示正解，填空題顯示標準答案"
+          "note": "答案預覽（系統自動產生）：選擇題顯示正解，填空題顯示標準答案",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "答案預覽"
+            }
+          ],
+          "sort": 1,
+          "group": null
         },
         "schema": {
           "max_length": 255
@@ -938,7 +1585,28 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "填空正解（台灣繁體，2–6 字為主）。極限攻防：玩家回答裡出現正解或任何一個也算對的寫法就判對。"
+          "note": "填空正解（台灣繁體，2–6 字為主）。極限攻防：玩家回答裡出現正解或任何一個也算對的寫法就判對。",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "標準答案（填空）"
+            }
+          ],
+          "sort": 4,
+          "width": "full",
+          "group": null,
+          "conditions": [
+            {
+              "name": "選擇題不用填空答案",
+              "rule": {
+                "answer_mode": {
+                  "_eq": "MULTIPLE_CHOICE"
+                }
+              },
+              "hidden": true,
+              "options": {}
+            }
+          ]
         },
         "schema": {}
       },
@@ -951,7 +1619,28 @@
           "interface": "tags",
           "options": {
             "allowCustom": true
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "也算對的寫法"
+            }
+          ],
+          "sort": 5,
+          "width": "full",
+          "group": null,
+          "conditions": [
+            {
+              "name": "選擇題不用填空答案",
+              "rule": {
+                "answer_mode": {
+                  "_eq": "MULTIPLE_CHOICE"
+                }
+              },
+              "hidden": true,
+              "options": {}
+            }
+          ]
         },
         "schema": {}
       },
@@ -964,7 +1653,28 @@
           "interface": "tags",
           "options": {
             "allowCustom": true
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "要判錯的答案"
+            }
+          ],
+          "sort": 6,
+          "width": "full",
+          "group": null,
+          "conditions": [
+            {
+              "name": "選擇題不用填空答案",
+              "rule": {
+                "answer_mode": {
+                  "_eq": "MULTIPLE_CHOICE"
+                }
+              },
+              "hidden": true,
+              "options": {}
+            }
+          ]
         },
         "schema": {}
       },
@@ -972,7 +1682,16 @@
         "field": "profile",
         "type": "string",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "比對規則"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": "grp_variant_adv"
         },
         "schema": {
           "default_value": "default-v1"
@@ -982,7 +1701,16 @@
         "field": "category_label",
         "type": "string",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "分類提示"
+            }
+          ],
+          "sort": 3,
+          "width": "half",
+          "group": "grp_variant_adv"
         },
         "schema": {}
       },
@@ -990,7 +1718,16 @@
         "field": "length_hint",
         "type": "json",
         "meta": {
-          "required": false
+          "required": false,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "字數提示"
+            }
+          ],
+          "sort": 4,
+          "width": "half",
+          "group": "grp_variant_adv"
         },
         "schema": {}
       },
@@ -1003,7 +1740,28 @@
           "note": "選擇題選項：剛好 4 個（代號 a、b、c、d），剛好 1 個勾選「正確」；填空題不用選項",
           "options": {
             "template": "{{option_key}}. {{text}}｜正確：{{correct}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "選擇題選項"
+            }
+          ],
+          "sort": 7,
+          "width": "full",
+          "group": null,
+          "conditions": [
+            {
+              "name": "填空題不用選項",
+              "rule": {
+                "answer_mode": {
+                  "_eq": "TEXT_ENTRY"
+                }
+              },
+              "hidden": true,
+              "options": {}
+            }
+          ]
         },
         "schema": null
       }
@@ -1032,7 +1790,10 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "special": ["uuid"]
+          "special": ["uuid"],
+          "sort": 100,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "is_primary_key": true,
@@ -1049,7 +1810,16 @@
           "note": "所屬作答變體",
           "options": {
             "template": "{{answer_mode}} {{answer_preview}}"
-          }
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "所屬作答"
+            }
+          ],
+          "sort": 90,
+          "hidden": true,
+          "group": null
         },
         "schema": {
           "foreign_key_table": "ka_variants",
@@ -1064,7 +1834,16 @@
         "field": "option_key",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "選項代號"
+            }
+          ],
+          "sort": 1,
+          "width": "half",
+          "group": null
         },
         "schema": {}
       },
@@ -1072,7 +1851,16 @@
         "field": "text",
         "type": "string",
         "meta": {
-          "required": true
+          "required": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "選項文字"
+            }
+          ],
+          "sort": 3,
+          "width": "full",
+          "group": null
         },
         "schema": {}
       },
@@ -1081,7 +1869,16 @@
         "type": "boolean",
         "meta": {
           "required": true,
-          "note": "這個選項是正解"
+          "note": "這個選項是正解",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "正確答案"
+            }
+          ],
+          "sort": 2,
+          "width": "half",
+          "group": null
         },
         "schema": {
           "default_value": false

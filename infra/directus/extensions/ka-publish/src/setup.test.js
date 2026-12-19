@@ -448,3 +448,24 @@ test('a presentation field saved as special no-data alone is found for repair (D
           `${c.collection}.${f.field}`,
         );
 });
+
+test('a dropdown choice the schema also lists takes its label (draft → 草稿); values and extra choices stay', () => {
+  const current = {
+    choices: [
+      { text: 'draft', value: 'draft' },
+      { text: 'owner extra', value: 'x' },
+    ],
+  };
+  const wanted = {
+    choices: [
+      { text: '草稿', value: 'draft' },
+      { text: '送審中', value: 'in_review' },
+    ],
+  };
+  assert.deepEqual(missingChoices(current, wanted).choices, [
+    { text: '草稿', value: 'draft' },
+    { text: 'owner extra', value: 'x' },
+    { text: '送審中', value: 'in_review' },
+  ]);
+  assert.equal(missingChoices(wanted, wanted), null);
+});

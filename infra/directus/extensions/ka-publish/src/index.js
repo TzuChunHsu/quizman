@@ -711,6 +711,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await questionEditor
       .backfill()
       .catch((e) => logger.warn(`ka-publish question previews not filled: ${e?.message ?? e}`));
+    await questionEditor
+      .syncTopicChoices()
+      .catch((e) => logger.warn(`ka-publish topic choices not set: ${e?.message ?? e}`));
   }
 
   async function setupNavigation() {

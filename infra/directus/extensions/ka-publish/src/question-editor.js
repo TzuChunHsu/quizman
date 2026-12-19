@@ -132,12 +132,12 @@ export function answerPreview(variant, options = []) {
     const correct = mine.filter((o) => o.correct === true);
     if (!mine.length) return '（還沒有選項）';
     if (correct.length !== 1) return correct.length ? '（正解不只一個）' : '（還沒有勾選正解）';
-    return clip(`正解 ${correct[0].option_key}. ${String(correct[0].text ?? '').trim()}`);
+    return clip(`選擇題｜正解 ${correct[0].option_key}. ${String(correct[0].text ?? '').trim()}`);
   }
   if (variant.answer_mode === 'TEXT_ENTRY') {
     if (blank(variant.canonical)) return '（還沒有標準答案）';
     const n = Array.isArray(variant.aliases) ? variant.aliases.length : 0;
-    return clip(`答案：${String(variant.canonical).trim()}${n ? `（另有 ${n} 個同義答案）` : ''}`);
+    return clip(`填空｜答案：${String(variant.canonical).trim()}${n ? `（另有 ${n} 個同義答案）` : ''}`);
   }
   return null;
 }
@@ -176,4 +176,17 @@ export function orphanRows({ questions, prompts, variants, options }) {
   const liveVariants = new Set(variants.map((v) => String(v.id)).filter((id) => !dv.has(id)));
   const deadOptions = options.filter((o) => !liveVariants.has(String(o.variant))).map((o) => o.id);
   return { prompts: deadPrompts, variants: deadVariants, options: deadOptions };
+}
+
+/**
+ * The 所屬主題 dropdown on a question: one choice per topic, its name and slug as the label and its id as the value
+ * (ka_questions.topics keeps the ids). Archived topics stay selectable so a question that uses one still shows it.
+ */
+export function topicChoices(topics) {
+  const mark = { draft: '（草稿）', archived: '（已封存）' };
+  return [...topics]
+    .sort(
+      (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'zh-Hant'),
+    )
+    .map((t) => ({ text: `${t.name ?? t.slug}（${t.slug}）${mark[t.status] ?? ''}`, value: String(t.id) }));
 }

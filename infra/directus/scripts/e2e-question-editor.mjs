@@ -138,7 +138,12 @@ function schemaFor(before) {
         .filter((f) => {
           const t = f.schema?.foreign_key_table;
           if (t && !KEEP.includes(t) && !t.startsWith('directus_')) return false;
-          if (f.type === 'alias' && !['prompts', 'variants', 'options'].includes(f.field)) return false;
+          if (
+            f.type === 'alias' &&
+            !f.meta?.special?.includes('group') &&
+            !['prompts', 'variants', 'options'].includes(f.field)
+          )
+            return false;
           if (before && ['prompt_preview', 'answer_preview'].includes(f.field)) return false;
           return true;
         })
@@ -323,7 +328,7 @@ try {
   const q = await ok('GET', `/items/ka_questions/${Q}?fields=prompt_preview,prompts.text,variants.answer_preview`);
   assert.equal(q.prompt_preview, '台灣最高峰？');
   assert.deepEqual(q.prompts, [{ text: '台灣最高峰？' }]);
-  assert.deepEqual(q.variants, [{ answer_preview: '正解 a. 玉山' }]);
+  assert.deepEqual(q.variants, [{ answer_preview: '選擇題｜正解 a. 玉山' }]);
   const listed = await ok('GET', `/items/ka_questions?search=${encodeURIComponent('最高峰')}&fields=id`);
   assert.deepEqual(
     listed.map((r) => r.id),
@@ -373,7 +378,7 @@ try {
   await settle();
   const edited = await ok('GET', `/items/ka_questions/${Q}?fields=prompt_preview,variants.answer_preview`);
   assert.equal(edited.prompt_preview, '台灣第二高峰？');
-  assert.deepEqual(edited.variants, [{ answer_preview: '正解 b. 雪山' }]);
+  assert.deepEqual(edited.variants, [{ answer_preview: '選擇題｜正解 b. 雪山' }]);
 
   // a variant without a prompt is attached to the question's prompt; a text answer shows in its preview
   const tv = await ok('POST', '/items/ka_variants', {
@@ -386,7 +391,7 @@ try {
   assert.equal(tv.prompt, P);
   await settle();
   const text = await ok('GET', `/items/ka_variants/${tv.id}?fields=answer_preview`);
-  assert.equal(text.answer_preview, '答案：雪山（另有 1 個同義答案）');
+  assert.equal(text.answer_preview, '填空｜答案：雪山（另有 1 個同義答案）');
 
   // submit check and mixed save
   await ok('DELETE', `/items/ka_options/${opt.d}`);
@@ -504,6 +509,20 @@ try {
   assert.equal(otherFamily.status, 'failed');
   assert.match(otherFamily.report, /同一個 fact_family/);
   assert.equal(sql(`select count(*) from ka_prompts where media is not null`), '1');
+  // ---------------------------------------------------------------- 所屬主題 dropdown follows the topics
+  const topicField = await ok('GET', '/fields/ka_questions/topics');
+  assert.equal(topicField.meta.interface, 'select-multiple-dropdown');
+  assert.ok(topicField.meta.options.choices.some((c) => c.text.includes('（fruit）')));
+  await ok('POST', '/items/ka_topics', { slug: 'e2e-landmarks', name: '地標', category: 'geography', status: 'draft' });
+  let landmark = false;
+  for (let i = 0; i < 40 && !landmark; i++) {
+    await sleep(250);
+    landmark = (await ok('GET', '/fields/ka_questions/topics')).meta.options.choices.some(
+      (c) => c.text === '地標（e2e-landmarks）（草稿）',
+    );
+  }
+  assert.ok(landmark, 'a new topic appears in the 所屬主題 dropdown');
+
   // ---------------------------------------------------------------- D. staff link (員工編號)
   // a name typed into the uuid field used to reach the database as a raw 500 (2026-12-19)
   const field = await ok('GET', '/fields/directus_users/ka_staff_id');

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   answerPreview,
+  topicChoices,
   childLockProblem,
   mixedSaveProblem,
   nestedChanges,
@@ -114,7 +115,7 @@ test('previews: first prompt text (clipped), a picture marker, and the answer of
   const long = promptPreview([{ id: 'p', text: `  ${'長'.repeat(200)}\n` }]);
   assert.equal(long.length, 80);
   assert.ok(long.endsWith('…'));
-  assert.equal(answerPreview(good.variant, good.options), '正解 a. 玉山');
+  assert.equal(answerPreview(good.variant, good.options), '選擇題｜正解 a. 玉山');
   assert.equal(answerPreview(good.variant, []), '（還沒有選項）');
   assert.equal(
     answerPreview(
@@ -132,7 +133,7 @@ test('previews: first prompt text (clipped), a picture marker, and the answer of
   );
   assert.equal(
     answerPreview({ answer_mode: 'TEXT_ENTRY', canonical: '玉山', aliases: ['Yushan', '新高山'] }),
-    '答案：玉山（另有 2 個同義答案）',
+    '填空｜答案：玉山（另有 2 個同義答案）',
   );
   assert.equal(answerPreview({ answer_mode: 'TEXT_ENTRY', canonical: '' }), '（還沒有標準答案）');
 });
@@ -165,4 +166,19 @@ test('orphans: rows whose question, prompt or variant is gone; live rows are kep
     ],
   });
   assert.deepEqual(dead, { prompts: ['p2'], variants: ['v2', 'v3'], options: ['o2', 'o3'] });
+});
+
+test('the 所屬主題 dropdown lists every topic by name and slug, with the id as the value', () => {
+  assert.deepEqual(
+    topicChoices([
+      { id: 'b', name: '動物', slug: 'animals', status: 'approved', sort: 2 },
+      { id: 'a', name: '水果', slug: 'fruit', status: 'draft', sort: 1 },
+      { id: 'c', name: '舊主題', slug: 'old', status: 'archived', sort: 3 },
+    ]),
+    [
+      { text: '水果（fruit）（草稿）', value: 'a' },
+      { text: '動物（animals）', value: 'b' },
+      { text: '舊主題（old）（已封存）', value: 'c' },
+    ],
+  );
 });
