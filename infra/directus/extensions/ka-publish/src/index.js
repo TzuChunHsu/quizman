@@ -832,16 +832,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
 
   /**
    * ADR 0038: flags.aiQuestionsLive as the CMS config holds it now (the next release carries the same value). Read in
-   * system context with the full schema: a hook's own schema belongs to the saving editor, whose role cannot see
-   * ka_config, so passing it through refused every question save by a non-admin.
+   * system context. Fails closed: when the config cannot be read (no ka_config collection, as on a CMS kept under the
+   * Core collection cap, or any read error) the switch counts as off, so question saves keep the HUMAN-only rule
+   * instead of being refused.
    */
   async function aiLiveNow() {
-    const rows = await new ItemsService('ka_config', { schema: await getSchema() }).readByQuery({
-      limit: 1,
-      fields: ['overrides'],
-      filter: { group: { _eq: 'flags' } },
-    });
-    return aiQuestionsLive({ flags: rows[0]?.overrides });
+    try {
+      const rows = await new ItemsService('ka_config', { schema: await getSchema() }).readByQuery({
+        limit: 1,
+        fields: ['overrides'],
+        filter: { group: { _eq: 'flags' } },
+      });
+      return aiQuestionsLive({ flags: rows[0]?.overrides });
+    } catch (e) {
+      logger.warn(`ka-publish flags.aiQuestionsLive unreadable, treated as off: ${e?.message ?? e}`);
+      return false;
+    }
   }
 
   // ---------------------------------------------------------------- permission guard (src/guard.js)
