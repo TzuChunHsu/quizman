@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
+import { TrialEntry } from '../src/components/TrialEntry';
 import { Mascot } from '../src/components/campus';
 import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
@@ -281,6 +282,7 @@ function MaintenanceScreen() {
             遊戲內容或伺服器正在準備中，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。
           </Body>
         </View>
+        <TrialEntry />
         <Button
           label="重新查看"
           kind="secondary"

@@ -5,6 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PlaySprite } from './play-feedback';
+import { SurvivalIcon } from './SurvivalIcon';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
 import {
@@ -221,6 +223,8 @@ export function SurvivalStage(p: SurvivalStageProps) {
   return (
     <View style={styles.wrap}>
       <View style={styles.board} accessibilityRole="header" accessibilityLabel={`本局分類：${p.category}`}>
+        <SurvivalIcon name={p.category} />
+        {view.players.some((pl) => pl.id === meId && !pl.alive) && <PlaySprite kind="elimination" size={54} />}
         <Text style={styles.boardKicker}>逛三園・{outcomeLabel(view.settings.outcome)}</Text>
         <Text style={styles.boardTitle} numberOfLines={2} adjustsFontSizeToFit>
           {p.category}
