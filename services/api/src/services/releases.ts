@@ -456,6 +456,7 @@ export async function validateManifest(
   const errors: string[] = [];
   const warnings: string[] = [];
   let config: GameConfig | null = null;
+  let aiLive = 0;
   try {
     config = resolveConfig(m.config as never);
     errors.push(...iapProviderErrors(config));
@@ -527,7 +528,10 @@ export async function validateManifest(
     if (q.origin && q.origin !== 'HUMAN') {
       const msg = `question ${q.questionId}: origin ${q.origin} (not written and checked by an editor)`;
       if (q.variants.some((v) => v.rankedEligible)) errors.push(`${msg} can never be ranked-eligible`);
-      if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
+      // ADR 0038: with flags.aiQuestionsLive in this release's own config, an AI_DRAFT question may go live (never
+      // ranked, checked above). PLACEHOLDER never may.
+      if (q.origin === 'AI_DRAFT' && config?.flags.aiQuestionsLive) aiLive += 1;
+      else if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
       else warnings.push(`${msg}; development only`);
     }
     if (isPlaceholderContent(q)) {
@@ -592,6 +596,10 @@ export async function validateManifest(
       });
     }
   }
+  if (aiLive)
+    warnings.push(
+      `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked`,
+    );
   // pool gates per enabled topic × answer mode × difficulty
   const pool: ValidationReport['pool'] = [];
   const need = config

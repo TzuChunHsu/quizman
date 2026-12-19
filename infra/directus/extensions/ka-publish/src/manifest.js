@@ -92,14 +92,35 @@ export const QUESTION_ORIGINS = ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER'];
 /**
  * KI-QB-01: only a HUMAN question can be approved (QUESTION_IMPORT_SPEC.md, origin rules). `next` is the row as it
  * would be after the save (current values with the change applied). Returns a message for the editor, or null.
+ * aiLive (flags.aiQuestionsLive, ADR 0038) also lets an AI_DRAFT question be approved; PLACEHOLDER never.
  */
-export function originProblem(next) {
+export function originProblem(next, aiLive = false) {
   const origin = next.origin ?? 'HUMAN';
   if (!QUESTION_ORIGINS.includes(origin)) return `未知的題目來源：${origin}`;
+  if (origin === 'AI_DRAFT' && aiLive) return null;
   if (origin !== 'HUMAN' && next.status === 'approved')
     return `來源為 ${origin} 的題目不能核准：請由編輯改寫、查證來源，再把來源改為「人工撰寫」`;
   return null;
 }
+
+/** ADR 0038: reviewer recorded on AI questions the CMS approves itself. */
+export const AI_AUTO_REVIEWER = 'AI 自動上架';
+
+/** ADR 0038: the AI-questions switch as the CMS config overrides hold it (cfg = {group: overrides}); default off. */
+export const aiQuestionsLive = (cfg) => cfg?.flags?.aiQuestionsLive === true;
+
+/**
+ * Questions a release may carry: approved HUMAN ones, plus approved AI_DRAFT ones while the switch is on, so turning
+ * it off and publishing takes every AI question out of play. PLACEHOLDER rows never (the API refuses them too).
+ */
+export const releasableQuestions = (questions, cfg) => {
+  const aiLive = aiQuestionsLive(cfg);
+  return questions.filter((q) => {
+    if (q.status !== 'approved') return false;
+    const origin = q.origin ?? 'HUMAN';
+    return origin === 'HUMAN' || (origin === 'AI_DRAFT' && aiLive);
+  });
+};
 
 /** An approved question needs a named reviewer and a verification date (drafts may leave both empty). */
 export function reviewProblem(next) {
@@ -196,7 +217,7 @@ export function missionEntries(rows = []) {
  *         cfg: {group: overrides} }
  */
 export function buildManifest(cms, release) {
-  const approvedQ = cms.questions.filter((q) => q.status === 'approved');
+  const approvedQ = releasableQuestions(cms.questions, cms.cfg);
   const mediaById = new Map(cms.media.filter((m) => m.status === 'approved').map((m) => [m.id, m]));
   const usedMedia = new Map();
   const variantIdMap = new Map(); // cms variant id → derived immutable variant id
