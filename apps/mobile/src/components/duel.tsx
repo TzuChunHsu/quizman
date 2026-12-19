@@ -55,6 +55,11 @@ function Clock({ view, userId, label, compact }: { view: DuelView; userId: strin
       style={[styles.clockTile, compact && styles.clockTileCompact, on && styles.clockOn, urgent && styles.clockUrgent]}
       accessibilityLabel={`${label}，剩 ${Math.ceil(ms / 1000)} 秒${on ? '，作答中' : ''}`}
     >
+      {on && !compact ? (
+        <View style={styles.turnTag}>
+          <Text style={styles.turnTagText}>作答中</Text>
+        </View>
+      ) : null}
       <Text style={[styles.clockName, on && styles.clockNameOn]} numberOfLines={1}>
         {label}
         {compact ? `・贏 ${view.legsWon[userId] ?? 0}` : ''}
@@ -291,7 +296,7 @@ export function DuelStage(p: DuelStageProps) {
             />
             <Button
               label={`跳過（扣 ${view.rules.skipPenaltyMs / 1000} 秒）`}
-              kind="quiet"
+              kind="secondary"
               compact
               onPress={() => p.onSkip(view.rev)}
               accessibilityHint="換一題，仍然是你的回合"
@@ -320,37 +325,54 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     wrap: { flex: 1, gap: space.sm },
     board: {
-      backgroundColor: palette.board,
+      backgroundColor: 'rgba(11,18,32,0.82)',
       borderRadius: radius.lg,
-      borderBottomWidth: lip.lg,
-      borderBottomColor: palette.boardDeep,
+      borderWidth: 1,
+      borderColor: 'rgba(245,196,81,0.35)',
       padding: space.md,
       gap: space.xs,
       alignItems: 'center',
     },
     boardCompact: { paddingVertical: space.xs },
-    kicker: { color: palette.chalkDeep, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
+    kicker: { color: '#F5C451', fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
     clocks: { flexDirection: 'row', gap: space.md, alignSelf: 'stretch' },
+    // the waiting clock sits back; the running clock is the white card with the gold rim
     clockTile: {
       flex: 1,
-      backgroundColor: palette.plaster,
+      backgroundColor: 'rgba(255,255,255,0.07)',
       borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
+      borderWidth: 2,
+      borderColor: 'rgba(255,255,255,0.12)',
       paddingVertical: space.sm,
       alignItems: 'center',
       gap: space.xxs,
     },
     clockTileCompact: { paddingVertical: space.xxs },
     clockTimeCompact: { fontSize: font.lead },
-    clockOn: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-    clockUrgent: { borderColor: palette.wrong },
-    clockName: { color: palette.ink, fontWeight: '800', fontSize: font.small },
-    clockNameOn: { color: palette.white },
-    clockTime: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.hero },
-    clockTimeOn: { color: palette.white },
-    legs: { color: palette.inkSoft, fontSize: font.small },
+    clockOn: {
+      backgroundColor: palette.plaster,
+      borderColor: '#F5C451',
+      shadowColor: '#F5C451',
+      shadowOpacity: 0.7,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 0 },
+      elevation: 6,
+    },
+    clockUrgent: { borderColor: palette.wrong, shadowColor: palette.wrong },
+    clockName: { color: '#AEB8CC', fontWeight: '800', fontSize: font.small },
+    clockNameOn: { color: palette.ink },
+    clockTime: { color: '#8F9AB0', fontFamily: DISPLAY_FONT, fontSize: font.hero, fontVariant: ['tabular-nums'] },
+    clockTimeOn: { color: palette.navy },
+    legs: { color: '#8F9AB0', fontSize: font.small },
+    turnTag: {
+      position: 'absolute',
+      top: -10,
+      backgroundColor: '#F5C451',
+      borderRadius: radius.pill,
+      paddingHorizontal: space.sm,
+      paddingVertical: 1,
+    },
+    turnTagText: { color: '#271D0A', fontSize: font.caption, fontWeight: '900' },
     status: { color: palette.white, fontWeight: '700', fontSize: font.body, textAlign: 'center' },
     card: {
       backgroundColor: palette.plaster,
@@ -385,16 +407,16 @@ const useStyles = makeThemedStyles((palette) =>
       fontSize: font.lead,
       color: palette.ink,
     },
-    notice: { color: palette.wrong, fontWeight: '700' },
+    notice: { color: '#FF9C8F', fontWeight: '700' },
     actions: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-    rule: { color: palette.inkSoft, fontSize: font.small },
+    rule: { color: '#C9D1E2', fontSize: font.small },
     ticker: { gap: space.xxs },
     picker: { gap: space.md },
     pickerRule: { color: palette.chalkDeep, fontSize: font.small, textAlign: 'center' },
     pickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     pickerCell: { flexBasis: '47%', flexGrow: 1 },
-    tickerLine: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
-    tickerOld: { color: palette.inkSoft, fontWeight: '400' },
+    tickerLine: { color: '#FFFFFF', fontSize: font.small, fontWeight: '700' },
+    tickerOld: { color: '#AEB8CC', fontWeight: '400' },
   }),
 );
 

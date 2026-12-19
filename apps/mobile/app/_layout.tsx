@@ -3,6 +3,8 @@ import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-route
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { Image } from 'expo-image';
+import { STATE_ART } from '../src/lib/battle-art';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -276,7 +278,12 @@ function MaintenanceScreen() {
       <Floor style={{ justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}>
         <View style={styles.notice}>
           <Text style={styles.noticeHead}>停課公告</Text>
-          <Mascot size={80} mood="sad" />
+          <Image
+            source={STATE_ART.offline}
+            style={{ width: 160, height: 160 }}
+            contentFit="contain"
+            accessible={false}
+          />
           <Title>系統維護中</Title>
           <Body style={{ textAlign: 'center' }}>
             遊戲內容或伺服器正在準備中，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。

@@ -270,7 +270,7 @@ export function QuestionView({
             zones={speedZones}
           />
         )}
-        {(fever || q.categoryLabel) && (
+        {!!(fever || q.categoryLabel) && (
           <View style={styles.boardMeta}>
             {fever ? <Text style={styles.fever}>Fever · 連對 {streak} 題</Text> : null}
             {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
@@ -429,7 +429,7 @@ export function QuestionView({
         </View>
       )}
 
-      {reveal && (reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
+      {reveal && !!(reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
         <View style={styles.reveal}>
           <Text style={styles.revealTitle}>解析</Text>
           {reveal.officialAnswer ? (

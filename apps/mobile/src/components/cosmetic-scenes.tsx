@@ -24,7 +24,8 @@ export function SceneBackdrop({
   scrimColor = '#0B1220',
   style,
 }: {
-  uri: string | null;
+  /** an art URL, or bundled art (a require() number, e.g. the default stage) */
+  uri: string | number | null;
   scrim?: number;
   scrimColor?: string;
   style?: StyleProp<ViewStyle>;
@@ -38,7 +39,7 @@ export function SceneBackdrop({
       style={[StyleSheet.absoluteFill, style]}
     >
       <Image
-        source={{ uri, cacheKey: uri }}
+        source={typeof uri === 'string' ? { uri, cacheKey: uri } : uri}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         cachePolicy="memory-disk"

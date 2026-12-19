@@ -44,7 +44,7 @@ export function Chalkboard({
         ))}
       </View>
       <View style={s.board}>
-        {(title || right) && (
+        {!!(title || right) && (
           <View style={s.boardHead}>
             {title ? (
               <Display size={font.title + 2} color={palette.boardText} header style={{ flex: 1 }}>

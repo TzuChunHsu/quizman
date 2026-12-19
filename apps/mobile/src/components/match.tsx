@@ -19,6 +19,8 @@ import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
 import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { TUG_CORGI } from '../lib/battle-art';
+import { ropeShare, tugMood } from '../lib/battle-stage.logic';
 
 export interface SeatPlayer {
   userId: string;
@@ -84,10 +86,11 @@ export function MatchEmotes({
   onSend: (id: string) => void;
   questionIndex?: number;
 }) {
-  const [expanded, setExpanded] = useState(!!reveal);
+  // opens only when tapped: an automatic picker at reveal covered the question and the first option
+  const [expanded, setExpanded] = useState(false);
   const styles = useStyles();
   const pack = usePackStickers();
-  useEffect(() => setExpanded(!!reveal), [questionIndex, reveal]);
+  useEffect(() => setExpanded(false), [questionIndex, reveal]);
   return (
     <View style={styles.emoteDock}>
       <Pressable
@@ -292,10 +295,8 @@ export function ScoreStrip({
   const reduce = useGameplayReduceMotion();
   const first = players.find((p) => p.userId === meId) ?? players[0];
   const second = players.find((p) => p !== first);
-  const left =
-    first && second && first.total + second.total > 0
-      ? Math.max(0.08, Math.min(0.92, first.total / (first.total + second.total)))
-      : 0.5;
+  const left = first && second ? ropeShare(first.total, second.total) : 0.5;
+  const mood = tugMood(left, !!revealed && !!burst?.overtook);
   const energy = useRef(new Animated.Value(left)).current;
   useEffect(() => {
     if (reduce) {
@@ -304,7 +305,7 @@ export function ScoreStrip({
     }
     const move = Animated.timing(energy, {
       toValue: left,
-      duration: 270,
+      duration: 360,
       useNativeDriver: false,
       isInteraction: false,
     });
@@ -312,50 +313,53 @@ export function ScoreStrip({
     return () => move.stop();
   }, [energy, left, reduce]);
   if (players.length === 2 && first && second) {
+    const at = reduce ? `${left * 100}%` : energy.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+    const myLock = !revealed && answered.has(first.userId);
+    const theirLock = !revealed && answered.has(second.userId);
     return (
       <View testID="duel-stage" style={styles.duel}>
-        <DuelSide
-          player={first}
-          mine
-          outfit={outfit}
-          leading={Math.sign(first.total - second.total)}
-          tick={!revealed && answered.has(first.userId)}
-          sticker={sticker}
-          points={points}
-          flare={burst ?? null}
-        />
-        <View
-          style={styles.duelMid}
-          accessibilityLabel={`${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
-        >
-          <Text style={styles.duelVs}>VS</Text>
-          <View style={styles.energy}>
-            <Animated.View
-              style={[
-                styles.energyLeft,
-                {
-                  width: reduce
-                    ? `${left * 100}%`
-                    : energy.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                },
-              ]}
-            >
-              {revealed && (
-                <Pop event={burst?.question} style={styles.collision}>
-                  <Text style={{ color: GOLD }}>✦</Text>
-                </Pop>
-              )}
-            </Animated.View>
-          </View>
-          {!revealed && answered.has(first.userId) && <Text style={styles.duelWaiting}>答案已鎖定</Text>}
+        <View style={styles.duelRow}>
+          <DuelSide
+            player={first}
+            mine
+            outfit={outfit}
+            leading={Math.sign(first.total - second.total)}
+            tick={myLock}
+            sticker={sticker}
+            points={points}
+            flare={burst ?? null}
+          />
+          <Text style={styles.duelVs} accessible={false}>
+            VS
+          </Text>
+          <DuelSide
+            player={second}
+            outfit={outfits?.get(second.userId)}
+            leading={Math.sign(second.total - first.total)}
+            tick={theirLock}
+            sticker={sticker}
+          />
         </View>
-        <DuelSide
-          player={second}
-          outfit={outfits?.get(second.userId)}
-          leading={Math.sign(second.total - first.total)}
-          tick={!revealed && answered.has(second.userId)}
-          sticker={sticker}
-        />
+        <View
+          style={styles.tug}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
+        >
+          <View style={styles.rope}>
+            <Animated.View style={[styles.ropeMine, { width: at }]} />
+          </View>
+          <Animated.View style={[styles.tugMarker, { left: at }]} pointerEvents="none">
+            <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
+              <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
+            </Pop>
+            {revealed && burst?.overtook ? (
+              <Pop event={burst.question} style={styles.collision}>
+                <Text style={{ color: GOLD, fontSize: 16 }}>✦</Text>
+              </Pop>
+            ) : null}
+          </Animated.View>
+        </View>
         {children}
       </View>
     );
@@ -425,42 +429,46 @@ function DuelSide({
   const name = player.connected ? player.nickname : `${player.nickname}・離線`;
   const nameplate = outfit?.nameplate?.art;
   return (
-    <View style={[styles.duelSide, !player.connected && { opacity: 0.58 }]}>
-      <View style={[styles.metalFrame, !mine && styles.rivalFrame]}>
+    <View
+      style={[styles.duelSide, !mine && styles.duelSideRival, !player.connected && { opacity: 0.58 }]}
+      accessible
+      accessibilityLabel={`${mine ? '你' : '對手'} ${name} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
+    >
+      <View style={[styles.metalFrame, !mine && styles.rivalFrame, tick && styles.frameLocked]}>
         <CosmeticAvatar
-          size={29}
+          size={40}
           use="match"
           outfit={outfit}
-          fallback={<Mascot size={29} mood={leading < 0 ? 'think' : 'happy'} />}
+          fallback={<Mascot size={40} mood={leading < 0 ? 'think' : 'happy'} />}
         />
-        {leading !== 0 && (
-          <Text style={styles.leadMark} accessibilityLabel={leading > 0 ? '領先' : '落後'}>
-            {leading > 0 ? '♛' : '💧'}
+        {leading > 0 ? <Text style={[styles.leadMark, !mine && styles.leadMarkRival]}>♛</Text> : null}
+        {tick ? (
+          <Pop event={player.userId} style={styles.lockBubble}>
+            <Text style={styles.lockLabel}>{mine ? '已鎖定' : '已搶答'}</Text>
+          </Pop>
+        ) : null}
+        {sticker?.userId === player.userId ? (
+          <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />
+        ) : null}
+      </View>
+      <View style={[styles.duelText, !mine && { alignItems: 'flex-end' }]}>
+        {hasNameplate(nameplate, outfit?.cdn) ? (
+          <CosmeticNameplate compact art={nameplate} cdn={outfit?.cdn} name={name} />
+        ) : (
+          <Text style={styles.duelName} numberOfLines={1}>
+            {name}
           </Text>
         )}
-        {tick && !mine && (
-          <Pop event={player.userId} style={styles.lockBubble}>
-            <Text style={styles.lockLabel}>已搶答</Text>
-          </Pop>
-        )}
-        {sticker?.userId === player.userId && <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />}
+        <Text style={[styles.duelScore, !mine && styles.duelScoreRival]}>{player.total.toLocaleString('zh-TW')}</Text>
       </View>
-      {hasNameplate(nameplate, outfit?.cdn) ? (
-        <CosmeticNameplate compact art={nameplate} cdn={outfit?.cdn} name={name} />
-      ) : (
-        <Text style={styles.duelName} numberOfLines={1}>
-          {name}
-        </Text>
-      )}
-      <Text style={styles.duelScore}>{player.total.toLocaleString('zh-TW')}</Text>
-      {points !== undefined && (
+      {points !== undefined ? (
         <Pop event={flare?.question} style={styles.points}>
           <Text style={styles.pointsText}>
             {flare?.overtook ? '逆轉超車！ ' : ''}+{points.toLocaleString('zh-TW')}
           </Text>
-          {flare?.brokeStreak && <Text style={styles.pointsText}>斷連勝！</Text>}
+          {flare?.brokeStreak ? <Text style={styles.pointsText}>斷連勝！</Text> : null}
         </Pop>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -549,20 +557,23 @@ const useStyles = makeThemedStyles((palette) =>
     },
     muteOn: { backgroundColor: palette.inkSoft, borderColor: palette.inkSoft },
     duel: {
-      height: 80,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 6,
-      backgroundColor: palette.board,
+      paddingHorizontal: space.sm,
+      paddingTop: space.sm,
+      paddingBottom: 4,
+      backgroundColor: 'rgba(11,18,32,0.78)',
       borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: 'rgba(245,196,81,0.35)',
       zIndex: 3,
     },
-    duelSide: { width: '28%', alignItems: 'center', justifyContent: 'center', height: '100%' },
+    duelRow: { flexDirection: 'row', alignItems: 'center' },
+    duelSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+    duelSideRival: { flexDirection: 'row-reverse' },
+    duelText: { flex: 1, minWidth: 0 },
     metalFrame: {
-      width: 38,
-      height: 38,
-      borderRadius: 20,
+      width: 50,
+      height: 50,
+      borderRadius: 25,
       borderWidth: 3,
       borderTopColor: '#FFF3BC',
       borderRightColor: GOLD,
@@ -578,42 +589,46 @@ const useStyles = makeThemedStyles((palette) =>
       borderRightColor: '#AFC2D8',
       borderBottomColor: '#6B8099',
     },
-    leadMark: { position: 'absolute', top: -10, left: -5, color: GOLD, fontSize: 15 },
-    duelName: { color: palette.white, fontWeight: '700', fontSize: 11, maxWidth: '100%' },
+    frameLocked: { shadowColor: GOLD, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
+    leadMark: { position: 'absolute', top: -13, left: -4, color: GOLD, fontSize: 17 },
+    leadMarkRival: { left: undefined, right: -4 },
+    duelName: { color: palette.white, fontWeight: '700', fontSize: 12, maxWidth: '100%' },
     duelScore: {
-      color: palette.chalk,
+      color: '#FF8A7E',
       fontFamily: DISPLAY_FONT,
-      fontSize: 17,
+      fontSize: 22,
       fontVariant: ['tabular-nums'],
-      lineHeight: 20,
+      lineHeight: 26,
     },
-    duelMid: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, paddingRight: 9 },
-    duelVs: { color: GOLD, textAlign: 'center', fontFamily: DISPLAY_FONT, fontSize: 13 },
-    duelWaiting: { color: palette.chalk, fontSize: 10, textAlign: 'center' },
-    energy: { height: 8, borderRadius: 5, backgroundColor: '#789BE1' },
-    energyLeft: { height: 8, borderRadius: 5, backgroundColor: '#FF786D' },
-    collision: { position: 'absolute', right: -4, top: -8 },
+    duelScoreRival: { color: '#9DB8F0' },
+    duelVs: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 15, marginHorizontal: 6 },
+    tug: { height: 30, justifyContent: 'center', marginTop: 4, marginBottom: 2 },
+    rope: { height: 8, borderRadius: 5, backgroundColor: '#5B7FD0', overflow: 'hidden' },
+    ropeMine: { height: 8, backgroundColor: '#E8564B' },
+    tugMarker: { position: 'absolute', top: -6, marginLeft: -38, width: 40, height: 40 },
+    tugCorgiBox: { width: 40, height: 40 },
+    tugCorgi: { width: 40, height: 40 },
+    collision: { position: 'absolute', right: -10, top: -6 },
     lockBubble: {
       position: 'absolute',
-      top: 0,
-      right: 28,
-      backgroundColor: palette.navyFill,
+      bottom: -6,
+      backgroundColor: GOLD,
       borderRadius: 6,
-      padding: 3,
+      paddingHorizontal: 4,
+      paddingVertical: 1,
       zIndex: 4,
     },
-    lockLabel: { color: palette.white, fontSize: 10, fontWeight: '700' },
+    lockLabel: { color: '#271D0A', fontSize: 10, fontWeight: '900' },
     points: {
       position: 'absolute',
-      bottom: 14,
-      left: '72%',
+      top: -6,
+      left: 56,
       borderRadius: 6,
       paddingHorizontal: 5,
       backgroundColor: palette.board,
       zIndex: 4,
-      minWidth: 47,
     },
-    pointsText: { color: GOLD, fontSize: 10, fontWeight: '900' },
+    pointsText: { color: GOLD, fontSize: 11, fontWeight: '900' },
     groupPoints: { color: palette.chalk, fontSize: 11, fontWeight: '900' },
     groupScore: { paddingRight: 34, zIndex: 3 },
     roundTrack: { flexDirection: 'row', height: 18, gap: 3 },
@@ -628,6 +643,7 @@ const useStyles = makeThemedStyles((palette) =>
     roundGold: { backgroundColor: GOLD },
     roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: '#271D0A' },
     emoteDock: { position: 'absolute', top: 0, right: 0, zIndex: 9 },
+    emoteRow: { paddingRight: 44, justifyContent: 'center', minHeight: 36, zIndex: 9 },
     emoteTrigger: {
       width: 36,
       height: 36,

@@ -1,7 +1,9 @@
 /** Invite deep link: https://<invite-domain>/r/<CODE>?t=<inviteToken> → join the room after sign-in. */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ErrorView, LoadingView } from '../../src/components/campus';
+import { View } from 'react-native';
+import { ErrorView } from '../../src/components/campus';
+import { LoadingScene } from '../../src/components/loading-scene';
 import { Button, Screen } from '../../src/components/ui';
 import { api, errorText } from '../../src/lib/api';
 import { useMatchTicket } from '../../src/state/match';
@@ -26,6 +28,16 @@ export default function InviteJoin() {
       })
       .catch((e) => setErr(errorText(e)));
   }, [code, t, router, setTicket]);
+  if (!err)
+    return (
+      <View style={{ flex: 1 }}>
+        <LoadingScene
+          title={`正在進入 ${code ?? ''} 房間…`}
+          onCancel={() => router.replace('/room')}
+          cancelLabel="改用房號加入"
+        />
+      </View>
+    );
   return (
     <Screen>
       {err ? (
@@ -33,9 +45,7 @@ export default function InviteJoin() {
           <ErrorView text={err} />
           <Button label="改用房號加入" kind="secondary" icon="door" onPress={() => router.replace('/room')} />
         </>
-      ) : (
-        <LoadingView text={`正在進入 ${code ?? ''} 房間…`} />
-      )}
+      ) : null}
     </Screen>
   );
 }

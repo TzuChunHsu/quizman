@@ -8,7 +8,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, LoadingView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
+import { ErrorView, Mascot, SectionTitle, StickerCard } from '../../src/components/campus';
+import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
@@ -114,12 +115,7 @@ function HomeContent() {
     if (me.data) setMe(me.data);
   }, [me.data, setMe]);
 
-  if (me.isLoading)
-    return (
-      <Floor style={{ justifyContent: 'center' }}>
-        <LoadingView text="柯基正在暖身…" />
-      </Floor>
-    );
+  if (me.isLoading) return <LoadingScene title="柯基正在暖身…" />;
   if (me.error || !me.data)
     return (
       <Floor style={{ justifyContent: 'center', padding: space.lg }}>

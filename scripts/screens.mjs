@@ -216,7 +216,7 @@ async function settle(page) {
       await page.goto(base + '/room');
       await settle(page);
       await shot('30-room-setup');
-      await btn(page, '測試主題 1').click();
+      await btn(page, process.env.KA_ROOM_TOPIC ?? '生活常識').click();
       await btn(page, '開房').click();
       const codeEl = page.getByLabel(/^房號 [A-Z0-9 ]+$/).first();
       await codeEl.waitFor({ timeout: 15000 });

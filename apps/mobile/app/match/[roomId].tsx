@@ -77,6 +77,10 @@ import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
+import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
+import { LoadingScene } from '../../src/components/loading-scene';
+import { STAGE_DEFAULT } from '../../src/lib/battle-art';
+import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
@@ -222,6 +226,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     lastThree: false,
   });
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
+  const modeLabels = useDisplay((s) => s.display.ui.answerModeLabels);
 
   const sock = useRef<MatchSocket | null>(null);
   useSocketWake(sock);
@@ -728,6 +733,19 @@ function MatchScreen({ roomId }: { roomId: string }) {
       params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
     });
 
+  // the live stage is a dark studio: its header joins the stage; every other phase uses the light paper header
+  const stageHeader = {
+    headerStyle: { backgroundColor: '#0B1220' },
+    headerTintColor: '#FFFFFF',
+    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: '#FFFFFF' },
+  };
+  const paperHeader = {
+    headerStyle: { backgroundColor: palette.floor },
+    headerTintColor: palette.navy,
+    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
+  };
+  const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor="#0B1220" />;
+
   if (!ticket)
     return (
       <Screen>
@@ -757,7 +775,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const done = csEnd.status === 'COMPLETED';
     return (
       <Screen>
-        <Stack.Screen options={{ title: '逛三園結果' }} />
+        <Stack.Screen options={{ title: '逛三園結果', ...paperHeader }} />
         <Certificate
           heading={done ? `逛三園・${categoryName(cs, csCategories)}` : '這一局已取消'}
           stamp={!done ? '不計' : mine?.won ? '存活' : mine?.rank ? `第 ${mine.rank} 名` : '觀戰'}
@@ -801,7 +819,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (cs && cs.phase !== 'LOBBY')
     return (
       <Screen footer={<Button label="離開房間" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '逛三園' }} />
+        <Stack.Screen options={{ title: '逛三園', ...paperHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
         <SurvivalStage
@@ -828,7 +846,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (duelTopics && !duel && !end)
     return (
       <Screen footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '極限攻防' }} />
+        <Stack.Screen options={{ title: '極限攻防', ...paperHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelTopicPicker
@@ -842,8 +860,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duel && !end && !duelEnd)
     return (
-      <Screen scroll={false} footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '極限攻防' }} />
+      <Screen
+        scroll={false}
+        backdrop={stageBackdrop}
+        footer={<Button label="離開對戰" kind="secondary" compact onPress={leave} />}
+      >
+        <Stack.Screen options={{ title: '極限攻防', ...stageHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelStage
@@ -865,7 +887,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (end)
     return (
       <Screen>
-        <Stack.Screen options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '成績公布' }} />
+        <Stack.Screen
+          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '成績公布', ...paperHeader }}
+        />
+        {end.standings.length === 2 && resultOutcome(end.status === 'COMPLETED', allTied, myRank) ? (
+          <ResultBanner outcome={resultOutcome(end.status === 'COMPLETED', allTied, myRank)!} />
+        ) : null}
         <Certificate
           heading={
             end.status === 'COMPLETED'
@@ -940,13 +967,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
       </Screen>
     );
 
-  if (question)
+  if (question) {
+    const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
+    const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     return (
-      <Screen compactStage backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}>
-        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
+      <Screen compactStage backdrop={stageBackdrop}>
+        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 6 }}>
           <ScoreStrip
             players={board}
             outfit={outfit.data}
@@ -959,19 +988,17 @@ function MatchScreen({ roomId }: { roomId: string }) {
             points={myReveal?.points}
             burst={turn}
             sticker={visibleSticker}
-          >
+          />
+          <View style={styles.progressRow}>
+            <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
             <MatchEmotes
               reveal={!!reveal}
               questionIndex={question.questionIndex}
               sendable={!!reveal && status === 'open'}
               onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
             />
-          </ScoreStrip>
-          <MatchProgress
-            count={rules?.questionCount ?? lobby?.settings?.questionCount ?? 10}
-            index={question.questionIndex}
-            climax={rules?.climax ?? []}
-          />
+          </View>
+          <ClimaxRibbon tenths={climaxTenths} />
         </View>
         <QuestionView
           key={question.questionIndex}
@@ -1023,6 +1050,38 @@ function MatchScreen({ roomId }: { roomId: string }) {
         ) : null}
       </Screen>
     );
+  }
+
+  // VS intro over the server's pre-match countdown (1v1 quiz and 極限攻防; not Category Survival)
+  const introPlayers = lobby?.phase === 'COUNTDOWN' && lobby.players.length === 2 ? lobby.players : null;
+  if (introPlayers && lobby?.settings?.mode !== 'CATEGORY_SURVIVAL') {
+    const mine = introPlayers.find((p) => p.userId === me?.userId) ?? introPlayers[0]!;
+    const rival = introPlayers.find((p) => p !== mine)!;
+    return (
+      <Screen scroll={false} backdrop={stageBackdrop}>
+        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
+        {connection}
+        <MatchIntro
+          me={{ nickname: mine.nickname, outfit: outfit.data }}
+          rival={{ nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
+          caption={
+            lobby?.settings?.mode === 'QUIZ_DUEL'
+              ? '極限攻防'
+              : `${ranked ? '排位賽' : '好友房'}・${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
+          }
+        />
+      </Screen>
+    );
+  }
+
+  // before the room's first state arrives: the loading scene instead of an empty page
+  if (!lobby && !entry && !err && status !== 'closed')
+    return (
+      <View style={{ flex: 1 }}>
+        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
+        <LoadingScene title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'} onCancel={leave} cancelLabel="離開" />
+      </View>
+    );
 
   const footer = lobby ? (
     <>
@@ -1049,7 +1108,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   return (
     <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}>
-      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
+      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...paperHeader }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
 
@@ -1075,7 +1134,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
             ))}
         </View>
       )}
-      {!lobby && status === 'open' && <LoadingView text="正在進入房間…" />}
       {lobby?.kind === 'ROOM' && (
         <View style={styles.door}>
           <Text style={styles.doorLabel}>房號</Text>
@@ -1166,5 +1224,6 @@ const useStyles = makeThemedStyles((palette) =>
     vsName: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     rulesTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
     count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    progressRow: { paddingRight: 44, minHeight: 36, justifyContent: 'center', zIndex: 9 },
   }),
 );

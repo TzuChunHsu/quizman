@@ -2,7 +2,8 @@ import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Mascot } from '../src/components/campus';
+import { Image } from 'expo-image';
+import { STATE_ART } from '../src/lib/battle-art';
 import { Segmented } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
@@ -174,8 +175,9 @@ export default function Ranked() {
       {err && <Banner kind="error" text={err} />}
       {searching ? (
         <View style={styles.search} accessibilityLiveRegion="polite">
-          <Mascot size={88} mood="think" />
+          <Image source={STATE_ART.matchmaking} style={styles.searchArt} contentFit="contain" accessible={false} />
           <Text style={styles.searchTitle}>正在找實力相近的對手</Text>
+          <SearchClock />
           <Text style={styles.searchBody}>{info}</Text>
           <Text style={styles.searchHint}>配對成功會自動進場；離開這頁前記得取消。</Text>
         </View>
@@ -220,6 +222,23 @@ export default function Ranked() {
   );
 }
 
+/** Real waiting time since the search screen appeared (never an estimate). */
+function SearchClock() {
+  const palette = usePalette();
+  const [since] = useState(() => Date.now());
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sec = Math.floor((now - since) / 1000);
+  return (
+    <Text style={{ color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title, fontVariant: ['tabular-nums'] }}>
+      {`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`}
+    </Text>
+  );
+}
+
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     rules: {
@@ -236,6 +255,7 @@ const useStyles = makeThemedStyles((palette) =>
     time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     timeText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700', flex: 1 },
     search: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
+    searchArt: { width: 180, height: 180 },
     searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.navy, textAlign: 'center' },
     searchBody: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
     searchHint: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },

@@ -617,7 +617,7 @@ export function VsBanner({ left, right, caption }: { left: ReactNode; right: Rea
   return (
     <View style={styles.vs}>
       <Image
-        source={require('../../assets/feedback/vs_banner_flagship.webp')}
+        source={require('../../assets/battle/vs-stage.webp')}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         accessible={false}
