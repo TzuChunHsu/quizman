@@ -4,16 +4,7 @@ import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
 // The CMS never touches the game DB: everything goes through the signed /internal API.
 import { SELFTEST_COLLECTION, selftestPath, selftestResult } from './iap-selftest.js';
-import {
-  AI_AUTO_REVIEWER,
-  aiQuestionsLive,
-  buildManifest,
-  canonicalJson,
-  originProblem,
-  reviewProblem,
-  sha256,
-  signRequest,
-} from './manifest.js';
+import { buildManifest, canonicalJson, originProblem, reviewProblem, sha256, signRequest } from './manifest.js';
 import {
   emptyImageIndex,
   imageAnswerKey,
@@ -317,9 +308,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       status: 403,
       extensions: { reason: message },
     });
-  const saveProblem = (next, aiLive) => originProblem(next, aiLive) ?? reviewProblem(next);
-  filter('ka_questions.items.create', async (payload, _meta, context) => {
-    const problem = saveProblem(payload, await aiLiveNow(context?.schema));
+  const saveProblem = (next) => originProblem(next) ?? reviewProblem(next);
+  filter('ka_questions.items.create', (payload) => {
+    const problem = saveProblem(payload);
     if (problem) throw refuse(problem);
     return payload;
   });
@@ -331,9 +322,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           fields: ['id', 'origin', 'status', 'verified_at', 'reviewer'],
         })
       : [];
-    const aiLive = rows.some((r) => (payload.origin ?? r.origin) === 'AI_DRAFT') && (await aiLiveNow(context?.schema));
     for (const row of rows) {
-      const problem = saveProblem({ ...row, ...payload }, aiLive);
+      const problem = saveProblem({ ...row, ...payload });
       if (problem) throw refuse(problem);
     }
     return payload;
@@ -506,40 +496,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       await questionEditor
         .refresh(ids)
         .catch((e) => logger.warn(`ka-publish question previews after import not filled: ${e?.message ?? e}`));
-      // ADR 0038: with flags.aiQuestionsLive on, AI text questions are approved by the system right away (the importing
-      // role cannot approve) and go live with the next published release. Image questions stay drafts.
-      const live = await approveAiImports(r.data.questions, ids, schema);
-      await finish('imported', importReport(r.data, ids.length) + live.note, ids);
+      await finish('imported', importReport(r.data, ids.length), ids);
     } catch (e) {
       await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
     }
   });
-
-  /**
-   * ADR 0038: approve the AI text questions of a finished import when flags.aiQuestionsLive is on. Runs as the system
-   * (the importer's role can only create drafts) through the normal update path, so the origin and review checks still
-   * apply; the structure was checked by the import's validator. A failure leaves the rows as drafts and says so in the
-   * report; the import itself stands.
-   */
-  async function approveAiImports(questions, ids, schema) {
-    if (!(await aiLiveNow(schema))) return { approved: 0, note: '' };
-    const pick = ids.filter((_, i) => questions[i]?.origin === 'AI_DRAFT' && !isImagePrompt(questions[i]));
-    if (!pick.length) return { approved: 0, note: '' };
-    try {
-      await new ItemsService('ka_questions', { schema }).updateMany(pick, {
-        status: 'approved',
-        reviewer: AI_AUTO_REVIEWER,
-        verified_at: new Date().toISOString(),
-      });
-      return {
-        approved: pick.length,
-        note: `\n已自動上架 ${pick.length} 題 AI 題目（下次發布後玩家才看得到，不進排位）。`,
-      };
-    } catch (e) {
-      logger.warn(`ka-publish AI auto-approval failed: ${e?.message ?? e}`);
-      return { approved: 0, note: `\nAI 題目自動上架失敗，題目保留為草稿：${e?.message ?? e}` };
-    }
-  }
 
   /** Pictures of an import's folder: file name → { id, sha256 of the original bytes }. */
   async function folderPictures(folder, schema, accountability) {
@@ -829,16 +790,6 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
   }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
-
-  /** ADR 0038: flags.aiQuestionsLive as the CMS config holds it now (the next release carries the same value). */
-  async function aiLiveNow(schema) {
-    const rows = await new ItemsService('ka_config', { schema: schema ?? (await getSchema()) }).readByQuery({
-      limit: 1,
-      fields: ['overrides'],
-      filter: { group: { _eq: 'flags' } },
-    });
-    return aiQuestionsLive({ flags: rows[0]?.overrides });
-  }
 
   // ---------------------------------------------------------------- permission guard (src/guard.js)
   // Enforces every declared access rule that Directus is not holding itself (no licence for custom rules).

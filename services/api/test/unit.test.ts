@@ -169,31 +169,6 @@ describe('question origin gate (KI-QB-01)', () => {
     ]);
   });
 
-  it('ADR 0038: flags.aiQuestionsLive in the release config lets AI questions go live, never ranked', async () => {
-    const live = (m: M) => {
-      const patch = m.config as { flags?: Record<string, unknown> };
-      patch.flags = { ...patch.flags, aiQuestionsLive: true };
-      return m;
-    };
-    const { m, id } = withOrigin('AI_DRAFT', false);
-    const on = await validateManifest(live(structuredClone(m)), 'enforce');
-    expect(mine(on.errors, id)).toEqual([]);
-    expect(on.warnings.filter((w) => w.includes('flags.aiQuestionsLive'))).toEqual([
-      '1 AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked',
-    ]);
-    // still never ranked-eligible, and a placeholder is never allowed
-    const ranked = withOrigin('AI_DRAFT', true);
-    expect(mine((await validateManifest(live(structuredClone(ranked.m)), 'enforce')).errors, ranked.id)).toEqual([
-      `question ${ranked.id}: origin AI_DRAFT (not written and checked by an editor) can never be ranked-eligible`,
-    ]);
-    const ph = withOrigin('PLACEHOLDER', false);
-    expect(mine((await validateManifest(live(structuredClone(ph.m)), 'enforce')).errors, ph.id)).toEqual([
-      `question ${ph.id}: origin PLACEHOLDER (not written and checked by an editor) cannot be published`,
-    ]);
-    // off again: refused as before
-    expect(mine((await validateManifest(m, 'enforce')).errors, id)).toHaveLength(1);
-  });
-
   it('an explicit HUMAN origin is the same content as no origin (same version hash)', async () => {
     const m = syntheticManifest({ releaseId: 'r-origin-h', seq: 1 }) as M;
     const q = m.questions[0]!;

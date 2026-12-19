@@ -2880,14 +2880,6 @@
       "default": false
     },
     {
-      "key": "flags.aiQuestionsLive",
-      "group": "flags",
-      "groupLabel": "功能開關 / Kill switch",
-      "highRisk": true,
-      "kind": "boolean",
-      "default": false
-    },
-    {
       "key": "flags.cosmeticCollections",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",

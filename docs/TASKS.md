@@ -350,13 +350,3 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 | REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)    | Done. The Owner creates the user and token by hand                     |
 | REL-04 | Google Play native billing                                          | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
 | REL-05 | Seeded 600 ms fairness re-run                                       | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
-
-## AIQ — AI questions live (Owner decision 2026-12-19)
-
-[ADR 0038](adr/0038-ai-questions-live.md).
-
-| ID     | Task                                                                                  | Status          |
-| ------ | ------------------------------------------------------------------------------------- | --------------- |
-| AIQ-01 | `flags.aiQuestionsLive`: CMS auto-approves AI text imports, API accepts, never ranked | Built · PR open |
-| AIQ-02 | Owner turns the switch on in the CMS (功能開關) and publishes a release               | Owner           |
-| AIQ-03 | Decide before public launch whether the switch stays on                               | Owner           |

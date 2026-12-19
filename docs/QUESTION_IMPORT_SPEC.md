@@ -94,12 +94,6 @@ the canonical answer or one of its aliases (warning otherwise).
 | `AI_DRAFT`    | Suggested by a tool, not yet fact-checked  | Never ranked-eligible (validator error); a human must rewrite and verify it before approval                                  |
 | `PLACEHOLDER` | Layout or test text with no checked fact   | Can never be marked verified or ranked-eligible; must keep a placeholder marker (below); never published outside development |
 
-**AI questions live (ADR 0038, Owner 2026-12-19).** While `flags.aiQuestionsLive` is on, the CMS approves the
-`AI_DRAFT` text questions of each finished import itself (reviewer `AI 自動上架`), and the API accepts them in a
-release whose config has the switch on. They are never ranked-eligible; image questions stay drafts. With the switch
-off, the CMS leaves AI questions out of every release and the API refuses them, so one publish removes them from play.
-The paragraph below applies while the switch is off.
-
 Do not bulk-generate questions to reach a target count. Plan v1.5 needs 2,700–3,600 reviewed question links. If the
 reviewed bank is short, the Owner narrows the topics or delays a mode; the count is never padded with unreviewed
 rows (T08-07).

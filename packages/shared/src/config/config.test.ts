@@ -101,13 +101,6 @@ describe('config contract (T01-12)', () => {
     expect(validateConfig(native).shop.iap.provider).toBe('native');
   });
 
-  it('ADR 0038: AI questions stay out of play unless the Owner turns flags.aiQuestionsLive on', () => {
-    expect(DEFAULT_CONFIG.flags.aiQuestionsLive).toBe(false);
-    const bad = structuredClone(DEFAULT_CONFIG) as any;
-    bad.flags.aiQuestionsLive = 'yes';
-    expect(() => validateConfig(bad)).toThrow(ConfigValidationError);
-  });
-
   it('2026Q4 defaults: 靈感 v2, revive 30/+2 then 60/full, rewarded ads only with no provider wired', () => {
     const c = resolveConfig(undefined);
     expect(c.credits).toMatchObject({
