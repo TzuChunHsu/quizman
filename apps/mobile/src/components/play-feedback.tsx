@@ -41,16 +41,24 @@ export function Pop({
 
 const sprites = {
   spark: {
-    sheet: require('../../assets/feedback/answer-effect-electric-tick.sprite.webp'),
-    still: require('../../assets/feedback/answer-effect-electric-tick.static.webp'),
+    sheet: require('../../assets/feedback/ae-01.sprite.webp'),
+    still: require('../../assets/feedback/ae-01.static.webp'),
     columns: 4,
     rows: 3,
     frames: 12,
     fps: 30,
   },
+  elimination: {
+    sheet: require('../../assets/feedback/ee-50.sprite.webp'),
+    still: require('../../assets/feedback/ee-50.static.webp'),
+    columns: 5,
+    rows: 2,
+    frames: 10,
+    fps: 24,
+  },
   victory: {
-    sheet: require('../../assets/feedback/victory-corgi-jump.sprite.webp'),
-    still: require('../../assets/feedback/victory-corgi-jump.static.webp'),
+    sheet: require('../../assets/feedback/va-02.sprite.webp'),
+    still: require('../../assets/feedback/va-02.static.webp'),
     columns: 4,
     rows: 4,
     frames: 16,

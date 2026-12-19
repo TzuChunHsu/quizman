@@ -5,8 +5,10 @@
  * While flags.referrals is on, an optional 推薦邀請碼 field is shown (ADR 0033). Nothing is bound here: the code is kept
  * in memory and, after sign-in, the friend code screen asks the server who the inviter is and waits for a confirmation.
  */
+import { TrialEntry } from '../src/components/TrialEntry';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { SpeechBubble } from '../src/components/campus';
 import { Banner, Button, Screen } from '../src/components/ui';
@@ -19,7 +21,7 @@ import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
-const mascot = require('../assets/brand/mascot-256.png');
+const mascot = require('../assets/feedback/onboarding_corgi_buzzer.webp');
 
 function Lockup() {
   const styles = useStyles();
@@ -104,6 +106,7 @@ export default function Welcome() {
     return (
       <Screen edges={['top', 'bottom']}>
         <Lockup />
+        <TrialEntry />
         <View style={styles.devBox}>
           <Text style={styles.devLabel}>本機開發帳號</Text>
           {err && <Banner kind="error" text={err} />}
@@ -144,6 +147,7 @@ export default function Welcome() {
       footer={
         <>
           {err && <Banner kind="error" text={err} />}
+          <TrialEntry />
           {referrals ? <ReferralField /> : null}
           {buttons.guest && (
             <Button

@@ -2,7 +2,17 @@
   "cli": {
     "appVersionSource": "local"
   },
+  "submit": { "testflight": { "ios": { "ascAppId": "6848822624" } } },
   "build": {
+    "testflight": {
+      "extends": "production",
+      "env": {
+        "QUIZMAN_STORE_BUILD": "1",
+        "IOS_BUNDLE_ID": "org.codegi.quizman",
+        "EXPO_PUBLIC_QUIZMAN_TRIAL": "1",
+        "QUIZMAN_ADMOB_MODE": "off"
+      }
+    },
     "development": {
       "developmentClient": true,
       "distribution": "internal"

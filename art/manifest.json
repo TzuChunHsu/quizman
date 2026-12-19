@@ -1,5 +1,5 @@
 {
-  "manifest_version": "2026.12.12-1",
+  "manifest_version": "2026.12.18-1",
   "generator": "tools/art/build.py",
   "status": "draft art for Owner review; commercial settings (price, rarity, availability) are not set here",
   "cache": {
@@ -12,10 +12,10 @@
   },
   "totals": {
     "items": 196,
-    "files_bytes": 6697737,
-    "bundle_bytes": 1698835,
-    "cdn_bytes": 4702731,
-    "svg_master_bytes": 671215,
+    "files_bytes": 9478885,
+    "bundle_bytes": 2198713,
+    "cdn_bytes": 6984001,
+    "svg_master_bytes": 631500,
     "by_type": {
       "avatar": {
         "count": 18,
@@ -63,7 +63,7 @@
       },
       "topic_cover": {
         "count": 15,
-        "bytes": 332416
+        "bytes": 3113564
       },
       "survival_category_cover": {
         "count": 41,
@@ -4636,495 +4636,495 @@
       "type": "topic_cover",
       "name_zh": "生活常識",
       "name_en": "Everyday Knowledge",
-      "alt_en": "A kitchen shelf with a mug, clock, plant and bulb.",
+      "alt_en": "Everyday Knowledge topic illustration",
       "master": {
-        "path": "art/source/topic/topic-daily-life.svg",
-        "bytes": 1917,
-        "sha256": "cacf2103150b53b9d59146ce0c497f1948b010163cc3a59530634d2707ed7489"
+        "path": "art/output/topic/topic-daily-life.cover.webp",
+        "bytes": 136108,
+        "sha256": "0e2b23eb1d27e15552be8896eacc032315ce17978988d543adaf75b10775cf4c"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-daily-life.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 13740,
-          "sha256": "844ace76b09886100595455d656e53c66cb5c525e080e672063b71733c6966fa",
+          "bytes": 136108,
+          "sha256": "0e2b23eb1d27e15552be8896eacc032315ce17978988d543adaf75b10775cf4c",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-daily-life.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 5158,
-          "sha256": "d23910ef04662a11b914323c2c60933865675fbebb421f131430ab36fc3ee2e4",
+          "bytes": 35804,
+          "sha256": "bf93201b5bfd9bdf0b94af152f0f152b7b326f31bb933417d10697f3dfcaa3a0",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 18898
+      "total_bytes": 171912
     },
     {
       "id": "topic-taiwan-food",
       "type": "topic_cover",
       "name_zh": "台灣美食",
       "name_en": "Taiwanese Food",
-      "alt_en": "A bowl of beef noodles and a bubble tea.",
+      "alt_en": "Taiwanese Food topic illustration",
       "master": {
-        "path": "art/source/topic/topic-taiwan-food.svg",
-        "bytes": 2205,
-        "sha256": "5467f1c7a146d15499b35ab6d60d85b3073f377c170491fe3210423cff1181b2"
+        "path": "art/output/topic/topic-taiwan-food.cover.webp",
+        "bytes": 155338,
+        "sha256": "8b2b09f1d0a4df41f12e4e5627fe8cbc29fec3b4b2c9f4813bef41f0926a8aff"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-taiwan-food.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 21260,
-          "sha256": "d579f91b35c745a43975f662440f0e2c7cf93b3df4075270b1c62a6e947c4168",
+          "bytes": 155338,
+          "sha256": "8b2b09f1d0a4df41f12e4e5627fe8cbc29fec3b4b2c9f4813bef41f0926a8aff",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-taiwan-food.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6812,
-          "sha256": "0180ad3f802129470c64b6424bb57e861659833e8d487ca7da7ca889afc7932c",
+          "bytes": 44598,
+          "sha256": "f7293895435a6b01996e907d4129bd639a40b6659b3029dfc19b83cfbf310e73",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 28072
+      "total_bytes": 199936
     },
     {
       "id": "topic-taiwan-culture",
       "type": "topic_cover",
       "name_zh": "你有多懂台灣",
       "name_en": "How Well Do You Know Taiwan",
-      "alt_en": "A temple-style roof with red lanterns.",
+      "alt_en": "How Well Do You Know Taiwan topic illustration",
       "master": {
-        "path": "art/source/topic/topic-taiwan-culture.svg",
-        "bytes": 2668,
-        "sha256": "7c4df5273155d7f1839a40698bfb0a8665dc60f7a935e30ce93a39c20ed0218e"
+        "path": "art/output/topic/topic-taiwan-culture.cover.webp",
+        "bytes": 122588,
+        "sha256": "bd52f0dc4ee0c7cc670b2065b010ee4ae1fac81a5d9a0f8d11fe315a32fe2214"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-taiwan-culture.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 11508,
-          "sha256": "2c13453bd70afa25a3480328d0f219b78f660c9a3aaa96fe8c93cd75f9f3f62c",
+          "bytes": 122588,
+          "sha256": "bd52f0dc4ee0c7cc670b2065b010ee4ae1fac81a5d9a0f8d11fe315a32fe2214",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-taiwan-culture.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 4678,
-          "sha256": "0c35ec299919806bdcc1b4744e75d1ddcc69fd8b0ac7d1831b7e0a7e2711e71e",
+          "bytes": 32022,
+          "sha256": "e23c63a6d97ac8ae128f865422bed41b77e63c712b56379c46f71266059e6a29",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 16186
+      "total_bytes": 154610
     },
     {
       "id": "topic-geography",
       "type": "topic_cover",
       "name_zh": "地理",
       "name_en": "Geography",
-      "alt_en": "A globe, a compass rose and a dashed route.",
+      "alt_en": "Geography topic illustration",
       "master": {
-        "path": "art/source/topic/topic-geography.svg",
-        "bytes": 1269,
-        "sha256": "850f17b6fb483929e0c83c1a1b4194dbbe6b5d961e495f10263aa67321e7b86e"
+        "path": "art/output/topic/topic-geography.cover.webp",
+        "bytes": 164272,
+        "sha256": "c27d5ab3abd0863b096fa517931fd7c67cc8be84c701ca9a37511694a81d7c3a"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-geography.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 16806,
-          "sha256": "09b618c5c3ed0d8eac24deb531dff2a95b01cb7d698052e3398dc1a2f907af90",
+          "bytes": 164272,
+          "sha256": "c27d5ab3abd0863b096fa517931fd7c67cc8be84c701ca9a37511694a81d7c3a",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-geography.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 5470,
-          "sha256": "be42c17d5c823c3ea0b17b812fa2de0855dee32ee0b5e933ee303f3f74479ec6",
+          "bytes": 44268,
+          "sha256": "3b831be2f4e47cad19b1035d62b29f7665a6669323ed396f5f9106956038b352",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 22276
+      "total_bytes": 208540
     },
     {
       "id": "topic-science",
       "type": "topic_cover",
       "name_zh": "科學冷知識",
       "name_en": "Science Trivia",
-      "alt_en": "An atom, a flask and a ladder of base pairs.",
+      "alt_en": "Science Trivia topic illustration",
       "master": {
-        "path": "art/source/topic/topic-science.svg",
-        "bytes": 7676,
-        "sha256": "0c10bb4c713beb9aa0eb39363f626f7a1eb55517ef4b12973ffa3541754f65ac"
+        "path": "art/output/topic/topic-science.cover.webp",
+        "bytes": 299330,
+        "sha256": "e3ca08968ab8d437c0f5c8e13e36fe1d8c391b0fb8f0596e59878f64f4ebb5a9"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-science.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 24408,
-          "sha256": "2d6e9e92e032bf60056bb4af10fd18585b56b92d5a6fb206e1c861c5a11df166",
+          "bytes": 299330,
+          "sha256": "e3ca08968ab8d437c0f5c8e13e36fe1d8c391b0fb8f0596e59878f64f4ebb5a9",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-science.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 8218,
-          "sha256": "f8e64a136ccec10f0ed47e65f53afa70edb2d19b9e84f1d3871f436e530ee724",
+          "bytes": 51032,
+          "sha256": "ec10cb9dd700cf61e35222444921f03815d4ea009668dc106517943a148e57f0",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 32626
+      "total_bytes": 350362
     },
     {
       "id": "topic-history",
       "type": "topic_cover",
       "name_zh": "歷史",
       "name_en": "History",
-      "alt_en": "Columns, an old scroll and an hourglass.",
+      "alt_en": "History topic illustration",
       "master": {
-        "path": "art/source/topic/topic-history.svg",
-        "bytes": 1804,
-        "sha256": "851b4fb4a91f1de9ad1c0779e1f9918954db553830bf055f86d8594b09346dd7"
+        "path": "art/output/topic/topic-history.cover.webp",
+        "bytes": 150846,
+        "sha256": "45834700a8743ee00042256d775916e6d0c8e8a5854472b436a279214975a0c2"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-history.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 9134,
-          "sha256": "358baabf5b25cf0726d172e91d40e87be2dc09343a09e2a845da8ae61b07d2f6",
+          "bytes": 150846,
+          "sha256": "45834700a8743ee00042256d775916e6d0c8e8a5854472b436a279214975a0c2",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-history.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 3682,
-          "sha256": "98ab6c5e5659317be844dd86a2f21a46c39e22b1d802fde5635cb884e8224f71",
+          "bytes": 39774,
+          "sha256": "242f86652787ed4bd04c85bec0cae23f9ea0f8c1e40c20904b279a27ca615336",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 12816
+      "total_bytes": 190620
     },
     {
       "id": "topic-entertainment",
       "type": "topic_cover",
       "name_zh": "影視娛樂",
       "name_en": "Film and TV",
-      "alt_en": "A clapperboard, popcorn and a film strip under a spotlight.",
+      "alt_en": "Film and TV topic illustration",
       "master": {
-        "path": "art/source/topic/topic-entertainment.svg",
-        "bytes": 5675,
-        "sha256": "341d99aae736579a8f2c57e93907cd3b691571703be84b5b602ea0c0a98b0012"
+        "path": "art/output/topic/topic-entertainment.cover.webp",
+        "bytes": 103260,
+        "sha256": "32f7aec3bdab259f1bcfae6d73c50af990752e65e45ed481f45a494829cbc14a"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-entertainment.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 15476,
-          "sha256": "795f33866abbe638416338f246e12f2fd99a628136aa0c1e1645a881de32fa97",
+          "bytes": 103260,
+          "sha256": "32f7aec3bdab259f1bcfae6d73c50af990752e65e45ed481f45a494829cbc14a",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-entertainment.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6998,
-          "sha256": "c268a560122b968ab298e89e080adcc7936379c26194079ba67e8a2719ae05f3",
+          "bytes": 28730,
+          "sha256": "14018924afe5a86f1b21bff19f0b9f7e875648ac63f341f86b8b827a6db40c78",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 22474
+      "total_bytes": 131990
     },
     {
       "id": "topic-music",
       "type": "topic_cover",
       "name_zh": "音樂",
       "name_en": "Music",
-      "alt_en": "Notes on a staff, a vinyl record and an equalizer.",
+      "alt_en": "Music topic illustration",
       "master": {
-        "path": "art/source/topic/topic-music.svg",
-        "bytes": 3341,
-        "sha256": "9026bfd80df6c3646a8367380ab3183f33914739a299b039475756a457829ef5"
+        "path": "art/output/topic/topic-music.cover.webp",
+        "bytes": 150878,
+        "sha256": "9aea8558b036230d808f524a740b6aad7d35260e9163b7df2ab859fa6764e92d"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-music.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 22728,
-          "sha256": "da3ef7e683d45b5d325217d637ac22ed837a1b7caa87a4801ae553297bb865de",
+          "bytes": 150878,
+          "sha256": "9aea8558b036230d808f524a740b6aad7d35260e9163b7df2ab859fa6764e92d",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-music.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 8354,
-          "sha256": "304f0750c13c8dd83c3785ea28f0af1c321608ba51291f2b57d81a1d8ed530b1",
+          "bytes": 39210,
+          "sha256": "0451390328678b654998e9aa4876fd9e2cb630e8f4556817dd85b6d0da4ebcd7",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 31082
+      "total_bytes": 190088
     },
     {
       "id": "topic-sports",
       "type": "topic_cover",
       "name_zh": "運動",
       "name_en": "Sports",
-      "alt_en": "A basketball, baseball, shuttlecock and stopwatch on a court.",
+      "alt_en": "Sports topic illustration",
       "master": {
-        "path": "art/source/topic/topic-sports.svg",
-        "bytes": 1443,
-        "sha256": "cead736f267055e623fc7d3ee26ebee2440f94197d0f5c6cdc12f13757d94a0e"
+        "path": "art/output/topic/topic-sports.cover.webp",
+        "bytes": 106902,
+        "sha256": "63ae4b1414e10cfea574244a32cd00be295046b725001d0c933263dcc72da2a3"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-sports.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 19010,
-          "sha256": "61b3d237858ce362e3e9deeae87ba922fd597c832c175c59f05e15dddf124841",
+          "bytes": 106902,
+          "sha256": "63ae4b1414e10cfea574244a32cd00be295046b725001d0c933263dcc72da2a3",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-sports.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6764,
-          "sha256": "d1e93f2123a8bf5fe315e773fe8933f87ca8a628ab827075a3c1b1c584b89ff0",
+          "bytes": 27784,
+          "sha256": "09eabe97c48f2e06de3500434ca3a0dc14b8589c7fd773d4fead095dfe242d5c",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 25774
+      "total_bytes": 134686
     },
     {
       "id": "topic-technology",
       "type": "topic_cover",
       "name_zh": "科技",
       "name_en": "Technology",
-      "alt_en": "Circuit traces, a chip and a phone outline.",
+      "alt_en": "Technology topic illustration",
       "master": {
-        "path": "art/source/topic/topic-technology.svg",
-        "bytes": 4749,
-        "sha256": "cd7727d5ee3456023c18ffb1d3b379ccad8985576457fb41f7c4aacdde32dd52"
+        "path": "art/output/topic/topic-technology.cover.webp",
+        "bytes": 249760,
+        "sha256": "f46448018b753ce276166f9f1966e5ee803369caca1df11836f41400276987c4"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-technology.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 14458,
-          "sha256": "143f702b32526b350e2d6c0dfe396ac2afd6ac5754e1f1bc246c84b0c517eb0e",
+          "bytes": 249760,
+          "sha256": "f46448018b753ce276166f9f1966e5ee803369caca1df11836f41400276987c4",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-technology.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6334,
-          "sha256": "f9e5f4bb580d321fc5959ebe1331f4b148b2659da30be1fc915bf42c910fb86b",
+          "bytes": 42348,
+          "sha256": "d689a8ebc2f3173c3f04338528c3ff788acdc029fc30360e8931fff86e221b73",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 20792
+      "total_bytes": 292108
     },
     {
       "id": "topic-brands",
       "type": "topic_cover",
       "name_zh": "品牌",
       "name_en": "Brands",
-      "alt_en": "Abstract logo-like shapes and packaging, no real marks.",
+      "alt_en": "Brands topic illustration",
       "master": {
-        "path": "art/source/topic/topic-brands.svg",
-        "bytes": 1170,
-        "sha256": "c4a5e0e36f68630d051cdc12848dfc976d7fa91a98a74c3a82abfcb0bdf8ed39"
+        "path": "art/output/topic/topic-brands.cover.webp",
+        "bytes": 231062,
+        "sha256": "2ae4f9ecb5b591bfa9d26f689f6c59150833f1f195b0578f371367e21926f52d"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-brands.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 16492,
-          "sha256": "955dcae31991650294b6cb12a1ef25bef657e496b2ea0bae192f0b83e6d4ddbf",
+          "bytes": 231062,
+          "sha256": "2ae4f9ecb5b591bfa9d26f689f6c59150833f1f195b0578f371367e21926f52d",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-brands.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6280,
-          "sha256": "87c348ad792770c124f47c401929b76be81e027642e3aaa1774afa1048f3aa2a",
+          "bytes": 41464,
+          "sha256": "46c141b84f09ee1220832c70c6ffa3745c5260988bd8c28722cc0c4de886ad41",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 22772
+      "total_bytes": 272526
     },
     {
       "id": "topic-trivia",
       "type": "topic_cover",
       "name_zh": "冷知識",
       "name_en": "Trivia",
-      "alt_en": "A big question mark, a magnifier and sparks.",
+      "alt_en": "Trivia topic illustration",
       "master": {
-        "path": "art/source/topic/topic-trivia.svg",
-        "bytes": 1128,
-        "sha256": "b774fb1186e7ee3e3655b37b96d771aab85263234767ef4afbf9b5cf686f4ce2"
+        "path": "art/output/topic/topic-trivia.cover.webp",
+        "bytes": 170266,
+        "sha256": "37292e901245f2a482d142ae7ff932f0d80fbf9300cdeec431f4c07442d74ce4"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-trivia.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 17226,
-          "sha256": "932e650078c6168205965009fa61387048b3f9c5ffcb40cba4b0e8e4fad55801",
+          "bytes": 170266,
+          "sha256": "37292e901245f2a482d142ae7ff932f0d80fbf9300cdeec431f4c07442d74ce4",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-trivia.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 6032,
-          "sha256": "0e6d6a2f5f73108d8500a3d5ffb7f3b412f3c01b34485c55a467e5a9fd84f957",
+          "bytes": 40694,
+          "sha256": "87f7046d636305d67991467a476b811427705733562950b4b1934c0df8d01ad9",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 23258
+      "total_bytes": 210960
     },
     {
       "id": "topic-language",
       "type": "topic_cover",
       "name_zh": "語言文字",
       "name_en": "Language",
-      "alt_en": "A writing grid, a brush and speech bubbles.",
+      "alt_en": "Language topic illustration",
       "master": {
-        "path": "art/source/topic/topic-language.svg",
-        "bytes": 1639,
-        "sha256": "291788f794b97e7aba351aaddfa99d28118eaf9b052dbf14d2e1e20a0e5e9ff5"
+        "path": "art/output/topic/topic-language.cover.webp",
+        "bytes": 121322,
+        "sha256": "ab7123989618d87db87e5f39022c6e9bffee8657a43b86dd6ec526e763ca1d05"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-language.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 13442,
-          "sha256": "55215468b2b4fb7961a7cf23f3402e54d72125ad668de8aaa08e0d84f6074f89",
+          "bytes": 121322,
+          "sha256": "ab7123989618d87db87e5f39022c6e9bffee8657a43b86dd6ec526e763ca1d05",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-language.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 5764,
-          "sha256": "5678c101cc22fe522c78ab12de4abee690eefcab9f0cc779aedbeba67cc27946",
+          "bytes": 31296,
+          "sha256": "3a4377ae46b97e624bd5d904a3bb5955cfff74f9957088fd29c4962778907277",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 19206
+      "total_bytes": 152618
     },
     {
       "id": "topic-arts",
       "type": "topic_cover",
       "name_zh": "藝術",
       "name_en": "Arts",
-      "alt_en": "An easel with an abstract painting and a palette.",
+      "alt_en": "Arts topic illustration",
       "master": {
-        "path": "art/source/topic/topic-arts.svg",
-        "bytes": 1128,
-        "sha256": "aca01be086ba262c87a60414c975e6b754b0a7e7ce0bd09d4541f92e8fcf7021"
+        "path": "art/output/topic/topic-arts.cover.webp",
+        "bytes": 170524,
+        "sha256": "c4f6c351a4d9effee91b9e5beb5a0902369e6613046fc449813510a899c947d9"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-arts.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 11118,
-          "sha256": "4704b84539fb352447f399aa5f276408bb90b93d4f4d76d68964a1cfa02a08e2",
+          "bytes": 170524,
+          "sha256": "c4f6c351a4d9effee91b9e5beb5a0902369e6613046fc449813510a899c947d9",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-arts.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 4094,
-          "sha256": "84f502e42586436341d7afd67122c0e8f4e64c69ffc59ed980e60f5c66314113",
+          "bytes": 40604,
+          "sha256": "6930ea0059f489bf7bc1842a361d990a92b973a465865293cd0b826116b52863",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 15212
+      "total_bytes": 211128
     },
     {
       "id": "topic-animals",
       "type": "topic_cover",
       "name_zh": "動物辨識",
       "name_en": "Animals",
-      "alt_en": "Paw prints, a leaf, a cat face and birds.",
+      "alt_en": "Animals topic illustration",
       "master": {
-        "path": "art/source/topic/topic-animals.svg",
-        "bytes": 1903,
-        "sha256": "e81d9cd43e9c7c9afb5acfb4d80449dc0d9576e16baad2fca21e6d73f7bc5758"
+        "path": "art/output/topic/topic-animals.cover.webp",
+        "bytes": 191240,
+        "sha256": "bb0a4e06e38037b9b80b4be09c04f731e7880ec79fccba3ed97504c453d55b47"
       },
       "files": {
         "cover": {
           "path": "art/output/topic/topic-animals.cover.webp",
           "width": 1280,
           "height": 720,
-          "bytes": 15620,
-          "sha256": "85b840619759836e94469a13cbab1524a56e652b8b1e3fe2f8a53d377dd936b2",
+          "bytes": 191240,
+          "sha256": "bb0a4e06e38037b9b80b4be09c04f731e7880ec79fccba3ed97504c453d55b47",
           "delivery": "cdn"
         },
         "thumb": {
           "path": "art/output/topic/topic-animals.thumb.webp",
           "width": 480,
           "height": 270,
-          "bytes": 5352,
-          "sha256": "b32981e6cf94294fc7c6e209e4170a204b5dbd5a9824de779c0f6fb26321696f",
+          "bytes": 50240,
+          "sha256": "3e48f16356b2b1e09ee27e9e1ecfe8a056adbb073cd95ee26873356a3948685a",
           "delivery": "bundle"
         }
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "fallback": "existing app fallback cover",
-      "total_bytes": 20972
+      "total_bytes": 241480
     },
     {
       "id": "cs-cover-animals",
@@ -8342,5 +8342,6 @@
       "fallback": null,
       "total_bytes": 25440
     }
-  ]
+  ],
+  "build_protected": true
 }

@@ -23,6 +23,7 @@ import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, s
 import { Icon } from './icons';
 
 const localCovers = new Map<string, number>([
+  ['生活英語', require('../../assets/topics/topic-language.thumb.webp')],
   ['生活常識', require('../../assets/topics/topic-daily-life.thumb.webp')],
   ['台灣美食', require('../../assets/topics/topic-taiwan-food.thumb.webp')],
   ['你有多懂台灣', require('../../assets/topics/topic-taiwan-culture.thumb.webp')],
