@@ -242,6 +242,8 @@ export class ContainerStarter {
       if (now && saved?.startedWith !== now && this.generation === 0 && c.running) {
         // started by an earlier deploy (or by one that did not record it): stop it, and the next request starts this one
         this.d.log({ event: 'cms_container_outdated', startedWith: saved?.startedWith ? 'another deploy' : 'unknown' });
+        // the stop that destroy() causes settles monitor() with an error; nothing else watches this container yet
+        c.monitor().catch(() => undefined);
         try {
           await c.destroy();
         } catch (e) {

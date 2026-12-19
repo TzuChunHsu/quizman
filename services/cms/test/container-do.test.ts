@@ -162,7 +162,8 @@ describe('CMS Durable Object', () => {
       startedWith: await deployFingerprint(env()),
     });
     durableObject(container, env(), storage);
-    await new Promise((r) => setTimeout(r, 10));
+    // adopt() reads the deploy fingerprint (a digest) first
+    for (let i = 0; i < 100 && !container.timeouts.length; i++) await new Promise((r) => setTimeout(r, 10));
     expect(container.timeouts).toEqual([300_000]);
     expect(container.startCalls).toBe(0);
     expect(container.destroyCalls).toBe(0);
@@ -182,7 +183,7 @@ describe('CMS Durable Object', () => {
       startedWith: 'an-older-deploy',
     });
     const d = durableObject(container, env(), storage);
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 100 && !container.destroyCalls; i++) await new Promise((r) => setTimeout(r, 10));
     expect(container.destroyCalls).toBe(1);
     expect((await d.fetch(page())).status).toBe(200);
     expect(container.startCalls).toBe(1);
