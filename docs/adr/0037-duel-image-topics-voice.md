@@ -29,8 +29,11 @@ and the duplicate check compared stems only, so the second 「這是什麼？」
    iOS, the device's speech service on Android, `zh-TW`) into the answer box. The player still presses 送出, so a
    misheard word never costs a wrong-answer penalty by itself. QuizMan never records, stores or uploads audio. A build
    without the native module (Expo Go, web) shows no button. Needs a new app build.
-5. **Duplicates and bulk import of image questions.** An image question is a duplicate only when the same picture
-   (sha256 of its bytes), the same answer and the same topics match, so stems may repeat. The CMS import takes a CSV
+5. **Duplicates and bulk import of image questions.** Stems may repeat. Within a topic an image question is refused
+   when the same picture (sha256 of its bytes) and answer are already there, when its answer is already pictured
+   under another fact family (a second photo of an answer joins that answer's family, so two authors cannot add the
+   same fact twice), or when its picture already stands for another answer. The authoring validator applies the same
+   rules within one sheet; the CMS import applies them against the CMS. The CMS import takes a CSV
    plus a folder of pictures (`ka_question_imports.image_folder`, access 0020): it hashes each picture, refuses a
    picture missing from the folder, a duplicate in the sheet or one already in the CMS, and creates pending
    `ka_media` rows that the normal media pipeline processes after the commit. Pictures must be public domain,
@@ -39,8 +42,10 @@ and the duplicate check compared stems only, so the second 「這是什麼？」
 
 ## Consequences
 
-- The Owner tags about 20 topics `duel` in the CMS and imports image questions for them before ranked typing works;
-  until then a ranked typed match ends as no contest.
+- The Owner tags about 20 topics `duel` in the CMS and imports image questions for them before ranked typing works.
+  A topic is offered on the picker only once it has `min(20, topicLegQuestions)` servable ranked image fact families;
+  a leg whose topic still cannot fill moves to another ready topic. With no ready topic ranked typing is not live and
+  a ranked typed match ends as no contest.
 - The pick, the image layout and voice input need a new app build. Older builds still play: the server draws a
   topic for a player who does not pick.
 - Nothing here is an economy or reward change; every number is in `config.quizDuel` and validated by the API.
