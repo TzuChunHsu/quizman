@@ -160,6 +160,7 @@ test('the hook runner calls Directus services and creates panels on the new dash
   assert.deepEqual(await applySetup(ops, serviceRunner(services, getSchema), (l) => lines.push(l)), {
     applied: 6,
     skipped: [],
+    failed: [],
   });
   assert.deepEqual(calls, [
     ['collection', 'a'],
@@ -399,16 +400,21 @@ test('a collection over the licence limit is skipped with everything that needs 
     { op: 'createField', collection: 'directus_users', body: STAFF_FIELD },
   ];
   const lines = [];
-  assert.deepEqual(await applySetup(ops, run, (l) => lines.push(l)), { applied: 2, skipped: ['ka_full'] });
+  assert.deepEqual(await applySetup(ops, run, (l) => lines.push(l)), { applied: 2, skipped: ['ka_full'], failed: [] });
   assert.deepEqual(ran, ['patchFieldMeta:ka_topics:name', 'createField:directus_users:ka_staff_id']);
   assert.match(lines[0], /skipped collection ka_full/);
-  // any other failure still stops the run
-  await assert.rejects(
-    applySetup([{ op: 'createField', collection: 'a', body: { field: 'f' } }], async () => {
-      throw new Error('boom');
-    }),
-    /boom/,
+  // any other failure is reported and the rest still runs
+  const other = await applySetup(
+    [
+      { op: 'createCollection', collection: 'ka_bad', body: { collection: 'ka_bad', fields: [] } },
+      { op: 'createField', collection: 'ka_bad', body: { field: 'f' } },
+      { op: 'patchFieldMeta', collection: 'ka_topics', field: 'name', meta: { note: 'n' } },
+    ],
+    async (o) => {
+      if (o.op === 'createCollection') throw Object.assign(new Error('boom'), { extensions: { reason: 'bad field' } });
+    },
   );
+  assert.deepEqual(other, { applied: 1, skipped: [], failed: [{ step: '+ ka_bad', message: 'bad field' }] });
   assert.equal(isLimitExceeded({ extensions: { code: 'LIMIT_EXCEEDED' } }), true);
   assert.equal(isLimitExceeded(new Error('other')), false);
 });

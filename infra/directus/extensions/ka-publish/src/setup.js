@@ -220,29 +220,36 @@ export const isLimitExceeded = (e) =>
   /limit exceeded/i.test(String(e?.message));
 
 /**
- * Run the plan in order. A collection the licence has no room for is skipped together with every later op on it
- * (its fields, the relations to it, its seed rows) and the rest of the plan still runs, so one new table never stops
- * the fields, relations and permissions of the tables that exist (2026-12-19: ka_referral_campaigns and
- * ka_survival_drafts were refused live and every later step, access versions 0014–0020 included, never ran).
- * Any other error stops the run as before. Returns { applied, skipped: [collection names] }.
+ * Run the plan in order. One failing step never stops the rest (2026-12-19: one refused table stopped every later
+ * step on the live CMS from 2026-12-18, access versions 0014–0020 included). A collection that could not be created
+ * is skipped together with every later op on it (its fields, the relations to it, its seed rows). Returns
+ * { applied, skipped: [collections the licence refused], failed: [{ step, message }] } for the caller to report.
  */
 export async function applySetup(ops, run, log = () => {}) {
-  const skipped = new Set();
+  const missing = new Set();
+  const skipped = [];
+  const failed = [];
   let applied = 0;
   for (const o of ops) {
-    if (opCollections(o).some((c) => skipped.has(c))) continue;
+    if (opCollections(o).some((c) => missing.has(c))) continue;
     try {
       await run(o);
     } catch (e) {
-      if (o.op !== 'createCollection' || !isLimitExceeded(e)) throw e;
-      skipped.add(o.collection);
-      log(`skipped collection ${o.collection}: the Directus licence's collections limit is reached`);
+      const message = String(e?.extensions?.reason ?? e?.message ?? e).slice(0, 300);
+      if (o.op === 'createCollection') missing.add(o.collection);
+      if (o.op === 'createCollection' && isLimitExceeded(e)) {
+        skipped.push(o.collection);
+        log(`skipped collection ${o.collection}: the Directus licence's collections limit is reached`);
+      } else {
+        failed.push({ step: describeOp(o), message });
+        log(`failed ${describeOp(o)}: ${message}`);
+      }
       continue;
     }
     applied++;
     log(describeOp(o));
   }
-  return { applied, skipped: [...skipped] };
+  return { applied, skipped, failed };
 }
 
 /** Read what Directus has now through its services (inside the hook). */

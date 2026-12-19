@@ -200,7 +200,12 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
         .then(() => syncConfigFields())
-        .catch((e) => logger.error(`ka-publish setup failed: ${e?.message ?? e}`))
+        .catch((e) => {
+          logger.error(`ka-publish setup failed: ${e?.message ?? e}`);
+          return recordSetupProblems([
+            `後台設定中斷：${String(e?.extensions?.reason ?? e?.message ?? e).slice(0, 300)}`,
+          ]);
+        })
         // menu folders and zh-TW names last, on their own: a failure here never blocks tables or access
         .then(() => setupNavigation())
         .catch((e) => logger.error(`ka-publish navigation setup failed: ${e?.message ?? e}`));
@@ -610,6 +615,24 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       );
   }
 
+  // Setup problems also go to 權限檢查報告 (ka_cms_access_reports), so they can be read in the CMS and from the CMS
+  // database without the container logs. Best effort: a report that cannot be written is only logged.
+  async function recordSetupProblems(lines) {
+    try {
+      await (
+        await svc('ka_cms_access_reports')
+      ).createOne({
+        versions: 'setup',
+        critical: lines.length,
+        warnings: 0,
+        changes: 0,
+        summary: ['後台表格設定的問題（其餘步驟照常完成）：', ...lines].join('\n').slice(0, 8000),
+      });
+    } catch (e) {
+      logger.warn(`ka-publish setup report not written: ${e?.message ?? e}`);
+    }
+  }
+
   async function setupTables() {
     const load = async (name) => {
       try {
@@ -642,14 +665,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const ops = planSetup({ collections, dashboards, seeds }, current);
     if (!ops.length) logger.info('ka-publish table setup: nothing to add');
     else {
-      const { applied, skipped } = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
+      const { applied, skipped, failed } = await applySetup(ops, serviceRunner(services, getSchema), (line) =>
         logger.info(`ka-publish setup ${line}`),
       );
       logger.info(`ka-publish table setup: ${applied} changes applied`);
-      if (skipped.length)
-        logger.error(
-          `ka-publish setup: the Directus licence's collections limit is reached, so these tables were not created and their CMS pages do not exist yet: ${skipped.join(', ')}. Everything else was set up. Check Settings → License (plan and collections limit).`,
-        );
+      const problems = [
+        ...(skipped.length
+          ? [
+              `資料表沒有建立（Directus 授權的資料表數量已滿）：${skipped.join(', ')}。請到 Settings → License 看方案與上限。`,
+            ]
+          : []),
+        ...failed.map((f) => `表格設定步驟失敗：${f.step}｜${f.message}`),
+      ];
+      if (problems.length) {
+        logger.error(`ka-publish setup problems: ${problems.join(' / ')}`);
+        await recordSetupProblems(problems);
+      }
     }
     // previews for questions made before prompt_preview / answer_preview existed (own failure, never blocks setup)
     await questionEditor
