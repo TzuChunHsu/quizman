@@ -209,6 +209,29 @@ export function describeOp(o) {
 }
 
 /** Run the plan in order. `run` maps an operation to the Directus call (services or REST). */
+// Directus lists an alias field only when its `special` names an alias type; a presentation-only field saved with
+// `special: no-data` alone exists in directus_fields but is never read back, so setup tried to create it on every
+// start and failed ("already exists"; ka_redeem_campaigns.public_code, 2026-12-17 to 2026-12-19), and the CMS form
+// never showed it. Same list as Directus 12.7 (constants ALIAS_TYPES).
+const DIRECTUS_ALIAS_TYPES = ['alias', 'o2m', 'm2m', 'm2a', 'o2a', 'files', 'translations'];
+
+/**
+ * Alias fields of the schema files whose stored `special` (as Directus keeps it, comma-separated) may still lack
+ * an alias type: { collection, field, stored, wanted }. The caller turns `stored` into `wanted` where it finds it.
+ */
+export function aliasRepairs(collections) {
+  const out = [];
+  for (const c of collections)
+    for (const f of c.fields ?? []) {
+      const special = f.meta?.special ?? [];
+      if (f.type !== 'alias' || !special.includes('alias')) continue;
+      const stored = special.filter((s) => s !== 'alias');
+      if (!stored.length || stored.some((s) => DIRECTUS_ALIAS_TYPES.includes(s))) continue;
+      out.push({ collection: c.collection, field: f.field, stored: stored.join(','), wanted: special.join(',') });
+    }
+  return out;
+}
+
 /** Collections an op needs: its own, and the collection a relation points at. */
 export const opCollections = (o) =>
   [o.collection, o.body?.collection, o.body?.related_collection, o.body?.schema?.foreign_key_table].filter(Boolean);

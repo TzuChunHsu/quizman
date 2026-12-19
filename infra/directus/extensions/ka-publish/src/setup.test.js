@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  aliasRepairs,
   isLimitExceeded,
   applySetup,
   fieldBody,
@@ -431,4 +432,19 @@ test('an editor field moves from a raw JSON box to tags with presets (ka_topics.
   assert.equal(ops[0].meta.interface, 'tags');
   assert.deepEqual(ops[0].meta.options, tags.meta.options);
   assert.ok(ops[0].meta.options.presets.includes('duel'));
+});
+
+test('a presentation field saved as special no-data alone is found for repair (Directus never reads it back)', () => {
+  const repairs = aliasRepairs(collections);
+  assert.deepEqual(repairs, [
+    { collection: 'ka_redeem_campaigns', field: 'public_code', stored: 'no-data', wanted: 'alias,no-data' },
+  ]);
+  // every alias field of the files names an alias type, so Directus lists it
+  for (const c of collections)
+    for (const f of c.fields ?? [])
+      if (f.type === 'alias')
+        assert.ok(
+          f.meta.special.some((s) => ['alias', 'o2m', 'm2m', 'm2a', 'o2a', 'files', 'translations'].includes(s)),
+          `${c.collection}.${f.field}`,
+        );
 });

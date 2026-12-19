@@ -91,7 +91,14 @@ import {
 } from './cosmetic-assets.js';
 import { Readable } from 'node:stream';
 import { readdir, readFile } from 'node:fs/promises';
-import { applySetup, inactiveCollections, planSetup, readCurrentWithServices, serviceRunner } from './setup.js';
+import {
+  aliasRepairs,
+  applySetup,
+  inactiveCollections,
+  planSetup,
+  readCurrentWithServices,
+  serviceRunner,
+} from './setup.js';
 import { describeNavigationOp, navigationRunner, planNavigation, readNavigationWithServices } from './navigation.js';
 import { mountGuard } from './guard.js';
 import { mountQuestionEditor } from './question-editor-hook.js';
@@ -633,6 +640,23 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
   }
 
+  // A presentation field saved without the `alias` special is invisible to Directus (src/setup.js aliasRepairs):
+  // add it in place, then save the field once through the service so the CMS drops its cached schema.
+  async function repairAliasFields(collections) {
+    for (const r of aliasRepairs(collections)) {
+      const n = await database('directus_fields')
+        .where({ collection: r.collection, field: r.field, special: r.stored })
+        .update({ special: r.wanted });
+      if (!n) continue;
+      logger.warn(`ka-publish setup: ${r.collection}.${r.field} special ${r.stored} → ${r.wanted}`);
+      await new services.FieldsService({ schema: await getSchema({ bypassCache: true }) })
+        .updateField(r.collection, { field: r.field, meta: { special: r.wanted.split(',') } })
+        .catch((e) =>
+          logger.warn(`ka-publish setup: ${r.collection}.${r.field} cache refresh failed: ${e?.message ?? e}`),
+        );
+    }
+  }
+
   async function setupTables() {
     const load = async (name) => {
       try {
@@ -658,6 +682,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       ]),
     );
     await reactivateCollections(inactiveCollections(collections, metaNow));
+    await repairAliasFields(collections);
     let current = await readCurrentWithServices(services, getSchema, collections, seeds);
     // the question foreign keys cannot be added while rows point at a question, prompt or variant that is gone
     if (await questionEditor.cleanOrphans(current.relations))

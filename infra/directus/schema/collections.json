@@ -3678,7 +3678,7 @@
         "type": "alias",
         "meta": {
           "required": false,
-          "special": ["no-data"],
+          "special": ["alias", "no-data"],
           "interface": "input",
           "options": {
             "masked": true
