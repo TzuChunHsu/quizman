@@ -119,6 +119,18 @@ export function directusEnv(env: CmsEnv): Record<string, string> {
     // DBL-08 (docs/DATA_RETENTION_POLICY.md): Directus's own log retention, off by default. Official Configuration ›
     // Logging › Log Retention (read 2026-12-12): activity 90 d, revisions 30 d, flow logs 30 d, daily at midnight in
     // batches of 500. Only Directus system logs; no QuizMan content or game data is touched.
+    // 1/4 vCPU (instance_type basic). Opening the file library makes a thumbnail per picture (sharp/libvips), and
+    // Directus's defaults allow 25 at once with libvips using every core the host reports: the event loop stalled and
+    // Directus's pressure limiter refused every request with 503 "Service api is unavailable. Under pressure"
+    // (2026-12-19, 30 new pictures). Thumbnails now queue a few at a time on one libvips thread (a thumbnail past the
+    // limit fails alone with "Server too busy" and loads on the next view; made thumbnails are kept in R2 for 30 days),
+    // and the limiter only steps in when the event loop is stalled for 3 s, not at the 0.99 busy mark a quarter
+    // CPU reaches during any real work.
+    ASSETS_TRANSFORM_MAX_CONCURRENT: '4',
+    VIPS_CONCURRENCY: '1',
+    PRESSURE_LIMITER_MAX_EVENT_LOOP_UTILIZATION: '1',
+    PRESSURE_LIMITER_MAX_EVENT_LOOP_DELAY: '3000',
+    PRESSURE_LIMITER_RETRY_AFTER: '3',
     RETENTION_ENABLED: 'true',
     ACTIVITY_RETENTION: '90d',
     REVISIONS_RETENTION: '30d',

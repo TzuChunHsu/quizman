@@ -117,6 +117,15 @@ describe('R2 timeouts for the extension read before Directus listens', () => {
     expect(e.STORAGE_R2_CONNECTION_TIMEOUT).toBe('5000');
   });
 
+  it('keeps a quarter CPU answering while thumbnails are made (no "Under pressure" 503 on the file library)', () => {
+    expect(directusEnv(base)).toMatchObject({
+      ASSETS_TRANSFORM_MAX_CONCURRENT: '4',
+      VIPS_CONCURRENCY: '1',
+      PRESSURE_LIMITER_MAX_EVENT_LOOP_UTILIZATION: '1',
+      PRESSURE_LIMITER_MAX_EVENT_LOOP_DELAY: '3000',
+    });
+  });
+
   it('turns on Directus log retention: activity 90 days, revisions and flow logs 30 days (DBL-08)', () => {
     const e = directusEnv(base);
     expect(e).toMatchObject({
