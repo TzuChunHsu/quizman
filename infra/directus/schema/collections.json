@@ -1566,7 +1566,7 @@
           "readonly": true,
           "interface": "input",
           "width": "full",
-          "note": "答案預覽（系統自動產生）：選擇題顯示正解，填空題顯示標準答案",
+          "note": "答案預覽（系統自動產生）：選擇題列出 A–D 四個選項並標出正解，填空題顯示標準答案。",
           "translations": [
             {
               "language": "zh-TW",
@@ -1737,9 +1737,9 @@
         "meta": {
           "special": ["o2m"],
           "interface": "list-o2m",
-          "note": "選擇題選項：剛好 4 個（代號 a、b、c、d），剛好 1 個勾選「正確」；填空題不用選項",
+          "note": "選擇題選項：剛好 4 個（A、B、C、D），剛好 1 個勾選「正確答案」。",
           "options": {
-            "template": "{{option_key}}. {{text}}｜正確：{{correct}}"
+            "template": "{{option_key}}. {{text}} {{correct}}"
           },
           "translations": [
             {
@@ -1843,7 +1843,51 @@
           ],
           "sort": 1,
           "width": "half",
-          "group": null
+          "group": null,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "A",
+                "value": "a"
+              },
+              {
+                "text": "B",
+                "value": "b"
+              },
+              {
+                "text": "C",
+                "value": "c"
+              },
+              {
+                "text": "D",
+                "value": "d"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "A",
+                "value": "a"
+              },
+              {
+                "text": "B",
+                "value": "b"
+              },
+              {
+                "text": "C",
+                "value": "c"
+              },
+              {
+                "text": "D",
+                "value": "d"
+              }
+            ],
+            "showAsDot": false
+          },
+          "note": "選項代號 A–D，每個代號只能用一次"
         },
         "schema": {}
       },
@@ -1878,7 +1922,16 @@
           ],
           "sort": 2,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "boolean",
+          "display_options": {
+            "labelOn": "正解",
+            "labelOff": " ",
+            "iconOn": "check",
+            "iconOff": "close",
+            "colorOn": "#2ECDA7",
+            "colorOff": "#A2B5CD"
+          }
         },
         "schema": {
           "default_value": false

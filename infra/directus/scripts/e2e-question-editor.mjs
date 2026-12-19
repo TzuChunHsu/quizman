@@ -328,7 +328,7 @@ try {
   const q = await ok('GET', `/items/ka_questions/${Q}?fields=prompt_preview,prompts.text,variants.answer_preview`);
   assert.equal(q.prompt_preview, '台灣最高峰？');
   assert.deepEqual(q.prompts, [{ text: '台灣最高峰？' }]);
-  assert.deepEqual(q.variants, [{ answer_preview: '選擇題｜正解 a. 玉山' }]);
+  assert.deepEqual(q.variants, [{ answer_preview: '選擇題｜A. 玉山（正解）　B. 雪山　C. 合歡山　D. 阿里山' }]);
   const listed = await ok('GET', `/items/ka_questions?search=${encodeURIComponent('最高峰')}&fields=id`);
   assert.deepEqual(
     listed.map((r) => r.id),
@@ -378,7 +378,7 @@ try {
   await settle();
   const edited = await ok('GET', `/items/ka_questions/${Q}?fields=prompt_preview,variants.answer_preview`);
   assert.equal(edited.prompt_preview, '台灣第二高峰？');
-  assert.deepEqual(edited.variants, [{ answer_preview: '選擇題｜正解 b. 雪山' }]);
+  assert.deepEqual(edited.variants, [{ answer_preview: '選擇題｜A. 玉山　B. 雪山（正解）　C. 合歡山　D. 阿里山' }]);
 
   // a variant without a prompt is attached to the question's prompt; a text answer shows in its preview
   const tv = await ok('POST', '/items/ka_variants', {

@@ -115,7 +115,7 @@ test('previews: first prompt text (clipped), a picture marker, and the answer of
   const long = promptPreview([{ id: 'p', text: `  ${'長'.repeat(200)}\n` }]);
   assert.equal(long.length, 80);
   assert.ok(long.endsWith('…'));
-  assert.equal(answerPreview(good.variant, good.options), '選擇題｜正解 a. 玉山');
+  assert.equal(answerPreview(good.variant, good.options), '選擇題｜A. 玉山（正解）　B. 雪山　C. 合歡山　D. 阿里山');
   assert.equal(answerPreview(good.variant, []), '（還沒有選項）');
   assert.equal(
     answerPreview(

@@ -341,7 +341,7 @@ test('a list template in options follows the file; choices stay additive; setup-
       op: 'patchFieldMeta',
       collection: 'ka_variants',
       field: 'options',
-      meta: { options: { template: '{{option_key}}. {{text}}｜正確：{{correct}}', extra: 1 } },
+      meta: { options: { template: '{{option_key}}. {{text}} {{correct}}', extra: 1 } },
     },
   ]);
   const fresh = planSetup({ collections, dashboards }, { ...fullyApplied(), collections: [] });

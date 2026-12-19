@@ -265,6 +265,8 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
       filter: {
         _or: [
           { answer_preview: { _null: true } },
+          // multiple choice showed only the correct option before it listed all four
+          { answer_preview: { _starts_with: '選擇題｜正解 ' } },
           {
             _and: [
               { answer_preview: { _nstarts_with: '選擇題｜' } },

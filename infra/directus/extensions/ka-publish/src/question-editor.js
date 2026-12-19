@@ -124,6 +124,9 @@ export function promptPreview(prompts = []) {
 }
 
 const clip = (s) => (s.length > PREVIEW_MAX ? `${s.slice(0, PREVIEW_MAX - 1)}…` : s);
+// four options need more room than a prompt preview (ka_variants.answer_preview holds 255)
+export const ANSWER_PREVIEW_MAX = 200;
+const clipAnswer = (s) => (s.length > ANSWER_PREVIEW_MAX ? `${s.slice(0, ANSWER_PREVIEW_MAX - 1)}…` : s);
 
 /** The answer shown for one variant in the question page: the correct option, or the text answer. */
 export function answerPreview(variant, options = []) {
@@ -132,7 +135,15 @@ export function answerPreview(variant, options = []) {
     const correct = mine.filter((o) => o.correct === true);
     if (!mine.length) return '（還沒有選項）';
     if (correct.length !== 1) return correct.length ? '（正解不只一個）' : '（還沒有勾選正解）';
-    return clip(`選擇題｜正解 ${correct[0].option_key}. ${String(correct[0].text ?? '').trim()}`);
+    // every option, keys shown upper-case (stored a–d), the correct one marked (Owner, 2026-12-19)
+    const all = [...mine]
+      .sort((a, b) => String(a.option_key).localeCompare(String(b.option_key)))
+      .map(
+        (o) =>
+          `${String(o.option_key).toUpperCase()}. ${String(o.text ?? '').trim()}${o.correct === true ? '（正解）' : ''}`,
+      )
+      .join('　');
+    return clipAnswer(`選擇題｜${all}`);
   }
   if (variant.answer_mode === 'TEXT_ENTRY') {
     if (blank(variant.canonical)) return '（還沒有標準答案）';
