@@ -76,7 +76,7 @@ import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
-import { SceneBackdrop, VsBannerArt } from '../../src/components/cosmetic-scenes';
+import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
@@ -161,7 +161,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const outfit = useCosmeticEquipment();
   const palette = usePalette();
   const battleBg = sceneUri('battle_background', outfit.data?.battle_background, outfit.data?.cdn);
-  const vsBanner = sceneUri('vs_banner', outfit.data?.vs_banner, outfit.data?.cdn);
+
   const ticket = useMatchTicket((s) => s.t);
   const setTicket = useMatchTicket((s) => s.set);
   const me = useSession((s) => s.me);
@@ -1052,7 +1052,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房' }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
-      <VsBannerArt uri={vsBanner} />
+
       {entry && (
         <View accessibilityLiveRegion="polite">
           <SectionTitle>本局闖關券</SectionTitle>

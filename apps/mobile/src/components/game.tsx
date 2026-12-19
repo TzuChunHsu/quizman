@@ -3,6 +3,7 @@
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
 import { useEffect, useState, type ReactNode } from 'react';
+import { Image } from 'expo-image';
 import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
@@ -615,14 +616,20 @@ export function VsBanner({ left, right, caption }: { left: ReactNode; right: Rea
   const styles = useStyles();
   return (
     <View style={styles.vs}>
-      <View style={[styles.vsSide, { backgroundColor: palette.teamRed }]}>{left}</View>
+      <Image
+        source={require('../../assets/feedback/vs_banner_flagship.webp')}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        accessible={false}
+      />
+      <View style={[styles.vsSide, { backgroundColor: 'rgba(58,12,9,0.50)' }]}>{left}</View>
       <View style={styles.vsMid}>
         <Display size={font.display} color={palette.navy}>
           VS
         </Display>
         {caption ? <Text style={styles.vsCaption}>{caption}</Text> : null}
       </View>
-      <View style={[styles.vsSide, { backgroundColor: palette.teamWhite }]}>{right}</View>
+      <View style={[styles.vsSide, { backgroundColor: 'rgba(8,25,60,0.50)' }]}>{right}</View>
     </View>
   );
 }
@@ -940,7 +947,13 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       gap: space.xs,
     },
-    vsMid: { width: 56, alignItems: 'center', justifyContent: 'center' },
+    vsMid: {
+      backgroundColor: palette.floor,
+      borderRadius: radius.tile,
+      width: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     vsCaption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
     scrim: { flex: 1, backgroundColor: palette.scrim },
     sheet: {
