@@ -37,11 +37,21 @@ export interface ArtScope {
 
 const VERSION = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/;
 
+/**
+ * Local development only: the base the Node development server serves art from (node-server.ts). The Worker never
+ * sets it, so staging and production always send `cosmetics.cdnBaseUrl`.
+ */
+let devCdn: string | null = null;
+export function setDevCosmeticCdn(url: string | null) {
+  if (url !== null && !/^https?:$/.test(new URL(url).protocol)) throw new Error('dev cosmetic CDN must be http(s)');
+  devCdn = url === null ? null : url.replace(/\/+$/, '');
+}
+
 /** What this request may receive. The client version comes from the app's X-Client-Version header. */
 export function artScope(config: GameConfig, clientVersion: string | null | undefined): ArtScope {
   return {
     enabled: config.flags.cosmeticAssets,
-    cdn: config.cosmetics.cdnBaseUrl.replace(/\/+$/, ''),
+    cdn: devCdn ?? config.cosmetics.cdnBaseUrl.replace(/\/+$/, ''),
     prefetchNextPage: config.cosmetics.prefetchNextPage,
     clientVersion: clientVersion && VERSION.test(clientVersion) ? clientVersion : null,
   };

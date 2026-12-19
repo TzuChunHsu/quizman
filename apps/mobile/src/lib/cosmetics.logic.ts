@@ -56,9 +56,25 @@ export function isArtType(type: string): type is ArtType {
 
 const SHA = /^[a-f0-9]{64}$/;
 
+/**
+ * Local development only: the art folder the local API serves (scripts/start-dev.ps1 sets EXPO_PUBLIC_DEV_COSMETIC_CDN).
+ * Debug builds accept exactly this base as well; release builds never read it, so the allowlist below still holds.
+ */
+const DEV_COSMETIC_CDN: string | null =
+  typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_DEV_COSMETIC_CDN
+    ? process.env.EXPO_PUBLIC_DEV_COSMETIC_CDN.replace(/\/+$/, '')
+    : null;
+
+/** Exact match against a configured development base (exported for tests). */
+export function devArtBase(cdn: string, dev: string | null = DEV_COSMETIC_CDN): string | null {
+  return dev && cdn.replace(/\/+$/, '') === dev ? dev : null;
+}
+
 /** The CDN base without a trailing slash, or null unless it is https on an allowlisted host with nothing extra. */
 export function artBase(cdn: string | undefined | null): string | null {
   if (!cdn) return null;
+  const dev = devArtBase(cdn);
+  if (dev) return dev;
   try {
     const u = new URL(cdn);
     if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || u.port) return null;

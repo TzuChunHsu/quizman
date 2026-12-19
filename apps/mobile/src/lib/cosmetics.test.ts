@@ -3,6 +3,7 @@ import { bundledArt } from './cosmetics-bundled';
 import {
   artBase,
   artUrl,
+  devArtBase,
   equippedPrefetchUrls,
   FRAME_OPENING,
   frameOpening,
@@ -39,6 +40,16 @@ describe('cosmetic art resolution (ASSET-12)', () => {
     expect(artUrl(cdn, '../../secret')).toBeNull();
     expect(artUrl(undefined, sha('a'))).toBeNull();
     expect(artBase('not a url')).toBeNull();
+  });
+
+  it('accepts a local development base only when the debug build names exactly that base', () => {
+    const dev = 'http://10.0.2.2:8797/dev-cosmetics';
+    expect(devArtBase(dev, null)).toBeNull();
+    expect(devArtBase(`${dev}/`, dev)).toBe(dev);
+    expect(devArtBase('http://10.0.2.2:8797/other', dev)).toBeNull();
+    expect(devArtBase('http://evil.example/dev-cosmetics', dev)).toBeNull();
+    // tests run without __DEV__ and without the variable: the allowlist is unchanged
+    expect(artUrl(dev, sha('a'))).toBeNull();
   });
 
   it('picks the largest variant sent for a use and ignores unknown variants', () => {

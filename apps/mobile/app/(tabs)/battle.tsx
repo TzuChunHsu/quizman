@@ -11,7 +11,7 @@ import { MenuGroup, MenuRow, Tag } from '../../src/components/game';
 import { Icon } from '../../src/components/icons';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
-import { queueOpenNow, scheduleText } from '../../src/lib/remote-config.logic';
+import { queueOpenNow, rankedModeLabels, scheduleText } from '../../src/lib/remote-config.logic';
 import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -22,6 +22,8 @@ const BLURB: Record<AnswerMode, string> = {
   MULTIPLE_CHOICE: '四選一，越快答對加分越多。',
   TEXT_ENTRY: '自己打出答案，可以跳過；別名、注音轉換與繁簡寫法都算。',
 };
+/** 極限攻防 takes the typed ranked queue when the release turns on quizDuel.ranked (same rule as /ranked). */
+const DUEL_BLURB = '一對一看圖搶答，各有棋鐘倒數，講到關鍵字就算對。';
 
 /** re-render once a minute so the open/closed hint follows the clock */
 function useMinute() {
@@ -38,6 +40,8 @@ export default function Battle() {
   const styles = useStyles();
   const router = useRouter();
   const d = useDisplay((x) => x.display);
+  const labels = rankedModeLabels(d.ui.answerModeLabels, d.quizDuel);
+  const blurb = (m: AnswerMode) => (m === 'TEXT_ENTRY' && d.quizDuel.ranked ? DUEL_BLURB : BLURB[m]);
   const me = useSession((s) => s.me);
   const guest = !!me?.isGuest;
   const now = useMinute();
@@ -55,7 +59,7 @@ export default function Battle() {
             const r = me?.ratings.find((x) => x.answerMode === m);
             return (
               <View key={m} style={styles.rating}>
-                <Text style={styles.ratingMode}>{d.ui.answerModeLabels[m]}</Text>
+                <Text style={styles.ratingMode}>{labels[m]}</Text>
                 <Text style={styles.ratingNum}>{r ? r.rating : '—'}</Text>
                 <Text style={styles.ratingNote}>
                   {r ? `${rankTierLabel(r.tier) ?? r.tier}・${r.wins} 勝 ${r.losses} 敗 ${r.draws} 和` : '還沒比過'}
@@ -87,13 +91,13 @@ export default function Battle() {
             />
             <View style={{ flex: 1, gap: space.xs }}>
               <View style={styles.laneHead}>
-                <Text style={styles.laneTitle}>{d.ui.answerModeLabels[m]}排位</Text>
+                <Text style={styles.laneTitle}>{labels[m]}排位</Text>
                 <Tag
                   text={guest ? '需綁定' : !availability ? '待確認' : open ? '開放中' : '暫停開放'}
                   tone={open ? 'green' : 'navy'}
                 />
               </View>
-              <Text style={styles.laneBody}>{BLURB[m]}兩種排位各自計分、各自排行。</Text>
+              <Text style={styles.laneBody}>{blurb(m)}兩種排位各自計分、各自排行。</Text>
               <View style={styles.laneTime}>
                 <Icon name="clock" size={14} color={palette.inkSoft} />
                 <Text style={styles.laneTimeText}>{scheduleText(d.rankedSchedule[m])}</Text>

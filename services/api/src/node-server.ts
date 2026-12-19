@@ -10,6 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MediaStore } from './deps';
 import { depsFromEnv, signedRealtimeClient, type EnvBindings } from './env';
+import { setDevCosmeticCdn } from './services/cosmetic-art';
 import { runScheduled } from './jobs/tasks';
 
 const env = process.env as unknown as EnvBindings;
@@ -46,10 +47,42 @@ const devMediaStore: MediaStore | null = mediaDir
       },
     }
   : null;
+// Local cosmetic art: a folder of `<sha256>.webp` files stands in for the public cosmetic bucket, served by this server
+// under /dev-cosmetics/ (development only; scripts/start-dev.ps1 fills it through seed:dev).
+const cosmeticDir = process.env.DEV_COSMETIC_DIR;
+const COSMETIC_KEY = /^[a-f0-9]{64}\.webp$/;
+/** Real format from the first bytes: the art catalogue also has lossless PNG stickers stored under the .webp key. */
+const sniff = (b: Uint8Array) =>
+  b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : 'image/webp';
+const devCosmeticStore: MediaStore | null = cosmeticDir
+  ? {
+      async get(key) {
+        if (!COSMETIC_KEY.test(key) || !existsSync(join(cosmeticDir, key))) return null;
+        const body = new Uint8Array(await readFile(join(cosmeticDir, key)));
+        return { body, contentType: sniff(body) };
+      },
+      async head(key) {
+        return COSMETIC_KEY.test(key) && existsSync(join(cosmeticDir, key));
+      },
+    }
+  : null;
+const publicApi = process.env.PUBLIC_API_URL;
+if (devCosmeticStore && publicApi) setDevCosmeticCdn(`${publicApi.replace(/\/+$/, '')}/dev-cosmetics`);
+const serveDevCosmetic = async (request: Request): Promise<Response | null> => {
+  if (!devCosmeticStore || request.method !== 'GET') return null;
+  const m = /^\/dev-cosmetics\/([a-f0-9]{64}\.webp)$/.exec(new URL(request.url).pathname);
+  if (!m) return null;
+  const hit = await devCosmeticStore.get(m[1]!);
+  if (!hit) return new Response('not found', { status: 404 });
+  return new Response(hit.body as Uint8Array, {
+    headers: { 'Content-Type': hit.contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
+  });
+};
 const deps = depsFromEnv(
   { ...env, ENVIRONMENT: environment },
   {
     ...(devMediaStore ? { mediaStore: devMediaStore } : {}),
+    ...(devCosmeticStore ? { cosmeticStore: devCosmeticStore } : {}),
     realtime: signedRealtimeClient(
       (path, init) => {
         const url = process.env.REALTIME_INTERNAL_URL;
@@ -98,7 +131,8 @@ const preflight = (request: Request) =>
       })
     : null;
 serve({
-  fetch: (request) => preflight(request) ?? withCors(request, auth(request) ?? app.fetch(request)),
+  fetch: async (request) =>
+    preflight(request) ?? (await serveDevCosmetic(request)) ?? withCors(request, auth(request) ?? app.fetch(request)),
   port,
   hostname,
 });

@@ -13,6 +13,9 @@ $api = "http://127.0.0.1:$($s.apiPort)"
 $cms = "http://127.0.0.1:$($s.cmsPort)"
 $db = "127.0.0.1:$($s.gameDbPort)/knowledge_arena"
 $profile = Join-Path $State 'device-host.txt'
+# Local stand-ins for the R2 buckets: topic covers and picture questions, and cosmetic art (filled by seed:dev)
+$mediaDir = Join-Path $State 'media'
+$cosmeticDir = Join-Path $State 'cosmetics'
 if ((Test-Path -LiteralPath $profile) -and (Get-Content -LiteralPath $profile) -ne $deviceHost) {
     throw 'The device address changed. Run scripts/stop-dev.ps1 before restarting.'
 }
@@ -32,6 +35,7 @@ Write-DevEnv 'api.env' @{
     SERVICE_SIGNING_SECRET = $s.serviceSecret; TICKET_SECRET = $s.ticketSecret
     REVENUECAT_WEBHOOK_AUTH = $s.webhookSecret; MEDIA_SIGNING_SECRET = $s.mediaSecret
     PUBLIC_API_URL = "http://$($deviceHost):$($s.apiPort)"
+    DEV_MEDIA_DIR = $mediaDir; DEV_COSMETIC_DIR = $cosmeticDir
     REALTIME_PUBLIC_URL = "ws://$($deviceHost):$($s.realtimePort)"
     REALTIME_INTERNAL_URL = "http://127.0.0.1:$($s.realtimePort)"
 }
@@ -44,6 +48,7 @@ Write-DevEnv 'mobile.env' @{
     EXPO_PUBLIC_API_URL = "http://$($deviceHost):$($s.apiPort)"
     EXPO_PUBLIC_SUPABASE_URL = "http://$($deviceHost):$($s.apiPort)"
     EXPO_PUBLIC_SUPABASE_ANON_KEY = $s.anonKey; EXPO_PUBLIC_LOCAL_LOGIN = '1'
+    EXPO_PUBLIC_DEV_COSMETIC_CDN = "http://$($deviceHost):$($s.apiPort)/dev-cosmetics"
     EXPO_NO_TELEMETRY = '1'; CI = '1'
 }
 
@@ -55,12 +60,18 @@ try {
     $oldEnvironment = $env:ENVIRONMENT
     $env:DATABASE_URL = "postgres://postgres:$($s.gameDbPassword)@$db"
     $env:ENVIRONMENT = 'development'
+    $oldMediaDir = $env:DEV_MEDIA_DIR
+    $oldCosmeticDir = $env:DEV_COSMETIC_DIR
+    $env:DEV_MEDIA_DIR = $mediaDir
+    $env:DEV_COSMETIC_DIR = $cosmeticDir
     Invoke-Checked 'npx.cmd' @('--yes', 'pnpm@10.34.9', 'db:migrate')
     $active = Invoke-DevCompose 'game' @('exec', '-T', 'gamedb', 'psql', '-U', 'postgres', '-d',
-        'knowledge_arena', '-At', '-c', "SELECT r.release_id, r.config #>> '{global,minClientVersion}' FROM content.active_release a JOIN content.releases r USING (release_id)")
-    $activeId, $fixtureVersion = $active -split '\|', 2
+        'knowledge_arena', '-At', '-c', "SELECT r.release_id, r.config #>> '{global,minClientVersion}', coalesce(r.config #>> '{flags,cosmeticAssets}', 'false') FROM content.active_release a JOIN content.releases r USING (release_id)")
+    $activeId, $fixtureVersion, $hasArt = $active -split '\|', 3
+    $artMissing = -not (Test-Path -LiteralPath $cosmeticDir) -or $hasArt -ne 'true'
     $app = Get-Content -Raw -LiteralPath (Join-Path $Repo 'apps/mobile/app.json') | ConvertFrom-Json
-    if (-not $activeId -or ($activeId -like 'dev-synthetic-*' -and $fixtureVersion -ne $app.expo.version)) {
+    # reseed a synthetic release made for another app version, or one from before the local art setup
+    if (-not $activeId -or ($activeId -like 'dev-synthetic-*' -and ($fixtureVersion -ne $app.expo.version -or $artMissing))) {
         Invoke-Checked 'npx.cmd' @('--yes', 'pnpm@10.34.9', '--filter', '@ka/api', 'seed:dev')
     }
     if ($s.gameApiPassword -cnotmatch '^[a-zA-Z0-9_-]{43}$') { throw 'Invalid local DB password format.' }
@@ -73,6 +84,8 @@ try {
 } finally {
     $env:DATABASE_URL = $oldDatabaseUrl
     $env:ENVIRONMENT = $oldEnvironment
+    $env:DEV_MEDIA_DIR = $oldMediaDir
+    $env:DEV_COSMETIC_DIR = $oldCosmeticDir
     Pop-Location
 }
 
