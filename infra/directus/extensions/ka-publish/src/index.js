@@ -319,7 +319,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
   const saveProblem = (next, aiLive) => originProblem(next, aiLive) ?? reviewProblem(next);
   filter('ka_questions.items.create', async (payload, _meta, context) => {
-    const problem = saveProblem(payload, await aiLiveNow(context?.schema));
+    const problem = saveProblem(payload, await aiLiveNow());
     if (problem) throw refuse(problem);
     return payload;
   });
@@ -331,7 +331,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           fields: ['id', 'origin', 'status', 'verified_at', 'reviewer'],
         })
       : [];
-    const aiLive = rows.some((r) => (payload.origin ?? r.origin) === 'AI_DRAFT') && (await aiLiveNow(context?.schema));
+    const aiLive = rows.some((r) => (payload.origin ?? r.origin) === 'AI_DRAFT') && (await aiLiveNow());
     for (const row of rows) {
       const problem = saveProblem({ ...row, ...payload }, aiLive);
       if (problem) throw refuse(problem);
@@ -522,7 +522,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
    * report; the import itself stands.
    */
   async function approveAiImports(questions, ids, schema) {
-    if (!(await aiLiveNow(schema))) return { approved: 0, note: '' };
+    if (!(await aiLiveNow())) return { approved: 0, note: '' };
     const pick = ids.filter((_, i) => questions[i]?.origin === 'AI_DRAFT' && !isImagePrompt(questions[i]));
     if (!pick.length) return { approved: 0, note: '' };
     try {
@@ -830,9 +830,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   }
   const svc = async (collection) => new ItemsService(collection, { schema: await getSchema() }); // system context, read-only use
 
-  /** ADR 0038: flags.aiQuestionsLive as the CMS config holds it now (the next release carries the same value). */
-  async function aiLiveNow(schema) {
-    const rows = await new ItemsService('ka_config', { schema: schema ?? (await getSchema()) }).readByQuery({
+  /**
+   * ADR 0038: flags.aiQuestionsLive as the CMS config holds it now (the next release carries the same value). Read in
+   * system context with the full schema: a hook's own schema belongs to the saving editor, whose role cannot see
+   * ka_config, so passing it through refused every question save by a non-admin.
+   */
+  async function aiLiveNow() {
+    const rows = await new ItemsService('ka_config', { schema: await getSchema() }).readByQuery({
       limit: 1,
       fields: ['overrides'],
       filter: { group: { _eq: 'flags' } },
