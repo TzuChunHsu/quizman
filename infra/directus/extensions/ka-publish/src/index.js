@@ -318,7 +318,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       extensions: { reason: message },
     });
   const saveProblem = (next, aiLive) => originProblem(next, aiLive) ?? reviewProblem(next);
-  filter('ka_questions.items.create', async (payload, _meta, context) => {
+  filter('ka_questions.items.create', async (payload) => {
     const problem = saveProblem(payload, await aiLiveNow());
     if (problem) throw refuse(problem);
     return payload;
