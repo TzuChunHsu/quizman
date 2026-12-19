@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker, { DirectusContainer, secretValues, settingsFingerprint, type Env } from '../src/index';
+import worker, {
+  DirectusContainer,
+  deployFingerprint,
+  secretValues,
+  settingsFingerprint,
+  type Env,
+} from '../src/index';
 import { IMAGE } from '../src/image';
 import { FakeContainer } from './fake-container';
 
@@ -144,10 +150,42 @@ describe('CMS Durable Object', () => {
   it('gives a running container back its idle timeout when the Durable Object restarts', async () => {
     const container = new FakeContainer(Date.now);
     container.alreadyRunning();
-    durableObject(container, env());
-    await new Promise((r) => setTimeout(r, 0));
+    // started by this same deploy
+    const storage = memoryStorage();
+    await storage.put('cms_boot_state', {
+      startedAt: Date.now(),
+      readySince: null,
+      lastPingOkAt: null,
+      failures: 0,
+      retryAt: 0,
+      lastError: null,
+      startedWith: await deployFingerprint(env()),
+    });
+    durableObject(container, env(), storage);
+    await new Promise((r) => setTimeout(r, 10));
     expect(container.timeouts).toEqual([300_000]);
     expect(container.startCalls).toBe(0);
+    expect(container.destroyCalls).toBe(0);
+  });
+
+  it('stops a running container from an earlier deploy when the Durable Object restarts after a deploy', async () => {
+    const container = new FakeContainer(Date.now);
+    container.alreadyRunning();
+    const storage = memoryStorage();
+    await storage.put('cms_boot_state', {
+      startedAt: Date.now(),
+      readySince: Date.now(),
+      lastPingOkAt: null,
+      failures: 0,
+      retryAt: 0,
+      lastError: null,
+      startedWith: 'an-older-deploy',
+    });
+    const d = durableObject(container, env(), storage);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(container.destroyCalls).toBe(1);
+    expect((await d.fetch(page())).status).toBe(200);
+    expect(container.startCalls).toBe(1);
   });
 
   it('reports a missing container binding instead of throwing', async () => {

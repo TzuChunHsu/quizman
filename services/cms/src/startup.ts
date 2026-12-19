@@ -55,6 +55,12 @@ export interface StarterDeps {
   store?: FailedStore;
   /** Changes when any container setting changes (a fixed secret), so a FAILED state from older settings is dropped. */
   fingerprint?: () => Promise<string>;
+  /**
+   * Changes with every deploy that changes what the container runs (settings, boot script, image, ka-publish files).
+   * A running container started under another one is stopped when the Durable Object adopts it, so the next request
+   * starts the new version (2026-12-19: a CMS kept busy by uploads never slept, and two fixes waited for hours).
+   */
+  deployFingerprint?: () => Promise<string>;
   /** Network checks from the Worker, run beside each start; they only log. */
   diagnose?: () => Promise<void>;
   /**
@@ -90,6 +96,8 @@ export interface BootState {
   failures: number;
   retryAt: number;
   lastError: string | null;
+  /** deployFingerprint of the deploy that started the running container; null or absent: not known */
+  startedWith?: string | null;
 }
 
 export interface BootStateStore {
@@ -190,6 +198,8 @@ export class ContainerStarter {
   private lastPingOkAt: number | null = null;
   /** When an adopted container first answered, before this object was evicted; confirmed again with a ping. */
   private adoptedReadySince: number | null = null;
+  /** deployFingerprint the running container was started with */
+  private startedWith: string | null = null;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
 
@@ -226,6 +236,24 @@ export class ContainerStarter {
       }
       return;
     }
+    if (this.d.deployFingerprint) {
+      const now = await this.d.deployFingerprint().catch(() => null);
+      // only a container this object did not start itself (none started while the fingerprint was read)
+      if (now && saved?.startedWith !== now && this.generation === 0 && c.running) {
+        // started by an earlier deploy (or by one that did not record it): stop it, and the next request starts this one
+        this.d.log({ event: 'cms_container_outdated', startedWith: saved?.startedWith ? 'another deploy' : 'unknown' });
+        try {
+          await c.destroy();
+        } catch (e) {
+          this.d.log({ event: 'cms_container_outdated_stop_failed', error: this.safe(e) });
+        }
+        if (!c.running) {
+          this.readySince = null;
+          await this.saveState({ startedAt: null, readySince: null, startedWith: null });
+          return;
+        }
+      } else if (now) this.startedWith = now;
+    }
     const gen = ++this.generation;
     // the start time of this container, not of this object: the deadline does not start over after an eviction
     this.startedAt = saved?.startedAt ?? this.now();
@@ -261,6 +289,7 @@ export class ContainerStarter {
       failures: this.failures,
       retryAt: this.retryAt,
       lastError: this.lastError,
+      startedWith: this.d.container.running ? this.startedWith : null,
       ...change,
     };
     try {
@@ -387,6 +416,7 @@ export class ContainerStarter {
     }
     this.startedAt = this.now();
     this.readySince = null;
+    this.startedWith = this.d.deployFingerprint ? await this.d.deployFingerprint().catch(() => null) : null;
     this.d.log({
       event: 'cms_container_started',
       idleMinutes: this.d.idleMinutes,

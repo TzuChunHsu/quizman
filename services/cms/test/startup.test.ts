@@ -18,6 +18,8 @@ const ENV = { LICENSE_KEY: LICENCE, DB_PASSWORD, PUBLIC_URL: 'https://cms.exampl
 
 /** A clock that only moves when the code under test sleeps, so a long cold start runs in milliseconds. */
 interface SetupOptions {
+  /** the deploy fingerprint, mutable so a test can deploy a new version */
+  deploy?: { v: string };
   bootMs?: number;
   syncMs?: number;
   readyWaitMs?: number;
@@ -76,6 +78,7 @@ function setup(opts: SetupOptions = {}) {
     readyWaitMs: opts.readyWaitMs ?? 120_000,
     store: opts.store,
     fingerprint: async () => opts.fingerprint ?? 'settings-v1',
+    ...(opts.deploy ? { deployFingerprint: async () => opts.deploy!.v } : {}),
     diagnose: async () => void (diagnoses += 1),
     precheck: opts.precheck,
     inspect: opts.inspect,
@@ -588,6 +591,43 @@ describe('a boot followed across Durable Object instances (alarms and stored sta
     expect(next.events()).not.toContain('cms_container_ready');
     expect(next.starter.snapshot().readySince).toBe(readySince);
     expect(next.starter.snapshot().failures).toBe(0);
+  });
+
+  it('stops a container started by an earlier deploy when the new deploy adopts it, and starts the new one', async () => {
+    const state = stateStore();
+    const deploy = { v: 'deploy-1' };
+    const first = setup({ state, deploy });
+    expect((await first.starter.ensureReady()).ready).toBe(true);
+    await first.flush();
+    expect(state.saved?.startedWith).toBe('deploy-1');
+    // the same deploy restarts the object (eviction): the container is kept
+    const same = setup({ state, deploy, container: first.container });
+    await same.starter.adopt();
+    expect(first.container.destroyCalls).toBe(0);
+    expect(same.events()).toContain('cms_container_adopted');
+    // a new deploy: the old container is stopped and the next request starts the new version
+    deploy.v = 'deploy-2';
+    const next = setup({ state, deploy, container: first.container });
+    await next.starter.adopt();
+    expect(first.container.destroyCalls).toBe(1);
+    expect(next.logs.find((l) => l.event === 'cms_container_outdated')).toMatchObject({
+      startedWith: 'another deploy',
+    });
+    expect((await next.starter.ensureReady()).ready).toBe(true);
+    expect(first.container.startCalls).toBe(2);
+    expect(state.saved?.startedWith).toBe('deploy-2');
+  });
+
+  it('stops a running container whose deploy is not known (started before deploys were recorded)', async () => {
+    const state = stateStore();
+    const first = setup({ state });
+    expect((await first.starter.ensureReady()).ready).toBe(true);
+    await first.flush();
+    expect(state.saved?.startedWith ?? null).toBeNull();
+    const next = setup({ state, deploy: { v: 'deploy-1' }, container: first.container });
+    await next.starter.adopt();
+    expect(first.container.destroyCalls).toBe(1);
+    expect(next.logs.find((l) => l.event === 'cms_container_outdated')).toMatchObject({ startedWith: 'unknown' });
   });
 
   it('keeps the failure count across an eviction', async () => {

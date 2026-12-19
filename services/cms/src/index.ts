@@ -195,6 +195,13 @@ export async function settingsFingerprint(env: CmsEnv): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** What the container runs in this deploy: its settings and boot script, the image, and the ka-publish files. */
+export async function deployFingerprint(env: CmsEnv): Promise<string> {
+  const text = JSON.stringify([await settingsFingerprint(env), IMAGE, EXTENSION_DIGEST]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const log = (line: Record<string, unknown>) => console.log(JSON.stringify(line));
 
 /** Every configured secret value, so no log line can carry one even inside an error message. */
@@ -226,6 +233,7 @@ export class DirectusContainer extends DurableObject<Env> {
           lastRequestAt: () => this.lastRequestAt,
           store: this.failedStore(),
           fingerprint: () => settingsFingerprint(this.env),
+          deployFingerprint: () => deployFingerprint(this.env),
           diagnose: () => this.diagnose(),
           entrypoint: ['node', '-e', BOOT_SCRIPT],
           inspect: () => this.inspect(),
