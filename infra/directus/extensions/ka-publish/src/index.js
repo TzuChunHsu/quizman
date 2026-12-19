@@ -707,13 +707,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         await recordSetupProblems(problems);
       }
     }
+    // the 所屬主題 dropdown first: the preview backfill below can take minutes on a quarter CPU
+    await questionEditor
+      .syncTopicChoices()
+      .catch((e) => logger.warn(`ka-publish topic choices not set: ${e?.message ?? e}`));
     // previews for questions made before prompt_preview / answer_preview existed (own failure, never blocks setup)
     await questionEditor
       .backfill()
       .catch((e) => logger.warn(`ka-publish question previews not filled: ${e?.message ?? e}`));
-    await questionEditor
-      .syncTopicChoices()
-      .catch((e) => logger.warn(`ka-publish topic choices not set: ${e?.message ?? e}`));
   }
 
   async function setupNavigation() {
