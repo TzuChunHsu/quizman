@@ -148,7 +148,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts, experience.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +42 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +44 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts, experience.ts | READ |
@@ -327,8 +327,8 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `ui.reportCard` | `true` | boolean | ka_config#ui | Content | next /v1/config fetch (app start) | app: [runId].tsx, remote-config.logic.ts | READ |
 | `ui.stickerGridPerRow` | `10` | integer 5…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: index.tsx, campus.tsx, remote-config.logic.ts | READ |
 | `ui.homeCards` | `["classic","topics","ranked","room","shop","announcement"]` | array len 1…∞ of classic / topics / ranked / room / shop / announcement | ka_config#ui | Content | next /v1/config fetch (app start) | server: player.ts | READ |
-| `ui.answerModeLabels.MULTIPLE_CHOICE` | `"選擇題"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +6 | READ |
-| `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +6 | READ |
+| `ui.answerModeLabels.MULTIPLE_CHOICE` | `"選擇題"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +7 | READ |
+| `ui.answerModeLabels.TEXT_ENTRY` | `"打字快答"` | string chars 1…20 | ka_config#ui | Content | next /v1/config fetch (app start) | app: battle.tsx, profile.tsx, classic.tsx, history.tsx +7 | READ |
 | `presentation.audioDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
 | `presentation.hapticsDefault` | `true` | boolean | ka_config#presentation | Content | next /v1/config fetch (app start) | app: remote-config.logic.ts, settings.logic.ts | READ |
 | `presentation.feverTiers` | `[3,5]` | array len 2…2 tuple(integer 2…10, integer 3…20) | ka_config#presentation | Content | next /v1/config fetch (app start) | app: [roomId].tsx, [runId].tsx, QuestionView.tsx, remote-config.logic.ts | READ |
