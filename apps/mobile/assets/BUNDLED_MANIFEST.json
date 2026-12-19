@@ -557,6 +557,42 @@
       "origin": "feedback"
     },
     {
+      "path": "feedback/set01_corgi_buzzer--gg.thumb.png",
+      "sha256": "bee95fcd8d6f00a91c6f47dddca667041cf3a46d1a037ff0b5eeb3423648f0ec",
+      "bytes": 51380,
+      "origin": "feedback"
+    },
+    {
+      "path": "feedback/set01_corgi_buzzer--nice.thumb.png",
+      "sha256": "7c9b912f31b33514341ac4cec45a06eb090ae61f6f5fb3a6effb81d9b855dfa1",
+      "bytes": 55352,
+      "origin": "feedback"
+    },
+    {
+      "path": "feedback/set02_corgi_daily--helpless.thumb.png",
+      "sha256": "b85a03960c108e65276b2c1d456537563070a196488a35906bbb63df6136edcc",
+      "bytes": 55640,
+      "origin": "feedback"
+    },
+    {
+      "path": "feedback/set02_corgi_daily--shocked.thumb.png",
+      "sha256": "3ab691795a66d264868603a5a94d41f518e735490de182a38e0a46eef1f28da2",
+      "bytes": 59922,
+      "origin": "feedback"
+    },
+    {
+      "path": "feedback/set03_shiba_attitude--respect.thumb.png",
+      "sha256": "600bec595d6976c27fffa91aeafaed34a72807a4b635ba9cd3ba206ee8f0ba27",
+      "bytes": 40621,
+      "origin": "feedback"
+    },
+    {
+      "path": "feedback/set05_blackcat_prestige--applause.thumb.png",
+      "sha256": "b8ca756181b9f30b2e0a513bab4f2224ce10eef7fea7bd92c0eec8372bbb0d67",
+      "bytes": 48889,
+      "origin": "feedback"
+    },
+    {
       "path": "feedback/va-02.sprite.webp",
       "sha256": "5706ebcb07d6210bb3855cc2646a86674f88f299dcd306943029e24227182a39",
       "bytes": 451104,

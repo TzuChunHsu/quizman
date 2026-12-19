@@ -8,6 +8,12 @@ import { PlaySprite } from './play-feedback';
 import { matches, plan, type TrialQuestion, type TrialCategory } from '../lib/trial.logic';
 
 const data: { questions: TrialQuestion[]; categories: TrialCategory[] } = require('../lib/trial-data.json');
+const covers = [
+  require('../../assets/topics/topic-trivia.thumb.webp'),
+  require('../../assets/topics/topic-daily-life.thumb.webp'),
+  require('../../assets/topics/topic-entertainment.thumb.webp'),
+  require('../../assets/topics/topic-language.thumb.webp'),
+];
 const topics = ['綜合挑戰', '生活常識', '生活英語', '語言文字'];
 export function TrialEntry() {
   const [visible, setVisible] = useState(false);
@@ -105,7 +111,17 @@ function Trial({ close }: { close: () => void }) {
                   onPress={() => setTextMode(!textMode)}
                 />
                 {topics.map((t, i) => (
-                  <Button key={t} label={t} onPress={() => setDeck(plan(data.questions, i - 1))} />
+                  <View key={t} style={s.row}>
+                    <Image
+                      source={covers[i]}
+                      contentFit="cover"
+                      style={{ width: 88, height: 52, borderRadius: 10, marginRight: 12 }}
+                      accessible={false}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Button label={t} onPress={() => setDeck(plan(data.questions, i - 1))} />
+                    </View>
+                  </View>
                 ))}
                 <Button label="逛三園 · 單人練習" kind="secondary" onPress={() => setCategories(true)} />
               </>

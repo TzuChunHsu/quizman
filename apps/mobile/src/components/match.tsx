@@ -34,12 +34,12 @@ export interface SeatPlayer {
 export type Outfits = ReadonlyMap<string, EquipmentArt>;
 
 const stickers = {
-  surprised: { title: '驚訝', image: require('../../assets/feedback/emote-pack-corgi-daily--shocked.thumb.png') },
-  sweat: { title: '冒汗', image: require('../../assets/feedback/emote-pack-corgi-daily--helpless.thumb.png') },
-  clap: { title: '鼓掌', image: require('../../assets/feedback/emote-pack-stage-players--applause.thumb.png') },
-  respect: { title: '致敬', image: require('../../assets/feedback/emote-pack-stage-players--salute.thumb.png') },
-  cheer: { title: '加油', image: require('../../assets/feedback/emote-pack-buzzer-moments--nice.thumb.png') },
-  gg: { title: '好局', image: require('../../assets/feedback/emote-pack-buzzer-moments--gg.thumb.png') },
+  surprised: { title: '驚訝', image: require('../../assets/feedback/set02_corgi_daily--shocked.thumb.png') },
+  sweat: { title: '冒汗', image: require('../../assets/feedback/set02_corgi_daily--helpless.thumb.png') },
+  clap: { title: '鼓掌', image: require('../../assets/feedback/set05_blackcat_prestige--applause.thumb.png') },
+  respect: { title: '致敬', image: require('../../assets/feedback/set03_shiba_attitude--respect.thumb.png') },
+  cheer: { title: '加油', image: require('../../assets/feedback/set01_corgi_buzzer--nice.thumb.png') },
+  gg: { title: '好局', image: require('../../assets/feedback/set01_corgi_buzzer--gg.thumb.png') },
 };
 
 export function stickerId(value: unknown): value is keyof typeof stickers {
