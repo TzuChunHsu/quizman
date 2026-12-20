@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
-import { CorgiArt, RedStamp } from './campus';
+import { Image } from 'expo-image';
+import { CorgiArt } from './campus';
 import { ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { useEquippedSprite } from './cosmetic-scenes';
 import { AnimatedNumber, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
@@ -70,6 +71,13 @@ export function Certificate({
   return (
     <View style={styles.outer}>
       <View style={styles.inner}>
+        <Image
+          source={require('../../assets/p0/ranked-season-arena.webp')}
+          accessible={false}
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
+          contentFit="cover"
+        />
         <View style={styles.head}>
           {outcome === 'win' ? (
             <PlaySprite kind="victory" size={56} skip={skipped} custom={victory} />
@@ -79,7 +87,7 @@ export function Certificate({
               size={64}
             />
           )}
-          <Text style={styles.heading} accessibilityRole="header">
+          <Text style={styles.heading} numberOfLines={2} adjustsFontSizeToFit accessibilityRole="header">
             {heading}
           </Text>
         </View>
@@ -91,17 +99,27 @@ export function Certificate({
           accessibilityLabel={`${stamp}，${big}${unit ?? ''}`}
         >
           <View style={styles.scoreRow}>
-            <Text style={styles.big}>
+            <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>
               {/^\d+$/.test(big) ? <AnimatedNumber value={Number(big)} skip={skipped} /> : big}
               {unit ? <Text style={styles.unit}> {unit}</Text> : null}
             </Text>
             <Animated.View
               style={{
-                transform: [{ scale: reduce || skipped ? 1 : scale }, { rotate: '-10deg' }],
+                transform: [{ scale: reduce || skipped ? 1 : scale }],
                 opacity: reduce || skipped ? 1 : opacity,
               }}
             >
-              <RedStamp text={stamp} size={font.title} color={stampColor} rotate={0} />
+              <View
+                style={{
+                  borderLeftWidth: 4,
+                  borderLeftColor: stampColor,
+                  paddingVertical: 5,
+                  paddingHorizontal: 10,
+                  backgroundColor: '#081930',
+                }}
+              >
+                <Text style={{ fontSize: font.lead, color: stampColor, fontWeight: '900' }}>{stamp}</Text>
+              </View>
             </Animated.View>
           </View>
         </Pressable>
@@ -157,6 +175,8 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.md,
     },
     inner: {
+      overflow: 'hidden',
+      borderBottomWidth: 5,
       borderWidth: 1,
       borderColor: palette.gold,
       borderRadius: 22,
@@ -166,8 +186,8 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: '#132844',
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch' },
-    heading: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: '#FFF8E9', letterSpacing: 4 },
-    scoreRow: { flexWrap: 'wrap', justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    heading: { flex: 1, fontFamily: DISPLAY_FONT, fontSize: font.display, color: '#FFF8E9', letterSpacing: 4 },
+    scoreRow: { alignItems: 'center', gap: space.sm },
     big: {
       fontFamily: DISPLAY_FONT,
       fontSize: font.mega,

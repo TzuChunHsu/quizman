@@ -225,7 +225,7 @@ export default function TopicScreen() {
                         <Reward label="首次二星" coins={r.secondCoins} done={!!r.secondClaimed} />
                       ) : null}
                       {r.repeats ? (
-                        <Text style={styles.rewardText}>每次通關 ★／★★／★★★ ＋{r.repeats.slice(1).join('／')} 幣</Text>
+                        <Text style={styles.rewardText}>速度寶箱 銅／銀／金 ＋{r.repeats.slice(1).join('／')} 幣</Text>
                       ) : null}
                       <Reward label="首次三星" coins={r.firstThreeStarCoins} done={r.firstThreeStarClaimed} />
                     </View>
@@ -246,7 +246,7 @@ export default function TopicScreen() {
             <Display size={font.lead} color={palette.navy}>
               {label}
             </Display>
-            <Body>共 {count} 題，答對越多星星越多。</Body>
+            <Body>共 {count} 題。答對累積星星，搶快再加分，總分決定寶箱等級。</Body>
             <CostLine
               kind="play_credit"
               label={names.play_credit}

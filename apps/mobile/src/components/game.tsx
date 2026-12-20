@@ -707,12 +707,18 @@ export function Dialog({
   return (
     <Modal visible={visible} transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={styles.dialogScrim}>
-        <View style={styles.dialog} accessibilityViewIsModal>
-          <Display size={font.title} header>
-            {title}
-          </Display>
-          {children}
-        </View>
+        <ScrollView
+          style={{ maxHeight: '100%', flexGrow: 0, borderRadius: radius.lg }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          <View style={styles.dialog} accessibilityViewIsModal>
+            <Display size={font.title} header>
+              {title}
+            </Display>
+            {children}
+          </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -1015,6 +1021,8 @@ const useStyles = makeThemedStyles((palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      flexWrap: 'wrap',
+      justifyContent: 'center',
       alignSelf: 'center',
       minHeight: touch - 8,
     },

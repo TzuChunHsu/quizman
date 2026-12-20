@@ -23,7 +23,7 @@ import { Hero } from '../src/components/lobby';
 import { HomePaletteContext, useScheme } from '../src/theme';
 import { homeThemePalette } from '../src/lib/theme.logic';
 import { useHomeThemes, useItemArt } from '../src/lib/cosmetics';
-import { Tag } from '../src/components/game';
+import { Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
@@ -72,6 +72,7 @@ export default function WardrobeScreen() {
   const { category } = useLocalSearchParams<{ category?: string }>();
   const scheme = useScheme();
   const themes = useHomeThemes();
+  const [choosing, choose] = useState(false);
   const [ownedOnly, only] = useState(false);
   const [slot, setSlot] = useState<string | null>(null);
   const [trying, setTrying] = useState<Record<string, string | null>>({});
@@ -299,11 +300,24 @@ export default function WardrobeScreen() {
       )}
 
       <View style={styles.chips}>
-        {w.slots.map((s) => (
-          <Chip key={s} label={SLOT_LABEL[s] ?? s} selected={current === s} onPress={() => setSlot(s)} />
-        ))}
+        <View style={{ flexGrow: 1 }}>
+          <Button kind="secondary" label={SLOT_LABEL[current] ?? current} icon="grid" onPress={() => choose(true)} />
+        </View>
+        <Chip label="已擁有" selected={ownedOnly} onPress={() => only((x) => !x)} />
       </View>
-      <Chip label="已擁有" selected={ownedOnly} onPress={() => only((x) => !x)} />
+      <Sheet visible={choosing} title="選擇造型部位" onClose={() => choose(false)}>
+        {w.slots.map((s) => (
+          <Button
+            key={s}
+            kind={s === current ? 'primary' : 'quiet'}
+            label={SLOT_LABEL[s] ?? s}
+            onPress={() => {
+              setSlot(s);
+              choose(false);
+            }}
+          />
+        ))}
+      </Sheet>
       {items.length === 0 ? (
         <EmptyView text="這一類還沒有造型。" />
       ) : (

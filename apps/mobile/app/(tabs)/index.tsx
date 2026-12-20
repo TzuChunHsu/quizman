@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, SectionTitle, StickerCard } from '../../src/components/campus';
+import { ErrorView, SectionTitle, ProgressBar } from '../../src/components/campus';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
@@ -30,7 +30,7 @@ import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
 import { missionsBadge } from '../../src/lib/missions.logic';
 import { missionsQuery } from '../../src/lib/missions-query';
-import type { TopicCatalog } from '../../src/lib/topics.logic';
+import { sortTopics, type TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -104,7 +104,7 @@ function HomeContent({ night }: { night?: boolean }) {
   });
   const liveops = useLiveOps();
   const [chooseRank, setChooseRank] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+
   const [lowSparks, setLowSparks] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -162,9 +162,7 @@ function HomeContent({ night }: { night?: boolean }) {
         .then(() => queryClient.invalidateQueries({ queryKey: ['announcements'] }))
         .catch(() => null); // still closed for this session; the next launch asks again
   };
-  const covers = [...(topics.data?.topics ?? [])]
-    .sort((a, b) => b.tiers.reduce((n, t) => n + t.plays, 0) - a.tiers.reduce((n, t) => n + t.plays, 0))
-    .slice(0, 6);
+  const covers = sortTopics(topics.data?.topics ?? [], 'popular').slice(0, 6);
   const noCredits = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
 
   return (
@@ -217,7 +215,7 @@ function HomeContent({ night }: { night?: boolean }) {
           note={
             c?.nextCreditAt ? (
               <Text style={styles.hudNote}>
-                下一個{names.play_credit} {formatDuration(Date.parse(c.nextCreditAt) - now)} 後送達
+                構思中 · {formatDuration(Date.parse(c.nextCreditAt) - now)} 後恢復 1 點{names.play_credit}
               </Text>
             ) : null
           }
@@ -330,28 +328,29 @@ function HomeContent({ night }: { night?: boolean }) {
             </View>
           ) : null}
 
-          {m.milestones && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              onPress={() => setExpanded((v) => !v)}
-              style={{ paddingVertical: 12 }}
+          {m.milestones && m.milestones.caps.count > 0 && (
+            <View
+              style={{
+                padding: 16,
+                gap: 9,
+                borderRadius: 16,
+                backgroundColor: palette.board,
+                borderBottomWidth: 4,
+                borderBottomColor: palette.boardDeep,
+              }}
             >
-              <Text style={{ color: palette.ink, fontWeight: '700' }}>
-                今日答題集點　{m.milestones.today.stickers} / {m.milestones.caps.stickers}　
-                {expanded ? '收合' : '查看進度'}
+              <Text style={{ color: palette.chalk, fontWeight: '800' }}>
+                今日里程碑　{m.milestones.today.count} / {m.milestones.caps.count}
               </Text>
-            </Pressable>
-          )}
-          {expanded && m.milestones && (
-            <StickerCard
-              stickers={m.milestones.today.stickers}
-              capStickers={m.milestones.caps.stickers}
-              milestones={m.milestones.today.count}
-              capMilestones={m.milestones.caps.count}
-              perRow={d.ui.stickerGridPerRow}
-              coinName={names.coins}
-            />
+              <ProgressBar
+                label="今日里程碑進度"
+                fraction={m.milestones.today.count / m.milestones.caps.count}
+                tone="chalk"
+              />
+              <Text style={{ color: palette.boardText }}>
+                寶箱已獲得 {m.milestones.today.stickers} {names.coins} · 午夜更新
+              </Text>
+            </View>
           )}
 
           {covers.length > 0 && (

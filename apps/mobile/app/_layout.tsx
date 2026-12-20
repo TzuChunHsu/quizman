@@ -281,7 +281,7 @@ function MaintenanceScreen() {
   if (!on) return null;
   return (
     <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
-      <Floor style={{ backgroundColor: '#0E1B31' }}>
+      <Floor stage={false} style={{ backgroundColor: '#0E1B31' }}>
         <Image
           source={require('../assets/battle/stage-default.webp')}
           style={[StyleSheet.absoluteFill, { opacity: 0.78 }]}

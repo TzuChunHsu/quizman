@@ -88,7 +88,7 @@ export function PlayerRecord() {
               <StatTile value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" accent={palette.buzzer} />
             </View>
           )}
-          <View style={styles.table} accessibilityLabel="各模式成績">
+          <View style={styles.table} accessibilityLabel="各模式戰績">
             <View style={[styles.tr, styles.th]}>
               <Text style={[styles.thText, styles.cName]}>模式</Text>
               <Text style={[styles.thText, styles.cNum]}>場次</Text>

@@ -9,7 +9,7 @@
  * at the top only choose which catalog items to feature; prices, availability and ownership stay the catalog's.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Hero } from '../../src/components/lobby';
 import { HomePaletteContext } from '../../src/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -56,11 +56,11 @@ import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from 
 
 /** Cosmetic slots (DB item_type) → zh-TW label and a placeholder mark until licensed art ships (T06-04). */
 const TYPES: Record<string, { label: string; icon: IconName }> = {
-  home_theme: { label: '首頁主題', icon: 'school' },
+  home_theme: { label: '首頁主題', icon: 'grid' },
   avatar: { label: '頭像', icon: 'idcard' },
   frame: { label: '頭像框', icon: 'grid' },
   nameplate: { label: '個人名牌', icon: 'pin' },
-  profile_background: { label: '個人背景', icon: 'school' },
+  profile_background: { label: '個人背景', icon: 'grid' },
   battle_background: { label: '對戰背景', icon: 'flag' },
   vs_banner: { label: 'VS 橫幅', icon: 'flag' },
   answer_effect: { label: '答題演出', icon: 'sparkle' },
@@ -123,7 +123,20 @@ export default function ShopScreen() {
     }
   }, [params.category, router]);
   const [needLink, setNeedLink] = useState(false);
-  const catalogOptions = shopCatalogOptions(me?.userId, type, (path, signal) => api<Shop>(path, { signal }));
+  // Reuse only the next page, including a pending request, for the same player and cursor.
+  const ahead = useRef<{ user: string; path: string; expires: number; request: Promise<Shop> } | null>(null);
+  const catalogOptions = shopCatalogOptions(me?.userId, type, async (path, signal) => {
+    const page = ahead.current;
+    if (page && page.user === me?.userId && page.path === path && page.expires > Date.now()) {
+      ahead.current = null;
+      try {
+        return await page.request;
+      } catch {
+        signal.throwIfAborted?.();
+      }
+    }
+    return api<Shop>(path, { signal });
+  });
   const catalogKey = catalogOptions.queryKey;
   const shop = useInfiniteQuery(catalogOptions);
   const firstPage = shop.data?.pages[0];
@@ -155,15 +168,28 @@ export default function ShopScreen() {
   const lastPage = shop.data?.pages[shop.data.pages.length - 1];
   const nextCursor = lastPage?.nextCursor ?? null;
   useEffect(() => {
-    if (!nextCursor || !lastPage) return;
+    if (!nextCursor || !lastPage || !me?.userId) return;
     const allow = { serverAllows: lastPage.prefetchNextPage === true, ...prefetch };
     if (!allow.serverAllows || !allow.prefetchArt || allow.lowDataMode) return;
     const ctrl = new AbortController();
-    api<Shop>(catalogPath(type, nextCursor), { signal: ctrl.signal })
-      .then((next) => prefetchListArt(next.items, next.cdn, allow))
-      .catch(() => undefined);
-    return () => ctrl.abort();
-  }, [nextCursor?.itemId, type, prefetch.prefetchArt, prefetch.lowDataMode]); // eslint-disable-line react-hooks/exhaustive-deps
+    const path = catalogPath(type, nextCursor);
+    const request = api<Shop>(path, { signal: ctrl.signal });
+    ahead.current = { user: me.userId, path, expires: Date.now() + 30000, request };
+    request.then((next) => prefetchListArt(next.items, next.cdn, allow)).catch(() => undefined);
+    return () => {
+      if (ahead.current?.request === request) ahead.current = null;
+      ctrl.abort();
+    };
+  }, [
+    me?.userId,
+    nextCursor?.releaseId,
+    nextCursor?.sort,
+    nextCursor?.itemId,
+    lastPage?.prefetchNextPage,
+    type,
+    prefetch.prefetchArt,
+    prefetch.lowDataMode,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
   // opened from the wardrobe with an item: show its preview once the catalog has it
   useEffect(() => {
     if (params.item && items.some((i) => i.itemId === params.item)) setPreview(params.item);
@@ -211,6 +237,7 @@ export default function ShopScreen() {
       if (useSession.getState().me?.userId !== buyer) return;
       cue('purchase');
       setMsg({ kind: 'success', text: `買到了「${confirm.name}」。` });
+      ahead.current = null;
       await applyShopPurchase(qc, buyer, result.granted);
       void qc.invalidateQueries({ queryKey: ['wardrobe', buyer] });
       // a bundle has no slot of its own; anything else can be worn straight away
@@ -259,9 +286,23 @@ export default function ShopScreen() {
           <Text style={styles.signNote}>換上喜歡的造型，帶著它上場。</Text>
         </View>
         {me?.wallet ? (
-          <View style={{ gap: 8, minWidth: 128, padding: 10, borderRadius: 16, backgroundColor: palette.plaster }}>
-            <HudCounter r={{ kind: 'coins', label: names.coins, value: String(me.wallet.coins) }} />
-            <HudCounter r={{ kind: 'gems', label: names.gems, value: String(me.wallet.gems) }} />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 10,
+              borderRadius: 16,
+              backgroundColor: palette.board,
+              borderBottomWidth: 4,
+              borderBottomColor: palette.boardDeep,
+            }}
+          >
+            <HudCounter
+              dark
+              r={{ kind: 'coins', label: names.coins, value: me.wallet.coins.toLocaleString('zh-TW') }}
+            />
+            <HudCounter dark r={{ kind: 'gems', label: names.gems, value: me.wallet.gems.toLocaleString('zh-TW') }} />
           </View>
         ) : null}
       </View>
@@ -485,7 +526,7 @@ export default function ShopScreen() {
                 })}
               </View>
             </>
-          )}{' '}
+          )}
           {shop.isFetchNextPageError ? (
             <ErrorView
               text={errorText(shop.error)}
@@ -819,7 +860,7 @@ function PriceButton({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+    head: { gap: space.md, paddingVertical: space.sm },
     bento: { flexDirection: 'row', gap: space.sm },
     tile: { flex: 1, gap: space.sm, borderRadius: radius.lg },
     kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },

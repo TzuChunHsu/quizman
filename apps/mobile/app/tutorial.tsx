@@ -96,7 +96,7 @@ export default function Tutorial() {
       </View>
     ) : step && result ? (
       <Button
-        label={index + 1 < n ? '下一題' : '看練習成績'}
+        label={index + 1 < n ? '下一題' : '看練習回顧'}
         icon="chevron"
         onPress={() => (index + 1 < n ? open(index + 1) : setIndex(n))}
       />
@@ -112,7 +112,7 @@ export default function Tutorial() {
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
               看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}
-              、不算成績、不發獎勵，隨時可以略過或再看一次。
+              、不計戰績、不發獎勵，隨時可以略過或再看一次。
             </Text>
           </View>
           <View style={styles.steps}>
@@ -163,7 +163,7 @@ export default function Tutorial() {
             { label: '練習題', value: `${n}` },
           ]}
           rewards={[]}
-          emptyRewards="練習不發獎勵，也不記成績。"
+          emptyRewards="練習不發獎勵，也不計戰績。"
         >
           <Button label="去玩經典闖關" icon="buzzer" onPress={() => router.replace('/classic')} />
           {guest ? (

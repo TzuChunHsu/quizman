@@ -87,7 +87,12 @@ export function renameState(q: RenameQuote, now: number): RenameState {
   if (q.free)
     return {
       kind: 'free',
-      text: q.enabled && q.freeLeft > 0 ? `這次改名免費（還有 ${q.freeLeft} 次免費機會）。` : '這次改名免費。',
+      text:
+        q.freeLeft > 0
+          ? `這次改名免費（剩下 ${q.freeLeft} 次，包含本次）。`
+          : q.enabled
+            ? '目前是免費改名活動期間。'
+            : '目前採用冷卻制，改名不扣款。',
       button: '免費改名',
     };
   const name = currencyName(q.currency);
@@ -96,7 +101,7 @@ export function renameState(q: RenameQuote, now: number): RenameState {
   if (!q.affordable)
     return {
       kind: 'short',
-      text: `改名需要 ${q.price} ${name}，你目前有 ${q.balance}。`,
+      text: `${name}不足，改名需要 ${q.price} ${name}，你目前有 ${q.balance}。`,
       button: q.currency === 'gems' ? `購買${name}` : '知道了',
     };
   return { kind: 'paid', text: `改名需要 ${q.price} ${name}。`, button: `支付 ${q.price} ${name}並改名` };

@@ -169,14 +169,25 @@ export async function publicTopics(
 
   // the same eligibility rule as before: a tier is playable when it holds a full run of distinct families
   const need = Math.max(cfg.topic.questionCount, 1);
+  const tierKey = (id: string, mode: string, difficulty: string) => [id, mode, difficulty].join(':');
+  const byTier = new Map(tiersAll.map((t) => [tierKey(t.topic_id, t.answer_mode, t.difficulty), t.families]));
+  const closedTiers = new Set(disabled.map((t) => tierKey(t.topic_id, t.answer_mode, t.difficulty)));
+  const published = new Map(first.map((f) => [f.topic_id, f.first]));
+  const counts = new Map(players.map((p) => [p.topic_id, p.n]));
+  const variants = new Map<string, Array<(typeof pool)[number]>>();
+  for (const row of pool) {
+    const bucket = variants.get(row.topic_id);
+    if (bucket) bucket.push(row);
+    else variants.set(row.topic_id, [row]);
+  }
   const out: PublicTopic[] = [];
   for (const t of topics) {
     if (t.topic_id === cfg.rewards.classicV2?.topicId) continue;
     const tiers = t.answer_modes.flatMap((am) =>
       DIFFICULTIES.map((df) => {
-        const families =
-          tiersAll.find((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df)?.families ?? 0;
-        const closed = disabled.some((x) => x.topic_id === t.topic_id && x.answer_mode === am && x.difficulty === df);
+        const key = tierKey(t.topic_id, am, df);
+        const families = byTier.get(key) ?? 0;
+        const closed = closedTiers.has(key);
         return { answerMode: am, difficulty: df, available: !closed && families >= need, families };
       }),
     );
@@ -185,10 +196,9 @@ export async function publicTopics(
       MEDIA_TYPES.map((mt) => ({
         answerMode: am,
         mediaType: mt,
-        families: pool
+        families: (variants.get(t.topic_id) ?? [])
           .filter(
             (p) =>
-              p.topic_id === t.topic_id &&
               p.answer_mode === am &&
               p.prompt_type === mt &&
               tiers.some((x) => x.answerMode === am && x.difficulty === p.difficulty && x.available),
@@ -196,8 +206,8 @@ export async function publicTopics(
           .reduce((n, p) => n + p.families, 0),
       })).filter((f) => f.families > 0),
     );
-    const firstAt = first.find((f) => f.topic_id === t.topic_id)?.first ?? null;
-    const n = players.find((p) => p.topic_id === t.topic_id)?.n ?? 0;
+    const firstAt = published.get(t.topic_id) ?? null;
+    const n = counts.get(t.topic_id) ?? 0;
     out.push({
       topicId: t.topic_id,
       slug: t.slug,

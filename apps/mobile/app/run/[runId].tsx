@@ -25,7 +25,7 @@ import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ShareScore } from '../../src/components/ShareScore';
-import { QuestionView } from '../../src/components/QuestionView';
+import { QuestionView, useRemaining } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
@@ -446,6 +446,7 @@ function RunScreen({ runId }: { runId: string }) {
   const checkpoint = run.classic?.checkpointEveryLevels ?? 0;
   const cycle = run.classic && checkpoint > 0 ? (run.classic.level - 1) % checkpoint : 0;
   const stars = run.topic?.starThresholdsPct ? starTargets(total, run.topic.starThresholdsPct) : [];
+  const chests = run.topic?.starThresholdsPct ? starTargets(total * 125, run.topic.starThresholdsPct) : [];
   const marks = run.topic
     ? stars.map((at, i) => ({ at, label: `${i + 1}★` }))
     : checkpoint
@@ -488,6 +489,7 @@ function RunScreen({ runId }: { runId: string }) {
   return (
     <View style={{ flex: 1 }}>
       <Dialog visible={leaving && activeTopic} title="要結束這場挑戰嗎？" onClose={() => setLeaving(false)}>
+        {leaving && question && run.state === 'QUESTION_OPEN' && <ExitCountdown deadline={question.deadlineAt} />}
         <Text style={{ color: palette.ink }}>
           {run.state === 'QUESTION_OPEN' ? '作答倒數會繼續。現在結束，這一題會算逾時。' : '結束後就不能回到這一局。'}
         </Text>
@@ -537,6 +539,37 @@ function RunScreen({ runId }: { runId: string }) {
                 <Text style={styles.scoreUnit}> 分</Text>
               </Text>
             </View>
+          </View>
+        )}
+        {run.topic && !finished && chests.length > 0 && (
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {chests.map((threshold, i) => {
+              const reached = run.score >= threshold;
+              const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
+              return (
+                <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      borderRadius: 9,
+                      borderBottomWidth: 3,
+                      borderBottomColor: reached ? '#96602F' : '#122038',
+                      paddingVertical: 6,
+                      backgroundColor: reached ? color : palette.board,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{ color: reached ? '#142641' : color, fontWeight: '800', fontVariant: ['tabular-nums'] }}
+                    >
+                      {reached ? '✓ ' : ''}
+                      {['銅', '銀', '金'][i]}箱 {threshold}
+                    </Text>
+                  </View>
+                </Pop>
+              );
+            })}
           </View>
         )}
         {result && run.topic && gain > 0 && !finished && (
@@ -858,7 +891,7 @@ function ReviveSheet({
           </Text>
         </View>
       ) : null}
-      <Button label="結束看成績" kind="secondary" onPress={onFinish} busy={busy} />
+      <Button label="結束並查看戰報" kind="secondary" onPress={onFinish} busy={busy} />
     </View>
   );
 }
@@ -961,3 +994,20 @@ const useStyles = makeThemedStyles((palette) =>
     note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
   }),
 );
+
+function ExitCountdown({ deadline }: { deadline: string | number }) {
+  const ms = useRemaining(deadline, true);
+  return (
+    <Text
+      style={{
+        textAlign: 'center',
+        fontSize: 26,
+        fontWeight: '900',
+        color: usePalette().buzzerDeep,
+        fontVariant: ['tabular-nums'],
+      }}
+    >
+      {ms > 0 ? '剩下 ' + Math.ceil(ms / 1000) + ' 秒' : '時間到'}
+    </Text>
+  );
+}

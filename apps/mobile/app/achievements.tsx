@@ -5,8 +5,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { Tag } from '../src/components/game';
+import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
+import { Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Badge } from '../src/components/PlayerRecord';
 import { Banner, Button, Screen } from '../src/components/ui';
@@ -39,6 +39,7 @@ export default function AchievementsScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [choosing, choose] = useState(false);
   const [claiming, setClaiming] = useState<string | null>(null);
   const names = useDisplay((x) => x.display.resources.displayNames);
   // one key per claim attempt, kept across retries of the same tap so a lost response cannot pay twice
@@ -63,6 +64,11 @@ export default function AchievementsScreen() {
       </Screen>
     );
   const list = awards.data.achievements;
+  const filters = [
+    { category: null, label: '全部', unlocked: awards.data.unlockedCount, total: awards.data.total },
+    ...categorySummaries(list),
+  ];
+  const selected = filters.find((c) => c.category === category) ?? filters[0]!;
   const near = nearCompletion(list, exp.achievements);
   const shown = showcaseItems(list, picked);
 
@@ -84,11 +90,14 @@ export default function AchievementsScreen() {
   const needsLink = (a: AchievementView) => guest && (a.reward?.gems ?? 0) > 0;
   const claimable = list.filter((a) => a.claimable && !needsLink(a));
 
-  const refreshAfterClaim = async () => {
+  const refreshAfterClaim = async (gear: boolean) => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ['me'] }),
+      qc.invalidateQueries({ queryKey: ['me'], exact: true }),
+      qc.invalidateQueries({ queryKey: ['me', 'achievements'], exact: true }),
       qc.invalidateQueries({ queryKey: ['credits'] }),
-      qc.invalidateQueries({ queryKey: ['wardrobe'] }),
+      ...(gear
+        ? [qc.invalidateQueries({ queryKey: ['wardrobe'] }), qc.invalidateQueries({ queryKey: ['shop', 'catalog'] })]
+        : []),
     ]);
   };
 
@@ -109,7 +118,7 @@ export default function AchievementsScreen() {
       const r = await api<RewardPaidView>(`/v1/me/achievements/${a.id}/claim`, { method: 'POST', idempotencyKey: key });
       announce(`achievement:${a.id}`, r);
       setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
-      await refreshAfterClaim();
+      await refreshAfterClaim(r.items.granted.length > 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
@@ -150,7 +159,7 @@ export default function AchievementsScreen() {
         kind: 'success',
         text: `${r.claimed.length ? claimedText(total, names, itemNames) : ''}${waiting}` || '沒有可以領的獎勵。',
       });
-      await refreshAfterClaim();
+      await refreshAfterClaim(total.items.granted.length > 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
@@ -222,21 +231,25 @@ export default function AchievementsScreen() {
         </View>
       )}
 
-      <View style={styles.chips}>
-        <Chip
-          label={`全部 ${awards.data.unlockedCount}/${awards.data.total}`}
-          selected={category === null}
-          onPress={() => setCategory(null)}
-        />
-        {categorySummaries(list).map((c) => (
-          <Chip
-            key={c.category}
-            label={`${c.label} ${c.unlocked}/${c.total}`}
-            selected={category === c.category}
-            onPress={() => setCategory(c.category)}
+      <Button
+        icon="grid"
+        kind="secondary"
+        label={selected.label + '　' + selected.unlocked + ' / ' + selected.total}
+        onPress={() => choose(true)}
+      />
+      <Sheet title="成就分類" visible={choosing} onClose={() => choose(false)}>
+        {filters.map((c) => (
+          <Button
+            key={c.category ?? 'all'}
+            kind={c.category === category ? 'primary' : 'quiet'}
+            label={c.label + '　' + c.unlocked + ' / ' + c.total}
+            onPress={() => {
+              setCategory(c.category);
+              choose(false);
+            }}
           />
         ))}
-      </View>
+      </Sheet>
 
       {inCategory(list, category).length === 0 ? (
         <EmptyView text="這個分類還沒有成就。" />
@@ -262,6 +275,9 @@ export default function AchievementsScreen() {
                       {`獎勵：${rewardText(a.reward, names, itemNames)}`}
                       {a.claimedAt ? '・已領取' : ''}
                     </Text>
+                  ) : null}
+                  {a.state === 'UNLOCKED' && a.reward && !a.claimedAt && !a.claimable ? (
+                    <Text style={styles.desc}>這份獎勵目前無法領取，解鎖紀錄會保留。</Text>
                   ) : null}
                   {a.claimable && needsLink(a) ? (
                     <Text style={styles.desc}>綁定帳號後即可領取含汪鑽的獎勵。</Text>
@@ -361,7 +377,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     slotText: { color: palette.wainscotDeep, fontSize: font.caption, fontWeight: '700' },
     shelfNote: { color: palette.wainscotDeep, fontSize: font.small },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+
     list: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

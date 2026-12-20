@@ -77,6 +77,7 @@ function Trial({ close }: { close: () => void }) {
       </View>
       <ScrollView
         key={category?.name ?? (playing ? index : categories ? 'list' : 'menu')}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.body}
       >
@@ -156,7 +157,7 @@ function Trial({ close }: { close: () => void }) {
                 </Text>
                 <Text style={s.label}>{q.e}</Text>
                 <Button
-                  label={index === 9 ? '看成績' : '下一題'}
+                  label={index === 9 ? '看戰報' : '下一題'}
                   onPress={() => {
                     setInput('');
                     setCorrect(null);

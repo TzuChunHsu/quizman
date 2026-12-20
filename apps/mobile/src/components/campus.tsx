@@ -3,7 +3,7 @@
  * counters, lives / progress / Fever / multiplier badges and the load / empty / error states with the corgi host.
  * Presentation only: every number shown comes from the server.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import {
   AccessibilityInfo,
@@ -18,14 +18,13 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { CORGI_POSE, CORGI_PROGRESS_RUN, type CorgiPose } from '../lib/brand-art';
-import { stickerCardSummary, stickerGrid } from '../lib/campus.logic';
+
 import { useSession } from '../state/session';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { Button, Display } from './ui';
 import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
-import { cue } from '../lib/feedback';
 
 const mascot = require('../../assets/brand/mascot-256.png');
 
@@ -253,79 +252,6 @@ export function ReactionLine({ text, tone = 'neutral' }: { text: string; tone?: 
       <View style={[s.reactionBubble, { borderColor: edge }]}>
         <Text style={[s.reactionText, { color: edge }]}>{text}</Text>
       </View>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------- 榮譽集點卡
-
-/**
- * Honour sticker card (校園集點卡): one cell per 10 柯基幣 earned from milestones today, `perRow` cells per row
- * (config ui.stickerGridPerRow, default 10) up to the shared daily cap. Shows earned progress only.
- */
-export function StickerCard({
-  stickers,
-  capStickers,
-  milestones,
-  capMilestones,
-  perRow,
-  coinName,
-}: {
-  stickers: number;
-  capStickers: number;
-  milestones: number;
-  capMilestones: number;
-  perRow: number;
-  coinName: string;
-}) {
-  const palette = usePalette();
-  const s = useStyles();
-  const previous = useRef(stickers);
-  const [stamp, setStamp] = useState<number>();
-  useEffect(() => {
-    const old = previous.current;
-    previous.current = stickers;
-    if (stickers > old) {
-      cue('gift_open');
-      setStamp(stickers);
-    } else if (stickers < old) setStamp(undefined);
-  }, [stickers]);
-  const g = stickerGrid(stickers, capStickers, perRow);
-  const fSmall = useFont(font.small, 18);
-  return (
-    <View
-      style={s.stickerCard}
-      accessible
-      accessibilityLabel={`今日集點卡：${stickerCardSummary(stickers, capStickers, milestones, capMilestones)}（${coinName}）`}
-    >
-      <View style={s.stickerHead}>
-        <View style={s.punchHole} />
-        <Display size={font.body} color={palette.corgiDeep} style={{ flex: 1 }}>
-          今日集點卡
-        </Display>
-        <Text style={[s.stickerSummary, fSmall]}>
-          {stickerCardSummary(stickers, capStickers, milestones, capMilestones)}
-        </Text>
-      </View>
-      {Array.from({ length: g.rows }, (_, r) => (
-        <View key={r} style={s.stickerRow}>
-          {Array.from({ length: g.perRow }, (_, c) => {
-            const i = r * g.perRow + c;
-            if (i >= g.total) return <View key={c} style={s.stickerCellEmpty} />;
-            const on = i < g.filled;
-            return (
-              <Pop
-                key={c}
-                event={stamp === i + 1 ? stamp : undefined}
-                style={[s.stickerCell, on ? s.stickerOn : s.stickerOff]}
-              >
-                {on ? <ResourceIcon kind="coins" size={18} /> : null}
-              </Pop>
-            );
-          })}
-        </View>
-      ))}
-      <Text style={[s.muted, fSmall]}>每格是 10 張{coinName}，只顯示已入帳的固定獎勵；台灣時間午夜換新卡。</Text>
     </View>
   );
 }
@@ -822,37 +748,6 @@ const useStyles = makeThemedStyles((palette) =>
     },
     overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
     overlayHint: { color: palette.white, opacity: 0.85, fontSize: font.small },
-    stickerCard: {
-      backgroundColor: palette.corgiSoft,
-      borderRadius: radius.plate,
-      borderWidth: 1.5,
-      borderColor: '#EFC59A',
-      borderStyle: 'dashed',
-      padding: space.md,
-      gap: space.xs + 2,
-    },
-    stickerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
-    punchHole: {
-      width: 12,
-      height: 12,
-      borderRadius: 6,
-      backgroundColor: palette.floor,
-      borderWidth: 1,
-      borderColor: '#EFC59A',
-    },
-    stickerSummary: { color: palette.corgiDeep, fontWeight: '700' },
-    stickerRow: { flexDirection: 'row', gap: 3 },
-    stickerCell: {
-      flex: 1,
-      aspectRatio: 1,
-      borderRadius: 99,
-      borderWidth: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    stickerOn: { backgroundColor: palette.plaster, borderColor: palette.chalkDeep },
-    stickerOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: '#EFC59A', borderStyle: 'dashed' },
-    stickerCellEmpty: { flex: 1, aspectRatio: 1 },
     muted: { color: palette.inkSoft },
     pill: {
       flexDirection: 'row',

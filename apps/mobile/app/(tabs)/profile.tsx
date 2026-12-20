@@ -26,6 +26,7 @@ import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 
@@ -55,7 +56,12 @@ export default function Profile() {
       ? `Lv.${me.xp.level}・已達最高等級`
       : `Lv.${me.xp.level}・${me.xp.intoLevel} / ${me.xp.toNext} XP`;
   return (
-    <Screen edges={[]} backdrop={<SceneBackdrop uri={profileBg} scrim={0.78} scrimColor={palette.floor} />}>
+    <Screen
+      edges={[]}
+      backdrop={
+        <SceneBackdrop uri={profileBg ?? STAGE_DEFAULT} scrim={profileBg ? 0.78 : 0.9} scrimColor={palette.floor} />
+      }
+    >
       <StudentId
         name={me.nickname}
         outfit={outfit.data}
@@ -113,6 +119,15 @@ export default function Profile() {
       {fields && !me.isGuest && friendsOn && social.data?.display && (
         <StageShare
           profile
+          outfit={
+            outfit.data
+              ? {
+                  cdn: outfit.data.cdn,
+                  avatar: fields.includes('avatar') ? outfit.data.avatar : undefined,
+                  frame: fields.includes('frame') ? outfit.data.frame : undefined,
+                }
+              : undefined
+          }
           copy={{
             title: fields.includes('nickname') ? me.nickname : '玩家名片',
             value: social.data.display,
@@ -134,7 +149,7 @@ export default function Profile() {
 
       {(friendsOn || referralsOn) && social.data ? (
         <FriendCodeCard
-          code={social.data.code}
+          code={fields && !me.isGuest && friendsOn ? undefined : social.data.code}
           display={social.data.display}
           onOpen={() => router.push(friendsOn ? '/friends' : '/referral')}
         />
@@ -166,7 +181,7 @@ export default function Profile() {
 }
 
 /** 我的好友碼 (SOC-03): the permanent code, shared through the system sheet, which also offers 複製. */
-function FriendCodeCard({ code, display, onOpen }: { code: string; display: string; onOpen: () => void }) {
+function FriendCodeCard({ code, display, onOpen }: { code: string | undefined; display: string; onOpen: () => void }) {
   const styles = useStyles();
   return (
     <View style={styles.card}>
@@ -176,7 +191,11 @@ function FriendCodeCard({ code, display, onOpen }: { code: string; display: stri
           {display}
         </Text>
       </View>
-      <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
+      {code ? (
+        <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
+      ) : (
+        <Button label="好友" icon="users" compact kind="secondary" onPress={onOpen} />
+      )}
     </View>
   );
 }

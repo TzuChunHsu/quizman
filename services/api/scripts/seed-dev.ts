@@ -209,6 +209,26 @@ try {
         (art.skipped.length ? `; skipped ${art.skipped.length}: ${art.skipped.slice(0, 3).join(' | ')}` : ''),
     );
   }
+  // Exercise the published score-chest schedule locally without enabling unrelated random drops.
+  const preset = JSON.parse(readFileSync(resolve(repo, 'infra/directus/classic-v2.example.json'), 'utf8')).rewards
+    .classicV2;
+  const general = m.topics[0]!;
+  general.slug = 'classic-general';
+  m.config = {
+    ...m.config,
+    rewards: {
+      ...((m.config as Record<string, unknown>).rewards as object),
+      classicV2: {
+        ...preset,
+        topicId: general.topicId,
+        items: [],
+        tiers: preset.tiers.map((tier: { from: number; name: string; base: number }) => ({
+          ...tier,
+          rates: [0, 0, 0],
+        })),
+      },
+    },
+  };
   body.manifestHash = await sha256(canonicalJson(m));
   const r = await publish(sql, body, { poolGate: 'warn', activate: { expectedActive }, actor: 'seed-dev' });
   console.log(`published + activated ${releaseId}`, JSON.stringify(r).slice(0, 300));

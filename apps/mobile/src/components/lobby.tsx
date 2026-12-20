@@ -97,7 +97,7 @@ export function Hero({
         accessible={false}
       />
       <View style={{ width: '45%', marginLeft: '4%', gap: compact ? 6 : 10 }}>
-        <StageMark compact />{' '}
+        <StageMark compact />
         {!compact && (
           <Text style={[s.label, { fontSize: 13, textAlign: 'left' }]} numberOfLines={1}>
             經典闖關 · {cost}

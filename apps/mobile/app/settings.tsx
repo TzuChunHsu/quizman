@@ -159,12 +159,11 @@ export default function SettingsScreen() {
         />
         {themes.data?.enabled && (
           <>
-            {' '}
             <Body small muted>
               已裝備的首頁主題會優先套用在大廳，其餘畫面使用上方設定。
             </Body>
             <MenuRow
-              icon="school"
+              icon="grid"
               label="選購首頁主題"
               onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
             />

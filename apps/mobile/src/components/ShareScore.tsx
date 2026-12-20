@@ -3,17 +3,35 @@ import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } fro
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { cardCopy, type CardResult } from '../lib/stage.logic';
+import { CosmeticAvatar } from './cosmetics';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Button } from './ui';
 
 export function ShareScore({ result }: { result: CardResult }) {
   return <StageShare copy={cardCopy(result)} />;
 }
-export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof cardCopy>; profile?: boolean }) {
+export function StageShare({
+  copy,
+  profile = false,
+  outfit,
+}: {
+  copy: ReturnType<typeof cardCopy>;
+  profile?: boolean;
+  outfit?: EquipmentArt;
+}) {
   const card = useRef<ComponentRef<typeof View>>(null);
   const [ready, setReady] = useState(false);
   const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const mascot = (
+    <Image
+      source={require('../../assets/brand/mascot-256.png')}
+      style={s.mascot}
+      onLoadEnd={() => setReady(true)}
+      fadeDuration={0}
+    />
+  );
   const message = profile
     ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
     : `我在考考你 ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
@@ -54,7 +72,7 @@ export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof 
         <View ref={card} collapsable={false} style={s.card}>
           <Image
             source={require('../../assets/p0/ranked-season-arena.webp')}
-            onLoad={() => loaded(true)}
+            onLoadEnd={() => loaded(true)}
             style={[StyleSheet.absoluteFill, { opacity: 0.38 }]}
             fadeDuration={0}
           />
@@ -67,7 +85,7 @@ export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof 
             </Text>
           </View>
           <View style={s.paper}>
-            <Text allowFontScaling={false} style={s.title}>
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
               {copy.title}
             </Text>
             <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={s.value}>
@@ -81,12 +99,7 @@ export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof 
               {copy.detail}
             </Text>
           </View>
-          <Image
-            source={require('../../assets/brand/mascot-256.png')}
-            style={s.mascot}
-            onLoad={() => setReady(true)}
-            fadeDuration={0}
-          />
+          {profile ? <CosmeticAvatar outfit={outfit} size={124} fallback={mascot} /> : mascot}
           <Text allowFontScaling={false} style={s.call}>
             {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
           </Text>
@@ -96,6 +109,7 @@ export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof 
         label={profile ? '分享玩家名片與好友碼' : '分享戰報'}
         kind="quiet"
         icon="share"
+        disabled={!ready || !backgroundReady}
         busy={busy}
         onPress={() => void share()}
       />
