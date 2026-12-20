@@ -182,6 +182,7 @@ export async function rankedSummary(sql: AnySql, userId: string) {
         season_id: string;
         season_name: string;
         season_status: string;
+        ends_at: Date;
         answer_mode: string;
         rating: number;
         wins: number;
@@ -193,7 +194,7 @@ export async function rankedSummary(sql: AnySql, userId: string) {
         best_win_streak: number;
       }[]
     >`
-      SELECT r.season_id, s.name AS season_name, s.status AS season_status, r.answer_mode, r.rating, r.wins, r.losses,
+      SELECT r.season_id, s.name AS season_name, s.status AS season_status, s.ends_at, r.answer_mode, r.rating, r.wins, r.losses,
              r.draws, r.games, r.peak_rating, r.current_win_streak, r.best_win_streak
       FROM game.ratings r JOIN game.seasons s ON s.season_id = r.season_id
       WHERE r.user_id = ${userId}
@@ -204,6 +205,7 @@ export async function rankedSummary(sql: AnySql, userId: string) {
         return {
           seasonId: r.season_id,
           seasonName: r.season_name,
+          endsAt: r.ends_at.toISOString(),
           current: r.season_status === 'ACTIVE',
           answerMode: r.answer_mode,
           rating: r.rating,

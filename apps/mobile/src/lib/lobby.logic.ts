@@ -19,3 +19,13 @@ export function loginWindow(clock: () => number = Date.now) {
   };
 }
 export const loginSupply = loginWindow();
+
+export function seasonRemaining(endsAt: string | undefined, now: number) {
+  if (!endsAt) return null;
+  const ms = Date.parse(endsAt) - now;
+  if (!Number.isFinite(ms)) return null;
+  if (ms <= 0) return '賽季已結束';
+  if (ms < 3600000) return '剩 ' + Math.ceil(ms / 60000) + ' 分鐘';
+  if (ms < 86400000) return '剩 ' + Math.ceil(ms / 3600000) + ' 小時';
+  return '剩 ' + Math.ceil(ms / 86400000) + ' 天';
+}

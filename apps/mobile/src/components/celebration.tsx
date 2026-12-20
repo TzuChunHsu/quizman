@@ -47,7 +47,9 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
               contentFit="contain"
               accessible={false}
             />
-            <Text style={styles.label}>Lv. {level}</Text>
+            <Text style={styles.level} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={'等級 ' + level}>
+              {level}
+            </Text>
           </View>
         ) : null}
         {unlocked.length > 0 && <Text style={styles.label}>{unlocked.map((a) => a.title).join('、')}</Text>}
@@ -71,5 +73,13 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
 }
 const styles = StyleSheet.create({
   stage: { width: '100%', height: 152, alignItems: 'center', justifyContent: 'center' },
+  level: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 22,
+    textAlign: 'center',
+    width: 54,
+    transform: [{ translateY: 20 }],
+  },
   label: { color: '#FFFFFF', textAlign: 'center', fontWeight: '800', fontSize: 17, padding: 8 },
 });

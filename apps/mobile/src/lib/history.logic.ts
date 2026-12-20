@@ -50,6 +50,7 @@ export interface HistoryPage {
 export interface RankedSeasonView {
   seasonId: string;
   seasonName: string;
+  endsAt?: string;
   current: boolean;
   answerMode: AnswerMode;
   rating: number;

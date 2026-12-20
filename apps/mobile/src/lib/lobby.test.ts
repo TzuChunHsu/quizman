@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { loginWindow, resolveScheme } from './lobby.logic';
+import { seasonRemaining, loginWindow, resolveScheme } from './lobby.logic';
 import { parseExperience, shouldShowSupplyPopup } from './experience';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 describe('P0 lobby', () => {
+  it('rounds remaining season time up without showing stale or invented dates', () => {
+    const now = Date.parse('2026-12-20T00:00:00Z');
+    const at = (ms: number) => seasonRemaining(new Date(now + ms).toISOString(), now);
+    expect(seasonRemaining(undefined, now)).toBeNull();
+    expect(seasonRemaining('invalid', now)).toBeNull();
+    expect(at(0)).toBe('賽季已結束');
+    expect(at(1)).toBe('剩 1 分鐘');
+    expect(at(3600000)).toBe('剩 1 小時');
+    expect(at(86400001)).toBe('剩 2 天');
+  });
   it('resolves appearance on launch, system change and manual override', () => {
     expect(resolveScheme(undefined, null)).toBe('light');
     expect(resolveScheme('system', 'dark')).toBe('dark');

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/lib/api';
 import type { RankedSeasonView } from '../../src/lib/history.logic';
 import { parseCatalog } from '../../src/lib/survival.logic';
+import { seasonRemaining } from '../../src/lib/lobby.logic';
 import { ModeCard } from '../../src/components/lobby';
 import { useRankedAvailability } from '../../src/lib/use-ranked-availability';
 /**
@@ -60,6 +61,7 @@ export default function Battle() {
     staleTime: 60000,
   });
   const current = seasons.data?.seasons.find((s) => s.current);
+  const remaining = seasonRemaining(current?.endsAt, now);
   const survival = useQuery({
     queryKey: ['survival-categories'],
     enabled: d.roomsEnabled,
@@ -87,18 +89,26 @@ export default function Battle() {
           style={StyleSheet.absoluteFill}
           accessible={false}
         />
-        <View style={{ width: '45%', marginLeft: '5%', gap: 8 }}>
-          <Text style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21 }} numberOfLines={2}>
+        <View style={{ width: '45%', marginLeft: '5%', gap: 5 }}>
+          <Text
+            style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19 }}
+            adjustsFontSizeToFit
+            numberOfLines={2}
+          >
             {current?.seasonName ?? '本季排位'}
           </Text>
-          {me?.ratings.map((r) => (
-            <View key={r.answerMode} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <RankBadge tier={r.tier} size={32} />
-              <Text style={{ color: '#FFFFFF', flexShrink: 1 }} numberOfLines={1}>
-                {labels[r.answerMode]} {r.rating}
-              </Text>
+          {remaining && (
+            <Text style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit>
+              {remaining}
+            </Text>
+          )}
+          {!!me?.ratings.length && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {me.ratings.map((r) => (
+                <RankBadge key={r.answerMode} tier={r.tier} size={28} />
+              ))}
             </View>
-          ))}
+          )}
         </View>
       </View>
       {(duel || rankedDuel || hasSurvival) && (
