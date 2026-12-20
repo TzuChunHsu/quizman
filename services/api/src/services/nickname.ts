@@ -79,6 +79,10 @@ export interface RenameQuoteDto {
   nicknameMax: number;
 }
 
+// An introductory change may have been consumed before paid rename opened.
+function remainingChanges(cfg: GameConfig, c: Counts, p: ProfileRow) {
+  return freeLeft(cfg, { ...c, free: Math.max(c.free, p.nickname_free_change ? 0 : 1) });
+}
 /** What the rename sheet shows. Read-only; the confirmation checks everything again. */
 export async function renameQuote(sql: AnySql, cfg: GameConfig, p: ProfileRow, now: number): Promise<RenameQuoteDto> {
   const base = { nicknameMin: cfg.user.nicknameMin, nicknameMax: cfg.user.nicknameMax };
@@ -106,7 +110,7 @@ export async function renameQuote(sql: AnySql, cfg: GameConfig, p: ProfileRow, n
       guestMustLink: false,
     };
   }
-  const left = freeLeft(cfg, await counts(sql, p.user_id));
+  const left = remainingChanges(cfg, await counts(sql, p.user_id), p);
   const terms = renameTerms(cfg, now);
   const free = left > 0 || terms.price === 0;
   const w = await balances(sql, p.user_id);
@@ -160,7 +164,7 @@ export async function renameNickname(
   if (!p) throw new ApiError('NOT_FOUND', 'profile not found');
   if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   if (name === p.nickname) throw new ApiError('VALIDATION_FAILED', 'the new nickname is the same as the current one');
-  const left = freeLeft(cfg, await counts(tx, userId));
+  const left = remainingChanges(cfg, await counts(tx, userId), p);
   const terms = renameTerms(cfg, now);
   const changeId = newId();
   const key = opts.idempotencyKey ?? null;

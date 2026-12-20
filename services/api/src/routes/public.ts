@@ -107,10 +107,10 @@ export function publicRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { config: cfg } = await loadActiveConfig(d.sql, now);
-    const q = query(c, BoardQ);
+    const q = query(c, BoardQ.extend({ top: z.literal('100').optional() }));
     const season = await activeSeason(d.sql, now);
     if (!season) return ok(c, { seasonId: null, entries: [] });
-    const size = cfg.leaderboard.pageSize;
+    const size = q.top && !q.page ? 100 : cfg.leaderboard.pageSize;
     const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
     const gm = cfg.tiers.thresholds[5];
     const entries = rows.map((row, i) => {

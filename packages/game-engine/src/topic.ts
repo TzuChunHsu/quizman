@@ -56,6 +56,15 @@ export interface TopicRewardOutcome {
   xp: number;
 }
 
+/** Use only elapsed time measured by the server. */
+export function topicPoints(correct: boolean, elapsedMs: number | undefined, limitMs: number) {
+  if (!correct || limitMs <= 0) return 0;
+  const remaining = Math.max(0, limitMs - Math.max(0, elapsedMs ?? limitMs));
+  return 100 + Math.floor((50 * remaining) / limitMs);
+}
+export function topicChest(n: number, score: number, pct: readonly [number, number, number]) {
+  return computeStars(n * 125, Math.min(n * 125, score), pct);
+}
 /** Pure reward resolution; persistence enforces uniqueness again with DB constraints. */
 export function resolveTopicResult(
   rules: TopicRules,

@@ -97,6 +97,7 @@ it('pays the second star once and every completed replay', async () => {
       difficulty: 'NORMAL',
     });
     for (let i = 0; i < 10; i++) run = (await answer(tok, run, i < score)).result.run;
+    expect(run.score).toBe(score * 150);
     expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(total);
   }
 });

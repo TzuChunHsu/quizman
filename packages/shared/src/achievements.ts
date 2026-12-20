@@ -161,7 +161,7 @@ function track(
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ---- 新手
-  a('first_exam', 'NEWCOMER', 'common', '第一次考試', '完成第一場單人考試。', c('soloGames', 'ALL', 1), { coins: 50 }),
+  a('first_exam', 'NEWCOMER', 'common', '初次登場', '完成第一場單人挑戰。', c('soloGames', 'ALL', 1), { coins: 50 }),
   a('first_ten_right', 'NEWCOMER', 'common', '漸入佳境', '累計答對 10 題。', c('correct', 'ALL', 10), { coins: 50 }),
   a('first_ranked', 'NEWCOMER', 'common', '排位初登場', '完成第一場排位賽。', c('games', 'RANKED', 1), { coins: 60 }),
   a('first_survival', 'NEWCOMER', 'common', '逛三園新手', '完成第一場逛三園。', c('survivalGames', 'ALL', 1), {

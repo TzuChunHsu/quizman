@@ -51,6 +51,9 @@ const LOCAL_FLAGS = {
   referrals: true,
   missions: true,
   achievementRewards: true,
+  paidRename: true,
+  wardrobe: true,
+  shopRotation: true,
   opponentCosmetics: true,
   accountCenter: true,
   categorySurvival: true,
@@ -63,6 +66,7 @@ const config = {
   ...TEST_CONFIG_LAYER,
   global: { ...TEST_CONFIG_LAYER.global, minClientVersion: app.expo.version },
   flags: LOCAL_FLAGS,
+  user: { nicknameChangeCooldownMs: 0, freeNicknameChanges: 1 },
 };
 const art = cosmeticDir || mediaDir ? loadDevArtCatalog(repo) : null;
 /** Copies catalogue files into a local stand-in bucket as `<sha256>.webp`. */

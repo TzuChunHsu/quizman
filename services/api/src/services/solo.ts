@@ -16,6 +16,8 @@ import {
   finishClassic,
   initClassicState,
   resolveTopicResult,
+  topicPoints,
+  topicChest,
   revivePrice,
   stageForLevel,
   type AnswerMode,
@@ -389,7 +391,12 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
         firstClearAwarded: awarded.includes('FIRST_CLEAR'),
         firstThreeStarAwarded: awarded.includes('FIRST_THREE_STAR'),
       },
-      { completion: completed ? cfg.xp.topicCompletion : 0, firstThreeStar: cfg.xp.topicFirstThreeStar },
+      {
+        completion: completed
+          ? cfg.xp.topicCompletion + Math.floor((cfg.xp.topicCompletion * run.score) / (150 * t.questionCount))
+          : 0,
+        firstThreeStar: cfg.xp.topicFirstThreeStar,
+      },
     );
     await tx`
       INSERT INTO game.topic_progress (user_id, topic_id, answer_mode, difficulty, ruleset, question_count, best_stars, best_correct, plays)
@@ -408,10 +415,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     out.stars = r.stars;
     if (completed && t.correct > (prev?.best_correct ?? 0)) out.personalBest = true;
     const policy = cfg.rewards.classicV2;
+    const chest = completed ? topicChest(t.questionCount, run.score, cfg.topic.starThresholdsPct) : 0;
+    out.score = run.score;
+    if (policy) out.chestTier = chest;
     const second = policy ? cfg.topic.firstClearCoins[base.difficulty] : 0;
     if (policy && completed) {
-      const repeat = policy.repeats[base.difficulty][r.stars]!;
-      out.repeatCoins = r.stars || t.correct * 10 >= 3 * t.questionCount ? repeat : 0;
+      const repeat = policy.repeats[base.difficulty][chest]!;
+      out.repeatCoins = chest || run.score >= 30 * t.questionCount ? repeat : 0;
       if (Number(out.repeatCoins) > 0)
         await credit(tx, run.user_id, 'coins', Number(out.repeatCoins), {
           sourceType: 'TOPIC_REPEAT',
@@ -616,6 +626,7 @@ async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, n
         state: done ? 'FINISHED' : 'REVEAL',
         question_index: run.question_index + 1,
         correct: next.correct,
+        score: run.score + topicPoints(j.correct, j.elapsedMs, j.limitMs),
         stars: done ? computeStars(next.questionCount, next.correct, cfg.topic.starThresholdsPct) : null,
         finished_at: done ? new Date(now) : null,
         finish_reason: done ? 'COMPLETED' : null,

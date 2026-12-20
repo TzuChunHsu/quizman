@@ -134,6 +134,15 @@ async function gameFinished(userId: string, key: string) {
 }
 
 describe('achievement rewards', () => {
+  it('does not offer an unlock without an earned snapshot', async () => {
+    const p = await player();
+    await h.admin`INSERT INTO game.player_awards(user_id,award_id,kind,definition_version,unlocked_at,source_event) VALUES(${p.userId},'ops_coins','ACHIEVEMENT',1,now(),'test')`;
+    const view = await call(h, 'GET', '/v1/me/achievements', { token: p.tok });
+    expect(view.body.data.claimableCount).toBe(0);
+    expect(view.body.data.achievements).toContainEqual(
+      expect.objectContaining({ id: 'ops_coins', state: 'UNLOCKED', claimable: false }),
+    );
+  });
   it('pays an unlocked achievement once, and replays the same claim without paying again', async () => {
     const p = await player();
     const locked = await call(h, 'POST', '/v1/me/achievements/ops_coins/claim', { token: p.tok, idem: idemKey() });
