@@ -15,7 +15,7 @@ import { linkProvider, listIdentities, unlinkProvider } from '../lib/supabase';
 import { useDisplay } from '../state/display';
 import { font, makeThemedStyles, space } from '../theme';
 import { Dialog } from './game';
-import { Banner, Body, Button } from './ui';
+import { TransientNotice, Body, Button } from './ui';
 
 export function AccountCenter() {
   const styles = useStyles();
@@ -79,7 +79,7 @@ export function AccountCenter() {
   return (
     <View style={{ gap: space.sm }}>
       <Body>{ACCOUNT_CENTER.intro}</Body>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       <Text style={styles.header}>{ACCOUNT_CENTER.linkedHeader}</Text>
       {linked.map((r) => (
         <View key={r.identityId || r.provider} style={styles.row}>

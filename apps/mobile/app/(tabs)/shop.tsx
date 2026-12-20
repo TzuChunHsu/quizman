@@ -1,6 +1,6 @@
 /**
  * 造型館 (docs/UI_REBRAND_GUIDE.md §造型館): cosmetics only, never affects winning. Editorial layout: a clean header
- * with the wallet, two quiet rewarded-ad tiles (daily 汪鑽, free 柯基幣), the 儲值與禮包 entry, then the shelf by
+ * with the wallet, currently redeemable rewards, 儲值與禮包, then the shelf by
  * category (頭像 / 頭像框 / 個人名牌 / 稱號 / 表情包 / 組合包 first). Item prices come from a server quote and are
  * confirmed before charging. Platform purchases live on the store page (app/store.tsx).
  *
@@ -13,15 +13,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Hero } from '../../src/components/lobby';
 import { HomePaletteContext } from '../../src/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
 import { BannerPreview } from '../../src/components/BannerPreview';
-import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
 import { CostLine, Dialog, Sheet, Tag } from '../../src/components/game';
-import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
+import { ResourceIcon } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
-import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Screen } from '../../src/components/ui';
 import {
   prefetchListArt,
   useCosmeticEquipment,
@@ -38,7 +37,9 @@ import { cue } from '../../src/lib/feedback';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
-import { useLiveOps } from '../../src/lib/liveops';
+import { useLiveOps, usePendingAd } from '../../src/lib/liveops';
+import { adButton, canPlayAd, placement } from '../../src/lib/liveops.logic';
+import { rewardUnit } from '../../src/lib/rewarded';
 import { applyShopPurchase, catalogPath, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
@@ -57,22 +58,22 @@ import {
 import { Image } from 'expo-image';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
 
-/** Cosmetic slots (DB item_type) → zh-TW label and a placeholder mark until licensed art ships (T06-04). */
-const TYPES: Record<string, { label: string; icon: IconName }> = {
-  home_theme: { label: '首頁主題', icon: 'grid' },
-  avatar: { label: '頭像', icon: 'idcard' },
-  frame: { label: '頭像框', icon: 'grid' },
-  nameplate: { label: '個人名牌', icon: 'pin' },
-  profile_background: { label: '個人背景', icon: 'grid' },
-  battle_background: { label: '對戰背景', icon: 'flag' },
-  vs_banner: { label: 'VS 橫幅', icon: 'flag' },
-  answer_effect: { label: '答題演出', icon: 'sparkle' },
-  victory_animation: { label: '勝利動畫', icon: 'trophy' },
-  emote_pack: { label: '表情包', icon: 'chat' },
-  title: { label: '稱號', icon: 'medal' },
-  bundle: { label: '組合包', icon: 'star' },
+/** Cosmetic slots (DB item_type) → zh-TW label. */
+const TYPES: Record<string, { label: string }> = {
+  home_theme: { label: '首頁主題' },
+  avatar: { label: '頭像' },
+  frame: { label: '頭像框' },
+  nameplate: { label: '個人名牌' },
+  profile_background: { label: '個人背景' },
+  battle_background: { label: '對戰背景' },
+  vs_banner: { label: 'VS 橫幅' },
+  answer_effect: { label: '答題演出' },
+  victory_animation: { label: '勝利動畫' },
+  emote_pack: { label: '表情包' },
+  title: { label: '稱號' },
+  bundle: { label: '組合包' },
 };
 /** The six 造型館 categories come first, in this order; other slots follow. */
 const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle', 'home_theme'];
@@ -89,13 +90,32 @@ const RARITY: Record<string, { label: string; tone: 'navy' | 'corgi' | 'green' |
 };
 
 export default function ShopScreen() {
-  const palette = usePalette();
   const styles = useStyles();
   const disp = useDisplay((x) => x.display);
   const names = disp.resources.displayNames;
   const qc = useQueryClient();
   const router = useRouter();
   const liveops = useLiveOps();
+  const pendingGems = usePendingAd('shopDailyGems');
+  const pendingCoins = usePendingAd('shopFreeCoins');
+  const ads = (
+    [
+      { which: 'shopDailyGems', pending: pendingGems.data, currency: 'gems' },
+      { which: 'shopFreeCoins', pending: pendingCoins.data, currency: 'coins' },
+    ] as const
+  ).filter(({ which, pending }) => {
+    if (pending) return true; // Preserve recovery even when the placement is now disabled.
+    return (
+      adButton(
+        placement(liveops.data, which),
+        { coins: names.coins, gems: names.gems, credits: names.play_credit },
+        {
+          canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit(which)),
+          now: Date.now(),
+        },
+      ).kind !== 'off'
+    );
+  });
   const me = useSession((s) => s.me);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -335,23 +355,24 @@ export default function ShopScreen() {
 
   return (
     <Screen edges={[]} backdrop={<View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.floor]} />}>
-      <View style={styles.head}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.sign}>造型館</Text>
-          <Text style={styles.signNote}>換上喜歡的造型，帶著它上場。</Text>
+      <View style={styles.wallet}>
+        <View style={styles.walletHead}>
+          <Text style={styles.walletHeading}>我的資產</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/store')}
+            style={({ pressed }) => [styles.storeEntry, pressed && styles.pricePressed]}
+          >
+            <Text style={styles.storeLabel}>儲值與禮包</Text>
+          </Pressable>
         </View>
         {wallet ? (
-          <View style={styles.wallet}>
+          <View style={styles.walletBalances}>
             {(['coins', 'gems'] as const).map((kind) => {
               const value = wallet[kind].toLocaleString('zh-TW');
               return (
-                <View
-                  key={kind}
-                  style={[styles.walletEntry, kind === 'coins' ? styles.coinsWallet : styles.gemsWallet]}
-                  accessible
-                  accessibilityLabel={`${names[kind]} ${value}`}
-                >
-                  <ResourceIcon kind={kind} size={34} />
+                <View key={kind} style={styles.walletEntry} accessible accessibilityLabel={`${names[kind]} ${value}`}>
+                  <ResourceIcon kind={kind} size={27} />
                   <View style={styles.walletText}>
                     <Text style={styles.walletLabel}>{names[kind]}</Text>
                     <Text style={styles.walletValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -364,57 +385,45 @@ export default function ShopScreen() {
           </View>
         ) : null}
       </View>
-      <View style={styles.bento}>
-        <Card style={[styles.tile, styles.gemsWallet]}>
-          <Text style={styles.kicker}>每日{names.gems}</Text>
-          <AdRewardButton liveops={liveops.data} which="shopDailyGems" onMessage={setMsg} dark />
-        </Card>
-        <Card style={[styles.tile, styles.coinsWallet]}>
-          <Text style={styles.kicker}>免費{names.coins}</Text>
-          <AdRewardButton liveops={liveops.data} which="shopFreeCoins" onMessage={setMsg} dark />
-        </Card>
-      </View>
-      <Card style={styles.storeEntry} onPress={() => router.push('/store')} label="打開儲值與禮包">
-        <ResourceIcon kind="gems" size={28} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.shelfItemName}>儲值與禮包</Text>
-          <Body small style={styles.signNote}>
-            破冰首儲包、俱樂部月卡、{names.gems}組合
-          </Body>
-        </View>
-        <Icon name="chevron" size={18} color={ink.soft} />
-      </Card>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
-      {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
-
-      {!shop.isLoading && firstPage ? (
-        <View style={styles.currencyFilters} accessibilityLabel="商品貨幣">
-          {([null, 'coins', 'gems'] as const).map((kind) => (
-            <Pressable
-              key={kind ?? 'all'}
-              accessibilityRole="button"
-              accessibilityState={{ selected: currencyFilter === kind }}
-              onPress={() => setCurrencyFilter(kind)}
-              style={[
-                styles.currencyFilter,
-                kind === 'coins' && styles.coinsWallet,
-                kind === 'gems' && styles.gemsWallet,
-                kind === currencyFilter && styles.selectedCurrency,
-              ]}
-            >
-              {kind ? <ResourceIcon kind={kind} size={24} /> : <Icon name="grid" size={19} color={ink.gold} />}
-              <Text style={styles.currencyLabel}>{kind ? names[kind] : '全部'}</Text>
-            </Pressable>
+      {ads.length ? (
+        <View style={styles.bento}>
+          {ads.map(({ which, currency }) => (
+            <View key={which} style={styles.tile}>
+              <Text style={styles.kicker}>{names[currency]}獎勵</Text>
+              <AdRewardButton liveops={liveops.data} which={which} onMessage={setMsg} dark />
+            </View>
           ))}
         </View>
       ) : null}
+      <TransientNotice notice={msg} />
+      {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
+
       {!shop.isLoading && firstPage ? (
-        <Button
-          kind="secondary"
-          icon="grid"
-          label={type ? (TYPES[type]?.label ?? type) : '全部分類'}
-          onPress={() => choose(true)}
-        />
+        <View style={styles.filterBar}>
+          <View style={styles.currencyFilters} accessibilityLabel="商品貨幣">
+            {([null, 'coins', 'gems'] as const).map((kind) => (
+              <Pressable
+                key={kind ?? 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected: currencyFilter === kind }}
+                onPress={() => setCurrencyFilter(kind)}
+                style={[styles.currencyFilter, kind === currencyFilter && styles.selectedCurrency]}
+              >
+                <Text style={[styles.currencyLabel, kind === currencyFilter && styles.currencyLabelSelected]}>
+                  {kind ? names[kind] : '全部'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable
+            style={styles.categoryFilter}
+            accessibilityRole="button"
+            accessibilityLabel="選擇造型分類"
+            onPress={() => choose(true)}
+          >
+            <Text style={styles.storeLabel}>{type ? (TYPES[type]?.label ?? type) : '全部分類'}</Text>
+          </Pressable>
+        </View>
       ) : null}
       <Sheet visible={choosing} title="造型分類" onClose={() => choose(false)}>
         {[null, ...types].map((t) => (
@@ -511,14 +520,14 @@ export default function ShopScreen() {
         />
       )}
       {shop.isLoading ? (
-        <SkeletonRows rows={3} />
+        <ShopStatus text="正在更新造型" loading />
       ) : shop.error && !firstPage ? (
-        <ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
+        <ShopStatus text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
       ) : (
         <>
           <ShelfTitle>常駐造型</ShelfTitle>
           {permanent.length === 0 && (
-            <EmptyView
+            <ShopStatus
               text={
                 currencyFilter && shop.hasNextPage ? '這批常駐商品沒有符合的造型，可繼續載入。' : '這一格貨架還是空的。'
               }
@@ -538,17 +547,14 @@ export default function ShopScreen() {
                   >
                     <ShelfFallback type={i.type} />
                     {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} />}
-                    {i.owned ? (
-                      <View style={styles.owned}>
-                        <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
-                      </View>
-                    ) : null}
                   </Pressable>
                   <Text style={styles.shelfItemName}>{i.name}</Text>
                   <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
-                    <Tag text={t?.label ?? i.type} tone="navy" />
-                    {r ? <Tag text={r.label} tone={r.tone} /> : null}
-                    {i.owned && !i.isDefault ? <Tag text="已擁有" tone="green" /> : null}
+                    <Text style={styles.itemMeta}>
+                      {t?.label ?? i.type}
+                      {r ? ` · ${r.label}` : ''}
+                    </Text>
+                    {i.owned && !i.isDefault ? <Text style={styles.ownedMeta}>已擁有</Text> : null}
                   </View>
                   <View style={{ flex: 1 }} />
                   {isSelectedTheme(i) ? (
@@ -579,7 +585,7 @@ export default function ShopScreen() {
             })}
           </View>
           {shop.isFetchNextPageError ? (
-            <ErrorView
+            <ShopStatus
               text={errorText(shop.error)}
               onRetry={() => void qc.resetQueries({ queryKey: catalogKey, exact: true })}
             />
@@ -661,7 +667,14 @@ export default function ShopScreen() {
                           },
                         }),
                       }}
-                      fallback={<Icon name="idcard" size={50} color={palette.navy} />}
+                      fallback={
+                        <Image
+                          source={AVATAR_DEFAULT}
+                          style={{ width: 88, height: 88 }}
+                          contentFit="contain"
+                          accessible={false}
+                        />
+                      }
                     />
                   </Pop>
                 </View>
@@ -689,7 +702,14 @@ export default function ShopScreen() {
                   <CosmeticAvatar
                     size={88}
                     outfit={outfit.data}
-                    fallback={<Icon name="idcard" size={40} color={palette.navy} />}
+                    fallback={
+                      <Image
+                        source={AVATAR_DEFAULT}
+                        style={{ width: 88, height: 88 }}
+                        contentFit="contain"
+                        accessible={false}
+                      />
+                    }
                   />
                   <Text style={styles.sceneName}>{me?.nickname ?? '玩家'}</Text>
                 </View>
@@ -718,7 +738,9 @@ export default function ShopScreen() {
                       <CosmeticImage type={preview.type} assetId={preview.assetId} art={tapped} cdn={previewCdn} />
                     </View>
                   ) : (
-                    <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
+                    <Body muted small>
+                      目前沒有額外的預覽素材。
+                    </Body>
                   );
                 })()
               ) : preview.type === 'emote_pack' &&
@@ -753,7 +775,9 @@ export default function ShopScreen() {
                   />
                 </View>
               ) : (
-                <Icon name={TYPES[preview.type]?.icon ?? 'star'} size={50} color={palette.navy} />
+                <Body muted small>
+                  目前沒有額外的預覽素材。
+                </Body>
               )}
             </View>
             {previewArt.isLoading ? (
@@ -788,7 +812,7 @@ export default function ShopScreen() {
                 }}
               />
             ) : preview.currency && preview.price && open ? (
-              <Button label="購買" icon="store" busy={busy === preview.itemId} onPress={() => void quote(preview)} />
+              <Button label="購買" busy={busy === preview.itemId} onPress={() => void quote(preview)} />
             ) : null}
           </>
         )}
@@ -797,9 +821,11 @@ export default function ShopScreen() {
         {confirm && (
           <>
             <View style={styles.confirmItem}>
-              <View style={styles.preview}>
-                <Icon name={TYPES[confirm.type]?.icon ?? 'star'} size={34} color={palette.navy} />
-              </View>
+              {isArtType(confirm.type) && (
+                <View style={styles.confirmArt}>
+                  <CosmeticImage type={confirm.type} assetId={confirm.item.assetId} art={confirm.item.art} cdn={cdn} />
+                </View>
+              )}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.itemName}>{confirm.name}</Text>
                 <Body muted small>
@@ -841,7 +867,6 @@ export default function ShopScreen() {
             </Body>
             <Button
               label="購買"
-              icon="store"
               busy={busy === choice.itemId}
               onPress={() => {
                 const i = choice;
@@ -868,7 +893,6 @@ export default function ShopScreen() {
             <Body>「{bought.name}」已經放進衣櫃了。</Body>
             <Button
               label="穿上"
-              icon="check"
               busy={busy === bought.itemId}
               onPress={() => {
                 const i = bought;
@@ -890,6 +914,21 @@ export default function ShopScreen() {
   );
 }
 
+function ShopStatus({ text, loading, onRetry }: { text: string; loading?: boolean; onRetry?: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.status} accessibilityLiveRegion="polite">
+      {loading && <ActivityIndicator color="#E6C991" />}
+      <Text style={styles.statusCopy}>{text}</Text>
+      {onRetry && (
+        <Pressable accessibilityRole="button" style={styles.storeEntry} onPress={onRetry}>
+          <Text style={styles.storeLabel}>重新讀取</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /** A price tag on the shelf: the resource icon and the number, printed on a small buzzer plate. */
 function ShelfTitle({ children }: { children: ReactNode }) {
   const styles = useStyles();
@@ -906,7 +945,7 @@ function ShelfFallback({ type }: { type: string }) {
     // A frame is intentionally transparent in the middle. Give it a neutral subject to frame.
     return <Image source={AVATAR_DEFAULT} style={styles.fitAvatar} contentFit="contain" accessible={false} />;
   }
-  return <Icon name={TYPES[type]?.icon ?? 'star'} size={32} color={ink.gold} />;
+  return null;
 }
 
 function PriceButton({
@@ -930,12 +969,7 @@ function PriceButton({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.price,
-        kind === 'coins' ? styles.coinsWallet : styles.gemsWallet,
-        disabled && { opacity: 0.5 },
-        pressed && styles.pricePressed,
-      ]}
+      style={({ pressed }) => [styles.price, disabled && { opacity: 0.5 }, pressed && styles.pricePressed]}
     >
       <ResourceIcon kind={kind} size={20} />
       <Text style={styles.shelfPrice}>{label}</Text>
@@ -945,76 +979,94 @@ function PriceButton({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    floor: { backgroundColor: ink.shell },
-    shelfTitle: { fontFamily: DISPLAY_FONT, color: ink.gold, fontSize: 21, flexShrink: 1 },
-    coinsWallet: { backgroundColor: '#3C2D14', borderColor: '#876A31' },
-    gemsWallet: { backgroundColor: '#352447', borderColor: '#70547F' },
-    currencyFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    currencyFilter: {
-      flexGrow: 1,
-      minHeight: 48,
-      minWidth: '29%',
-      padding: 8,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      backgroundColor: ink.panel,
+    floor: { backgroundColor: '#172841' },
+    status: {
       alignItems: 'center',
       justifyContent: 'center',
-      flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 4,
+      flexDirection: 'row',
+      gap: 6,
+      padding: 12,
+      backgroundColor: '#20334D',
+      borderRadius: 8,
     },
-    selectedCurrency: { borderColor: ink.gold, borderBottomWidth: 3 },
-    currencyLabel: { color: ink.ink, fontWeight: '800', fontSize: 14 },
+    statusCopy: { color: '#E7EEF9', fontSize: font.small, textAlign: 'center', flexShrink: 1 },
+    shelfTitle: { fontFamily: DISPLAY_FONT, color: ink.gold, fontSize: 21, flexShrink: 1 },
+    filterBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'stretch' },
+    currencyFilters: {
+      flex: 1,
+      minWidth: 170,
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 3,
+      backgroundColor: '#20334D',
+      padding: 3,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: '#435771',
+    },
+    currencyFilter: {
+      flex: 1,
+      minHeight: 44,
+      padding: 3,
+      borderRadius: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    categoryFilter: {
+      minHeight: 48,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: '#435771',
+      backgroundColor: '#20334D',
+    },
+    selectedCurrency: { backgroundColor: '#E6C991' },
+    currencyLabel: { color: '#FFF5E1', fontWeight: '800', fontSize: 13, textAlign: 'center' },
+    currencyLabelSelected: { color: '#1A2941' },
     fitAvatar: { width: '52%', height: '66%', maxWidth: 75, borderRadius: 50 },
     shelfItemName: { color: ink.ink, fontSize: 16, fontWeight: '800' },
     shelfPrice: { color: ink.ink, fontSize: 15, fontWeight: '800', flexShrink: 1, textAlign: 'center' },
-    head: { gap: space.md, paddingVertical: space.sm },
     wallet: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      padding: space.sm,
-      gap: space.sm,
+      gap: 7,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      backgroundColor: '#20334D',
+      borderWidth: 1,
+      borderColor: '#435771',
       borderRadius: radius.md,
-      backgroundColor: palette.board,
-      borderBottomWidth: 3,
-      borderBottomColor: palette.boardDeep,
     },
-    walletEntry: {
-      flex: 1,
-      minWidth: 108,
-      minHeight: 60,
+    walletHead: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.xs,
-      paddingHorizontal: space.xs,
-      borderWidth: 1,
-      borderRadius: radius.md,
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 4,
+    },
+    walletHeading: { color: '#FFF5E1', fontSize: font.body, fontWeight: '800' },
+    walletBalances: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingBottom: 3 },
+    walletEntry: {
+      flex: 1,
+      minWidth: 107,
+      minHeight: 51,
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 5,
+      padding: 6,
+      borderRadius: 6,
+      backgroundColor: '#192B44',
     },
     walletText: { flex: 1, gap: 2 },
-    walletLabel: { color: palette.white, fontSize: font.small, fontWeight: '700' },
-    walletValue: {
-      color: palette.white,
-      fontSize: font.title,
-      fontFamily: DISPLAY_FONT,
-      fontVariant: ['tabular-nums'],
-    },
+    walletLabel: { color: '#C8D4E5', fontSize: font.small, fontWeight: '700' },
+    walletValue: { color: '#FFF5E1', fontSize: font.title, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
     motionPreview: { alignItems: 'center', gap: space.xs },
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     tile: { flex: 1, minWidth: 136, gap: space.sm, borderRadius: radius.lg },
     kicker: { color: ink.ink, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-    storeEntry: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      borderRadius: radius.lg,
-      backgroundColor: ink.panel,
-      borderColor: ink.seam,
-    },
-    sign: { fontSize: font.display, fontWeight: '800', color: ink.ink, letterSpacing: 2 },
+    storeEntry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+    storeLabel: { color: '#F1D7A4', fontSize: font.small, fontWeight: '800', textAlign: 'center' },
     signNote: { color: ink.soft, fontSize: font.small, lineHeight: font.small * 1.5 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     item: {
       width: '48%',
@@ -1022,7 +1074,7 @@ const useStyles = makeThemedStyles((palette) =>
       flexBasis: '47%',
       maxWidth: '49%',
       minHeight: 220,
-      backgroundColor: ink.panel,
+      backgroundColor: '#20334D',
       borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: ink.seam,
@@ -1035,22 +1087,13 @@ const useStyles = makeThemedStyles((palette) =>
       minWidth: 0,
       width: '100%',
       borderRadius: radius.md,
-      backgroundColor: ink.panelInset,
+      backgroundColor: '#192B44',
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    owned: {
-      position: 'absolute',
-      top: 6,
-      right: 6,
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      backgroundColor: palette.correctFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    itemMeta: { color: '#C8D4E5', fontSize: font.caption, fontWeight: '700' },
+    ownedMeta: { color: '#A8D5BE', fontSize: font.caption, fontWeight: '800' },
     itemName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
     scenePreview: {
       width: '100%',
@@ -1080,12 +1123,12 @@ const useStyles = makeThemedStyles((palette) =>
       flexWrap: 'wrap',
       minHeight: 44,
       borderRadius: radius.md,
-      backgroundColor: ink.panel,
-      borderWidth: 2,
-      borderColor: palette.buzzer,
+      backgroundColor: '#20334D',
+      borderWidth: 1,
+      borderColor: '#917B55',
     },
     pricePressed: { opacity: 0.8 },
-    priceText: { fontSize: font.lead, fontWeight: '800', color: palette.buzzerDeep },
+    confirmArt: { width: 64, height: 64, backgroundColor: '#20334D', borderRadius: 7 },
     confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     shelfHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
     featured: {
@@ -1098,7 +1141,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: ink.seam,
-      backgroundColor: ink.panel,
+      backgroundColor: '#20334D',
     },
   }),
 );

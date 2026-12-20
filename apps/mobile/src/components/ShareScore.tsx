@@ -157,12 +157,11 @@ export function StageShare({
         <Button
           label={profile ? '分享玩家名片與好友碼' : '分享這一局'}
           kind="quiet"
-          icon="share"
           busy={busy}
           onPress={() => void share()}
         />
       ) : (
-        <ResultAction label="分享對局" icon="share" busy={busy} onPress={() => void share()} />
+        <ResultAction label="分享對局" busy={busy} onPress={() => void share()} />
       )}
     </View>
   );

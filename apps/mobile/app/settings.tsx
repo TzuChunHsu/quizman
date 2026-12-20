@@ -1,7 +1,7 @@
 import { useHomeThemes } from '../src/lib/cosmetics';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
- * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
+ * Settings (NEW-UI-04), opened from the player settings card. Every switch says what it changes (settings.logic.ts) and
  * shows the value the app actually uses, published defaults included. Switches for features the app does not have
  * yet (sound files, analytics) are hidden (SETTING_CAPABILITIES). Account linking, support, sign-out and deletion
  * live here, not on the profile.
@@ -19,7 +19,7 @@ import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { AccountCenter } from '../src/components/AccountCenter';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
+import { TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
 import { api, errorText } from '../src/lib/api';
 import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
@@ -147,7 +147,7 @@ export default function SettingsScreen() {
           }
         />
       )}
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
 
       {channel === 'sound' && (
         <View style={mixerStyles.deck}>

@@ -71,12 +71,17 @@ export function StageViewport({
           <Viewport.Provider value={viewport}>{children}</Viewport.Provider>
         </ScrollView>
       )}
-      {footer}
+      {footer ? (
+        <View style={styles.footer} testID="stage-footer">
+          {footer}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   viewport: { flex: 1, gap: 6 },
+  footer: { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch', paddingTop: 4 },
   content: { gap: 6, flexGrow: 1, paddingBottom: 4 },
 });

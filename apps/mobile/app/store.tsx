@@ -17,7 +17,7 @@ import { Sheet, Tag } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { TransactionRecoveryBanner } from '../src/components/loading';
-import { Banner, Body, Button, Card, Floor } from '../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Card, Floor } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
 import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
@@ -239,7 +239,7 @@ export default function StoreScreen() {
             action={{ label: '重新載入', onPress: () => void stored.refetch() }}
           />
         )}
-        {msg && <Banner kind={msg.kind} text={msg.text} />}
+        <TransientNotice notice={msg} />
         {me?.isGuest ? (
           <Banner
             kind="info"

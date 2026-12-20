@@ -225,7 +225,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `text.hints.firstCharInPractice` | `true` | boolean | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `text.hints.firstCharInRanked` | `false` | false | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `shop.quoteTtlMs` | `60000` | integer 15000…120000 | ka_config#shop | Finance (2-person) | next request after activation | server: credits.ts, room-entry.ts, shop.ts, solo.ts | READ |
-| `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, player.ts, webhooks.ts, ads.ts +9 | READ |
+| `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, player.ts, webhooks.ts, ads.ts +10 | READ |
 | `shop.ads.sessionTtlMs` | `900000` | integer 60000…3600000 | ka_config#shop | Finance (2-person) | next request after activation | server: ads.ts | READ |
 | `shop.ads.placements.reviveClassic.perDay` | `1` | integer 0…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
 | `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: catalog-seed.ts, api.ts, rewards.ts, player.ts +37 | READ |
@@ -238,7 +238,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `shop.ads.placements.shopFreeCoins.cooldownMs` | `10800000` | integer 600000…86400000 | ka_config#shop | Finance (2-person) | next request after activation | server: ads.ts, room-core.ts | READ |
 | `shop.ads.placements.shopFreeCoins.perDay` | `2` | integer 0…10 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +1 | READ |
 | `shop.iap.enabled` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, category-bank.ts, classic.ts, player.ts +23 | READ |
-| `shop.iap.provider` | `"revenuecat"` | revenuecat / native | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, player.ts, webhooks.ts, ads.ts +9 | READ |
+| `shop.iap.provider` | `"revenuecat"` | revenuecat / native | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, player.ts, webhooks.ts, ads.ts +10 | READ |
 | `shop.clubPass.dailyGems` | `12` | integer 0…100 | ka_config#shop | Finance (2-person) | next request after activation | server+app: club.ts, store.tsx, liveops.tsx, remote-config.logic.ts | READ |
 | `shop.clubPass.sparksCapBonus` | `5` | integer 0…20 | ka_config#shop | Finance (2-person) | next request after activation | server+app: club.ts, credits.ts, store.tsx, remote-config.logic.ts | READ |
 | `shop.clubPass.adFreeTicketsPerDay` | `3` | integer 0…10 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, club.ts, store.tsx, remote-config.logic.ts | READ |

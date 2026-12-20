@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../src/lib/errors.logic';
 import { inspirationState } from '../src/lib/inspiration.logic';
@@ -141,7 +141,7 @@ export default function CreditsScreen() {
 
   return (
     <Screen>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       <View style={styles.card}>
         <View style={styles.stageTop}>
           <View style={styles.readout}>

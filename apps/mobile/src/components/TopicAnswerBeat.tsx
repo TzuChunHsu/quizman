@@ -5,7 +5,6 @@ import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, View } from '
 import { stageChrome as ink } from '../lib/stage-chrome';
 import type { PublicQuestion, Reveal } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
-import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
 import { useGameplayReduceMotion } from './play-feedback';
 
@@ -87,15 +86,14 @@ export function TopicAnswerBeat({
   reveal: Reveal;
 }) {
   const selected = question.options?.find((option) => option.id === selectedOptionId);
-  const accent = correct ? '#90EFCD' : ink.flame;
+  const accent = correct ? '#ABD5C2' : '#E2AEA1';
   return (
-    <View style={[styles.board, { borderTopColor: accent }]}>
+    <View style={styles.board}>
       <View style={styles.verdictRow}>
-        <Icon name={correct ? 'check' : 'flag'} size={24} color={accent} />
         <Text accessibilityRole="header" style={[styles.verdict, { color: accent }]}>
-          {correct ? '答對了！' : '這題沒拿下'}
+          {correct ? '答對了' : '這題答錯了'}
         </Text>
-        <Text style={styles.signal}>答案揭曉</Text>
+        <Text style={styles.signal}>本題解析</Text>
       </View>
       <ScrollView
         style={styles.readout}
@@ -121,7 +119,7 @@ export function TopicAnswerBeat({
         )}
         {!!reveal.officialAnswer && (
           <View style={styles.answerPlate}>
-            <Text style={styles.caption}>正解</Text>
+            <Text style={styles.caption}>正確答案</Text>
             <Text selectable style={styles.answer}>
               {reveal.officialAnswer}
             </Text>
@@ -131,7 +129,7 @@ export function TopicAnswerBeat({
         {!!reveal.explanation && (
           <View style={styles.explanation}>
             <Text accessibilityRole="header" style={styles.caption}>
-              為什麼是這個答案？
+              答案說明
             </Text>
             <Text selectable style={styles.copy}>
               {reveal.explanation}
@@ -159,7 +157,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     paddingVertical: 5,
     paddingHorizontal: 9,
-    backgroundColor: '#3E2D15',
+    backgroundColor: '#353041',
     borderColor: ink.gold,
     borderWidth: 1,
   },
@@ -171,8 +169,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     overflow: 'hidden',
     borderWidth: 1,
-    borderTopWidth: 4,
-    borderBottomWidth: 4,
+
     borderColor: ink.seam,
   },
   verdictRow: {
@@ -182,6 +179,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     backgroundColor: ink.panelInset,
+    borderBottomWidth: 1,
+    borderBottomColor: ink.seam,
   },
   verdict: { flex: 1, fontFamily: DISPLAY_FONT, fontSize: 23 },
   signal: { color: ink.soft, fontSize: 11, fontWeight: '800' },
@@ -195,12 +194,12 @@ const styles = StyleSheet.create({
     padding: 11,
     gap: 4,
     borderRadius: 7,
-    borderLeftWidth: 4,
+    borderLeftWidth: 2,
     borderLeftColor: ink.gold,
     backgroundColor: ink.panelInset,
   },
   caption: { color: ink.gold, fontWeight: '800', fontSize: 13 },
-  answer: { color: ink.ink, fontSize: 23, fontFamily: DISPLAY_FONT },
+  answer: { color: ink.ink, fontSize: 24, fontFamily: DISPLAY_FONT },
   explanation: { gap: 5 },
   copy: { color: ink.ink, fontSize: 16, lineHeight: 23 },
   source: { color: ink.soft, fontSize: 12, lineHeight: 18 },

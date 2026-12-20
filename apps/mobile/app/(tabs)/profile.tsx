@@ -1,6 +1,6 @@
 /**
  * 我的 (NEW-UI-03): the player's identity, wardrobe, stats and achievements, then the places a player
- * looks things up. Settings are linked from both the header and player controls (app/settings.tsx); the
+ * looks things up. Settings are linked from the player controls (app/settings.tsx); the
  * pencil on the card opens the rename sheet (V7 §9).
  */
 import { useRouter } from 'expo-router';
@@ -9,7 +9,6 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/lib/api';
 import type { AwardsView, StatsView } from '../../src/lib/record.logic';
 import { StageShare } from '../../src/components/ShareScore';
-import { Icon } from '../../src/components/icons';
 import { playerCardCopy } from '../../src/lib/stage.logic';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -106,14 +105,17 @@ export default function Profile() {
         onPress={() => router.push('/settings')}
         style={({ pressed }) => [styles.controlConsole, pressed && styles.pressed]}
       >
-        <View style={styles.consoleIcon}>
-          <Icon name="gear" size={24} color={ink.gold} />
-        </View>
+        <Image
+          source={require('../../assets/round2/studio-settings-console.webp')}
+          style={styles.consoleArt}
+          contentFit="cover"
+          contentPosition="right"
+          accessible={false}
+        />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={styles.consoleTitle}>設定</Text>
           <Text style={styles.consoleNote}>音樂音量・音效・帳號</Text>
         </View>
-        <Icon name="chevron" size={20} color={ink.ice} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -129,7 +131,6 @@ export default function Profile() {
         />
         <View style={styles.wardrobeCopy}>
           <View style={styles.wardrobeTitleRow}>
-            <Icon name="hanger" size={24} color="#FFE6A6" />
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.wardrobeTitle}>
               造型衣櫃
             </Text>
@@ -280,14 +281,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 4,
       borderRadius: radius.md,
     },
-    consoleIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: ink.panelInset,
-    },
+    consoleArt: { width: 65, height: 44, borderRadius: 8 },
     consoleTitle: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     consoleNote: { color: ink.soft, fontSize: font.small },
     cardText: { flex: 1, minWidth: 0, gap: 2 },

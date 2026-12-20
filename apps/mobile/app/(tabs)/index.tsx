@@ -13,7 +13,7 @@ import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
-import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
 import {
   categoryLabel,
@@ -331,7 +331,6 @@ function HomeContent({ night }: { night?: boolean }) {
             </Pressable>
           )}
           <Goal />
-          {msg && <Banner kind={msg.kind} text={msg.text} />}
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
               <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
@@ -450,6 +449,7 @@ function HomeContent({ night }: { night?: boolean }) {
           else setChooseRank(true);
         }}
       />
+      <TransientNotice notice={msg} floating />
     </Floor>
   );
 }

@@ -13,7 +13,7 @@ import { CosmeticImage } from '../src/components/cosmetics';
 import { FittingRoomPreview, fittingColors as c } from '../src/components/FittingRoomPreview';
 import { Sheet } from '../src/components/game';
 import { Icon, type IconName } from '../src/components/icons';
-import { Banner, Screen } from '../src/components/ui';
+import { TransientNotice, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { useItemArt } from '../src/lib/cosmetics';
 import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
@@ -219,7 +219,7 @@ export default function WardrobeScreen() {
         ) : undefined
       }
     >
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       <FittingRoomPreview
         key={current + ':' + (selection?.item?.itemId ?? 'default')}
         slot={current}

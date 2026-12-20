@@ -1,11 +1,9 @@
 /** Seasonal ranked leaderboards per answer mode. The server remains authoritative for tier and position. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { ArenaBackdrop, arenaInk } from '../src/components/arena-stage';
-import { Segmented } from '../src/components/game';
-import { Icon } from '../src/components/icons';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArenaArtShade, ArenaBackdrop, arenaInk } from '../src/components/arena-stage';
+import { Image } from 'expo-image';
 import { Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { RankBadge } from '../src/components/rank-badge';
@@ -20,7 +18,7 @@ import type { AnswerMode } from '../src/lib/types';
 import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, radius, space } from '../src/theme';
 
 interface Entry {
   rank: number;
@@ -30,8 +28,6 @@ interface Entry {
 }
 
 export default function Leaderboard() {
-  const palette = usePalette();
-  const styles = useStyles();
   const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const me = useSession((x) => x.me);
@@ -65,18 +61,28 @@ export default function Leaderboard() {
         initialNumToRender={12}
         maxToRenderPerBatch={10}
         windowSize={7}
+        contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Segmented
-              label="作答方式"
-              options={[
-                { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
-                { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-            <Text style={styles.season}>本季前 100 名</Text>
+            <View style={styles.selector} accessibilityLabel="作答方式">
+              {(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((key) => (
+                <Pressable
+                  key={key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === key }}
+                  onPress={() => setMode(key)}
+                  style={({ pressed }) => [styles.tab, mode === key && styles.tabSelected, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.tabLabel, mode === key && styles.tabTextSelected]}>{labels[key]}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.seasonHeader}>
+              <Text accessibilityRole="header" style={styles.season}>
+                本季前 100 名
+              </Text>
+              <Text style={styles.seasonNote}>積分榜</Text>
+            </View>
 
             {mine.data && (
               <View
@@ -86,7 +92,6 @@ export default function Leaderboard() {
                   .filter(Boolean)
                   .join('，')}
               >
-                <Icon name="idcard" size={20} color={palette.chalk} />
                 <View style={styles.mineBody}>
                   <Text style={styles.mineText}>
                     {myRankText('ranked', mine.data.entry)}
@@ -100,11 +105,33 @@ export default function Leaderboard() {
             )}
 
             {q.isLoading ? (
-              <SkeletonRows rows={5} />
+              <View style={styles.stateRow} accessibilityLiveRegion="polite">
+                <ActivityIndicator color={score.gold} />
+                <Text style={styles.stateDetail}>正在更新本季排名</Text>
+              </View>
             ) : q.error ? (
-              <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
+              <View style={styles.statePanel}>
+                <Text style={styles.stateTitle}>暫時讀不到榜單</Text>
+                <Text style={styles.stateDetail}>{errorText(q.error)}</Text>
+                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => void q.refetch()}>
+                  <Text style={styles.tabLabel}>重新讀取</Text>
+                </Pressable>
+              </View>
             ) : entries.length === 0 ? (
-              <EmptyView text="本季還沒有人上榜，第一名等你來拿。" />
+              <View style={[styles.statePanel, styles.empty]}>
+                <Image
+                  source={require('../assets/round2/arena-leaderboard.webp')}
+                  style={styles.emptyArt}
+                  contentPosition={{ left: '50%', top: '25%' }}
+                  contentFit="cover"
+                  accessible={false}
+                />
+                <ArenaArtShade color={score.surface} />
+                <Text accessibilityRole="header" style={styles.stateTitle}>
+                  榜首席位等你
+                </Text>
+                <Text style={styles.stateDetail}>本季還沒有人上榜。</Text>
+              </View>
             ) : (
               <View style={styles.podium} accessibilityLabel="前三名">
                 {[1, 0, 2].map((i) => {
@@ -125,7 +152,7 @@ export default function Leaderboard() {
                       <Text style={styles.stepValue}>{value(e)}</Text>
                       {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
                       <View
-                        style={[styles.block, { height: h, backgroundColor: [palette.gold, '#8C96A8', '#A86A3C'][i] }]}
+                        style={[styles.block, { height: h, backgroundColor: [score.gold, '#C5C9D0', '#D5AC8A'][i] }]}
                       >
                         <Text style={styles.blockRank}>{e.rank}</Text>
                       </View>
@@ -138,17 +165,19 @@ export default function Leaderboard() {
         }
         renderItem={({ item: e, index }) => (
           <View
-            style={[styles.row, index > 0 && styles.rule]}
+            style={[styles.row, index % 2 === 1 && styles.altRow]}
             accessible
             accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
           >
             <Text style={styles.rank}>{e.rank}</Text>
             <RankBadge tier={e.tier} size={28} />
-            <Text style={styles.name} numberOfLines={1}>
-              {e.name}
-            </Text>
+            <View style={styles.player}>
+              <Text style={styles.name} numberOfLines={1}>
+                {e.name}
+              </Text>
+              {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
+            </View>
             <Text style={styles.value}>{value(e)}</Text>
-            {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
           </View>
         )}
       />
@@ -156,57 +185,110 @@ export default function Leaderboard() {
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    header: { gap: space.sm, marginBottom: space.sm },
-    season: { color: arenaInk.text, fontSize: font.small, fontWeight: '800' },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    mine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: palette.navyFill,
-      borderRadius: radius.md,
-      padding: space.md,
-      borderBottomWidth: lip.sm,
-      borderBottomColor: palette.navyDeep,
-    },
-    mineBody: { flex: 1, gap: 2 },
-    mineText: { color: palette.white, fontSize: font.body, fontWeight: '800' },
-    mineNote: { color: palette.chalk, fontSize: font.small },
-    podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
-    step: { flex: 1, alignItems: 'center', gap: 2 },
-    stepName: { color: arenaInk.text, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
-    stepValue: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-    block: {
-      alignSelf: 'stretch',
-      borderTopLeftRadius: radius.md,
-      borderTopRightRadius: radius.md,
-      alignItems: 'center',
-      paddingTop: space.xs,
-      marginTop: space.xs,
-    },
-    blockRank: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
-    list: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: 48,
-      paddingHorizontal: 8,
-      backgroundColor: '#132744',
-    },
-    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    rank: { width: 32, color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-    name: { flex: 1, color: arenaInk.text, fontSize: font.body, fontWeight: '700' },
-    value: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
-    sub: { color: arenaInk.text, fontSize: font.caption, minWidth: 24 },
-  }),
-);
+const score = {
+  surface: '#182944',
+  inset: '#223650',
+  line: '#465872',
+  gold: '#ECD19C',
+  text: '#FFF5E0',
+  muted: '#C8D4E5',
+  ink: '#18253C',
+} as const;
+const styles = StyleSheet.create({
+  content: { paddingBottom: space.md },
+  header: { gap: 10, marginBottom: 10 },
+  selector: {
+    flexDirection: 'row',
+    gap: 3,
+    padding: 4,
+    borderRadius: 9,
+    backgroundColor: score.surface,
+    borderWidth: 1,
+    borderColor: score.line,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabSelected: { backgroundColor: score.gold },
+  tabLabel: { color: score.text, fontWeight: '800', fontSize: font.small, textAlign: 'center' },
+  tabTextSelected: { color: score.ink },
+  pressed: { opacity: 0.84 },
+  seasonHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 },
+  season: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: font.lead, flex: 1 },
+  seasonNote: { color: score.muted, fontSize: font.small, fontWeight: '700' },
+  mine: {
+    backgroundColor: score.inset,
+    borderLeftWidth: 3,
+    borderLeftColor: score.gold,
+    borderRadius: radius.md,
+    padding: 11,
+  },
+  mineBody: { gap: 3 },
+  mineText: { color: score.text, fontSize: font.body, fontWeight: '800' },
+  mineNote: { color: score.muted, fontSize: font.small },
+  stateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 14,
+    backgroundColor: score.surface,
+    borderRadius: 10,
+  },
+  statePanel: {
+    gap: 5,
+    overflow: 'hidden',
+    padding: 16,
+    backgroundColor: score.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: score.line,
+  },
+  stateTitle: { color: score.text, fontFamily: DISPLAY_FONT, fontSize: font.title },
+  stateDetail: { color: score.muted, fontSize: font.body },
+  empty: { minHeight: 152, justifyContent: 'flex-end' },
+  emptyArt: { position: 'absolute', height: '100%', width: '61%', right: 0 },
+  retry: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: score.inset,
+  },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 7, paddingTop: 4 },
+  step: { flex: 1, alignItems: 'center', gap: 3 },
+  stepName: { color: score.text, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
+  stepValue: { color: score.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  block: {
+    alignSelf: 'stretch',
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    alignItems: 'center',
+    paddingTop: 4,
+    marginTop: 3,
+  },
+  blockRank: { color: score.ink, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 56,
+    paddingVertical: 7,
+    paddingHorizontal: 9,
+    backgroundColor: score.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: score.line,
+  },
+  altRow: { backgroundColor: score.inset },
+  rank: { minWidth: 32, color: score.muted, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+  player: { flex: 1, gap: 2 },
+  name: { color: score.text, fontSize: font.body, fontWeight: '800' },
+  value: { color: score.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+  sub: { color: score.muted, fontSize: font.caption },
+});

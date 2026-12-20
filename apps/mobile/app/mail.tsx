@@ -10,7 +10,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Tag } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
-import { Banner, Button, Screen } from '../src/components/ui';
+import { Banner, TransientNotice, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
 import { profileQueryOptions } from '../src/lib/profile-query';
 import {
@@ -170,7 +170,7 @@ export default function MailScreen() {
         ) : undefined
       }
     >
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       {me.data?.isGuest && (
         <Banner
           kind="info"

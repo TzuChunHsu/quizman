@@ -29,8 +29,8 @@ import { useSession } from '../state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { Icon, type IconName } from './icons';
-import { Body } from './ui';
+import { Icon } from './icons';
+import { SCOREBOARD_ASPECT, SCOREBOARD_TEXT_FRAME } from '../lib/scoreboard-frame.logic';
 
 /** The profile shows the first few (unlocked newest first, then closest to done); the rest are on /achievements. */
 const PREVIEW_COUNT = 4;
@@ -86,7 +86,6 @@ export function PlayerRecord() {
   return (
     <>
       <View style={styles.section}>
-        <Icon name="flag" size={22} color={ink.gold} />
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           戰績
         </Text>
@@ -105,33 +104,27 @@ export function PlayerRecord() {
                 <Image
                   source={require('../../assets/round2/studio-player-scoreboard.webp')}
                   style={StyleSheet.absoluteFill}
-                  contentFit="cover"
-                  contentPosition="left"
+                  contentFit="fill"
                   accessible={false}
                 />
-                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#090F1B52' }]} />
                 <View style={styles.scoreboardText}>
-                  <Text style={styles.footText}>對局場次</Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.scoreValue, { color: ink.gold }]}>
+                  <Text maxFontSizeMultiplier={1.15} style={styles.scoreboardLabel}>
+                    對局場次
+                  </Text>
+                  <Text
+                    maxFontSizeMultiplier={1.15}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[styles.scoreValue, styles.scoreboardValue]}
+                  >
                     {count(all.games)}
                   </Text>
                 </View>
               </View>
               <View style={styles.tiles}>
-                <ScoreCell value={count(all.correct)} label="答對題數" color={ink.ice} icon="check" />
-                <ScoreCell
-                  value={pctText(all.accuracyPct)}
-                  label="正確率"
-                  color={ink.ice}
-                  icon="sparkle"
-                  accuracy={all.accuracyPct}
-                />
-                <ScoreCell
-                  value={all.bestStreak ? count(all.bestStreak) : '—'}
-                  label="最高連對"
-                  color={ink.flame}
-                  icon="medal"
-                />
+                <ScoreCell value={count(all.correct)} label="答對題數" />
+                <ScoreCell value={pctText(all.accuracyPct)} label="正確率" accuracy={all.accuracyPct} />
+                <ScoreCell value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" />
               </View>
             </>
           )}
@@ -164,7 +157,6 @@ export function PlayerRecord() {
       )}
 
       <View style={styles.section}>
-        <Icon name="medal" size={22} color={ink.gold} />
         <Text accessibilityRole="header" style={[styles.sectionTitle, { flex: 1 }]}>
           成就徽章
         </Text>
@@ -226,27 +218,12 @@ export function PlayerRecord() {
   );
 }
 
-function ScoreCell({
-  value,
-  label,
-  color,
-  icon,
-  accuracy,
-}: {
-  value: string;
-  label: string;
-  color: string;
-  icon: IconName;
-  accuracy?: number | null;
-}) {
+function ScoreCell({ value, label, accuracy }: { value: string; label: string; accuracy?: number | null }) {
   const styles = useStyles();
   return (
     <View style={styles.scoreCell} accessible accessibilityLabel={`${label} ${value}`}>
-      <View style={styles.scoreLabel}>
-        <Icon name={icon} size={15} color={color} />
-        <Text style={styles.footText}>{label}</Text>
-      </View>
-      <Text style={[styles.scoreValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={styles.scoreLabel}>{label}</Text>
+      <Text style={styles.scoreValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       <View style={[styles.accuracyTrack, typeof accuracy !== 'number' && styles.accuracyHidden]}>
@@ -326,11 +303,7 @@ export function Showcase({ items, slots = 3 }: { items: AchievementView[]; slots
                 justifyContent: 'center',
               }}
             >
-              {item ? (
-                <Badge a={item} size={size} bare />
-              ) : (
-                <Text style={{ fontSize: 22, color: '#FFFFFF90' }}>＋</Text>
-              )}
+              {item ? <Badge a={item} size={size} bare /> : null}
             </View>
           );
         })}
@@ -374,7 +347,12 @@ export const Badge = memo(function Badge({
         ]}
       >
         {a.hidden && !on ? (
-          <Icon name="sparkle" size={size * 0.46} color={palette.inkSoft} />
+          <Image
+            source={ACHIEVEMENT_BADGE_LOCKED.KNOWLEDGE}
+            contentFit="contain"
+            accessible={false}
+            style={[{ width: size * 0.8, height: size * 0.8 }, styles.badgeArtLocked]}
+          />
         ) : legend ? (
           <Image
             source={on ? legend.on : legend.off}
@@ -395,7 +373,12 @@ export const Badge = memo(function Badge({
             accessible={false}
           />
         ) : (
-          <Icon name={on ? 'medal' : 'lock'} size={size * 0.46} color={on ? rim : palette.inkSoft} />
+          <Image
+            source={on ? ACHIEVEMENT_BADGE.KNOWLEDGE : ACHIEVEMENT_BADGE_LOCKED.KNOWLEDGE}
+            contentFit="contain"
+            accessible={false}
+            style={[{ width: size * 0.8, height: size * 0.8 }, !on && styles.badgeArtLocked]}
+          />
         )}
       </View>
       {bare ? null : (
@@ -422,16 +405,15 @@ const useStyles = makeThemedStyles((palette) =>
     section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 3 },
     sectionTitle: { color: ink.ink, fontSize: font.title, fontFamily: DISPLAY_FONT },
     scoreboard: {
-      minHeight: 94,
-      aspectRatio: 1440 / 540,
+      aspectRatio: SCOREBOARD_ASPECT,
       width: '100%',
-      justifyContent: 'center',
-      paddingHorizontal: 15,
       backgroundColor: ink.panelInset,
       borderRadius: radius.md,
       overflow: 'hidden',
     },
-    scoreboardText: { maxWidth: '62%', paddingHorizontal: space.sm, gap: 3 },
+    scoreboardText: { position: 'absolute', ...SCOREBOARD_TEXT_FRAME, justifyContent: 'center', gap: 2 },
+    scoreboardLabel: { color: '#E8E0CC', fontSize: 13, lineHeight: 16, fontWeight: '700', includeFontPadding: false },
+    scoreboardValue: { color: '#FFF0C9', lineHeight: 29 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     scoreCell: {
       flexBasis: '29%',
@@ -447,8 +429,9 @@ const useStyles = makeThemedStyles((palette) =>
       borderWidth: 1,
       borderColor: ink.seam,
     },
-    scoreLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    scoreLabel: { color: ink.soft, fontSize: font.small, textAlign: 'center' },
     scoreValue: {
+      color: '#FFF0C9',
       fontSize: 27,
       lineHeight: 33,
       includeFontPadding: false,
@@ -457,7 +440,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     accuracyHidden: { opacity: 0 },
     accuracyTrack: { alignSelf: 'stretch', height: 4, backgroundColor: ink.seam, borderRadius: 3, overflow: 'hidden' },
-    accuracyFill: { height: '100%', backgroundColor: ink.ice },
+    accuracyFill: { height: '100%', backgroundColor: '#D4BA88' },
     splitButton: {
       minHeight: 44,
       alignSelf: 'flex-end',

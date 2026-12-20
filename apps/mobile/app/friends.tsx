@@ -13,7 +13,7 @@ import { Badge } from '../src/components/PlayerRecord';
 import type { AchievementView } from '../src/lib/record.logic';
 import { Image } from 'expo-image';
 import { Tag } from '../src/components/game';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey } from '../src/lib/api';
 import { pollInterval } from '../src/lib/settings.logic';
 import { shareFriendCode, useSocialMe, type SocialMe } from '../src/lib/social';
@@ -111,7 +111,7 @@ export default function FriendsScreen() {
 
   return (
     <Screen>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       {social.data ? (
         <MyCode code={social.data.code} display={social.data.display} />
       ) : social.error ? (
@@ -543,7 +543,7 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
   return (
     <>
       <SectionTitle>新增好友</SectionTitle>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       <TextInput
         value={input}
         onChangeText={(t) => {

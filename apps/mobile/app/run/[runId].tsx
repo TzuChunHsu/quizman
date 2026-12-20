@@ -29,7 +29,7 @@ import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/compo
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionCountdown, QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
-import { Banner, Button, Screen } from '../../src/components/ui';
+import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
@@ -574,7 +574,9 @@ function RunScreen({ runId }: { runId: string }) {
       {!finished && (
         <View style={styles.strip}>
           <View style={{ gap: 6, flex: 1 }}>
-            <Text style={styles.where}>{run.classic ? `第 ${run.classic.level} 關` : '主題挑戰'}</Text>
+            <Text style={styles.where}>
+              {run.classic ? `第 ${run.classic.level} 關` : `答對 ${run.topic?.correct ?? 0} ／ ${total} 題`}
+            </Text>
             <ChargeProgress
               runner={!!run.topic}
               value={run.topic ? run.topic.correct : cycle * total + current}
@@ -596,7 +598,7 @@ function RunScreen({ runId }: { runId: string }) {
         <View style={{ flexDirection: 'row', gap: 5 }}>
           {chests.map((threshold, i) => {
             const reached = run.score >= threshold;
-            const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
+            const color = ['#D0AF92', '#C6D2E2', '#DFC28D'][i]!;
             return (
               <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
                 <View
@@ -607,15 +609,15 @@ function RunScreen({ runId }: { runId: string }) {
                     gap: 3,
                     paddingHorizontal: 3,
                     borderRadius: 9,
-                    borderBottomWidth: 3,
-                    borderBottomColor: reached ? '#96602F' : '#122038',
+                    borderWidth: 1,
+                    borderColor: reached ? color : '#48566A',
                     paddingVertical: 2,
-                    backgroundColor: reached ? color : palette.board,
+                    backgroundColor: reached ? '#31374A' : '#202E41',
                   }}
                 >
                   <Image
                     source={chestArt[i]![reached ? 'open' : 'closed']}
-                    style={{ width: 34, height: 34 }}
+                    style={{ width: 28, height: 28 }}
                     contentFit="contain"
                     accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
                   />
@@ -624,12 +626,12 @@ function RunScreen({ runId }: { runId: string }) {
                     adjustsFontSizeToFit
                     style={{
                       flexShrink: 1,
-                      color: reached ? '#142641' : color,
+                      color,
                       fontWeight: '800',
                       fontVariant: ['tabular-nums'],
                     }}
                   >
-                    {reached ? '✓ ' : ''}
+                    {reached ? '達標 ' : ''}
                     {threshold} 分
                   </Text>
                 </View>
@@ -646,14 +648,13 @@ function RunScreen({ runId }: { runId: string }) {
     <ResultAction
       primary
       label="看對局回顧"
-      icon="flag"
       onPress={() => {
         setGain(0);
         setResult(null);
       }}
     />
   ) : topicBeat && canAdvance ? (
-    <ResultAction primary label="下一題" icon="chevron" onPress={start} busy={busy} />
+    <ResultAction primary label="下一題" onPress={start} busy={busy} />
   ) : canAdvance ? (
     <Button
       label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel ? '直接下一關' : '下一題'}
@@ -686,6 +687,7 @@ function RunScreen({ runId }: { runId: string }) {
       <Stack.Screen
         options={{
           title: finished ? '對局回顧' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
+          ...(run.topic ? { headerStyle: { backgroundColor: '#192638' }, headerTintColor: '#F5EFE4' } : {}),
         }}
       />
       <Screen
@@ -694,8 +696,8 @@ function RunScreen({ runId }: { runId: string }) {
         backdrop={
           <SceneBackdrop
             uri={battleBg ?? STAGE_DEFAULT}
-            scrim={question && !finished ? 0.35 : 0.86}
-            scrimColor={palette.floor}
+            scrim={question && !finished ? (run.topic ? 0.78 : 0.48) : 0.9}
+            scrimColor={run.topic ? '#172333' : palette.floor}
           />
         }
       >
@@ -881,7 +883,6 @@ function RunScreen({ runId }: { runId: string }) {
                   <ResultAction
                     primary
                     label={`挑戰${DIFF_LABEL[harder]}難度`}
-                    icon="chevron"
                     accessibilityHint={rematchLabel(
                       names.play_credit,
                       challenge.quote.cost,
@@ -900,7 +901,6 @@ function RunScreen({ runId }: { runId: string }) {
                   <ResultAction
                     primary={!challenge}
                     label="再挑戰"
-                    icon="refresh"
                     accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
                     onPress={() => void playAgain(again)}
                     busy={busy}
@@ -928,7 +928,7 @@ function RunScreen({ runId }: { runId: string }) {
                     現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
                   </Text>
                 ) : null}
-                {msg && <Banner kind={msg.kind} text={msg.text} />}
+                <TransientNotice notice={msg} />
                 {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
                   <AdRewardButton
                     liveops={liveops.data}
@@ -956,7 +956,7 @@ function RunScreen({ runId }: { runId: string }) {
                           }
                     }
                   />
-                  <ResultAction label="回首頁" icon="home" onPress={() => router.dismissTo('/')} />
+                  <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
                 </ResultActionRow>
               </ResultActionDeck>
             </Certificate>

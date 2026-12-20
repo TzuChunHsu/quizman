@@ -2,7 +2,7 @@
  * Base primitives of the QuizMan design system (docs/DESIGN_SYSTEM.md). Screens compose these and the game kit in
  * ./game.tsx; they never set colours or radii of their own beyond layout.
  */
-import { type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,7 +16,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { useAppTabsOwnBottomInset } from './app-navigation-shell';
 import { Image } from 'expo-image';
 import { stageChrome as broadcast } from '../lib/stage-chrome';
@@ -337,15 +337,14 @@ export function Banner({
   const palette = usePalette();
   const styles = useStyles();
   const map = {
-    info: { bg: palette.navySoft, fg: palette.navy, icon: 'bell' as IconName },
-    error: { bg: palette.wrongSoft, fg: palette.wrong, icon: 'cross' as IconName },
-    success: { bg: palette.correctSoft, fg: palette.correct, icon: 'check' as IconName },
-    warn: { bg: palette.goldSoft, fg: palette.chalkDeep, icon: 'pin' as IconName },
+    info: { bg: palette.navySoft, fg: palette.navy },
+    error: { bg: palette.wrongSoft, fg: palette.wrong },
+    success: { bg: palette.correctSoft, fg: palette.correct },
+    warn: { bg: palette.goldSoft, fg: palette.chalkDeep },
   }[kind];
   const f = useFont(font.body - 1, 21);
   return (
     <View style={[styles.banner, { backgroundColor: map.bg }]} accessibilityLiveRegion="polite">
-      <Icon name={map.icon} color={map.fg} size={20} />
       <Text style={[{ color: map.fg, flex: 1, fontWeight: '600' }, f]}>{text}</Text>
       {action ? (
         <Text accessibilityRole="button" onPress={action.onPress} style={[styles.bannerAction, { color: map.fg }]}>
@@ -355,6 +354,55 @@ export function Banner({
     </View>
   );
 }
+
+type OperationNotice = { kind: 'info' | 'error' | 'success' | 'warn'; text: string };
+
+/** An operation response expires without moving the home layout or dismissing a real action prompt. */
+export function TransientNotice({ notice, floating = false }: { notice: OperationNotice | null; floating?: boolean }) {
+  const [dismissed, setDismissed] = useState<OperationNotice | null>(null);
+  const top = useSafeAreaInsets().top;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setDismissed(notice), notice.kind === 'error' ? 6500 : 3300);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  if (!notice || notice === dismissed) return null;
+  return (
+    <View pointerEvents="box-none" style={floating ? [noticeStyles.overlay, { top: top + 8 }] : undefined}>
+      <View style={noticeStyles.outer} accessibilityLiveRegion="polite">
+        <View style={[noticeStyles.mark, notice.kind === 'error' && { backgroundColor: '#DB9B8C' }]} />
+        <Text style={noticeStyles.copy}>{notice.text}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="關閉通知"
+          onPress={() => setDismissed(notice)}
+          style={noticeStyles.dismiss}
+        >
+          <Text style={noticeStyles.dismissText}>關閉</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const noticeStyles = StyleSheet.create({
+  overlay: { position: 'absolute', left: 12, right: 12, zIndex: 100, elevation: 6, maxWidth: 560, alignSelf: 'center' },
+  outer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#253346',
+    borderColor: '#667281',
+    borderWidth: 1,
+    borderRadius: 10,
+    minHeight: 48,
+    paddingLeft: 10,
+    gap: 8,
+  },
+  mark: { width: 3, height: 22, borderRadius: 2, backgroundColor: '#CBB789' },
+  copy: { flex: 1, paddingVertical: 7, color: '#F8F0E3', fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  dismiss: { justifyContent: 'center', minWidth: 46, minHeight: 44, paddingHorizontal: 8 },
+  dismissText: { color: '#E2C68D', fontSize: 13, fontWeight: '700' },
+});
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space.sm }, style]}>{children}</View>;

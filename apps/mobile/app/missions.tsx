@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
 import { Tag } from '../src/components/game';
-import { Banner, Button, Screen } from '../src/components/ui';
+import { Banner, TransientNotice, Button, Screen } from '../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
 import {
   boardTitle,
@@ -182,7 +182,7 @@ export default function MissionsScreen() {
 
   return (
     <Screen>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       {v.previous.map((b) => boardCard(b, false))}
       {v.daily ? boardCard(v.daily, true) : <EmptyView text="今天的任務還在準備中。" />}
       {v.weekly ? boardCard(v.weekly, true) : null}

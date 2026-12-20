@@ -9,7 +9,7 @@ import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/componen
 import { Segmented, Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Badge, Showcase } from '../src/components/PlayerRecord';
-import { Banner, Button, Screen } from '../src/components/ui';
+import { TransientNotice, Button, Screen } from '../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
 import {
   type AchievementStatusFilter,
@@ -226,7 +226,7 @@ export default function AchievementsScreen() {
 
   return (
     <Screen>
-      {msg && <Banner kind={msg.kind} text={msg.text} />}
+      <TransientNotice notice={msg} />
       {claimable.length > 0 && (
         <View style={styles.claimBar}>
           <Text style={styles.claimBarText}>{`有 ${claimable.length} 份成就獎勵可以領`}</Text>

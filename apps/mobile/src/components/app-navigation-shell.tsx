@@ -16,8 +16,8 @@ import { useService } from '../state/service';
 import { useSession } from '../state/session';
 import { useTextScale } from '../state/text-scale';
 import { useUpdateGate } from '../state/update-gate';
-import { DISPLAY_FONT, usePalette } from '../theme';
-import { Icon } from './icons';
+import { DISPLAY_FONT } from '../theme';
+import { stageChrome as ink } from '../lib/stage-chrome';
 
 const TabBlockers = createContext<Dispatch<SetStateAction<ReadonlySet<symbol>>> | null>(null);
 const TabSafeArea = createContext(false);
@@ -50,7 +50,6 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const segments = useSegments();
   const rootState = useRootNavigationState();
-  const palette = usePalette();
   const insets = useSafeAreaInsets();
   const scale = useTextScale();
   const signedIn = useSession((s) => s.signedIn);
@@ -86,10 +85,7 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
           {visible && (
             <View
               accessibilityRole="tablist"
-              style={[
-                styles.bar,
-                { backgroundColor: palette.board, borderColor: palette.navySoft, paddingBottom: insets.bottom },
-              ]}
+              style={[styles.bar, { backgroundColor: ink.panel, borderColor: ink.seam, paddingBottom: insets.bottom }]}
             >
               {APP_TABS.map((tab) => {
                 const active = tab.name === selected;
@@ -110,20 +106,14 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     }}
                     style={styles.tab}
                   >
-                    <View
-                      pointerEvents="none"
-                      style={[styles.indicator, active && { backgroundColor: palette.chalk }]}
-                    />
-                    <View style={styles.icon}>
-                      <Icon name={tab.icon} size={21} color={active ? palette.chalk : palette.boardText} />
-                    </View>
+                    <View pointerEvents="none" style={[styles.indicator, active && { backgroundColor: ink.gold }]} />
                     <Text
                       allowFontScaling={false}
                       numberOfLines={1}
                       style={{
-                        fontSize: Math.round(12 * Math.min(scale, 1.3)),
+                        fontSize: Math.round(14 * Math.min(scale, 1.3)),
                         fontFamily: DISPLAY_FONT,
-                        color: active ? palette.chalk : palette.boardText,
+                        color: active ? ink.gold : ink.soft,
                       }}
                     >
                       {tab.label}
@@ -141,7 +131,6 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
-  indicator: { width: 18, height: 2, borderRadius: 1, marginBottom: 2, backgroundColor: 'transparent' },
-  icon: { alignItems: 'center', justifyContent: 'center', width: 40, height: 26 },
+  tab: { flex: 1, minHeight: 49, alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
+  indicator: { width: 18, height: 2, borderRadius: 1, marginBottom: 5, backgroundColor: 'transparent' },
 });

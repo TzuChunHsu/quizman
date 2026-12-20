@@ -793,7 +793,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
     <ResultAction
       primary
       label={isHost ? '邀原班人馬再戰' : '加入好友再戰'}
-      icon="refresh"
       busy={rematching}
       onPress={() => void rematch()}
     />
@@ -1029,7 +1028,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             </View>
           )}
           <ResultActionDeck>
-            {ranked ? <ResultAction primary label="再排一場" icon="buzzer" onPress={quickQueue} /> : friendAgain}
+            {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : friendAgain}
             <ResultActionRow>
               {end.status === 'COMPLETED' && myRank !== undefined && (
                 <ShareScore
@@ -1042,8 +1041,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
                   }}
                 />
               )}
-              <ResultAction label="回對戰" icon="back" onPress={() => router.dismissTo('/battle')} />
-              <ResultAction label="回首頁" icon="home" onPress={() => router.dismissTo('/')} />
+              <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
+              <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
             </ResultActionRow>
           </ResultActionDeck>
         </Certificate>
