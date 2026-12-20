@@ -13,7 +13,7 @@ import { cue } from '../lib/feedback';
 import { countdownCue, sameBeat, stageBeat, stageTime } from '../lib/stage.logic';
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion, Reveal } from '../lib/types';
@@ -22,8 +22,10 @@ import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } 
 import { GradeMark } from './icons';
 import { Button } from './ui';
 import { useEquippedSprite } from './cosmetic-scenes';
-import { GOLD, PlaySprite, useGameplayReduceMotion } from './play-feedback';
-import { questionSizing, type SpeedZone } from '../lib/gameplay-feedback.logic';
+import { GOLD, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
+import type { SpeedZone } from '../lib/gameplay-feedback.logic';
+import { playableQuestionLayout, questionPosition, stageTimerPolicy } from '../lib/play-stage.logic';
+import { useStageViewport } from './StageViewport';
 
 export interface QuestionViewProps {
   streak?: number;
@@ -37,6 +39,7 @@ export interface QuestionViewProps {
   graded?: boolean | null;
   total?: number;
   position?: number;
+  timerPinned?: boolean;
   stageHeight?: number;
   speedZones?: readonly SpeedZone[];
   fastBonus?: number;
@@ -82,7 +85,7 @@ export function useRemainingBeat(deadline: string | number, limitMs: number, act
 }
 
 /** The timer bar with its own 100 ms clock, isolated from the rest of the question screen. */
-const LiveTimerBar = memo(function LiveTimerBar({
+export const LiveTimerBar = memo(function LiveTimerBar({
   deadline,
   active,
   limitMs,
@@ -98,6 +101,33 @@ const LiveTimerBar = memo(function LiveTimerBar({
   const remaining = useRemaining(deadline, active);
   return <TimerBar remainingMs={remaining} limitMs={limitMs} position={position} zones={zones} />;
 });
+
+/** The only clock on the stage while a question is open, pinned above the scroll viewport. */
+export function QuestionCountdown({
+  question,
+  position,
+  total,
+  zones,
+}: {
+  question: PublicQuestion;
+  position?: number;
+  total?: number;
+  zones?: readonly SpeedZone[];
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.timerHud} testID="gameplay-pinned-timer">
+      <LiveTimerBar
+        key={question.questionId}
+        deadline={question.deadlineAt}
+        limitMs={question.limitMs}
+        position={questionPosition(question.questionIndex, position, total)}
+        zones={zones}
+        active
+      />
+    </View>
+  );
+}
 
 /** Speed markers represent elapsed time on the remaining-time track. */
 export function TimerBar({
@@ -164,6 +194,7 @@ export function QuestionView({
   total,
   position,
   stageHeight = 110,
+  timerPinned = false,
   speedZones,
   fastBonus = 0,
   answerCorrect = graded ?? undefined,
@@ -172,11 +203,11 @@ export function QuestionView({
   const palette = usePalette();
   const styles = useStyles();
   const answerEffect = useEquippedSprite('answer_effect');
-  const timing = !locked && !reveal;
+  const { running: timing, acceptsAnswer } = stageTimerPolicy({ open: true, locked, revealed: !!reveal });
   const { seconds: beat, expired } = useRemainingBeat(q.deadlineAt, q.limitMs, timing);
   const [text, setText] = useState('');
   const lastChange = useRef(0);
-  const disabled = locked || !!reveal || expired;
+  const disabled = !acceptsAnswer || expired;
   const threshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const fever = streak >= threshold;
   const reduce = useGameplayReduceMotion();
@@ -216,15 +247,15 @@ export function QuestionView({
   }, [graded, stamp, reduce, q.questionId]);
   const viewport = useWindowDimensions();
   const textScale = useTextScale();
-  const layout = questionSizing(
-    viewport.height,
-    viewport.width - 54,
-    stageHeight,
-    q.media,
-    !!q.promptText,
-    viewport.fontScale * textScale,
-    q.options?.length ?? 0,
-  );
+  const stage = useStageViewport();
+  const layout = playableQuestionLayout({
+    height: stage?.height || viewport.height - stageHeight,
+    width: Math.min(664, viewport.width - 44),
+    media: q.media,
+    withPrompt: !!q.promptText,
+    fontScale: viewport.fontScale * textScale,
+    answerLengths: (q.options ?? []).map((option) => Array.from(option.text).length),
+  });
   const fPrompt = useFont(layout.tight ? 19 : font.title, layout.line);
   const fOption = useFont(layout.tight ? font.body : font.lead, layout.tight ? 21 : 23);
   const offset = useRef(new Animated.Value(0)).current;
@@ -240,9 +271,14 @@ export function QuestionView({
     shake.start();
     return () => shake.stop();
   }, [offset, reduce, wrongOption]);
-  const positionText = total ? `第 ${position ?? q.questionIndex + 1} / ${total} 題` : `第 ${q.questionIndex + 1} 題`;
+  const positionText = questionPosition(q.questionIndex, position, total);
 
   const fBody = useFont(font.body, 24);
+  const sendText = (pass = false) => {
+    if (disabled || (!pass && !text.trim()) || serverClock.remainingMs(q.deadlineAt) <= 0) return;
+    Keyboard.dismiss();
+    onAnswerText(pass ? '' : text, pass);
+  };
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   return (
@@ -250,16 +286,21 @@ export function QuestionView({
       <View
         style={[
           styles.board,
-          { minHeight: Math.min(stageHeight, 166), justifyContent: 'center' },
+          { minHeight: layout.boardMinimum, justifyContent: 'center' },
           layout.tight && styles.tightBoard,
           fever && { borderColor: GOLD },
+          reveal && answerCorrect !== undefined && { borderColor: answerCorrect ? '#82E7C4' : '#E69882' },
         ]}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
           <Svg width="100%" height="100%">
             <Defs>
               <RadialGradient id="spot" cx="50%" cy="0%" rx="65%" ry="108%">
-                <Stop offset="0" stopColor={fever ? GOLD : '#90B9FF'} stopOpacity={0.25} />
+                <Stop
+                  offset="0"
+                  stopColor={reveal && answerCorrect ? '#82E7C4' : fever ? GOLD : '#90B9FF'}
+                  stopOpacity={0.25}
+                />
                 <Stop offset="1" stopColor={palette.board} stopOpacity={0} />
               </RadialGradient>
             </Defs>
@@ -268,7 +309,7 @@ export function QuestionView({
         </Animated.View>
         {reveal ? (
           <Text style={styles.qnum}>{positionText}</Text>
-        ) : (
+        ) : !timerPinned ? (
           <LiveTimerBar
             deadline={q.deadlineAt}
             active={timing}
@@ -276,7 +317,7 @@ export function QuestionView({
             position={positionText}
             zones={speedZones}
           />
-        )}
+        ) : null}
         {!!(fever || q.categoryLabel) && (
           <View style={styles.boardMeta}>
             {fever ? <Text style={styles.fever}>Fever · 連對 {streak} 題</Text> : null}
@@ -289,7 +330,7 @@ export function QuestionView({
               source={{ uri: q.media.url }}
               cachePolicy="none"
               recyclingKey={q.media.url}
-              style={{ width: '100%', height: layout.imageHeight, maxHeight: 164 }}
+              style={{ width: '100%', height: layout.imageHeight, maxHeight: 180 }}
               accessibilityLabel={q.media.alt}
               contentFit="contain"
               transition={0}
@@ -315,7 +356,7 @@ export function QuestionView({
       </View>
 
       {q.answerMode === 'MULTIPLE_CHOICE' && (
-        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="答案卡">
+        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="答案選項">
           {(q.options ?? []).map((o, i) => {
             const isCorrect = reveal?.correctOptionId === o.id;
             const isMine = myOptionId === o.id;
@@ -344,7 +385,9 @@ export function QuestionView({
                   accessibilityState={{ disabled, selected: isMine }}
                   accessibilityLabel={`選項 ${KEYS[i]}：${o.text}${reveal && isCorrect ? '，正確答案' : ''}${reveal && isMine && !isCorrect ? '，你的答案' : ''}`}
                   disabled={disabled}
-                  onPress={() => onAnswerOption(o.id)}
+                  onPress={() => {
+                    if (serverClock.remainingMs(q.deadlineAt) > 0) onAnswerOption(o.id);
+                  }}
                   style={({ pressed }) => [
                     styles.option,
                     layout.tight && styles.tightOption,
@@ -368,7 +411,7 @@ export function QuestionView({
                       {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
                     </View>
                   ) : isMine && !layout.twoColumns ? (
-                    <Text style={styles.locked}>已劃記</Text>
+                    <Text style={styles.locked}>已鎖定</Text>
                   ) : null}
                   {people.length ? (
                     <View
@@ -389,7 +432,6 @@ export function QuestionView({
                   {celebrate ? (
                     <View style={styles.spark} pointerEvents="none">
                       <PlaySprite kind="spark" size={50} custom={answerEffect} />
-                      {fastBonus > 0 && <Text style={styles.fast}>⚡ 極速 +{fastBonus}</Text>}
                     </View>
                   ) : null}
                 </Pressable>
@@ -417,8 +459,10 @@ export function QuestionView({
             returnKeyType="done"
             submitBehavior="submit"
             accessibilityLabel="答案"
+            onFocus={() => stage?.setAnswerFocused(true)}
+            onBlur={() => stage?.setAnswerFocused(false)}
             onSubmitEditing={() => {
-              if (returnShouldSubmit(text, lastChange.current, Date.now())) onAnswerText(text, false);
+              if (returnShouldSubmit(text, lastChange.current, Date.now())) sendText();
             }}
             style={styles.input}
           />
@@ -427,27 +471,41 @@ export function QuestionView({
               label="送出"
               icon="check"
               compact
-              onPress={() => text.trim() && onAnswerText(text, false)}
+              onPress={() => sendText()}
               disabled={disabled || !text.trim()}
               style={{ flex: 1 }}
             />
-            <Button label="跳過" kind="quiet" onPress={() => onAnswerText('', true)} disabled={disabled} />
+            <Button label="跳過" kind="quiet" onPress={() => sendText(true)} disabled={disabled} />
           </View>
         </View>
       )}
 
-      {reveal && !!(reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
-        <View style={styles.reveal}>
-          <Text style={styles.revealTitle}>解題關鍵</Text>
-          {reveal.officialAnswer ? (
-            <Text style={[styles.official, fOption]}>
-              正解 <Text style={{ fontFamily: DISPLAY_FONT, color: '#82E7C4' }}>{reveal.officialAnswer}</Text>
-            </Text>
-          ) : null}
-          {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
-          {reveal.source.text ? <Text style={styles.source}>出處：{reveal.source.text}</Text> : null}
-        </View>
-      )}
+      {reveal &&
+        !!(reveal.officialAnswer || reveal.explanation || reveal.source.text || answerCorrect !== undefined) && (
+          <View style={[styles.reveal, answerCorrect === true && styles.revealWin]}>
+            <View style={styles.revealHeader}>
+              <Text style={styles.revealTitle} accessibilityRole="header">
+                解題關鍵
+              </Text>
+              {fastBonus > 0 ? <Text style={styles.fast}>速度加成 +{fastBonus}</Text> : null}
+              {answerCorrect !== undefined && (
+                <Pop event={answerCorrect ? q.questionId : undefined}>
+                  <Text style={[styles.verdict, answerCorrect ? styles.verdictWin : styles.verdictMiss]}>
+                    {answerCorrect ? '答對了' : '未答對'}
+                  </Text>
+                </Pop>
+              )}
+            </View>
+            {reveal.officialAnswer ? (
+              <View style={styles.answerHighlight}>
+                <Text style={styles.answerEyebrow}>正確答案</Text>
+                <Text style={[styles.official, fOption]}>{reveal.officialAnswer}</Text>
+              </View>
+            ) : null}
+            {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
+            {reveal.source.text ? <Text style={styles.source}>資料來源 · {reveal.source.text}</Text> : null}
+          </View>
+        )}
     </View>
   );
 }
@@ -510,6 +568,14 @@ const useStyles = makeThemedStyles((palette) =>
     prompt: { fontFamily: DISPLAY_FONT, color: palette.boardText },
     hint: { color: palette.chalk, fontSize: font.small },
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
+    timerHud: {
+      backgroundColor: palette.board,
+      borderColor: '#414D69',
+      borderWidth: 1,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+    },
     timer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     timerTrack: {
       height: 6,
@@ -593,10 +659,30 @@ const useStyles = makeThemedStyles((palette) =>
       paddingLeft: space.lg,
       gap: space.xs,
       borderTopWidth: 3,
-      borderTopColor: palette.chalk,
+      borderTopColor: '#8BA8C5',
       borderWidth: 1,
       borderColor: palette.line,
     },
+    revealWin: { borderTopColor: '#82E7C4' },
+    revealHeader: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 6,
+    },
+    verdict: { fontWeight: '800', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
+    verdictWin: { color: '#B8F5DB', backgroundColor: '#235143' },
+    verdictMiss: { color: '#FFD1C2', backgroundColor: '#583836' },
+    answerHighlight: {
+      alignSelf: 'stretch',
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      gap: 3,
+      borderRadius: 8,
+      backgroundColor: '#0F2237',
+    },
+    answerEyebrow: { color: '#9CB6CC', fontSize: font.caption, fontWeight: '700' },
     revealTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body },
     official: { color: '#F6FAFF', fontWeight: '700' },
     body: { lineHeight: 25, color: '#F6FAFF' },

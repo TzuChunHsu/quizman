@@ -1,5 +1,5 @@
 /** Achievement list, categories and showcase picking (NEW-PROF-06). Pure, unit-tested in achievements.test.ts. */
-import type { AchievementView } from './record.logic';
+import { sortAchievements, type AchievementView, type AwardsView } from './record.logic';
 
 export const CATEGORY_LABEL: Record<string, string> = {
   NEWCOMER: '新手',
@@ -62,3 +62,22 @@ export function showcaseItems(list: AchievementView[], ids: string[] | undefined
 }
 
 export const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Lock account-only gifts without taking ordinary earned rewards away from guests. */
+export const needsAchievementLink = (a: AchievementView, guest: boolean) => guest && (a.reward?.gems ?? 0) > 0;
+
+export function listedAchievements(list: AchievementView[], category: string | null, limit: number, guest: boolean) {
+  const sorted = sortAchievements(inCategory(list, category));
+  const actionable = (a: AchievementView) => Number(!!a.claimable && !needsAchievementLink(a, guest));
+  sorted.sort((a, b) => actionable(b) - actionable(a));
+  return { items: sorted.slice(0, limit), total: sorted.length };
+}
+
+/** Apply only confirmed claims to the local view while the authoritative refresh runs. */
+export function claimConfirmed(view: AwardsView, ids: readonly string[], at: string): AwardsView {
+  const paid = new Set(ids);
+  const achievements = view.achievements.map((a) =>
+    paid.has(a.id) && (a.claimable || !a.claimedAt) ? { ...a, claimable: false, claimedAt: a.claimedAt ?? at } : a,
+  );
+  return { ...view, achievements, claimableCount: achievements.filter((a) => a.claimable).length };
+}

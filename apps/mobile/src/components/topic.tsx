@@ -6,13 +6,13 @@
 import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { CATEGORY_LABELS } from '../lib/campus.logic';
 import {
   masteredModes,
   modeFormats,
   playersText,
   signFor,
   starsOf,
+  topicCategoryLabel,
   isAvailable,
   hasImages,
   type Topic,
@@ -141,7 +141,7 @@ export function TopicCard({
   const mastered = masteredModes(topic);
   const ready = isAvailable(topic);
   const players = playersText(topic);
-  const category = CATEGORY_LABELS[topic.category] ?? topic.category;
+  const category = topicCategoryLabel(topic.category);
   const how = modeFormats(topic)
     .map((m) => m.label)
     .join('、');

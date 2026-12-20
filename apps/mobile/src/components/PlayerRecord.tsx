@@ -202,30 +202,36 @@ function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boo
   );
 }
 
-/** A felt school badge: rarity sets the rim colour, locked badges are drawn as an empty outline. */
-function Showcase({ items }: { items: AchievementView[] }) {
+// Center each emblem on the corresponding plinth in the 900 × 450 stage art.
+const PLINTH_CENTERS = [194 / 900, 450 / 900, 706 / 900];
+
+export function Showcase({ items, slots = 3 }: { items: AchievementView[]; slots?: number }) {
   const [width, setWidth] = useState(0);
-  const size = Math.max(48, width * 0.2);
+  const size = width * 0.18;
   return (
     <View
-      style={{ width: '100%', aspectRatio: 2, overflow: 'hidden', borderRadius: 12 }}
+      style={{ width: '100%', aspectRatio: 2, overflow: 'hidden', borderRadius: 12, backgroundColor: '#10243D' }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       <Image
         source={require('../../assets/p0/profile-achievement-showcase.webp')}
         style={StyleSheet.absoluteFill}
+        contentFit="fill"
         accessible={false}
       />
       {width > 0 &&
-        [0.2, 0.5, 0.8].map((x, i) => {
+        Array.from({ length: slots }, (_, i) => {
+          const x = slots === 3 ? PLINTH_CENTERS[i]! : (i + 0.5) / slots;
           const item = items[i];
           return (
             <View
-              key={x}
+              key={i}
+              accessible
+              accessibilityLabel={item?.title ?? `展示位 ${i + 1}，空的`}
               style={{
                 position: 'absolute',
                 left: width * x - size / 2,
-                top: width / 4 - size / 2,
+                top: width * 0.255 - size / 2,
                 width: size,
                 height: size,
                 alignItems: 'center',
@@ -235,7 +241,7 @@ function Showcase({ items }: { items: AchievementView[] }) {
               {item ? (
                 <Badge a={item} size={size} bare />
               ) : (
-                <Text style={{ fontSize: 26, color: '#FFFFFF99' }}>＋</Text>
+                <Text style={{ fontSize: 22, color: '#FFFFFF90' }}>＋</Text>
               )}
             </View>
           );
@@ -243,6 +249,7 @@ function Showcase({ items }: { items: AchievementView[] }) {
     </View>
   );
 }
+
 export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: number; bare?: boolean }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -259,10 +266,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
   return (
     <View
-      style={[
-        styles.badge,
-        bare && { flex: 0, flexBasis: size, minWidth: size, width: size, height: size, alignSelf: 'center' },
-      ]}
+      style={[styles.badge, bare && { flex: 0, width: size, height: size, alignSelf: 'center' }]}
       accessible={!bare}
       accessibilityLabel={`${title}，${RARITY_LABEL[a.rarity]}，${on ? '已解鎖' : progress ? `進度 ${progress}` : '未解鎖'}`}
     >

@@ -7,6 +7,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { CorgiArt, ProgressDots } from '../src/components/campus';
 import { QuestionView } from '../src/components/QuestionView';
 import { Certificate } from '../src/components/results';
@@ -60,6 +61,7 @@ export default function Tutorial() {
   const [score, setScore] = useState(0);
   const n = TUTORIAL_STEPS.length;
   const step = index >= 0 && index < n ? TUTORIAL_STEPS[index] : null;
+  useHideAppTabs(step !== null);
   const question = useMemo(() => (step ? toQuestion(step, index, opensAt) : null), [step, index, opensAt]);
 
   // running out of time only shows the answer; nothing is lost in practice
@@ -111,7 +113,7 @@ export default function Tutorial() {
             <CorgiArt pose="tutorialWelcome" size={140} />
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
-              看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}
+              先試試選擇題和打字快答，答完就能看解析。練習不花{credit}
               、不計戰績、不發獎勵，隨時可以略過或再看一次。
             </Text>
           </View>

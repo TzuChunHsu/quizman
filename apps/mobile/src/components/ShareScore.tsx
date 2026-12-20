@@ -29,25 +29,31 @@ export function StageShare({
     <Image
       source={require('../../assets/brand/mascot-256.png')}
       style={s.mascot}
-      onLoadEnd={() => setReady(true)}
+      onLoad={() => setReady(true)}
       fadeDuration={0}
     />
   );
   const message = profile
     ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
-    : `我在考考你 ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
+    : `考考你｜${copy.title}\n${copy.value} ${copy.unit} · ${copy.detail}\n換你挑戰！`;
   const share = async () => {
     setBusy(true);
     let uri: string | undefined;
     try {
-      if (ready && backgroundReady && card.current && (await Sharing.isAvailableAsync())) {
+      if (
+        (ready || (profile && outfit)) &&
+        logoReady &&
+        backgroundReady &&
+        card.current &&
+        (await Sharing.isAvailableAsync())
+      ) {
         // iOS renders at device scale. Android's native module accepts pixels.
         const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
         uri = await captureRef(card, { format: 'png', width: 1080 / scale, height: 1920 / scale, result: 'tmpfile' });
         await Sharing.shareAsync(uri, {
           mimeType: 'image/png',
           UTI: 'public.png',
-          dialogTitle: profile ? '分享玩家名片' : '分享戰報',
+          dialogTitle: profile ? '分享玩家名片' : '分享對局回顧',
         });
       } else await Share.share({ message });
     } catch {
@@ -77,7 +83,7 @@ export function StageShare({
                 ? require('../../assets/stage/share-player.webp')
                 : require('../../assets/stage/share-result.webp')
             }
-            onLoadEnd={() => loaded(true)}
+            onLoad={() => loaded(true)}
             style={{ position: 'absolute', top: 0, left: 0, width: 324, height: 576 }}
             fadeDuration={0}
           />
@@ -85,15 +91,15 @@ export function StageShare({
             <Image
               source={require('../../assets/stage/wordmark-light.webp')}
               style={s.brand}
-              onLoadEnd={() => setLogoReady(true)}
+              onLoad={() => setLogoReady(true)}
               fadeDuration={0}
               accessibilityLabel="考考你"
             />
             <Text allowFontScaling={false} style={s.tag}>
-              {profile ? '玩家名片' : '本局戰報'}
+              {profile ? '玩家名片' : '對局回顧'}
             </Text>
           </View>
-          <View style={s.paper}>
+          <View style={[s.paper, !profile && s.resultPanel]}>
             <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
               {copy.title}
             </Text>
@@ -103,7 +109,7 @@ export function StageShare({
             <Text allowFontScaling={false} style={s.unit}>
               {copy.unit}
             </Text>
-            <View style={s.line} />
+            <View style={[s.line, !profile && s.resultRule]} />
             <Text allowFontScaling={false} style={s.detail}>
               {copy.detail}
             </Text>
@@ -115,10 +121,9 @@ export function StageShare({
         </View>
       </View>
       <Button
-        label={profile ? '分享玩家名片與好友碼' : '分享戰報'}
+        label={profile ? '分享玩家名片與好友碼' : '分享這一局'}
         kind="quiet"
         icon="share"
-        disabled={!ready || !backgroundReady || !logoReady}
         busy={busy}
         onPress={() => void share()}
       />
@@ -150,6 +155,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  resultPanel: { backgroundColor: '#0A1C34E6', borderTopWidth: 3, borderBottomWidth: 4, paddingVertical: 18 },
+  resultRule: { height: 1, width: '88%', backgroundColor: '#CA9C53' },
   title: { fontSize: 20, color: '#FFE7AE', fontWeight: '800', letterSpacing: 3 },
   value: { fontSize: 58, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
   unit: { fontSize: 17, color: '#D6EBF9', fontWeight: '600' },

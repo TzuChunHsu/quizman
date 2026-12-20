@@ -75,11 +75,14 @@ export function PlaySprite({
   size,
   skip = false,
   custom,
+  holdStill = false,
 }: {
   kind: keyof typeof sprites;
   size: number;
   skip?: boolean;
   custom?: SpriteSpec | null;
+  /** Keep the final still visible during cosmetic try-on only. */
+  holdStill?: boolean;
 }) {
   const reduce = useGameplayReduceMotion();
   const asset = useMemo(
@@ -108,7 +111,7 @@ export function PlaySprite({
     return () => clearInterval(interval);
   }, [asset, reduce, skip]);
   const still = reduce || skip || frame >= asset.frames;
-  if (still && kind === 'spark' && !reduce) return null;
+  if (still && kind === 'spark' && !reduce && !holdStill) return null;
   return (
     <View
       pointerEvents="none"
@@ -139,21 +142,35 @@ export function AnimatedNumber({
   value,
   skip,
   style,
+  fromCurrent = false,
 }: {
   value: number;
   skip: boolean;
+  fromCurrent?: boolean;
   style?: React.ComponentProps<typeof Text>['style'];
 }) {
   const reduce = useGameplayReduceMotion();
-  const [shown, setShown] = useState(0);
-  const animation = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(fromCurrent ? value : 0);
+  const lastFrame = useRef(shown);
+  const animation = useRef(new Animated.Value(shown)).current;
   useEffect(() => {
-    if (reduce || skip) return;
-    animation.setValue(0);
-    const listener = animation.addListener(({ value: n }) => setShown(Math.round(n)));
+    if (reduce || skip) {
+      lastFrame.current = value;
+      return;
+    }
+    const start = fromCurrent ? lastFrame.current : 0;
+    if (start === value) {
+      setShown(value);
+      return;
+    }
+    animation.setValue(start);
+    const listener = animation.addListener(({ value: n }) => {
+      lastFrame.current = n;
+      setShown(Math.round(n));
+    });
     const count = Animated.timing(animation, {
       toValue: value,
-      duration: 600,
+      duration: fromCurrent ? 360 : 600,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
       isInteraction: false,
@@ -163,7 +180,7 @@ export function AnimatedNumber({
       count.stop();
       animation.removeListener(listener);
     };
-  }, [animation, value, reduce, skip]);
+  }, [animation, value, reduce, skip, fromCurrent]);
   return <Text style={style}>{(reduce || skip ? value : shown).toLocaleString('zh-TW')}</Text>;
 }
 

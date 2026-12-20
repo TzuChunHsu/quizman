@@ -27,19 +27,18 @@ export function boardGreeting(nowMs: number): string {
   return '收工了嗎？\n讓我考考你！';
 }
 
-export interface ModeEntry {
-  key: 'topics' | 'room' | 'ranked';
-  title: string;
-  caption: string;
-  href: string;
-}
+export type ModeEntry = { title: string; caption: string } & (
+  | { key: 'topics'; href: '/topics' }
+  | { key: 'room'; href: '/room' }
+  | { key: 'ranked' }
+);
 
 /** The three mode tiles under the buzzer, in the order the published home config lists them. */
 export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
   const all: Record<ModeEntry['key'], ModeEntry> = {
     topics: { key: 'topics', title: '主題挑戰', caption: '10 題拚三星', href: '/topics' },
     room: { key: 'room', title: '好友房', caption: '房號揪朋友', href: '/room' },
-    ranked: { key: 'ranked', title: '排位競技', caption: '1 對 1 即時對決', href: '/battle' },
+    ranked: { key: 'ranked', title: '排位競技', caption: '1 對 1 即時對決' },
   };
   const order = [...new Set(cards ?? [])].filter((k): k is ModeEntry['key'] =>
     Object.prototype.hasOwnProperty.call(all, k),

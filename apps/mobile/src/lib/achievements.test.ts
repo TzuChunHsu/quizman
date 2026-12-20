@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { categorySummaries, inCategory, sameOrder, showcaseItems, toggleShowcase } from './achievements.logic';
+import {
+  categorySummaries,
+  claimConfirmed,
+  inCategory,
+  listedAchievements,
+  sameOrder,
+  showcaseItems,
+  toggleShowcase,
+} from './achievements.logic';
 import type { AchievementView } from './record.logic';
 
 const a = (id: string, category: string, state: AchievementView['state']): AchievementView => ({
@@ -46,4 +54,33 @@ describe('achievement categories and showcase (NEW-PROF-06)', () => {
     ]);
     expect(showcaseItems(list, undefined)).toEqual([]);
   });
+});
+
+it('only updates acknowledged claims and recomputes the server count immediately', () => {
+  const at = '2026-12-20T12:00:00Z';
+  const view = {
+    achievements: list.map((a, i) => ({ ...a, claimable: i === 0 || i === 2 })),
+    claimableCount: 2,
+    total: list.length,
+    unlockedCount: 2,
+    milestones: [],
+    showcase: ['first_exam'],
+  };
+  const next = claimConfirmed(view, ['first_exam', 'unknown'], at);
+  expect(next.achievements[0]).toMatchObject({ claimable: false, claimedAt: at });
+  expect(next.achievements[2]).toBe(view.achievements[2]);
+  expect(next.claimableCount).toBe(1);
+  expect(next.showcase).toBe(view.showcase);
+});
+
+it('prioritizes actionable claims and limits first paint to a page', () => {
+  const rows = [
+    ...list,
+    ...Array.from({ length: 50 }, (_, i) => a('locked-' + i, 'NEWCOMER', 'LOCKED')),
+    { ...a('claim', 'NEWCOMER', 'UNLOCKED'), claimable: true },
+  ];
+  const page = listedAchievements(rows, 'NEWCOMER', 20, false);
+  expect(page.items[0]?.id).toBe('claim');
+  expect(page.items).toHaveLength(20);
+  expect(page.total).toBe(53);
 });

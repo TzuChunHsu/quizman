@@ -70,12 +70,15 @@ describe('covers', () => {
 
   it('publish with the release, fall back when absent, and roll back with the release', async () => {
     const tok = await token(h, uid());
+    const publication = h.clock.now();
     const r1 = await release('r-top-1', 1, () => undefined, null);
     expect(r1.status).toBe('VERIFIED');
     const before = await topicsOf(tok);
+    expect(before.topics[0].firstPublishedAt).toBe(new Date(publication).toISOString());
     expect(before.topics[0].coverImage).toBeNull(); // the app draws its fallback cover
     expect(before.topics[0].thumbnail).toBeNull();
 
+    h.clock.advance(60_000);
     const cover = img(11, 1280, 720);
     const thumb = img(12, 480, 270);
     await release(
@@ -83,6 +86,7 @@ describe('covers', () => {
       2,
       (m) => {
         m.media.push(cover, thumb);
+        m.topics[0]!.topicId = before.topics[0].topicId;
         m.topics[0]!.coverMediaVersionId = cover.mediaVersionId;
         m.topics[0]!.coverThumbMediaVersionId = thumb.mediaVersionId;
         m.topics[0]!.featuredRank = 1;
@@ -95,7 +99,9 @@ describe('covers', () => {
     expect(after[0].coverImage.url).toMatch(/^http:\/\/media\.test\/v1\/media\/.+\?exp=\d+&sig=[a-f0-9]+$/);
     expect(after[0].thumbnail).toMatchObject({ width: 480, height: 270 });
     expect(after[0].featuredRank).toBe(1);
+    expect(after[0].firstPublishedAt).toBe(before.topics[0].firstPublishedAt);
     expect(after[1].thumbnail).toMatchObject({ width: 1280 });
+    expect(after[1].firstPublishedAt).toBe(new Date(h.clock.now()).toISOString());
     // links are stable for hours so the image cache stays warm
     h.clock.advance(60_000);
     clearTopicCache();

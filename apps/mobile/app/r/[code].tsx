@@ -23,7 +23,7 @@ export default function InviteJoin() {
       body: { code, ...(t ? { inviteToken: t } : {}) },
     })
       .then((r) => {
-        setTicket({ roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
+        setTicket({ kind: 'ROOM', roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
         router.replace(`/match/${r.roomId}`);
       })
       .catch((e) => setErr(errorText(e)));

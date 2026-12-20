@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { myRankPath, myRankText, myRankUpdatedText, PURE_NOTE } from './leaderboard.logic';
+import { earnedRankings, myRankPath, myRankText, myRankUpdatedText, PURE_NOTE } from './leaderboard.logic';
 
 describe('own leaderboard rank (NEW-UI-10)', () => {
   it('builds the path for each board (no public topic board since 2026Q4)', () => {
-    expect(myRankPath('ranked', 'TEXT_ENTRY')).toBe('/v1/me/leaderboard-rank?board=ranked&answerMode=TEXT_ENTRY');
+    expect(myRankPath('ranked', 'TEXT_ENTRY')).toBe(
+      '/v1/me/leaderboard-rank?board=ranked&answerMode=TEXT_ENTRY&precision=bounded',
+    );
     expect(myRankPath('classic', 'MULTIPLE_CHOICE')).toBe(
       '/v1/me/leaderboard-rank?board=classic&answerMode=MULTIPLE_CHOICE',
     );
@@ -34,5 +36,30 @@ describe('when a place was last updated', () => {
     expect(myRankUpdatedText({ rank: 12 })).toBeNull();
     expect(myRankUpdatedText(null)).toBeNull();
     expect(myRankUpdatedText({ rank: 1500, rankAsOf: 'nope', rankRealtime: false })).toBeNull();
+  });
+});
+
+describe('bounded rank presentation', () => {
+  it('never presents a rank floor as an exact place', () => {
+    expect(myRankText('ranked', { rank: 1001, rankFloor: true, rating: 1050 })).toBe(
+      '你的名次：前 1,000 名之外・1050 分',
+    );
+    expect(myRankText('ranked', { rank: 1316, rating: 1050, rankRealtime: false })).toBe(
+      '你的名次：約第 1,316 名・1050 分',
+    );
+  });
+
+  it('uses earned, known rank badges only, never a guest or unplayed rating', () => {
+    expect(
+      earnedRankings(
+        [
+          { tier: 'BRONZE', games: 0 },
+          { tier: 'UNKNOWN', games: 3 },
+        ],
+        false,
+      ),
+    ).toEqual([]);
+    expect(earnedRankings([{ tier: 'BRONZE', games: 5 }], true)).toEqual([]);
+    expect(earnedRankings([{ tier: 'SILVER', games: 1 }], false)).toEqual([{ tier: 'SILVER', games: 1 }]);
   });
 });

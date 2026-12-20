@@ -426,6 +426,7 @@ const useStyles = makeThemedStyles((palette) =>
 export function LowSparksSheet({
   visible,
   onClose,
+  onDismiss,
   liveops,
   nextCreditText,
   onNavigate,
@@ -433,6 +434,7 @@ export function LowSparksSheet({
 }: {
   visible: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
   liveops: LiveOps | undefined;
   /** e.g. 「下一個靈感 12 分鐘後送達」 */
   nextCreditText?: string | null;
@@ -448,7 +450,7 @@ export function LowSparksSheet({
     onNavigate(href);
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title={`${names.credits}不夠了`}>
+    <Sheet visible={visible} onClose={onClose} onDismiss={onDismiss} title={`${names.credits}不夠了`}>
       <Body muted small>
         {nextCreditText ?? `${names.credits}會自己慢慢回來。`}這段時間還有這些可以做：
       </Body>

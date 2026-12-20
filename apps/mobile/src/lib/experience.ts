@@ -3,6 +3,7 @@
  * `GET /v1/liveops` (`.experience`), `/v1/me/wardrobe`, `/v1/me/achievements` and `/v1/me/ranked` returned.
  * The server owns every price, grant and rating; nothing here sends an amount or decides a reward.
  */
+import type { Shop } from './shop-catalog-query';
 import type { CosmeticArt } from './cosmetics.logic';
 
 export type FeedbackIntensity = 'OFF' | 'SUBTLE' | 'STANDARD';
@@ -305,6 +306,8 @@ export interface Rotation {
   featured?: string[];
   weekly?: string[];
   daily?: string[];
+  /** Complete catalog cards for the selected IDs; optional while talking to older servers. */
+  items?: Shop['items'];
   showAll?: boolean;
   dailyEndsAt?: string;
   weeklyEndsAt?: string;

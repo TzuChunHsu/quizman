@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.example.knowledgearena",
+      "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [
         {
           "action": "VIEW",

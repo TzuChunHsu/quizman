@@ -1,0 +1,75 @@
+import type { RunDto } from './types';
+
+type ExitRun = Pick<RunDto, 'mode' | 'state' | 'questionIndex'>;
+
+export function shouldConfirmTopicExit(signedIn: boolean, run: ExitRun | null): boolean {
+  return signedIn && run?.mode === 'TOPIC' && run.state !== 'FINISHED' && run.state !== 'CANCELLED';
+}
+
+/** The server independently verifies question one was never opened before returning the original credit. */
+export function canRefundUnopenedTopic(run: ExitRun | null): boolean {
+  return run?.mode === 'TOPIC' && run.state === 'NEXT_READY' && run.questionIndex === 0;
+}
+
+/** An input lock is not a pause. The absolute deadline keeps running until the server closes the question. */
+export function stageTimerPolicy({ open, locked, revealed }: { open: boolean; locked: boolean; revealed: boolean }) {
+  const running = open && !revealed;
+  return { running, acceptsAnswer: running && !locked };
+}
+
+export function questionPosition(index: number, position?: number, total?: number) {
+  const current = position ?? index + 1;
+  return total ? `第 ${current} / ${total} 題` : `第 ${current} 題`;
+}
+
+export function playableQuestionLayout({
+  height,
+  width,
+  fontScale,
+  answerLengths,
+  media,
+  withPrompt,
+}: {
+  height: number;
+  width: number;
+  fontScale: number;
+  answerLengths: readonly number[];
+  media?: { width: number; height: number };
+  withPrompt?: boolean;
+}) {
+  const tight = height < 490;
+  const line = tight ? 25 : 29;
+  // Use a conservative CJK character budget. Long choices stay full width even on a short screen.
+  const columnBudget = Math.max(0, Math.floor((width / 2 - 54) / (14 * fontScale)) * 2);
+  const twoColumns =
+    height < 390 && fontScale <= 1.3 && answerLengths.length === 4 && answerLengths.every((n) => n <= columnBudget);
+  const rows = answerLengths.length ? (twoColumns ? 2 : answerLengths.length) : 2;
+  const answerRoom = rows * Math.max(48, 21 * fontScale + 18) + rows * 6;
+  const promptRoom = withPrompt ? Math.ceil(line * fontScale * 2) + 40 : 30;
+  const imageRoom = Math.max(64, Math.min(180, height - answerRoom - promptRoom));
+  const naturalHeight = media && media.width > 0 ? (width * media.height) / media.width : 0;
+  return {
+    tight,
+    twoColumns,
+    line,
+    boardMinimum: Math.max(78, Math.min(tight ? 114 : 166, height - answerRoom - 10)),
+    imageHeight: Math.min(naturalHeight, imageRoom),
+  };
+}
+
+/** The first finish can race a timeout reconciliation. Do not retry arbitrary conflicts or reuse its key. */
+export async function finishAfterReconcile<T>(
+  revision: number,
+  finish: (revision: number) => Promise<T>,
+  read: () => Promise<{ revision: number }>,
+  isStale: (error: unknown) => boolean,
+): Promise<T> {
+  try {
+    return await finish(revision);
+  } catch (error) {
+    if (!isStale(error)) throw error;
+    const fresh = await read();
+    if (fresh.revision <= revision) throw error;
+    return finish(fresh.revision);
+  }
+}

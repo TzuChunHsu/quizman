@@ -21,7 +21,7 @@ describe('shop sections', () => {
     expect(s.map((x) => x.key)).toEqual(['bundle', 'permanent']);
   });
   it('names acquisition channels', () => {
-    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：商店購買、成就獎勵');
+    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：於造型館購買取得、成就獎勵');
     expect(acquisitionText(null)).toBe('');
   });
   it('shows owned, unlock-only and real discounts only', () => {
@@ -46,5 +46,34 @@ describe('shop sections', () => {
     expect(shortfall(undefined, 300)).toBe(0);
     expect(lowBalanceRoute('gems').route).toBe('/store');
     expect(lowBalanceRoute('coins').route).toBe('/missions');
+  });
+});
+
+describe('preview artwork', () => {
+  it('keeps the matching list still and merges the detail sheet for replay', async () => {
+    const { artworkForPreview } = await import('./shop-sections.logic');
+    const detail = { av: 'v2', f: { sprite: 'sheet' }, render: { fps: 12 } };
+    expect(artworkForPreview(detail, { av: 'v2', f: { static: 'still' } })).toEqual({
+      ...detail,
+      f: { static: 'still', sprite: 'sheet' },
+    });
+    expect(artworkForPreview(detail, { av: 'v1', f: { static: 'stale' } })).toEqual(detail);
+  });
+});
+
+describe('rotation caps its independent item cards', () => {
+  it('shows a rotating item on the first shelf even if it is not on the catalog page', async () => {
+    const { rotationShelfItems } = await import('./shop-sections.logic');
+    expect(rotationShelfItems([item({ itemId: 'page-item' })], [item({ itemId: 'rotation-item' })], null)).toEqual([
+      item({ itemId: 'page-item' }),
+      item({ itemId: 'rotation-item' }),
+    ]);
+  });
+  it('deduplicates a loaded item and applies the same category selection to rotation cards', async () => {
+    const { rotationShelfItems } = await import('./shop-sections.logic');
+    const onPage = item({ itemId: 'avatar', owned: true });
+    expect(
+      rotationShelfItems([onPage], [item({ itemId: 'avatar' }), item({ itemId: 'frame', type: 'frame' })], 'avatar'),
+    ).toEqual([onPage]);
   });
 });

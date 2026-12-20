@@ -13,7 +13,7 @@
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, dayKey, isoWeekKey, nextLocalMidnight, nextLocalMonday, type GameConfig } from '@ka/shared';
-import { equip } from './shop';
+import { equip, listRotationCards } from './shop';
 
 /** Presentation settings for the app; read once per launch with the live-ops status. */
 export function experienceSettings(cfg: GameConfig, now: number) {
@@ -360,16 +360,12 @@ export async function shopRotation(sql: Sql, cfg: GameConfig, releaseId: string,
   if (!cfg.flags.shopRotation) return { enabled: false as const };
   const picks = await rotationPicks(sql, cfg, releaseId, now);
   const shown = [...picks.featured, ...picks.weekly, ...picks.daily];
-  const owned = shown.length
-    ? (
-        await sql<{ item_id: string }[]>`
-          SELECT item_id FROM economy.inventory WHERE user_id = ${userId}::uuid AND item_id = ANY(${shown}::text[])`
-      ).map((x) => x.item_id)
-    : [];
+  const items = await listRotationCards(sql, releaseId, userId, now, cfg.flags.dynamicHomeThemes, shown);
   return {
     enabled: true as const,
     ...picks,
-    owned,
+    items,
+    owned: items.filter((item) => item.owned).map((item) => item.itemId),
     showAll: r.sections.all,
     dailyEndsAt: nextTaipeiMidnight(now, cfg.global.rewardTimezone),
     weeklyEndsAt: nextMonday(now, cfg.global.rewardTimezone),

@@ -12,3 +12,13 @@ describe('original audio library', () => {
     expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe(cue.fileSha256);
   });
 });
+
+describe('stage refresh background music', () => {
+  it('gives the play and results beds time to develop without growing the packaged music budget', () => {
+    const { bgm_lobby, bgm_stage, bgm_results } = manifest.cues;
+    expect(bgm_lobby.durationMs).toBeGreaterThanOrEqual(18_000);
+    expect(bgm_stage.durationMs).toBeGreaterThanOrEqual(24_000);
+    expect(bgm_results.durationMs).toBeGreaterThanOrEqual(18_000);
+    expect(bgm_lobby.bytes + bgm_stage.bytes + bgm_results.bytes).toBeLessThanOrEqual(403_442);
+  });
+});

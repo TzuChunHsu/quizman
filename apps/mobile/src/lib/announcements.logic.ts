@@ -51,12 +51,12 @@ const LABELS: Record<NoticeCategory, string> = {
 
 /** The tag shown before a title; an unknown category from a newer server falls back to the plain one. */
 export function categoryLabel(category: string | undefined): string {
-  return LABELS[(category ?? 'NOTICE') as NoticeCategory] ?? LABELS.NOTICE;
+  return category && Object.hasOwn(LABELS, category) ? LABELS[category as NoticeCategory] : LABELS.NOTICE;
 }
 
 /** The in-app places a notice may open, with the button text. Anything else is ignored rather than guessed. */
 const ROUTES: Record<NoticeAction, { route: string; label: string }> = {
-  SHOP: { route: '/shop', label: '前往商店' },
+  SHOP: { route: '/shop', label: '前往造型館' },
   TOPICS: { route: '/topics', label: '前往主題挑戰' },
   BATTLE: { route: '/battle', label: '前往對戰' },
   RANKED: { route: '/ranked', label: '前往排位' },
@@ -65,7 +65,7 @@ const ROUTES: Record<NoticeAction, { route: string; label: string }> = {
   LEADERBOARD: { route: '/leaderboard', label: '查看排行榜' },
   ACHIEVEMENTS: { route: '/achievements', label: '查看成就' },
   MISSIONS: { route: '/missions', label: '查看任務' },
-  WARDROBE: { route: '/wardrobe', label: '前往造型館' },
+  WARDROBE: { route: '/wardrobe', label: '打開衣櫃' },
   REDEEM: { route: '/redeem', label: '輸入兌換碼' },
   FRIENDS: { route: '/friends', label: '查看好友' },
 };
@@ -76,7 +76,8 @@ export type NoticeDestination =
 
 /** Where the notice's one button goes: a listed screen, or an https page opened by the system browser. */
 export function noticeDestination(n: Pick<Notice, 'action_screen' | 'link_url'>): NoticeDestination | null {
-  const screen = n.action_screen ? ROUTES[n.action_screen as NoticeAction] : undefined;
+  const screen =
+    n.action_screen && Object.hasOwn(ROUTES, n.action_screen) ? ROUTES[n.action_screen as NoticeAction] : undefined;
   if (screen) return { kind: 'screen', ...screen };
   if (n.link_url && /^https:\/\/[^\s/]+/.test(n.link_url)) return { kind: 'link', url: n.link_url, label: '開啟連結' };
   return null;
@@ -110,4 +111,22 @@ export function boardNotice(list: readonly Notice[] | undefined): Notice | undef
 export function noticeLabel(n: Notice): string {
   const tag = n.category ? `【${categoryLabel(n.category)}】` : '';
   return `${n.read === false ? '未讀・' : ''}${tag}${n.title}`;
+}
+
+/** A pinned notice remains the canonical row if it also appears in the current page. */
+export function groupNotices(pinned?: readonly Notice[], regular?: readonly Notice[]) {
+  const seen = new Set<string>();
+  const unique = (items?: readonly Notice[]) =>
+    (items ?? []).filter((item) => {
+      if (seen.has(item.announcement_id)) return false;
+      seen.add(item.announcement_id);
+      return true;
+    });
+  return { pinned: unique(pinned), regular: unique(regular) };
+}
+
+/** The artwork fits entirely inside a bounded reading window, even for tall posters or invalid dimensions. */
+export function noticeArtworkRatio({ width, height }: Pick<NoticeImage, 'width' | 'height'>): number {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 1.5;
+  return Math.max(0.8, Math.min(2.4, width / height));
 }

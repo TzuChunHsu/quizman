@@ -1,3 +1,4 @@
+import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +39,7 @@ export default function Ranked() {
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
+  useHideAppTabs(busy || searching);
   const [info, setInfo] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
@@ -59,7 +61,7 @@ export default function Ranked() {
     sock.current?.close();
     sock.current = null;
     cue('match_found');
-    setTicket({ roomId, url: ws.url, ticket: ws.ticket });
+    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket });
     router.replace(`/match/${roomId}`);
   };
 

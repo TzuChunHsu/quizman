@@ -495,15 +495,31 @@ export async function claimAllAchievements(
   now: number,
 ): Promise<{ claimed: AchievementClaim[]; waiting: string[] }> {
   if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
-  const view = await awardsView(tx, p.user_id, cfg);
+  // Listing the full profile DTO here fetched progress counters, showcase, milestones and item display names
+  // even when nothing was claimable. Find the unpaid, earned snapshots directly and keep payout validation
+  // in the same path as a single claim.
+  const eligible = await tx<{ award_id: string; definition_snapshot: AchievementDef }[]>`
+    SELECT a.award_id, a.definition_snapshot
+    FROM game.player_awards a
+    WHERE a.user_id = ${p.user_id} AND a.kind = 'ACHIEVEMENT' AND a.unlock_release_id IS NOT NULL
+      AND a.definition_snapshot->>'id' = a.award_id
+      AND NOT EXISTS (
+        SELECT 1 FROM game.achievement_claims c
+        WHERE c.user_id = a.user_id AND c.award_id = a.award_id
+      )
+    ORDER BY a.award_id`;
   const claimed: AchievementClaim[] = [];
   const waiting: string[] = [];
-  for (const a of view.achievements.filter((x) => x.claimable)) {
-    if (p.is_guest && (a.reward?.gems ?? 0) > 0) {
-      waiting.push(a.id);
+  for (const {
+    award_id,
+    definition_snapshot: { reward },
+  } of eligible) {
+    if (isEmptyReward(reward)) continue;
+    if (p.is_guest && (reward?.gems ?? 0) > 0) {
+      waiting.push(award_id);
       continue;
     }
-    claimed.push(await claimAchievement(tx, cfg, p, a.id, now));
+    claimed.push(await claimAchievement(tx, cfg, p, award_id, now));
   }
   return { claimed, waiting };
 }

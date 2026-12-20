@@ -4,6 +4,8 @@
  * shopSection. Prices, discounts and ownership are always the server's; nothing here invents a sale or a countdown.
  */
 
+import type { CosmeticArt } from './cosmetics.logic';
+
 export interface SectionItem {
   itemId: string;
   type: string;
@@ -25,7 +27,7 @@ export function catalogSections<T extends SectionItem>(items: readonly T[]) {
 }
 
 const CHANNEL: Record<string, string> = {
-  SHOP: '商店購買',
+  SHOP: '於造型館購買取得',
   DEFAULT: '預設擁有',
   ACHIEVEMENT: '成就獎勵',
   MISSION: '任務寶箱',
@@ -78,4 +80,22 @@ export function shortfall(balance: number | undefined, price: number): number {
 /** Where to go when the wallet is short: 汪鑽 from the store, 柯基幣 from missions and play. */
 export function lowBalanceRoute(currency: 'coins' | 'gems'): { label: string; route: '/store' | '/missions' } {
   return currency === 'gems' ? { label: '前往儲值', route: '/store' } : { label: '去做任務賺', route: '/missions' };
+}
+
+/** List and detail send disjoint variants for the same asset (e.g. still and sprite). Never mix versions. */
+export function artworkForPreview(detail?: CosmeticArt, list?: CosmeticArt): CosmeticArt | undefined {
+  if (!detail) return list;
+  return list?.av === detail.av ? { ...detail, f: { ...list.f, ...detail.f } } : detail;
+}
+
+/** Rotation cards stay browseable without scanning the catalog. A loaded card wins if both sources have it. */
+export function rotationShelfItems<T extends SectionItem>(
+  catalog: readonly T[],
+  rotation: readonly T[] | undefined,
+  type: string | null,
+): T[] {
+  const result = new Map(catalog.map((item) => [item.itemId, item]));
+  for (const item of rotation ?? [])
+    if ((!type || item.type === type) && !result.has(item.itemId)) result.set(item.itemId, item);
+  return [...result.values()];
 }

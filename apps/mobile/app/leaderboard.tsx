@@ -25,6 +25,7 @@ import {
 import type { AnswerMode } from '../src/lib/types';
 import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
+import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 interface Entry {
@@ -42,19 +43,21 @@ export default function Leaderboard() {
   const styles = useStyles();
   const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
   const quizDuel = useDisplay((x) => x.display.quizDuel);
+  const me = useSession((x) => x.me);
   const [kind, setKind] = useState<BoardKind>('ranked');
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const path = `/v1/leaderboards/${kind}?answerMode=${mode}${kind === 'ranked' ? '&top=100' : ''}`;
   const q = useQuery({
     queryKey: ['board', path],
     staleTime: 30000,
-    queryFn: () => api<{ entries: Entry[] }>(path, { auth: false }),
+    queryFn: ({ signal }) => api<{ entries: Entry[] }>(path, { auth: false, signal }),
   });
   const minePath = myRankPath(kind, mode);
   const mine = useQuery({
-    queryKey: ['board-mine', minePath],
+    queryKey: ['board-mine', me?.userId, minePath],
+    enabled: !!me && !me.isGuest,
     staleTime: 30000,
-    queryFn: () => api<{ entry: MyRankEntry | null }>(minePath),
+    queryFn: ({ signal }) => api<{ entry: MyRankEntry | null }>(minePath, { signal }),
   });
   const value = (e: Entry) => (kind === 'ranked' ? `${e.rating ?? '—'}` : `${e.score ?? 0}`);
   const sub = (e: Entry) => (kind === 'ranked' ? (rankTierLabel(e.tier) ?? '') : '分');
@@ -84,7 +87,7 @@ export default function Leaderboard() {
         value={mode}
         onChange={setMode}
       />
-      {kind === 'classic' && <Text style={styles.pure}>{PURE_NOTE}</Text>}
+      <Text style={styles.pure}>{kind === 'ranked' ? '本季前 100 名' : PURE_NOTE}</Text>
 
       {mine.data && (
         <View
@@ -132,6 +135,7 @@ export default function Leaderboard() {
                     {e.name}
                   </Text>
                   <Text style={styles.stepValue}>{value(e)}</Text>
+                  {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
                   <View style={[styles.block, { height: h, backgroundColor: [palette.gold, '#8C96A8', '#A86A3C'][i] }]}>
                     <Text style={styles.blockRank}>{e.rank}</Text>
                   </View>

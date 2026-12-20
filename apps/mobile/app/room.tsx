@@ -130,7 +130,14 @@ export default function Room() {
                 },
         },
       );
-      setTicket({ roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket, code: r.code, inviteUrl: r.inviteUrl });
+      setTicket({
+        kind: 'ROOM',
+        roomId: r.roomId,
+        url: r.ws.url,
+        ticket: r.ws.ticket,
+        code: r.code,
+        inviteUrl: r.inviteUrl,
+      });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
       setErr(errorText(e));
@@ -149,7 +156,7 @@ export default function Room() {
         method: 'POST',
         body: { code },
       });
-      setTicket({ roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
+      setTicket({ kind: 'ROOM', roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
       setErr(errorText(e));

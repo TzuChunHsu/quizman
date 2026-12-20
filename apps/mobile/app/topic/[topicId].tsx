@@ -4,7 +4,6 @@
  * reads 「讓我考考你！」; the real cost is quoted by the server and confirmed before a run is created (economy and
  * scoring unchanged).
  */
-import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,7 +12,7 @@ import { CostLine, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon } from '../../src/components/icons';
 import { CoverArt } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
-import { activeRunOf, api, errorText, newKey } from '../../src/lib/api';
+import { activeRunOf, errorText, newKey } from '../../src/lib/api';
 import { CATEGORY_LABELS } from '../../src/lib/campus.logic';
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import {
@@ -24,10 +23,10 @@ import {
   playableModes,
   playersText,
   starsOf,
-  type TopicCatalog,
 } from '../../src/lib/topics.logic';
 import type { AnswerMode, Difficulty } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
+import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
@@ -38,7 +37,7 @@ export default function TopicScreen() {
   const router = useRouter();
   const disp = useDisplay((x) => x.display);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
-  const q = useQuery({ queryKey: ['topics'], queryFn: () => api<TopicCatalog>('/v1/topics') });
+  const q = useTopicCatalog();
   const topic = q.data?.topics.find((t) => t.topicId === topicId) ?? null;
   const modes = topic ? playableModes(topic) : [];
   const [mode, setMode] = useState<AnswerMode | null>(null);
@@ -64,7 +63,7 @@ export default function TopicScreen() {
         <SkeletonRows rows={4} />
       </Screen>
     );
-  if (q.error)
+  if (q.error && !q.data)
     return (
       <Screen>
         <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />

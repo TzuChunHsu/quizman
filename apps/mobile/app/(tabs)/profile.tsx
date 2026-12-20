@@ -1,14 +1,16 @@
 /**
- * 我的 (NEW-UI-03): the player's student ID card, report card, badges and milestones, then the places a player
+ * 我的 (NEW-UI-03): the player's identity, wardrobe, stats and achievements, then the places a player
  * looks things up. Settings and account actions open from the gear in the header only (app/settings.tsx); the
- * pencil on the card opens the rename sheet (V7 §9) and the avatar opens the wardrobe (V7 §10).
+ * pencil on the card opens the rename sheet (V7 §9).
  */
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/lib/api';
-import type { StatsView } from '../../src/lib/record.logic';
+import type { AwardsView, StatsView } from '../../src/lib/record.logic';
 import { StageShare } from '../../src/components/ShareScore';
+import { Icon } from '../../src/components/icons';
+import { playerCardCopy } from '../../src/lib/stage.logic';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
@@ -34,6 +36,7 @@ export default function Profile() {
   const router = useRouter();
   const outfit = useCosmeticEquipment();
   const palette = usePalette();
+  const styles = useStyles();
   const profileBg = sceneUri('profile_background', outfit.data?.profile_background, outfit.data?.cdn);
   const me = useSession((x) => x.me);
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
@@ -45,7 +48,13 @@ export default function Profile() {
     queryKey: ['me', 'stats'],
     enabled: !!me,
     queryFn: ({ signal }) => api<StatsView>('/v1/me/stats', { signal }),
-    select: (data) => data.scopes.find((s) => s.scope === 'ALL'),
+    select: (data) => ({ all: data.scopes.find((s) => s.scope === 'ALL'), collection: data.collection }),
+  });
+  const achievements = useQuery({
+    queryKey: ['me', 'achievements'],
+    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+    enabled: !!me && exp.shareCard?.fields.includes('achievements') === true,
+    select: (data) => data.unlockedCount,
   });
   const social = useSocialMe(friendsOn || referralsOn);
   if (!me) return <Screen edges={[]}>{null}</Screen>;
@@ -70,7 +79,6 @@ export default function Profile() {
         xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}
         xpLabel={xpLabel}
         onEdit={() => setRenaming(true)}
-        onAvatarPress={() => router.push('/wardrobe')}
         tags={
           !best ? (
             <Tag text="本季尚未參加排位" tone="navy" />
@@ -97,18 +105,9 @@ export default function Profile() {
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="造型衣櫃，查看收藏並更換造型"
         onPress={() => router.push('/wardrobe')}
-        style={({ pressed }) => ({
-          width: '100%',
-          aspectRatio: 3,
-          minHeight: 104,
-          backgroundColor: '#10233F',
-          justifyContent: 'center',
-          padding: 18,
-          overflow: 'hidden',
-          borderRadius: 20,
-          opacity: pressed ? 0.82 : 1,
-        })}
+        style={({ pressed }) => [styles.wardrobe, pressed && styles.pressed]}
       >
         <Image
           source={require('../../assets/stage/wardrobe-entry.webp')}
@@ -116,67 +115,60 @@ export default function Profile() {
           contentPosition="right"
           accessible={false}
         />
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={{ width: '54%', fontSize: 24, color: '#FFE6A6', fontWeight: '900' }}
-        >
-          造型衣櫃 ›
-        </Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={{ width: '54%', color: 'white', marginTop: 6 }}>
-          收藏 · 試穿 · 搭配
-        </Text>
+        <View style={styles.wardrobeCopy}>
+          <View style={styles.wardrobeTitleRow}>
+            <Icon name="hanger" size={24} color="#FFE6A6" />
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.wardrobeTitle}>
+              造型衣櫃
+            </Text>
+          </View>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.wardrobeNote}>
+            收藏、試穿與搭配
+          </Text>
+        </View>
       </Pressable>
-      {fields && !me.isGuest && friendsOn && social.data?.display && (
-        <StageShare
-          profile
-          outfit={
-            outfit.data
-              ? {
-                  cdn: outfit.data.cdn,
-                  avatar: fields.includes('avatar') ? outfit.data.avatar : undefined,
-                  frame: fields.includes('frame') ? outfit.data.frame : undefined,
-                }
-              : undefined
-          }
-          copy={{
-            title: fields.includes('nickname') ? me.nickname : '玩家名片',
-            value: social.data.display,
-            unit: '好友碼',
-            detail: [
-              fields.includes('level') ? `Lv.${me.xp.level}` : '',
-              fields.includes('rank') && !best && record.data
-                ? `答對 ${record.data.correct} 題 · 最高連對 ${record.data.bestStreak}`
-                : fields.includes('rank') && best
-                  ? `${rankTierLabel(best.tier) ?? '排位'} · ${best.wins} 勝 ${best.losses} 敗`
-                  : '',
-            ]
-              .filter(Boolean)
-              .join('  ·  '),
-          }}
-        />
-      )}
-      <PlayerRecord />
-
       {(friendsOn || referralsOn) && social.data ? (
         <FriendCodeCard
-          code={fields && !me.isGuest && friendsOn ? undefined : social.data.code}
+          code={social.data.code}
           display={social.data.display}
-          onOpen={() => router.push(friendsOn ? '/friends' : '/referral')}
+          onOpen={friendsOn ? () => router.push('/friends') : undefined}
+          incoming={social.data.counts.incoming}
+          share={
+            fields && !me.isGuest && friendsOn ? (
+              <StageShare
+                profile
+                outfit={
+                  outfit.data
+                    ? {
+                        cdn: outfit.data.cdn,
+                        avatar: fields.includes('avatar') ? outfit.data.avatar : undefined,
+                        frame: fields.includes('frame') ? outfit.data.frame : undefined,
+                      }
+                    : undefined
+                }
+                copy={playerCardCopy(fields, {
+                  nickname: me.nickname,
+                  friendCode: social.data.display,
+                  level: me.xp.level,
+                  rank: best ? `${rankTierLabel(best.tier) ?? '排位'} · ${best.wins} 勝 ${best.losses} 敗` : undefined,
+                  stats: record.data?.all,
+                  achievements: achievements.data,
+                  collection: record.data?.collection,
+                  title: outfit.data?.title?.name,
+                })}
+              />
+            ) : undefined
+          }
         />
       ) : null}
+      <PlayerRecord />
 
       <SectionTitle>玩家功能</SectionTitle>
       <View>
         <MenuGroup>
           <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
-          {friendsOn ? (
-            <MenuRow
-              icon="users"
-              label="好友"
-              value={social.data?.counts.incoming ? `${social.data.counts.incoming} 則新申請` : undefined}
-              onPress={() => router.push('/friends')}
-            />
+          {friendsOn && !social.data ? (
+            <MenuRow icon="users" label="好友" onPress={() => router.push('/friends')} />
           ) : null}
           {referralsOn ? (
             <MenuRow icon="gift" label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
@@ -191,21 +183,42 @@ export default function Profile() {
   );
 }
 
-/** 我的好友碼 (SOC-03): the permanent code, shared through the system sheet, which also offers 複製. */
-function FriendCodeCard({ code, display, onOpen }: { code: string | undefined; display: string; onOpen: () => void }) {
+/** Share one player card or use the existing text-only fallback. The visible code stays selectable. */
+function FriendCodeCard({
+  code,
+  display,
+  incoming,
+  onOpen,
+  share,
+}: {
+  code: string;
+  display: string;
+  incoming: number;
+  onOpen?: () => void;
+  share?: ReactNode;
+}) {
   const styles = useStyles();
   return (
     <View style={styles.card}>
-      <View style={styles.cardText}>
-        <Text style={styles.label}>我的好友碼</Text>
-        <Text style={styles.code} selectable onPress={onOpen}>
-          {display}
-        </Text>
+      <View style={styles.codeRow}>
+        <View style={styles.cardText}>
+          <Text style={styles.label}>我的好友碼</Text>
+          <Text style={styles.code} selectable>
+            {display}
+          </Text>
+        </View>
+        {onOpen ? (
+          <Button
+            label={incoming ? `好友（${incoming}）` : '好友'}
+            icon="users"
+            compact
+            kind="secondary"
+            onPress={onOpen}
+          />
+        ) : null}
       </View>
-      {code ? (
-        <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
-      ) : (
-        <Button label="好友" icon="users" compact kind="secondary" onPress={onOpen} />
+      {share ?? (
+        <Button label="分享好友碼" icon="share" compact kind="quiet" onPress={() => void shareFriendCode(code)} />
       )}
     </View>
   );
@@ -213,9 +226,25 @@ function FriendCodeCard({ code, display, onOpen }: { code: string | undefined; d
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    wardrobe: {
+      width: '100%',
+      aspectRatio: 3,
+      minHeight: 92,
+      backgroundColor: '#10233F',
+      justifyContent: 'center',
+      padding: space.lg,
+      overflow: 'hidden',
+      borderRadius: radius.tile,
+      borderWidth: 1,
+      borderColor: '#886942',
+    },
+    pressed: { opacity: 0.82 },
+    wardrobeCopy: { width: '56%', gap: space.xs },
+    wardrobeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    wardrobeTitle: { flexShrink: 1, fontSize: font.title, color: '#FFE6A6', fontWeight: '900' },
+    wardrobeNote: { color: '#FDF8EB', fontSize: font.small },
+    codeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     card: {
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: space.sm,
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

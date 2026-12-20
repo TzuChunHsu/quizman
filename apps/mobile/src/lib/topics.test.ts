@@ -7,6 +7,7 @@ import {
   playersText,
   signFor,
   sortTopics,
+  topicCategories,
   type Topic,
   type TopicTier,
 } from './topics.logic';
@@ -103,7 +104,7 @@ describe('topic list', () => {
   it('words play counts and keeps small counts private', () => {
     expect(playersText(topic({ publicPopularityStats: { players: 1234 } }))).toBe('1,234 人玩過');
     expect(playersText(topic({ publicPopularityStats: { players: 12_300 } }))).toBe('1.2 萬人玩過');
-    expect(playersText(topic({ publicPopularityStats: { players: null } }))).toBe('新主題');
+    expect(playersText(topic({ publicPopularityStats: { players: null }, isNew: true }))).toBe('新主題');
     expect(playersText(topic({ publicPopularityStats: null }))).toBeNull();
     expect(playersText(topic({ publicPopularityStats: null, isNew: true }))).toBe('新主題');
   });
@@ -112,5 +113,31 @@ describe('topic list', () => {
     expect(signFor('abc', 'geography')).toEqual(signFor('abc', 'geography'));
     expect(signFor('abc', 'geography').code).toMatch(/^G\d{2}$/);
     expect(signFor('abc', 'x').code).toMatch(/^Q/);
+  });
+});
+
+describe('catalog discovery', () => {
+  it('groups hundreds of topics into a small, searchable list of counted categories', () => {
+    const topics = Array.from({ length: 120 }, (_, i) =>
+      topic({ topicId: String(i), category: i % 3 === 0 ? 'science' : 'life' }),
+    );
+    expect(topicCategories(topics)).toEqual([
+      { value: null, label: '全部分類', count: 120 },
+      { value: 'life', label: '生活', count: 80 },
+      { value: 'science', label: '科學', count: 40 },
+    ]);
+    expect(topicCategories(topics, 'ＳＣＩ')).toEqual([{ value: 'science', label: '科學', count: 40 }]);
+  });
+
+  it('uses latest as the fallback before public popularity counts are available', () => {
+    const old = topic({ topicId: 'old', sort: 0, firstPublishedAt: '2026-12-01T00:00:00Z' });
+    const fresh = topic({ topicId: 'new', sort: 1, firstPublishedAt: '2026-12-10T00:00:00Z' });
+    const hot = topic({ topicId: 'hot', publicPopularityStats: { players: 25 } });
+    expect(sortTopics([old, fresh, hot], 'popular').map((t) => t.topicId)).toEqual(['hot', 'new', 'old']);
+    expect(sortTopics([old, fresh, hot], 'newest').map((t) => t.topicId)).toEqual(['new', 'old', 'hot']);
+  });
+
+  it('does not call an older topic new just because its play count is private', () => {
+    expect(playersText(topic({ publicPopularityStats: { players: null }, isNew: false }))).toBeNull();
   });
 });

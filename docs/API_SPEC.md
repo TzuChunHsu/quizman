@@ -106,3 +106,10 @@ Changed: `POST /v1/solo/runs/:runId/revive` takes `{method: "GEMS" \| "AD", adSe
 `GET /v1/leaderboards/topics/:topicId` and `GET /me/leaderboard-rank?board=topic` answer 410 `BOARD_REMOVED`;
 `/v1/leaderboards/classic` lists PURE runs only. New error codes: `FEATURE_UNAVAILABLE` (503), `BOARD_REMOVED` (410),
 `COOLDOWN` (429).
+
+The ranked board accepts `top=100` on its first page and returns each entry's tier.
+The mobile ranked board calls `GET /v1/me/leaderboard-rank?board=ranked&answerMode=…&precision=bounded`.
+The first 1,000 positions are live. Below that, a fresh shared sample supplies an estimate
+(`rankRealtime: false`, `rankAsOf`) and a percentile only if a recent population is also available. If no
+sample covers that position or the interval exceeds the bounded scan, `rankFloor: true` means the given rank is a lower bound, not an exact place;
+no percentile is returned. The original exact mode and Classic PURE behavior remain available.

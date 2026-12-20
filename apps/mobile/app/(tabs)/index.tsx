@@ -2,9 +2,11 @@ import { Hero, ModeCard, Goal } from '../../src/components/lobby';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, SectionTitle, ProgressBar } from '../../src/components/campus';
+import { useHideAppTabs } from '../../src/components/app-navigation-shell';
+import { homeRankedOptions } from '../../src/lib/navigation-shell.logic';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
@@ -20,6 +22,7 @@ import {
   type Notice,
 } from '../../src/lib/announcements.logic';
 import type { ConditionalValue } from '../../src/lib/request-optimizer';
+import { pollInterval } from '../../src/lib/settings.logic';
 import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
@@ -92,10 +95,14 @@ function HomeContent({ night }: { night?: boolean }) {
   const mailCount = useQuery({
     queryKey: ['mail-count'],
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   // operations-ready §3: the red dot counts rewards waiting; the entry hides while missions are off
-  const missions = useQuery({ ...missionsQuery, enabled: !!me.data?.userId, refetchInterval: 5 * 60_000 });
+  const missions = useQuery({
+    ...missionsQuery,
+    enabled: !!me.data?.userId,
+    refetchInterval: pollInterval(lowData, 5 * 60_000),
+  });
   const topics = useQuery({
     queryKey: ['topics'],
     staleTime: 60000,
@@ -104,6 +111,7 @@ function HomeContent({ night }: { night?: boolean }) {
   });
   const liveops = useLiveOps();
   const [chooseRank, setChooseRank] = useState(false);
+  const rankAfterLowSparks = useRef(false);
 
   const [lowSparks, setLowSparks] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
@@ -113,6 +121,7 @@ function HomeContent({ night }: { night?: boolean }) {
     if (me.data) setMe(me.data);
   }, [me.data, setMe]);
 
+  useHideAppTabs(me.isLoading);
   if (me.isLoading) return <LoadingScene title="柯基正在暖身…" />;
   if (me.error || !me.data)
     return (
@@ -169,11 +178,11 @@ function HomeContent({ night }: { night?: boolean }) {
     <Floor>
       <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          {(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((mode) => (
+          {homeRankedOptions.map(({ mode, title, art }) => (
             <ModeCard
               key={mode}
-              mode={mode === 'TEXT_ENTRY' ? 'duel' : 'ranked'}
-              title={mode === 'TEXT_ENTRY' ? '極限攻防' : '選擇題'}
+              mode={art}
+              title={title}
               caption={m.isGuest ? '需綁定帳號' : mode === 'TEXT_ENTRY' && !d.quizDuel.ranked ? '尚未開放' : '排位賽'}
               onPress={() => {
                 if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
@@ -289,7 +298,7 @@ function HomeContent({ night }: { night?: boolean }) {
                   caption={
                     e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
                   }
-                  onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.push(e.href as never))}
+                  onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.navigate(e.href))}
                 />
               ))}
           </View>
@@ -416,6 +425,11 @@ function HomeContent({ night }: { night?: boolean }) {
       <LowSparksSheet
         visible={lowSparks}
         onClose={() => setLowSparks(false)}
+        onDismiss={() => {
+          if (!rankAfterLowSparks.current) return;
+          rankAfterLowSparks.current = false;
+          setChooseRank(true);
+        }}
         liveops={liveops.data}
         nextCreditText={
           c?.nextCreditAt
@@ -423,7 +437,12 @@ function HomeContent({ night }: { night?: boolean }) {
             : null
         }
         freeModes={{ ranked: d.entryCost.RANKED === 0, room: d.entryCost.ROOM === 0 }}
-        onNavigate={(href) => router.push(href)}
+        onNavigate={(href) => {
+          if (href !== '/ranked') router.navigate(href);
+          // iOS cannot present a second native modal while the first one is dismissing.
+          else if (Platform.OS === 'ios') rankAfterLowSparks.current = true;
+          else setChooseRank(true);
+        }}
       />
     </Floor>
   );

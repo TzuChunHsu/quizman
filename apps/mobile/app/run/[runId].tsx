@@ -9,11 +9,11 @@ import { Celebration } from '../../src/components/celebration';
 import { useQueryClient } from '@tanstack/react-query';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { Dialog } from '../../src/components/game';
-import { Pop } from '../../src/components/play-feedback';
-import { Stack, usePreventRemove, useLocalSearchParams, useRouter } from 'expo-router';
+import { AnimatedNumber, GOLD, Pop } from '../../src/components/play-feedback';
+import { Stack, usePreventRemove, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import {
   ErrorView,
   ExamStartOverlay,
@@ -26,10 +26,10 @@ import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ShareScore } from '../../src/components/ShareScore';
-import { QuestionView, useRemaining } from '../../src/components/QuestionView';
+import { QuestionCountdown, QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, Button, Screen } from '../../src/components/ui';
-import { api, errorText, newKey, serverClock } from '../../src/lib/api';
+import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { answerCategory } from '../../src/lib/feedback-copy.logic';
@@ -41,9 +41,10 @@ import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
+import { StageViewport } from '../../src/components/StageViewport';
+import { canRefundUnopenedTopic, finishAfterReconcile, shouldConfirmTopicExit } from '../../src/lib/play-stage.logic';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
-import { GOLD } from '../../src/components/play-feedback';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop, useEquippedScene } from '../../src/components/cosmetic-scenes';
 
@@ -98,6 +99,8 @@ function RunScreen({ runId }: { runId: string }) {
   const reaction = useReaction();
   const qc = useQueryClient();
   const router = useRouter();
+  const navigation = useNavigation();
+  const signedIn = useSession((state) => state.signedIn);
   const palette = usePalette();
   const battleBg = useEquippedScene('battle_background');
   const [run, setRun] = useState<RunDto | null>(null);
@@ -115,8 +118,17 @@ function RunScreen({ runId }: { runId: string }) {
   const [stamp, setStamp] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [gain, setGain] = useState(0);
-  const activeTopic = run?.mode === 'TOPIC' && run.state !== 'FINISHED' && run.state !== 'CANCELLED';
-  usePreventRemove(activeTopic, () => setLeaving(true));
+  const allowedExit = useRef(false);
+  const activeTopic = shouldConfirmTopicExit(signedIn, run);
+  const refundOnExit = canRefundUnopenedTopic(run);
+  usePreventRemove(activeTopic, ({ data }) => {
+    if (allowedExit.current || !useSession.getState().signedIn) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    Keyboard.dismiss();
+    setLeaving(true);
+  });
   const [timeUp, setTimeUp] = useState(false);
   const [again, setAgain] = useState<{ quote: EntryQuote | null; err: string | null; key: string } | null>(null);
   const [challenge, setChallenge] = useState<{ quote: EntryQuote; key: string } | null>(null);
@@ -125,7 +137,9 @@ function RunScreen({ runId }: { runId: string }) {
   const submitting = useRef(false);
   const launching = useRef(false);
   const previousStreak = useRef<number | undefined>(undefined);
-  const finishKey = useRef(newKey());
+  const finishKey = useRef({ revision: -1, key: newKey() });
+  const finishing = useRef(false);
+  const cancelKey = useRef(newKey());
   const reviveKey = useRef(newKey());
   const names = disp.resources.displayNames;
   const liveops = useLiveOps();
@@ -259,14 +273,14 @@ function RunScreen({ runId }: { runId: string }) {
   // Time ran out with no answer: the options are disabled locally, so ask the server, which records the timeout
   // itself (GET reconciles: TIMEOUT answer, life lost, state REVEAL). Retries every second until the server agrees.
   useEffect(() => {
-    if (run?.state !== 'QUESTION_OPEN' || !question || result) return;
+    if (run?.state !== 'QUESTION_OPEN' || !question || result || busy) return;
     const wait = Math.max(1000, serverClock.remainingMs(question.deadlineAt) + 300);
     const t = setTimeout(() => {
       setTimeUp(true);
       void load();
     }, wait);
     return () => clearTimeout(t);
-  }, [run?.state, question, result, load]);
+  }, [run?.state, question, result, load, busy]);
 
   const next = async () => {
     if (!run) return;
@@ -349,24 +363,72 @@ function RunScreen({ runId }: { runId: string }) {
   };
 
   const finish = async () => {
-    if (!run) return;
+    if (!run || finishing.current || busy) return;
+    finishing.current = true;
+    loadRequest.current?.abort();
     setBusy(true);
+    setErr(null);
     try {
-      const r = await api<{ run: RunDto; settlement: Settlement | null }>(`/v1/solo/runs/${runId}/finish`, {
-        method: 'POST',
-        body: { expectedRevision: run.revision },
-        idempotencyKey: finishKey.current,
-      });
-      setRun(r.run);
-      setSettlement(r.settlement);
+      const response = await finishAfterReconcile(
+        run.revision,
+        (revision) => {
+          if (finishKey.current.revision !== revision) finishKey.current = { revision, key: newKey() };
+          return api<{ run: RunDto; settlement: Settlement | null }>(`/v1/solo/runs/${runId}/finish`, {
+            method: 'POST',
+            body: { expectedRevision: revision },
+            idempotencyKey: finishKey.current.key,
+          });
+        },
+        async () => {
+          const fresh = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}`);
+          return fresh.run;
+        },
+        (error) =>
+          error instanceof ApiError &&
+          error.code === 'CONFLICT' &&
+          typeof (error.details as { revision?: unknown } | null)?.revision === 'number',
+      );
+      setRun(response.run);
+      setSettlement(response.settlement);
+      setLeaving(false);
     } catch (e) {
       setErr(errorText(e));
+      setLeaving(false);
       await load();
-      finishKey.current = newKey();
     } finally {
+      finishing.current = false;
       setBusy(false);
     }
   };
+  const exitTopic = async () => {
+    if (!refundOnExit) return finish();
+    if (finishing.current || busy) return;
+    finishing.current = true;
+    loadRequest.current?.abort();
+    setBusy(true);
+    setErr(null);
+    try {
+      const outcome = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}/cancel`, {
+        method: 'POST',
+        idempotencyKey: cancelKey.current,
+      });
+      allowedExit.current = true;
+      setRun(outcome.run);
+      setLeaving(false);
+      void qc.invalidateQueries({ queryKey: ['me'] });
+      void qc.invalidateQueries({ queryKey: ['credits'] });
+      if (router.canGoBack()) router.back();
+      else router.dismissTo('/topics');
+    } catch (error) {
+      setErr(errorText(error));
+      setLeaving(false);
+      await load();
+    } finally {
+      finishing.current = false;
+      setBusy(false);
+    }
+  };
+
   /** Paid (汪鑽) or ad / club-ticket revive. The server decides price, lives and streak; one key per attempt. */
   const revive = async (method: 'GEMS' | 'AD' = 'GEMS', useTicket = false) => {
     if (!run?.revive) return;
@@ -508,29 +570,31 @@ function RunScreen({ runId }: { runId: string }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Dialog visible={leaving && activeTopic} title="要結束這場挑戰嗎？" onClose={() => setLeaving(false)}>
-        {leaving && question && run.state === 'QUESTION_OPEN' && <ExitCountdown deadline={question.deadlineAt} />}
+      <Dialog
+        visible={leaving && activeTopic}
+        title="要結束這場挑戰嗎？"
+        onClose={() => {
+          if (!finishing.current) setLeaving(false);
+        }}
+      >
+        {leaving && question && run.state === 'QUESTION_OPEN' && <ExitCountdown question={question} />}
         <Text style={{ color: palette.ink }}>
-          {run.state === 'QUESTION_OPEN' ? '作答倒數會繼續。現在結束，這一題會算逾時。' : '結束後就不能回到這一局。'}
+          {run.state === 'QUESTION_OPEN'
+            ? '作答倒數會繼續。現在結束，這一題會算逾時。'
+            : refundOnExit
+              ? `第一題還沒開啟，取消會退回本局使用的${names.play_credit}。`
+              : '結束後就不能回到這一局。'}
         </Text>
-        <Button label="繼續挑戰" onPress={() => setLeaving(false)} />
-        <Button
-          label="直接結束挑戰"
-          kind="secondary"
-          disabled={busy}
-          onPress={() => {
-            setLeaving(false);
-            void finish();
-          }}
-        />
+        <Button label="繼續挑戰" disabled={finishing.current} onPress={() => setLeaving(false)} />
+        <Button label="直接結束挑戰" kind="secondary" busy={busy} onPress={() => void exitTopic()} />
       </Dialog>
       <Stack.Screen
         options={{
-          title: finished ? '本局戰報' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
+          title: finished ? '對局回顧' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
         }}
       />
       <Screen
-        footer={finished ? undefined : footer}
+        scroll={false}
         compactStage={!finished && !!question}
         backdrop={
           <SceneBackdrop
@@ -540,311 +604,323 @@ function RunScreen({ runId }: { runId: string }) {
           />
         }
       >
-        {!finished && (
-          <View style={styles.strip}>
-            <View style={{ gap: 6, flex: 1 }}>
-              <Text style={styles.where}>{run.classic ? `第 ${run.classic.level} 關` : '主題挑戰'}</Text>
-              <ChargeProgress
-                runner={!!run.topic}
-                value={run.topic ? run.topic.correct : cycle * total + current}
-                total={run.topic ? total : total * Math.max(1, checkpoint)}
-                marks={marks}
-                label={run.topic ? '星級進度' : '關卡金幣里程碑'}
-              />
+        <StageViewport
+          pageKey={question?.questionId}
+          footer={finished ? undefined : footer}
+          hud={
+            run.state === 'QUESTION_OPEN' && question ? (
+              <QuestionCountdown question={question} position={Math.min(total, current + 1)} total={total} />
+            ) : undefined
+          }
+        >
+          {!finished && (
+            <View style={styles.strip}>
+              <View style={{ gap: 6, flex: 1 }}>
+                <Text style={styles.where}>{run.classic ? `第 ${run.classic.level} 關` : '主題挑戰'}</Text>
+                <ChargeProgress
+                  runner={!!run.topic}
+                  value={run.topic ? run.topic.correct : cycle * total + current}
+                  total={run.topic ? total : total * Math.max(1, checkpoint)}
+                  marks={marks}
+                  label={run.topic ? '星級進度' : '關卡金幣里程碑'}
+                />
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                {run.classic && <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />}
+                <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
+                  <AnimatedNumber value={run.score} skip={false} fromCurrent />
+                  <Text style={styles.scoreUnit}> 分</Text>
+                </Text>
+              </View>
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-              {run.classic && <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />}
-              <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-                {run.score}
-                <Text style={styles.scoreUnit}> 分</Text>
-              </Text>
-            </View>
-          </View>
-        )}
-        {run.topic && !finished && chests.length > 0 && (
-          <View style={{ flexDirection: 'row', gap: 5 }}>
-            {chests.map((threshold, i) => {
-              const reached = run.score >= threshold;
-              const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
-              return (
-                <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      gap: 3,
-                      paddingHorizontal: 3,
-                      borderRadius: 9,
-                      borderBottomWidth: 3,
-                      borderBottomColor: reached ? '#96602F' : '#122038',
-                      paddingVertical: 2,
-                      backgroundColor: reached ? color : palette.board,
-                    }}
-                  >
-                    <Image
-                      source={chestArt[i]![reached ? 'open' : 'closed']}
-                      style={{ width: 34, height: 34 }}
-                      contentFit="contain"
-                      accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
+          )}
+          {run.topic && !finished && chests.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              {chests.map((threshold, i) => {
+                const reached = run.score >= threshold;
+                const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
+                return (
+                  <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
+                    <View
                       style={{
-                        flexShrink: 1,
-                        color: reached ? '#142641' : color,
-                        fontWeight: '800',
-                        fontVariant: ['tabular-nums'],
+                        flexDirection: 'row',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        gap: 3,
+                        paddingHorizontal: 3,
+                        borderRadius: 9,
+                        borderBottomWidth: 3,
+                        borderBottomColor: reached ? '#96602F' : '#122038',
+                        paddingVertical: 2,
+                        backgroundColor: reached ? color : palette.board,
                       }}
                     >
-                      {reached ? '✓ ' : ''}
-                      {threshold} 分
-                    </Text>
-                  </View>
-                </Pop>
-              );
-            })}
-          </View>
-        )}
-        {result && run.topic && gain > 0 && !finished && (
-          <Pop event={run.score}>
-            <Text
-              style={{
-                color: palette.chalk,
-                backgroundColor: palette.board,
-                borderRadius: 12,
-                padding: 6,
-                textAlign: 'center',
-                fontWeight: '900',
-                fontSize: 18,
-              }}
-            >
-              ＋{gain} 分 · 含速度加成 ＋{Math.max(0, gain - 100)}
-            </Text>
-          </Pop>
-        )}
-        {err && <Banner kind="error" text={err} />}
+                      <Image
+                        source={chestArt[i]![reached ? 'open' : 'closed']}
+                        style={{ width: 34, height: 34 }}
+                        contentFit="contain"
+                        accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={{
+                          flexShrink: 1,
+                          color: reached ? '#142641' : color,
+                          fontWeight: '800',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {reached ? '✓ ' : ''}
+                        {threshold} 分
+                      </Text>
+                    </View>
+                  </Pop>
+                );
+              })}
+            </View>
+          )}
+          {result && run.topic && gain > 0 && !finished && (
+            <Pop event={run.score}>
+              <Text
+                style={{
+                  color: palette.chalk,
+                  backgroundColor: palette.board,
+                  borderRadius: 12,
+                  padding: 6,
+                  textAlign: 'center',
+                  fontWeight: '900',
+                  fontSize: 18,
+                }}
+              >
+                ＋{gain} 分 · 含速度加成 ＋{Math.max(0, gain - 100)}
+              </Text>
+            </Pop>
+          )}
+          {err && <Banner kind="error" text={err} />}
 
-        {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
-          <View style={styles.ready}>
-            <CorgiArt pose="classicReady" size={128} />
-            <Text style={styles.readyTitle}>舞台就緒，換你上場</Text>
-            <Text style={styles.readyBody}>
-              {run.classic
-                ? `每 ${run.classic.questionsPerLevel} 題一關，${run.classic.lifeCap} 條命，答錯扣一條。連續答對進入 Fever。`
-                : `共 ${total} 題。答對得 100 分，搶快再加最多 50 分。答對題數決定星級，分數決定寶箱與經驗。`}
-              按下開始後才會開始計時。
-            </Text>
-          </View>
-        )}
+          {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
+            <View style={styles.ready}>
+              <CorgiArt pose="classicReady" size={128} />
+              <Text style={styles.readyTitle}>舞台就緒，換你上場</Text>
+              <Text style={styles.readyBody}>
+                {run.classic
+                  ? `每 ${run.classic.questionsPerLevel} 題一關，${run.classic.lifeCap} 條命，答錯扣一條。連續答對進入 Fever。`
+                  : `共 ${total} 題。答對得 100 分，搶快再加最多 50 分。答對題數決定星級，分數決定寶箱與經驗。`}
+                按下開始後才會開始計時。
+              </Text>
+            </View>
+          )}
 
-        {run.state === 'QUESTION_OPEN' && question && (
-          <QuestionView
-            streak={comboCount}
-            total={total}
-            position={Math.min(total, current + 1)}
-            stageHeight={166}
-            question={question}
-            locked={busy || !!result}
-            reveal={result?.reveal ?? null}
-            myOptionId={myOption}
-            onAnswerOption={(id) => {
-              setMyOption(id);
-              void submit({ optionId: id });
-            }}
-            onAnswerText={(text, pass) =>
-              void submit(pass ? { action: 'PASS' } : { action: 'SUBMIT', answerText: text })
-            }
-          />
-        )}
-        {run.state === 'REVIVE_OFFER' && run.revive && (
-          <ReviveSheet
-            run={run}
-            names={names}
-            busy={busy}
-            adOption={(() => {
-              if (!run.revive?.ad) return null;
-              const b = adButton(
-                placement(liveops.data, 'reviveClassic'),
-                { ...names, credits: names.play_credit },
-                {
-                  canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit('reviveClassic')),
-                  now: Date.now(),
-                },
-              );
-              return b;
-            })()}
-            onGems={() => void revive('GEMS')}
-            onAd={(ticket) => void revive('AD', ticket)}
-            onFinish={() => void finish()}
-          />
-        )}
-
-        {result && question && !finished && (
-          <>
+          {run.state === 'QUESTION_OPEN' && question && (
             <QuestionView
+              key={question.questionId}
+              timerPinned
               streak={comboCount}
               total={total}
-              position={Math.min(total, run.classic ? (question.questionIndex % total) + 1 : current)}
+              position={Math.min(total, current + 1)}
               stageHeight={166}
-              answerCorrect={result.correct}
               question={question}
-              locked
-              reveal={result.reveal}
+              locked={busy || !!result}
+              reveal={result?.reveal ?? null}
               myOptionId={myOption}
-              graded={disp.ui.examStamp ? result.correct : null}
-              onAnswerOption={() => undefined}
-              onAnswerText={() => undefined}
+              onAnswerOption={(id) => {
+                setMyOption(id);
+                void submit({ optionId: id });
+              }}
+              onAnswerText={(text, pass) =>
+                void submit(pass ? { action: 'PASS' } : { action: 'SUBMIT', answerText: text })
+              }
             />
-            <ReactionLine
-              text={reaction(
-                answerCategory(result.correct, run.classic?.streak ?? 0, disp.presentation.feverTiers[0]),
-                `${runId}:${run.questionIndex}`,
-              )}
-              tone={result.correct ? 'good' : 'bad'}
+          )}
+          {run.state === 'REVIVE_OFFER' && run.revive && (
+            <ReviveSheet
+              run={run}
+              names={names}
+              busy={busy}
+              adOption={(() => {
+                if (!run.revive?.ad) return null;
+                const b = adButton(
+                  placement(liveops.data, 'reviveClassic'),
+                  { ...names, credits: names.play_credit },
+                  {
+                    canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit('reviveClassic')),
+                    now: Date.now(),
+                  },
+                );
+                return b;
+              })()}
+              onGems={() => void revive('GEMS')}
+              onAd={(ticket) => void revive('AD', ticket)}
+              onFinish={() => void finish()}
             />
-            {result.events.map((e, i) => {
-              const text = eventText(disp, e);
-              return text ? <Banner key={i} kind="success" text={text} /> : null;
-            })}
-          </>
-        )}
-        {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
+          )}
 
-        {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
-          <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
-        )}
-        {complete && settlement && (
-          <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
-        )}
-        {run.state === 'FINISHED' && (settlement?.missionsCompleted ?? 0) > 0 && (
-          <Banner
-            kind="success"
-            text={`完成 ${settlement!.missionsCompleted} 個任務，獎勵在任務頁等你領`}
-            action={{ label: '去領取', onPress: () => router.push('/missions' as never) }}
-          />
-        )}
-        {run.state === 'FINISHED' && (
-          <Certificate
-            heading={disp.ui.reportCard ? '本局戰報' : '結算'}
-            stamp={resultStamp({
-              isTopic: run.mode === 'TOPIC',
-              stars: run.topic?.stars ?? null,
-              levelsCleared: run.classic?.levelsCleared ?? null,
-            })}
-            big={String(run.score)}
-            outcome={won ? 'win' : 'lose'}
-            unit="分"
-            stars={run.topic ? (run.topic.stars ?? 0) : undefined}
-            stats={
-              run.classic
-                ? [
-                    { label: '通過關卡', value: String(run.classic.levelsCleared) },
-                    { label: '答對', value: String(run.correct) },
-                    { label: '復活', value: String(run.classic.revivesUsed) },
-                  ]
-                : [
-                    { label: '答對', value: String(run.topic?.correct ?? run.correct) },
-                    { label: '題數', value: String(run.topic?.questionCount ?? total) },
-                    { label: '星星', value: String(run.topic?.stars ?? 0) },
-                  ]
-            }
-            rewards={rewards}
-            emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
-            note={
-              run.classic?.levelProgressCorrect ? (
-                <Text style={styles.note}>
-                  沒打完的那一關答對 {run.classic.levelProgressCorrect} 題（不算進正式分數）
-                </Text>
-              ) : null
-            }
-          >
-            {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
-
-            {challenge && harder && (
-              <Button
-                label={`挑戰${DIFF_LABEL[harder]}難度`}
-                icon="chevron"
-                accessibilityHint={rematchLabel(
-                  names.play_credit,
-                  challenge.quote.cost,
-                  challenge.quote.balance.free + challenge.quote.balance.reserve,
+          {result && question && !finished && (
+            <>
+              <QuestionView
+                streak={comboCount}
+                total={total}
+                position={Math.min(total, run.classic ? (question.questionIndex % total) + 1 : current)}
+                stageHeight={166}
+                answerCorrect={result.correct}
+                question={question}
+                locked
+                reveal={result.reveal}
+                myOptionId={myOption}
+                graded={disp.ui.examStamp ? result.correct : null}
+                onAnswerOption={() => undefined}
+                onAnswerText={() => undefined}
+              />
+              <ReactionLine
+                text={reaction(
+                  answerCategory(result.correct, comboCount, disp.presentation.feverTiers[0]),
+                  `${runId}:${run.questionIndex}`,
                 )}
-                detail={
-                  <Text style={styles.costChipText}>
-                    {names.play_credit} ×{challenge.quote.cost}
+                tone={result.correct ? 'good' : 'bad'}
+              />
+              {result.events.map((e, i) => {
+                const text = eventText(disp, e);
+                return text ? <Banner key={i} kind="success" text={text} /> : null;
+              })}
+            </>
+          )}
+          {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
+
+          {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
+            <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
+          )}
+          {complete && settlement && (
+            <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
+          )}
+          {run.state === 'FINISHED' && (settlement?.missionsCompleted ?? 0) > 0 && (
+            <Banner
+              kind="success"
+              text={`完成 ${settlement!.missionsCompleted} 個任務，獎勵在任務頁等你領`}
+              action={{ label: '去領取', onPress: () => router.push('/missions' as never) }}
+            />
+          )}
+          {run.state === 'FINISHED' && (
+            <Certificate
+              heading={run.topic ? '主題挑戰回顧' : '經典闖關回顧'}
+              stamp={resultStamp({
+                isTopic: run.mode === 'TOPIC',
+                stars: run.topic?.stars ?? null,
+                levelsCleared: run.classic?.levelsCleared ?? null,
+              })}
+              big={String(run.score)}
+              outcome={won ? 'win' : 'lose'}
+              unit="分"
+              stars={run.topic ? (run.topic.stars ?? 0) : undefined}
+              stats={
+                run.classic
+                  ? [
+                      { label: '通過關卡', value: String(run.classic.levelsCleared) },
+                      { label: '答對', value: String(run.correct) },
+                      { label: '復活', value: String(run.classic.revivesUsed) },
+                    ]
+                  : [
+                      { label: '答對', value: String(run.topic?.correct ?? run.correct) },
+                      { label: '題數', value: String(run.topic?.questionCount ?? total) },
+                      { label: '星星', value: String(run.topic?.stars ?? 0) },
+                    ]
+              }
+              rewards={rewards}
+              emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
+              note={
+                run.classic?.levelProgressCorrect ? (
+                  <Text style={styles.note}>
+                    沒打完的那一關答對 {run.classic.levelProgressCorrect} 題（不算進正式分數）
                   </Text>
-                }
-                busy={busy}
-                onPress={() => void playAgain(challenge, true)}
-              />
-            )}
-            <ProgressHook
-              liveops={liveops.data}
-              profile={resultProfile}
-              starGoal={
-                run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
+                ) : null
               }
-              coinName={names.coins}
-              creditName={names.play_credit}
-            />
-            {again?.quote ? (
-              <Button
-                label="再來一局"
-                icon="refresh"
-                accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
-                kind={challenge ? 'secondary' : 'primary'}
-                onPress={() => void playAgain(again)}
-                busy={busy}
-                detail={
-                  <View style={styles.costChip}>
-                    <ResourceIcon kind="play_credit" size={18} />
-                    <Text style={styles.costChipText}>×{again.quote.cost}</Text>
-                  </View>
-                }
-              />
-            ) : again?.err ? (
-              <>
-                <Banner kind="warn" text={`沒辦法再來一局：${again.err}`} />
-                <Button label={`補充${names.play_credit}`} kind="secondary" onPress={() => router.push('/credits')} />
-              </>
-            ) : null}
-            {again?.quote ? (
-              <Text style={styles.note}>
-                現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
-              </Text>
-            ) : null}
-            {msg && <Banner kind={msg.kind} text={msg.text} />}
-            {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
-              <AdRewardButton
+            >
+              {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
+
+              {challenge && harder && (
+                <Button
+                  label={`挑戰${DIFF_LABEL[harder]}難度`}
+                  icon="chevron"
+                  accessibilityHint={rematchLabel(
+                    names.play_credit,
+                    challenge.quote.cost,
+                    challenge.quote.balance.free + challenge.quote.balance.reserve,
+                  )}
+                  detail={
+                    <Text style={styles.costChipText}>
+                      {names.play_credit} ×{challenge.quote.cost}
+                    </Text>
+                  }
+                  busy={busy}
+                  onPress={() => void playAgain(challenge, true)}
+                />
+              )}
+              <ProgressHook
                 liveops={liveops.data}
-                which="resultCoinsDouble"
-                context={{ kind: 'run', id: run.runId }}
-                onMessage={setMsg}
+                profile={resultProfile}
+                starGoal={
+                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
+                }
+                coinName={names.coins}
+                creditName={names.play_credit}
               />
-            ) : null}
-            <ShareScore
-              result={
-                run.topic
-                  ? {
-                      mode: 'topic',
-                      score: run.score,
-                      correct: run.topic.correct,
-                      total: run.topic.questionCount,
-                      stars: run.topic.stars ?? 0,
-                    }
-                  : {
-                      mode: 'classic',
-                      score: run.score,
-                      levels: run.classic?.levelsCleared ?? 0,
-                      revives: run.classic?.revivesUsed ?? 0,
-                    }
-              }
-            />
-            <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
-          </Certificate>
-        )}
+              {again?.quote ? (
+                <Button
+                  label="再來一局"
+                  icon="refresh"
+                  accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
+                  kind={challenge ? 'secondary' : 'primary'}
+                  onPress={() => void playAgain(again)}
+                  busy={busy}
+                  detail={
+                    <View style={styles.costChip}>
+                      <ResourceIcon kind="play_credit" size={18} />
+                      <Text style={styles.costChipText}>×{again.quote.cost}</Text>
+                    </View>
+                  }
+                />
+              ) : again?.err ? (
+                <>
+                  <Banner kind="warn" text={`沒辦法再來一局：${again.err}`} />
+                  <Button label={`補充${names.play_credit}`} kind="secondary" onPress={() => router.push('/credits')} />
+                </>
+              ) : null}
+              {again?.quote ? (
+                <Text style={styles.note}>
+                  現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
+                </Text>
+              ) : null}
+              {msg && <Banner kind={msg.kind} text={msg.text} />}
+              {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
+                <AdRewardButton
+                  liveops={liveops.data}
+                  which="resultCoinsDouble"
+                  context={{ kind: 'run', id: run.runId }}
+                  onMessage={setMsg}
+                />
+              ) : null}
+              <ShareScore
+                result={
+                  run.topic
+                    ? {
+                        mode: 'topic',
+                        score: run.score,
+                        correct: run.topic.correct,
+                        total: run.topic.questionCount,
+                        stars: run.topic.stars ?? 0,
+                      }
+                    : {
+                        mode: 'classic',
+                        score: run.score,
+                        levels: run.classic?.levelsCleared ?? 0,
+                        revives: run.classic?.revivesUsed ?? 0,
+                      }
+                }
+              />
+              <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
+            </Certificate>
+          )}
+        </StageViewport>
       </Screen>
       <ExamStartOverlay
         visible={stamp}
@@ -1030,8 +1106,8 @@ const useStyles = makeThemedStyles((palette) =>
   }),
 );
 
-function ExitCountdown({ deadline }: { deadline: string | number }) {
-  const ms = useRemaining(deadline, true);
+function ExitCountdown({ question }: { question: PublicQuestion }) {
+  const { seconds, expired } = useRemainingBeat(question.deadlineAt, question.limitMs, true);
   return (
     <Text
       style={{
@@ -1042,7 +1118,7 @@ function ExitCountdown({ deadline }: { deadline: string | number }) {
         fontVariant: ['tabular-nums'],
       }}
     >
-      {ms > 0 ? '剩下 ' + Math.ceil(ms / 1000) + ' 秒' : '時間到'}
+      {expired ? '時間到' : `剩下 ${seconds} 秒`}
     </Text>
   );
 }

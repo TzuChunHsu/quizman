@@ -4,26 +4,26 @@
  * mastery) and whether it is ready. Search, category, order (推薦/熱門/最新) and format filters narrow the list.
  * Opening a card goes to the topic page, where the run starts after the cost is confirmed.
  */
-import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
 import { Icon } from '../../src/components/icons';
 import { TopicCard } from '../../src/components/topic';
 import { Sheet } from '../../src/components/game';
 import { Button, Screen } from '../../src/components/ui';
-import { api, errorText } from '../../src/lib/api';
-import { CATEGORY_LABELS } from '../../src/lib/campus.logic';
+import { errorText } from '../../src/lib/api';
 import {
   applyFilters,
   FILTERS,
   sortTopics,
+  topicCategories,
+  topicCategoryLabel,
   SORTS,
   type FilterKey,
   type SortKey,
-  type TopicCatalog,
 } from '../../src/lib/topics.logic';
+import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
 import { font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
@@ -33,11 +33,7 @@ export default function Topics() {
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const q = useQuery({
-    queryKey: ['topics'],
-    staleTime: 60000,
-    queryFn: ({ signal }) => api<TopicCatalog>('/v1/topics', { signal }),
-  });
+  const q = useTopicCatalog();
   const [query, setQuery] = useState('');
   const [choosing, choose] = useState(false);
   const [search, searchFor] = useState('');
@@ -51,25 +47,23 @@ export default function Topics() {
   }, [focus, router]);
 
   const all = useMemo(() => q.data?.topics ?? [], [q.data]);
-  const categories = useMemo(() => [...new Set(all.map((t) => t.category))], [all]);
+  const categories = useMemo(() => topicCategories(all, search), [all, search]);
   const shown = useMemo(
     () => sortTopics(applyFilters(all, query, category, filters), sort),
     [all, query, category, filters, sort],
   );
-  const [limit, show] = useState(24);
-  useEffect(() => show(24), [query, category, filters, sort]);
   const toggle = (f: FilterKey) => setFilters((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]));
   const narrowed = query.trim() !== '' || category !== null || filters.length > 0;
 
-  if (q.error)
+  if (q.error && !q.data)
     return (
       <Screen edges={[]}>
         <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
       </Screen>
     );
 
-  return (
-    <Screen edges={[]}>
+  const header = (
+    <View style={styles.header}>
       <View style={styles.search}>
         <Icon name="search" size={20} color={palette.inkSoft} />
         <TextInput
@@ -102,40 +96,21 @@ export default function Topics() {
       </View>
 
       <Text style={{ color: palette.inkSoft }}>
-        {sort === 'popular' ? '依參與人數排序' : sort === 'newest' ? '依首次上架時間排序' : '依編輯推薦順位排列'} ·
-        可挑戰的主題優先
+        {sort === 'popular'
+          ? '依參與人數排序；人數未公開或相同時，較新的主題優先'
+          : sort === 'newest'
+            ? '依首次上架時間排序'
+            : '依編輯推薦順位排列'}{' '}
+        · 可挑戰的主題優先
       </Text>
       <Button
         kind="secondary"
-        label={category ? (CATEGORY_LABELS[category] ?? category) : '全部分類'}
+        label={`分類：${category ? topicCategoryLabel(category) : '全部分類'}`}
         onPress={() => {
           searchFor('');
           choose(true);
         }}
       />
-      <Sheet visible={choosing} onClose={() => choose(false)} title="選擇分類">
-        <TextInput
-          style={[styles.searchInput, { minHeight: 48, flex: 0 }]}
-          placeholder="搜尋分類"
-          placeholderTextColor={palette.inkSoft}
-          value={search}
-          onChangeText={searchFor}
-        />
-        {[
-          null,
-          ...categories.filter((c) => (CATEGORY_LABELS[c] ?? c).toLowerCase().includes(search.trim().toLowerCase())),
-        ].map((c) => (
-          <Button
-            key={c ?? '*'}
-            kind={c === category ? 'primary' : 'quiet'}
-            label={c ? (CATEGORY_LABELS[c] ?? c) : '全部分類'}
-            onPress={() => {
-              setCategory(c);
-              choose(false);
-            }}
-          />
-        ))}
-      </Sheet>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} selected={filters.includes(f.key)} onPress={() => toggle(f.key)} />
@@ -158,18 +133,55 @@ export default function Topics() {
           {narrowed ? `找到 ${shown.length} 個主題` : `${shown.length} 個主題`}
         </Text>
       )}
-      <View style={styles.grid}>
-        {shown.slice(0, limit).map((t) => (
+    </View>
+  );
+  return (
+    <Screen edges={[]} scroll={false}>
+      <FlatList
+        style={styles.results}
+        data={shown}
+        keyExtractor={(t) => t.topicId}
+        renderItem={({ item: t }) => (
           <TopicCard
-            key={t.topicId}
             topic={t}
             lowData={lowData}
             style={styles.cell}
             onPress={() => router.push(`/topic/${t.topicId}`)}
           />
+        )}
+        ListHeaderComponent={header}
+        numColumns={2}
+        columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.listContent}
+        initialNumToRender={12}
+        windowSize={5}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      />
+      <Sheet visible={choosing} onClose={() => choose(false)} title="選擇分類">
+        {all.length > 0 && (
+          <TextInput
+            style={[styles.searchInput, { minHeight: 48, flex: 0 }]}
+            placeholder="搜尋分類"
+            accessibilityLabel="搜尋分類"
+            placeholderTextColor={palette.inkSoft}
+            value={search}
+            onChangeText={searchFor}
+          />
+        )}
+        {categories.length === 0 && <Text style={styles.count}>沒有符合的分類</Text>}
+        {categories.map(({ value, label, count }) => (
+          <Button
+            key={value ?? '*'}
+            kind={value === category ? 'primary' : 'quiet'}
+            label={`${label}（${count}）`}
+            onPress={() => {
+              setCategory(value);
+              choose(false);
+            }}
+          />
         ))}
-      </View>
-      {shown.length > limit && <Button label="更多主題" kind="secondary" onPress={() => show((n) => n + 24)} />}
+      </Sheet>
     </Screen>
   );
 }
@@ -200,7 +212,10 @@ const useStyles = makeThemedStyles((palette) =>
     sortTextOn: { color: palette.white },
     chips: { gap: space.sm, paddingRight: space.lg },
     count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-    cell: { flexBasis: '46%', flexGrow: 1, maxWidth: '49%' },
+    header: { gap: space.md, paddingBottom: space.md },
+    results: { flex: 1 },
+    listContent: { paddingBottom: space.md },
+    row: { gap: space.md, marginBottom: space.md },
+    cell: { flex: 1, minWidth: 0, maxWidth: '49%' },
   }),
 );

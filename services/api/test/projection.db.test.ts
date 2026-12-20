@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pruneLifecycle } from '../src/jobs/lifecycle';
 import { runResyncs } from '../src/services/projection';
-import { call, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
+import { call, idemKey, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
 beforeAll(async () => {
@@ -27,7 +27,7 @@ describe('acknowledgement', () => {
     const player = uid();
     const tok = await token(h, player);
     await call(h, 'GET', '/v1/me', { token: tok });
-    await call(h, 'POST', '/v1/me/nickname', { token: tok, body: { nickname: '投影玩家' } });
+    await call(h, 'POST', '/v1/me/nickname', { token: tok, idem: idemKey(), body: { nickname: '投影玩家' } });
     const feed = await pull(0);
     expect(feed.rows.length).toBeGreaterThan(0);
     const top = Number(feed.nextCursor);
