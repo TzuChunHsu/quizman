@@ -33,5 +33,5 @@ it('renders validated lobby colors and rejects insufficient contrast', () => {
     accentFill: '#C8401F',
   };
   expect(homeThemePalette('classic-light', tokens).floor).toBe('#FAF8F2');
-  expect(homeThemePalette('classic-light', { ...tokens, textPrimary: '#FFFFFF' }).floor).toBe('#F6F4EF');
+  expect(homeThemePalette('classic-light', { ...tokens, textPrimary: '#FFFFFF' }).floor).toBe(PALETTES.light.floor);
 });

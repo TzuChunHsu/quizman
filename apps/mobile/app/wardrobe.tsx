@@ -5,6 +5,8 @@
  * server checks ownership again whenever one is applied.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BannerPreview } from '../src/components/BannerPreview';
+import { previewUri } from '../src/lib/cosmetic-scenes.logic';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -21,7 +23,7 @@ import { Hero } from '../src/components/lobby';
 import { HomePaletteContext, useScheme } from '../src/theme';
 import { homeThemePalette } from '../src/lib/theme.logic';
 import { useHomeThemes, useItemArt } from '../src/lib/cosmetics';
-import { Tag } from '../src/components/game';
+import { Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
@@ -70,6 +72,8 @@ export default function WardrobeScreen() {
   const { category } = useLocalSearchParams<{ category?: string }>();
   const scheme = useScheme();
   const themes = useHomeThemes();
+  const [choosing, choose] = useState(false);
+  const [ownedOnly, only] = useState(false);
   const [slot, setSlot] = useState<string | null>(null);
   const [trying, setTrying] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,13 +84,22 @@ export default function WardrobeScreen() {
   const look = useMemo(() => (w ? tryOnOutfit(w.equipped, trying) : {}), [w, trying]);
   // a nameplate being tried on needs its slices, which only the item's own art carries
   const triedPlate = w && look.nameplate && look.nameplate !== w.equipped.nameplate ? look.nameplate : null;
+  const banner = useItemArt(current === 'vs_banner' ? (look.vs_banner ?? null) : null);
   const plateArt = useItemArt(triedPlate);
   const art: EquipmentArt = useMemo(() => {
     const out: EquipmentArt = { cdn: w?.cdn ?? plateArt.data?.cdn };
     if (!w) return out;
     for (const [s, id] of Object.entries(look)) {
       const item = id ? w.items.find((i) => i.itemId === id) : undefined;
-      if (item && (s === 'avatar' || s === 'frame' || s === 'nameplate' || s === 'title' || s === 'home_theme')) {
+      if (
+        item &&
+        (s === 'avatar' ||
+          s === 'frame' ||
+          s === 'nameplate' ||
+          s === 'title' ||
+          s === 'vs_banner' ||
+          s === 'home_theme')
+      ) {
         // worn: its equipped pictures; tried on: the tapped item's art, else its list pictures
         const worn = w.equipped[s] === id ? w.equippedArt?.[s] : undefined;
         const tried = s === 'nameplate' && id === triedPlate ? (plateArt.data?.art ?? undefined) : undefined;
@@ -196,7 +209,7 @@ export default function WardrobeScreen() {
   const colors = selection
     ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
     : null;
-  const items = slotItems(w, current);
+  const items = slotItems(w, current).filter((i) => !ownedOnly || i.owned);
   const titleName = art.title?.name;
 
   return (
@@ -205,7 +218,7 @@ export default function WardrobeScreen() {
         <View style={{ gap: space.sm }}>
           {toBuy.length > 0 && (
             <Button
-              label={`去造型館買（${toBuy.length} 件還沒擁有）`}
+              label={`前往造型館（${toBuy.length} 件還沒擁有）`}
               kind="secondary"
               onPress={() => router.push({ pathname: '/shop', params: { item: toBuy[0]!.itemId } })}
             />
@@ -223,7 +236,13 @@ export default function WardrobeScreen() {
       }
     >
       {msg && <Banner kind={msg.kind} text={msg.text} />}
-      {current === 'home_theme' ? (
+      {current === 'vs_banner' ? (
+        <BannerPreview
+          outfit={art}
+          uri={previewUri('vs_banner', banner.data?.art ?? art.vs_banner?.art, banner.data?.cdn ?? art.cdn)}
+          name={me?.nickname ?? '玩家'}
+        />
+      ) : current === 'home_theme' ? (
         <HomePaletteContext.Provider value={colors}>
           <View style={{ padding: 12, borderRadius: 16, backgroundColor: colors?.floor ?? palette.floor }}>
             <Hero
@@ -281,10 +300,24 @@ export default function WardrobeScreen() {
       )}
 
       <View style={styles.chips}>
-        {w.slots.map((s) => (
-          <Chip key={s} label={SLOT_LABEL[s] ?? s} selected={current === s} onPress={() => setSlot(s)} />
-        ))}
+        <View style={{ flexGrow: 1 }}>
+          <Button kind="secondary" label={SLOT_LABEL[current] ?? current} icon="grid" onPress={() => choose(true)} />
+        </View>
+        <Chip label="已擁有" selected={ownedOnly} onPress={() => only((x) => !x)} />
       </View>
+      <Sheet visible={choosing} title="選擇造型部位" onClose={() => choose(false)}>
+        {w.slots.map((s) => (
+          <Button
+            key={s}
+            kind={s === current ? 'primary' : 'quiet'}
+            label={SLOT_LABEL[s] ?? s}
+            onPress={() => {
+              setSlot(s);
+              choose(false);
+            }}
+          />
+        ))}
+      </Sheet>
       {items.length === 0 ? (
         <EmptyView text="這一類還沒有造型。" />
       ) : (
@@ -413,7 +446,7 @@ function ItemTile({
       {equipped ? (
         <Tag text="穿著中" tone="green" />
       ) : !item.owned ? (
-        <Tag text={item.price ? '造型館有賣' : '未擁有'} tone="navy" />
+        <Tag text={item.price ? '於造型館購買取得' : '未擁有'} tone="navy" />
       ) : null}
     </Pressable>
   );

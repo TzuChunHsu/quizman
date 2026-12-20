@@ -318,6 +318,15 @@ export function ScoreStrip({
     const theirLock = !revealed && answered.has(second.userId);
     return (
       <View testID="duel-stage" style={styles.duel}>
+        {revealed && (
+          <Pop event={first.total - second.total}>
+            <Text style={{ color: GOLD, textAlign: 'center', fontWeight: '800' }}>
+              {first.total === second.total
+                ? '平手'
+                : `${first.total > second.total ? '領先' : '落後'} ${Math.abs(first.total - second.total)} 分`}
+            </Text>
+          </Pop>
+        )}
         <View style={styles.duelRow}>
           <DuelSide
             player={first}

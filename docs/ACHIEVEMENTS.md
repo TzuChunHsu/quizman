@@ -62,7 +62,7 @@ Apply migration 0062 before deploying the API. In Directus run setup, review all
 | first_mission      | NEWCOMER   | common    | 任務新手     | missionsCompleted ≥ 1 (ALL)        | 60 柯基幣                                                                     |
 | first_collect      | NEWCOMER   | common    | 第一件收藏   | ownedCosmetics ≥ 1 (ALL)           | 50 柯基幣                                                                     |
 | right_100          | KNOWLEDGE  | common    | 百題通       | correct ≥ 100 (ALL)                | 80 柯基幣、百題達人 (`title-hundred-right`)                                   |
-| right_1000         | KNOWLEDGE  | rare      | 千題達人     | correct ≥ 1000 (ALL)               | 250 柯基幣、千題學霸 (`title-thousand-right`)                                 |
+| right_1000         | KNOWLEDGE  | rare      | 千題達人     | correct ≥ 1000 (ALL)               | 250 柯基幣、千題達人 (`title-thousand-right`)                                 |
 | right_5000         | KNOWLEDGE  | epic      | 人體百科     | correct ≥ 5000 (ALL)               | 30 汪鑽、人形百科 (`title-human-encyclopedia`)                                |
 | right_10000        | KNOWLEDGE  | legendary | 知識王者     | correct ≥ 10000 (ALL)              | 知識王者 (`home-theme-knowledge-champion`)、知識王者 (`title-knowledge-king`) |
 | typist_100         | KNOWLEDGE  | rare      | 一字不差     | typedCorrect ≥ 100 (ALL)           | 200 柯基幣                                                                    |
@@ -70,14 +70,14 @@ Apply migration 0062 before deploying the API. In Directus run setup, review all
 | classic_level_5    | CLASSIC    | common    | 五關過關     | bestLevels ≥ 5 (CLASSIC)           | 80 柯基幣                                                                     |
 | classic_level_10   | CLASSIC    | rare      | 十關不倒     | bestLevels ≥ 10 (CLASSIC)          | 250 柯基幣                                                                    |
 | classic_level_15   | CLASSIC    | rare      | 十五關達陣   | bestLevels ≥ 15 (CLASSIC)          | 10 汪鑽                                                                       |
-| classic_level_20   | CLASSIC    | legendary | 鐵人考生     | bestLevels ≥ 20 (CLASSIC) · hidden | 冠軍柯基 (`avatar-corgi-champion`)、鋼鐵考生 (`title-iron-examinee`)          |
+| classic_level_20   | CLASSIC    | legendary | 闖關鐵人     | bestLevels ≥ 20 (CLASSIC) · hidden | 冠軍柯基 (`avatar-corgi-champion`)、鋼鐵選手 (`title-iron-examinee`)          |
 | classic_games_50   | CLASSIC    | common    | 經典常客     | games ≥ 50 (CLASSIC)               | 100 柯基幣                                                                    |
 | classic_games_200  | CLASSIC    | rare      | 經典老手     | games ≥ 200 (CLASSIC)              | 300 柯基幣                                                                    |
 | three_star_1       | TOPIC      | common    | 三星全對     | threeStarTiers ≥ 1 (TOPIC)         | 60 柯基幣                                                                     |
 | three_star_10      | TOPIC      | rare      | 模範生       | threeStarTiers ≥ 10 (TOPIC)        | 250 柯基幣、模範生 (`title-model-student`)                                    |
 | three_star_30      | TOPIC      | epic      | 三星收藏家   | threeStarTiers ≥ 30 (TOPIC)        | 30 汪鑽                                                                       |
 | topic_mastery_1    | TOPIC      | rare      | 九星精通     | nineStarMasteries ≥ 1 (TOPIC)      | 10 汪鑽                                                                       |
-| topic_mastery_5    | TOPIC      | epic      | 五科精通     | nineStarMasteries ≥ 5 (TOPIC)      | 30 汪鑽、九星考生 (`title-nine-star`)                                         |
+| topic_mastery_5    | TOPIC      | epic      | 五科精通     | nineStarMasteries ≥ 5 (TOPIC)      | 30 汪鑽、九星選手 (`title-nine-star`)                                         |
 | topic_games_50     | TOPIC      | common    | 主題探索者   | games ≥ 50 (TOPIC)                 | 100 柯基幣                                                                    |
 | ranked_first_win   | RANKED     | common    | 初嚐勝利     | wins ≥ 1 (RANKED)                  | 80 柯基幣                                                                     |
 | ranked_wins_10     | RANKED     | rare      | 排位常勝     | wins ≥ 10 (RANKED)                 | 250 柯基幣、排位常客 (`title-ranked-regular`)                                 |
@@ -86,14 +86,14 @@ Apply migration 0062 before deploying the API. In Directus run setup, review all
 | ranked_games_100   | RANKED     | rare      | 排位百戰     | games ≥ 100 (RANKED)               | 300 柯基幣                                                                    |
 | streak_breaker_1   | RANKED     | common    | 終結者登場   | streakBreaks ≥ 1 (ALL)             | 80 柯基幣                                                                     |
 | streak_breaker_10  | RANKED     | legendary | 連勝終結     | streakBreaks ≥ 10 (ALL)            | 連勝終結 (`nameplate-streak-breaker`)、連勝終結者 (`title-streak-ender`)      |
-| room_first         | SOCIAL     | common    | 同學會       | games ≥ 1 (ROOM)                   | 60 柯基幣                                                                     |
+| room_first         | SOCIAL     | common    | 好友開局     | games ≥ 1 (ROOM)                   | 60 柯基幣                                                                     |
 | room_10            | SOCIAL     | rare      | 班上風雲人物 | games ≥ 10 (ROOM)                  | 200 柯基幣、班上風雲人物 (`title-class-star`)                                 |
 | room_50            | SOCIAL     | epic      | 揪團達人     | games ≥ 50 (ROOM)                  | 30 汪鑽                                                                       |
 | survival_10        | SOCIAL     | rare      | 逛三園常客   | survivalGames ≥ 10 (ALL)           | 200 柯基幣                                                                    |
 | survival_50        | SOCIAL     | epic      | 逛三園達人   | survivalGames ≥ 50 (ALL)           | 30 汪鑽、逛三園達人 (`title-park-walker`)                                     |
 | login_3            | GROWTH     | common    | 三天打卡     | loginStreakBest ≥ 3 (ALL)          | 60 柯基幣                                                                     |
-| login_7            | GROWTH     | rare      | 一週全勤     | loginStreakBest ≥ 7 (ALL)          | 200 柯基幣                                                                    |
-| login_30           | GROWTH     | epic      | 全勤獎       | loginStreakBest ≥ 30 (ALL)         | 30 汪鑽、全勤考生 (`title-attendance`)                                        |
+| login_7            | GROWTH     | rare      | 連戰七日     | loginStreakBest ≥ 7 (ALL)          | 200 柯基幣                                                                    |
+| login_30           | GROWTH     | epic      | 三十日不缺席 | loginStreakBest ≥ 30 (ALL)         | 30 汪鑽、天天登場 (`title-attendance`)                                        |
 | active_days_30     | GROWTH     | rare      | 老朋友       | activeDays ≥ 30 (ALL)              | 300 柯基幣                                                                    |
 | active_days_100    | GROWTH     | epic      | 百日同行     | activeDays ≥ 100 (ALL)             | 30 汪鑽                                                                       |
 | missions_10        | GROWTH     | common    | 使命必達     | missionsCompleted ≥ 10 (ALL)       | 100 柯基幣                                                                    |

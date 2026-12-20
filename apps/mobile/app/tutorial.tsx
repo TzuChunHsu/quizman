@@ -45,7 +45,7 @@ function toReveal(step: TutorialStep): Reveal {
     correctOptionId: step.kind === 'choice' ? step.correctId : null,
     officialAnswer: step.kind === 'text' ? (step.accepted[0] ?? null) : null,
     explanation: step.explanation,
-    source: { text: 'QuizMan 遊戲規則', url: null },
+    source: { text: '考考你遊戲規則', url: null },
   };
 }
 
@@ -96,7 +96,7 @@ export default function Tutorial() {
       </View>
     ) : step && result ? (
       <Button
-        label={index + 1 < n ? '下一題' : '看練習成績'}
+        label={index + 1 < n ? '下一題' : '看練習回顧'}
         icon="chevron"
         onPress={() => (index + 1 < n ? open(index + 1) : setIndex(n))}
       />
@@ -112,7 +112,7 @@ export default function Tutorial() {
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
               看看選擇題和打字快答怎麼作答、紅筆怎麼改。這是練習：不花{credit}
-              、不算成績、不發獎勵，隨時可以略過或再看一次。
+              、不計戰績、不發獎勵，隨時可以略過或再看一次。
             </Text>
           </View>
           <View style={styles.steps}>
@@ -138,7 +138,7 @@ export default function Tutorial() {
             <CorgiArt pose="tutorialPointing" size={56} />
             <Text style={styles.tipText}>{step.lesson}</Text>
           </View>
-          {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式考試超時會算答錯。" />}
+          {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式挑戰超時會算答錯。" />}
           <QuestionView
             key={step.id}
             question={question}
@@ -163,7 +163,7 @@ export default function Tutorial() {
             { label: '練習題', value: `${n}` },
           ]}
           rewards={[]}
-          emptyRewards="練習不發獎勵，也不記成績。"
+          emptyRewards="練習不發獎勵，也不計戰績。"
         >
           <Button label="去玩經典闖關" icon="buzzer" onPress={() => router.replace('/classic')} />
           {guest ? (

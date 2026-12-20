@@ -4,7 +4,19 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
@@ -53,7 +65,7 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
   const inner = (
     <>
       <ResourceIcon kind={r.kind} size={22} />
-      <Pop event={rise} style={{ flexShrink: 1 }}>
+      <Pop event={rise} style={{ flexShrink: 1, justifyContent: 'center' }}>
         <Text
           style={[styles.hudNum, f, { color: dark ? palette.white : palette.ink }]}
           numberOfLines={1}
@@ -659,14 +671,21 @@ export function Sheet({
   const reduce = useGameplayReduceMotion();
   return (
     <Modal visible={visible} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
-        <View style={styles.grabber} />
-        <Display size={font.title} header>
-          {title}
-        </Display>
-        {children}
-      </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
+        <ScrollView
+          style={{ maxHeight: '88%', flexGrow: 0 }}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
+          accessibilityViewIsModal
+        >
+          <View style={styles.grabber} />
+          <Display size={font.title} header>
+            {title}
+          </Display>
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -688,12 +707,18 @@ export function Dialog({
   return (
     <Modal visible={visible} transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={styles.dialogScrim}>
-        <View style={styles.dialog} accessibilityViewIsModal>
-          <Display size={font.title} header>
-            {title}
-          </Display>
-          {children}
-        </View>
+        <ScrollView
+          style={{ maxHeight: '100%', flexGrow: 0, borderRadius: radius.lg }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          <View style={styles.dialog} accessibilityViewIsModal>
+            <Display size={font.title} header>
+              {title}
+            </Display>
+            {children}
+          </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -784,7 +809,12 @@ const useStyles = makeThemedStyles((palette) =>
     },
     hudCounterDark: { backgroundColor: palette.navyFill },
     hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
-    hudNum: { flex: 1, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    hudNum: {
+      textAlignVertical: 'center',
+      includeFontPadding: false,
+      fontFamily: DISPLAY_FONT,
+      fontVariant: ['tabular-nums'],
+    },
     hudGain: { color: palette.correctFill, fontWeight: '800', fontSize: font.small, fontVariant: ['tabular-nums'] },
     hudPlus: {
       width: 18,
@@ -991,6 +1021,8 @@ const useStyles = makeThemedStyles((palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      flexWrap: 'wrap',
+      justifyContent: 'center',
       alignSelf: 'center',
       minHeight: touch - 8,
     },

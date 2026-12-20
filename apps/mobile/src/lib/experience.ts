@@ -287,7 +287,7 @@ export interface ShareProfile {
 export function shareText(s: ExperienceSettings['shareCard'], p: ShareProfile, picked: readonly ShareField[]) {
   if (!s) return '';
   const on = (f: ShareField) => s.fields.includes(f) && picked.includes(f);
-  const lines = [`${on('nickname') ? p.nickname : '我'} 在 QuizMan 考考你`];
+  const lines = [`${on('nickname') ? p.nickname : '我'} 在 考考你`];
   if (on('title') && p.title) lines.push(`稱號：${p.title}`);
   if (on('level')) lines.push(`等級 ${p.level}`);
   if (on('rank') && p.rank) lines.push(`排位：${p.rank}`);

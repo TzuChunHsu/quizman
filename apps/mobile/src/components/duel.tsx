@@ -27,6 +27,7 @@ import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { useRemaining } from './QuestionView';
 import { CORGI_COIN } from '../lib/brand-art';
+import { Pop } from './play-feedback';
 import { Button } from './ui';
 
 export interface DuelStageProps {
@@ -64,9 +65,18 @@ function Clock({ view, userId, label, compact }: { view: DuelView; userId: strin
         {label}
         {compact ? `・贏 ${view.legsWon[userId] ?? 0}` : ''}
       </Text>
-      <Text style={[styles.clockTime, on && styles.clockTimeOn, compact && styles.clockTimeCompact]}>
-        {clockText(ms)}
-      </Text>
+      <Pop event={urgent ? Math.ceil(ms / 1000) : on ? 1 : 0}>
+        <Text
+          style={[
+            styles.clockTime,
+            on && styles.clockTimeOn,
+            compact && styles.clockTimeCompact,
+            urgent && { color: '#AE3117' },
+          ]}
+        >
+          {clockText(ms)}
+        </Text>
+      </Pop>
       {compact ? null : <Text style={[styles.legs, on && styles.clockNameOn]}>贏 {view.legsWon[userId] ?? 0} 局</Text>}
     </View>
   );

@@ -73,12 +73,12 @@ export interface AwardsView {
 const MODE_LABEL: Record<string, string> = {
   ALL: '全部',
   CLASSIC: '經典模式',
-  TOPIC: '主題考試',
+  TOPIC: '主題挑戰',
   RANKED: '排位賽',
   ROOM: '好友房',
 };
 
-/** "TOPIC:TEXT_ENTRY" → "主題考試・打字"; answer-mode labels come from remote display config. */
+/** "TOPIC:TEXT_ENTRY" → "主題挑戰・打字"; answer-mode labels come from remote display config. */
 export function scopeLabel(scope: string, answerModeLabels: Record<string, string>): string {
   const [mode, answer] = scope.split(':');
   const base = MODE_LABEL[mode ?? ''] ?? mode ?? scope;

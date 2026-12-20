@@ -53,8 +53,9 @@ export async function rankedRank(
   userId: string,
   opts: { now?: number } = {},
 ) {
-  const [me] = await sql<{ user_id: string; rating: number; games: number }[]>`
-    SELECT r.user_id, r.rating, r.games FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
+  const [me] = await sql<{ user_id: string; rating: number; games: number; population: number | null }[]>`
+    SELECT r.user_id, r.rating, r.games,(SELECT eligible_count FROM game.leaderboard_rank_snapshots
+ WHERE board_key=${rankedBoard(sql, seasonId, answerMode).key} AND as_of>=${new Date((opts.now ?? Date.now()) - RANK_SNAPSHOT_MAX_AGE_MS)}) AS population FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
     WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.user_id = ${userId} AND r.games > 0
       AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
   if (!me) return null;
@@ -68,7 +69,12 @@ export async function rankedRank(
     },
     opts.now ?? Date.now(),
   );
-  return { rating: me.rating, games: me.games, ...place };
+  return {
+    rating: me.rating,
+    games: me.games,
+    ...place,
+    ...(me.population && me.population >= place.rank ? { topPct: Math.ceil((place.rank * 100) / me.population) } : {}),
+  };
 }
 
 export function classicPage(

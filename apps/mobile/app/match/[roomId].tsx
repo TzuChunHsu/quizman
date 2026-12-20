@@ -889,7 +889,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <Screen>
         <Stack.Screen
-          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '成績公布', ...paperHeader }}
+          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '本局戰報', ...paperHeader }}
         />
         {end.standings.length === 2 && resultOutcome(end.status === 'COMPLETED', allTied, myRank) ? (
           <ResultBanner outcome={resultOutcome(end.status === 'COMPLETED', allTied, myRank)!} />
@@ -899,7 +899,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             end.status === 'COMPLETED'
               ? duelText
                 ? `極限攻防　${duelText.score}`
-                : '成績公布'
+                : '本局戰報'
               : end.status === 'NO_CONTEST'
                 ? '本場不計'
                 : '比賽中止'

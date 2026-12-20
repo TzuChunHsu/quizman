@@ -27,7 +27,7 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
   // one key per opened sheet: a double tap or a network retry charges once
   const [key, setKey] = useState(newKey);
   const quote = useQuery({
-    queryKey: ['rename-quote'],
+    queryKey: ['rename-quote', me?.userId],
     queryFn: async () => parseRenameQuote(await api<unknown>('/v1/me/nickname/quote')),
     enabled: visible,
     staleTime: 0,
@@ -40,7 +40,7 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
       setKey(newKey());
     }
   }, [visible, me?.nickname]);
-  const q = quote.data ?? null;
+  const q = quote.isFetching || quote.isError ? null : (quote.data ?? null);
   const state = useMemo(() => (q ? renameState(q, Date.now()) : null), [q]);
   const problem = q ? localNameProblem(name, me?.nickname, q) : null;
 
@@ -81,7 +81,7 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
           style={styles.input}
         />
         {problem && name !== me?.nickname ? <Text style={styles.hint}>{problem}</Text> : null}
-        {quote.isLoading ? <Text style={styles.hint}>正在確認改名費用…</Text> : null}
+        {quote.isFetching ? <Text style={styles.hint}>正在確認改名費用…</Text> : null}
         {quote.isError ? <Text style={styles.hint}>{errorText(quote.error)}</Text> : null}
         {q && state ? (
           <>
@@ -89,13 +89,7 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
               {state.text}
             </Text>
             {state.kind === 'paid' || state.kind === 'short' ? (
-              <CostLine
-                kind={q.currency}
-                label={currencyName(q.currency)}
-                cost={q.price}
-                left={state.kind === 'paid' ? q.resultingBalance : undefined}
-                leftLabel="改名後剩"
-              />
+              <CostLine kind={q.currency} label={currencyName(q.currency)} cost={q.price} />
             ) : null}
             <Button
               label={state.button}

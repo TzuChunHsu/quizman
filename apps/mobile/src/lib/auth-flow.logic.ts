@@ -104,7 +104,7 @@ export function maskEmail(email: string | null): string | null {
 
 export const ACCOUNT_CENTER = {
   title: '帳號與登入',
-  intro: '這些登入方式都會進到同一個 QuizMan 帳號，進度、收藏和購買紀錄都在這個帳號裡。',
+  intro: '這些登入方式都會進到同一個 考考你帳號，進度、收藏和購買紀錄都在這個帳號裡。',
   linkedHeader: '已連結的登入方式',
   addHeader: '新增登入方式',
   add: (name: string) => `連結 ${name}`,
@@ -116,6 +116,6 @@ export const ACCOUNT_CENTER = {
   linked: (name: string) => `已連結 ${name}。`,
   unlinked: (name: string) => `已移除 ${name} 登入。`,
   exists: (name: string) =>
-    `這個 ${name} 帳號已經綁在另一個 QuizMan 帳號上。為了保護兩邊的資料，我們不會合併帳號。想用那個帳號，請先登出再用它登入。`,
+    `這個 ${name} 帳號已經綁在另一個 考考你帳號上。為了保護兩邊的資料，我們不會合併帳號。想用那個帳號，請先登出再用它登入。`,
   loadFailed: '暫時讀不到登入方式，請稍後再試。',
 } as const;

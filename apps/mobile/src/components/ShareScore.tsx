@@ -3,23 +3,52 @@ import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } fro
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { cardCopy, type CardResult } from '../lib/stage.logic';
+import { CosmeticAvatar } from './cosmetics';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Button } from './ui';
 
 export function ShareScore({ result }: { result: CardResult }) {
+  return <StageShare copy={cardCopy(result)} />;
+}
+export function StageShare({
+  copy,
+  profile = false,
+  outfit,
+}: {
+  copy: ReturnType<typeof cardCopy>;
+  profile?: boolean;
+  outfit?: EquipmentArt;
+}) {
   const card = useRef<ComponentRef<typeof View>>(null);
   const [ready, setReady] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
+  const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const copy = cardCopy(result);
-  const message = `我在 QuizMan ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
+
+  const mascot = (
+    <Image
+      source={require('../../assets/brand/mascot-256.png')}
+      style={s.mascot}
+      onLoadEnd={() => setReady(true)}
+      fadeDuration={0}
+    />
+  );
+  const message = profile
+    ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
+    : `我在考考你 ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
   const share = async () => {
     setBusy(true);
     let uri: string | undefined;
     try {
-      if (ready && card.current && (await Sharing.isAvailableAsync())) {
+      if (ready && backgroundReady && card.current && (await Sharing.isAvailableAsync())) {
         // iOS renders at device scale. Android's native module accepts pixels.
         const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
         uri = await captureRef(card, { format: 'png', width: 1080 / scale, height: 1920 / scale, result: 'tmpfile' });
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '分享成績' });
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          UTI: 'public.png',
+          dialogTitle: profile ? '分享玩家名片' : '分享戰報',
+        });
       } else await Share.share({ message });
     } catch {
       Alert.alert('無法分享圖卡', '可以改用文字分享。', [
@@ -42,16 +71,30 @@ export function ShareScore({ result }: { result: CardResult }) {
         style={s.hidden}
       >
         <View ref={card} collapsable={false} style={s.card}>
+          <Image
+            source={
+              profile
+                ? require('../../assets/stage/share-player.webp')
+                : require('../../assets/stage/share-result.webp')
+            }
+            onLoadEnd={() => loaded(true)}
+            style={{ position: 'absolute', top: 0, left: 0, width: 324, height: 576 }}
+            fadeDuration={0}
+          />
           <View style={s.top}>
-            <Text allowFontScaling={false} style={s.brand}>
-              QuizMan
-            </Text>
+            <Image
+              source={require('../../assets/stage/wordmark-light.webp')}
+              style={s.brand}
+              onLoadEnd={() => setLogoReady(true)}
+              fadeDuration={0}
+              accessibilityLabel="考考你"
+            />
             <Text allowFontScaling={false} style={s.tag}>
-              考考你
+              {profile ? '玩家名片' : '本局戰報'}
             </Text>
           </View>
           <View style={s.paper}>
-            <Text allowFontScaling={false} style={s.title}>
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
               {copy.title}
             </Text>
             <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={s.value}>
@@ -65,18 +108,20 @@ export function ShareScore({ result }: { result: CardResult }) {
               {copy.detail}
             </Text>
           </View>
-          <Image
-            source={require('../../assets/brand/mascot-256.png')}
-            style={s.mascot}
-            onLoad={() => setReady(true)}
-            fadeDuration={0}
-          />
+          {profile ? <CosmeticAvatar outfit={outfit} size={106} fallback={mascot} /> : mascot}
           <Text allowFontScaling={false} style={s.call}>
-            換你挑戰，能超越我嗎？
+            {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
           </Text>
         </View>
       </View>
-      <Button label="分享成績" kind="quiet" icon="share" busy={busy} onPress={() => void share()} />
+      <Button
+        label={profile ? '分享玩家名片與好友碼' : '分享戰報'}
+        kind="quiet"
+        icon="share"
+        disabled={!ready || !backgroundReady || !logoReady}
+        busy={busy}
+        onPress={() => void share()}
+      />
     </View>
   );
 }
@@ -86,19 +131,30 @@ const s = StyleSheet.create({
     width: 324,
     height: 576,
     backgroundColor: '#141824',
-    padding: 22,
+    paddingHorizontal: 32,
+    paddingTop: 62,
+    paddingBottom: 50,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { fontSize: 26, color: '#F5C451', fontWeight: '900', letterSpacing: -1 },
+  brand: { width: 114, height: 38 },
   tag: { color: '#F6F4EF', fontSize: 15, fontWeight: '700', letterSpacing: 2 },
-  paper: { width: '100%', backgroundColor: '#F6F4EF', borderRadius: 22, padding: 20, alignItems: 'center', gap: 8 },
-  title: { fontSize: 20, color: '#9A2E14', fontWeight: '800', letterSpacing: 3 },
-  value: { fontSize: 68, width: '100%', textAlign: 'center', color: '#141824', fontWeight: '900', letterSpacing: -2 },
-  unit: { fontSize: 17, color: '#555B66', fontWeight: '600' },
+  paper: {
+    width: '100%',
+    backgroundColor: '#0A1C34B3',
+    borderColor: '#CA9C53',
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 14,
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: { fontSize: 20, color: '#FFE7AE', fontWeight: '800', letterSpacing: 3 },
+  value: { fontSize: 58, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
+  unit: { fontSize: 17, color: '#D6EBF9', fontWeight: '600' },
   line: { height: 3, width: 36, borderRadius: 2, backgroundColor: '#C8401F', marginVertical: 10 },
-  detail: { fontSize: 16, color: '#141824', fontWeight: '700' },
-  mascot: { width: 124, height: 124 },
-  call: { fontSize: 18, color: '#F6F4EF', fontWeight: '700' },
+  detail: { textAlign: 'center', fontSize: 16, color: '#FFE4A2', fontWeight: '700' },
+  mascot: { width: 106, height: 106 },
+  call: { fontSize: 16, textShadowColor: '#050C1B', textShadowRadius: 6, color: '#F6F4EF', fontWeight: '700' },
 });

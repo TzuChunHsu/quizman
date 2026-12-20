@@ -29,7 +29,7 @@ export function countdownCue(previous: number, current: number, locked: boolean)
 // Only result numbers go into the card. Never include room codes, names, IDs or question content.
 export type CardResult =
   | { mode: 'classic'; score: number; levels: number; revives: number }
-  | { mode: 'topic'; correct: number; total: number; stars: number }
+  | { mode: 'topic'; score?: number; correct: number; total: number; stars: number }
   | { mode: 'ranked' | 'friends'; score: number; rank: number; players: number; tied: boolean };
 
 export function cardCopy(result: CardResult) {
@@ -46,7 +46,7 @@ export function cardCopy(result: CardResult) {
         title: '主題挑戰',
         value: `${result.correct} / ${result.total}`,
         unit: '題答對',
-        detail: `獲得 ${result.stars} 顆星`,
+        detail: `${result.score === undefined ? '' : result.score + ' 分 · '}獲得 ${result.stars} 顆星`,
       };
     default:
       return {

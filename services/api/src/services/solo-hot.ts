@@ -24,7 +24,7 @@
  * judging, as before.
  */
 import type { AnySql } from '@ka/db';
-import { applyClassicAnswer, levelForXp, stageForLevel, type Difficulty } from '@ka/game-engine';
+import { topicPoints, applyClassicAnswer, levelForXp, stageForLevel, type Difficulty } from '@ka/game-engine';
 import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { assertNotMaintenance } from '../lib/guards';
 import { ACTIVE_POINTER_COLUMNS, applyActivePointer, loadActiveConfig } from './config-provider';
@@ -657,6 +657,7 @@ async function writeAnswer(
       state: 'REVEAL',
       question_index: run.question_index + 1,
       correct: nextT.correct,
+      score: run.score + topicPoints(judged.correct, judged.elapsedMs, judged.limitMs),
       stars: null,
       finished_at: null,
       finish_reason: null,

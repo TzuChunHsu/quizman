@@ -5,7 +5,12 @@
  */
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../src/lib/api';
+import type { StatsView } from '../../src/lib/record.logic';
+import { StageShare } from '../../src/components/ShareScore';
+import { Image } from 'expo-image';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
@@ -13,7 +18,7 @@ import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { RenameSheet } from '../../src/components/RenameSheet';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { xpFraction } from '../../src/lib/campus.logic';
-import { shareText } from '../../src/lib/experience';
+
 import { useExperience } from '../../src/lib/experience-query';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { RankBadge } from '../../src/components/rank-badge';
@@ -21,6 +26,7 @@ import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { ARENA_MAIN } from '../../src/lib/battle-art';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 
@@ -35,14 +41,27 @@ export default function Profile() {
   const exp = useExperience();
   const friendsOn = useDisplay((x) => x.display.friendsEnabled);
   const referralsOn = useDisplay((x) => x.display.referralsEnabled);
+  const record = useQuery({
+    queryKey: ['me', 'stats'],
+    enabled: !!me,
+    queryFn: ({ signal }) => api<StatsView>('/v1/me/stats', { signal }),
+    select: (data) => data.scopes.find((s) => s.scope === 'ALL'),
+  });
   const social = useSocialMe(friendsOn || referralsOn);
   if (!me) return <Screen edges={[]}>{null}</Screen>;
+  const best = me.ratings.filter((r) => r.games > 0).sort((a, b) => b.rating - a.rating)[0];
+  const fields = exp.shareCard?.fields;
   const xpLabel =
     me.xp.toNext === null
       ? `Lv.${me.xp.level}・已達最高等級`
       : `Lv.${me.xp.level}・${me.xp.intoLevel} / ${me.xp.toNext} XP`;
   return (
-    <Screen edges={[]} backdrop={<SceneBackdrop uri={profileBg} scrim={0.78} scrimColor={palette.floor} />}>
+    <Screen
+      edges={[]}
+      backdrop={
+        <SceneBackdrop uri={profileBg ?? ARENA_MAIN} scrim={profileBg ? 0.78 : 0.9} scrimColor={palette.floor} />
+      }
+    >
       <StudentId
         name={me.nickname}
         outfit={outfit.data}
@@ -53,15 +72,17 @@ export default function Profile() {
         onEdit={() => setRenaming(true)}
         onAvatarPress={() => router.push('/wardrobe')}
         tags={
-          me.ratings.length === 0 ? (
+          !best ? (
             <Tag text="本季尚未參加排位" tone="navy" />
           ) : (
-            me.ratings.map((r) => (
-              <View key={r.answerMode} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <RankBadge tier={r.tier} size={28} />
-                <Tag text={`${labels[r.answerMode]} ${r.rating}・${r.wins}勝${r.losses}敗`} tone="navy" />
-              </View>
-            ))
+            me.ratings
+              .filter((r) => r.games > 0)
+              .map((r) => (
+                <View key={r.answerMode} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <RankBadge tier={r.tier} size={28} />
+                  <Tag text={`${labels[r.answerMode]} ${r.rating}・${r.wins}勝${r.losses}敗`} tone="navy" />
+                </View>
+              ))
           )
         }
       />
@@ -74,17 +95,78 @@ export default function Profile() {
       )}
 
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/wardrobe')}
+        style={({ pressed }) => ({
+          width: '100%',
+          aspectRatio: 3,
+          minHeight: 104,
+          backgroundColor: '#10233F',
+          justifyContent: 'center',
+          padding: 18,
+          overflow: 'hidden',
+          borderRadius: 20,
+          opacity: pressed ? 0.82 : 1,
+        })}
+      >
+        <Image
+          source={require('../../assets/stage/wardrobe-entry.webp')}
+          style={StyleSheet.absoluteFill}
+          contentPosition="right"
+          accessible={false}
+        />
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{ width: '54%', fontSize: 24, color: '#FFE6A6', fontWeight: '900' }}
+        >
+          造型衣櫃 ›
+        </Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ width: '54%', color: 'white', marginTop: 6 }}>
+          收藏 · 試穿 · 搭配
+        </Text>
+      </Pressable>
+      {fields && !me.isGuest && friendsOn && social.data?.display && (
+        <StageShare
+          profile
+          outfit={
+            outfit.data
+              ? {
+                  cdn: outfit.data.cdn,
+                  avatar: fields.includes('avatar') ? outfit.data.avatar : undefined,
+                  frame: fields.includes('frame') ? outfit.data.frame : undefined,
+                }
+              : undefined
+          }
+          copy={{
+            title: fields.includes('nickname') ? me.nickname : '玩家名片',
+            value: social.data.display,
+            unit: '好友碼',
+            detail: [
+              fields.includes('level') ? `Lv.${me.xp.level}` : '',
+              fields.includes('rank') && !best && record.data
+                ? `答對 ${record.data.correct} 題 · 最高連對 ${record.data.bestStreak}`
+                : fields.includes('rank') && best
+                  ? `${rankTierLabel(best.tier) ?? '排位'} · ${best.wins} 勝 ${best.losses} 敗`
+                  : '',
+            ]
+              .filter(Boolean)
+              .join('  ·  '),
+          }}
+        />
+      )}
       <PlayerRecord />
 
       {(friendsOn || referralsOn) && social.data ? (
         <FriendCodeCard
-          code={social.data.code}
+          code={fields && !me.isGuest && friendsOn ? undefined : social.data.code}
           display={social.data.display}
           onOpen={() => router.push(friendsOn ? '/friends' : '/referral')}
         />
       ) : null}
 
-      <SectionTitle>查詢</SectionTitle>
+      <SectionTitle>玩家功能</SectionTitle>
       <View>
         <MenuGroup>
           <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
@@ -101,25 +183,8 @@ export default function Profile() {
           ) : null}
           <MenuRow icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
           <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
-          <MenuRow icon="medal" label="成就與展示" onPress={() => router.push('/achievements')} />
-          <MenuRow icon="store" label="收藏與造型" onPress={() => router.push('/shop')} />
+
           <MenuRow icon="play" label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
-          {exp.shareCard && !me.isGuest ? (
-            <MenuRow
-              icon="share"
-              label="分享我的檔案"
-              value="只分享公開資料"
-              onPress={() => {
-                const best = [...me.ratings].sort((a, b) => b.rating - a.rating)[0];
-                const message = shareText(
-                  exp.shareCard,
-                  { nickname: me.nickname, level: me.xp.level, rank: rankTierLabel(best?.tier) },
-                  exp.shareCard!.fields,
-                );
-                void Share.share({ message }).catch(() => undefined);
-              }}
-            />
-          ) : null}
         </MenuGroup>
       </View>
     </Screen>
@@ -127,7 +192,7 @@ export default function Profile() {
 }
 
 /** 我的好友碼 (SOC-03): the permanent code, shared through the system sheet, which also offers 複製. */
-function FriendCodeCard({ code, display, onOpen }: { code: string; display: string; onOpen: () => void }) {
+function FriendCodeCard({ code, display, onOpen }: { code: string | undefined; display: string; onOpen: () => void }) {
   const styles = useStyles();
   return (
     <View style={styles.card}>
@@ -137,7 +202,11 @@ function FriendCodeCard({ code, display, onOpen }: { code: string; display: stri
           {display}
         </Text>
       </View>
-      <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
+      {code ? (
+        <Button label="分享" icon="share" compact kind="secondary" onPress={() => void shareFriendCode(code)} />
+      ) : (
+        <Button label="好友" icon="users" compact kind="secondary" onPress={onOpen} />
+      )}
     </View>
   );
 }

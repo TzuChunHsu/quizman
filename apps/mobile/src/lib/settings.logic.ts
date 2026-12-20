@@ -100,6 +100,8 @@ export function prefersStaticGameplay(settings: SettingsLike) {
 /** The value a switch shows: what the app will actually do with the current settings and published defaults. */
 export function toggleValue(s: SettingsLike, d: DisplayConfig, key: ToggleKey): boolean {
   switch (key) {
+    case 'bgm':
+      return s.bgm ?? d.presentation.audioDefault;
     case 'sfx':
       return s.sfx ?? d.presentation.audioDefault;
     case 'haptics':

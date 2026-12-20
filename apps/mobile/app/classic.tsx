@@ -84,7 +84,7 @@ export default function Classic() {
               kind="error"
               text={err}
               action={
-                resumeId ? { label: '回到那場考試', onPress: () => router.replace(`/run/${resumeId}`) } : undefined
+                resumeId ? { label: '回到那場挑戰', onPress: () => router.replace(`/run/${resumeId}`) } : undefined
               }
             />
           )}

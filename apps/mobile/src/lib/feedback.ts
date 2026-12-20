@@ -84,6 +84,7 @@ export function useGameAudio() {
   const route = useSegments()[0];
   const settings = useSession((s) => s.settings);
   const ids = useDisplay((s) => s.display.presentation.soundAssetIds);
+  const musicOn = useDisplay((s) => settings.bgm ?? s.display.presentation.audioDefault);
   const signedIn = useSession((s) => s.signedIn);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [resultRoute, setResultRoute] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function useGameAudio() {
   const enabled = !ids || ids.includes('bgm_' + track);
   const volume = volumeFraction(settings);
   useEffect(() => {
-    if (!enabled || !active || !signedIn || !settings.bgm || settings.lowPowerMode || !volume) return;
+    if (!enabled || !active || !signedIn || !musicOn || settings.lowPowerMode || !volume) return;
     let p: AudioPlayer | undefined;
     try {
       p = createAudioPlayer(music[track]);
@@ -130,7 +131,7 @@ export function useGameAudio() {
       /* gameplay works without audio */
     }
     return () => p?.remove();
-  }, [enabled, active, signedIn, settings.bgm, settings.lowPowerMode, track, volume]);
+  }, [enabled, active, signedIn, musicOn, settings.lowPowerMode, track, volume]);
 }
 let onResult: ((done: boolean) => void) | undefined;
 export function resultMusic(done: boolean) {

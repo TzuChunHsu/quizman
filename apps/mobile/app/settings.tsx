@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { StageMark } from '../src/components/StageMark';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { AccountCenter } from '../src/components/AccountCenter';
@@ -28,7 +29,7 @@ import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { useScheme, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 const GROUPS = visibleSettingGroups();
 
@@ -42,6 +43,7 @@ export default function SettingsScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const soundOn = toggleValue(settings, display, 'sfx');
+  const scheme = useScheme();
   const version = Constants.expoConfig?.version ?? '—';
   const qc = useQueryClient();
   const [guestSave, setGuestSave] = useState<SavedGuest | null>(null);
@@ -159,12 +161,11 @@ export default function SettingsScreen() {
         />
         {themes.data?.enabled && (
           <>
-            {' '}
             <Body small muted>
               已裝備的首頁主題會優先套用在大廳，其餘畫面使用上方設定。
             </Body>
             <MenuRow
-              icon="school"
+              icon="grid"
               label="選購首頁主題"
               onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
             />
@@ -196,7 +197,7 @@ export default function SettingsScreen() {
                 label="音量"
                 options={VOLUME_STEPS}
                 value={settings.volume ?? 100}
-                disabled={!soundOn && !settings.bgm}
+                disabled={!soundOn && !toggleValue(settings, display, 'bgm')}
                 onChange={(v) => void patch('volume', v)}
               />
             )}
@@ -261,7 +262,8 @@ export default function SettingsScreen() {
         <MenuRow first icon="logout" label="登出" onPress={() => void supabase.auth.signOut()} />
         <MenuRow icon="trash" label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
       </MenuGroup>
-      <Text style={styles.version}>QuizMan 考考你　版本 {version}</Text>
+      <StageMark compact darkInk={scheme === 'light'} />
+      <Text style={styles.version}>版本 {version}</Text>
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
         <Body>帳號、暱稱、收藏與紀錄會被刪除，無法復原。交易紀錄依法保留去識別化資料。</Body>

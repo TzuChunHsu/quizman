@@ -337,6 +337,7 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
       user_id: string;
       nickname: string;
       level: number;
+      badges: { id: string; title: string; category: string; rarity: string }[];
       since: Date;
       state: string | null;
       seen_at: Date | null;
@@ -345,7 +346,9 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
     }[]
   >`
     SELECT f.other AS user_id, pr.nickname, pr.level, f.created_at AS since, ps.state, ps.seen_at,
-           ss.show_presence, ss.allow_room_invites
+           ss.show_presence, ss.allow_room_invites,
+ COALESCE((SELECT json_agg(json_build_object('id',a.award_id,'title',a.definition_snapshot->>'title','category',a.definition_snapshot->>'category','rarity',a.definition_snapshot->>'rarity') ORDER BY array_position(pr.showcase,a.award_id))
+ FROM game.player_awards a WHERE a.user_id=f.other AND a.award_id=ANY(pr.showcase) AND a.kind='ACHIEVEMENT' AND a.definition_snapshot IS NOT NULL),'[]'::json) AS badges
     FROM (SELECT CASE WHEN user_lo = ${p.user_id} THEN user_hi ELSE user_lo END AS other, created_at
           FROM game.friendships WHERE user_lo = ${p.user_id} OR user_hi = ${p.user_id}) f
     JOIN game.profiles pr ON pr.user_id = f.other AND pr.deleted_at IS NULL
@@ -361,6 +364,7 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
       userId: r.user_id,
       nickname: r.nickname,
       level: r.level,
+      badges: r.badges,
       since: r.since.toISOString(),
       presence: presenceState(r, cfg, now),
       acceptsInvites: r.allow_room_invites !== false,

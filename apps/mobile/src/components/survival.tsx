@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { PlaySprite } from './play-feedback';
+import { PlaySprite, Pop } from './play-feedback';
 import { SurvivalIcon } from './SurvivalIcon';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
@@ -188,7 +188,17 @@ function TurnSpotlight({
           ]}
         />
       </View>
-      <Text style={[styles.clock, mine && styles.spotNameMine]}>{seconds} 秒</Text>
+      <Pop event={urgent ? seconds : undefined}>
+        <Text
+          style={[
+            styles.clock,
+            mine && styles.spotNameMine,
+            urgent && { backgroundColor: '#992F19', color: 'white', paddingHorizontal: 6, borderRadius: 6 },
+          ]}
+        >
+          {seconds} 秒
+        </Text>
+      </Pop>
     </View>
   );
 }

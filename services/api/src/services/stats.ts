@@ -363,12 +363,13 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
   const rows = await sql<
     {
       award_id: string;
+      kind: string;
       unlocked_at: Date;
       definition_snapshot: AchievementDef | null;
       unlock_release_id: string | null;
     }[]
   >`
-    SELECT award_id, unlocked_at, definition_snapshot,unlock_release_id FROM game.player_awards WHERE user_id = ${userId}`;
+    SELECT award_id,kind, unlocked_at, definition_snapshot,unlock_release_id FROM game.player_awards WHERE user_id = ${userId}`;
   const at = new Map(rows.map((r) => [r.award_id, r.unlocked_at]));
   const [profile] = await sql<{ showcase: string[] }[]>`SELECT showcase FROM game.profiles WHERE user_id = ${userId}`;
   const rid = releaseId === undefined ? await activeReleaseId(sql) : releaseId;
@@ -380,6 +381,11 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
       catalog.set(row.award_id, row.definition_snapshot);
       if (row.unlock_release_id) releases.add(row.unlock_release_id);
     }
+  const payable = new Set(
+    rows
+      .filter((r) => r.definition_snapshot?.id === r.award_id && r.unlock_release_id && r.kind === 'ACHIEVEMENT')
+      .map((r) => r.award_id),
+  );
   const defs = [...catalog.values()];
   const claims = await claimedAt(sql, userId);
   const open = !!cfg?.flags.achievementRewards;
@@ -388,7 +394,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
     .map((a) =>
       achievementDto(a, read(a.condition.metric, a.condition.scope), at.get(a.id), {
         claimedAt: claims.get(a.id),
-        open,
+        open: open && payable.has(a.id),
       }),
     );
   // display names for reward cosmetics, so the app can say what a reward gives without the whole catalog
@@ -452,7 +458,7 @@ export async function claimAchievement(
 
   const [award] = await tx<{ definition_snapshot: AchievementDef | null; unlock_release_id: string | null }[]>`
     SELECT definition_snapshot,unlock_release_id FROM game.player_awards WHERE user_id = ${p.user_id} AND award_id = ${awardId} AND kind = 'ACHIEVEMENT' FOR UPDATE`;
-  if (!award?.definition_snapshot || !award.unlock_release_id)
+  if (award?.definition_snapshot?.id !== awardId || !award.unlock_release_id)
     throw new ApiError('INVALID_STATE', 'this achievement is not unlocked in a release');
   const { definition_snapshot: def, unlock_release_id: releaseId } = award;
   const [prior] = await tx<{ reward: RewardSpec }[]>`

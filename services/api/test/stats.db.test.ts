@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { recordStats } from '../src/services/stats';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -13,7 +14,11 @@ let h: Harness;
 let topicId: string;
 beforeAll(async () => {
   h = await setup('stats');
-  const r = await publishSynthetic(h, { releaseId: 'r-stats-1', seq: 1 });
+  const r = await publishSynthetic(h, {
+    releaseId: 'r-stats-1',
+    seq: 1,
+    config: { ...TEST_CONFIG_LAYER, flags: { achievementRewards: true } },
+  });
   topicId = r.manifest.topics[0]!.topicId;
 });
 afterAll(async () => h?.close());
@@ -118,12 +123,27 @@ describe('player stats and awards', () => {
     const again = (await call(h, 'GET', '/v1/me/stats', { token: tok })).body.data;
     expect(again).toEqual(stats);
 
-    // no wallet effect: achievement rewards stay off until approved
+    // Unlocking never credits the wallet until the player claims the reward.
     const ledger = await h.admin<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.ledger WHERE user_id = ${user} AND source_type ILIKE '%ACHIEVEMENT%'`;
     expect(ledger[0]!.n).toBe(0);
   });
 
+  it('pays the first solo unlock exactly once through the normal topic settlement path', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    const { run, settlement } = await topicRun(tok, 'MULTIPLE_CHOICE', 8);
+    expect(run.score).toBe(1200);
+    expect(settlement).toMatchObject({ chestTier: 2 });
+    const read = async () => (await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data.achievements;
+    expect(await read()).toContainEqual(expect.objectContaining({ id: 'first_exam', claimable: true }));
+    const r = await call(h, 'POST', '/v1/me/achievements/first_exam/claim', { token: tok, idem: idemKey('claim') });
+    expect(r.status, JSON.stringify(r.body.error)).toBe(200);
+    expect(r.body.data).toMatchObject({ alreadyClaimed: false, coins: 50 });
+    expect(await read()).toContainEqual(expect.objectContaining({ id: 'first_exam', claimable: false }));
+    const again = await call(h, 'POST', '/v1/me/achievements/first_exam/claim', { token: tok, idem: idemKey('again') });
+    expect(again.body.data).toMatchObject({ alreadyClaimed: true });
+  });
   it('shows progress, masks hidden achievements and reports the next milestone tier', async () => {
     const user = uid();
     const tok = await token(h, user);

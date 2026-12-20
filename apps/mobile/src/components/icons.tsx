@@ -171,17 +171,9 @@ export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: n
   if (kind === 'play_credit')
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path
-          d="M7 21c-2-1.6-3-3.7-3-6.2V9.3c0-.9.7-1.6 1.5-1.6S7 8.4 7 9.3V12V5.6C7 4.7 7.7 4 8.5 4S10 4.7 10 5.6V11V4.1c0-.9.7-1.6 1.5-1.6S13 3.2 13 4.1V11V5.1c0-.9.7-1.6 1.5-1.6S16 4.2 16 5.1V14l1.4-1.7c.6-.7 1.7-.8 2.3-.1.6.5.6 1.4.2 2l-3 4.6A6 6 0 0 1 12 21H7Z"
-          fill={palette.corgiSoft}
-          stroke={palette.corgiDeep}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M10.5 17.3s-2.4-1.4-2.4-3.1c0-.8.6-1.4 1.3-1.4.5 0 .9.3 1.1.6.2-.3.6-.6 1.1-.6.7 0 1.3.6 1.3 1.4 0 1.7-2.4 3.1-2.4 3.1Z"
-          fill={palette.buzzer}
-        />
+        <Path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9Z" fill="#FFD15A" stroke="#A65A15" strokeWidth={1.4} />
+        <Path d="M13 3.5 8 10h4l-1 4.5 5-7h-4Z" fill="#99400F" />
+        <Path d="M9 19h6m-5 2.5h4" stroke={palette.corgiDeep} strokeWidth={2} strokeLinecap="round" />
       </Svg>
     );
   return null;

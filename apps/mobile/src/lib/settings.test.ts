@@ -110,7 +110,8 @@ describe('settings page shows only working switches', () => {
 
   it('matches what is shipped: local audio is bundled and no analytics run', () => {
     expect(visibleSettingGroups().flatMap((g) => g.toggles.map((t) => t.key))).toContain('bgm');
-    expect(toggleValue({}, FALLBACK_DISPLAY, 'bgm')).toBe(false);
+    expect(toggleValue({}, FALLBACK_DISPLAY, 'bgm')).toBe(FALLBACK_DISPLAY.presentation.audioDefault);
+    expect(toggleValue({ bgm: false }, FALLBACK_DISPLAY, 'bgm')).toBe(false);
     expect(SETTING_CAPABILITIES).toEqual({ sound: true, analytics: false });
   });
 });

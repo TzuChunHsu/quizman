@@ -22,6 +22,7 @@ export function rankTierLabel(tier?: string | null) {
 }
 
 export interface MyRankEntry {
+  topPct?: number;
   rank: number;
   rating?: number;
   games?: number;

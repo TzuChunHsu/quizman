@@ -6,7 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
+import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { CostLine, Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
@@ -125,13 +125,22 @@ export default function CreditsScreen() {
         accessible
         accessibilityLabel={`免費${pc} ${c.free} 個，上限 ${c.freeCap}；備用 ${c.reserve} 個`}
       >
-        <Text style={styles.cardTitle}>{pc}集點卡</Text>
-        <View style={styles.slots}>
-          {Array.from({ length: c.freeCap }, (_, i) => (
-            <View key={i} style={[styles.slot, i < c.free ? styles.slotOn : null]}>
-              {i < c.free ? <ResourceIcon kind="play_credit" size={30} /> : null}
-            </View>
-          ))}
+        <View style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }}>
+          <CorgiArt pose={c.free >= c.freeCap ? 'classicReady' : 'thinking'} size={96} />
+          <ResourceIcon kind="play_credit" size={44} />
+        </View>
+        <Text style={styles.cardTitle}>
+          {pc}
+          {c.free >= c.freeCap ? '已回滿' : '構思中'}
+        </Text>
+        <View style={{ width: '100%', height: 12, borderRadius: 8, backgroundColor: palette.line, overflow: 'hidden' }}>
+          <View
+            style={{
+              width: `${100 * Math.min(1, c.free / Math.max(1, c.freeCap))}%`,
+              height: 12,
+              backgroundColor: palette.chalk,
+            }}
+          />
         </View>
         <Text style={styles.count}>
           免費 <Text style={styles.big}>{c.free}</Text> / {c.freeCap}
@@ -140,11 +149,11 @@ export default function CreditsScreen() {
           <View style={styles.timer}>
             <Icon name="clock" size={16} color={palette.navy} />
             <Text style={styles.timerText}>
-              下一個免費{pc}：{formatDuration(next)}
+              讓想法慢慢成形，再過 {formatDuration(next)} 恢復 1 點{pc}
             </Text>
           </View>
         ) : c.free >= c.freeCap ? (
-          <Text style={styles.timerText}>免費的已經集滿了，先去考一場吧。</Text>
+          <Text style={styles.timerText}>靈感滿了，來挑戰一局吧！</Text>
         ) : null}
         {c.fullAt ? (
           <Text style={styles.note}>
@@ -179,12 +188,16 @@ export default function CreditsScreen() {
             >
               <View style={styles.offerSide}>
                 <ResourceIcon kind={o.currency} size={26} />
-                <Text style={styles.offerNum}>{o.price}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.offerNum}>
+                  {o.price}
+                </Text>
               </View>
               <Icon name="chevron" size={18} color={palette.inkSoft} />
               <View style={styles.offerSide}>
                 <ResourceIcon kind="play_credit" size={26} />
-                <Text style={styles.offerNum}>{o.credits}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.offerNum}>
+                  {o.credits}
+                </Text>
               </View>
               <Text style={styles.offerNote}>每天 {o.perDay} 次</Text>
             </Pressable>
@@ -198,15 +211,17 @@ export default function CreditsScreen() {
             <Body>
               換到 {confirm.credits} 個{pc}，今天還能換 {confirm.remainingToday} 次。
             </Body>
-            <CostLine
-              kind={confirm.currency}
-              label={names[confirm.currency]}
-              cost={confirm.price}
-              left={balance !== undefined ? balance - confirm.price : undefined}
-              leftLabel="換完剩"
-            />
+            <CostLine kind={confirm.currency} label={names[confirm.currency]} cost={confirm.price} />
             {confirm.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
-            <Button label="確認兌換" busy={busy === 'confirm'} onPress={() => void exchange()} />
+            {balance !== undefined && balance < confirm.price && !confirm.unsure ? (
+              <Banner kind="error" text={names[confirm.currency] + '不足'} />
+            ) : (
+              <Button
+                label={confirm.unsure ? '確認兌換狀態' : '確認兌換'}
+                busy={busy === 'confirm'}
+                onPress={() => void exchange()}
+              />
+            )}
             <Button label="先不要" kind="quiet" onPress={() => setConfirm(null)} />
           </>
         )}
@@ -227,24 +242,18 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.sm,
       alignItems: 'center',
     },
-    cardTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.corgiDeep, alignSelf: 'flex-start' },
-    slots: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
-    slot: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-      borderWidth: 2,
-      borderStyle: 'dashed',
-      borderColor: palette.corgi,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.plaster,
-    },
-    slotOn: { borderStyle: 'solid', borderColor: palette.corgiDeep },
+    cardTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.corgiDeep },
     count: { color: palette.corgiDeep, fontSize: font.body, fontWeight: '800' },
     big: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.ink },
     timer: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    timerText: { color: palette.navy, fontSize: font.body, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    timerText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      color: palette.navy,
+      fontSize: font.body,
+      fontWeight: '800',
+      fontVariant: ['tabular-nums'],
+    },
     note: { color: palette.inkSoft, fontSize: font.small },
     reserve: {
       flexDirection: 'row',
@@ -262,8 +271,8 @@ const useStyles = makeThemedStyles((palette) =>
     offer: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.md,
-      minHeight: 64,
+      gap: space.sm,
+      minHeight: 72,
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,
       borderWidth: 1,
@@ -272,8 +281,14 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     offerPressed: { borderBottomWidth: 1, marginTop: lip.md },
-    offerSide: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    offerNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-    offerNote: { marginLeft: 'auto', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    offerSide: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    offerNum: {
+      flexShrink: 1,
+      fontVariant: ['tabular-nums'],
+      includeFontPadding: false,
+      fontSize: font.lead,
+      color: palette.ink,
+    },
+    offerNote: { flexShrink: 1, textAlign: 'right', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
   }),
 );

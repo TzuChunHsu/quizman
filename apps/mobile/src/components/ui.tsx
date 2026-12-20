@@ -5,6 +5,8 @@
 import { type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,14 +17,37 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
 import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { Icon, type IconName } from './icons';
 
-/** The plain background every screen stands on (no texture: patterns are kept for the few places that mean something). */
-export function Floor({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+/** Low-contrast set behind the shared chrome. Equipped scenes replace this layer. */
+export function Floor({
+  children,
+  style,
+  stage = true,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  stage?: boolean;
+}) {
   const palette = usePalette();
-  return <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>{children}</View>;
+  return (
+    <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>
+      {stage && (
+        <Image
+          source={ARENA_MAIN}
+          pointerEvents="none"
+          accessible={false}
+          contentFit="cover"
+          style={[StyleSheet.absoluteFill, { opacity: 0.13 }]}
+        />
+      )}
+      {children}
+    </View>
+  );
 }
 
 /**
@@ -51,18 +76,23 @@ export function Screen({
   const styles = useStyles();
   const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
   return (
-    <Floor>
+    <Floor stage={!backdrop}>
       {backdrop}
-      <SafeAreaView style={{ flex: 1 }} edges={edges}>
-        {scroll ? (
-          <ScrollView contentContainerStyle={[pad, contentColumn]} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
-        )}
-        {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
-      </SafeAreaView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
+        <SafeAreaView style={{ flex: 1 }} edges={edges}>
+          {scroll ? (
+            <ScrollView
+              contentContainerStyle={[pad, contentColumn, { flexGrow: 1 }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
+          )}
+          {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Floor>
   );
 }
@@ -409,6 +439,11 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     card: {
+      shadowColor: '#071A32',
+      shadowOpacity: 0.13,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
       borderRadius: radius.tile,
       padding: space.lg,
       borderWidth: 1,

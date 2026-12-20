@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, View, Text, StyleSheet } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Body, Button, Screen } from '../src/components/ui';
 import { categoryLabel, noticeDestination, noticeLabel, type Notice } from '../src/lib/announcements.logic';
@@ -79,6 +79,24 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
 
   return (
     <Screen>
+      <View
+        style={{
+          minHeight: 112,
+          backgroundColor: '#132742',
+          borderRadius: 18,
+          padding: 20,
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <Image
+          source={require('../assets/p0/ranked-season-arena.webp')}
+          accessible={false}
+          style={[StyleSheet.absoluteFill, { opacity: 0.6 }]}
+        />
+        <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFD384', letterSpacing: 3 }}>考考你</Text>
+        <Text style={{ fontSize: 24, fontWeight: '900', color: 'white' }}>舞台快訊</Text>
+      </View>
       {page.error ? (
         <ErrorView
           text={stale ? '公告已更新，請回到最新公告。' : errorText(page.error)}
