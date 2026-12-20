@@ -1,4 +1,5 @@
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { loginSupply } from '../src/lib/lobby.logic';
 import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -34,7 +35,7 @@ import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
-import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
+import { DISPLAY_FONT, useScheme, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
@@ -176,6 +177,7 @@ function AuthGate() {
       const requestGeneration = ++generation;
       if (refresh !== undefined) clearTimeout(refresh);
       if (changed) {
+        loginSupply.reset(!!userId);
         // Treat every query except the explicit public config as account-scoped.
         const privateQueries = {
           predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config',
@@ -354,6 +356,7 @@ const useStyles = makeThemedStyles((palette) =>
 
 export default function RootLayout() {
   useGameAudio();
+  const scheme = useScheme();
   useEffect(() => {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
@@ -369,7 +372,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="auto" />
+          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <PublicConfig />
           <AuthGate />
           <PresenceHeartbeat />

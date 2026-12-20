@@ -1,3 +1,5 @@
+import { useSession } from './state/session';
+import { resolveScheme } from './lib/lobby.logic';
 import { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { pickPalette, type Palette } from './lib/theme.logic';
@@ -17,8 +19,14 @@ import { pickPalette, type Palette } from './lib/theme.logic';
  */
 export const HomePaletteContext = createContext<Palette | null>(null);
 
+export function useScheme() {
+  return resolveScheme(
+    useSession((s) => s.settings.theme),
+    useColorScheme(),
+  );
+}
 export function usePalette(): Palette {
-  const scheme = useColorScheme();
+  const scheme = useScheme();
   return useContext(HomePaletteContext) ?? pickPalette(scheme);
 }
 
@@ -27,7 +35,7 @@ export function makeThemedStyles<T>(build: (palette: Palette) => T) {
   const light = build(pickPalette('light'));
   const dark = build(pickPalette('dark'));
   return function useStyles() {
-    const scheme = useColorScheme();
+    const scheme = useScheme();
     const custom = useContext(HomePaletteContext);
     return useMemo(() => (custom ? build(custom) : scheme === 'dark' ? dark : light), [custom, scheme]);
   };

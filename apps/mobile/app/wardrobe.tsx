@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
@@ -17,7 +17,10 @@ import {
   CosmeticTitleIcon,
   hasNameplate,
 } from '../src/components/cosmetics';
-import { useItemArt } from '../src/lib/cosmetics';
+import { Hero } from '../src/components/lobby';
+import { HomePaletteContext, useScheme } from '../src/theme';
+import { homeThemePalette } from '../src/lib/theme.logic';
+import { useHomeThemes, useItemArt } from '../src/lib/cosmetics';
 import { Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
@@ -64,11 +67,15 @@ export default function WardrobeScreen() {
     staleTime: 0,
   });
   const w = wardrobe.data;
+  const { category } = useLocalSearchParams<{ category?: string }>();
+  const scheme = useScheme();
+  const themes = useHomeThemes();
   const [slot, setSlot] = useState<string | null>(null);
   const [trying, setTrying] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
-  const current = slot ?? w?.slots[0] ?? 'avatar';
+  const current =
+    slot ?? (category === 'home_theme' && w?.slots.includes(category) ? category : w?.slots[0]) ?? 'avatar';
 
   const look = useMemo(() => (w ? tryOnOutfit(w.equipped, trying) : {}), [w, trying]);
   // a nameplate being tried on needs its slices, which only the item's own art carries
@@ -183,6 +190,12 @@ export default function WardrobeScreen() {
       </Screen>
     );
 
+  const selection = themes.data?.enabled
+    ? themes.data.themes.find((t) => !!t.assetId && t.assetId === art.home_theme?.assetId)
+    : undefined;
+  const colors = selection
+    ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
+    : null;
   const items = slotItems(w, current);
   const titleName = art.title?.name;
 
@@ -210,40 +223,51 @@ export default function WardrobeScreen() {
       }
     >
       {msg && <Banner kind={msg.kind} text={msg.text} />}
-      <Card style={styles.stage}>
-        <CosmeticAvatar
-          size={120}
-          outfit={art}
-          fallback={
-            <Image
-              source={AVATAR_DEFAULT}
-              style={{ width: 120, height: 120, borderRadius: 60 }}
-              contentFit="cover"
-              accessible={false}
+      {current === 'home_theme' ? (
+        <HomePaletteContext.Provider value={colors}>
+          <View style={{ padding: 12, borderRadius: 16, backgroundColor: colors?.floor ?? palette.floor }}>
+            <Hero
+              night={selection ? selection.manifest.fallback_theme_id === 'minimal-dark' : scheme === 'dark'}
+              preview
             />
-          }
-        />
-        <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
-          <CosmeticNameplate
-            art={art.nameplate?.art}
-            cdn={art.cdn}
-            name={me?.nickname ?? '玩家'}
-            title={titleName}
-            titleIcon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} size={12} />}
+          </View>
+        </HomePaletteContext.Provider>
+      ) : (
+        <Card style={styles.stage}>
+          <CosmeticAvatar
+            size={120}
+            outfit={art}
+            fallback={
+              <Image
+                source={AVATAR_DEFAULT}
+                style={{ width: 120, height: 120, borderRadius: 60 }}
+                contentFit="cover"
+                accessible={false}
+              />
+            }
           />
-          {!hasNameplate(art.nameplate?.art, art.cdn) ? <Text style={styles.name}>{me?.nickname}</Text> : null}
-          {titleName ? (
-            <Tag text={titleName} tone="gold" icon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} />} />
-          ) : null}
-        </View>
-        {dirty ? (
-          <Button label="不試了，換回原本的" kind="quiet" compact onPress={() => setTrying({})} />
-        ) : (
-          <Body muted small>
-            試穿只有你看得到，按「套用」才會換上。
-          </Body>
-        )}
-      </Card>
+          <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
+            <CosmeticNameplate
+              art={art.nameplate?.art}
+              cdn={art.cdn}
+              name={me?.nickname ?? '玩家'}
+              title={titleName}
+              titleIcon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} size={12} />}
+            />
+            {!hasNameplate(art.nameplate?.art, art.cdn) ? <Text style={styles.name}>{me?.nickname}</Text> : null}
+            {titleName ? (
+              <Tag text={titleName} tone="gold" icon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} />} />
+            ) : null}
+          </View>
+          {dirty ? (
+            <Button label="不試了，換回原本的" kind="quiet" compact onPress={() => setTrying({})} />
+          ) : (
+            <Body muted small>
+              試穿只有你看得到，按「套用」才會換上。
+            </Body>
+          )}
+        </Card>
+      )}
 
       {w.collection.byType.length > 0 && (
         <View style={styles.progressRow} accessible accessibilityLabel="收藏進度">

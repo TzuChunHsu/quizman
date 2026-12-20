@@ -5,6 +5,7 @@ import { rewardUnit } from '../../src/lib/rewarded';
  * Campus presentation (§19.5): 開考 stamp, red-pen marks, report card with an objective stamp, sticker rewards and a
  * "play again" button that shows the real cost and remaining balance and charges only on that explicit tap.
  */
+import { Celebration } from '../../src/components/celebration';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -189,10 +190,13 @@ function RunScreen({ runId }: { runId: string }) {
       settlementAnnounced.current = true;
       if (settlement.personalBest) cue('personal_best');
       if (settlement.levelUp) cue('level_up');
-      if (settlement.awardsUnlocked?.length) cue('achievement');
+      if (settlement.awardsUnlocked?.length) {
+        cue('achievement');
+        void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
+      }
     }, 540);
     return () => clearTimeout(followup);
-  }, [complete, settlement]);
+  }, [complete, settlement, qc]);
 
   const harder = harderTier(run?.difficulty ?? null);
   const finishedTopic = complete && (run?.topic?.stars ?? 0) > 0 ? run?.topicId : null;
@@ -592,12 +596,8 @@ function RunScreen({ runId }: { runId: string }) {
         {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
           <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
         )}
-        {run.state === 'FINISHED' && (settlement?.awardsUnlocked?.length ?? 0) > 0 && (
-          <Banner
-            kind="success"
-            text={`${reaction('achievement', `${runId ?? ''}:awards`)}：這局解鎖 ${settlement!.awardsUnlocked!.length} 個成就`}
-            action={{ label: '去看看', onPress: () => router.push('/achievements') }}
-          />
+        {complete && settlement && (
+          <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
         )}
         {run.state === 'FINISHED' && (settlement?.missionsCompleted ?? 0) > 0 && (
           <Banner
@@ -642,7 +642,7 @@ function RunScreen({ runId }: { runId: string }) {
             }
           >
             {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
-            {settlement?.levelUp && <Banner kind="success" text={`升到等級 ${settlement.levelUp}！`} />}
+
             {challenge && harder && (
               <Button
                 label={`挑戰${DIFF_LABEL[harder]}難度`}

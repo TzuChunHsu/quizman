@@ -74,6 +74,13 @@ export function LoadingScene({
         accessible={false}
       />
       <View style={[styles.band, { paddingBottom: insets.bottom + space.lg }]}>
+        <Image
+          source={require('../../assets/p0/quizman-wordmark-mono.webp')}
+          style={{ width: 98, height: 30, alignSelf: 'center' }}
+          tintColor="#FFFFFF"
+          contentFit="contain"
+          accessible={false}
+        />
         <Text style={styles.title}>{title}</Text>
         <IndeterminateBar />
         {tip ? <Text style={styles.tip}>{pickLoadingTrivia(pick.tip)}</Text> : null}

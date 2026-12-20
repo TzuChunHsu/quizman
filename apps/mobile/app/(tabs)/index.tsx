@@ -1,16 +1,12 @@
-/**
- * 首頁 — the lobby (docs/UI_REBRAND_GUIDE.md §Lobby). Order of reading: who I am and what I have (HUD) → today's sign
- * (date and the newest notice or the hour's line) → the buzzer that starts a classic run → the three mode tiles →
- * the Bento row (今日進度, 每週補給, 俱樂部月卡) → milestone card → popular topics → news. Every number is server data.
- * Out of 靈感, the buzzer opens the 靈感不足 sheet instead of going dead.
- */
+import { Hero, ModeCard, Goal } from '../../src/components/lobby';
+import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CorgiArt, ErrorView, SectionTitle, StickerCard } from '../../src/components/campus';
+import { ErrorView, SectionTitle, StickerCard } from '../../src/components/campus';
 import { LoadingScene } from '../../src/components/loading-scene';
-import { CostLine, Dialog, DoorPlate, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { CostLine, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
@@ -29,7 +25,7 @@ import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
 import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
 import { homeThemePalette } from '../../src/lib/theme.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
-import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
 import { missionsBadge } from '../../src/lib/missions.logic';
@@ -43,7 +39,7 @@ import {
   HomePaletteContext,
   DISPLAY_FONT,
   font,
-  lines,
+  useScheme,
   usePalette,
   makeThemedStyles,
   radius,
@@ -58,9 +54,6 @@ interface Home {
   maintenance: boolean;
 }
 
-const BANDS = { topics: lines.green, room: lines.orange, ranked: lines.blue } as const;
-const ICONS = { topics: 'book', room: 'door', ranked: 'trophy' } as const;
-
 export default function HomeScreen() {
   const equipment = useCosmeticEquipment();
   const catalog = useHomeThemes();
@@ -73,17 +66,19 @@ export default function HomeScreen() {
   );
   return (
     <HomePaletteContext.Provider value={palette}>
-      <HomeContent />
+      <HomeContent night={theme ? theme.manifest.fallback_theme_id === 'minimal-dark' : undefined} />
     </HomePaletteContext.Provider>
   );
 }
 
-function HomeContent() {
+function HomeContent({ night }: { night?: boolean }) {
+  const scheme = useScheme();
   const palette = usePalette();
   const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
+  const currentUser = useSession((s) => s.me?.userId);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const queryClient = useQueryClient();
@@ -210,27 +205,32 @@ function HomeContent() {
         <View style={styles.body}>
           {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
 
-          <Pressable
-            style={styles.board}
-            accessible
-            accessibilityRole={notice ? 'button' : undefined}
-            accessibilityLabel={`${taipeiBoardDate(now)}，${notice ? noticeLabel(notice) : boardGreeting(now)}`}
-            disabled={!notice}
-            onPress={() => {
-              const to = notice?.home_banner ? noticeDestination(notice) : null;
-              if (to?.kind === 'screen') router.push(to.route as never);
-              else router.push('/announcements');
-            }}
-          >
-            <View style={styles.signLight} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
-              <Display size={font.title} color={palette.boardText} numberOfLines={2}>
-                {notice ? notice.title : boardGreeting(now)}
-              </Display>
-            </View>
-            <CorgiArt pose="peek" size={76} />
-          </Pressable>
+          <Hero
+            night={night ?? scheme === 'dark'}
+            cost={names.play_credit + ' ×' + d.entryCost.CLASSIC}
+            onStart={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
+          />
+          {notice && (
+            <Pressable
+              style={styles.board}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
+              onPress={() => {
+                const to = notice?.home_banner ? noticeDestination(notice) : null;
+                if (to?.kind === 'screen') router.push(to.route as never);
+                else router.push('/announcements');
+              }}
+            >
+              <View style={styles.signLight} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
+                <Display size={font.title} color={palette.boardText} numberOfLines={2}>
+                  {notice.title}
+                </Display>
+              </View>
+            </Pressable>
+          )}
 
           {m.isGuest && (
             <Banner
@@ -240,18 +240,6 @@ function HomeContent() {
             />
           )}
           <View style={{ gap: space.xs }}>
-            <Button
-              hero
-              icon="buzzer"
-              label="開始　經典闖關"
-              accessibilityHint={`消耗 ${d.entryCost.CLASSIC} 個${names.play_credit}，進入下一步確認`}
-              onPress={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
-              detail={
-                <View style={styles.costChip}>
-                  <Text style={styles.costChipText}>×{d.entryCost.CLASSIC}</Text>
-                </View>
-              }
-            />
             {c ? (
               noCredits ? (
                 <Text style={styles.costHint}>
@@ -275,25 +263,48 @@ function HomeContent() {
             {modeEntries(home.data?.cards)
               .filter((e) => e.key !== 'room' || d.roomsEnabled)
               .map((e) => (
-                <DoorPlate
+                <ModeCard
                   key={e.key}
+                  mode={e.key}
                   title={e.title}
-                  caption={e.caption}
-                  icon={ICONS[e.key]}
-                  band={BANDS[e.key]}
-                  badge={
-                    e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : undefined
+                  caption={
+                    e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
                   }
                   onPress={() => router.push(e.href as never)}
                 />
               ))}
           </View>
 
+          {missions.data?.enabled && (
+            <Pressable
+              onPress={() => router.push('/missions')}
+              accessibilityRole="button"
+              style={{
+                backgroundColor: palette.plaster,
+                borderRadius: 16,
+                paddingHorizontal: 16,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800' }}>每日任務　›</Text>
+              <Image
+                source={require('../../assets/p0/daily-mission-board.webp')}
+                style={{ width: 112, height: 75 }}
+                contentFit="contain"
+                accessible={false}
+              />
+            </Pressable>
+          )}
+          <Goal />
           {msg && <Banner kind={msg.kind} text={msg.text} />}
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
               <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
-              <SupplyCard liveops={liveops.data} onMessage={setMsg} />
+              {!m.isGuest && liveops.data.weeklySupply && !liveops.data.weeklySupply.claimedToday && (
+                <SupplyCard liveops={liveops.data} onMessage={setMsg} />
+              )}
               <ClubCard liveops={liveops.data} onOpenStore={() => router.push('/store')} onMessage={setMsg} />
             </View>
           ) : null}
@@ -362,10 +373,11 @@ function HomeContent() {
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
       <SupplyPopup
-        liveops={liveops.data}
+        key={m.userId}
+        liveops={currentUser === m.userId ? liveops.data : undefined}
         userId={m.userId}
         isGuest={m.isGuest}
-        announcementOpen={!!urgent || !home.data}
+        announcementOpen={!!urgent || !home.data || lowSparks || !!home.data.maintenance}
         onMessage={setMsg}
       />
       <LowSparksSheet
@@ -401,16 +413,9 @@ const useStyles = makeThemedStyles((palette) =>
     },
     signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
     boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-    costChip: {
-      backgroundColor: palette.buzzerFill,
-      borderRadius: radius.pill,
-      paddingHorizontal: space.sm,
-      paddingVertical: 2,
-    },
-    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
     costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
     link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
-    corridor: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+    corridor: { flexDirection: 'row', gap: 10 },
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     more: { color: palette.navy, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
