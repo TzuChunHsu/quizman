@@ -8,10 +8,10 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { Tag } from '../src/components/game';
-import { Banner, Button, Screen } from '../src/components/ui';
-import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
+import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../../src/components/campus';
+import { Tag } from '../../src/components/game';
+import { Banner, Button, Screen } from '../../src/components/ui';
+import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import {
   boardTitle,
   completedCount,
@@ -21,14 +21,14 @@ import {
   sortMissions,
   type BoardView,
   type MissionView,
-} from '../src/lib/missions.logic';
-import { CHEST_ART, chestState } from '../src/lib/brand-art';
-import { missionsQuery } from '../src/lib/missions-query';
-import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
-import { announceGain } from '../src/state/feedback';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+} from '../../src/lib/missions.logic';
+import { CHEST_ART, chestState } from '../../src/lib/brand-art';
+import { missionsQuery } from '../../src/lib/missions-query';
+import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../../src/lib/rewards.logic';
+import { announceGain } from '../../src/state/feedback';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 export default function MissionsScreen() {
   const styles = useStyles();

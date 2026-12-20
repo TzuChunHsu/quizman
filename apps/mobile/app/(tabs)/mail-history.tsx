@@ -4,13 +4,13 @@
  */
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { Tag } from '../src/components/game';
-import { Button, Screen } from '../src/components/ui';
-import { api, errorText, serverClock } from '../src/lib/api';
-import { historyReward, KIND_LABEL, mailHistoryPath, sentText, type MailHistoryPage } from '../src/lib/mail.logic';
-import { useDisplay } from '../src/state/display';
-import { font, makeThemedStyles, radius, space } from '../src/theme';
+import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
+import { Tag } from '../../src/components/game';
+import { Button, Screen } from '../../src/components/ui';
+import { api, errorText, serverClock } from '../../src/lib/api';
+import { historyReward, KIND_LABEL, mailHistoryPath, sentText, type MailHistoryPage } from '../../src/lib/mail.logic';
+import { useDisplay } from '../../src/state/display';
+import { font, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function MailHistory() {
   const styles = useStyles();

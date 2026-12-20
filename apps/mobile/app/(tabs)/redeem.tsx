@@ -7,10 +7,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Dialog } from '../src/components/game';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../src/lib/api';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Dialog } from '../../src/components/game';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import {
   groupedCode,
   isRedeemCodeShaped,
@@ -20,11 +20,11 @@ import {
   RedeemKeys,
   redeemSuccessText,
   type RedeemResult,
-} from '../src/lib/redeem.logic';
-import { useDisplay } from '../src/state/display';
-import { announceGain } from '../src/state/feedback';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+} from '../../src/lib/redeem.logic';
+import { useDisplay } from '../../src/state/display';
+import { announceGain } from '../../src/state/feedback';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 interface HistoryItem {
   redemptionId: string;

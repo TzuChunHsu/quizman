@@ -6,11 +6,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
 import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Chip, SectionTitle } from '../src/components/campus';
-import { Segmented } from '../src/components/game';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
+import { Chip, SectionTitle } from '../../src/components/campus';
+import { Segmented } from '../../src/components/game';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../../src/lib/room.logic';
 import {
   outcomeHint,
   outcomeLabel,
@@ -22,12 +22,12 @@ import {
   availableModes,
   validationModeHint,
   validationModeLabel,
-} from '../src/lib/survival.logic';
-import type { AnswerMode } from '../src/lib/types';
-import { quizDuelRuleLines } from '../src/lib/remote-config.logic';
-import { useDisplay } from '../src/state/display';
-import { useMatchTicket } from '../src/state/match';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/survival.logic';
+import type { AnswerMode } from '../../src/lib/types';
+import { quizDuelRuleLines } from '../../src/lib/remote-config.logic';
+import { useDisplay } from '../../src/state/display';
+import { useMatchTicket } from '../../src/state/match';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 const MAX_TOPICS = 10;
 

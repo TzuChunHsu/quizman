@@ -7,12 +7,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { Tag } from '../src/components/game';
-import { Icon, ResourceIcon } from '../src/components/icons';
-import { Banner, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
-import { profileQueryOptions } from '../src/lib/profile-query';
+import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
+import { Tag } from '../../src/components/game';
+import { Icon, ResourceIcon } from '../../src/components/icons';
+import { Banner, Button, Screen } from '../../src/components/ui';
+import { api, ApiError, errorText, newKey, serverClock } from '../../src/lib/api';
+import { profileQueryOptions } from '../../src/lib/profile-query';
 import {
   attachmentParts,
   claimAllText,
@@ -25,12 +25,12 @@ import {
   type MailItem,
   type MailKind,
   type MailList,
-} from '../src/lib/mail.logic';
-import type { Me } from '../src/lib/types';
-import { useDisplay } from '../src/state/display';
-import { announceGain } from '../src/state/feedback';
-import { useSession } from '../src/state/session';
-import { font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/mail.logic';
+import type { Me } from '../../src/lib/types';
+import { useDisplay } from '../../src/state/display';
+import { announceGain } from '../../src/state/feedback';
+import { useSession } from '../../src/state/session';
+import { font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 const KIND_TONE: Record<MailKind, 'navy' | 'corgi' | 'green'> = {
   NOTICE: 'navy',

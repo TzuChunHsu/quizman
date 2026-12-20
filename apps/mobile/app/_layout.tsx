@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { TrialEntry } from '../src/components/TrialEntry';
 import { CorgiArt } from '../src/components/campus';
+import { BackButton } from '../src/components/nav';
 import { Body, Button, Floor, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
 import { computeBackoffMs } from '../src/lib/request-optimizer';
@@ -373,7 +374,6 @@ export default function RootLayout() {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
   const palette = usePalette();
-  const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => undefined);
@@ -396,34 +396,16 @@ export default function RootLayout() {
               headerShadowVisible: false,
               headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
               headerBackTitle: '返回',
+              headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : undefined),
               contentStyle: { backgroundColor: palette.floor },
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="welcome" options={{ headerShown: false }} />
-            <Stack.Screen name="classic" options={{ title: '經典闖關' }} />
             <Stack.Screen name="run/[runId]" options={{ title: '作答中', gestureEnabled: false }} />
-            <Stack.Screen name="ranked" options={{ title: '排位對戰' }} />
-            <Stack.Screen name="room" options={{ title: '好友房' }} />
             <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
-            <Stack.Screen name="credits" options={{ title: playCreditName }} />
-            <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
-            <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
             <Stack.Screen name="r/[code]" options={{ title: '加入房間' }} />
             <Stack.Screen name="f/[code]" options={{ title: '好友碼' }} />
-            <Stack.Screen name="friends" options={{ title: '好友' }} />
-            <Stack.Screen name="referral" options={{ title: '好友集結大作戰' }} />
-            <Stack.Screen name="settings" options={{ title: '設定' }} />
-            <Stack.Screen name="profile-edit" options={{ title: '編輯個人資料' }} />
-            <Stack.Screen name="wardrobe" options={{ title: '衣櫃' }} />
-            <Stack.Screen name="achievements" options={{ title: '成就' }} />
-            <Stack.Screen name="missions" options={{ title: '任務' }} />
-            <Stack.Screen name="announcements" options={{ title: '公告中心' }} />
-            <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
-            <Stack.Screen name="mail-history" options={{ title: '領取紀錄' }} />
-            <Stack.Screen name="redeem" options={{ title: '兌換碼' }} />
-            <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
-            <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />
             <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
           </Stack>
           <LinkReminder />

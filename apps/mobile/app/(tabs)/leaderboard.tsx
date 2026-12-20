@@ -7,12 +7,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { Segmented } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { RankBadge } from '../src/components/rank-badge';
+import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
+import { Segmented } from '../../src/components/game';
+import { Icon } from '../../src/components/icons';
+import { Screen } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { RankBadge } from '../../src/components/rank-badge';
 import {
   myRankPath,
   myRankText,
@@ -21,11 +21,11 @@ import {
   PURE_NOTE,
   type BoardKind,
   type MyRankEntry,
-} from '../src/lib/leaderboard.logic';
-import type { AnswerMode } from '../src/lib/types';
-import { rankedModeLabels } from '../src/lib/remote-config.logic';
-import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/leaderboard.logic';
+import type { AnswerMode } from '../../src/lib/types';
+import { rankedModeLabels } from '../../src/lib/remote-config.logic';
+import { useDisplay } from '../../src/state/display';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Entry {
   rank: number;

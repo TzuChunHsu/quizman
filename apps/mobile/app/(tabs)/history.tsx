@@ -5,11 +5,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Segmented, Tag } from '../src/components/game';
-import { Button, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { historyPageOptions, type HistoryTab } from '../src/lib/history-queries';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Segmented, Tag } from '../../src/components/game';
+import { Button, Screen } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { historyPageOptions, type HistoryTab } from '../../src/lib/history-queries';
 import {
   matchResult,
   matchTitle,
@@ -20,10 +20,10 @@ import {
   whenText,
   type HistoryPage,
   type RankedSeasonView,
-} from '../src/lib/history.logic';
-import { rankProgressText } from '../src/lib/experience';
-import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/history.logic';
+import { rankProgressText } from '../../src/lib/experience';
+import { useDisplay } from '../../src/state/display';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function History() {
   const styles = useStyles();

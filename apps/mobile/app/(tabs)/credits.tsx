@@ -6,18 +6,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { CostLine, Sheet } from '../src/components/game';
-import { Icon, ResourceIcon } from '../src/components/icons';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
-import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../src/lib/errors.logic';
-import { formatDuration } from '../src/lib/clock.logic';
-import type { Credits } from '../src/lib/types';
-import { pollInterval } from '../src/lib/settings.logic';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { CostLine, Sheet } from '../../src/components/game';
+import { Icon, ResourceIcon } from '../../src/components/icons';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { api, ApiError, errorText, newKey, serverClock } from '../../src/lib/api';
+import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
+import { formatDuration } from '../../src/lib/clock.logic';
+import type { Credits } from '../../src/lib/types';
+import { pollInterval } from '../../src/lib/settings.logic';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 /** a 1 s clock for the countdown; the numbers themselves still come from the server */
 function useTick(active: boolean) {

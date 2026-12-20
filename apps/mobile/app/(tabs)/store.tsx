@@ -12,29 +12,29 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { Sheet, Tag } from '../src/components/game';
-import { ResourceIcon } from '../src/components/icons';
-import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
-import { TransactionRecoveryBanner } from '../src/components/loading';
-import { Banner, Body, Button, Card, Floor } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
-import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
-import { nativeApi, nativeIapLinked, nativeStore } from '../src/lib/native-iap';
-import { buyNativeProduct, nativeResultText, recoverNativePurchases } from '../src/lib/native-iap.logic';
-import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../src/lib/purchases';
+import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
+import { Sheet, Tag } from '../../src/components/game';
+import { ResourceIcon } from '../../src/components/icons';
+import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
+import { TransactionRecoveryBanner } from '../../src/components/loading';
+import { Banner, Body, Button, Card, Floor } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
+import { transitionTransactionOnTimeout } from '../../src/lib/loading.logic';
+import { nativeApi, nativeIapLinked, nativeStore } from '../../src/lib/native-iap';
+import { buyNativeProduct, nativeResultText, recoverNativePurchases } from '../../src/lib/native-iap.logic';
+import { buyProduct, purchasesConfigured, storePlatform, storePrices } from '../../src/lib/purchases';
 import {
   checkPendingReceipt,
   clearPendingReceipt,
   restorePendingReceipts,
   savePendingReceipt,
   type PendingReceipt,
-} from '../src/lib/receipt-recovery';
-import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { contentColumn, font, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/receipt-recovery';
+import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../../src/lib/store.logic';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { contentColumn, font, makeThemedStyles, radius, space } from '../../src/theme';
 
 const receiptStorage = {
   getItem: SecureStore.getItemAsync,

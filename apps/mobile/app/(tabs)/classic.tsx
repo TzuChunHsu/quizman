@@ -6,19 +6,19 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LivesBar } from '../src/components/campus';
-import { CostLine, Sheet } from '../src/components/game';
-import { Icon, type IconName } from '../src/components/icons';
-import { LowSparksSheet } from '../src/components/liveops';
-import { Banner, Body, Button, Display, Screen } from '../src/components/ui';
-import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
-import { profileQueryOptions } from '../src/lib/profile-query';
-import { useLiveOps } from '../src/lib/liveops';
-import type { StatsView } from '../src/lib/record.logic';
-import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
-import type { AnswerMode, Me } from '../src/lib/types';
-import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { LivesBar } from '../../src/components/campus';
+import { CostLine, Sheet } from '../../src/components/game';
+import { Icon, type IconName } from '../../src/components/icons';
+import { LowSparksSheet } from '../../src/components/liveops';
+import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
+import { activeRunOf, api, errorText, newKey } from '../../src/lib/api';
+import { profileQueryOptions } from '../../src/lib/profile-query';
+import { useLiveOps } from '../../src/lib/liveops';
+import type { StatsView } from '../../src/lib/record.logic';
+import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
+import type { AnswerMode, Me } from '../../src/lib/types';
+import { useDisplay } from '../../src/state/display';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
   { mode: 'MULTIPLE_CHOICE', icon: 'grid', blurb: '四個選項選一個，拚速度和連對' },

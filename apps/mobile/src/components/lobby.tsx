@@ -9,6 +9,7 @@ import { nearCompletion } from '../lib/experience';
 import { useExperience } from '../lib/experience-query';
 import { usePalette, DISPLAY_FONT } from '../theme';
 import { ProgressBar } from './campus';
+import { raisedPanel } from './ui';
 
 const modes = {
   board: require('../../assets/stage/tile-leaderboard.webp'),
@@ -142,7 +143,7 @@ export function Goal() {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/achievements')}
-      style={{ gap: 8, borderRadius: 16, backgroundColor: p.plaster, padding: 14 }}
+      style={{ ...raisedPanel(p), gap: 8, padding: 14 }}
     >
       <Text style={{ color: p.inkSoft, fontSize: 13 }}>
         成就進度　{data.unlockedCount} / {data.total}

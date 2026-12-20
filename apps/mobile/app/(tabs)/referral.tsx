@@ -11,11 +11,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Dialog, Tag } from '../src/components/game';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../src/lib/api';
-import { shareFriendCode } from '../src/lib/social';
+import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Dialog, Tag } from '../../src/components/game';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { api, ApiError, errorText, newKey } from '../../src/lib/api';
+import { shareFriendCode } from '../../src/lib/social';
 import {
   bindingStatusText,
   friendCodeInput,
@@ -24,10 +24,10 @@ import {
   progressText,
   socialErrorText,
   taipeiDate,
-} from '../src/lib/social.logic';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+} from '../../src/lib/social.logic';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 interface ReferralStatus {
   code: string;

@@ -300,6 +300,25 @@ export function Button({
   );
 }
 
+/** The raised stage panel as a plain style, for one-off containers that are not a Card. */
+export function raisedPanel(palette: { plaster: string; line: string }): ViewStyle {
+  return {
+    backgroundColor: palette.plaster,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderTopWidth: 2,
+    borderTopColor: 'rgba(245,196,81,0.55)',
+    borderBottomWidth: 4,
+    borderBottomColor: '#050B1C',
+    shadowColor: '#020814',
+    shadowOpacity: 0.38,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  };
+}
+
 export type CardTone = 'plaster' | 'wainscot' | 'navy' | 'board';
 
 /**

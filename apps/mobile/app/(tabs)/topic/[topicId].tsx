@@ -8,14 +8,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, SkeletonRows, Stars } from '../../src/components/campus';
-import { CostLine, Sheet, Tag } from '../../src/components/game';
-import { Icon, ResourceIcon } from '../../src/components/icons';
-import { CoverArt } from '../../src/components/topic';
-import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
-import { activeRunOf, api, errorText, newKey } from '../../src/lib/api';
-import { CATEGORY_LABELS } from '../../src/lib/campus.logic';
-import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
+import { EmptyView, ErrorView, SkeletonRows, Stars } from '../../../src/components/campus';
+import { CostLine, Sheet, Tag } from '../../../src/components/game';
+import { Icon, ResourceIcon } from '../../../src/components/icons';
+import { CoverArt } from '../../../src/components/topic';
+import { Banner, Body, Button, Display, Screen } from '../../../src/components/ui';
+import { activeRunOf, api, errorText, newKey } from '../../../src/lib/api';
+import { CATEGORY_LABELS } from '../../../src/lib/campus.logic';
+import { createRun, entryQuote, type EntryQuote } from '../../../src/lib/solo';
 import {
   DIFF_LABEL,
   isAvailable,
@@ -25,11 +25,11 @@ import {
   playersText,
   starsOf,
   type TopicCatalog,
-} from '../../src/lib/topics.logic';
-import type { AnswerMode, Difficulty } from '../../src/lib/types';
-import { useDisplay } from '../../src/state/display';
-import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+} from '../../../src/lib/topics.logic';
+import type { AnswerMode, Difficulty } from '../../../src/lib/types';
+import { useDisplay } from '../../../src/state/display';
+import { useSession } from '../../../src/state/session';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../../src/theme';
 
 export default function TopicScreen() {
   const palette = usePalette();

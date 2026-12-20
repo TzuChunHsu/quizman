@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, SectionTitle, ProgressBar } from '../../src/components/campus';
+import { CorgiArt, ErrorView, SectionTitle, ProgressBar } from '../../src/components/campus';
+import { Icon } from '../../src/components/icons';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
-import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
+import { Banner, Body, Button, Display, Floor, raisedPanel } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
 import {
   categoryLabel,
@@ -45,6 +46,8 @@ import {
   radius,
   space,
 } from '../../src/theme';
+
+const NOTICE_STAGE = require('../../assets/p0/ranked-season-arena.webp') as number;
 
 interface Home {
   cards: string[];
@@ -241,13 +244,22 @@ function HomeContent({ night }: { night?: boolean }) {
                 else router.push('/announcements');
               }}
             >
-              <View style={styles.signLight} />
+              <Image source={NOTICE_STAGE} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+              <View style={styles.boardShade} pointerEvents="none" />
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
-                <Display size={font.title} color={palette.boardText} numberOfLines={2}>
+                <View style={styles.boardTagRow}>
+                  <View style={styles.boardTag}>
+                    <Icon name="bell" size={14} color="#271D0A" />
+                    <Text style={styles.boardTagText}>{categoryLabel(notice.category)}</Text>
+                  </View>
+                  <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
+                </View>
+                <Display size={font.lead} color={palette.boardText} numberOfLines={2}>
                   {notice.title}
                 </Display>
+                <Text style={styles.boardMore}>看詳情 ›</Text>
               </View>
+              <CorgiArt pose="peek" size={84} style={styles.boardCorgi} />
             </Pressable>
           )}
 
@@ -299,8 +311,7 @@ function HomeContent({ night }: { night?: boolean }) {
               onPress={() => router.push('/missions')}
               accessibilityRole="button"
               style={{
-                backgroundColor: palette.plaster,
-                borderRadius: 16,
+                ...raisedPanel(palette),
                 paddingHorizontal: 16,
                 flexDirection: 'row',
                 justifyContent: 'space-between',
@@ -434,18 +445,38 @@ const useStyles = makeThemedStyles((palette) =>
     hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
     hudButtons: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
+    // a lit marquee on the stage, not a school notice: banner art, a gold category tag and the host corgi
     board: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.md,
+      gap: space.sm,
+      minHeight: 112,
       backgroundColor: palette.board,
-      borderRadius: radius.tile,
-      padding: space.lg,
-      paddingLeft: space.lg + 6,
+      borderRadius: radius.lg,
+      paddingVertical: space.md,
+      paddingLeft: space.lg,
+      paddingRight: space.xs,
       overflow: 'hidden',
+      borderWidth: 1.5,
+      borderColor: 'rgba(245,196,81,0.6)',
+      borderBottomWidth: 4,
+      borderBottomColor: '#050B1C',
     },
-    signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
-    boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
+    boardShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,16,38,0.55)' },
+    boardTagRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    boardTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: palette.chalk,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    boardTagText: { color: '#271D0A', fontSize: font.caption, fontWeight: '900' },
+    boardDate: { color: '#D9DEEA', fontSize: font.caption, fontWeight: '700' },
+    boardMore: { color: palette.chalk, fontSize: font.small, fontWeight: '800' },
+    boardCorgi: { alignSelf: 'flex-end', marginBottom: -space.md },
     costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
     link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
     corridor: { flexDirection: 'row', gap: 10 },

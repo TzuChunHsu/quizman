@@ -1,5 +1,5 @@
-import { useHomeThemes } from '../src/lib/cosmetics';
-import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
+import { useHomeThemes } from '../../src/lib/cosmetics';
+import { hasAdConfig, privacyOptions } from '../../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
  * shows the value the app actually uses, published defaults included. Switches for features the app does not have
@@ -11,25 +11,25 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { StageMark } from '../src/components/StageMark';
-import { SectionTitle } from '../src/components/campus';
-import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
-import { AccountCenter } from '../src/components/AccountCenter';
-import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
-import { api, errorText } from '../src/lib/api';
-import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
-import { APP_CONFIG } from '../src/lib/config';
-import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
-import { redeemEntryVisible } from '../src/lib/redeem.logic';
-import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
-import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
-import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
-import { useSettingPatch } from '../src/lib/use-settings';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { useScheme, font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { StageMark } from '../../src/components/StageMark';
+import { SectionTitle } from '../../src/components/campus';
+import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../../src/components/game';
+import { AccountCenter } from '../../src/components/AccountCenter';
+import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { EXISTING_ACCOUNT, type SavedGuest } from '../../src/lib/account-link.logic';
+import { api, errorText } from '../../src/lib/api';
+import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../../src/lib/contact.logic';
+import { APP_CONFIG } from '../../src/lib/config';
+import { LINK_REMINDER } from '../../src/lib/link-reminder.logic';
+import { redeemEntryVisible } from '../../src/lib/redeem.logic';
+import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../../src/lib/settings.logic';
+import { returnToSavedGuest, savedGuest, supabase } from '../../src/lib/supabase';
+import { TEXT_SCALE_STEPS } from '../../src/lib/text-scale.logic';
+import { useSettingPatch } from '../../src/lib/use-settings';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { useScheme, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
 
 const GROUPS = visibleSettingGroups();
 

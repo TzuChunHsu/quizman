@@ -6,12 +6,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { Tag } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { Badge } from '../src/components/PlayerRecord';
-import { Banner, Button, Screen } from '../src/components/ui';
-import { ApiError, api, errorText, newKey } from '../src/lib/api';
+import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../../src/components/campus';
+import { Tag } from '../../src/components/game';
+import { Icon } from '../../src/components/icons';
+import { Badge } from '../../src/components/PlayerRecord';
+import { Banner, Button, Screen } from '../../src/components/ui';
+import { ApiError, api, errorText, newKey } from '../../src/lib/api';
 import {
   categorySummaries,
   inCategory,
@@ -19,16 +19,16 @@ import {
   showcaseItems,
   STATE_LABEL,
   toggleShowcase,
-} from '../src/lib/achievements.logic';
-import { nearCompletion, remainingText } from '../src/lib/experience';
-import { useExperience } from '../src/lib/experience-query';
-import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
-import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
-import { announceGain } from '../src/state/feedback';
-import { ACHIEVEMENT_BADGE } from '../src/lib/brand-art';
-import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+} from '../../src/lib/achievements.logic';
+import { nearCompletion, remainingText } from '../../src/lib/experience';
+import { useExperience } from '../../src/lib/experience-query';
+import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../../src/lib/record.logic';
+import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../../src/lib/rewards.logic';
+import { announceGain } from '../../src/state/feedback';
+import { ACHIEVEMENT_BADGE } from '../../src/lib/brand-art';
+import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 export default function AchievementsScreen() {
   const palette = usePalette();

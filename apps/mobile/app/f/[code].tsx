@@ -13,7 +13,7 @@ import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { formatFriendCode, normalizeFriendCode } from '../../src/lib/social.logic';
 import { useDisplay } from '../../src/state/display';
 import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
-import { ReferralEntry, useReferralStatus } from '../referral';
+import { ReferralEntry, useReferralStatus } from '../(tabs)/referral';
 
 export default function FriendCodeLink() {
   const styles = useStyles();

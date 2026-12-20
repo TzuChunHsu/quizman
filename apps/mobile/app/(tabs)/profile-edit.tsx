@@ -2,13 +2,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SectionTitle } from '../src/components/campus';
-import { MenuGroup, MenuRow } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { RenameSheet } from '../src/components/RenameSheet';
-import { Screen } from '../src/components/ui';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+import { SectionTitle } from '../../src/components/campus';
+import { MenuGroup, MenuRow } from '../../src/components/game';
+import { Icon } from '../../src/components/icons';
+import { RenameSheet } from '../../src/components/RenameSheet';
+import { Screen } from '../../src/components/ui';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 export default function ProfileEdit() {
   const styles = useStyles();

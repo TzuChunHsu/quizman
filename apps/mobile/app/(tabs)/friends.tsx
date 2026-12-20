@@ -8,14 +8,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Badge } from '../src/components/PlayerRecord';
-import type { AchievementView } from '../src/lib/record.logic';
+import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Badge } from '../../src/components/PlayerRecord';
+import type { AchievementView } from '../../src/lib/record.logic';
 import { Image } from 'expo-image';
-import { Tag } from '../src/components/game';
-import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../src/lib/api';
-import { shareFriendCode, useSocialMe, type SocialMe } from '../src/lib/social';
+import { Tag } from '../../src/components/game';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { api, ApiError, errorText, newKey } from '../../src/lib/api';
+import { shareFriendCode, useSocialMe, type SocialMe } from '../../src/lib/social';
 import {
   friendCodeInput,
   normalizeFriendCode,
@@ -25,11 +25,11 @@ import {
   taipeiDate,
   type Presence,
   type Relation,
-} from '../src/lib/social.logic';
-import { useDisplay } from '../src/state/display';
-import { useMatchTicket } from '../src/state/match';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+} from '../../src/lib/social.logic';
+import { useDisplay } from '../../src/state/display';
+import { useMatchTicket } from '../../src/state/match';
+import { useSession } from '../../src/state/session';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 interface Friend {
   badges?: Pick<AchievementView, 'id' | 'title' | 'rarity' | 'category'>[];
@@ -214,7 +214,7 @@ function FriendsList({
             <View key={f.userId} style={[styles.item, i > 0 && styles.itemRule]}>
               <View style={{ padding: 14, borderRadius: 18, gap: 10, overflow: 'hidden', backgroundColor: '#10243D' }}>
                 <Image
-                  source={require('../assets/p0/profile-achievement-showcase.webp')}
+                  source={require('../../assets/p0/profile-achievement-showcase.webp')}
                   style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
                   accessible={false}
                 />

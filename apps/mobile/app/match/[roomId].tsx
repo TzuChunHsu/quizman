@@ -83,7 +83,7 @@ import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
-import { shareInvite } from '../room';
+import { shareInvite } from '../(tabs)/room';
 
 interface EntryQuote {
   roomId: string;

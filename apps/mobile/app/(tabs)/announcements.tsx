@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View, Text, StyleSheet } from 'react-native';
-import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Body, Button, Screen } from '../src/components/ui';
-import { categoryLabel, noticeDestination, noticeLabel, type Notice } from '../src/lib/announcements.logic';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Body, Button, Screen } from '../../src/components/ui';
+import { categoryLabel, noticeDestination, noticeLabel, type Notice } from '../../src/lib/announcements.logic';
 import {
   ApiError,
   errorText,
@@ -13,9 +13,9 @@ import {
   markAnnouncementRead,
   type AnnouncementCursor,
   type AnnouncementPage,
-} from '../src/lib/api';
-import type { ConditionalValue } from '../src/lib/request-optimizer';
-import { useSession } from '../src/state/session';
+} from '../../src/lib/api';
+import type { ConditionalValue } from '../../src/lib/request-optimizer';
+import { useSession } from '../../src/state/session';
 
 export default function Announcements() {
   const accountId = useSession((s) => s.me?.userId);
@@ -90,7 +90,7 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
         }}
       >
         <Image
-          source={require('../assets/p0/ranked-season-arena.webp')}
+          source={require('../../assets/p0/ranked-season-arena.webp')}
           accessible={false}
           style={[StyleSheet.absoluteFill, { opacity: 0.6 }]}
         />

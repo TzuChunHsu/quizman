@@ -5,29 +5,29 @@
  * server checks ownership again whenever one is applied.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BannerPreview } from '../src/components/BannerPreview';
-import { previewUri } from '../src/lib/cosmetic-scenes.logic';
+import { BannerPreview } from '../../src/components/BannerPreview';
+import { previewUri } from '../../src/lib/cosmetic-scenes.logic';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
+import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
 import {
   CosmeticAvatar,
   CosmeticImage,
   CosmeticNameplate,
   CosmeticTitleIcon,
   hasNameplate,
-} from '../src/components/cosmetics';
-import { Hero } from '../src/components/lobby';
-import { HomePaletteContext, useScheme } from '../src/theme';
-import { homeThemePalette } from '../src/lib/theme.logic';
-import { useHomeThemes, useItemArt } from '../src/lib/cosmetics';
-import { Sheet, Tag } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
+} from '../../src/components/cosmetics';
+import { Hero } from '../../src/components/lobby';
+import { HomePaletteContext, useScheme } from '../../src/theme';
+import { homeThemePalette } from '../../src/lib/theme.logic';
+import { useHomeThemes, useItemArt } from '../../src/lib/cosmetics';
+import { Sheet, Tag } from '../../src/components/game';
+import { Icon } from '../../src/components/icons';
+import { Banner, Body, Button, Card, Screen } from '../../src/components/ui';
+import { api, errorText } from '../../src/lib/api';
+import { isArtType, type EquipmentArt } from '../../src/lib/cosmetics.logic';
 import {
   collectionText,
   outfitChanges,
@@ -36,11 +36,11 @@ import {
   unownedTried,
   type Wardrobe,
   type WardrobeItem,
-} from '../src/lib/experience';
-import { AVATAR_DEFAULT } from '../src/lib/brand-art';
-import { cue } from '../src/lib/feedback';
-import { useSession } from '../src/state/session';
-import { font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+} from '../../src/lib/experience';
+import { AVATAR_DEFAULT } from '../../src/lib/brand-art';
+import { cue } from '../../src/lib/feedback';
+import { useSession } from '../../src/state/session';
+import { font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 
 const SLOT_LABEL: Record<string, string> = {
   avatar: '頭像',
