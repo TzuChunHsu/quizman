@@ -9,6 +9,7 @@ import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, SectionTitle } from '../../src/components/campus';
 import { Segmented } from '../../src/components/game';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { ModeCard } from '../../src/components/lobby';
 import { api, errorText } from '../../src/lib/api';
 import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../../src/lib/room.logic';
 import {
@@ -214,16 +215,26 @@ export default function Room() {
 
       <SectionTitle>開新房間</SectionTitle>
       {cs || quizDuel.friendRooms ? (
-        <Segmented
-          label="玩法"
-          options={[
-            { value: 'QUIZ' as const, label: '搶答比賽' },
-            ...(quizDuel.friendRooms ? [{ value: 'DUEL' as const, label: '極限攻防' }] : []),
-            ...(cs ? [{ value: 'SURVIVAL' as const, label: '逛三園' }] : []),
-          ]}
-          value={game}
-          onChange={setGame}
-        />
+        <View style={{ flexDirection: 'row', gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="玩法">
+          {[
+            { value: 'QUIZ' as const, mode: 'room' as const, title: '搶答比賽', caption: '選主題比快' },
+            ...(quizDuel.friendRooms
+              ? [{ value: 'DUEL' as const, mode: 'duel' as const, title: '極限攻防', caption: '輪流打字作答' }]
+              : []),
+            ...(cs
+              ? [{ value: 'SURVIVAL' as const, mode: 'survival' as const, title: '逛三園', caption: '輪流說出答案' }]
+              : []),
+          ].map((g) => (
+            <ModeCard
+              key={g.value}
+              mode={g.mode}
+              title={g.title}
+              caption={g.caption}
+              selected={game === g.value}
+              onPress={() => setGame(g.value)}
+            />
+          ))}
+        </View>
       ) : null}
       {survival && cs ? (
         <>

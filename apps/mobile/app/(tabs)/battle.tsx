@@ -83,7 +83,11 @@ export default function Battle() {
               {current?.seasonName ?? '本季排位'}
             </Text>
             {remaining && (
-              <Text style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit>
+              <Text
+                style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {remaining}
               </Text>
             )}

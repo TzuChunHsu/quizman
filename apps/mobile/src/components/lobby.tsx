@@ -24,25 +24,33 @@ export function ModeCard({
   title,
   caption,
   onPress,
+  selected,
 }: {
   mode: keyof typeof modes;
   title: string;
   caption: string;
   onPress: () => void;
+  /** set when the card is one of several choices: square, with a gold rim on the chosen one */
+  selected?: boolean;
 }) {
+  const choice = selected !== undefined;
   const { fontScale, width } = useWindowDimensions();
   const small = width < 375 || fontScale > 1.1;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title + '，' + caption}
+      accessibilityState={choice ? { selected } : undefined}
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
-        maxWidth: mode === 'duel' || mode === 'survival' ? '50%' : '100%',
+        maxWidth: !choice && (mode === 'duel' || mode === 'survival') ? '50%' : '100%',
         borderRadius: 16,
         overflow: 'hidden',
-        aspectRatio: 3 / 4,
+        aspectRatio: choice ? 1 : 3 / 4,
+        borderWidth: choice ? 3 : 0,
+        borderColor: selected ? '#F5C451' : 'transparent',
+        transform: [{ scale: selected ? 1 : choice ? 0.95 : 1 }],
         backgroundColor: '#182844',
         justifyContent: 'flex-end',
         opacity: pressed ? 0.8 : 1,
