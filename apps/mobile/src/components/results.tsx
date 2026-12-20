@@ -66,7 +66,7 @@ export function Certificate({
     return () => animation.stop();
   }, [opacity, reduce, scale, skipped]);
   const victory = useEquippedSprite('victory_animation');
-  const stampColor = outcome === 'lose' ? palette.inkSoft : palette.buzzer;
+  const stampColor = outcome === 'lose' ? '#FFB6A4' : palette.chalk;
   return (
     <View style={styles.outer}>
       <View style={styles.inner}>
@@ -149,9 +149,9 @@ export function Certificate({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     outer: {
-      backgroundColor: palette.goldSoft,
+      backgroundColor: palette.floor,
       borderRadius: radius.plate,
-      borderWidth: 3,
+      borderWidth: 0,
       borderColor: palette.gold,
       padding: 5,
       gap: space.md,
@@ -159,22 +159,22 @@ const useStyles = makeThemedStyles((palette) =>
     inner: {
       borderWidth: 1,
       borderColor: palette.gold,
-      borderRadius: radius.sm,
+      borderRadius: 22,
       padding: space.lg,
       gap: space.md,
       alignItems: 'center',
-      backgroundColor: palette.plaster,
+      backgroundColor: '#132844',
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch' },
-    heading: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink, letterSpacing: 4 },
-    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    heading: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: '#FFF8E9', letterSpacing: 4 },
+    scoreRow: { flexWrap: 'wrap', justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: space.lg },
     big: {
       fontFamily: DISPLAY_FONT,
       fontSize: font.mega,
-      color: palette.navy,
+      color: palette.chalk,
       fontVariant: ['tabular-nums'],
     },
-    unit: { fontSize: font.title, color: palette.inkSoft },
+    unit: { fontSize: font.title, color: '#BBD0E7' },
     stats: {
       flexDirection: 'row',
       alignSelf: 'stretch',
@@ -184,15 +184,15 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: space.sm,
     },
     stat: { flex: 1, alignItems: 'center', gap: 2 },
-    statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, fontVariant: ['tabular-nums'] },
-    statLabel: { fontSize: font.caption, color: palette.inkSoft },
+    statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: '#FFF8E9', fontVariant: ['tabular-nums'] },
+    statLabel: { fontSize: font.caption, color: '#BBD0E7' },
     rewards: { alignSelf: 'stretch', gap: space.xs },
-    rewardsTitle: { fontFamily: DISPLAY_FONT, color: palette.corgiDeep, fontSize: font.body },
+    rewardsTitle: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.body },
     reward: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.corgi, marginHorizontal: 7 },
-    rewardLabel: { flex: 1, color: palette.ink, fontSize: font.body },
-    rewardValue: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
-    empty: { color: palette.inkSoft, fontSize: font.small },
+    rewardLabel: { flex: 1, color: '#FFF8E9', fontSize: font.body },
+    rewardValue: { fontFamily: DISPLAY_FONT, color: '#FFF8E9', fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    empty: { color: '#BBD0E7', fontSize: font.small },
     actions: { gap: space.sm, padding: space.xs },
   }),
 );

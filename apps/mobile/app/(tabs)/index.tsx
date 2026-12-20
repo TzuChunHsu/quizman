@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, SectionTitle, StickerCard } from '../../src/components/campus';
 import { LoadingScene } from '../../src/components/loading-scene';
-import { CostLine, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Floor } from '../../src/components/ui';
@@ -98,10 +98,12 @@ function HomeContent({ night }: { night?: boolean }) {
   const missions = useQuery({ ...missionsQuery, enabled: !!me.data?.userId, refetchInterval: 5 * 60_000 });
   const topics = useQuery({
     queryKey: ['topics'],
-    queryFn: () => api<TopicCatalog>('/v1/topics'),
+    staleTime: 60000,
+    queryFn: ({ signal }) => api<TopicCatalog>('/v1/topics', { signal }),
     enabled: !!me.data,
   });
   const liveops = useLiveOps();
+  const [chooseRank, setChooseRank] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [lowSparks, setLowSparks] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
@@ -167,6 +169,24 @@ function HomeContent({ night }: { night?: boolean }) {
 
   return (
     <Floor>
+      <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((mode) => (
+            <ModeCard
+              key={mode}
+              mode={mode === 'TEXT_ENTRY' ? 'duel' : 'ranked'}
+              title={mode === 'TEXT_ENTRY' ? '極限攻防' : '選擇題'}
+              caption={m.isGuest ? '需綁定帳號' : mode === 'TEXT_ENTRY' && !d.quizDuel.ranked ? '尚未開放' : '排位賽'}
+              onPress={() => {
+                if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
+                setChooseRank(false);
+                if (m.isGuest) router.push('/settings');
+                else router.push({ pathname: '/ranked', params: { mode } });
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
       <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
         <PlayerHud
           nickname={m.nickname}
@@ -271,7 +291,7 @@ function HomeContent({ night }: { night?: boolean }) {
                   caption={
                     e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
                   }
-                  onPress={() => router.push(e.href as never)}
+                  onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.push(e.href as never))}
                 />
               ))}
           </View>

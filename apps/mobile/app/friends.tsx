@@ -9,6 +9,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
+import { Badge } from '../src/components/PlayerRecord';
+import type { AchievementView } from '../src/lib/record.logic';
+import { Image } from 'expo-image';
 import { Tag } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey } from '../src/lib/api';
@@ -29,6 +32,7 @@ import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
 interface Friend {
+  badges?: Pick<AchievementView, 'id' | 'title' | 'rarity' | 'category'>[];
   userId: string;
   nickname: string;
   level: number;
@@ -208,11 +212,39 @@ function FriendsList({
         <View style={styles.panel}>
           {list.map((f, i) => (
             <View key={f.userId} style={[styles.item, i > 0 && styles.itemRule]}>
-              <View style={styles.itemHead}>
-                <Text style={styles.title}>{f.nickname}</Text>
-                <Text style={styles.meta}>
-                  Lv.{f.level}　{presenceText(f.presence)}
+              <View style={{ padding: 14, borderRadius: 18, gap: 10, overflow: 'hidden', backgroundColor: '#10243D' }}>
+                <Image
+                  source={require('../assets/p0/profile-achievement-showcase.webp')}
+                  style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
+                  accessible={false}
+                />
+                <Text style={{ color: '#FFF4D8', fontWeight: '900', fontSize: 19 }}>{f.nickname}</Text>
+                <Text style={{ color: '#EDF4FA' }}>
+                  Lv.{f.level} · {presenceText(f.presence)} · {taipeiDate(f.since)} 成為好友
                 </Text>
+                {!!f.badges?.length && (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {f.badges.map((b) => (
+                      <View key={b.id} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                        <Badge
+                          a={{
+                            ...b,
+                            hidden: false,
+                            state: 'UNLOCKED',
+                            description: '',
+                            progress: null,
+                            unlockedAt: null,
+                          }}
+                          size={52}
+                          bare
+                        />
+                        <Text numberOfLines={2} style={{ fontWeight: '700', color: '#FFDEA0' }}>
+                          {b.title}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
               <View style={styles.actions}>
                 {ticket?.code && f.acceptsInvites ? (

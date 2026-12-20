@@ -144,7 +144,7 @@ export function TimerBar({
             );
           })}
         </View>
-        <Text style={[styles.timerNum, urgent && { color: '#FFAA92' }]}>{sec}</Text>
+        <Text style={[styles.timerNum, urgent && { color: '#FFAA92' }]}>{sec} 秒</Text>
       </View>
     </View>
   );
@@ -246,8 +246,15 @@ export function QuestionView({
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   return (
-    <View testID="quiz-stage" style={{ gap: 6 }}>
-      <View style={[styles.board, layout.tight && styles.tightBoard, fever && { borderColor: GOLD }]}>
+    <View testID="quiz-stage" style={{ gap: 8, flexGrow: 1 }}>
+      <View
+        style={[
+          styles.board,
+          { minHeight: Math.min(stageHeight, 166), justifyContent: 'center' },
+          layout.tight && styles.tightBoard,
+          fever && { borderColor: GOLD },
+        ]}
+      >
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
           <Svg width="100%" height="100%">
             <Defs>
@@ -431,10 +438,10 @@ export function QuestionView({
 
       {reveal && !!(reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
         <View style={styles.reveal}>
-          <Text style={styles.revealTitle}>解析</Text>
+          <Text style={styles.revealTitle}>解題關鍵</Text>
           {reveal.officialAnswer ? (
             <Text style={[styles.official, fOption]}>
-              正解 <Text style={{ fontFamily: DISPLAY_FONT, color: palette.buzzer }}>{reveal.officialAnswer}</Text>
+              正解 <Text style={{ fontFamily: DISPLAY_FONT, color: '#82E7C4' }}>{reveal.officialAnswer}</Text>
             </Text>
           ) : null}
           {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
@@ -512,7 +519,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     timerFill: { height: 6, borderRadius: 4, alignItems: 'flex-end', overflow: 'hidden' },
     timerNum: {
-      minWidth: 22,
+      minWidth: 46,
       textAlign: 'right',
       color: palette.boardText,
       fontFamily: DISPLAY_FONT,
@@ -520,7 +527,7 @@ const useStyles = makeThemedStyles((palette) =>
       lineHeight: 19,
       fontVariant: ['tabular-nums'],
     },
-    sheet: { gap: 4 },
+    sheet: { gap: 8, flexGrow: 1 },
     sheetColumns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
     optionColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
     columnOption: { flex: 1, paddingHorizontal: 5, gap: 4 },
@@ -535,9 +542,10 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: radius.tile,
       paddingVertical: 6,
       paddingHorizontal: 10,
-      minHeight: 50,
+      minHeight: 52,
+      flexGrow: 1,
     },
-    tightOption: { minHeight: 48, paddingVertical: 4 },
+    tightOption: { flexGrow: 1, minHeight: 52, paddingVertical: 4 },
     optPressed: { backgroundColor: palette.navySoft },
     optMine: { borderColor: palette.navy, backgroundColor: palette.navySoft },
     optCorrect: { borderColor: palette.correct, backgroundColor: palette.correctSoft },
@@ -579,19 +587,19 @@ const useStyles = makeThemedStyles((palette) =>
     },
     answerActions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     reveal: {
-      backgroundColor: palette.plaster,
+      backgroundColor: '#162D47',
       borderRadius: radius.tile,
       padding: space.md,
       paddingLeft: space.lg,
       gap: space.xs,
-      borderLeftWidth: 5,
-      borderLeftColor: palette.buzzer,
+      borderTopWidth: 3,
+      borderTopColor: palette.chalk,
       borderWidth: 1,
       borderColor: palette.line,
     },
-    revealTitle: { color: palette.buzzer, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    official: { color: palette.ink, fontWeight: '700' },
-    body: { color: palette.ink },
-    source: { fontSize: font.small, color: palette.inkSoft },
+    revealTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    official: { color: '#F6FAFF', fontWeight: '700' },
+    body: { lineHeight: 25, color: '#F6FAFF' },
+    source: { fontSize: font.small, color: '#BCD0E0' },
   }),
 );

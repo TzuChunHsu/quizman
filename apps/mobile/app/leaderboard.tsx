@@ -44,14 +44,16 @@ export default function Leaderboard() {
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const [kind, setKind] = useState<BoardKind>('ranked');
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
-  const path = `/v1/leaderboards/${kind}?answerMode=${mode}`;
+  const path = `/v1/leaderboards/${kind}?answerMode=${mode}${kind === 'ranked' ? '&top=100' : ''}`;
   const q = useQuery({
     queryKey: ['board', path],
+    staleTime: 30000,
     queryFn: () => api<{ entries: Entry[] }>(path, { auth: false }),
   });
   const minePath = myRankPath(kind, mode);
   const mine = useQuery({
     queryKey: ['board-mine', minePath],
+    staleTime: 30000,
     queryFn: () => api<{ entry: MyRankEntry | null }>(minePath),
   });
   const value = (e: Entry) => (kind === 'ranked' ? `${e.rating ?? '—'}` : `${e.score ?? 0}`);
@@ -94,7 +96,10 @@ export default function Leaderboard() {
         >
           <Icon name="idcard" size={20} color={palette.chalk} />
           <View style={styles.mineBody}>
-            <Text style={styles.mineText}>{myRankText(kind, mine.data.entry)}</Text>
+            <Text style={styles.mineText}>
+              {myRankText(kind, mine.data.entry)}
+              {mine.data.entry?.topPct ? ` · 約前 ${mine.data.entry.topPct}%` : ''}
+            </Text>
             {myRankUpdatedText(mine.data.entry) && (
               <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
             )}

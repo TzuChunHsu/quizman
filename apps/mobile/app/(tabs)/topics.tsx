@@ -11,7 +11,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { Chip, EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
 import { Icon } from '../../src/components/icons';
 import { TopicCard } from '../../src/components/topic';
-import { Screen } from '../../src/components/ui';
+import { Sheet } from '../../src/components/game';
+import { Button, Screen } from '../../src/components/ui';
 import { api, errorText } from '../../src/lib/api';
 import { CATEGORY_LABELS } from '../../src/lib/campus.logic';
 import {
@@ -32,8 +33,14 @@ export default function Topics() {
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const q = useQuery({ queryKey: ['topics'], queryFn: () => api<TopicCatalog>('/v1/topics') });
+  const q = useQuery({
+    queryKey: ['topics'],
+    staleTime: 60000,
+    queryFn: ({ signal }) => api<TopicCatalog>('/v1/topics', { signal }),
+  });
   const [query, setQuery] = useState('');
+  const [choosing, choose] = useState(false);
+  const [search, searchFor] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('recommended');
   const [filters, setFilters] = useState<FilterKey[]>([]);
@@ -45,7 +52,12 @@ export default function Topics() {
 
   const all = useMemo(() => q.data?.topics ?? [], [q.data]);
   const categories = useMemo(() => [...new Set(all.map((t) => t.category))], [all]);
-  const shown = sortTopics(applyFilters(all, query, category, filters), sort);
+  const shown = useMemo(
+    () => sortTopics(applyFilters(all, query, category, filters), sort),
+    [all, query, category, filters, sort],
+  );
+  const [limit, show] = useState(24);
+  useEffect(() => show(24), [query, category, filters, sort]);
   const toggle = (f: FilterKey) => setFilters((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]));
   const narrowed = query.trim() !== '' || category !== null || filters.length > 0;
 
@@ -89,17 +101,41 @@ export default function Topics() {
         })}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label="全部分類" selected={category === null} onPress={() => setCategory(null)} />
-        {categories.map((c) => (
-          <Chip
-            key={c}
-            label={CATEGORY_LABELS[c] ?? c}
-            selected={category === c}
-            onPress={() => setCategory(category === c ? null : c)}
+      <Text style={{ color: palette.inkSoft }}>
+        {sort === 'popular' ? '依參與人數排序' : sort === 'newest' ? '依首次上架時間排序' : '依編輯推薦順位排列'} ·
+        可挑戰的主題優先
+      </Text>
+      <Button
+        kind="secondary"
+        label={category ? (CATEGORY_LABELS[category] ?? category) : '全部分類'}
+        onPress={() => {
+          searchFor('');
+          choose(true);
+        }}
+      />
+      <Sheet visible={choosing} onClose={() => choose(false)} title="選擇分類">
+        <TextInput
+          style={[styles.searchInput, { minHeight: 48, flex: 0 }]}
+          placeholder="搜尋分類"
+          placeholderTextColor={palette.inkSoft}
+          value={search}
+          onChangeText={searchFor}
+        />
+        {[
+          null,
+          ...categories.filter((c) => (CATEGORY_LABELS[c] ?? c).toLowerCase().includes(search.trim().toLowerCase())),
+        ].map((c) => (
+          <Button
+            key={c ?? '*'}
+            kind={c === category ? 'primary' : 'quiet'}
+            label={c ? (CATEGORY_LABELS[c] ?? c) : '全部分類'}
+            onPress={() => {
+              setCategory(c);
+              choose(false);
+            }}
           />
         ))}
-      </ScrollView>
+      </Sheet>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} selected={filters.includes(f.key)} onPress={() => toggle(f.key)} />
@@ -123,7 +159,7 @@ export default function Topics() {
         </Text>
       )}
       <View style={styles.grid}>
-        {shown.map((t) => (
+        {shown.slice(0, limit).map((t) => (
           <TopicCard
             key={t.topicId}
             topic={t}
@@ -133,6 +169,7 @@ export default function Topics() {
           />
         ))}
       </View>
+      {shown.length > limit && <Button label="更多主題" kind="secondary" onPress={() => show((n) => n + 24)} />}
     </Screen>
   );
 }
