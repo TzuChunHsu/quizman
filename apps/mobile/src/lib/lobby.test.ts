@@ -17,8 +17,8 @@ describe('P0 lobby', () => {
     expect(at(86400001)).toBe('剩 2 天');
   });
   it('resolves appearance on launch, system change and manual override', () => {
-    expect(resolveScheme(undefined, null)).toBe('light');
-    expect(resolveScheme('system', 'dark')).toBe('dark');
+    expect(resolveScheme(undefined, null)).toBe('dark');
+    expect(resolveScheme('system', 'light')).toBe('dark');
     expect(resolveScheme('dark', 'light')).toBe('dark');
     expect(resolveScheme('light', 'dark')).toBe('light');
   });

@@ -20,7 +20,18 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
-import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
+import {
+  contentColumn,
+  DISPLAY_FONT,
+  font,
+  lip,
+  usePalette,
+  useScheme,
+  makeThemedStyles,
+  radius,
+  space,
+  touch,
+} from '../theme';
 import { Icon, type IconName } from './icons';
 
 /** Low-contrast set behind the shared chrome. Equipped scenes replace this layer. */
@@ -34,16 +45,23 @@ export function Floor({
   stage?: boolean;
 }) {
   const palette = usePalette();
+  const dark = useScheme() === 'dark';
   return (
     <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>
       {stage && (
-        <Image
-          source={ARENA_MAIN}
-          pointerEvents="none"
-          accessible={false}
-          contentFit="cover"
-          style={[StyleSheet.absoluteFill, { opacity: 0.13 }]}
-        />
+        <>
+          <Image
+            source={ARENA_MAIN}
+            pointerEvents="none"
+            accessible={false}
+            contentFit="cover"
+            style={[StyleSheet.absoluteFill, { opacity: dark ? 0.9 : 0.13 }]}
+          />
+          {dark ? (
+            // the arena stays visible as a lit stage; the wash keeps text on panels readable
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,14,34,0.5)' }]} />
+          ) : null}
+        </>
       )}
       {children}
     </View>
@@ -373,14 +391,17 @@ export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
   );
 }
 
-const useTones = makeThemedStyles(
-  (palette): Record<CardTone, ViewStyle> => ({
-    plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
-    wainscot: { backgroundColor: palette.wainscot, borderColor: '#B4CDB9' },
-    navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-    board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
-  }),
-);
+const useTones = makeThemedStyles((palette): Record<CardTone, ViewStyle> => {
+  const stage = palette.floor === '#0A1430';
+  // on the stage every panel gets a gold-lit top edge and a near-black lip; the day theme keeps its printed look
+  const rim = stage ? { borderTopColor: 'rgba(245,196,81,0.55)', borderBottomColor: '#050B1C' } : {};
+  return {
+    plaster: { backgroundColor: palette.plaster, borderColor: palette.line, ...rim },
+    wainscot: { backgroundColor: palette.wainscot, borderColor: stage ? palette.line : '#B4CDB9', ...rim },
+    navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep, ...rim },
+    board: { backgroundColor: palette.board, borderColor: palette.boardDeep, ...rim },
+  };
+});
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
@@ -395,10 +416,15 @@ const useStyles = makeThemedStyles((palette) =>
     },
     body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
     buzzerBase: {
-      minHeight: 58 + lip.md,
+      minHeight: 58 + 5,
       borderRadius: radius.lg,
-      backgroundColor: palette.buzzerFill,
-      paddingBottom: lip.md,
+      backgroundColor: '#7A1F0C',
+      paddingBottom: 5,
+      shadowColor: '#000',
+      shadowOpacity: 0.35,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 5,
     },
     buzzerFace: {
       minHeight: 58,
@@ -409,10 +435,19 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       gap: space.sm,
       paddingHorizontal: space.xl,
-      borderTopWidth: 2,
-      borderTopColor: '#E85A5A',
+      borderTopWidth: 3,
+      borderTopColor: '#FF8A6A',
+      borderWidth: 1,
+      borderColor: '#E0552F',
     },
-    buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    buzzerText: {
+      color: palette.white,
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.lead,
+      textShadowColor: 'rgba(80,16,4,0.6)',
+      textShadowRadius: 2,
+      textShadowOffset: { width: 0, height: 1 },
+    },
     detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
     plate: {
       minHeight: touch,
@@ -425,9 +460,9 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       gap: space.sm,
       paddingHorizontal: space.lg,
-      borderBottomWidth: 2 + lip.sm,
+      borderBottomWidth: 5,
     },
-    platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: lip.sm },
+    platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: 3 },
     plateText: { fontWeight: '700' },
     quiet: {
       minHeight: 40,
@@ -438,19 +473,21 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.xs,
       paddingHorizontal: space.md,
     },
+    // a raised panel: a lit top edge, a deep bottom lip and a real drop shadow, so it reads as an object on stage
     card: {
-      shadowColor: '#071A32',
-      shadowOpacity: 0.13,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
+      shadowColor: '#020814',
+      shadowOpacity: 0.38,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 6,
       borderRadius: radius.tile,
       padding: space.lg,
       borderWidth: 1,
-      borderBottomWidth: 1 + lip.sm,
+      borderTopWidth: 2,
+      borderBottomWidth: 4,
       gap: space.sm,
     },
-    cardPressed: { borderBottomWidth: 1, marginTop: lip.sm },
+    cardPressed: { borderBottomWidth: 2, marginTop: 2 },
     banner: {
       flexDirection: 'row',
       alignItems: 'center',

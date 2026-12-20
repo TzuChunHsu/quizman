@@ -1,5 +1,9 @@
-export function resolveScheme(preference: 'light' | 'dark' | 'system' | undefined, system: string | null | undefined) {
-  return preference === 'light' || preference === 'dark' ? preference : system === 'dark' ? 'dark' : 'light';
+/**
+ * The app's look. The stage (the dark arena palette) is the default for every screen, whatever the phone's own
+ * setting; 日間 is an explicit choice. `system` is kept as a stored value from older builds and means the stage.
+ */
+export function resolveScheme(preference: 'light' | 'dark' | 'system' | undefined, _system?: string | null) {
+  return preference === 'light' ? 'light' : 'dark';
 }
 
 // Auth changes arm one opportunity. Token refresh, navigation and midnight never arm it.

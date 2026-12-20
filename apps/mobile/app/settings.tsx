@@ -150,12 +150,11 @@ export default function SettingsScreen() {
           label="App 外觀"
           options={
             [
-              { value: 'system', label: '跟隨系統' },
+              { value: 'system', label: '舞台（預設）' },
               { value: 'light', label: '日間' },
-              { value: 'dark', label: '夜間' },
             ] as const
           }
-          value={settings.theme ?? 'system'}
+          value={settings.theme === 'light' ? 'light' : 'system'}
           disabled={saving === 'theme'}
           onChange={(v) => void patch('theme', v)}
         />

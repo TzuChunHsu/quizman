@@ -20,12 +20,11 @@ export function useLiveOps() {
 /** Refresh what a reward changes: the wallet, 靈感 and the live-ops status. */
 export function useRefreshRewards() {
   const qc = useQueryClient();
+  // only the profile itself, not every ['me', …] page; the wallet refresh does not hold the claim button
   return async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['liveops'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-    ]);
+    void qc.invalidateQueries({ queryKey: ['me'], exact: true });
+    void qc.invalidateQueries({ queryKey: ['credits'] });
+    await qc.invalidateQueries({ queryKey: ['liveops'] });
   };
 }
 

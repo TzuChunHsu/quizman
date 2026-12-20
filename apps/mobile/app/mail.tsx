@@ -50,13 +50,12 @@ export default function MailScreen() {
   // one key per claim attempt, kept across retries of the same tap so a lost response cannot pay twice
   const keys = useRef(new Map<string, string>());
 
+  // the list refetches; the wallet refreshes behind it, so a claim button never waits on every profile query
   const refresh = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['mail'] }),
-      qc.invalidateQueries({ queryKey: ['mail-count'] }),
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-    ]);
+    void qc.invalidateQueries({ queryKey: ['me'], exact: true });
+    void qc.invalidateQueries({ queryKey: ['credits'] });
+    void qc.invalidateQueries({ queryKey: ['mail-count'] });
+    await qc.invalidateQueries({ queryKey: ['mail'] });
   };
 
   const toggle = (m: MailItem) => {

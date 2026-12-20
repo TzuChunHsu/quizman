@@ -67,13 +67,12 @@ export default function MissionsScreen() {
     );
   const v = view.data;
 
-  const refresh = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['missions'] }),
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-      qc.invalidateQueries({ queryKey: ['wardrobe'] }),
-    ]);
+  // the board refetches right away; the wallet and wardrobe refresh behind it, so the button never waits on them
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['missions'] });
+    void qc.invalidateQueries({ queryKey: ['me'], exact: true });
+    void qc.invalidateQueries({ queryKey: ['credits'] });
+    void qc.invalidateQueries({ queryKey: ['wardrobe'] });
   };
 
   const run = async (slot: string, path: string, periodKey: string) => {
@@ -89,9 +88,15 @@ export default function MissionsScreen() {
         if (r.gems > 0) announceGain({ txId: `${slot}:gems`, userId, kind: 'gems', amount: r.gems });
         if (r.credits > 0) announceGain({ txId: `${slot}:credits`, userId, kind: 'credits', amount: r.credits });
       }
+      keys.current.delete(slot);
       setMsg({ kind: 'success', text: claimedText(r, names) });
-      await refresh();
+      refresh();
     } catch (e) {
+      // a server answer ends this attempt; only a lost answer keeps the key for a safe retry
+      if (e instanceof ApiError && e.code !== 'NETWORK') {
+        keys.current.delete(slot);
+        void qc.invalidateQueries({ queryKey: ['missions'] });
+      }
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
       setBusy(null);
