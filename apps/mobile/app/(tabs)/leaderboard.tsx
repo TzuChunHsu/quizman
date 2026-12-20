@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
 import { Segmented } from '../../src/components/game';
-import { Icon } from '../../src/components/icons';
 import { Screen } from '../../src/components/ui';
 import { api, errorText } from '../../src/lib/api';
 import { RankBadge } from '../../src/components/rank-badge';
@@ -25,6 +24,7 @@ import {
 import type { AnswerMode } from '../../src/lib/types';
 import { rankedModeLabels } from '../../src/lib/remote-config.logic';
 import { useDisplay } from '../../src/state/display';
+import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Entry {
@@ -56,6 +56,7 @@ export default function Leaderboard() {
     staleTime: 30000,
     queryFn: () => api<{ entry: MyRankEntry | null }>(minePath),
   });
+  const myTier = useSession((x) => x.me?.ratings.find((r) => r.answerMode === mode && r.games > 0)?.tier);
   const value = (e: Entry) => (kind === 'ranked' ? `${e.rating ?? '—'}` : `${e.score ?? 0}`);
   const sub = (e: Entry) => (kind === 'ranked' ? (rankTierLabel(e.tier) ?? '') : '分');
   const entries = q.data?.entries ?? [];
@@ -94,16 +95,30 @@ export default function Leaderboard() {
             .filter(Boolean)
             .join('，')}
         >
-          <Icon name="idcard" size={20} color={palette.chalk} />
-          <View style={styles.mineBody}>
-            <Text style={styles.mineText}>
-              {myRankText(kind, mine.data.entry)}
-              {mine.data.entry?.topPct ? ` · 約前 ${mine.data.entry.topPct}%` : ''}
+          <View style={styles.mineRank}>
+            <Text style={styles.mineLabel}>我的名次</Text>
+            <Text style={styles.mineNumber} adjustsFontSizeToFit numberOfLines={1}>
+              {mine.data.entry ? `#${mine.data.entry.rank}` : '—'}
             </Text>
+          </View>
+          <View style={styles.mineBody}>
+            <Text style={styles.mineText} numberOfLines={2}>
+              {mine.data.entry
+                ? kind === 'ranked'
+                  ? `${mine.data.entry.rating ?? '—'} 分`
+                  : `${mine.data.entry.score ?? 0} 分・${mine.data.entry.levels ?? 0} 關`
+                : myRankText(kind, mine.data.entry)}
+            </Text>
+            {mine.data.entry?.topPct ? (
+              <View style={styles.pctPill}>
+                <Text style={styles.pctText}>約前 {mine.data.entry.topPct}%</Text>
+              </View>
+            ) : null}
             {myRankUpdatedText(mine.data.entry) && (
               <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
             )}
           </View>
+          {kind === 'ranked' && myTier ? <RankBadge tier={myTier} size={64} /> : null}
         </View>
       )}
 
@@ -172,14 +187,27 @@ const useStyles = makeThemedStyles((palette) =>
     mine: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
+      gap: space.md,
       backgroundColor: palette.navyFill,
-      borderRadius: radius.md,
-      padding: space.md,
-      borderBottomWidth: lip.sm,
+      borderRadius: radius.lg,
+      paddingVertical: space.md,
+      paddingHorizontal: space.lg,
+      borderTopWidth: 2,
+      borderTopColor: 'rgba(245,196,81,0.6)',
+      borderBottomWidth: lip.md,
       borderBottomColor: palette.navyDeep,
+      shadowColor: '#000',
+      shadowOpacity: 0.35,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
     },
-    mineBody: { flex: 1, gap: 2 },
+    mineRank: { alignItems: 'center', minWidth: 72 },
+    mineLabel: { color: palette.chalk, fontSize: font.small, fontWeight: '800' },
+    mineNumber: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: 30 },
+    mineBody: { flex: 1, gap: 4, alignItems: 'flex-start' },
+    pctPill: { backgroundColor: palette.chalk, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+    pctText: { color: '#271D0A', fontSize: font.small, fontWeight: '900' },
     mineText: { color: palette.white, fontSize: font.body, fontWeight: '800' },
     mineNote: { color: palette.chalk, fontSize: font.small },
     podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },

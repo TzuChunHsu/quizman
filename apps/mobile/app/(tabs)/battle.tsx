@@ -15,11 +15,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../src/components/ui';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { RankBadge } from '../../src/components/rank-badge';
+import { RANK_TIERS } from '../../src/lib/brand-art';
 import { queueOpenNow } from '../../src/lib/remote-config.logic';
 import type { AnswerMode } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT } from '../../src/theme';
+
+const tierIndex = (t: string) => RANK_TIERS.indexOf(t as (typeof RANK_TIERS)[number]);
 
 const MODES: AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
 /** re-render once a minute so the open/closed hint follows the clock */
@@ -46,7 +49,11 @@ export default function Battle() {
     staleTime: 60000,
   });
   const current = seasons.data?.seasons.find((s) => s.current);
-  const placed = me?.ratings.some((r) => r.games > 0);
+  const placedRatings = me?.ratings.filter((r) => r.games > 0) ?? [];
+  const top = placedRatings.reduce<(typeof placedRatings)[number] | undefined>(
+    (best, r) => (!best || tierIndex(r.tier) > tierIndex(best.tier) ? r : best),
+    undefined,
+  );
   const remaining = seasonRemaining(current?.endsAt, now);
   return (
     <Screen edges={[]}>
@@ -61,48 +68,57 @@ export default function Battle() {
         }}
       >
         <Image
-          source={
-            placed
-              ? require('../../assets/p0/ranked-season-arena.webp')
-              : require('../../assets/stage/season-placement.webp')
-          }
+          source={require('../../assets/stage/season-placement.webp')}
           style={StyleSheet.absoluteFill}
           accessible={false}
         />
-        <View style={{ width: '45%', marginLeft: '5%', gap: 5 }}>
-          <Text
-            style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19 }}
-            adjustsFontSizeToFit
-            numberOfLines={2}
-          >
-            {current?.seasonName ?? '本季排位'}
-          </Text>
-          {remaining && (
-            <Text style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit>
-              {remaining}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,12,30,0.28)' }]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: '5%', gap: 10 }}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <Text
+              style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19 }}
+              adjustsFontSizeToFit
+              numberOfLines={2}
+            >
+              {current?.seasonName ?? '本季排位'}
             </Text>
-          )}
-          {!placed || !me ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {remaining && (
+              <Text style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit>
+                {remaining}
+              </Text>
+            )}
+            {placedRatings.length > 0 ? (
+              <View style={{ gap: 3 }}>
+                {placedRatings.map((r) => (
+                  <View key={r.answerMode} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <RankBadge tier={r.tier} size={22} />
+                    <Text style={{ color: '#FFE7B4', fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                      {r.answerMode === 'TEXT_ENTRY' ? '極限攻防' : '選擇題'} · {rankTierLabel(r.tier) ?? '排位'}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text adjustsFontSizeToFit numberOfLines={2} style={{ color: '#FFE7B4', fontSize: 13 }}>
+                打幾場就能定出你的段位
+              </Text>
+            )}
+          </View>
+          <View style={{ alignItems: 'center', justifyContent: 'center', width: '34%' }}>
+            {top ? (
+              <RankBadge tier={top.tier} size={92} />
+            ) : (
               <Image
                 source={require('../../assets/stage/emblem-unranked.webp')}
-                style={{ width: 32, height: 32 }}
+                style={{ width: 84, height: 84 }}
                 contentFit="contain"
-                accessible={false}
+                accessibilityLabel="尚未定級"
               />
-              <Text adjustsFontSizeToFit numberOfLines={1} style={{ flexShrink: 1, color: '#FFE7B4' }}>
-                尚未定級
-              </Text>
-            </View>
-          ) : (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {me.ratings
-                .filter((r) => r.games > 0)
-                .map((r) => (
-                  <RankBadge key={r.answerMode} tier={r.tier} size={28} />
-                ))}
-            </View>
-          )}
+            )}
+            <Text style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, marginTop: 2 }} numberOfLines={1}>
+              {top ? (rankTierLabel(top.tier) ?? '排位') : '尚未定級'}
+            </Text>
+          </View>
         </View>
       </View>
       <View style={{ gap: 12 }}>
