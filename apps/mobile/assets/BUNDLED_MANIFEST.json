@@ -9,6 +9,7 @@
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
     "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
     "round2": "Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)",
+    "round3": "Owner-provided competition motion production WebPs, Drive folders 37 and 38 (docs/ARENA_MOTION_ART_BRIEF.md)",
     "p0": "QuizMan P0 production art from Owner Drive folders 16 through 24, including locked badge derivatives",
     "ui": "QuizMan V1 brand UI art: coin, corgi poses, default avatar, rank badges, mission chests, wallet icons and achievement category badges (Owner art Drive, 2026-12-19; bundled by tools/art/ui_v1.py)",
     "fonts": "App font jf open-huninn under the SIL Open Font License (fonts/OFL-jf-openhuninn.txt, docs/ASSET_RIGHTS.md)",
@@ -1083,6 +1084,66 @@
       "sha256": "9d87065840ec4f0b1201b37e8bf7ad51112aa893f037b696932e0842225daaf5",
       "bytes": 44706,
       "origin": "round2"
+    },
+    {
+      "path": "round3/arena-coin-flip.sprite.webp",
+      "sha256": "70b01e65a2d058787f3481603fa98449572633a47a4915464482e63989ed27be",
+      "bytes": 21002,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-coin-flip.still.webp",
+      "sha256": "817babbd1e3bedb4fa3b143ffef14ed86efc0b44ccd1d73c42e033090df3686b",
+      "bytes": 3780,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-duel-handoff.sprite.webp",
+      "sha256": "313c8c8ee3896785018aa528651b52cc76e1b77d31a316977e1df3c654f3b314",
+      "bytes": 21742,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-duel-handoff.still.webp",
+      "sha256": "55bfee1d341e47702d8468936d3438cf4665f6b7818c31a5779a3f5fa2b90ddc",
+      "bytes": 3502,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-queue-alert.sprite.webp",
+      "sha256": "76b6ac58877d2e05ef4fcd8d81d195437d1a5707059cc80a352eef3428e59a6c",
+      "bytes": 41138,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-queue-alert.still.webp",
+      "sha256": "acadea52fe25cc7ac7a53a45fd844efac6e44a10a89e8d5731273f2d470ed90b",
+      "bytes": 6216,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-quick-tug.sprite.webp",
+      "sha256": "8aaf4be40321952cf047efd4d073e4e9646d69c1f5d39adf33eb46c0227a2d3d",
+      "bytes": 22498,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/arena-quick-tug.still.webp",
+      "sha256": "6527d049016612a471cf76a52094923c344f6c4d575bb5587a4d5053ec47c59e",
+      "bytes": 3408,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/topic-corgi-run.sprite.webp",
+      "sha256": "8741b5cf0a15193f72f19f0cbe7a08f7c3291eff77a13dd540460c9fe20edc57",
+      "bytes": 20462,
+      "origin": "round3"
+    },
+    {
+      "path": "round3/topic-corgi-run.still.webp",
+      "sha256": "18a1f56a558b601cf8a33bb0936e7c17f59a2d1d915a8d9c4c8972e0db921cd1",
+      "bytes": 3542,
+      "origin": "round3"
     },
     {
       "path": "stage/arena-main.webp",

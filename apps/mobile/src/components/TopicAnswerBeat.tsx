@@ -2,12 +2,16 @@ import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CORGI_PROGRESS_RUN } from '../lib/brand-art';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import type { PublicQuestion, Reveal } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
 import { Icon } from './icons';
+import { MotionSprite } from './MotionSprite';
 import { useGameplayReduceMotion } from './play-feedback';
+
+// The approved 96px runner frames share the same foot baseline.
+const RUNNER_SIZE = 24;
+const RUNNER_FOOT_OVERHANG = (RUNNER_SIZE * (96 - 82)) / 96;
 
 export const TopicProgressRunner = memo(function TopicProgressRunner({ ratio }: { ratio: number }) {
   const focused = useIsFocused();
@@ -17,7 +21,6 @@ export const TopicProgressRunner = memo(function TopicProgressRunner({ ratio }: 
   );
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
-  const phase = useRef(new Animated.Value(0)).current;
   const motion = focused && foreground && !reduced;
 
   useEffect(() => {
@@ -40,23 +43,6 @@ export const TopicProgressRunner = memo(function TopicProgressRunner({ ratio }: 
     shift.start();
     return () => shift.stop();
   }, [motion, ratio, width, x]);
-  useEffect(() => {
-    phase.setValue(0);
-    if (!motion || width === 0) return;
-    const gait = Animated.loop(
-      Animated.timing(phase, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.linear,
-        useNativeDriver: true,
-        isInteraction: false,
-      }),
-    );
-    gait.start();
-    return () => gait.stop();
-  }, [motion, phase, width]);
-  const bob = phase.interpolate({ inputRange: [0, 0.22, 0.5, 0.74, 1], outputRange: [0, -3, 0, -2, 0] });
-  const lean = phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-5deg', '5deg', '-5deg'] });
   return (
     <View
       pointerEvents="none"
@@ -65,8 +51,8 @@ export const TopicProgressRunner = memo(function TopicProgressRunner({ ratio }: 
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={styles.track}
     >
-      <Animated.View style={[styles.runner, { transform: [{ translateX: x }, { translateY: bob }, { rotate: lean }] }]}>
-        <Image source={CORGI_PROGRESS_RUN} style={styles.runnerArt} contentFit="contain" accessible={false} />
+      <Animated.View style={[styles.runner, { transform: [{ translateX: x }] }]}>
+        <MotionSprite kind="run" size={RUNNER_SIZE} play={motion && width > 0} loop />
       </Animated.View>
     </View>
   );
@@ -163,9 +149,8 @@ export function TopicAnswerBeat({
 }
 
 const styles = StyleSheet.create({
-  track: { height: 24, marginHorizontal: 12 },
-  runner: { position: 'absolute', left: -12, bottom: 0 },
-  runnerArt: { width: 24, height: 24 },
+  track: { height: RUNNER_SIZE, marginHorizontal: RUNNER_SIZE / 2 },
+  runner: { position: 'absolute', left: -RUNNER_SIZE / 2, bottom: -RUNNER_FOOT_OVERHANG },
   toast: {
     position: 'absolute',
     top: 4,

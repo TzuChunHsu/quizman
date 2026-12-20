@@ -58,11 +58,14 @@ export default function Ranked() {
     };
   }, []);
 
+  const handedRoom = useRef<string | null>(null);
   const openMatch = (roomId: string, ws: Admission['ws']) => {
+    if (handedRoom.current === roomId) return;
+    handedRoom.current = roomId;
     sock.current?.close();
     sock.current = null;
     cue('match_found');
-    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket });
+    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket, matchedAt: Date.now() });
     router.replace(`/match/${roomId}`);
   };
 

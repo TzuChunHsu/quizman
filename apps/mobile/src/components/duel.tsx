@@ -40,6 +40,7 @@ import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CORGI_COIN } from '../lib/brand-art';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
 import { Icon } from './icons';
+import { MotionSprite } from './MotionSprite';
 import { Button } from './ui';
 
 export interface DuelStageProps {
@@ -120,7 +121,6 @@ function DuelPhaseBeat({
   const flip = useRemainingBeat(flipDeadline ?? 0, flipMs, flipDeadline !== null);
   const spinning = flipDeadline !== null && !flip.expired;
   const travel = useRef(new Animated.Value(1)).current;
-  const roll = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     travel.setValue(reduce || phase === 'none' ? 1 : 0);
@@ -135,22 +135,6 @@ function DuelPhaseBeat({
     inCue.start();
     return () => inCue.stop();
   }, [phase, reduce, travel, view.active, view.leg, view.phaseEndsAt]);
-
-  useEffect(() => {
-    roll.setValue(0);
-    if (reduce || compact || !spinning) return;
-    const spin = Animated.loop(
-      Animated.timing(roll, {
-        toValue: 1,
-        duration: 440,
-        easing: Easing.linear,
-        useNativeDriver: true,
-        isInteraction: false,
-      }),
-    );
-    spin.start();
-    return () => spin.stop();
-  }, [compact, reduce, roll, spinning]);
 
   if (compact) return null;
   if (phase === 'none') {
@@ -183,18 +167,7 @@ function DuelPhaseBeat({
     >
       {toss ? (
         spinning ? (
-          <Animated.View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={[
-              styles.coinPending,
-              !reduce && {
-                transform: [{ scaleX: roll.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.2, 1] }) }],
-              },
-            ]}
-          >
-            <Text style={styles.coinQuestion}>?</Text>
-          </Animated.View>
+          <MotionSprite kind="coin" size={39} play loop event={flipDeadline ?? undefined} />
         ) : (
           <Pop event={`decider-${view.leg}`}>
             <Image
@@ -205,8 +178,16 @@ function DuelPhaseBeat({
             />
           </Pop>
         )
+      ) : phase === 'leg' ? (
+        <Icon name="flag" color={color} size={22} />
       ) : (
-        <Icon name={phase === 'leg' ? 'flag' : 'chevron'} color={color} size={22} />
+        <MotionSprite
+          kind="handoff"
+          size={38}
+          play={!countdown.expired}
+          event={view.phaseEndsAt ?? undefined}
+          mirror={phase === 'their-handoff'}
+        />
       )}
       <View style={styles.phaseCopy} accessibilityLiveRegion="polite">
         <Text style={[styles.phaseTitle, { color }]}>{heading}</Text>
@@ -475,18 +456,6 @@ const useStyles = makeThemedStyles((palette) =>
     phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
     phaseDetail: { color: '#E9EDFF', fontSize: font.small, fontWeight: '700' },
     coinFace: { width: 39, height: 39 },
-    coinPending: {
-      width: 31,
-      height: 31,
-      borderRadius: 16,
-      borderWidth: 2,
-      borderColor: '#F5C451',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#5D4017',
-    },
-    coinQuestion: { color: '#FFE6A9', fontSize: 16, fontFamily: DISPLAY_FONT },
-
     card: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

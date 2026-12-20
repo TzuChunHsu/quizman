@@ -1,4 +1,5 @@
 import { ArenaImpact, useArenaMotion } from './ArenaMotion';
+import { MotionSprite } from './MotionSprite';
 import type { ArenaBeat } from '../lib/arena-motion.logic';
 /**
  * Match kit (docs/DESIGN_SYSTEM.md §Battle): the room number printed like a classroom door plate, the seating
@@ -286,6 +287,7 @@ export function ScoreStrip({
   points,
   burst,
   impact,
+  rankedMotion = false,
   children,
   outfit,
   outfits,
@@ -298,6 +300,7 @@ export function ScoreStrip({
   points?: number;
   burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
   impact?: ArenaBeat | null;
+  rankedMotion?: boolean;
   children?: React.ReactNode;
   outfit?: EquipmentArt;
   /** other players' outfits (opponent cosmetic sync) */
@@ -376,10 +379,17 @@ export function ScoreStrip({
           <View style={styles.rope}>
             <Animated.View style={[styles.ropeMine, { width: tugWidth, transform: [{ translateX: fillX }] }]} />
           </View>
-          <Animated.View style={[styles.tugMarker, { transform: [{ translateX: markerX }] }]} pointerEvents="none">
-            <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
-              <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
-            </Pop>
+          <Animated.View
+            style={[styles.tugMarker, rankedMotion && styles.rankedTugAnchor, { transform: [{ translateX: markerX }] }]}
+            pointerEvents="none"
+          >
+            {rankedMotion ? (
+              <MotionSprite kind="tug" size={40} play={revealed && !!burst?.overtook} event={burst?.question} />
+            ) : (
+              <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
+                <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
+              </Pop>
+            )}
             {revealed && burst?.overtook ? (
               <Pop event={burst.question} style={styles.collision}>
                 <Text style={{ color: GOLD, fontSize: 16 }}>✦</Text>
@@ -641,6 +651,8 @@ const useStyles = makeThemedStyles((palette) =>
     rope: { height: 8, borderRadius: 5, backgroundColor: '#5B7FD0', overflow: 'hidden' },
     ropeMine: { height: 8, backgroundColor: '#E8564B' },
     tugMarker: { position: 'absolute', top: -6, left: -20, width: 40, height: 40 },
+    // The official pull point (64, 83) sits directly on the existing rope center.
+    rankedTugAnchor: { top: 15 - (83 * 40) / 128 },
     tugCorgiBox: { width: 40, height: 40 },
     tugCorgi: { width: 40, height: 40 },
     collision: { position: 'absolute', right: -10, top: -6 },

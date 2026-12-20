@@ -9,6 +9,8 @@ export interface MatchTicket {
   ticket: string;
   code?: string;
   inviteUrl?: string;
+  /** Presentation timestamp for a confirmed ranked assignment; not part of the wire contract. */
+  matchedAt?: number;
 }
 
 /** Ticket handed from the REST call (create/join/MATCH_FOUND) to the match screen; kept in memory only. */

@@ -11,3 +11,19 @@ Use hand-inked dark brown outlines and warm matte shading from the approved seco
 | P1 `arena-decider-coin.sprite.webp`                                     | 4×2 × 96 px cells (384×192), 8 frames, ≤38 KiB                         | Neutral edge-on coin-spin cycle with motion traces but **no heads or tails on any frame**. Use only while a deciding toss is pending. The existing face assets show the actual server outcome.                                                                                                              |
 
 Do not redraw the official season/entry illustrations, login or wardrobe art, existing VS plates, static coin faces, or victory/defeat banners for this pass. Lock lamps, validated score effects, countdown lamps, and result motion use native transforms and existing app art. New sprites are optional visual replacements for these fallbacks, not prerequisites to play. Never loop decorative sprites during active timed choices.
+
+## Approved production delivery and integration (2026-12-20)
+
+The owner delivered ten final WebPs in Drive production folders 37 and 38. Bundle the exact files from `apps/mobile/assets/round3`; do not bundle or publish the PSD/PNG masters. The delivery below supersedes the concept names and sheet shapes in the brief above.
+
+| Runtime kind  | Approved filename stem | Sprite / standalone still | Runtime trigger                                                                                                                                                          |
+| ------------- | ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tug           | `arena-quick-tug`      | 512×256 / 128×128         | Once for a live ranked lead swing; pin (64, 83) to the rope center. Resting pose otherwise.                                                                              |
+| Handoff       | `arena-duel-handoff`   | 512×256 / 128×128         | Once during a server handoff, mirrored for the rival. It never delays the turn.                                                                                          |
+| Runner        | `topic-corgi-run`      | 384×192 / 96×96           | Loop while the topic meter is visible and active; feet align to y=82 and horizontal movement follows confirmed progress.                                                 |
+| Queue alert   | `arena-queue-alert`    | 512×256 / 128×128         | Once after a confirmed ranked assignment, not during search. Carry the same animation timestamp from entry loading to the existing VS intro without delaying navigation. |
+| Deciding coin | `arena-coin-flip`      | 384×192 / 96×96           | Loop the neutral paw/star token while the deciding toss is pending. Display the previously approved actual face only at the server-derived reveal time.                  |
+
+All five approved sheets use 4×2 cells in reading order. Playback is 16 fps; the complete one-shot takes 500 ms. The shared player clips a single cached sheet and animates offsets rather than mounting individual frames. Focus, background state, reduced motion and low power govern playback; when disabled it uses the owner-supplied standalone still. No server payloads, countdowns, ranking, or new haptic timings are required.
+
+The ten files total 147,290 bytes (143.84 KiB). Original bytes, dimensions, alpha, ICC profiles, distinct frames, and transparent cell boundaries were validated; physical-device rendering is a separate check.

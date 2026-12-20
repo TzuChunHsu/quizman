@@ -89,6 +89,7 @@ import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
+import { MotionSprite } from '../../src/components/MotionSprite';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { lockBeat, revealBeat } from '../../src/lib/arena-motion.logic';
@@ -1081,6 +1082,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               revealed={!!reveal}
               points={myReveal?.points}
               burst={turn}
+              rankedMotion={ranked}
               impact={
                 ranked
                   ? reveal
@@ -1167,6 +1169,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
         {connection}
         <MatchIntro
+          arrivalAt={ranked ? ticket.matchedAt : undefined}
           me={{ nickname: mine.nickname, outfit: outfit.data }}
           rival={{ nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
           caption={
@@ -1184,7 +1187,16 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
-        <LoadingScene title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'} onCancel={leave} cancelLabel="離開" />
+        <LoadingScene
+          title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'}
+          onCancel={leave}
+          cancelLabel="離開"
+          art={
+            ranked && ticket.matchedAt !== undefined ? (
+              <MotionSprite kind="queue" size={88} play startAt={ticket.matchedAt} />
+            ) : undefined
+          }
+        />
       </View>
     );
 

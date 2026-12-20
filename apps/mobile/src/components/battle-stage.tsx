@@ -11,6 +11,7 @@ import { countdownLeft, RESULT_VERDICT, type ResultOutcome } from '../lib/battle
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { multiplierLabel } from '../lib/campus.logic';
 import { DISPLAY_FONT, font, space } from '../theme';
+import { MotionSprite } from './MotionSprite';
 import { useArenaMotion } from './ArenaMotion';
 import { CosmeticAvatar } from './cosmetics';
 import { GOLD, Pop } from './play-feedback';
@@ -29,11 +30,13 @@ export function MatchIntro({
   rival,
   caption,
   countdownMs = 3000,
+  arrivalAt,
 }: {
   me: IntroPlayer;
   rival: IntroPlayer;
   caption: string;
   countdownMs?: number;
+  arrivalAt?: number;
 }) {
   const motion = useArenaMotion();
   const [width, setWidth] = useState(0);
@@ -92,7 +95,14 @@ export function MatchIntro({
   );
   return (
     <View style={styles.intro} accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}>
-      <Text style={styles.caption}>{caption}</Text>
+      {arrivalAt === undefined ? (
+        <Text style={styles.caption}>{caption}</Text>
+      ) : (
+        <View style={styles.arrival}>
+          <MotionSprite kind="queue" size={54} play startAt={arrivalAt} />
+          <Text style={styles.caption}>{caption}</Text>
+        </View>
+      )}
       <View style={styles.banner} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
         <Image source={VS_STAGE} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
         {width > 0 ? (
@@ -178,6 +188,7 @@ export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
 
 const styles = StyleSheet.create({
   intro: { flex: 1, justifyContent: 'center', gap: space.md, paddingVertical: space.xl },
+  arrival: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   caption: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center', letterSpacing: 2 },
   banner: {
     width: '100%',
