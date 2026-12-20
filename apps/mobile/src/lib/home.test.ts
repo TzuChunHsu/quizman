@@ -20,7 +20,8 @@ describe('home presentation', () => {
   });
   it('keeps the published order and always shows the three modes once', () => {
     expect(modeEntries(['ranked', 'classic', 'shop', 'room']).map((m) => m.key)).toEqual(['ranked', 'room', 'topics']);
-    expect(modeEntries(undefined).map((m) => m.key)).toEqual(['topics', 'room', 'ranked']);
+    expect(modeEntries(['topics', 'topics', 'constructor']).map((m) => m.key)).toEqual(['topics', 'ranked', 'room']);
+    expect(modeEntries(undefined).map((m) => m.key)).toEqual(['topics', 'ranked', 'room']);
   });
   it('formats counters for a small HUD', () => {
     expect(creditText({ free: 3, freeCap: 5, reserve: 0 })).toBe('3/5');

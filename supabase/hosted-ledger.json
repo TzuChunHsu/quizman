@@ -2,9 +2,9 @@
   "$comment": "Last game-database migration known to be applied in each hosted environment. tools/deploy/deploy.mjs refuses to deploy or upload a Worker whose package.json requires a later migration (quizman.requiresGameMigration). Update this file only from the db-migrate workflow's verified output (or the Owner's own SQL-editor check), in a reviewed PR. docs/DEPLOYMENT_GATES.md",
   "environments": {
     "main": {
-      "appliedThrough": "0061",
-      "recordedAt": "2026-12-18",
-      "evidence": "0056-0058, 0059, 0060 and 0061 applied 2026-12-18 through the Supabase connector, one transaction per block with its repo sha256; public.schema_migrations read back at 59 rows ending 0061 with the repo checksum; schema fingerprints identical to a local database built from the repo (7 of 7); security advisor clean except the intended policy-less ledger. docs/DEPLOYMENT_GATES.md (hosted apply records)"
+      "appliedThrough": "0062",
+      "recordedAt": "2026-12-20",
+      "evidence": "Owner-authorized Supabase apply of 0062. Verified 60 of 60 repo checksums, both player_awards columns, foreign key, snapshot and counter constraints, and forced RLS on both tables. See docs/DEPLOYMENT_GATES.md."
     },
     "test": {
       "appliedThrough": null,

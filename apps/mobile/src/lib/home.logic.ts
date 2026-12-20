@@ -39,10 +39,12 @@ export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
   const all: Record<ModeEntry['key'], ModeEntry> = {
     topics: { key: 'topics', title: '主題挑戰', caption: '10 題拚三星', href: '/topics' },
     room: { key: 'room', title: '好友房', caption: '房號揪朋友', href: '/room' },
-    ranked: { key: 'ranked', title: '排位對戰', caption: '1 對 1 即時對決', href: '/battle' },
+    ranked: { key: 'ranked', title: '排位競技', caption: '1 對 1 即時對決', href: '/battle' },
   };
-  const order = (cards ?? ['topics', 'room', 'ranked']).filter((k): k is ModeEntry['key'] => k in all);
-  for (const k of ['topics', 'room', 'ranked'] as const) if (!order.includes(k)) order.push(k);
+  const order = [...new Set(cards ?? [])].filter((k): k is ModeEntry['key'] =>
+    Object.prototype.hasOwnProperty.call(all, k),
+  );
+  for (const k of ['topics', 'ranked', 'room'] as const) if (!order.includes(k)) order.push(k);
   return order.map((k) => all[k]);
 }
 

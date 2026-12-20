@@ -10,6 +10,8 @@
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Hero } from '../../src/components/lobby';
+import { HomePaletteContext } from '../../src/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
@@ -104,12 +106,18 @@ export default function ShopScreen() {
   // V7: the 購買／預覽 choice shown before anything is quoted, and the "wear it now?" offer after a purchase
   const [choice, setChoice] = useState<Shop['items'][number] | null>(null);
   const [bought, setBought] = useState<Shop['items'][number] | null>(null);
-  const params = useLocalSearchParams<{ item?: string }>();
+  const params = useLocalSearchParams<{ item?: string; category?: string }>();
   const outfit = useCosmeticEquipment();
   const themes = useHomeThemes();
   const [previewId, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
+  useEffect(() => {
+    if (params.category === 'home_theme') {
+      setType('home_theme');
+      router.setParams({ category: undefined });
+    }
+  }, [params.category, router]);
   const [needLink, setNeedLink] = useState(false);
   const catalogOptions = shopCatalogOptions(me?.userId, type, (path, signal) => api<Shop>(path, { signal }));
   const catalogKey = catalogOptions.queryKey;
@@ -447,7 +455,7 @@ export default function ShopScreen() {
           <>
             <View style={styles.tryOn}>
               {preview.type === 'home_theme' ? (
-                <View style={{ flex: 1, gap: space.sm }}>
+                <View style={{ width: '100%', gap: space.sm }}>
                   {themes.data?.themes
                     .filter((t) => t.assetId === preview.assetId)
                     .map((t) => {
@@ -457,17 +465,9 @@ export default function ShopScreen() {
                           key={t.themeId}
                           style={{ padding: space.lg, backgroundColor: colors.floor, borderRadius: radius.md }}
                         >
-                          <Text style={{ color: colors.ink, fontSize: font.title }}>QuizMan</Text>
-                          <View
-                            style={{
-                              marginTop: space.md,
-                              padding: space.md,
-                              backgroundColor: colors.buzzer,
-                              borderRadius: radius.sm,
-                            }}
-                          >
-                            <Text style={{ color: colors.white }}>開始答題</Text>
-                          </View>
+                          <HomePaletteContext.Provider value={colors}>
+                            <Hero night={t.manifest.fallback_theme_id === 'minimal-dark'} preview />
+                          </HomePaletteContext.Provider>
                         </View>
                       );
                     })}
@@ -483,22 +483,44 @@ export default function ShopScreen() {
                   {!hasNameplate(tapped, previewArt.data?.cdn) && <Text style={styles.itemName}>{me?.nickname}</Text>}
                 </>
               ) : preview.type === 'avatar' || preview.type === 'frame' ? (
-                <CosmeticAvatar
-                  size={112}
-                  outfit={{
-                    ...outfit.data,
-                    cdn: outfit.data?.cdn ?? previewArt.data?.cdn,
-                    ...(preview.assetId && {
-                      [preview.type]: {
-                        itemId: preview.itemId,
-                        assetId: preview.assetId,
-                        name: preview.name,
-                        art: tapped ?? preview.art,
-                      },
-                    }),
+                <View
+                  style={{
+                    width: '100%',
+                    aspectRatio: 2,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 14,
+                    overflow: 'hidden',
                   }}
-                  fallback={<Icon name="idcard" size={50} color={palette.navy} />}
-                />
+                >
+                  <Image
+                    source={
+                      preview.rarity.toLowerCase() === 'legendary'
+                        ? require('../../assets/p0/shop-legendary-stage.webp')
+                        : require('../../assets/p0/shop-featured-stage.webp')
+                    }
+                    style={StyleSheet.absoluteFill}
+                    accessible={false}
+                  />
+                  <View style={{ top: '-6%' }}>
+                    <CosmeticAvatar
+                      size={88}
+                      outfit={{
+                        ...outfit.data,
+                        cdn: outfit.data?.cdn ?? previewArt.data?.cdn,
+                        ...(preview.assetId && {
+                          [preview.type]: {
+                            itemId: preview.itemId,
+                            assetId: preview.assetId,
+                            name: preview.name,
+                            art: tapped ?? preview.art,
+                          },
+                        }),
+                      }}
+                      fallback={<Icon name="idcard" size={50} color={palette.navy} />}
+                    />
+                  </View>
+                </View>
               ) : preview.type === 'title' &&
                 (preview.assetId || tapped) &&
                 (pickArt('title', 'detail', tapped ?? preview.art, previewArt.data?.cdn ?? cdn) ||

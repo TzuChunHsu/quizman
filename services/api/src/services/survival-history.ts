@@ -59,6 +59,12 @@ export async function countSurvivalGames(sql: Sql, cfg: GameConfig, matchId: str
   if (!userIds.length) return;
   for (const userId of userIds)
     await sql.begin(async (tx) => {
+      const [result] = await tx<
+        { won: boolean; accepted: number }[]
+      >`SELECT won, accepted FROM game.cs_match_history WHERE user_id=${userId} AND match_id=${matchId} AND NOT abandoned`;
+      if (!result) return;
+      if (result.won) await bumpCounter(tx, userId, 'survivalWins');
+      await bumpCounter(tx, userId, 'survivalAnswers', result.accepted);
       await bumpCounter(tx, userId, 'survivalGames');
       await touchActiveDay(tx, userId, dayKey(now, cfg.global.rewardTimezone));
       await recordMissionEvent(

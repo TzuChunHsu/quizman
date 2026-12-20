@@ -164,8 +164,7 @@ export function shouldShowSupplyPopup(i: SupplyPopupInput): boolean {
   if (!p || p.maxPerDay < 1 || !i.settings.today) return false;
   if (!i.supply || i.supply.claimedToday || i.supply.nextDay === null) return false;
   if (i.isGuest) return false; // guests cannot claim; the bind reminder already covers them
-  if (p.deferToAnnouncements && i.announcementOpen) return false;
-  return i.shownToday < p.maxPerDay;
+  return !i.announcementOpen && i.shownToday === 0;
 }
 
 /** Storage key for the popup count; scoped per player so switching accounts never shares it. */

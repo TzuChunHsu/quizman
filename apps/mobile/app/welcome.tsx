@@ -19,11 +19,12 @@ import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, useScheme, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const mascot = require('../assets/feedback/onboarding_corgi_buzzer.webp');
 
 function Lockup() {
+  const scheme = useScheme();
   const styles = useStyles();
   return (
     <View style={styles.lockup}>
@@ -31,9 +32,16 @@ function Lockup() {
       <View style={styles.mascotWrap}>
         <Image source={mascot} style={styles.mascot} accessibilityLabel="QuizMan 的柯基主持人" />
       </View>
-      <Text style={styles.wordmark} accessibilityRole="header">
-        QuizMan 考考你
-      </Text>
+      <Image
+        source={
+          scheme === 'dark'
+            ? require('../assets/p0/quizman-wordmark-light.webp')
+            : require('../assets/p0/quizman-wordmark.webp')
+        }
+        accessibilityLabel="QuizMan 考考你"
+        style={{ width: 180, height: 54 }}
+        contentFit="contain"
+      />
       <Text style={styles.tagline}>懂得多，不如答得快。</Text>
     </View>
   );

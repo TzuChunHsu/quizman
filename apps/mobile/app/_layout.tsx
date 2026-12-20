@@ -1,5 +1,6 @@
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
+import { loginSupply } from '../src/lib/lobby.logic';
+import { Stack, usePathname, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -34,7 +35,7 @@ import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
-import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
+import { DISPLAY_FONT, useScheme, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
@@ -146,6 +147,7 @@ function PresenceHeartbeat() {
 function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const inviteParams = useGlobalSearchParams<{ code?: string; t?: string }>();
   const { signedIn, setSignedIn, setMe } = useSession();
   // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
@@ -176,6 +178,7 @@ function AuthGate() {
       const requestGeneration = ++generation;
       if (refresh !== undefined) clearTimeout(refresh);
       if (changed) {
+        loginSupply.reset(!!userId);
         // Treat every query except the explicit public config as account-scoped.
         const privateQueries = {
           predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'public-config',
@@ -209,6 +212,8 @@ function AuthGate() {
   useEffect(() => {
     if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
+    // Do not surprise someone who arrived via a match, friend or invite deep link.
+    if (signedIn && !onWelcome && pathname !== '/') loginSupply.consume();
     if (!signedIn && !onWelcome) {
       // keep an invite opened while signed out so sign-in lands in the room instead of on the home tab
       const invite = pendingInviteFrom(segments, inviteParams, Date.now());
@@ -225,9 +230,10 @@ function AuthGate() {
       const friend = usePendingFriendCode.getState();
       const friendHref = pendingFriendCodeHref(friend.p, Date.now());
       friend.set(null);
+      if (href || friendHref) loginSupply.consume();
       router.replace(href ?? friendHref ?? '/');
     }
-  }, [authReady, signedIn, segments, router, inviteParams]);
+  }, [authReady, signedIn, segments, router, inviteParams, pathname]);
 
   return null;
 }
@@ -354,6 +360,7 @@ const useStyles = makeThemedStyles((palette) =>
 
 export default function RootLayout() {
   useGameAudio();
+  const scheme = useScheme();
   useEffect(() => {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
@@ -369,7 +376,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="auto" />
+          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <PublicConfig />
           <AuthGate />
           <PresenceHeartbeat />

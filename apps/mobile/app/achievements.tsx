@@ -32,6 +32,7 @@ export default function AchievementsScreen() {
   const palette = usePalette();
   const styles = useStyles();
   const qc = useQueryClient();
+  const guest = useSession((s) => s.me?.isGuest ?? true);
   const exp = useExperience();
   const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
   const [category, setCategory] = useState<string | null>(null);
@@ -80,7 +81,8 @@ export default function AchievementsScreen() {
   };
 
   const itemNames = awards.data.rewardItems;
-  const claimable = list.filter((a) => a.claimable);
+  const needsLink = (a: AchievementView) => guest && (a.reward?.gems ?? 0) > 0;
+  const claimable = list.filter((a) => a.claimable && !needsLink(a));
 
   const refreshAfterClaim = async () => {
     await Promise.all([
@@ -258,7 +260,9 @@ export default function AchievementsScreen() {
                       {a.claimedAt ? '・已領取' : ''}
                     </Text>
                   ) : null}
-                  {a.claimable ? (
+                  {a.claimable && needsLink(a) ? (
+                    <Text style={styles.desc}>綁定帳號後即可領取含汪鑽的獎勵。</Text>
+                  ) : a.claimable ? (
                     <View style={{ alignSelf: 'flex-start', marginTop: 2 }}>
                       <Button
                         label="領取"

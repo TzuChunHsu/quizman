@@ -3,7 +3,7 @@
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
 import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, SectionTitle } from '../src/components/campus';
@@ -54,7 +54,11 @@ export default function Room() {
   });
   const cs = catalog.data ?? null;
   const quizDuel = useDisplay((x) => x.display.quizDuel);
-  const [game, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL'>('QUIZ');
+  const { game: requested } = useLocalSearchParams<{ game?: string }>();
+  const [pickedGame, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL' | null>(null);
+  const game =
+    pickedGame ??
+    (requested === 'DUEL' && quizDuel.friendRooms ? 'DUEL' : requested === 'SURVIVAL' && cs ? 'SURVIVAL' : 'QUIZ');
   const survival = game === 'SURVIVAL' && !!cs;
   // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
   const duelRoom = game === 'DUEL' && quizDuel.friendRooms;

@@ -3688,6 +3688,34 @@
                 "value": "bestScore"
               },
               {
+                "text": "單人完賽",
+                "value": "soloGames"
+              },
+              {
+                "text": "打字正解",
+                "value": "typedCorrect"
+              },
+              {
+                "text": "單人十題以上全對",
+                "value": "perfectSolo"
+              },
+              {
+                "text": "單場最高連答",
+                "value": "bestStreak"
+              },
+              {
+                "text": "每日寶箱",
+                "value": "dailyChests"
+              },
+              {
+                "text": "逛三園勝場",
+                "value": "survivalWins"
+              },
+              {
+                "text": "逛三園通過答案",
+                "value": "survivalAnswers"
+              },
+              {
                 "text": "經典最高關卡",
                 "value": "bestLevels"
               },

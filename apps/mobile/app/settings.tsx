@@ -1,3 +1,4 @@
+import { useHomeThemes } from '../src/lib/cosmetics';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the gear on 我的. Every switch says what it changes (settings.logic.ts) and
@@ -32,11 +33,12 @@ import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
 const GROUPS = visibleSettingGroups();
 
 export default function SettingsScreen() {
+  const themes = useHomeThemes();
   const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
-  const { settings, patch } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
+  const { settings, patch, saving } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const soundOn = toggleValue(settings, display, 'sfx');
@@ -140,6 +142,40 @@ export default function SettingsScreen() {
         </>
       )}
 
+      <SectionTitle>外觀與主題</SectionTitle>
+      <MenuGroup>
+        <Segmented
+          label="App 外觀"
+          options={
+            [
+              { value: 'system', label: '跟隨系統' },
+              { value: 'light', label: '日間' },
+              { value: 'dark', label: '夜間' },
+            ] as const
+          }
+          value={settings.theme ?? 'system'}
+          disabled={saving === 'theme'}
+          onChange={(v) => void patch('theme', v)}
+        />
+        {themes.data?.enabled && (
+          <>
+            {' '}
+            <Body small muted>
+              已裝備的首頁主題會優先套用在大廳，其餘畫面使用上方設定。
+            </Body>
+            <MenuRow
+              icon="school"
+              label="選購首頁主題"
+              onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
+            />
+            <MenuRow
+              icon="idcard"
+              label="管理已擁有的主題"
+              onPress={() => router.push({ pathname: '/wardrobe', params: { category: 'home_theme' } })}
+            />
+          </>
+        )}
+      </MenuGroup>
       {GROUPS.map((g) => (
         <View key={g.title} style={{ gap: space.sm }}>
           <SectionTitle>{g.title}</SectionTitle>

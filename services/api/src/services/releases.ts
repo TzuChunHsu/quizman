@@ -1212,6 +1212,24 @@ export async function publish(
       throw new ApiError('CONFLICT', 'stale manifest (seq not newer than latest release)', { latestSeq: maxSeq.seq });
     const now = opts.now ?? Date.now();
     const report = await validateManifest(m, opts.poolGate, now);
+    // Compare against all prior releases, including retired custom IDs. Rollback reuses an immutable release.
+    if (m.achievements?.length) {
+      const conflicts = await tx<{ id: string }[]>`
+        WITH previous AS (
+          SELECT DISTINCT ON (d->>'id') d->>'id' AS id, d
+          FROM content.release_catalogs c CROSS JOIN LATERAL jsonb_array_elements(c.payload) d
+          WHERE c.kind='ACHIEVEMENTS'
+          ORDER BY d->>'id', (d->>'version')::int DESC
+        )
+        SELECT p.id FROM previous p JOIN jsonb_array_elements(${tx.json(m.achievements as never)}::jsonb) n ON n->>'id'=p.id
+        WHERE p.d->'condition' IS DISTINCT FROM n->'condition'
+          OR (p.d->>'version')::int > (n->>'version')::int
+          OR (p.d->>'version'=n->>'version' AND (p.d-'sort') IS DISTINCT FROM (n-'sort'))`;
+      for (const row of conflicts)
+        report.errors.push(
+          'achievements: ' + row.id + ' requires a new version for edits or a new ID for condition changes',
+        );
+    }
     const review = await cosmeticStoreReview(tx, m, {
       config: report.config,
       now,

@@ -1,3 +1,10 @@
+import { Image } from 'expo-image';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../src/lib/api';
+import type { RankedSeasonView } from '../../src/lib/history.logic';
+import { parseCatalog } from '../../src/lib/survival.logic';
+import { seasonRemaining } from '../../src/lib/lobby.logic';
+import { ModeCard } from '../../src/components/lobby';
 import { useRankedAvailability } from '../../src/lib/use-ranked-availability';
 /**
  * 對戰 tab (運動會): the player's ranked standing, one entry per ranked queue with its opening hours, friend rooms
@@ -47,14 +54,90 @@ export default function Battle() {
   const guest = !!me?.isGuest;
   const now = useMinute();
   const availability = useRankedAvailability();
+  const seasons = useQuery({
+    queryKey: ['me', 'ranked'],
+    queryFn: ({ signal }) => api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { signal }),
+    enabled: !!me && !guest,
+    staleTime: 60000,
+  });
+  const current = seasons.data?.seasons.find((s) => s.current);
+  const remaining = seasonRemaining(current?.endsAt, now);
+  const survival = useQuery({
+    queryKey: ['survival-categories'],
+    enabled: d.roomsEnabled,
+    retry: false,
+    queryFn: async ({ signal }) => parseCatalog(await api<unknown>('/v1/survival/categories', { signal })),
+  });
+  const duel = d.roomsEnabled && d.quizDuel.friendRooms;
+  const rankedDuel =
+    d.quizDuel.ranked && !guest && availability?.TEXT_ENTRY === true && queueOpenNow(d.rankedSchedule.TEXT_ENTRY, now);
+  const hasSurvival = d.roomsEnabled && !!survival.data;
 
   return (
     <Screen edges={[]}>
-      <View style={styles.field}>
-        <View style={styles.fieldHead}>
-          <Icon name="flag" size={18} color={palette.chalk} />
-          <Text style={styles.fieldTitle}>本季排位</Text>
+      <View
+        style={{
+          aspectRatio: 2,
+          borderRadius: 18,
+          overflow: 'hidden',
+          justifyContent: 'center',
+          backgroundColor: '#182844',
+        }}
+      >
+        <Image
+          source={require('../../assets/p0/ranked-season-arena.webp')}
+          style={StyleSheet.absoluteFill}
+          accessible={false}
+        />
+        <View style={{ width: '45%', marginLeft: '5%', gap: 5 }}>
+          <Text
+            style={{ color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19 }}
+            adjustsFontSizeToFit
+            numberOfLines={2}
+          >
+            {current?.seasonName ?? '本季排位'}
+          </Text>
+          {remaining && (
+            <Text style={{ color: '#F5B942', fontWeight: '700', fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit>
+              {remaining}
+            </Text>
+          )}
+          {!!me?.ratings.length && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {me.ratings.map((r) => (
+                <RankBadge key={r.answerMode} tier={r.tier} size={28} />
+              ))}
+            </View>
+          )}
         </View>
+      </View>
+      {(duel || rankedDuel || hasSurvival) && (
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {(duel || rankedDuel) && (
+            <ModeCard
+              mode="duel"
+              title="極限攻防"
+              caption={duel ? '好友對決' : '排位對決'}
+              onPress={() =>
+                router.push(
+                  duel
+                    ? { pathname: '/room', params: { game: 'DUEL' } }
+                    : { pathname: '/ranked', params: { mode: 'TEXT_ENTRY' } },
+                )
+              }
+            />
+          )}
+          {hasSurvival && (
+            <ModeCard
+              mode="survival"
+              title="逛三園"
+              caption="開好友房"
+              onPress={() => router.push({ pathname: '/room', params: { game: 'SURVIVAL' } })}
+            />
+          )}
+        </View>
+      )}
+      <View style={styles.field}>
         <View style={styles.ratings}>
           {MODES.map((m) => {
             const r = me?.ratings.find((x) => x.answerMode === m);
@@ -160,8 +243,6 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: lip.md,
       borderBottomColor: palette.navyDeep,
     },
-    fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    fieldTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     ratings: { flexDirection: 'row', gap: space.sm },
     rating: {
       flex: 1,

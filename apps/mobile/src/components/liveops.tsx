@@ -3,9 +3,11 @@ import { rewardUnit } from '../lib/rewarded';
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
  */
-import { useEffect, useState } from 'react';
+import { usePathname } from 'expo-router';
+import { loginSupply } from '../lib/lobby.logic';
+import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card } from './ui';
 import { Icon } from './icons';
 import { Dialog, Sheet } from './game';
@@ -100,7 +102,7 @@ export function AdRewardButton({
   );
 }
 
-/** 每週補給: seven days in a row of small cells; missed days don't reset. */
+/** Manual recovery after dismissing the login card. */
 export function SupplyCard({
   liveops,
   onMessage,
@@ -108,66 +110,39 @@ export function SupplyCard({
   liveops: LiveOps | undefined;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
-  const palette = usePalette();
   const s = useStyles();
-  const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
-  const [claimVersion, markClaim] = useState(0);
   const w = liveops?.weeklySupply;
   if (!w) return null;
-  const today = w.nextDay ? w.days[w.nextDay - 1] : null;
+  if (w.claimedToday || !w.nextDay) return null;
   return (
-    <Card style={s.bento}>
-      <Text style={s.kicker}>每週補給</Text>
-      <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
-        {w.days.map((_, i) => (
-          <View key={i} style={[s.cell, i < w.claimedDays && s.cellDone]}>
-            {i < w.claimedDays ? (
-              <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
-            ) : (
-              <Text style={s.cellText}>{i + 1}</Text>
-            )}
-          </View>
-        ))}
-      </View>
-      <Pop event={claimVersion || undefined}>
-        {today ? (
-          <Button
-            label={`領第 ${w.nextDay} 天：${supplyDayText(today, names)}`}
-            kind="secondary"
-            compact
-            busy={busy}
-            onPress={() => {
-              setBusy(true);
-              claimSupply()
-                .then(() => {
-                  markClaim((n) => n + 1);
-                  cue('gift_open');
-                  onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
-                })
-                .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
-                .finally(() => {
-                  setBusy(false);
-                  void refresh();
-                });
-            }}
-          />
-        ) : (
-          <Body muted small>
-            今天領過了，明天再來。
-          </Body>
-        )}
-      </Pop>
-    </Card>
+    <View style={s.bento}>
+      <Button
+        label="領取今日補給"
+        compact
+        kind="secondary"
+        busy={busy}
+        onPress={() => {
+          if (busy) return;
+          setBusy(true);
+          void claimSupply()
+            .then(() => {
+              cue('gift_open');
+              onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+            })
+            .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+            .finally(() => {
+              setBusy(false);
+              void refresh();
+            });
+        }}
+      />
+    </View>
   );
 }
 
-/**
- * 每日補給 popup (V7 §7): at most `supplyPopup.maxPerDay` times per Taipei day, only while today's stamp is
- * unclaimed, never over an announcement, never for guests. The day comes from the server; the phone clock can't add
- * a claim, and a dismissal counts as a showing.
- */
+/** Only the first lobby visit of an authenticated session may open this dialog. */
 export function SupplyPopup({
   liveops,
   userId,
@@ -186,35 +161,63 @@ export function SupplyPopup({
   const names = useNames();
   const refresh = useRefreshRewards();
   const settings = useExperience();
-  const [shown, setShown] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  const w = liveops?.weeklySupply;
   const key = userId && settings.today ? supplyPopupKey(userId, settings.today) : null;
+  const attempted = useRef(false);
+  const [active, setActive] = useState(true);
   useEffect(() => {
-    setOpen(false);
-    setShown(null);
-    if (!key) return;
+    const stop = () => {
+      loginSupply.consume();
+      setActive(false);
+      setOpenKey(null);
+    };
+    if (path !== '/' || isGuest) {
+      stop();
+      return;
+    }
+    const sub = AppState.addEventListener('change', (v) => {
+      if (v === 'background') stop();
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [path, isGuest]);
+  const eligible = shouldShowSupplyPopup({ settings, supply: w, shownToday: 0, announcementOpen, isGuest });
+  useEffect(() => {
+    if (!active || attempted.current || announcementOpen || !liveops || !key || path !== '/') return;
     let live = true;
-    void AsyncStorage.getItem(key).then((v) => live && setShown(Number(v ?? 0) || 0));
+    void AsyncStorage.getItem(key)
+      .then((stored) => {
+        if (!live || attempted.current) return;
+        attempted.current = true;
+        if (!loginSupply.consume() || !eligible || stored !== null || AppState.currentState !== 'active') return;
+        setOpenKey(key);
+        return AsyncStorage.setItem(key, '1');
+      })
+      .catch(() => {
+        if (live) {
+          attempted.current = true;
+          loginSupply.consume();
+        }
+      });
     return () => {
       live = false;
     };
-  }, [key]);
-  const w = liveops?.weeklySupply;
-  const eligible =
-    shown !== null && shouldShowSupplyPopup({ settings, supply: w, shownToday: shown, announcementOpen, isGuest });
+  }, [active, announcementOpen, liveops, key, path, eligible]);
   useEffect(() => {
-    if (!eligible || open || !key) return;
-    setOpen(true);
-    const next = (shown ?? 0) + 1;
-    setShown(next);
-    void AsyncStorage.setItem(key, String(next));
-  }, [eligible, open, key, shown]);
+    if (!eligible) setOpenKey(null);
+  }, [eligible]);
+  const open = !!key && openKey === key && active && eligible && path === '/';
   if (!w || !open) return null;
   const today = w.nextDay ? w.days[w.nextDay - 1] : null;
-  const close = () => setOpen(false);
+  const close = () => setOpenKey(null);
   return (
-    <Dialog visible={open} title="今日補給" onClose={close}>
+    <Dialog visible={open} title="每日簽到" onClose={busy ? () => {} : close}>
+      {!!failure && <Body>{failure}</Body>}
       <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
         {w.days.map((_, i) => (
           <View
@@ -249,7 +252,7 @@ export function SupplyPopup({
                 onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
                 close();
               })
-              .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+              .catch((e: unknown) => setFailure(errorText(e)))
               .finally(() => {
                 setBusy(false);
                 void refresh();
@@ -257,7 +260,7 @@ export function SupplyPopup({
           }}
         />
       ) : null}
-      <Button label="之後再說" kind="quiet" onPress={close} />
+      <Button disabled={busy} label="之後再說" kind="quiet" onPress={close} />
     </Dialog>
   );
 }

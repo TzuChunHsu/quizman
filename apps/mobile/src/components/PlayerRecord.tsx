@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { api, errorText } from '../lib/api';
 import {
   RARITY_LABEL,
@@ -23,6 +23,7 @@ import {
   type StatsView,
 } from '../lib/record.logic';
 import { showcaseItems } from '../lib/achievements.logic';
+import { legendBadges } from '../lib/legend-badges';
 import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
@@ -35,6 +36,25 @@ import { Body, Button } from './ui';
 const PREVIEW_COUNT = 4;
 
 const count = (n: number) => n.toLocaleString('zh-TW');
+
+function BadgePreview({ items }: { items: AchievementView[] }) {
+  const { width, fontScale } = useWindowDimensions();
+  const styles = useStyles();
+  const columns = width < 350 || fontScale > 1.1 ? 2 : 4;
+  return (
+    <View style={{ gap: 12 }}>
+      {[0, columns]
+        .filter((start) => start < items.length)
+        .map((start) => (
+          <View key={start} style={styles.badges}>
+            {items.slice(start, start + columns).map((a) => (
+              <Badge key={a.id} a={a} />
+            ))}
+          </View>
+        ))}
+    </View>
+  );
+}
 
 export function PlayerRecord() {
   const palette = usePalette();
@@ -114,6 +134,7 @@ export function PlayerRecord() {
             accessibilityLabel={`查看全部成就，已解鎖 ${awards.data.unlockedCount} 個，共 ${awards.data.total} 個`}
             style={({ pressed }) => [styles.badgeBoard, pressed && { opacity: 0.85 }]}
           >
+            <Showcase items={showcaseItems(awards.data.achievements, awards.data.showcase)} />
             {showcaseItems(awards.data.achievements, awards.data.showcase).length > 0 && (
               <Text style={styles.boardNote}>
                 展示中：
@@ -122,13 +143,7 @@ export function PlayerRecord() {
                   .join('、')}
               </Text>
             )}
-            <View style={styles.badges}>
-              {sortAchievements(awards.data.achievements)
-                .slice(0, PREVIEW_COUNT)
-                .map((a) => (
-                  <Badge key={a.id} a={a} />
-                ))}
-            </View>
+            <BadgePreview items={sortAchievements(awards.data.achievements).slice(0, PREVIEW_COUNT)} />
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={palette.navy} />
@@ -188,6 +203,46 @@ function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boo
 }
 
 /** A felt school badge: rarity sets the rim colour, locked badges are drawn as an empty outline. */
+function Showcase({ items }: { items: AchievementView[] }) {
+  const [width, setWidth] = useState(0);
+  const size = Math.max(48, width * 0.2);
+  return (
+    <View
+      style={{ width: '100%', aspectRatio: 2, overflow: 'hidden', borderRadius: 12 }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      <Image
+        source={require('../../assets/p0/profile-achievement-showcase.webp')}
+        style={StyleSheet.absoluteFill}
+        accessible={false}
+      />
+      {width > 0 &&
+        [0.2, 0.5, 0.8].map((x, i) => {
+          const item = items[i];
+          return (
+            <View
+              key={x}
+              style={{
+                position: 'absolute',
+                left: width * x - size / 2,
+                top: width / 4 - size / 2,
+                width: size,
+                height: size,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {item ? (
+                <Badge a={item} size={size} bare />
+              ) : (
+                <Text style={{ fontSize: 26, color: '#FFFFFF99' }}>＋</Text>
+              )}
+            </View>
+          );
+        })}
+    </View>
+  );
+}
 export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: number; bare?: boolean }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -198,6 +253,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
     epic: '#A13E6C',
     legendary: palette.gold,
   };
+  const legend = legendBadges[a.id];
   const rim = RARITY_COLOR[a.rarity];
   const title = a.hidden && !on ? '隱藏成就' : a.title;
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
@@ -216,6 +272,13 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
       >
         {a.hidden && !on ? (
           <Icon name="sparkle" size={size * 0.46} color={palette.inkSoft} />
+        ) : legend ? (
+          <Image
+            source={on ? legend.on : legend.off}
+            contentFit="contain"
+            accessible={false}
+            style={{ width: size, height: size, opacity: on ? 1 : 0.5 }}
+          />
         ) : ACHIEVEMENT_BADGE[a.category] ? (
           // one badge per category; a locked achievement shows the same badge in grayscale
           <Image

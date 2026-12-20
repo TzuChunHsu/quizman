@@ -5,12 +5,11 @@
  *
  * Since the operations-ready release the definitions are published from the CMS (ka_achievements → manifest
  * `achievements` → content.release_catalogs); ACHIEVEMENTS below is the built-in catalog used when a release carries
- * none, and the seed of the CMS collection. A published catalog must keep every id of LEGACY_ACHIEVEMENT_IDS with
+ * none, and the seed of the CMS collection. A published catalog must keep every built-in id with
  * the same meaning (metric, scope, target), so nobody loses an achievement.
  *
  * Rewards (Owner-approved starting values, operations-ready §1): coins, 靈感, 汪鑽 and cosmetics, claimed once per
- * achievement by the player (POST /v1/me/achievements/:id/claim). A player who unlocked an achievement before its
- * reward existed claims it later the same way. See docs/ACHIEVEMENTS.md.
+ * achievement by the player (POST /v1/me/achievements/:id/claim). Rewards are fixed at unlock. See docs/ACHIEVEMENTS.md.
  */
 import { z } from 'zod';
 import { RewardSpecZ, type RewardSpec, isEmptyReward } from './rewards';
@@ -22,6 +21,9 @@ export type StatScope = 'ALL' | StatMode | `${StatMode}:${'MULTIPLE_CHOICE' | 'T
 
 /** Whitelisted metrics. Each maps to one column or one bounded query in services/api/src/services/stats.ts. */
 export const METRICS = [
+  'bestStreak',
+  'soloGames',
+  'typedCorrect',
   'games', // finished solo runs / completed PvP matches the player did not abandon
   'questions', // questions answered (timeouts and passes count; the run had to finish)
   'correct', // correct answers
@@ -31,6 +33,10 @@ export const METRICS = [
   'threeStarTiers', // topic × answer mode × difficulty tiers with 3 stars (scope ALL or TOPIC[:mode])
   'nineStarMasteries', // same topic and answer mode, three stars in each of the three difficulties
   // lifetime counters (game.player_counters, migration 0060); scope ALL only
+  'dailyChests',
+  'survivalWins',
+  'survivalAnswers',
+  'perfectSolo',
   'survivalGames', // 逛三園 games finished (not abandoned)
   'activeDays', // Taipei days with a settled game or the mission board opened
   'loginStreakBest', // longest run of consecutive active days
@@ -42,6 +48,10 @@ export const METRICS = [
 export type Metric = (typeof METRICS)[number];
 /** Metrics read from game.player_counters (or the inventory); they only exist in scope ALL. */
 export const COUNTER_METRICS = [
+  'dailyChests',
+  'survivalWins',
+  'survivalAnswers',
+  'perfectSolo',
   'survivalGames',
   'activeDays',
   'loginStreakBest',
@@ -49,7 +59,7 @@ export const COUNTER_METRICS = [
   'weeklyMissionsCompleted',
   'streakBreaks',
 ] as const satisfies readonly Metric[];
-export const SCOPE_ALL_ONLY: readonly Metric[] = [...COUNTER_METRICS, 'ownedCosmetics'];
+export const SCOPE_ALL_ONLY: readonly Metric[] = [...COUNTER_METRICS, 'ownedCosmetics', 'soloGames', 'typedCorrect'];
 
 export const ACHIEVEMENT_CATEGORIES = [
   'NEWCOMER',
@@ -94,7 +104,7 @@ export interface AchievementDef {
   sort?: number;
 }
 
-export const ACHIEVEMENTS_VERSION = 2;
+export const ACHIEVEMENTS_VERSION = 3;
 
 const a = (
   id: string,
@@ -127,29 +137,31 @@ export const LEGENDARY_ACHIEVEMENT_ITEMS = {
   right_10000: 'home-theme-knowledge-champion', // 知識王者
 } as const;
 
-/** The 16 ids of the first catalog (ACHIEVEMENTS_VERSION 1). They keep their meaning forever. */
-export const LEGACY_ACHIEVEMENT_IDS = [
-  'first_exam',
-  'first_ten_right',
-  'right_100',
-  'right_1000',
-  'typist_100',
-  'classic_level_5',
-  'classic_level_10',
-  'classic_level_20',
-  'three_star_1',
-  'three_star_10',
-  'topic_mastery_1',
-  'ranked_first_win',
-  'ranked_wins_10',
-  'room_first',
-  'room_10',
-  'questions_5000',
-] as const;
+// Recognition-only tiers. Rewards can be budgeted separately in a future CMS release.
+function track(
+  prefix: string,
+  category: AchievementCategory,
+  metric: Metric,
+  scope: StatScope,
+  label: string,
+  steps: [number, string][],
+) {
+  return steps.map(([target, title], index) =>
+    a(
+      prefix + '_' + target,
+      category,
+      index === 0 ? 'common' : index === 1 ? 'rare' : 'epic',
+      title,
+      label.replace('#', String(target)),
+      c(metric, scope, target),
+      null,
+    ),
+  );
+}
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ---- 新手
-  a('first_exam', 'NEWCOMER', 'common', '第一次考試', '完成第一場單人考試。', c('games', 'ALL', 1), { coins: 50 }),
+  a('first_exam', 'NEWCOMER', 'common', '第一次考試', '完成第一場單人考試。', c('soloGames', 'ALL', 1), { coins: 50 }),
   a('first_ten_right', 'NEWCOMER', 'common', '漸入佳境', '累計答對 10 題。', c('correct', 'ALL', 10), { coins: 50 }),
   a('first_ranked', 'NEWCOMER', 'common', '排位初登場', '完成第一場排位賽。', c('games', 'RANKED', 1), { coins: 60 }),
   a('first_survival', 'NEWCOMER', 'common', '逛三園新手', '完成第一場逛三園。', c('survivalGames', 'ALL', 1), {
@@ -185,10 +197,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('right_10000', 'KNOWLEDGE', 'legendary', '知識王者', '累計答對 10,000 題。', c('correct', 'ALL', 10000), {
     items: [LEGENDARY_ACHIEVEMENT_ITEMS.right_10000, 'title-knowledge-king'],
   }),
-  a('typist_100', 'KNOWLEDGE', 'rare', '一字不差', '打字玩法累計答對 100 題。', c('correct', 'TOPIC:TEXT_ENTRY', 100), {
+  a('typist_100', 'KNOWLEDGE', 'rare', '一字不差', '打字玩法累計答對 100 題。', c('typedCorrect', 'ALL', 100), {
     coins: 200,
   }),
-  a('typist_500', 'KNOWLEDGE', 'epic', '鍵盤神手', '打字玩法累計答對 500 題。', c('correct', 'TOPIC:TEXT_ENTRY', 500), {
+  a('typist_500', 'KNOWLEDGE', 'epic', '鍵盤神手', '打字玩法累計答對 500 題。', c('typedCorrect', 'ALL', 500), {
     gems: 30,
     items: ['title-typist'],
   }),
@@ -323,6 +335,121 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     gems: 30,
     items: ['title-collector'],
   }),
+  ...track('solo', 'KNOWLEDGE', 'soloGames', 'ALL', '完成單人挑戰#場。', [
+    [10, '獨立作答'],
+    [50, '單人常客'],
+    [250, '自成一派'],
+  ]),
+  ...track('perfect', 'KNOWLEDGE', 'perfectSolo', 'ALL', '單人挑戰至少答滿10題且全對，累計#場。', [
+    [1, '零失誤'],
+    [10, '滴水不漏'],
+    [50, '完美主義者'],
+  ]),
+  ...track('type_right', 'KNOWLEDGE', 'typedCorrect', 'ALL', '打字玩法累計答對#題。', [
+    [10, '落筆有據'],
+    [1000, '鍵盤快手'],
+    [5000, '下筆如神'],
+  ]),
+  ...track('topic_choice', 'TOPIC', 'correct', 'TOPIC:MULTIPLE_CHOICE', '主題挑戰選擇題累計答對#題。', [
+    [50, '刪去法'],
+    [500, '精準判斷'],
+    [5000, '洞察先機'],
+  ]),
+  ...track('classic_chain', 'CLASSIC', 'bestStreak', 'CLASSIC', '經典闖關單場連續答對#題。', [
+    [5, '一鼓作氣'],
+    [10, '勢如破竹'],
+    [20, '連環正解'],
+  ]),
+  ...track('classic_right', 'CLASSIC', 'correct', 'CLASSIC', '經典闖關累計答對#題。', [
+    [50, '穩紮穩打'],
+    [500, '闖關熟手'],
+    [2500, '百戰成鋼'],
+  ]),
+  ...track('classic_runs', 'CLASSIC', 'games', 'CLASSIC', '完成經典闖關#場。', [
+    [5, '初探賽道'],
+    [25, '漸入佳境'],
+    [100, '百場考驗'],
+  ]),
+  ...track('topic_chain', 'TOPIC', 'bestStreak', 'TOPIC', '主題挑戰單場連續答對#題。', [
+    [3, '切入重點'],
+    [5, '熟門熟路'],
+    [10, '專業領域'],
+  ]),
+  ...track('topic_right', 'TOPIC', 'correct', 'TOPIC', '主題挑戰累計答對#題。', [
+    [50, '略知一二'],
+    [500, '深入研究'],
+    [2500, '博學多聞'],
+  ]),
+  ...track('topic_runs', 'TOPIC', 'games', 'TOPIC', '完成主題挑戰#場。', [
+    [5, '初選主題'],
+    [25, '主題探索者'],
+    [100, '百場專研'],
+  ]),
+  ...track('topic_type', 'TOPIC', 'correct', 'TOPIC:TEXT_ENTRY', '主題挑戰打字累計答對#題。', [
+    [10, '手寫答案'],
+    [50, '專題筆記'],
+    [250, '寫出專業'],
+  ]),
+  ...track('rank_right', 'RANKED', 'correct', 'RANKED', '排位競技累計答對#題。', [
+    [50, '迎戰'],
+    [500, '強敵環伺'],
+    [2500, '臨場不亂'],
+  ]),
+  ...track('rank_games', 'RANKED', 'games', 'RANKED', '完成排位競技#場。', [
+    [5, '新秀登場'],
+    [25, '競技常客'],
+    [250, '久經沙場'],
+  ]),
+  ...track('rank_break', 'RANKED', 'streakBreaks', 'ALL', '排位終結對手連勝#次。', [
+    [3, '攔截者'],
+    [5, '逆風阻擊'],
+    [25, '連勝剋星'],
+  ]),
+  ...track('room_right', 'SOCIAL', 'correct', 'ROOM', '好友房累計答對#題。', [
+    [10, '好友切磋'],
+    [100, '聚會焦點'],
+    [500, '壓軸好手'],
+  ]),
+  ...track('room_sessions', 'SOCIAL', 'games', 'ROOM', '完成好友房對戰#場。', [
+    [5, '再約一局'],
+    [25, '固定班底'],
+    [100, '百場之交'],
+  ]),
+  ...track('garden_win', 'SOCIAL', 'survivalWins', 'ALL', '逛三園獲勝#場。', [
+    [1, '留到最後'],
+    [10, '園中常勝'],
+    [50, '三園霸主'],
+  ]),
+  ...track('garden_words', 'SOCIAL', 'survivalAnswers', 'ALL', '逛三園完賽場次中累計通過#個答案。', [
+    [10, '接得上'],
+    [100, '詞庫充足'],
+    [500, '妙語連珠'],
+  ]),
+  ...track('garden_runs', 'SOCIAL', 'survivalGames', 'ALL', '逛三園完賽#場。', [
+    [5, '走逛三園'],
+    [25, '熟悉園路'],
+    [100, '百回遊園'],
+  ]),
+  ...track('chests', 'GROWTH', 'dailyChests', 'ALL', '領取每日任務寶箱#次。', [
+    [1, '開箱時刻'],
+    [7, '七次收穫'],
+    [30, '滿載而歸'],
+  ]),
+  ...track('weekly_done', 'GROWTH', 'weeklyMissionsCompleted', 'ALL', '完成每週任務#次。', [
+    [1, '每週起步'],
+    [5, '按表操課'],
+    [50, '持之以恆'],
+  ]),
+  ...track('days_played', 'GROWTH', 'activeDays', 'ALL', '累計活躍#天。', [
+    [3, '再度回訪'],
+    [14, '日積月累'],
+    [60, '長期投入'],
+  ]),
+  ...track('wardrobe', 'COLLECTION', 'ownedCosmetics', 'ALL', '擁有#件非預設造型物品。', [
+    [3, '衣櫃起步'],
+    [10, '搭配達人'],
+    [30, '收藏成列'],
+  ]),
 ];
 
 /** Milestone families: ordered thresholds on one metric; each tier is reached once. Rewards pending approval. */
@@ -395,7 +522,7 @@ export const MAX_ACHIEVEMENTS = 200;
 
 /**
  * Static checks of a catalog (the built-in one in a unit test and at API start; a published one when a release is
- * ingested): unique ids, whitelisted metrics and scopes, positive targets, bounded rewards, the legacy ids kept with
+ * ingested): unique ids, whitelisted metrics and scopes, positive targets, bounded rewards, the built-in ids kept with
  * their meaning, and legendary items given only by achievements. `itemIds`, when given, is the set of item ids of the
  * release, and every reward item must be one of them.
  */
@@ -420,10 +547,10 @@ export function catalogProblems(
     for (const item of d.reward?.items ?? [])
       if (opts.itemIds && !opts.itemIds.has(item)) out.push(`${d.id}: reward item ${item} is not in the release`);
   }
-  const builtIn = new Map(ACHIEVEMENTS.map((x) => [x.id, x]));
-  for (const id of LEGACY_ACHIEVEMENT_IDS) {
+  for (const was of ACHIEVEMENTS) {
+    const id = was.id;
     const d = defs.find((x) => x.id === id);
-    const was = builtIn.get(id)!;
+    if (d && d.version < was.version) out.push(id + ': outdated achievement version');
     if (!d) out.push(`${id}: a published achievement cannot be removed`);
     else if (
       d.condition.metric !== was.condition.metric ||

@@ -137,6 +137,14 @@ deploy). Applied through the Supabase connector before that code was merged:
 | Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
 | Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
+### Hosted apply record for 0062 (2026-12-20)
+
+The Owner authorized application, verification and merge. The main game database (quizman-staging) had 59 matching ledger rows through 0061, no auth users, profiles, award rows, counter rows or published achievement catalogs. The API integration suite passed 695 tests with 10 skipped before application.
+
+The Supabase migration used the 0062 block from the generated bundle at aca72eb. It locked the repository ledger, rechecked the 59 checksums and empty award and counter tables, added the two award snapshot columns and expanded the allowed counter names. The migration checksum is `4a9565a383d23d94eb2cfbf77da2d0a591d74be36b0847edba2a5292288cdaa4`.
+
+Readback verified all 60 repository checksums, the JSONB and text column types, the release foreign key, the award identity check and the new counter check. Both affected tables retain forced RLS. No existing awards were modified. Roll back application code if necessary and leave the additive columns and expanded counter constraint in place.
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no
