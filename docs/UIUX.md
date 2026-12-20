@@ -5,7 +5,7 @@ tokens, components) is in [UI_DESIGN.md](UI_DESIGN.md).
 
 **Status:** functional screens with the campus theme. The campus screens were run on the Android emulator on
 2026-12-10 (home, classic run with timeout, level clear, revive, report card, friend-room lobby and reconnect); see
-[IMPLEMENTATION_AUDIT.md §7.1](IMPLEMENTATION_AUDIT.md#71-android-emulator-walkthrough-2026-12-10). No
+[IMPLEMENTATION_AUDIT.md §7.1](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/IMPLEMENTATION_AUDIT.md#71-android-emulator-walkthrough-2026-12-10). No
 physical-device run, no Owner-approved wireframes or clickable prototype (T00-06), no accessibility audit yet. Device cases are in [DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
 
 ## Update gate (NEW-UI-13)

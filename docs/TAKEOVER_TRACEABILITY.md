@@ -1,6 +1,6 @@
 # Takeover traceability matrix (Owner spec of 2026-12-17, Option A)
 
-Single matrix for the 2026-12-17 takeover spec. It reconciles [V5_V6_HANDOFF](V5_V6_HANDOFF.md),
+Single matrix for the 2026-12-17 takeover spec. It reconciles [V5_V6_HANDOFF](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/V5_V6_HANDOFF.md),
 [FINAL_COMPLETION_TRACKER](FINAL_COMPLETION_TRACKER.md), [V5_IMPLEMENTATION_TRACKER](V5_IMPLEMENTATION_TRACKER.md),
 [DATABASE_ARCHITECTURE_V6](DATABASE_ARCHITECTURE_V6.md), [KNOWN_ISSUES](KNOWN_ISSUES.md),
 [OWNER_ACTION_REQUIRED](OWNER_ACTION_REQUIRED.md) and the area documents linked per row. Older per-requirement rows

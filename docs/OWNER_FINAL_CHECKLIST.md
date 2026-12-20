@@ -3,14 +3,14 @@
 > Historical handoff for PRs #13 and #14. Do not use its migration floor or merge instructions for PR #52.
 > The current approved-work boundary and owner gates are in [Owner Action Required](OWNER_ACTION_REQUIRED.md).
 
-2026-12-12 · 已合併 [PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（到 `a151a97`）· 草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14) · [本機測試與證據](INTEGRATION_PROGRESS.md)
+2026-12-12 · 已合併 [PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（到 `a151a97`）· 草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14) · [本機測試與證據](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/INTEGRATION_PROGRESS.md)
 
 **PR #13 已在 2026-12-12 18:17 UTC 由 Owner 合併到 main（內容到 `a151a97`）。** 之後的工作在草稿 PR #14，合併 main 會觸發正式部署。請勿分別合併 #10、#11、#12。以下每一項都要有實際結果才能勾選。尚未連線到正式環境，也未變更方案或進行付款。
 
 ## 只需要你本人做的事（逐項步驟）
 
 下面每一項都需要你的帳號、私密金鑰、裝置、付款資料或決定，開發端無法代做。其他工程工作已在 PR #13（已合併）與 PR #14（草稿）完成並有測試，
-證據見 [需求追溯表](REQUIREMENT_TRACEABILITY.md) 與 [最終稽核](FINAL_PROJECT_AUDIT.md)。費用欄是依官方價格頁的估算，
+證據見 [需求追溯表](REQUIREMENT_TRACEABILITY.md) 與 [最終稽核](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/FINAL_PROJECT_AUDIT.md)。費用欄是依官方價格頁的估算，
 以實際帳單為準。建議依編號順序做：1–3 先確認資料能復原，再做 4 之後。
 
 | #   | 事項                                      | 什麼時候                 | 費用                            |

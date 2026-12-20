@@ -43,7 +43,7 @@ deprecation warning); dates are unchanged and the scan result is identical.
 
 ## 3. Container images (local development only)
 
-Scanned by Codex with OSV-Scanner v2.7.1 (`reports/windows-local-verification.md`); not re-run in this audit.
+Scanned by Codex with OSV-Scanner v2.7.1 ([local report](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/reports/windows-local-verification.md)); not re-run in this audit.
 
 | Image                                   | Findings                  | Use                                                 |
 | --------------------------------------- | ------------------------- | --------------------------------------------------- |

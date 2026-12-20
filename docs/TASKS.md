@@ -243,7 +243,7 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 ## 2026Q4 — Rebrand, UI redesign and economy rework (Owner 2026-12-12)
 
 Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
-[IMPLEMENTATION_REPORT_UI_REBRAND.md](IMPLEMENTATION_REPORT_UI_REBRAND.md).
+[IMPLEMENTATION_REPORT_UI_REBRAND.md](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/IMPLEMENTATION_REPORT_UI_REBRAND.md).
 
 | ID         | Task                                                                     | Status                                                                                                  |
 | ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
@@ -360,3 +360,7 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 | AIQ-01 | `flags.aiQuestionsLive`: CMS auto-approves AI text imports, API accepts, never ranked | Built · PR open |
 | AIQ-02 | Owner turns the switch on in the CMS (功能開關) and publishes a release               | Owner           |
 | AIQ-03 | Decide before public launch whether the switch stays on                               | Owner           |
+
+## Release preparation
+
+- REL-CLEAN-01 (in review) — Retire superseded handoffs and verification snapshots. Preserve historical evidence in Git.

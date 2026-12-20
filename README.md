@@ -3,10 +3,10 @@
 A real-time quiz battle game for iOS/Android (zh-TW first), shown to players as **QuizMan 考考你** (ADR 0016), built
 from the _Knowledge Arena v1.5 Complete Development Plan_. This repository holds the game engine, server, realtime rooms, mobile app, CMS integration and tooling.
 
-**Status:** pre-alpha engineering baseline. Nothing is deployed, and no store, payment or production account is set
-up. What is done and what still needs the Owner is listed task by task in [docs/TASKS.md](docs/TASKS.md). Moving
-development to a local machine: [docs/LOCAL_HANDOFF.md](docs/LOCAL_HANDOFF.md). Latest stabilization status and open
-Owner actions: [docs/STABILIZATION_PHASE_2_REPORT.md](docs/STABILIZATION_PHASE_2_REPORT.md).
+**Status:** preparing for store submission. Review the [launch checklist](docs/STORE_LAUNCH_PREP.md),
+[device test plan](docs/DEVICE_TEST_PLAN.md) and [deployment gates](docs/DEPLOYMENT_GATES.md) before release.
+See [task status](docs/TASKS.md) and [Windows setup](docs/LOCAL_SETUP_WINDOWS.md) for development.
+[Earlier handoffs and verification reports](https://github.com/TzuChunHsu/quizman/tree/8bbf48bab6aec2c45471ec06aa3a68f943f75103/) remain in Git history.
 
 ## Layout
 
@@ -73,4 +73,3 @@ products are built behind flags and are **not live** (no ad SDK, no store produc
 - [docs/UI_REBRAND_GUIDE.md](docs/UI_REBRAND_GUIDE.md): palette, dark mode, screens
 - [docs/MONETIZATION_PLAN.md](docs/MONETIZATION_PLAN.md): products and ad placements
 - [docs/ADS_AND_IAP_INTEGRATION_STATUS.md](docs/ADS_AND_IAP_INTEGRATION_STATUS.md): what is BLOCKED and the Owner steps
-- [docs/IMPLEMENTATION_REPORT_UI_REBRAND.md](docs/IMPLEMENTATION_REPORT_UI_REBRAND.md): what changed and how it was tested
