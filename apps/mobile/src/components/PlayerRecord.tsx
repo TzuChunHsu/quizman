@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { api, errorText } from '../lib/api';
 import {
   RARITY_LABEL,
@@ -36,6 +36,25 @@ import { Body, Button } from './ui';
 const PREVIEW_COUNT = 4;
 
 const count = (n: number) => n.toLocaleString('zh-TW');
+
+function BadgePreview({ items }: { items: AchievementView[] }) {
+  const { width, fontScale } = useWindowDimensions();
+  const styles = useStyles();
+  const columns = width < 350 || fontScale > 1.1 ? 2 : 4;
+  return (
+    <View style={{ gap: 12 }}>
+      {[0, columns]
+        .filter((start) => start < items.length)
+        .map((start) => (
+          <View key={start} style={styles.badges}>
+            {items.slice(start, start + columns).map((a) => (
+              <Badge key={a.id} a={a} />
+            ))}
+          </View>
+        ))}
+    </View>
+  );
+}
 
 export function PlayerRecord() {
   const palette = usePalette();
@@ -124,13 +143,7 @@ export function PlayerRecord() {
                   .join('、')}
               </Text>
             )}
-            <View style={styles.badges}>
-              {sortAchievements(awards.data.achievements)
-                .slice(0, PREVIEW_COUNT)
-                .map((a) => (
-                  <Badge key={a.id} a={a} />
-                ))}
-            </View>
+            <BadgePreview items={sortAchievements(awards.data.achievements).slice(0, PREVIEW_COUNT)} />
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={palette.navy} />

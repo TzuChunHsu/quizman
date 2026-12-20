@@ -212,6 +212,9 @@ describe('missions', () => {
       body: { periodKey: daily.periodKey },
     });
     expect(chest.status).toBe(200);
+    const earned =
+      await h.admin`SELECT award_id FROM game.player_awards WHERE user_id=${p.userId} AND award_id='chests_1'`;
+    expect(earned).toHaveLength(1);
     const twice = await call(h, 'POST', '/v1/me/missions/chest/claim', {
       token: p.tok,
       idem: idemKey(),

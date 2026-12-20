@@ -68,7 +68,14 @@ import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
 import { activeSeason } from '../services/settlement';
-import { awardsView, claimAchievement, claimAllAchievements, setShowcase, statsView } from '../services/stats';
+import {
+  evaluateAwards,
+  awardsView,
+  claimAchievement,
+  claimAllAchievements,
+  setShowcase,
+  statsView,
+} from '../services/stats';
 import * as missions from '../services/missions';
 import {
   assertActive,
@@ -466,9 +473,12 @@ export function playerRoutes() {
     const { periodKey } = await body(c, z.strictObject({ periodKey: PeriodKeyZ }));
     const { config } = await loadActiveConfig(d.sql, d.now());
     assertFlag(config, 'missions');
-    return idem(c, 'missions.chest', { periodKey }, async (tx) => ({
-      body: await missions.claimChest(tx, config, c.get('profile'), periodKey, d.now()),
-    }));
+    return idem(c, 'missions.chest', { periodKey }, async (tx) => {
+      const result = await missions.claimChest(tx, config, c.get('profile'), periodKey, d.now());
+      if (!result.alreadyClaimed)
+        await evaluateAwards(tx, c.get('user').userId, d.now(), 'missions.chest:' + periodKey);
+      return { body: result };
+    });
   });
 
   r.post('/me/missions/:missionId/claim', async (c) => {
@@ -480,9 +490,12 @@ export function playerRoutes() {
     const { periodKey } = await body(c, z.strictObject({ periodKey: PeriodKeyZ }));
     const { config } = await loadActiveConfig(d.sql, d.now());
     assertFlag(config, 'missions');
-    return idem(c, 'missions.claim', { periodKey, missionId }, async (tx) => ({
-      body: await missions.claimMission(tx, config, c.get('profile'), periodKey, missionId, d.now()),
-    }));
+    return idem(c, 'missions.claim', { periodKey, missionId }, async (tx) => {
+      const result = await missions.claimMission(tx, config, c.get('profile'), periodKey, missionId, d.now());
+      if (!result.alreadyClaimed)
+        await evaluateAwards(tx, c.get('user').userId, d.now(), 'missions.claim:' + periodKey);
+      return { body: result };
+    });
   });
 
   r.put('/me/showcase', async (c) => {
@@ -1174,18 +1187,18 @@ export function playerRoutes() {
       >`SELECT item_id FROM economy.price_quotes WHERE quote_id = ${req.quoteId}`;
       // the day's discount is recomputed here, so a quote taken before midnight fails with PRICE_CHANGED after it
       const pct = q ? await experience.dailyDiscountPct(tx, active.config, active.releaseId, q.item_id, now) : 0;
-      return {
-        body: await purchase(
-          tx,
-          active.releaseId,
-          c.get('user').userId,
-          req.quoteId,
-          now,
-          active.config.flags.cosmeticCollections,
-          active.config.flags.dynamicHomeThemes,
-          pct,
-        ),
-      };
+      const result = await purchase(
+        tx,
+        active.releaseId,
+        c.get('user').userId,
+        req.quoteId,
+        now,
+        active.config.flags.cosmeticCollections,
+        active.config.flags.dynamicHomeThemes,
+        pct,
+      );
+      await evaluateAwards(tx, c.get('user').userId, now, 'purchase:' + req.quoteId);
+      return { body: result };
     });
   });
 

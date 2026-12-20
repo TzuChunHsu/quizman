@@ -2,9 +2,9 @@
 
 Definitions: the CMS collection `ka_achievements` (成就與任務 → 成就), published with each release into
 `content.release_catalogs` (`ACHIEVEMENTS`). Until an approved row exists, the built-in catalog in
-`packages/shared/src/achievements.ts` (`ACHIEVEMENTS`) is used, so an old release keeps working. Evaluation and
+`packages/shared/src/achievements.ts` (`ACHIEVEMENTS`) is used. Evaluation and
 claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/services/player-counters.ts`; storage:
-`game.player_awards` (unlocks) and `game.achievement_claims` (claims, migration 0060).
+`game.player_awards` (unlocks) and `game.achievement_claims` (claims, migrations 0060 and 0062).
 
 ## Rules
 
@@ -12,17 +12,16 @@ claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/serv
   flag, one condition `{ metric, scope, target }` and an optional reward `{ coins, credits, gems, items }`.
 - Conditions use the fixed metric whitelist (`METRICS`) over the statistics scopes in `PLAYER_STATISTICS.md`, plus the
   0060 counters (`survivalGames`, `streakBreaks`, `loginStreakBest`, `activeDays`, `missionsCompleted`,
-  `weeklyMissionsCompleted`, `ownedCosmetics`). No SQL, no scripts, no free-form rules.
+  `weeklyMissionsCompleted`, `ownedCosmetics`), plus `dailyChests`, `perfectSolo`, `survivalAnswers`, `survivalWins`, `bestStreak`, `typedCorrect` and `soloGames`. No SQL, no scripts, no free-form rules.
 - `catalogProblems()` runs on the built-in catalog (unit test, API start) and on every published catalog (release
   ingest). It rejects unknown metrics or scopes, duplicate ids, empty rewards that are not `null`, rewards above
-  `REWARD_LIMITS`, reward items missing from the release, and any change to the condition of one of the 16 original
-  achievements (`LEGACY_ACHIEVEMENT_IDS`), which can never be removed either.
+  `REWARD_LIMITS`, reward items missing from the release, and any change to the condition of one of the 120 built-in
+  achievements, which can never be removed either.
 - Evaluation runs after each counted settlement, in the same transaction. The primary key `(user_id, award_id)` is
   the unlock key, so an achievement unlocks exactly once.
 - Rewards are claimed, not pushed (flag `achievementRewards`, default off): `POST /v1/me/achievements/:awardId/claim`
   and `POST /v1/me/achievements/claim-all`, both with `Idempotency-Key`. A claim pays through the ledgers with
-  `source_type = 'ACHIEVEMENT'` and a per-player `source_id`, so a replay pays nothing. Players who unlocked before
-  rewards existed can claim later. A guest claim that contains 汪鑽 is refused with `GUEST_NOT_ALLOWED` (link an
+  `source_type = 'ACHIEVEMENT'` and a per-player `source_id`, so a replay pays nothing. The definition, version and release are frozen at unlock. A retired custom ID remains claimable and displayable. New releases must bump the definition version for edits other than sorting. Changing the condition requires a new ID. A guest claim that contains 汪鑽 is refused with `GUEST_NOT_ALLOWED` (link an
   account first); everything else pays guests normally.
 - Legendary cosmetics are achievement-only (`LEGENDARY_ACHIEVEMENT_ITEMS`, KI-SHOP-01): the shop rows are
   `unlock_only`, carry no price and cannot list `SHOP` as a channel; release validation enforces it.
@@ -39,7 +38,7 @@ claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/serv
 ## Showcase (NEW-PROF-06)
 
 - The player picks up to `SHOWCASE_SLOTS` (3) unlocked achievements; `PUT /v1/me/showcase` checks every id against the
-  active catalog and the player's unlocks. Milestone tiers cannot be shown.
+  active catalog or earned snapshots and the player's unlocks. Milestone tiers cannot be shown.
 
 ## Badge art
 
@@ -48,11 +47,15 @@ Every definition names `badge-<id>`. The art is original and drawn from code (li
 manifest; art reaches the game only through the CMS, never through git. Rights approval stays with the Owner
 (`docs/ASSET_RIGHTS.md`). Until a badge is approved the app shows the rarity icon.
 
-## Launch set (catalog-seed, 51 achievements; CMS drafts until the Owner approves them)
+## Version 3 rollout
+
+Apply migration 0062 before deploying the API. In Directus run setup, review all 120 draft definitions and publish them together. Setup creates missing drafts and preserves existing values. For an existing collection, reconcile versions, metrics and scopes against the seed before approval. Use a clean prelaunch catalog for the corrected conditions. The 69 additional goals use category art and have no economic payout. Adding a reward later affects future unlocks only.
+
+## 51 goals with rewards
 
 | id                 | 分類       | 稀有度    | 名稱         | 條件                               | 獎勵                                                                          |
 | ------------------ | ---------- | --------- | ------------ | ---------------------------------- | ----------------------------------------------------------------------------- |
-| first_exam         | NEWCOMER   | common    | 第一次考試   | games ≥ 1 (ALL)                    | 50 柯基幣                                                                     |
+| first_exam         | NEWCOMER   | common    | 第一次考試   | soloGames ≥ 1 (ALL)                | 50 柯基幣                                                                     |
 | first_ten_right    | NEWCOMER   | common    | 漸入佳境     | correct ≥ 10 (ALL)                 | 50 柯基幣                                                                     |
 | first_ranked       | NEWCOMER   | common    | 排位初登場   | games ≥ 1 (RANKED)                 | 60 柯基幣                                                                     |
 | first_survival     | NEWCOMER   | common    | 逛三園新手   | survivalGames ≥ 1 (ALL)            | 60 柯基幣                                                                     |
@@ -62,8 +65,8 @@ manifest; art reaches the game only through the CMS, never through git. Rights a
 | right_1000         | KNOWLEDGE  | rare      | 千題達人     | correct ≥ 1000 (ALL)               | 250 柯基幣、千題學霸 (`title-thousand-right`)                                 |
 | right_5000         | KNOWLEDGE  | epic      | 人體百科     | correct ≥ 5000 (ALL)               | 30 汪鑽、人形百科 (`title-human-encyclopedia`)                                |
 | right_10000        | KNOWLEDGE  | legendary | 知識王者     | correct ≥ 10000 (ALL)              | 知識王者 (`home-theme-knowledge-champion`)、知識王者 (`title-knowledge-king`) |
-| typist_100         | KNOWLEDGE  | rare      | 一字不差     | correct ≥ 100 (TOPIC:TEXT_ENTRY)   | 200 柯基幣                                                                    |
-| typist_500         | KNOWLEDGE  | epic      | 鍵盤神手     | correct ≥ 500 (TOPIC:TEXT_ENTRY)   | 30 汪鑽、打字快手 (`title-typist`)                                            |
+| typist_100         | KNOWLEDGE  | rare      | 一字不差     | typedCorrect ≥ 100 (ALL)           | 200 柯基幣                                                                    |
+| typist_500         | KNOWLEDGE  | epic      | 鍵盤神手     | typedCorrect ≥ 500 (ALL)           | 30 汪鑽、打字快手 (`title-typist`)                                            |
 | classic_level_5    | CLASSIC    | common    | 五關過關     | bestLevels ≥ 5 (CLASSIC)           | 80 柯基幣                                                                     |
 | classic_level_10   | CLASSIC    | rare      | 十關不倒     | bestLevels ≥ 10 (CLASSIC)          | 250 柯基幣                                                                    |
 | classic_level_15   | CLASSIC    | rare      | 十五關達陣   | bestLevels ≥ 15 (CLASSIC)          | 10 汪鑽                                                                       |
@@ -103,3 +106,77 @@ manifest; art reaches the game only through the CMS, never through git. Rights a
 | collect_5          | COLLECTION | common    | 小小收藏     | ownedCosmetics ≥ 5 (ALL)           | 80 柯基幣                                                                     |
 | collect_20         | COLLECTION | rare      | 衣櫃滿滿     | ownedCosmetics ≥ 20 (ALL)          | 250 柯基幣                                                                    |
 | collect_50         | COLLECTION | epic      | 收藏家       | ownedCosmetics ≥ 50 (ALL)          | 30 汪鑽、收藏家 (`title-collector`)                                           |
+
+## 69 recognition goals
+
+| ID                 | Name       | Requirement                            |
+| ------------------ | ---------- | -------------------------------------- |
+| solo_10            | 獨立作答   | 完成單人挑戰10場。                     |
+| solo_50            | 單人常客   | 完成單人挑戰50場。                     |
+| solo_250           | 自成一派   | 完成單人挑戰250場。                    |
+| perfect_1          | 零失誤     | 單人挑戰至少答滿10題且全對，累計1場。  |
+| perfect_10         | 滴水不漏   | 單人挑戰至少答滿10題且全對，累計10場。 |
+| perfect_50         | 完美主義者 | 單人挑戰至少答滿10題且全對，累計50場。 |
+| type_right_10      | 落筆有據   | 打字玩法累計答對10題。                 |
+| type_right_1000    | 鍵盤快手   | 打字玩法累計答對1000題。               |
+| type_right_5000    | 下筆如神   | 打字玩法累計答對5000題。               |
+| topic_choice_50    | 刪去法     | 主題挑戰選擇題累計答對50題。           |
+| topic_choice_500   | 精準判斷   | 主題挑戰選擇題累計答對500題。          |
+| topic_choice_5000  | 洞察先機   | 主題挑戰選擇題累計答對5000題。         |
+| classic_chain_5    | 一鼓作氣   | 經典闖關單場連續答對5題。              |
+| classic_chain_10   | 勢如破竹   | 經典闖關單場連續答對10題。             |
+| classic_chain_20   | 連環正解   | 經典闖關單場連續答對20題。             |
+| classic_right_50   | 穩紮穩打   | 經典闖關累計答對50題。                 |
+| classic_right_500  | 闖關熟手   | 經典闖關累計答對500題。                |
+| classic_right_2500 | 百戰成鋼   | 經典闖關累計答對2500題。               |
+| classic_runs_5     | 初探賽道   | 完成經典闖關5場。                      |
+| classic_runs_25    | 漸入佳境   | 完成經典闖關25場。                     |
+| classic_runs_100   | 百場考驗   | 完成經典闖關100場。                    |
+| topic_chain_3      | 切入重點   | 主題挑戰單場連續答對3題。              |
+| topic_chain_5      | 熟門熟路   | 主題挑戰單場連續答對5題。              |
+| topic_chain_10     | 專業領域   | 主題挑戰單場連續答對10題。             |
+| topic_right_50     | 略知一二   | 主題挑戰累計答對50題。                 |
+| topic_right_500    | 深入研究   | 主題挑戰累計答對500題。                |
+| topic_right_2500   | 博學多聞   | 主題挑戰累計答對2500題。               |
+| topic_runs_5       | 初選主題   | 完成主題挑戰5場。                      |
+| topic_runs_25      | 主題探索者 | 完成主題挑戰25場。                     |
+| topic_runs_100     | 百場專研   | 完成主題挑戰100場。                    |
+| topic_type_10      | 手寫答案   | 主題挑戰打字累計答對10題。             |
+| topic_type_50      | 專題筆記   | 主題挑戰打字累計答對50題。             |
+| topic_type_250     | 寫出專業   | 主題挑戰打字累計答對250題。            |
+| rank_right_50      | 迎戰       | 排位競技累計答對50題。                 |
+| rank_right_500     | 強敵環伺   | 排位競技累計答對500題。                |
+| rank_right_2500    | 臨場不亂   | 排位競技累計答對2500題。               |
+| rank_games_5       | 新秀登場   | 完成排位競技5場。                      |
+| rank_games_25      | 競技常客   | 完成排位競技25場。                     |
+| rank_games_250     | 久經沙場   | 完成排位競技250場。                    |
+| rank_break_3       | 攔截者     | 排位終結對手連勝3次。                  |
+| rank_break_5       | 逆風阻擊   | 排位終結對手連勝5次。                  |
+| rank_break_25      | 連勝剋星   | 排位終結對手連勝25次。                 |
+| room_right_10      | 好友切磋   | 好友房累計答對10題。                   |
+| room_right_100     | 聚會焦點   | 好友房累計答對100題。                  |
+| room_right_500     | 壓軸好手   | 好友房累計答對500題。                  |
+| room_sessions_5    | 再約一局   | 完成好友房對戰5場。                    |
+| room_sessions_25   | 固定班底   | 完成好友房對戰25場。                   |
+| room_sessions_100  | 百場之交   | 完成好友房對戰100場。                  |
+| garden_win_1       | 留到最後   | 逛三園獲勝1場。                        |
+| garden_win_10      | 園中常勝   | 逛三園獲勝10場。                       |
+| garden_win_50      | 三園霸主   | 逛三園獲勝50場。                       |
+| garden_words_10    | 接得上     | 逛三園完賽場次中累計通過10個答案。     |
+| garden_words_100   | 詞庫充足   | 逛三園完賽場次中累計通過100個答案。    |
+| garden_words_500   | 妙語連珠   | 逛三園完賽場次中累計通過500個答案。    |
+| garden_runs_5      | 走逛三園   | 逛三園完賽5場。                        |
+| garden_runs_25     | 熟悉園路   | 逛三園完賽25場。                       |
+| garden_runs_100    | 百回遊園   | 逛三園完賽100場。                      |
+| chests_1           | 開箱時刻   | 領取每日任務寶箱1次。                  |
+| chests_7           | 七次收穫   | 領取每日任務寶箱7次。                  |
+| chests_30          | 滿載而歸   | 領取每日任務寶箱30次。                 |
+| weekly_done_1      | 每週起步   | 完成每週任務1次。                      |
+| weekly_done_5      | 按表操課   | 完成每週任務5次。                      |
+| weekly_done_50     | 持之以恆   | 完成每週任務50次。                     |
+| days_played_3      | 再度回訪   | 累計活躍3天。                          |
+| days_played_14     | 日積月累   | 累計活躍14天。                         |
+| days_played_60     | 長期投入   | 累計活躍60天。                         |
+| wardrobe_3         | 衣櫃起步   | 擁有3件非預設造型物品。                |
+| wardrobe_10        | 搭配達人   | 擁有10件非預設造型物品。               |
+| wardrobe_30        | 收藏成列   | 擁有30件非預設造型物品。               |
