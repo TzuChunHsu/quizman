@@ -368,6 +368,27 @@ export function ChargeProgress({
     animation.start();
     return () => animation.stop();
   }, [ratio, reduce, runner, width]);
+  const shimmer = useRef(new Animated.Value(0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!runner || reduce) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, { toValue: 1, duration: 1400, useNativeDriver: true, isInteraction: false }),
+        Animated.delay(600),
+        Animated.timing(shimmer, { toValue: 0, duration: 0, useNativeDriver: true, isInteraction: false }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [runner, reduce, shimmer]);
+  useEffect(() => {
+    if (!runner || reduce || value === 0) return;
+    flash.setValue(0.7);
+    const a = Animated.timing(flash, { toValue: 0, duration: 520, useNativeDriver: true, isInteraction: false });
+    a.start();
+    return () => a.stop();
+  }, [value, runner, reduce, flash]);
   const fill = reduce
     ? (`${ratio * 100}%` as const)
     : width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
@@ -391,15 +412,47 @@ export function ChargeProgress({
           </Animated.View>
         </View>
       )}
-      <View style={{ height: 6, borderRadius: 4, backgroundColor: palette.navySoft }}>
+      <View
+        style={{
+          height: runner ? 12 : 6,
+          borderRadius: 8,
+          backgroundColor: palette.navySoft,
+          overflow: 'hidden',
+          borderWidth: runner ? 1 : 0,
+          borderColor: 'rgba(245,196,81,0.45)',
+        }}
+      >
         <Animated.View
           style={{
-            height: 6,
-            borderRadius: 4,
+            height: '100%',
+            borderRadius: 8,
             backgroundColor: GOLD,
             width: fill,
+            overflow: 'hidden',
           }}
-        />
+        >
+          {runner && !reduce && (
+            <>
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.35)' }} />
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  width: 28,
+                  backgroundColor: 'rgba(255,255,255,0.55)',
+                  transform: [{ translateX: shimmer.interpolate({ inputRange: [0, 1], outputRange: [-40, 360] }) }, { skewX: '-20deg' }],
+                }}
+              />
+            </>
+          )}
+        </Animated.View>
+        {runner && !reduce && (
+          <Animated.View
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#FFF3C4', opacity: flash }}
+          />
+        )}
       </View>
       {marks.length > 0 && (
         <View style={{ height: 13 }}>
